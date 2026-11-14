@@ -1,0 +1,5 @@
+{
+  "name": "Local history",
+  "version": "1.0.0",
+  "description": "In-memory undo and redo for chat message changes."
+}

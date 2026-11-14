@@ -1,83 +1,247 @@
-async function request(path, options = {}) {
-  const response = await fetch(path, options);
-  const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await response.json() : null;
-  if (!response.ok) {
-    const error = new Error(data?.error || response.statusText || 'Request failed');
-    error.status = response.status;
-    throw error;
+import { on, off } from './extension-core/events.js';
+import { begin, end, isBusy, busy } from './extension-core/activity.js';
+import { getMessages, getChat, replaceMessages, removeMessage, notify } from './extension-core/services.js';
+import {
+  registerChatHeaderAction,
+  registerMessageAction,
+  registerMessageBody,
+  registerReasoningBody
+} from './extension-core/registry.js';
+
+/**
+ * Public extension API, version 1.
+ *
+ * Stable surface for extensions. Internal modules must not import this file.
+ * The loader calls setup(api, extension) before the Vue app mounts, so setup
+ * should register components and listeners rather than read chat state.
+ */
+
+/**
+ * @typedef {Object} MessageLike
+ * @property {string} name
+ * @property {boolean} is_user
+ * @property {boolean} is_system
+ * @property {string} send_date
+ * @property {string} mes
+ * @property {Object} [extra]
+ * @property {string[]} [swipes]
+ * @property {number} [swipe_id]
+ * @property {string} [gen_started]
+ * @property {string} [gen_finished]
+ */
+
+/**
+ * @typedef {Object} MessageAction
+ * @property {string} id Stable id, e.g. 'message-editing.edit'.
+ * @property {Object|Function} component Vue component rendered in the message header.
+ * @property {(message: MessageLike, index: number) => boolean} [when]
+ * @property {number} [order]
+ */
+
+/**
+ * @typedef {Object} BodyRenderer
+ * @property {string} id Stable id, e.g. 'message-editing.body'.
+ * @property {Object|Function} component Vue component rendered instead of the body.
+ * @property {(message: MessageLike, index: number) => boolean} when
+ * @property {number} [order]
+ */
+
+/**
+ * @typedef {Object} ChatInfo
+ * @property {string} name
+ * @property {string} characterId
+ * @property {string} characterName
+ * @property {string|null} revision
+ */
+
+function validateAction(action) {
+  if (!action || typeof action !== 'object' || Array.isArray(action)) {
+    throw new Error('Action must be an object');
   }
-  return data;
-}
-
-function jsonRequest(path, method, body) {
-  return request(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-}
-
-function characterPath(characterId, suffix = '') {
-  return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
-}
-
-export const api = {
-  me: () => request('/api/me'),
-  users: () => request('/api/users'),
-  createUser: name => jsonRequest('/api/users', 'POST', { name }),
-  selectUser: userId => jsonRequest('/api/users/select', 'POST', { userId }),
-  logout: () => jsonRequest('/api/users/select', 'DELETE'),
-  characters: () => request('/api/characters'),
-  character: characterId => request(characterPath(characterId)),
-  createCharacter: character => jsonRequest('/api/characters', 'POST', character),
-  chats: characterId => request(characterPath(characterId, '/chats')),
-  createChat: characterId => jsonRequest(characterPath(characterId, '/chats'), 'POST', {}),
-  chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),
-  saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
-  providers: () => request('/api/providers'),
-  saveProvider: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'PUT', provider),
-  deleteProvider: id => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'DELETE')
-};
-
-export async function streamGenerate(messages, signal, onEvent) {
-  const response = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
-    signal
-  });
-
-  if (!response.ok) {
-    const contentType = response.headers.get('content-type') || '';
-    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
-    throw new Error(data?.error || response.statusText || 'Generation failed');
+  if (typeof action.id !== 'string' || !action.id) {
+    throw new Error('Action id is required');
   }
-  if (!response.body) throw new Error('Generation stream is not available');
+  if (action.component === undefined) {
+    throw new Error('Action component is required');
+  }
+  if (action.when !== undefined && typeof action.when !== 'function') {
+    throw new Error('Action when must be a function');
+  }
+  if (action.order !== undefined && !Number.isFinite(action.order)) {
+    throw new Error('Action order must be a number');
+  }
+  return action;
+}
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
+function validateBodyRenderer(renderer) {
+  validateAction(renderer);
+  if (typeof renderer.when !== 'function') {
+    throw new Error('Body renderer when is required');
+  }
+  return renderer;
+}
 
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+function validateEvent(name, handler) {
+  if (typeof name !== 'string' || !name) throw new Error('Event name is required');
+  if (typeof handler !== 'function') throw new Error('Event handler must be a function');
+}
 
-      let newline;
-      while ((newline = buffer.indexOf('\n')) !== -1) {
-        const line = buffer.slice(0, newline).trim();
-        buffer = buffer.slice(newline + 1);
-        if (!line) continue;
-        onEvent(JSON.parse(line));
-      }
+export const api = Object.freeze({
+  /** Public API version. */
+  version: 1,
+
+  messages: Object.freeze({
+    /**
+     * Return a snapshot of the current chat messages.
+     * The array is safe to read but not to mutate. Use replace() for changes.
+     * @returns {MessageLike[]}
+     */
+    get() {
+      return getMessages();
+    },
+
+    /**
+     * Replace the whole message array and persist it.
+     * The base handles revision checks, chat summaries, and change events.
+     * @param {MessageLike[]} messages
+     * @param {{source?: string, resetReasoning?: boolean}} [options]
+     * @returns {Promise<ChatInfo>}
+     * @throws {Error} When no chat is open or the save conflicts.
+     * @example
+     * await api.messages.replace(api.messages.get().slice(0, -1), { source: 'delete' });
+     */
+    async replace(messages, options = {}) {
+      if (!Array.isArray(messages)) throw new Error('messages must be an array');
+      return replaceMessages(messages, options);
+    },
+
+    /**
+     * Remove one message and persist the chat.
+     * @param {number} index
+     * @param {{source?: string}} [options]
+     * @returns {Promise<ChatInfo>}
+     */
+    async remove(index, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      return removeMessage(index, options);
     }
+  }),
 
-    buffer += decoder.decode();
-    const tail = buffer.trim();
-    if (tail) onEvent(JSON.parse(tail));
-  } finally {
-    reader.releaseLock();
-  }
-}
+  chat: Object.freeze({
+    /**
+     * Return information about the open chat, or null when none is open.
+     * @returns {ChatInfo|null}
+     */
+    get() {
+      return getChat();
+    }
+  }),
+
+  ui: Object.freeze({
+    /**
+     * Register an action in every message header.
+     * @param {MessageAction} action
+     * @returns {() => void} Unregister function.
+     */
+    registerMessageAction(action) {
+      return registerMessageAction(validateAction(action));
+    },
+
+    /**
+     * Register an action in the chat header.
+     * @param {MessageAction} action
+     * @returns {() => void} Unregister function.
+     */
+    registerChatHeaderAction(action) {
+      return registerChatHeaderAction(validateAction(action));
+    },
+
+    /**
+     * Render a component instead of the normal message body when when() matches.
+     * @param {BodyRenderer} renderer
+     * @returns {() => void} Unregister function.
+     */
+    registerMessageBody(renderer) {
+      return registerMessageBody(validateBodyRenderer(renderer));
+    },
+
+    /**
+     * Render a component instead of the normal reasoning body when when() matches.
+     * @param {BodyRenderer} renderer
+     * @returns {() => void} Unregister function.
+     */
+    registerReasoningBody(renderer) {
+      return registerReasoningBody(validateBodyRenderer(renderer));
+    },
+
+    /**
+     * Show an error message in the app banner.
+     * @param {string} message
+     */
+    notify(message) {
+      notify(String(message));
+    }
+  }),
+
+  events: Object.freeze({
+    /**
+     * Subscribe to a base event.
+     * Events:
+     * - chatOpened: { chat: ChatInfo, messages: MessageLike[] }
+     * - chatClosed: {}
+     * - messagesChanged: { source: string, messages: MessageLike[], chat: ChatInfo }
+     * - streamDelta: { text: string }
+     * - generationFinished: { chat: ChatInfo }
+     * @param {string} name
+     * @param {(payload: any) => void} handler
+     * @returns {() => void} Unsubscribe function.
+     */
+    on(name, handler) {
+      validateEvent(name, handler);
+      return on(name, handler);
+    },
+
+    /**
+     * Unsubscribe a handler.
+     * @param {string} name
+     * @param {(payload: any) => void} handler
+     */
+    off(name, handler) {
+      validateEvent(name, handler);
+      return off(name, handler);
+    }
+  }),
+
+  activity: Object.freeze({
+    /**
+     * Mark the app busy while an extension operation is running.
+     * Other extensions can use this to disable unsafe actions.
+     * @param {string} reason
+     */
+    begin(reason) {
+      begin(reason);
+    },
+
+    /**
+     * Clear a busy reason.
+     * @param {string} reason
+     */
+    end(reason) {
+      end(reason);
+    },
+
+    /**
+     * Whether any extension or the base is busy.
+     * @returns {boolean}
+     */
+    isBusy() {
+      return isBusy();
+    },
+
+    /**
+     * Reactive version of isBusy(), for Vue components.
+     * @type {import('vue').ComputedRef<boolean>}
+     */
+    busy
+  })
+});

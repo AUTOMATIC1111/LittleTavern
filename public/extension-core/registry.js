@@ -1,0 +1,51 @@
+import { reactive } from 'vue';
+
+export const messageActions = reactive([]);
+export const chatHeaderActions = reactive([]);
+export const messageBodyRenderers = reactive([]);
+export const reasoningBodyRenderers = reactive([]);
+
+function register(list, item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Extension item must be an object');
+  }
+  if (typeof item.id !== 'string' || !item.id) {
+    throw new Error('Extension item id is required');
+  }
+  if (list.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate extension item id: ${item.id}`);
+  }
+  const componentType = typeof item.component;
+  if ((componentType !== 'object' || !item.component) && componentType !== 'function') {
+    throw new Error('Extension item component is required');
+  }
+  if (item.when !== undefined && typeof item.when !== 'function') {
+    throw new Error('Extension item when must be a function');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Extension item order must be a number');
+  }
+
+  list.push(item);
+
+  return () => {
+    const index = list.indexOf(item);
+    if (index !== -1) list.splice(index, 1);
+  };
+}
+
+export function registerMessageAction(item) {
+  return register(messageActions, item);
+}
+
+export function registerChatHeaderAction(item) {
+  return register(chatHeaderActions, item);
+}
+
+export function registerMessageBody(item) {
+  return register(messageBodyRenderers, item);
+}
+
+export function registerReasoningBody(item) {
+  return register(reasoningBodyRenderers, item);
+}

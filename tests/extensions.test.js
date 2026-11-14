@@ -1,0 +1,71 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-extensions-'));
+process.env.TAVERN_STORAGE = root;
+const extensions = await import('../lib/extensions.js');
+const settings = await import('../lib/settings.js');
+
+const user = { handle: 'reader' };
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test('lists installed extensions enabled by default', async () => {
+  const list = await extensions.listExtensions(user);
+  const ids = list.map(item => item.id).sort();
+  assert.deepEqual(ids, ['local-history', 'message-editing']);
+  assert.ok(list.every(item => item.enabled === true));
+  assert.ok(list.every(item => item.clientUrl.endsWith('/client.js')));
+});
+
+test('disables and re-enables an extension in user settings', async () => {
+  const disabled = await extensions.setExtensionEnabled(user, 'local-history', false);
+  const localHistory = disabled.find(item => item.id === 'local-history');
+  assert.equal(localHistory.enabled, false);
+
+  const stored = await settings.loadSettings(user);
+  assert.equal(stored.extensions['local-history'], false);
+  assert.equal(stored.extensions['message-editing'], undefined);
+
+  const enabled = await extensions.setExtensionEnabled(user, 'local-history', true);
+  assert.equal(enabled.find(item => item.id === 'local-history').enabled, true);
+});
+
+test('rejects unknown extensions and invalid enabled values', async () => {
+  await assert.rejects(extensions.setExtensionEnabled(user, 'missing', true));
+  await assert.rejects(extensions.setExtensionEnabled(user, 'local-history', 'yes'));
+  await assert.rejects(extensions.setExtensionsEnabled(user, null));
+  await assert.rejects(extensions.setExtensionsEnabled(user, { missing: true }));
+  await assert.rejects(extensions.setExtensionsEnabled(user, { 'local-history': 'yes' }));
+});
+
+test('applies multiple extension changes in one write', async () => {
+  const list = await extensions.setExtensionsEnabled(user, {
+    'local-history': false,
+    'message-editing': false
+  });
+  assert.ok(list.every(item => item.enabled === false));
+
+  const stored = await settings.loadSettings(user);
+  assert.equal(stored.extensions['local-history'], false);
+  assert.equal(stored.extensions['message-editing'], false);
+
+  const restored = await extensions.setExtensionsEnabled(user, {
+    'local-history': true,
+    'message-editing': true
+  });
+  assert.ok(restored.every(item => item.enabled === true));
+});
+
+test('concatenates extension styles with source comments', async () => {
+  const styles = await extensions.readExtensionStyles();
+  const ids = styles.map(style => style.id).sort();
+  assert.deepEqual(ids, ['local-history', 'message-editing']);
+  assert.ok(styles.every(style => style.source.endsWith('/style.css')));
+  assert.ok(styles.every(style => style.content.length > 0));
+});

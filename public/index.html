@@ -54,10 +54,14 @@
             <span class="icon icon-connections" aria-hidden="true"></span>
             <span class="topbar-label">Connections</span>
           </button>
+          <button type="button" class="topbar-button" title="Extensions" aria-label="Extensions" @click="openExtensions">
+            <span class="icon icon-extensions" aria-hidden="true"></span>
+            <span class="topbar-label">Extensions</span>
+          </button>
         </nav>
         <div class="topbar-profile">
           <span class="profile-chip">{{ user.name }}</span>
-          <button type="button" class="topbar-button" title="Switch profile" aria-label="Switch profile" :disabled="isGenerating" @click="switchProfile">
+          <button type="button" class="topbar-button" title="Switch profile" aria-label="Switch profile" :disabled="extensionBusy" @click="switchProfile">
             <span class="icon icon-switch" aria-hidden="true"></span>
             <span class="topbar-label">Switch</span>
           </button>
@@ -72,10 +76,10 @@
               <p class="muted">{{ selectedCharacter ? selectedCharacter.name : 'No character selected' }}</p>
             </div>
             <div class="panel-actions">
-              <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || isGenerating" @click="createChat">
+              <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || extensionBusy" @click="createChat">
                 <span class="icon icon-add" aria-hidden="true"></span>
               </button>
-              <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || isGenerating" @click="reloadChats">
+              <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || extensionBusy" @click="reloadChats">
                 <span class="icon icon-refresh" aria-hidden="true"></span>
               </button>
             </div>
@@ -83,7 +87,7 @@
           <div class="panel-body">
             <template v-if="selectedCharacter">
               <div v-if="chats.length" class="list">
-                <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="isGenerating" @click="openChat(chat)">
+                <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                   <span class="item-title">{{ chat.name }}</span>
                   <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
                   <span class="chat-meta">
@@ -127,13 +131,8 @@
                   <p class="muted">{{ selectedChat.name }} · {{ messages.length }} messages</p>
                 </div>
               </div>
-              <div class="chat-history-actions">
-                <button type="button" class="icon-button" title="Undo" aria-label="Undo" :disabled="!canUndo || isGenerating || editing || historySaving" @click="undo">
-                  <span class="icon icon-undo" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon-button" title="Redo" aria-label="Redo" :disabled="!canRedo || isGenerating || editing || historySaving" @click="redo">
-                  <span class="icon icon-redo" aria-hidden="true"></span>
-                </button>
+              <div class="chat-header-actions">
+                <component v-for="action in extensionChatHeaderActions" :key="action.id" :is="action.component"></component>
               </div>
             </header>
 
@@ -154,15 +153,7 @@
                         <span class="icon icon-chevron" aria-hidden="true"></span>
                         <span>Reasoning</span>
                       </button>
-                      <button type="button" class="message-action" :class="{ active: isEditing(index) }" :title="isEditing(index) ? 'Save edit' : 'Edit message'" :aria-label="isEditing(index) ? 'Save edit' : 'Edit message'" :disabled="isGenerating" data-message-edit @click="toggleEdit(index)">
-                        <span class="icon icon-edit" aria-hidden="true"></span>
-                      </button>
-                      <button v-if="isEditing(index)" type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit" :disabled="editSaving" @click="cancelEdit">
-                        <span class="icon icon-close" aria-hidden="true"></span>
-                      </button>
-                      <button v-if="!isEditing(index)" type="button" class="message-action" title="Delete message" aria-label="Delete message" :disabled="isGenerating" data-message-delete @click="deleteMessage(index)">
-                        <span class="icon icon-trash" aria-hidden="true"></span>
-                      </button>
+                      <component v-for="action in messageActionsFor(message, index)" :key="action.id" :is="action.component" :message="message" :index="index"></component>
                     </div>
                   </header>
 
@@ -170,11 +161,11 @@
                     <header class="reasoning-header">
                       <span>Reasoning</span>
                     </header>
-                    <textarea v-if="isEditing(index)" v-autosize v-model="editReasoningDraft" rows="1" class="reasoning-edit-input" aria-label="Edit reasoning"></textarea>
+                    <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
                     <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
                   </div>
 
-                  <textarea v-if="isEditing(index)" v-autosize v-model="editDraft" rows="1" class="message-edit-input" aria-label="Edit message"></textarea>
+                  <component v-if="resolveMessageBody(message, index)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
                   <div v-else class="message-body" v-html="renderMessage(message)"></div>
                 </div>
               </article>
@@ -215,10 +206,10 @@
                 rows="1"
                 placeholder="Message..."
                 aria-label="Message"
-                :disabled="isGenerating"
+                :disabled="extensionBusy"
                 @keydown.enter.exact.prevent="sendMessage"
               ></textarea>
-              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && !draftMessage.trim()">
+              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (!draftMessage.trim() || extensionBusy)">
                 {{ isGenerating ? 'Stop' : 'Send' }}
               </button>
             </form>
@@ -232,17 +223,17 @@
               <p class="muted">{{ characters.length }} total</p>
             </div>
             <div class="panel-actions">
-              <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="isGenerating" @click="reloadCharacters">
+              <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="extensionBusy" @click="reloadCharacters">
                 <span class="icon icon-refresh" aria-hidden="true"></span>
               </button>
-              <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="isGenerating" @click="openCharacterModal">
+              <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
                 <span class="icon icon-add" aria-hidden="true"></span>
               </button>
             </div>
           </header>
           <div class="panel-body">
             <div v-if="characters.length" class="character-list">
-              <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="isGenerating" @click="selectCharacter(character, true)">
+              <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
                 <span class="avatar" aria-hidden="true">{{ initial(character.name) }}</span>
                 <span class="character-info">
                   <span class="item-title">{{ character.name }}</span>
@@ -390,6 +381,35 @@
                 <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
               </div>
             </form>
+          </div>
+        </section>
+      </div>
+
+      <div v-if="extensionsOpen" class="modal-backdrop" @click.self="closeExtensions">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="extensions-modal-title">
+          <header class="modal-header">
+            <h2 id="extensions-modal-title">Extensions</h2>
+            <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeExtensions">
+              <span class="icon icon-close" aria-hidden="true"></span>
+            </button>
+          </header>
+          <div class="modal-body">
+            <div v-if="extensionsList.length" class="extension-list">
+              <label v-for="extension in extensionsList" :key="extension.id" class="extension-item">
+                <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
+                <span class="extension-info">
+                  <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
+                  <span class="extension-description">{{ extension.description }}</span>
+                </span>
+              </label>
+            </div>
+            <p v-else class="empty">No extensions found.</p>
+            <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
+            <p class="muted">Apply saves changes and reloads the page.</p>
+            <div class="modal-footer">
+              <button type="button" class="ghost" :disabled="extensionsSaving" @click="closeExtensions">Cancel</button>
+              <button type="button" class="composer-button" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
+            </div>
           </div>
         </section>
       </div>

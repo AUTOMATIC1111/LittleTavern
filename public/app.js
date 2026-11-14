@@ -1,7 +1,13 @@
 import { createApp } from 'vue';
-import { api, streamGenerate } from './api.js';
+import { api as httpApi, streamGenerate } from './http.js';
 import { parseMarkdown } from './parser.js';
 import { buildPrompt } from './prompt.js';
+import { api as extensionApi } from './api.js';
+import { emit as emitExtensionEvent } from './extension-core/events.js';
+import { bindApp } from './extension-core/services.js';
+import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
+import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers } from './extension-core/registry.js';
+import { loadExtensions } from './extension-core/loader.js';
 
 function emptyCharacterForm() {
   return {
@@ -58,13 +64,6 @@ const app = createApp({
       draftReasoningOpen: false,
       generationStartedAt: null,
       generationController: null,
-      editing: null,
-      editDraft: '',
-      editReasoningDraft: '',
-      editSaving: false,
-      historyIndex: -1,
-      historyLength: 0,
-      historySaving: false,
       openReasoning: [],
       chatPanelOpen: wide,
       characterPanelOpen: wide,
@@ -80,44 +79,52 @@ const app = createApp({
       providerForm: emptyProviderForm(),
       providerSaving: false,
       providerError: '',
-      providerNotice: ''
+      providerNotice: '',
+      extensionsOpen: false,
+      extensionsList: [],
+      extensionsDraft: {},
+      extensionsError: '',
+      extensionsSaving: false
     };
   },
   computed: {
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
     },
-    canUndo() {
-      return this.historyIndex > 0;
+    extensionBusy() {
+      return activityBusy.value;
     },
-    canRedo() {
-      return this.historyIndex >= 0 && this.historyIndex < this.historyLength - 1;
+    extensionMessageActions() {
+      return [...messageActions].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    extensionChatHeaderActions() {
+      return [...chatHeaderActions].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    extensionMessageBodyRenderers() {
+      return [...messageBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    extensionReasoningBodyRenderers() {
+      return [...reasoningBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    hasExtensionChanges() {
+      return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
     }
   },
-  created() {
-    this.historyStack = [];
-    this.editSavePromise = null;
-  },
   async mounted() {
+    bindApp(this);
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
-    window.addEventListener('pointerdown', this.handleOutsideEdit);
     await this.refreshSession();
   },
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
-    window.removeEventListener('pointerdown', this.handleOutsideEdit);
   },
   methods: {
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },
     handleResize() {
-      this.$nextTick(() => {
-        this.resizeTextarea(this.$el.querySelector('.message-edit-input'));
-        this.resizeTextarea(this.$el.querySelector('.reasoning-edit-input'));
-      });
       const small = this.isSmallScreen();
       if (small === this.wasSmall) return;
       this.wasSmall = small;
@@ -128,6 +135,7 @@ const app = createApp({
       if (event.key !== 'Escape') return;
       if (this.characterModalOpen) this.closeCharacterModal();
       if (this.connectionsOpen) this.closeConnections();
+      if (this.extensionsOpen) this.closeExtensions();
     },
     renderMessage(message) {
       return parseMarkdown(message?.mes ?? '');
@@ -163,177 +171,17 @@ const app = createApp({
     },
     toggleReasoning(index) {
       this.openReasoning[index] = !this.openReasoning[index];
-      if (this.isEditing(index) && this.openReasoning[index]) {
-        this.$nextTick(() => {
-          const element = this.$el.querySelector('.reasoning-edit-input');
-          this.resizeTextarea(element);
-          element?.focus();
-        });
-      }
     },
-    resizeTextarea(element) {
-      if (!element) return;
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
+    messageActionsFor(message, index) {
+      return this.extensionMessageActions.filter(action => !action.when || action.when(message, index));
     },
-    isEditing(index) {
-      return Boolean(this.editing && this.editing.index === index);
+    resolveMessageBody(message, index) {
+      const renderer = this.extensionMessageBodyRenderers.find(item => item.when(message, index));
+      return renderer ? renderer.component : null;
     },
-    async toggleEdit(index) {
-      if (this.isGenerating) return;
-      if (this.isEditing(index)) {
-        await this.saveEdit();
-        return;
-      }
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
-      const message = this.messages[index];
-      if (!message) return;
-      this.editing = { index };
-      this.editDraft = message.mes || '';
-      this.editReasoningDraft = this.messageReasoning(message);
-      this.$nextTick(() => {
-        const messageInput = this.$el.querySelector('.message-edit-input');
-        this.resizeTextarea(messageInput);
-        messageInput?.focus();
-        this.resizeTextarea(this.$el.querySelector('.reasoning-edit-input'));
-      });
-    },
-    cancelEdit() {
-      this.editing = null;
-      this.editDraft = '';
-      this.editReasoningDraft = '';
-    },
-    async saveEdit() {
-      if (!this.editing) return true;
-      if (this.editSavePromise) return this.editSavePromise;
-      this.editSavePromise = this.performSaveEdit();
-      try {
-        return await this.editSavePromise;
-      } finally {
-        this.editSavePromise = null;
-      }
-    },
-    async performSaveEdit() {
-      if (!this.editing) return true;
-      const { index } = this.editing;
-      const message = this.messages[index];
-      if (!message) {
-        this.cancelEdit();
-        return true;
-      }
-
-      const originalReasoning = this.messageReasoning(message);
-      if (this.editDraft === (message.mes || '') && this.editReasoningDraft === originalReasoning) {
-        this.cancelEdit();
-        return true;
-      }
-
-      const updated = { ...message, mes: this.editDraft };
-      if (Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
-        updated.swipes = [...message.swipes];
-        updated.swipes[message.swipe_id] = this.editDraft;
-      }
-      if (this.editReasoningDraft !== originalReasoning) {
-        updated.extra = { ...(message.extra || {}), reasoning: this.editReasoningDraft };
-      }
-      const updatedMessages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
-
-      this.editSaving = true;
-      try {
-        await this.persistChat(updatedMessages);
-        this.messages[index] = updated;
-        this.recordHistory();
-        this.cancelEdit();
-        return true;
-      } catch (error) {
-        this.error = error.message;
-        if (error.status === 409) {
-          this.cancelEdit();
-          await this.openChat({ name: this.selectedChat.name }).catch(() => {});
-          this.error = 'This chat changed elsewhere. Reloaded it.';
-        }
-        return false;
-      } finally {
-        this.editSaving = false;
-      }
-    },
-    handleOutsideEdit(event) {
-      if (!this.editing) return;
-      if (event.target.closest?.('[data-message-edit], [data-message-delete]')) return;
-      const article = event.target.closest?.('[data-message-index]');
-      if (article && Number(article.dataset.messageIndex) === this.editing.index) return;
-      this.saveEdit();
-    },
-    async deleteMessage(index) {
-      if (this.isGenerating || this.historySaving) return;
-      if (this.editing) {
-        if (this.isEditing(index)) {
-          this.cancelEdit();
-        } else {
-          const saved = await this.saveEdit();
-          if (!saved) return;
-        }
-      }
-      const message = this.messages[index];
-      if (!message) return;
-      this.messages.splice(index, 1);
-      this.openReasoning = [];
-      try {
-        await this.persistChat();
-        this.recordHistory();
-        this.scrollMessagesToBottom();
-      } catch (error) {
-        this.messages.splice(index, 0, message);
-        this.error = error.message;
-      }
-    },
-    resetHistory() {
-      this.historyStack = [cloneMessages(this.messages)];
-      this.historyIndex = 0;
-      this.historyLength = 1;
-    },
-    clearHistory() {
-      this.historyStack = [];
-      this.historyIndex = -1;
-      this.historyLength = 0;
-    },
-    recordHistory() {
-      const snapshot = cloneMessages(this.messages);
-      this.historyStack = this.historyStack.slice(0, this.historyIndex + 1);
-      this.historyStack.push(snapshot);
-      if (this.historyStack.length > 50) this.historyStack.shift();
-      this.historyIndex = this.historyStack.length - 1;
-      this.historyLength = this.historyStack.length;
-    },
-    async undo() {
-      if (!this.canUndo || this.isGenerating || this.editing || this.historySaving) return;
-      await this.applyHistory(this.historyIndex - 1);
-    },
-    async redo() {
-      if (!this.canRedo || this.isGenerating || this.editing || this.historySaving) return;
-      await this.applyHistory(this.historyIndex + 1);
-    },
-    async applyHistory(index) {
-      if (index < 0 || index >= this.historyStack.length) return;
-      const previousIndex = this.historyIndex;
-      const previousMessages = this.messages;
-      this.historyIndex = index;
-      this.messages = cloneMessages(this.historyStack[index]);
-      this.openReasoning = [];
-      this.historySaving = true;
-      try {
-        await this.persistChat();
-        this.scrollMessagesToBottom();
-      } catch (error) {
-        this.historyIndex = previousIndex;
-        this.messages = previousMessages;
-        this.error = error.message;
-      } finally {
-        this.historySaving = false;
-      }
+    resolveReasoningBody(message, index) {
+      const renderer = this.extensionReasoningBodyRenderers.find(item => item.when(message, index));
+      return renderer ? renderer.component : null;
     },
     messageName(message) {
       if (message?.name) return message.name;
@@ -362,7 +210,7 @@ const app = createApp({
       this.loading = true;
       this.error = '';
       try {
-        const [me, users] = await Promise.all([api.me(), api.users()]);
+        const [me, users] = await Promise.all([httpApi.me(), httpApi.users()]);
         this.user = me.user;
         this.users = users.users;
         if (this.user) {
@@ -381,11 +229,8 @@ const app = createApp({
       if (!this.newUserName) return;
       this.error = '';
       try {
-        await api.createUser(this.newUserName);
-        this.newUserName = '';
-        this.characters = [];
-        this.clearSelection();
-        await this.refreshSession();
+        await httpApi.createUser(this.newUserName);
+        window.location.reload();
       } catch (error) {
         this.error = error.message;
       }
@@ -393,36 +238,25 @@ const app = createApp({
     async selectUser(profile) {
       this.error = '';
       try {
-        await api.selectUser(profile.id);
-        this.characters = [];
-        this.clearSelection();
-        await this.refreshSession();
+        await httpApi.selectUser(profile.id);
+        window.location.reload();
       } catch (error) {
         this.error = error.message;
       }
     },
     async switchProfile() {
-      if (this.isGenerating) return;
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
+      if (this.extensionBusy) return;
       try {
-        await api.logout();
+        await httpApi.logout();
       } catch {}
-      this.user = null;
-      this.characters = [];
-      this.clearSelection();
-      this.characterModalOpen = false;
-      this.connectionsOpen = false;
-      await this.refreshSession();
+      window.location.reload();
     },
     async loadCharacters() {
-      const data = await api.characters();
+      const data = await httpApi.characters();
       this.characters = data.characters;
     },
     async reloadCharacters() {
-      if (this.isGenerating) return;
+      if (this.extensionBusy) return;
       this.error = '';
       const previous = this.selectedCharacter;
       try {
@@ -437,23 +271,22 @@ const app = createApp({
         await this.loadChats(next);
         const stillOpen = this.selectedChat && this.chats.some(chat => chat.name === this.selectedChat.name);
         if (!stillOpen) {
+          const hadChat = Boolean(this.selectedChat);
           this.selectedChat = null;
           this.messages = [];
           this.chatHeader = null;
           this.chatRevision = null;
           this.chatWarnings = [];
+          if (hadChat) emitExtensionEvent('chatClosed', {});
         }
       } catch (error) {
         this.error = error.message;
       }
     },
     async selectCharacter(character, openFirst = false) {
-      if (this.isGenerating) return;
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
+      if (this.extensionBusy) return;
       this.error = '';
+      const hadChat = Boolean(this.selectedChat);
       this.selectedCharacter = character;
       this.selectedChat = null;
       this.chatHeader = null;
@@ -464,13 +297,12 @@ const app = createApp({
       this.characterCard = null;
       this.draftMessage = '';
       this.openReasoning = [];
-      this.cancelEdit();
-      this.clearHistory();
       this.streamingText = '';
       this.streamingReasoning = '';
       this.streamingHasContent = false;
       this.draftReasoningOpen = false;
       this.generationStartedAt = null;
+      if (hadChat) emitExtensionEvent('chatClosed', {});
       if (this.isSmallScreen()) {
         this.characterPanelOpen = false;
         this.chatPanelOpen = true;
@@ -486,35 +318,33 @@ const app = createApp({
       }
     },
     async loadChats(character) {
-      const data = await api.chats(character.id);
+      const data = await httpApi.chats(character.id);
       this.chats = data.chats;
     },
     async reloadChats() {
-      if (this.isGenerating || !this.selectedCharacter) return;
+      if (this.extensionBusy || !this.selectedCharacter) return;
       this.error = '';
       try {
         await this.loadChats(this.selectedCharacter);
         const stillOpen = this.selectedChat && this.chats.some(chat => chat.name === this.selectedChat.name);
         if (!stillOpen) {
+          const hadChat = Boolean(this.selectedChat);
           this.selectedChat = null;
           this.messages = [];
           this.chatHeader = null;
           this.chatRevision = null;
           this.chatWarnings = [];
+          if (hadChat) emitExtensionEvent('chatClosed', {});
         }
       } catch (error) {
         this.error = error.message;
       }
     },
     async createChat() {
-      if (this.isGenerating || !this.selectedCharacter) return;
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
+      if (this.extensionBusy || !this.selectedCharacter) return;
       this.error = '';
       try {
-        const data = await api.createChat(this.selectedCharacter.id);
+        const data = await httpApi.createChat(this.selectedCharacter.id);
         await this.loadChats(this.selectedCharacter);
         const created = this.chats.find(chat => chat.name === data.chat.name) || { name: data.chat.name };
         await this.openChat(created);
@@ -523,11 +353,7 @@ const app = createApp({
       }
     },
     async openChat(chat) {
-      if (this.isGenerating) return;
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
+      if (this.extensionBusy) return;
       if (chat.error) {
         this.error = chat.error;
         return;
@@ -536,7 +362,7 @@ const app = createApp({
       this.chatLoading = true;
       this.error = '';
       try {
-        const data = await api.chat(this.selectedCharacter.id, chat.name);
+        const data = await httpApi.chat(this.selectedCharacter.id, chat.name);
         this.selectedChat = {
           characterId: this.selectedCharacter.id,
           characterName: this.selectedCharacter.name,
@@ -547,13 +373,20 @@ const app = createApp({
         this.messages = data.messages;
         this.chatWarnings = data.warnings || [];
         this.openReasoning = [];
-        this.cancelEdit();
-        this.resetHistory();
         this.streamingText = '';
         this.streamingReasoning = '';
         this.streamingHasContent = false;
         this.draftReasoningOpen = false;
         this.generationStartedAt = null;
+        emitExtensionEvent('chatOpened', {
+          chat: {
+            name: chat.name,
+            characterId: this.selectedCharacter.id,
+            characterName: this.selectedCharacter.name,
+            revision: this.chatRevision
+          },
+          messages: cloneMessages(this.messages)
+        });
         if (this.isSmallScreen()) this.chatPanelOpen = false;
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
@@ -563,6 +396,7 @@ const app = createApp({
       }
     },
     clearSelection() {
+      const hadChat = Boolean(this.selectedChat);
       this.selectedCharacter = null;
       this.selectedChat = null;
       this.chats = [];
@@ -573,13 +407,12 @@ const app = createApp({
       this.characterCard = null;
       this.draftMessage = '';
       this.openReasoning = [];
-      this.cancelEdit();
-      this.clearHistory();
       this.streamingText = '';
       this.streamingReasoning = '';
       this.streamingHasContent = false;
       this.draftReasoningOpen = false;
       this.generationStartedAt = null;
+      if (hadChat) emitExtensionEvent('chatClosed', {});
     },
     scrollMessagesToBottom() {
       this.$nextTick(() => {
@@ -601,13 +434,13 @@ const app = createApp({
       if (this.characterCard && this.characterCard.id === this.selectedCharacter.id) {
         return this.characterCard;
       }
-      const data = await api.character(this.selectedCharacter.id);
+      const data = await httpApi.character(this.selectedCharacter.id);
       this.characterCard = data.character;
       return data.character;
     },
     async persistChat(messages = this.messages) {
       if (!this.selectedChat || !this.selectedCharacter) return;
-      const data = await api.saveChat(this.selectedCharacter.id, this.selectedChat.name, {
+      const data = await httpApi.saveChat(this.selectedCharacter.id, this.selectedChat.name, {
         header: this.chatHeader,
         messages,
         expectedRevision: this.chatRevision
@@ -617,6 +450,75 @@ const app = createApp({
         this.chatWarnings = data.warnings;
       }
       this.refreshChatSummary(messages);
+    },
+    chatInfo() {
+      if (!this.selectedChat || !this.selectedCharacter) return null;
+      return {
+        name: this.selectedChat.name,
+        characterId: this.selectedCharacter.id,
+        characterName: this.selectedCharacter.name,
+        revision: this.chatRevision
+      };
+    },
+    extensionGetMessages() {
+      return cloneMessages(this.messages);
+    },
+    extensionGetChat() {
+      return this.chatInfo();
+    },
+    async extensionReplaceMessages(messages, options = {}) {
+      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+      if (this.isGenerating) throw new Error('Cannot change messages while generating');
+      if (!Array.isArray(messages)) throw new Error('messages must be an array');
+      const previousMessages = this.messages;
+      const previousRevision = this.chatRevision;
+      this.messages = cloneMessages(messages);
+      if (options.resetReasoning) this.openReasoning = [];
+      try {
+        await this.persistChat();
+      } catch (error) {
+        this.messages = previousMessages;
+        this.chatRevision = previousRevision;
+        this.refreshChatSummary();
+        throw error;
+      }
+      const chat = this.chatInfo();
+      this.scrollMessagesToBottom();
+      emitExtensionEvent('messagesChanged', {
+        source: options.source || 'extension',
+        messages: cloneMessages(this.messages),
+        chat
+      });
+      return chat;
+    },
+    async extensionRemoveMessage(index, options = {}) {
+      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+      if (this.isGenerating) throw new Error('Cannot change messages while generating');
+      const message = this.messages[index];
+      if (!message) throw new Error('Message not found');
+      const previousMessages = this.messages;
+      const previousRevision = this.chatRevision;
+      this.messages = this.messages.filter((item, itemIndex) => itemIndex !== index);
+      this.openReasoning = [];
+      try {
+        await this.persistChat();
+      } catch (error) {
+        this.messages = previousMessages;
+        this.chatRevision = previousRevision;
+        this.refreshChatSummary();
+        throw error;
+      }
+      const chat = this.chatInfo();
+      this.scrollMessagesToBottom();
+      emitExtensionEvent('messagesChanged', {
+        source: options.source || 'delete',
+        messages: cloneMessages(this.messages),
+        chat
+      });
+      return chat;
+    },
+    extensionNotify(message) {
+      this.error = String(message);
     },
     finalizeAssistantMessage() {
       const text = this.streamingText.trim();
@@ -651,11 +553,7 @@ const app = createApp({
       this.sendMessage();
     },
     async sendMessage() {
-      if (this.isGenerating) return;
-      if (this.editing) {
-        const saved = await this.saveEdit();
-        if (!saved) return;
-      }
+      if (this.extensionBusy) return;
       const text = this.draftMessage.trim();
       if (!text || !this.selectedChat || !this.selectedCharacter) return;
       this.draftMessage = '';
@@ -672,7 +570,11 @@ const app = createApp({
       this.$nextTick(() => this.$refs.composerInput?.focus());
       try {
         await this.persistChat();
-        this.recordHistory();
+        emitExtensionEvent('messagesChanged', {
+          source: 'user-message',
+          messages: cloneMessages(this.messages),
+          chat: this.chatInfo()
+        });
       } catch (error) {
         this.messages.pop();
         this.draftMessage = text;
@@ -688,6 +590,7 @@ const app = createApp({
     async generateReply() {
       if (!this.selectedCharacter || !this.selectedChat) return;
       this.isGenerating = true;
+      beginActivity('generating');
       this.streamingText = '';
       this.streamingReasoning = '';
       this.streamingHasContent = false;
@@ -708,6 +611,7 @@ const app = createApp({
               this.streamingHasContent = true;
               this.draftReasoningOpen = false;
             }
+            emitExtensionEvent('streamDelta', { text: event.text });
             this.scrollMessagesToBottom();
           } else if (event.type === 'reasoning') {
             this.streamingReasoning += event.text;
@@ -719,7 +623,13 @@ const app = createApp({
         });
         const added = this.finalizeAssistantMessage();
         await this.persistChat();
-        if (added) this.recordHistory();
+        if (added) {
+          emitExtensionEvent('messagesChanged', {
+            source: 'assistant-message',
+            messages: cloneMessages(this.messages),
+            chat: this.chatInfo()
+          });
+        }
         await this.loadChats(this.selectedCharacter);
       } catch (error) {
         const aborted = error?.name === 'AbortError';
@@ -728,7 +638,13 @@ const app = createApp({
         if (hadPartial) {
           try {
             await this.persistChat();
-            if (added) this.recordHistory();
+            if (added) {
+              emitExtensionEvent('messagesChanged', {
+                source: 'assistant-message',
+                messages: cloneMessages(this.messages),
+                chat: this.chatInfo()
+              });
+            }
           } catch (persistError) {
             this.error = persistError.message;
           }
@@ -741,15 +657,18 @@ const app = createApp({
         }
       } finally {
         this.isGenerating = false;
+        endActivity('generating');
         this.generationController = null;
         this.streamingText = '';
         this.streamingReasoning = '';
         this.streamingHasContent = false;
         this.draftReasoningOpen = false;
         this.generationStartedAt = null;
+        emitExtensionEvent('generationFinished', { chat: this.chatInfo() });
       }
     },
     openCharacterModal() {
+      if (this.extensionBusy) return;
       this.characterForm = emptyCharacterForm();
       this.characterError = '';
       this.characterModalOpen = true;
@@ -759,6 +678,7 @@ const app = createApp({
       this.characterModalOpen = false;
     },
     async createCharacter() {
+      if (this.extensionBusy) return;
       this.characterError = '';
       if (!this.characterForm.name.trim()) {
         this.characterError = 'Name is required.';
@@ -766,7 +686,7 @@ const app = createApp({
       }
       this.characterSaving = true;
       try {
-        const data = await api.createCharacter(this.characterForm);
+        const data = await httpApi.createCharacter(this.characterForm);
         this.characterModalOpen = false;
         this.characterForm = emptyCharacterForm();
         await this.loadCharacters();
@@ -800,7 +720,7 @@ const app = createApp({
       this.connectionsOpen = false;
     },
     async loadProviders() {
-      const data = await api.providers();
+      const data = await httpApi.providers();
       this.providers = data.providers;
       this.defaultProviderId = data.defaultProvider;
     },
@@ -828,7 +748,7 @@ const app = createApp({
     },
     applyProviderPreset(name) {
       const presets = {
-        openai: { id: 'openai', baseUrl: 'https://api.openai.com/v1' },
+        openai: { id: 'openai', baseUrl: 'https://httpApi.openai.com/v1' },
         ollama: { id: 'ollama', baseUrl: 'http://localhost:11434/v1' },
         lmstudio: { id: 'lmstudio', baseUrl: 'http://localhost:1234/v1' },
         koboldcpp: { id: 'koboldcpp', baseUrl: 'http://localhost:5001/v1' }
@@ -878,7 +798,7 @@ const app = createApp({
       else if (this.providerForm.clearApiKey) payload.clearApiKey = true;
       this.providerSaving = true;
       try {
-        const data = await api.saveProvider(id, payload);
+        const data = await httpApi.saveProvider(id, payload);
         await this.loadProviders();
         const saved = this.providers.find(provider => provider.id === data.provider.id);
         if (saved) this.editProvider(saved);
@@ -896,7 +816,7 @@ const app = createApp({
       this.providerError = '';
       this.providerNotice = '';
       try {
-        const data = await api.deleteProvider(this.providerOriginalId);
+        const data = await httpApi.deleteProvider(this.providerOriginalId);
         this.providers = data.providers;
         this.defaultProviderId = data.defaultProvider;
         if (this.providers.length > 0) {
@@ -910,6 +830,44 @@ const app = createApp({
         this.providerError = error.message;
       } finally {
         this.providerSaving = false;
+      }
+    },
+    async openExtensions() {
+      this.extensionsError = '';
+      this.extensionsSaving = false;
+      this.extensionsOpen = true;
+      try {
+        const data = await httpApi.extensions();
+        this.extensionsList = data.extensions;
+        const draft = {};
+        for (const extension of data.extensions) draft[extension.id] = extension.enabled;
+        this.extensionsDraft = draft;
+      } catch (error) {
+        this.extensionsError = error.message;
+      }
+    },
+    closeExtensions() {
+      if (this.extensionsSaving) return;
+      this.extensionsOpen = false;
+    },
+    async applyExtensions() {
+      if (!this.hasExtensionChanges) {
+        this.extensionsOpen = false;
+        return;
+      }
+      this.extensionsError = '';
+      this.extensionsSaving = true;
+      const updates = {};
+      for (const extension of this.extensionsList) {
+        const enabled = Boolean(this.extensionsDraft[extension.id]);
+        if (enabled !== extension.enabled) updates[extension.id] = enabled;
+      }
+      try {
+        await httpApi.setExtensions(updates);
+        window.location.reload();
+      } catch (error) {
+        this.extensionsError = error.message;
+        this.extensionsSaving = false;
       }
     }
   }
@@ -934,4 +892,8 @@ app.directive('autosize', {
   }
 });
 
-app.mount('#app');
+window.tavern = extensionApi;
+
+loadExtensions(extensionApi)
+  .catch(error => console.error('Failed to load extensions', error))
+  .finally(() => app.mount('#app'));

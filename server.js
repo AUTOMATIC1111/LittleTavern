@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
 import { createCharacter, createChat, getCharacterCard, listCharacters } from './lib/characters.js';
+import { EXTENSIONS_ROOT, listExtensions, readExtensionStyles, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import {
   ChatNotFoundError,
   CorruptChatError,
@@ -343,6 +344,79 @@ async function handleProviderRoutes(request, response, pathname) {
   return true;
 }
 
+async function serveStyles(response) {
+  let css;
+  try {
+    css = await fs.readFile(path.join(PUBLIC_ROOT, 'style.css'), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      sendJson(response, 404, { error: 'Not found' });
+      return;
+    }
+    throw error;
+  }
+
+  for (const style of await readExtensionStyles()) {
+    css += `\n\n/* ${style.source} */\n${style.content}\n`;
+  }
+
+  response.writeHead(200, {
+    'Content-Type': 'text/css; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  response.end(css);
+}
+
+async function serveExtensionAsset(request, response, pathname) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid path' });
+    return;
+  }
+
+  const relative = decoded.replace(/^\/extensions\/?/, '');
+  if (!relative) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+
+  const target = path.resolve(EXTENSIONS_ROOT, relative);
+  if (!isInside(EXTENSIONS_ROOT, target)) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+
+  try {
+    const stats = await fs.stat(target);
+    if (!stats.isFile()) {
+      sendJson(response, 404, { error: 'Not found' });
+      return;
+    }
+    const data = await fs.readFile(target);
+    response.writeHead(200, {
+      'Content-Type': MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': data.length,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    response.end(request.method === 'HEAD' ? undefined : data);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      sendJson(response, 404, { error: 'Not found' });
+      return;
+    }
+    throw error;
+  }
+}
+
 async function serveStatic(request, response, pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     sendJson(response, 405, { error: 'Method not allowed' });
@@ -442,6 +516,60 @@ async function handleApi(request, response, pathname) {
     return;
   }
 
+  if (request.method === 'GET' && pathname === '/api/extensions') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    sendJson(response, 200, { extensions: await listExtensions(user) });
+    return;
+  }
+
+  if (request.method === 'PUT' && pathname === '/api/extensions') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return;
+    }
+    try {
+      const extensions = await setExtensionsEnabled(user, body.extensions);
+      sendJson(response, 200, { extensions });
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/api/extensions/')) {
+    const match = pathname.match(/^\/api\/extensions\/([a-z0-9][a-z0-9-]{0,31})$/);
+    if (!match) {
+      sendJson(response, 404, { error: 'Not found' });
+      return;
+    }
+    if (request.method !== 'PUT') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    const user = await requireUser(request, response);
+    if (!user) return;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return;
+    }
+    try {
+      const extensions = await setExtensionEnabled(user, match[1], body.enabled);
+      sendJson(response, 200, { extensions });
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+    }
+    return;
+  }
+
   if (request.method === 'GET' && pathname === '/api/characters') {
     const user = await requireUser(request, response);
     if (!user) return;
@@ -495,6 +623,14 @@ async function handleApi(request, response, pathname) {
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
+    if (url.pathname === '/style.css') {
+      await serveStyles(response);
+      return;
+    }
+    if (url.pathname.startsWith('/extensions/')) {
+      await serveExtensionAsset(request, response, url.pathname);
+      return;
+    }
     if (url.pathname.startsWith('/api/')) {
       await handleApi(request, response, url.pathname);
       return;

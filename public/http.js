@@ -1,0 +1,86 @@
+async function request(path, options = {}) {
+  const response = await fetch(path, options);
+  const contentType = response.headers.get('content-type') || '';
+  const data = contentType.includes('application/json') ? await response.json() : null;
+  if (!response.ok) {
+    const error = new Error(data?.error || response.statusText || 'Request failed');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function jsonRequest(path, method, body) {
+  return request(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}
+
+function characterPath(characterId, suffix = '') {
+  return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
+}
+
+export const api = {
+  me: () => request('/api/me'),
+  users: () => request('/api/users'),
+  createUser: name => jsonRequest('/api/users', 'POST', { name }),
+  selectUser: userId => jsonRequest('/api/users/select', 'POST', { userId }),
+  logout: () => jsonRequest('/api/users/select', 'DELETE'),
+  characters: () => request('/api/characters'),
+  character: characterId => request(characterPath(characterId)),
+  createCharacter: character => jsonRequest('/api/characters', 'POST', character),
+  chats: characterId => request(characterPath(characterId, '/chats')),
+  createChat: characterId => jsonRequest(characterPath(characterId, '/chats'), 'POST', {}),
+  chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),
+  saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
+  providers: () => request('/api/providers'),
+  saveProvider: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'PUT', provider),
+  deleteProvider: id => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'DELETE'),
+  extensions: () => request('/api/extensions'),
+  setExtension: (id, enabled) => jsonRequest(`/api/extensions/${encodeURIComponent(id)}`, 'PUT', { enabled }),
+  setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates })
+};
+
+export async function streamGenerate(messages, signal, onEvent) {
+  const response = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+    signal
+  });
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+    throw new Error(data?.error || response.statusText || 'Generation failed');
+  }
+  if (!response.body) throw new Error('Generation stream is not available');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let newline;
+      while ((newline = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (!line) continue;
+        onEvent(JSON.parse(line));
+      }
+    }
+
+    buffer += decoder.decode();
+    const tail = buffer.trim();
+    if (tail) onEvent(JSON.parse(tail));
+  } finally {
+    reader.releaseLock();
+  }
+}

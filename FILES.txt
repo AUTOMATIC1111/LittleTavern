@@ -7,20 +7,34 @@ lib/users.js: user registry, handles, per-user directory setup
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic file writes
 lib/settings.js: per-user settings read and write
+lib/extensions.js: extension manifests, enablement, and style aggregation
 lib/characters.js: character card discovery and creation
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/providers.js: OpenAI-compatible provider adapters and normalized streaming
 public/index.html: Vue shell and profile, character, and chat views
 public/app.js: Vue application state and session flow
-public/api.js: client API helpers
+public/http.js: client HTTP helpers
+public/api.js: public extension API facade
+public/extension-core/events.js: extension event bus
+public/extension-core/registry.js: extension action and body registries
+public/extension-core/activity.js: shared busy state for extensions
+public/extension-core/services.js: bridge from extension API to the Vue app
+public/extension-core/loader.js: enabled extension loader
 public/parser.js: markdown parser and one-shot renderer
 public/prompt.js: prompt assembly for generation
 public/style.css: application styling
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
+extensions/message-editing/manifest.json: message editing extension manifest
+extensions/message-editing/client.js: message editing extension client
+extensions/message-editing/style.css: message editing extension styles
+extensions/local-history/manifest.json: local history extension manifest
+extensions/local-history/client.js: local history extension client
+extensions/local-history/style.css: local history extension styles
 tests/storage.test.js: storage format, revision, backup, and path tests
 tests/providers.test.js: provider settings, SSE normalization, and validation tests
 tests/library.test.js: character and chat listing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
+tests/extensions.test.js: extension manifest, enablement, and style tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

@@ -1,0 +1,30 @@
+let app = null;
+
+export function bindApp(instance) {
+  app = instance;
+}
+
+function requireApp() {
+  if (!app) throw new Error('Extension API is not ready');
+  return app;
+}
+
+export function getMessages() {
+  return requireApp().extensionGetMessages();
+}
+
+export function getChat() {
+  return requireApp().extensionGetChat();
+}
+
+export function replaceMessages(messages, options) {
+  return requireApp().extensionReplaceMessages(messages, options);
+}
+
+export function removeMessage(index, options) {
+  return requireApp().extensionRemoveMessage(index, options);
+}
+
+export function notify(message) {
+  requireApp().extensionNotify(message);
+}

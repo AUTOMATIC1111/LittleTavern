@@ -1,0 +1,255 @@
+import { reactive } from 'vue';
+
+function reasoningOf(message) {
+  const extra = message?.extra;
+  if (!extra) return '';
+  if (typeof extra.reasoning === 'string') return extra.reasoning;
+  if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
+  return '';
+}
+
+function clone(messages) {
+  return JSON.parse(JSON.stringify(messages));
+}
+
+export function setup(api) {
+  const state = reactive({
+    index: null,
+    draft: '',
+    reasoningDraft: '',
+    saving: false
+  });
+
+  let savePromise = null;
+
+  function isEditing(index) {
+    return state.index === index;
+  }
+
+  function beginEditing(index) {
+    if (state.index !== null || api.activity.isBusy()) return;
+    const messages = api.messages.get();
+    const message = messages[index];
+    if (!message) return;
+    state.index = index;
+    state.draft = message.mes || '';
+    state.reasoningDraft = reasoningOf(message);
+    state.saving = false;
+    savePromise = null;
+    api.activity.begin('message-editing');
+  }
+
+  function cancelEditing() {
+    const wasEditing = state.index !== null;
+    state.index = null;
+    state.draft = '';
+    state.reasoningDraft = '';
+    state.saving = false;
+    if (wasEditing) api.activity.end('message-editing');
+  }
+
+  async function saveEditing() {
+    if (state.index === null) return true;
+    if (savePromise) return savePromise;
+    const promise = performSave();
+    savePromise = promise;
+    try {
+      return await promise;
+    } finally {
+      if (savePromise === promise) savePromise = null;
+    }
+  }
+
+  async function performSave() {
+    if (state.index === null) return true;
+    const index = state.index;
+    const messages = api.messages.get();
+    const message = messages[index];
+    if (!message) {
+      cancelEditing();
+      return true;
+    }
+
+    const originalReasoning = reasoningOf(message);
+    if (state.draft === (message.mes || '') && state.reasoningDraft === originalReasoning) {
+      cancelEditing();
+      return true;
+    }
+
+    const updated = { ...message, mes: state.draft };
+    if (Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
+      updated.swipes = [...message.swipes];
+      updated.swipes[message.swipe_id] = state.draft;
+    }
+    if (state.reasoningDraft !== originalReasoning) {
+      updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
+    }
+
+    const nextMessages = messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
+
+    state.saving = true;
+    try {
+      await api.messages.replace(nextMessages, { source: 'edit' });
+      cancelEditing();
+      return true;
+    } catch (error) {
+      api.ui.notify(error.message);
+      if (error.status === 409) cancelEditing();
+      return false;
+    } finally {
+      state.saving = false;
+    }
+  }
+
+  async function startEditing(index) {
+    if (api.activity.isBusy() && state.index === null) return;
+    if (state.index === index) return;
+    if (state.index !== null) {
+      const saved = await saveEditing();
+      if (!saved) return;
+    }
+    beginEditing(index);
+  }
+
+  async function deleteMessage(index) {
+    if (state.index === index) {
+      cancelEditing();
+    } else if (state.index !== null) {
+      const saved = await saveEditing();
+      if (!saved) return;
+    }
+    try {
+      await api.messages.remove(index, { source: 'delete' });
+    } catch (error) {
+      api.ui.notify(error.message);
+    }
+  }
+
+  const MessageActions = {
+    props: ['message', 'index'],
+    template: `
+      <button v-if="!editing" type="button" class="message-action" title="Edit message" aria-label="Edit message" data-message-edit :disabled="busy" @click="edit">
+        <span class="icon icon-edit" aria-hidden="true"></span>
+      </button>
+      <button v-else type="button" class="message-action active" title="Save edit" aria-label="Save edit" data-message-edit :disabled="saving" @click="save">
+        <span class="icon icon-edit" aria-hidden="true"></span>
+      </button>
+      <button v-if="editing" type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit" :disabled="saving" @click="cancel">
+        <span class="icon icon-close" aria-hidden="true"></span>
+      </button>
+      <button v-if="!editing" type="button" class="message-action" title="Delete message" aria-label="Delete message" data-message-delete :disabled="busy" @click="remove">
+        <span class="icon icon-trash" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      editing() {
+        return isEditing(this.index);
+      },
+      saving() {
+        return state.saving;
+      },
+      busy() {
+        return api.activity.busy.value && state.index === null;
+      }
+    },
+    methods: {
+      edit() {
+        startEditing(this.index);
+      },
+      save() {
+        saveEditing();
+      },
+      cancel() {
+        cancelEditing();
+      },
+      remove() {
+        deleteMessage(this.index);
+      }
+    }
+  };
+
+  const MessageEditor = {
+    props: ['message', 'index'],
+    template: `<textarea v-autosize class="message-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    computed: {
+      draft() {
+        return state.draft;
+      },
+      saving() {
+        return state.saving;
+      }
+    },
+    mounted() {
+      this.$nextTick(() => {
+        this.$el.focus();
+        this.resize();
+      });
+    },
+    updated() {
+      this.$nextTick(() => this.resize());
+    },
+    methods: {
+      onInput(event) {
+        state.draft = event.target.value;
+      },
+      resize() {
+        const element = this.$el;
+        element.style.height = 'auto';
+        element.style.height = `${element.scrollHeight}px`;
+      }
+    }
+  };
+
+  const ReasoningEditor = {
+    props: ['message', 'index'],
+    template: `<textarea v-autosize class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
+    computed: {
+      draft() {
+        return state.reasoningDraft;
+      },
+      saving() {
+        return state.saving;
+      }
+    },
+    mounted() {
+      this.$nextTick(() => this.resize());
+    },
+    updated() {
+      this.$nextTick(() => this.resize());
+    },
+    methods: {
+      onInput(event) {
+        state.reasoningDraft = event.target.value;
+      },
+      resize() {
+        const element = this.$el;
+        element.style.height = 'auto';
+        element.style.height = `${element.scrollHeight}px`;
+      }
+    }
+  };
+
+  const disposers = [
+    api.ui.registerMessageAction({ id: 'message-editing.actions', component: MessageActions, order: 10 }),
+    api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, order: 10 }),
+    api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
+    api.events.on('chatOpened', () => cancelEditing()),
+    api.events.on('chatClosed', () => cancelEditing())
+  ];
+
+  function handleOutside(event) {
+    if (state.index === null) return;
+    if (event.target.closest?.('[data-message-edit], [data-message-delete]')) return;
+    const article = event.target.closest?.('[data-message-index]');
+    if (article && Number(article.dataset.messageIndex) === state.index) return;
+    saveEditing();
+  }
+
+  document.addEventListener('pointerdown', handleOutside);
+
+  return () => {
+    document.removeEventListener('pointerdown', handleOutside);
+    cancelEditing();
+    for (const dispose of disposers) dispose();
+  };
+}
