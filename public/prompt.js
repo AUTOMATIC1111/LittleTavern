@@ -16,10 +16,15 @@ export function buildPrompt(character, userName, messages) {
   for (const message of messages || []) {
     if (message?.is_system) continue;
     if (typeof message?.mes !== 'string') continue;
-    history.push({
+    const mapped = {
       role: message.is_user ? 'user' : 'assistant',
       content: substitute(message.mes, name, userName)
-    });
+    };
+    const reasoning = message.extra?.reasoning;
+    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
+      mapped.reasoning_content = substitute(reasoning, name, userName);
+    }
+    history.push(mapped);
   }
 
   return [

@@ -21,6 +21,7 @@ function emptyProviderForm() {
     apiKey: '',
     defaultModel: '',
     defaultParams: '{ "temperature": 0.8 }',
+    reasoningField: 'reasoning_content',
     makeDefault: false,
     clearApiKey: false
   };
@@ -818,6 +819,7 @@ const app = createApp({
         apiKey: '',
         defaultModel: provider.defaultModel,
         defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
+        reasoningField: provider.reasoningField || 'reasoning_content',
         makeDefault: provider.id === this.defaultProviderId,
         clearApiKey: false
       };
@@ -868,6 +870,7 @@ const app = createApp({
         baseUrl: this.providerForm.baseUrl.trim(),
         defaultModel: this.providerForm.defaultModel,
         defaultParams,
+        reasoningField: this.providerForm.reasoningField,
         makeDefault: this.providerForm.makeDefault
       };
       const apiKey = this.providerForm.apiKey.trim();

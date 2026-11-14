@@ -365,6 +365,16 @@
                 <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Default params JSON"></textarea>
               </label>
 
+              <label>
+                <span>Reasoning context</span>
+                <select v-model="providerForm.reasoningField" aria-label="Reasoning context">
+                  <option value="none">Do not send</option>
+                  <option value="reasoning_content">reasoning_content (llama.cpp, older vLLM)</option>
+                  <option value="reasoning">reasoning (newer vLLM, GPT-OSS convention)</option>
+                </select>
+                <small>Sends previous assistant reasoning back on later requests. Use none if the server does not support it.</small>
+              </label>
+
               <label class="checkbox">
                 <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
                 <span>Use as default connection</span>

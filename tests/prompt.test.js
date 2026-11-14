@@ -56,3 +56,15 @@ test('skips system messages and empty history', () => {
     { role: 'user', content: 'Hello.' }
   ]);
 });
+
+test('includes prior assistant reasoning as reasoning_content', () => {
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden {{char}} thought.' } },
+    { is_user: true, mes: 'Next.' }
+  ]);
+
+  assert.equal(prompt[1].role, 'assistant');
+  assert.equal(prompt[1].content, 'Visible.');
+  assert.equal(prompt[1].reasoning_content, 'Hidden Iris thought.');
+  assert.equal(prompt[2].reasoning_content, undefined);
+});

@@ -53,6 +53,7 @@ test('saves providers with masked keys and preserves them on update', async () =
     defaultModel: 'test-model',
     defaultParams: { temperature: 0.4 },
     timeoutMs: 300000,
+    reasoningField: 'reasoning_content',
     hasApiKey: true
   });
   assert.equal(saved.apiKey, undefined);
@@ -197,6 +198,10 @@ test('validates provider configuration and requests', async () => {
     providers.saveProvider(user, 'bad', { defaultModel: 'm' }),
     providers.ProviderInputError
   );
+  await assert.rejects(
+    providers.saveProvider(user, 'bad', { baseUrl: 'http://example.com/v1', reasoningField: 'invalid' }),
+    providers.ProviderInputError
+  );
 
   await providers.saveProvider(user, 'mock', {
     baseUrl: 'http://provider.test/v1',
@@ -229,6 +234,72 @@ test('validates provider configuration and requests', async () => {
     }, { fetch: fakeFetch })),
     providers.ProviderInputError
   );
+});
+
+test('maps reasoning into the configured provider field', async () => {
+  const user = { handle: 'reasoning-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm',
+    reasoningField: 'reasoning'
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'hello', reasoning_content: 'thought' }
+    ]
+  }, { fetch: fakeFetch }));
+
+  assert.equal(captured.messages[1].reasoning, 'thought');
+  assert.equal(captured.messages[1].reasoning_content, undefined);
+  assert.equal(captured.messages[0].reasoning, undefined);
+});
+
+test('can disable reasoning and defaults to reasoning_content', async () => {
+  const user = { handle: 'reasoning-mode-user' };
+  await providers.saveProvider(user, 'plain', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm',
+    reasoningField: 'none'
+  });
+  await providers.saveProvider(user, 'default', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const captured = {};
+  const fakeFetch = async (url, options) => {
+    captured.body = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const messages = [
+    { role: 'assistant', content: 'hello', reasoning_content: 'thought' }
+  ];
+
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages }, { fetch: fakeFetch }));
+  assert.equal(captured.body.messages[0].reasoning, undefined);
+  assert.equal(captured.body.messages[0].reasoning_content, undefined);
+
+  await collect(providers.streamGenerate(user, { provider: 'default', messages }, { fetch: fakeFetch }));
+  assert.equal(captured.body.messages[0].reasoning_content, 'thought');
 });
 
 test('deletes providers and picks a new default', async () => {
