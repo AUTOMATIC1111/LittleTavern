@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
-import { createCharacter, createChat, getCharacterCard, listCharacters } from './lib/characters.js';
+import { createCharacter, createChat, getCharacterCard, listCharacters, updateCharacter } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import {
   ChatNotFoundError,
@@ -200,11 +200,26 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (cardMatch) {
-    if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
+    if (request.method === 'GET') {
+      sendJson(response, 200, { character: await getCharacterCard(user, characterId) });
       return true;
     }
-    sendJson(response, 200, { character: await getCharacterCard(user, characterId) });
+    if (request.method === 'PUT') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return true;
+      }
+      try {
+        sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }
 

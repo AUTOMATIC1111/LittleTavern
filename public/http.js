@@ -31,6 +31,7 @@ export const api = {
   characters: () => request('/api/characters'),
   character: characterId => request(characterPath(characterId)),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
+  updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
   chats: characterId => request(characterPath(characterId, '/chats')),
   createChat: characterId => jsonRequest(characterPath(characterId, '/chats'), 'POST', {}),
   chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),

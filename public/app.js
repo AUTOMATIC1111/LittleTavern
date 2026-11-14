@@ -16,7 +16,22 @@ function emptyCharacterForm() {
     personality: '',
     scenario: '',
     first_mes: '',
-    mes_example: ''
+    mes_example: '',
+    system_prompt: '',
+    post_history_instructions: ''
+  };
+}
+
+function characterFormFromCard(card) {
+  return {
+    name: card?.name ?? '',
+    description: card?.description ?? '',
+    personality: card?.personality ?? '',
+    scenario: card?.scenario ?? '',
+    first_mes: card?.first_mes ?? '',
+    mes_example: card?.mes_example ?? '',
+    system_prompt: card?.system_prompt ?? '',
+    post_history_instructions: card?.post_history_instructions ?? ''
   };
 }
 
@@ -72,6 +87,12 @@ const app = createApp({
       characterSaving: false,
       characterError: '',
       characterForm: emptyCharacterForm(),
+      characterEditId: null,
+      characterEditForm: emptyCharacterForm(),
+      characterEditOriginal: null,
+      characterEditError: '',
+      characterEditSaving: false,
+      characterEditLoading: false,
       activeTab: 'chat',
       providers: [],
       defaultProviderId: null,
@@ -240,8 +261,64 @@ const app = createApp({
     async selectTab(tab) {
       if (this.activeTab === tab) return;
       this.activeTab = tab;
+      if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
       if (tab === 'extensions') await this.openExtensions();
+    },
+    async loadCharacterEditor() {
+      if (!this.selectedCharacter) {
+        this.characterEditId = null;
+        this.characterEditForm = emptyCharacterForm();
+        this.characterEditOriginal = null;
+        this.characterEditError = '';
+        return;
+      }
+      if (this.characterEditId === this.selectedCharacter.id) return;
+      this.characterEditLoading = true;
+      this.characterEditError = '';
+      try {
+        const data = await httpApi.character(this.selectedCharacter.id);
+        this.applyCharacterEditor(data.character);
+        this.characterCard = data.character;
+      } catch (error) {
+        this.characterEditError = error.message;
+      } finally {
+        this.characterEditLoading = false;
+      }
+    },
+    applyCharacterEditor(card) {
+      const form = characterFormFromCard(card);
+      this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
+      this.characterEditForm = form;
+      this.characterEditOriginal = { ...form };
+      this.characterEditError = '';
+    },
+    revertCharacterEditor() {
+      if (!this.characterEditOriginal) return;
+      this.characterEditForm = { ...this.characterEditOriginal };
+      this.characterEditError = '';
+    },
+    async saveCharacterEditor() {
+      if (this.characterEditSaving || !this.selectedCharacter) return;
+      if (!this.characterEditForm.name.trim()) {
+        this.characterEditError = 'Name is required.';
+        return;
+      }
+      this.characterEditSaving = true;
+      this.characterEditError = '';
+      try {
+        const data = await httpApi.updateCharacter(this.selectedCharacter.id, this.characterEditForm);
+        this.applyCharacterEditor(data.character);
+        this.characterCard = data.character;
+        await this.loadCharacters();
+        const updated = this.characters.find(character => character.id === this.selectedCharacter.id);
+        if (updated) this.selectedCharacter = updated;
+        if (this.selectedChat) this.selectedChat.characterName = data.character.name;
+      } catch (error) {
+        this.characterEditError = error.message;
+      } finally {
+        this.characterEditSaving = false;
+      }
     },
     async refreshSession() {
       this.loading = true;
@@ -333,6 +410,10 @@ const app = createApp({
       this.messages = [];
       this.chats = [];
       this.characterCard = null;
+      this.characterEditId = null;
+      this.characterEditForm = emptyCharacterForm();
+      this.characterEditOriginal = null;
+      this.characterEditError = '';
       this.draftMessage = '';
       this.openReasoning = [];
       this.streamingText = '';
@@ -354,6 +435,7 @@ const app = createApp({
       } catch (error) {
         this.error = error.message;
       }
+      if (this.activeTab === 'character') await this.loadCharacterEditor();
     },
     async loadChats(character) {
       const data = await httpApi.chats(character.id);
@@ -443,6 +525,10 @@ const app = createApp({
       this.chatRevision = null;
       this.chatWarnings = [];
       this.characterCard = null;
+      this.characterEditId = null;
+      this.characterEditForm = emptyCharacterForm();
+      this.characterEditOriginal = null;
+      this.characterEditError = '';
       this.draftMessage = '';
       this.openReasoning = [];
       this.streamingText = '';

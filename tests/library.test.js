@@ -105,6 +105,38 @@ test('creates a new chat with the character first message', async () => {
   assert.notEqual(second.name, first.name);
 });
 
+test('updates a character card and preserves unknown fields', async () => {
+  await writeFile('characters/Ines.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    extra_top: 'keep',
+    data: {
+      name: 'Ines',
+      description: 'Old',
+      extensions: { foo: 'bar' }
+    }
+  }));
+
+  const updated = await characters.updateCharacter(user, 'Ines', {
+    name: 'Ines Vale',
+    description: 'New',
+    personality: 'Calm'
+  });
+
+  assert.equal(updated.id, 'Ines');
+  assert.equal(updated.name, 'Ines Vale');
+  assert.equal(updated.description, 'New');
+  assert.equal(updated.personality, 'Calm');
+
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines.json'), 'utf8'));
+  assert.equal(raw.extra_top, 'keep');
+  assert.deepEqual(raw.data.extensions, { foo: 'bar' });
+  assert.equal(raw.data.name, 'Ines Vale');
+  assert.equal(raw.data.personality, 'Calm');
+
+  await assert.rejects(characters.updateCharacter(user, 'Ines', { name: '' }));
+});
+
 test('returns full character card fields', async () => {
   await characters.createCharacter(user, {
     name: 'Vale',

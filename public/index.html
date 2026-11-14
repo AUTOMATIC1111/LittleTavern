@@ -49,6 +49,7 @@
         <div class="topbar-main">
           <nav class="tabs" role="tablist" aria-label="Main views">
             <button type="button" class="tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" @click="selectTab('chat')">Chat</button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" @click="selectTab('character')">Character</button>
             <button type="button" class="tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" @click="selectTab('connections')">Connections</button>
             <button type="button" class="tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" @click="selectTab('extensions')">Extensions</button>
             <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" @click="selectTab(tab.id)">{{ tab.label }}</button>
@@ -215,6 +216,56 @@
               </button>
             </form>
           </template>
+          </section>
+
+          <section v-show="activeTab === 'character'" class="tab-panel settings-tab">
+            <div class="settings-scroll">
+              <p v-if="characterEditLoading" class="muted">Loading character...</p>
+              <form v-else-if="selectedCharacter" class="form-grid" @submit.prevent="saveCharacterEditor">
+                <label>
+                  <span>Name</span>
+                  <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
+                </label>
+                <label>
+                  <span>Description</span>
+                  <textarea v-model="characterEditForm.description" rows="4" aria-label="Description"></textarea>
+                </label>
+                <label>
+                  <span>Personality</span>
+                  <textarea v-model="characterEditForm.personality" rows="3" aria-label="Personality"></textarea>
+                </label>
+                <label>
+                  <span>Scenario</span>
+                  <textarea v-model="characterEditForm.scenario" rows="3" aria-label="Scenario"></textarea>
+                </label>
+                <label>
+                  <span>First message</span>
+                  <textarea v-model="characterEditForm.first_mes" rows="4" aria-label="First message"></textarea>
+                </label>
+                <label>
+                  <span>Example messages</span>
+                  <textarea v-model="characterEditForm.mes_example" rows="4" aria-label="Example messages"></textarea>
+                </label>
+                <label>
+                  <span>System prompt</span>
+                  <textarea v-model="characterEditForm.system_prompt" rows="3" aria-label="System prompt"></textarea>
+                </label>
+                <label>
+                  <span>Post-history instructions</span>
+                  <textarea v-model="characterEditForm.post_history_instructions" rows="3" aria-label="Post-history instructions"></textarea>
+                </label>
+                <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
+                <div class="modal-footer">
+                  <span class="spacer"></span>
+                  <button type="button" class="ghost" :disabled="characterEditSaving || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                  <button type="submit" :disabled="characterEditSaving || !characterEditForm.name">Save</button>
+                </div>
+              </form>
+              <div v-else class="empty-state">
+                <p class="empty">Select a character to edit.</p>
+                <button v-if="!characterPanelOpen" type="button" class="secondary-button" @click="toggleCharacters">Show characters</button>
+              </div>
+            </div>
           </section>
 
           <section v-show="activeTab === 'connections'" class="tab-panel settings-tab">
