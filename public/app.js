@@ -104,7 +104,15 @@ const app = createApp({
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
-      extensionsSaving: false
+      extensionsSaving: false,
+      settingsSearch: '',
+      settingsCategory: 'interface',
+      settingsCategories: [
+        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur window' }
+      ],
+      uiSettings: {
+        blur: true
+      }
     };
   },
   computed: {
@@ -131,6 +139,17 @@ const app = createApp({
     },
     hasExtensionChanges() {
       return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
+    },
+    visibleSettingsCategories() {
+      const query = this.settingsSearch.trim().toLowerCase();
+      if (!query) return this.settingsCategories;
+      return this.settingsCategories.filter(category => `${category.label} ${category.keywords}`.toLowerCase().includes(query));
+    },
+    activeSettingsCategory() {
+      return this.settingsCategories.find(category => category.id === this.settingsCategory) || null;
+    },
+    settingsCategoryVisible() {
+      return this.visibleSettingsCategories.some(category => category.id === this.settingsCategory);
     }
   },
   async mounted() {
@@ -182,6 +201,33 @@ const app = createApp({
           characters: this.characterPanelOpen
         }));
       } catch {}
+    },
+    uiSettingsStorageKey() {
+      return this.user ? `little-tavern:ui:${this.user.id}` : '';
+    },
+    loadUiSettings() {
+      const key = this.uiSettingsStorageKey();
+      if (!key) return;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {}
+      if (saved && typeof saved.blur === 'boolean') this.uiSettings.blur = saved.blur;
+      this.applyUiSettings();
+    },
+    applyUiSettings() {
+      document.documentElement.classList.toggle('no-blur', !this.uiSettings.blur);
+    },
+    saveUiSettings() {
+      const key = this.uiSettingsStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ blur: this.uiSettings.blur }));
+      } catch {}
+    },
+    setBlur() {
+      this.applyUiSettings();
+      this.saveUiSettings();
     },
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
@@ -328,6 +374,7 @@ const app = createApp({
         this.user = me.user;
         this.users = users.users;
         if (this.user) {
+          this.loadUiSettings();
           await this.loadCharacters();
           if (this.characters.length > 0 && !this.selectedCharacter) {
             await this.selectCharacter(this.characters[0], true);

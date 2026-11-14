@@ -6,7 +6,7 @@ export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const uiTabs = reactive([]);
 
-const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions']);
+const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 
 function register(list, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
