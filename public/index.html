@@ -127,28 +127,82 @@
                   <p class="muted">{{ selectedChat.name }} · {{ messages.length }} messages</p>
                 </div>
               </div>
-              <button type="button" class="icon-button" title="Reload chat" aria-label="Reload chat" :disabled="isGenerating" @click="reloadChat">
-                <span class="icon icon-refresh" aria-hidden="true"></span>
-              </button>
+              <div class="chat-history-actions">
+                <button type="button" class="icon-button" title="Undo" aria-label="Undo" :disabled="!canUndo || isGenerating || editing || historySaving" @click="undo">
+                  <span class="icon icon-undo" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="icon-button" title="Redo" aria-label="Redo" :disabled="!canRedo || isGenerating || editing || historySaving" @click="redo">
+                  <span class="icon icon-redo" aria-hidden="true"></span>
+                </button>
+              </div>
             </header>
 
             <div class="messages" ref="messagesEl">
-              <article v-for="(message, index) in messages" :key="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
-                <header class="message-header">
-                  <span class="message-name">{{ messageName(message) }}</span>
-                  <span class="message-time">{{ formatDate(message.send_date) }}</span>
-                  <span v-if="message.swipes && message.swipes.length > 1" class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
-                </header>
-                <div class="message-body" v-html="renderMessage(message)"></div>
+              <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
+                <div class="message-gutter">
+                  <span class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
+                  <span class="message-number">#{{ messageNumber(index) }}</span>
+                  <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
+                </div>
+                <div class="message-main">
+                  <header class="message-header">
+                    <span class="message-name">{{ messageName(message) }}</span>
+                    <span class="message-time">{{ formatDate(message.send_date) }}</span>
+                    <span v-if="message.swipes && message.swipes.length > 1" class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
+                    <div class="message-actions">
+                      <button v-if="messageReasoning(message)" type="button" class="message-action reasoning-toggle" :class="{ open: isReasoningOpen(index) }" :aria-expanded="isReasoningOpen(index)" title="Toggle reasoning" @click="toggleReasoning(index)">
+                        <span class="icon icon-chevron" aria-hidden="true"></span>
+                        <span>Reasoning</span>
+                      </button>
+                      <button type="button" class="message-action" :class="{ active: isEditing(index) }" :title="isEditing(index) ? 'Save edit' : 'Edit message'" :aria-label="isEditing(index) ? 'Save edit' : 'Edit message'" :disabled="isGenerating" data-message-edit @click="toggleEdit(index)">
+                        <span class="icon icon-edit" aria-hidden="true"></span>
+                      </button>
+                      <button v-if="isEditing(index)" type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit" :disabled="editSaving" @click="cancelEdit">
+                        <span class="icon icon-close" aria-hidden="true"></span>
+                      </button>
+                      <button v-if="!isEditing(index)" type="button" class="message-action" title="Delete message" aria-label="Delete message" :disabled="isGenerating" data-message-delete @click="deleteMessage(index)">
+                        <span class="icon icon-trash" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  </header>
+
+                  <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
+                    <header class="reasoning-header">
+                      <span>Reasoning</span>
+                    </header>
+                    <textarea v-if="isEditing(index)" v-autosize v-model="editReasoningDraft" rows="1" class="reasoning-edit-input" aria-label="Edit reasoning"></textarea>
+                    <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
+                  </div>
+
+                  <textarea v-if="isEditing(index)" v-autosize v-model="editDraft" rows="1" class="message-edit-input" aria-label="Edit message"></textarea>
+                  <div v-else class="message-body" v-html="renderMessage(message)"></div>
+                </div>
               </article>
+
               <article v-if="isGenerating || streamingText" class="message draft">
-                <header class="message-header">
-                  <span class="message-name">{{ selectedCharacter.name }}</span>
-                  <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
-                </header>
-                <div v-if="streamingText" class="message-body" v-html="renderStreamingMessage()"></div>
-                <p v-else class="muted">Thinking...</p>
+                <div class="message-gutter">
+                  <span class="avatar" aria-hidden="true">{{ initial(selectedCharacter.name) }}</span>
+                  <span class="message-number">#{{ messageNumber(messages.length) }}</span>
+                </div>
+                <div class="message-main">
+                  <header class="message-header">
+                    <span class="message-name">{{ selectedCharacter.name }}</span>
+                    <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
+                    <div class="message-actions">
+                      <button v-if="streamingReasoning" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="draftReasoningOpen = !draftReasoningOpen">
+                        <span class="icon icon-chevron" aria-hidden="true"></span>
+                        <span>Reasoning</span>
+                      </button>
+                    </div>
+                  </header>
+                  <div v-if="draftReasoningOpen && streamingReasoning" class="reasoning-block">
+                    <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
+                  </div>
+                  <div v-if="streamingText" class="message-body" v-html="renderStreamingMessage()"></div>
+                  <p v-else class="muted">Thinking...</p>
+                </div>
               </article>
+
               <p v-if="!messages.length" class="empty">This chat is empty.</p>
             </div>
 

@@ -26,7 +26,11 @@ function emptyProviderForm() {
   };
 }
 
-createApp({
+function cloneMessages(messages) {
+  return JSON.parse(JSON.stringify(messages));
+}
+
+const app = createApp({
   data() {
     const wide = window.innerWidth > 900;
     return {
@@ -49,7 +53,18 @@ createApp({
       isGenerating: false,
       streamingText: '',
       streamingReasoning: '',
+      streamingHasContent: false,
+      draftReasoningOpen: false,
+      generationStartedAt: null,
       generationController: null,
+      editing: null,
+      editDraft: '',
+      editReasoningDraft: '',
+      editSaving: false,
+      historyIndex: -1,
+      historyLength: 0,
+      historySaving: false,
+      openReasoning: [],
       chatPanelOpen: wide,
       characterPanelOpen: wide,
       wasSmall: !wide,
@@ -70,22 +85,38 @@ createApp({
   computed: {
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
+    },
+    canUndo() {
+      return this.historyIndex > 0;
+    },
+    canRedo() {
+      return this.historyIndex >= 0 && this.historyIndex < this.historyLength - 1;
     }
+  },
+  created() {
+    this.historyStack = [];
+    this.editSavePromise = null;
   },
   async mounted() {
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('pointerdown', this.handleOutsideEdit);
     await this.refreshSession();
   },
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('pointerdown', this.handleOutsideEdit);
   },
   methods: {
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },
     handleResize() {
+      this.$nextTick(() => {
+        this.resizeTextarea(this.$el.querySelector('.message-edit-input'));
+        this.resizeTextarea(this.$el.querySelector('.reasoning-edit-input'));
+      });
       const small = this.isSmallScreen();
       if (small === this.wasSmall) return;
       this.wasSmall = small;
@@ -102,6 +133,206 @@ createApp({
     },
     renderStreamingMessage() {
       return parseMarkdown(this.streamingText);
+    },
+    renderStreamingReasoning() {
+      return parseMarkdown(this.streamingReasoning);
+    },
+    renderReasoning(message) {
+      return parseMarkdown(this.messageReasoning(message));
+    },
+    messageReasoning(message) {
+      const extra = message?.extra;
+      if (!extra) return '';
+      if (typeof extra.reasoning === 'string') return extra.reasoning;
+      if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
+      return '';
+    },
+    messageNumber(index) {
+      return String(index + 1).padStart(3, '0');
+    },
+    messageDuration(message) {
+      if (!message?.gen_started || !message?.gen_finished) return '';
+      const start = new Date(message.gen_started).getTime();
+      const end = new Date(message.gen_finished).getTime();
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '';
+      return `${((end - start) / 1000).toFixed(1)}s`;
+    },
+    isReasoningOpen(index) {
+      return Boolean(this.openReasoning[index]);
+    },
+    toggleReasoning(index) {
+      this.openReasoning[index] = !this.openReasoning[index];
+      if (this.isEditing(index) && this.openReasoning[index]) {
+        this.$nextTick(() => {
+          const element = this.$el.querySelector('.reasoning-edit-input');
+          this.resizeTextarea(element);
+          element?.focus();
+        });
+      }
+    },
+    resizeTextarea(element) {
+      if (!element) return;
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    },
+    isEditing(index) {
+      return Boolean(this.editing && this.editing.index === index);
+    },
+    async toggleEdit(index) {
+      if (this.isGenerating) return;
+      if (this.isEditing(index)) {
+        await this.saveEdit();
+        return;
+      }
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
+      const message = this.messages[index];
+      if (!message) return;
+      this.editing = { index };
+      this.editDraft = message.mes || '';
+      this.editReasoningDraft = this.messageReasoning(message);
+      this.$nextTick(() => {
+        const messageInput = this.$el.querySelector('.message-edit-input');
+        this.resizeTextarea(messageInput);
+        messageInput?.focus();
+        this.resizeTextarea(this.$el.querySelector('.reasoning-edit-input'));
+      });
+    },
+    cancelEdit() {
+      this.editing = null;
+      this.editDraft = '';
+      this.editReasoningDraft = '';
+    },
+    async saveEdit() {
+      if (!this.editing) return true;
+      if (this.editSavePromise) return this.editSavePromise;
+      this.editSavePromise = this.performSaveEdit();
+      try {
+        return await this.editSavePromise;
+      } finally {
+        this.editSavePromise = null;
+      }
+    },
+    async performSaveEdit() {
+      if (!this.editing) return true;
+      const { index } = this.editing;
+      const message = this.messages[index];
+      if (!message) {
+        this.cancelEdit();
+        return true;
+      }
+
+      const originalReasoning = this.messageReasoning(message);
+      if (this.editDraft === (message.mes || '') && this.editReasoningDraft === originalReasoning) {
+        this.cancelEdit();
+        return true;
+      }
+
+      const updated = { ...message, mes: this.editDraft };
+      if (Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
+        updated.swipes = [...message.swipes];
+        updated.swipes[message.swipe_id] = this.editDraft;
+      }
+      if (this.editReasoningDraft !== originalReasoning) {
+        updated.extra = { ...(message.extra || {}), reasoning: this.editReasoningDraft };
+      }
+      const updatedMessages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
+
+      this.editSaving = true;
+      try {
+        await this.persistChat(updatedMessages);
+        this.messages[index] = updated;
+        this.recordHistory();
+        this.cancelEdit();
+        return true;
+      } catch (error) {
+        this.error = error.message;
+        if (error.status === 409) {
+          this.cancelEdit();
+          await this.openChat({ name: this.selectedChat.name }).catch(() => {});
+          this.error = 'This chat changed elsewhere. Reloaded it.';
+        }
+        return false;
+      } finally {
+        this.editSaving = false;
+      }
+    },
+    handleOutsideEdit(event) {
+      if (!this.editing) return;
+      if (event.target.closest?.('[data-message-edit], [data-message-delete]')) return;
+      const article = event.target.closest?.('[data-message-index]');
+      if (article && Number(article.dataset.messageIndex) === this.editing.index) return;
+      this.saveEdit();
+    },
+    async deleteMessage(index) {
+      if (this.isGenerating || this.historySaving) return;
+      if (this.editing) {
+        if (this.isEditing(index)) {
+          this.cancelEdit();
+        } else {
+          const saved = await this.saveEdit();
+          if (!saved) return;
+        }
+      }
+      const message = this.messages[index];
+      if (!message) return;
+      this.messages.splice(index, 1);
+      this.openReasoning = [];
+      try {
+        await this.persistChat();
+        this.recordHistory();
+        this.scrollMessagesToBottom();
+      } catch (error) {
+        this.messages.splice(index, 0, message);
+        this.error = error.message;
+      }
+    },
+    resetHistory() {
+      this.historyStack = [cloneMessages(this.messages)];
+      this.historyIndex = 0;
+      this.historyLength = 1;
+    },
+    clearHistory() {
+      this.historyStack = [];
+      this.historyIndex = -1;
+      this.historyLength = 0;
+    },
+    recordHistory() {
+      const snapshot = cloneMessages(this.messages);
+      this.historyStack = this.historyStack.slice(0, this.historyIndex + 1);
+      this.historyStack.push(snapshot);
+      if (this.historyStack.length > 50) this.historyStack.shift();
+      this.historyIndex = this.historyStack.length - 1;
+      this.historyLength = this.historyStack.length;
+    },
+    async undo() {
+      if (!this.canUndo || this.isGenerating || this.editing || this.historySaving) return;
+      await this.applyHistory(this.historyIndex - 1);
+    },
+    async redo() {
+      if (!this.canRedo || this.isGenerating || this.editing || this.historySaving) return;
+      await this.applyHistory(this.historyIndex + 1);
+    },
+    async applyHistory(index) {
+      if (index < 0 || index >= this.historyStack.length) return;
+      const previousIndex = this.historyIndex;
+      const previousMessages = this.messages;
+      this.historyIndex = index;
+      this.messages = cloneMessages(this.historyStack[index]);
+      this.openReasoning = [];
+      this.historySaving = true;
+      try {
+        await this.persistChat();
+        this.scrollMessagesToBottom();
+      } catch (error) {
+        this.historyIndex = previousIndex;
+        this.messages = previousMessages;
+        this.error = error.message;
+      } finally {
+        this.historySaving = false;
+      }
     },
     messageName(message) {
       if (message?.name) return message.name;
@@ -171,6 +402,10 @@ createApp({
     },
     async switchProfile() {
       if (this.isGenerating) return;
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
       try {
         await api.logout();
       } catch {}
@@ -213,6 +448,10 @@ createApp({
     },
     async selectCharacter(character, openFirst = false) {
       if (this.isGenerating) return;
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
       this.error = '';
       this.selectedCharacter = character;
       this.selectedChat = null;
@@ -223,6 +462,14 @@ createApp({
       this.chats = [];
       this.characterCard = null;
       this.draftMessage = '';
+      this.openReasoning = [];
+      this.cancelEdit();
+      this.clearHistory();
+      this.streamingText = '';
+      this.streamingReasoning = '';
+      this.streamingHasContent = false;
+      this.draftReasoningOpen = false;
+      this.generationStartedAt = null;
       if (this.isSmallScreen()) {
         this.characterPanelOpen = false;
         this.chatPanelOpen = true;
@@ -260,6 +507,10 @@ createApp({
     },
     async createChat() {
       if (this.isGenerating || !this.selectedCharacter) return;
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
       this.error = '';
       try {
         const data = await api.createChat(this.selectedCharacter.id);
@@ -272,6 +523,10 @@ createApp({
     },
     async openChat(chat) {
       if (this.isGenerating) return;
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
       if (chat.error) {
         this.error = chat.error;
         return;
@@ -290,8 +545,14 @@ createApp({
         this.chatRevision = data.revision;
         this.messages = data.messages;
         this.chatWarnings = data.warnings || [];
+        this.openReasoning = [];
+        this.cancelEdit();
+        this.resetHistory();
         this.streamingText = '';
         this.streamingReasoning = '';
+        this.streamingHasContent = false;
+        this.draftReasoningOpen = false;
+        this.generationStartedAt = null;
         if (this.isSmallScreen()) this.chatPanelOpen = false;
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
@@ -299,10 +560,6 @@ createApp({
       } finally {
         this.chatLoading = false;
       }
-    },
-    async reloadChat() {
-      if (this.isGenerating || !this.selectedChat) return;
-      await this.openChat({ name: this.selectedChat.name });
     },
     clearSelection() {
       this.selectedCharacter = null;
@@ -314,8 +571,14 @@ createApp({
       this.chatWarnings = [];
       this.characterCard = null;
       this.draftMessage = '';
+      this.openReasoning = [];
+      this.cancelEdit();
+      this.clearHistory();
       this.streamingText = '';
       this.streamingReasoning = '';
+      this.streamingHasContent = false;
+      this.draftReasoningOpen = false;
+      this.generationStartedAt = null;
     },
     scrollMessagesToBottom() {
       this.$nextTick(() => {
@@ -323,12 +586,12 @@ createApp({
         if (element) element.scrollTop = element.scrollHeight;
       });
     },
-    refreshChatSummary() {
+    refreshChatSummary(messages = this.messages) {
       if (!this.selectedChat) return;
       const summary = this.chats.find(chat => chat.name === this.selectedChat.name);
       if (!summary) return;
-      const last = this.messages[this.messages.length - 1];
-      summary.messageCount = this.messages.length;
+      const last = messages[messages.length - 1];
+      summary.messageCount = messages.length;
       summary.lastMessage = typeof last?.mes === 'string' ? last.mes.slice(0, 400) : '';
       summary.lastDate = typeof last?.send_date === 'string' ? last.send_date : null;
       summary.revision = this.chatRevision;
@@ -341,33 +604,40 @@ createApp({
       this.characterCard = data.character;
       return data.character;
     },
-    async persistChat() {
+    async persistChat(messages = this.messages) {
       if (!this.selectedChat || !this.selectedCharacter) return;
       const data = await api.saveChat(this.selectedCharacter.id, this.selectedChat.name, {
         header: this.chatHeader,
-        messages: this.messages,
+        messages,
         expectedRevision: this.chatRevision
       });
       this.chatRevision = data.revision;
       if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         this.chatWarnings = data.warnings;
       }
-      this.refreshChatSummary();
+      this.refreshChatSummary(messages);
     },
     finalizeAssistantMessage() {
       const text = this.streamingText.trim();
-      if (!text || !this.selectedCharacter) return;
+      const reasoning = this.streamingReasoning.trim();
+      if ((!text && !reasoning) || !this.selectedCharacter) return false;
+      const finishedAt = new Date().toISOString();
       this.messages.push({
         name: this.selectedCharacter.name,
         is_user: false,
         is_system: false,
-        send_date: new Date().toISOString(),
+        send_date: finishedAt,
         mes: text,
-        extra: {}
+        extra: reasoning ? { reasoning } : {},
+        gen_started: this.generationStartedAt || finishedAt,
+        gen_finished: finishedAt
       });
       this.streamingText = '';
       this.streamingReasoning = '';
+      this.streamingHasContent = false;
+      this.draftReasoningOpen = false;
       this.scrollMessagesToBottom();
+      return true;
     },
     stopGeneration() {
       if (this.generationController) this.generationController.abort();
@@ -381,6 +651,10 @@ createApp({
     },
     async sendMessage() {
       if (this.isGenerating) return;
+      if (this.editing) {
+        const saved = await this.saveEdit();
+        if (!saved) return;
+      }
       const text = this.draftMessage.trim();
       if (!text || !this.selectedChat || !this.selectedCharacter) return;
       this.draftMessage = '';
@@ -397,7 +671,10 @@ createApp({
       this.$nextTick(() => this.$refs.composerInput?.focus());
       try {
         await this.persistChat();
+        this.recordHistory();
       } catch (error) {
+        this.messages.pop();
+        this.draftMessage = text;
         this.error = error.message;
         if (error.status === 409) {
           await this.openChat({ name: this.selectedChat.name }).catch(() => {});
@@ -412,6 +689,9 @@ createApp({
       this.isGenerating = true;
       this.streamingText = '';
       this.streamingReasoning = '';
+      this.streamingHasContent = false;
+      this.draftReasoningOpen = false;
+      this.generationStartedAt = null;
       this.error = '';
       const controller = new AbortController();
       this.generationController = controller;
@@ -419,27 +699,35 @@ createApp({
       try {
         const card = await this.ensureCharacterCard();
         const prompt = buildPrompt(card, this.user?.name || 'User', this.messages);
+        this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {
             this.streamingText += event.text;
+            if (!this.streamingHasContent) {
+              this.streamingHasContent = true;
+              this.draftReasoningOpen = false;
+            }
             this.scrollMessagesToBottom();
           } else if (event.type === 'reasoning') {
             this.streamingReasoning += event.text;
+            if (!this.streamingHasContent) this.draftReasoningOpen = true;
           } else if (event.type === 'error') {
             controller.abort();
             throw new Error(event.error || 'Generation failed');
           }
         });
-        this.finalizeAssistantMessage();
+        const added = this.finalizeAssistantMessage();
         await this.persistChat();
+        if (added) this.recordHistory();
         await this.loadChats(this.selectedCharacter);
       } catch (error) {
         const aborted = error?.name === 'AbortError';
-        const partial = this.streamingText.trim();
-        this.finalizeAssistantMessage();
-        if (partial) {
+        const hadPartial = Boolean(this.streamingText.trim() || this.streamingReasoning.trim());
+        const added = this.finalizeAssistantMessage();
+        if (hadPartial) {
           try {
             await this.persistChat();
+            if (added) this.recordHistory();
           } catch (persistError) {
             this.error = persistError.message;
           }
@@ -455,6 +743,9 @@ createApp({
         this.generationController = null;
         this.streamingText = '';
         this.streamingReasoning = '';
+        this.streamingHasContent = false;
+        this.draftReasoningOpen = false;
+        this.generationStartedAt = null;
       }
     },
     openCharacterModal() {
@@ -619,4 +910,25 @@ createApp({
       }
     }
   }
-}).mount('#app');
+});
+
+app.directive('autosize', {
+  mounted(element) {
+    const resize = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    element.autosize = resize;
+    element.addEventListener('input', resize);
+    resize();
+    requestAnimationFrame(resize);
+  },
+  updated(element) {
+    if (element.autosize) element.autosize();
+  },
+  unmounted(element) {
+    element.removeEventListener('input', element.autosize);
+  }
+});
+
+app.mount('#app');
