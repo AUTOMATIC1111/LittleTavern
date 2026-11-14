@@ -1,0 +1,268 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-storage-'));
+process.env.TAVERN_STORAGE = root;
+const storage = await import('../lib/storage.js');
+
+const alice = { handle: 'alice' };
+const fixtureText = await fs.readFile(new URL('./fixtures/st-chat.jsonl', import.meta.url), 'utf8');
+const fixtureMessages = fixtureText.split('\n').filter(Boolean).map(line => JSON.parse(line)).slice(1);
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+async function writeChat(user, character, chatName, content) {
+  const target = storage.chatFilePath(user, character, chatName);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, content, 'utf8');
+  return target;
+}
+
+test('creates an ST-shaped header', () => {
+  assert.deepEqual(storage.createChatHeader({ title: 'First' }), {
+    chat_metadata: { title: 'First' },
+    user_name: 'unused',
+    character_name: 'unused'
+  });
+  assert.throws(() => storage.createChatHeader(null), storage.InvalidChatError);
+});
+
+test('saves a new chat in SillyTavern JSONL shape', async () => {
+  const messages = [
+    { name: 'Mira', is_user: false, is_system: false, mes: 'Hello.', extra: { custom: true } },
+    { name: 'Traveler', is_user: true, is_system: false, mes: 'Hi.', extra: {} }
+  ];
+  const result = await storage.saveChat(
+    alice,
+    'Mira',
+    'first chat',
+    { header: storage.createChatHeader({ title: 'First' }), messages },
+    { expectedRevision: null, backupThrottleMs: 0 }
+  );
+
+  assert.equal(typeof result.revision, 'string');
+  const raw = await fs.readFile(result.path, 'utf8');
+  assert.ok(raw.endsWith('}'));
+  assert.ok(!raw.endsWith('\n'));
+
+  const lines = raw.split('\n');
+  assert.equal(lines.length, 3);
+  const savedHeader = JSON.parse(lines[0]);
+  assert.equal(savedHeader.user_name, 'unused');
+  assert.equal(savedHeader.character_name, 'unused');
+  assert.equal(savedHeader.chat_metadata.title, 'First');
+  assert.equal(savedHeader.chat_metadata.integrity, result.revision);
+  assert.deepEqual(lines.slice(1).map(line => JSON.parse(line)), messages);
+});
+
+test('round-trips a SillyTavern fixture without losing unknown fields', async () => {
+  await writeChat(alice, 'Seraphina', 'legacy chat', fixtureText);
+
+  const loaded = await storage.loadChat(alice, 'Seraphina', 'legacy chat');
+  assert.equal(loaded.revision, 'legacy-integrity');
+  assert.deepEqual(loaded.messages, fixtureMessages);
+  assert.equal(loaded.messages[0].mes, loaded.messages[0].swipes[loaded.messages[0].swipe_id]);
+  assert.equal(loaded.header.chat_metadata.note, 'preserve me');
+
+  const result = await storage.saveChat(alice, 'Seraphina', 'legacy chat', loaded, {
+    expectedRevision: loaded.revision,
+    backupThrottleMs: 0
+  });
+  const reloaded = await storage.loadChat(alice, 'Seraphina', 'legacy chat');
+
+  assert.notEqual(result.revision, 'legacy-integrity');
+  assert.deepEqual(reloaded.messages, fixtureMessages);
+  assert.equal(reloaded.header.chat_metadata.note, 'preserve me');
+  assert.equal(reloaded.header.chat_metadata.tainted, true);
+  assert.equal(reloaded.revision, result.revision);
+});
+
+test('serializes concurrent saves so only one revision wins', async () => {
+  const first = await storage.saveChat(alice, 'Rin', 'concurrent', { messages: [] }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+
+  const results = await Promise.allSettled([
+    storage.saveChat(alice, 'Rin', 'concurrent', { messages: [{ mes: 'a' }] }, {
+      expectedRevision: first.revision,
+      backupThrottleMs: 0
+    }),
+    storage.saveChat(alice, 'Rin', 'concurrent', { messages: [{ mes: 'b' }] }, {
+      expectedRevision: first.revision,
+      backupThrottleMs: 0
+    })
+  ]);
+
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  const rejected = results.filter(result => result.status === 'rejected');
+  assert.equal(rejected.length, 1);
+  assert.equal(rejected[0].reason.name, 'RevisionConflictError');
+});
+
+test('upgrades a legacy chat with no integrity slug', async () => {
+  const header = JSON.stringify({ user_name: 'unused', character_name: 'unused', chat_metadata: { note: 'legacy' } });
+  const message = JSON.stringify({ mes: 'Old.' });
+  await writeChat(alice, 'Mira', 'no-integrity', `${header}\n${message}`);
+
+  const loaded = await storage.loadChat(alice, 'Mira', 'no-integrity');
+  assert.equal(loaded.revision, null);
+
+  const result = await storage.saveChat(alice, 'Mira', 'no-integrity', loaded, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+  assert.equal(typeof result.revision, 'string');
+
+  const reloaded = await storage.loadChat(alice, 'Mira', 'no-integrity');
+  assert.equal(reloaded.header.chat_metadata.note, 'legacy');
+  assert.equal(reloaded.revision, result.revision);
+});
+
+test('requires and checks revisions when overwriting', async () => {
+  const first = await storage.saveChat(alice, 'Rin', 'revision chat', { messages: [] }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+
+  await assert.rejects(
+    storage.saveChat(alice, 'Rin', 'revision chat', { messages: [] }, { backupThrottleMs: 0 }),
+    storage.RevisionRequiredError
+  );
+  await assert.rejects(
+    storage.saveChat(alice, 'Rin', 'revision chat', { messages: [] }, {
+      expectedRevision: 'stale',
+      backupThrottleMs: 0
+    }),
+    storage.RevisionConflictError
+  );
+
+  const second = await storage.saveChat(alice, 'Rin', 'revision chat', { messages: [] }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0
+  });
+  assert.notEqual(second.revision, first.revision);
+
+  const forced = await storage.saveChat(alice, 'Rin', 'revision chat', { messages: [] }, {
+    expectedRevision: 'stale',
+    force: true,
+    backupThrottleMs: 0
+  });
+  assert.ok(forced.revision);
+});
+
+test('reads BOM and CRLF files and writes clean UTF-8 lines', async () => {
+  const crlf = `\uFEFF${fixtureText.replace(/\n/g, '\r\n')}`;
+  await writeChat(alice, 'Seraphina', 'crlf chat', crlf);
+
+  const loaded = await storage.loadChat(alice, 'Seraphina', 'crlf chat');
+  assert.deepEqual(loaded.messages, fixtureMessages);
+  assert.equal(loaded.warnings.length, 0);
+
+  const result = await storage.saveChat(alice, 'Seraphina', 'crlf chat', loaded, {
+    expectedRevision: loaded.revision,
+    backupThrottleMs: 0
+  });
+  const raw = await fs.readFile(result.path, 'utf8');
+  assert.notEqual(raw.charCodeAt(0), 0xFEFF);
+  assert.equal(raw.includes('\r'), false);
+  assert.deepEqual((await storage.loadChat(alice, 'Seraphina', 'crlf chat')).messages, fixtureMessages);
+});
+
+test('ignores a truncated final line like SillyTavern', async () => {
+  const header = JSON.stringify(storage.createChatHeader({ integrity: 'revision-before-truncation' }));
+  const message = JSON.stringify({ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} });
+  await writeChat(alice, 'Mira', 'truncated', `${header}\n${message}\n{"mes":"half`);
+
+  const loaded = await storage.loadChat(alice, 'Mira', 'truncated');
+  assert.equal(loaded.messages.length, 1);
+  assert.equal(loaded.warnings.length, 1);
+
+  const result = await storage.saveChat(alice, 'Mira', 'truncated', loaded, {
+    expectedRevision: loaded.revision,
+    backupThrottleMs: 0
+  });
+  assert.equal((await fs.readFile(result.path, 'utf8')).split('\n').length, 2);
+});
+
+test('rejects corrupt lines before the end of the chat', async () => {
+  const header = JSON.stringify(storage.createChatHeader());
+  const message = JSON.stringify({ mes: 'Kept.' });
+  await writeChat(alice, 'Mira', 'corrupt', `${header}\nnot json\n${message}`);
+
+  await assert.rejects(storage.loadChat(alice, 'Mira', 'corrupt'), storage.CorruptChatError);
+});
+
+test('writes throttled backups and prunes them', async () => {
+  const backupUser = { handle: 'backup-user' };
+  let revision = null;
+
+  for (let index = 0; index < 5; index++) {
+    const result = await storage.saveChat(backupUser, 'Archivist', 'backups', {
+      messages: [{ name: 'Archivist', is_user: false, mes: `message ${index}`, extra: {} }]
+    }, {
+      expectedRevision: revision,
+      backupThrottleMs: 0,
+      maxBackups: 3
+    });
+    revision = result.revision;
+  }
+
+  const directory = path.join(root, 'backup-user', 'backups');
+  const files = (await fs.readdir(directory)).filter(name => name.startsWith('chat_')).sort();
+  assert.equal(files.length, 3);
+
+  const backups = await Promise.all(files.map(name => fs.readFile(path.join(directory, name), 'utf8')));
+  const current = await fs.readFile(storage.chatFilePath(backupUser, 'Archivist', 'backups'), 'utf8');
+  assert.ok(backups.includes(current));
+});
+
+test('skips backups inside the throttle window', async () => {
+  const throttleUser = { handle: 'throttle-user' };
+  const first = await storage.saveChat(throttleUser, 'Archivist', 'throttled', { messages: [] }, {
+    expectedRevision: null
+  });
+  await storage.saveChat(throttleUser, 'Archivist', 'throttled', { messages: [] }, {
+    expectedRevision: first.revision
+  });
+
+  const files = await fs.readdir(path.join(root, 'throttle-user', 'backups'));
+  assert.equal(files.filter(name => name.startsWith('chat_')).length, 1);
+});
+
+test('leaves no temporary files after saving', async () => {
+  const result = await storage.saveChat(alice, 'Mira', 'atomic', { messages: [] }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+  const files = await fs.readdir(path.dirname(result.path));
+  assert.deepEqual(files.filter(name => name.startsWith('.tmp-')), []);
+  assert.ok(files.includes(path.basename(result.path)));
+});
+
+test('sanitizes path segments and keeps chats inside the user directory', () => {
+  const target = storage.chatFilePath(alice, '../Mira', '../../escape');
+  const chatsRoot = path.join(root, 'alice', 'chats');
+  assert.ok(target.startsWith(`${chatsRoot}${path.sep}`));
+  assert.equal(target.includes('..'), false);
+  assert.ok(target.includes('Mira'));
+
+  const reserved = storage.chatFilePath(alice, 'CON', 'NUL');
+  assert.ok(reserved.endsWith(path.join('CON-file', 'NUL-file.jsonl')));
+  assert.throws(() => storage.chatFilePath({ handle: '../bad' }, 'Mira', 'chat'));
+});
+
+test('treats an empty file as a new chat', async () => {
+  await writeChat(alice, 'Mira', 'empty', '');
+  const loaded = await storage.loadChat(alice, 'Mira', 'empty');
+  assert.deepEqual(loaded.messages, []);
+  assert.equal(loaded.revision, null);
+
+  const result = await storage.saveChat(alice, 'Mira', 'empty', loaded, { backupThrottleMs: 0 });
+  assert.ok(result.revision);
+});
