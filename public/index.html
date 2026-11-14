@@ -5,11 +5,332 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Little Tavern</title>
   <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "vue": "/vendor/vue.esm-browser.prod.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <main class="placeholder">
-    <h1>Little Tavern</h1>
-    <p>The server is running. The interface arrives in step 4.</p>
-  </main>
+  <div id="app" v-cloak>
+    <div v-if="loading" class="center-screen">
+      <p class="muted">Loading...</p>
+    </div>
+
+    <div v-else-if="!user" class="center-screen">
+      <section class="picker">
+        <h1>Little Tavern</h1>
+        <p class="muted">Choose a profile. Profiles keep chats and settings separate.</p>
+        <div v-if="users.length" class="profile-list">
+          <button v-for="profile in users" :key="profile.id" type="button" class="profile-button" @click="selectUser(profile)">
+            <span class="profile-name">{{ profile.name }}</span>
+            <span class="profile-role">{{ profile.role }}</span>
+          </button>
+        </div>
+        <p v-else class="empty">No profiles yet. Create one below.</p>
+        <form class="create-profile" @submit.prevent="createUser">
+          <input v-model.trim="newUserName" type="text" maxlength="64" placeholder="New profile name" aria-label="New profile name">
+          <button type="submit" :disabled="!newUserName">Create</button>
+        </form>
+        <p v-if="error" class="error">{{ error }}</p>
+      </section>
+    </div>
+
+    <div v-else class="app-shell">
+      <header class="topbar">
+        <div class="brand">Little Tavern</div>
+        <nav class="topbar-actions">
+          <button type="button" class="topbar-button" :class="{ active: chatPanelOpen }" :aria-pressed="chatPanelOpen" title="Toggle chat list" aria-label="Toggle chat list" @click="toggleChats">
+            <span class="icon icon-chats" aria-hidden="true"></span>
+            <span class="topbar-label">Chats</span>
+          </button>
+          <button type="button" class="topbar-button" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Toggle character list" aria-label="Toggle character list" @click="toggleCharacters">
+            <span class="icon icon-characters" aria-hidden="true"></span>
+            <span class="topbar-label">Characters</span>
+          </button>
+          <button type="button" class="topbar-button" title="LLM connections" aria-label="LLM connections" @click="openConnections">
+            <span class="icon icon-connections" aria-hidden="true"></span>
+            <span class="topbar-label">Connections</span>
+          </button>
+        </nav>
+        <div class="topbar-profile">
+          <span class="profile-chip">{{ user.name }}</span>
+          <button type="button" class="topbar-button" title="Switch profile" aria-label="Switch profile" :disabled="isGenerating" @click="switchProfile">
+            <span class="icon icon-switch" aria-hidden="true"></span>
+            <span class="topbar-label">Switch</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen }">
+        <aside v-show="chatPanelOpen" class="chat-sidebar">
+          <header class="panel-header">
+            <div>
+              <h2>Chats</h2>
+              <p class="muted">{{ selectedCharacter ? selectedCharacter.name : 'No character selected' }}</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || isGenerating" @click="createChat">
+                <span class="icon icon-add" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || isGenerating" @click="reloadChats">
+                <span class="icon icon-refresh" aria-hidden="true"></span>
+              </button>
+            </div>
+          </header>
+          <div class="panel-body">
+            <template v-if="selectedCharacter">
+              <div v-if="chats.length" class="list">
+                <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="isGenerating" @click="openChat(chat)">
+                  <span class="item-title">{{ chat.name }}</span>
+                  <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
+                  <span class="chat-meta">
+                    {{ chat.messageCount }} messages
+                    <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+                  </span>
+                  <span v-if="chat.error" class="tag error-tag">unreadable</span>
+                </button>
+              </div>
+              <div v-else class="empty-state">
+                <p class="empty">No chats for this character yet.</p>
+                <button type="button" class="secondary-button" @click="createChat">Start a chat</button>
+              </div>
+            </template>
+            <p v-else class="empty">Choose a character from the right panel.</p>
+          </div>
+        </aside>
+
+        <main class="chat-pane">
+          <p v-if="error" class="error banner">{{ error }}</p>
+
+          <div v-if="chatLoading" class="center-screen">
+            <p class="muted">Loading chat...</p>
+          </div>
+
+          <div v-else-if="!selectedChat" class="center-screen">
+            <div class="empty-chat">
+              <p class="muted" v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</p>
+              <p class="muted" v-else>Select a character from the character list.</p>
+              <button v-if="selectedCharacter" type="button" class="secondary-button" @click="createChat">Start a chat</button>
+              <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="secondary-button" @click="toggleCharacters">Show characters</button>
+            </div>
+          </div>
+
+          <template v-else>
+            <header class="chat-header">
+              <div class="chat-title">
+                <span class="avatar" aria-hidden="true">{{ initial(selectedChat.characterName) }}</span>
+                <div>
+                  <h1>{{ selectedChat.characterName }}</h1>
+                  <p class="muted">{{ selectedChat.name }} · {{ messages.length }} messages</p>
+                </div>
+              </div>
+              <button type="button" class="icon-button" title="Reload chat" aria-label="Reload chat" :disabled="isGenerating" @click="reloadChat">
+                <span class="icon icon-refresh" aria-hidden="true"></span>
+              </button>
+            </header>
+
+            <div class="messages" ref="messagesEl">
+              <article v-for="(message, index) in messages" :key="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
+                <header class="message-header">
+                  <span class="message-name">{{ messageName(message) }}</span>
+                  <span class="message-time">{{ formatDate(message.send_date) }}</span>
+                  <span v-if="message.swipes && message.swipes.length > 1" class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
+                </header>
+                <div class="message-body" v-html="renderMessage(message)"></div>
+              </article>
+              <article v-if="isGenerating || streamingText" class="message draft">
+                <header class="message-header">
+                  <span class="message-name">{{ selectedCharacter.name }}</span>
+                  <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
+                </header>
+                <div v-if="streamingText" class="message-body" v-html="renderStreamingMessage()"></div>
+                <p v-else class="muted">Thinking...</p>
+              </article>
+              <p v-if="!messages.length" class="empty">This chat is empty.</p>
+            </div>
+
+            <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
+
+            <form class="composer" @submit.prevent="submitComposer">
+              <textarea
+                ref="composerInput"
+                v-model="draftMessage"
+                rows="1"
+                placeholder="Message..."
+                aria-label="Message"
+                :disabled="isGenerating"
+                @keydown.enter.exact.prevent="sendMessage"
+              ></textarea>
+              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && !draftMessage.trim()">
+                {{ isGenerating ? 'Stop' : 'Send' }}
+              </button>
+            </form>
+          </template>
+        </main>
+
+        <aside v-show="characterPanelOpen" class="character-sidebar">
+          <header class="panel-header">
+            <div>
+              <h2>Characters</h2>
+              <p class="muted">{{ characters.length }} total</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="isGenerating" @click="reloadCharacters">
+                <span class="icon icon-refresh" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="isGenerating" @click="openCharacterModal">
+                <span class="icon icon-add" aria-hidden="true"></span>
+              </button>
+            </div>
+          </header>
+          <div class="panel-body">
+            <div v-if="characters.length" class="character-list">
+              <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="isGenerating" @click="selectCharacter(character, true)">
+                <span class="avatar" aria-hidden="true">{{ initial(character.name) }}</span>
+                <span class="character-info">
+                  <span class="item-title">{{ character.name }}</span>
+                  <span v-if="!character.hasCard" class="tag">chats only</span>
+                  <span v-else-if="character.id !== character.name" class="character-sub">{{ character.id }}</span>
+                </span>
+              </button>
+            </div>
+            <div v-else class="empty">
+              <p>No characters yet.</p>
+              <p>Create one with the plus button above.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div v-if="characterModalOpen" class="modal-backdrop" @click.self="closeCharacterModal">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="character-modal-title">
+          <header class="modal-header">
+            <h2 id="character-modal-title">New character</h2>
+            <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeCharacterModal">
+              <span class="icon icon-close" aria-hidden="true"></span>
+            </button>
+          </header>
+          <form class="modal-body form-grid" @submit.prevent="createCharacter">
+            <label>
+              <span>Name</span>
+              <input v-model.trim="characterForm.name" type="text" maxlength="100" aria-label="Character name" required>
+            </label>
+            <label>
+              <span>Description</span>
+              <textarea v-model="characterForm.description" rows="3" aria-label="Description"></textarea>
+            </label>
+            <label>
+              <span>Personality</span>
+              <textarea v-model="characterForm.personality" rows="2" aria-label="Personality"></textarea>
+            </label>
+            <label>
+              <span>Scenario</span>
+              <textarea v-model="characterForm.scenario" rows="2" aria-label="Scenario"></textarea>
+            </label>
+            <label>
+              <span>First message</span>
+              <textarea v-model="characterForm.first_mes" rows="4" aria-label="First message"></textarea>
+            </label>
+            <label>
+              <span>Example messages</span>
+              <textarea v-model="characterForm.mes_example" rows="4" aria-label="Example messages"></textarea>
+            </label>
+            <p v-if="characterError" class="error">{{ characterError }}</p>
+            <div class="modal-footer">
+              <button type="button" class="ghost" @click="closeCharacterModal">Cancel</button>
+              <button type="submit" :disabled="characterSaving || !characterForm.name">Create character</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div v-if="connectionsOpen" class="modal-backdrop" @click.self="closeConnections">
+        <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title">
+          <header class="modal-header">
+            <h2 id="connections-modal-title">LLM connections</h2>
+            <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeConnections">
+              <span class="icon icon-close" aria-hidden="true"></span>
+            </button>
+          </header>
+          <div class="connections-layout">
+            <aside class="connection-list">
+              <button type="button" class="secondary-button" @click="startNewProvider">New connection</button>
+              <div v-if="providers.length" class="list">
+                <button v-for="provider in providers" :key="provider.id" type="button" class="list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
+                  <span class="item-title">{{ provider.id }}</span>
+                  <span class="chat-meta">{{ provider.baseUrl }}</span>
+                  <span class="connection-tags">
+                    <span v-if="provider.id === defaultProviderId" class="tag">default</span>
+                    <span v-if="provider.hasApiKey" class="tag">key stored</span>
+                    <span v-if="provider.defaultModel" class="tag model">{{ provider.defaultModel }}</span>
+                  </span>
+                </button>
+              </div>
+              <p v-else class="empty">No connections yet.</p>
+            </aside>
+
+            <form class="connection-form" @submit.prevent="saveProvider">
+              <div class="presets">
+                <button type="button" class="ghost" @click="applyProviderPreset('openai')">OpenAI</button>
+                <button type="button" class="ghost" @click="applyProviderPreset('ollama')">Ollama</button>
+                <button type="button" class="ghost" @click="applyProviderPreset('lmstudio')">LM Studio</button>
+                <button type="button" class="ghost" @click="applyProviderPreset('koboldcpp')">KoboldCpp</button>
+              </div>
+
+              <label>
+                <span>Connection id</span>
+                <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
+              </label>
+
+              <label>
+                <span>Base URL</span>
+                <input v-model.trim="providerForm.baseUrl" type="url" placeholder="http://localhost:11434/v1" aria-label="Base URL" required>
+                <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
+              </label>
+
+              <label>
+                <span>API key</span>
+                <input v-model="providerForm.apiKey" type="password" autocomplete="off" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key">
+              </label>
+
+              <label v-if="selectedProviderHasKey" class="checkbox">
+                <input v-model="providerForm.clearApiKey" type="checkbox" aria-label="Clear stored key">
+                <span>Clear stored key</span>
+              </label>
+
+              <label>
+                <span>Default model</span>
+                <input v-model.trim="providerForm.defaultModel" type="text" placeholder="gpt-4o-mini" aria-label="Default model">
+              </label>
+
+              <label>
+                <span>Default params (JSON)</span>
+                <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Default params JSON"></textarea>
+              </label>
+
+              <label class="checkbox">
+                <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
+                <span>Use as default connection</span>
+              </label>
+
+              <p v-if="providerError" class="error">{{ providerError }}</p>
+              <p v-if="providerNotice" class="notice">{{ providerNotice }}</p>
+
+              <div class="modal-footer">
+                <button v-if="providerOriginalId !== null" type="button" class="danger" :disabled="providerSaving" @click="deleteProvider">Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="ghost" @click="closeConnections">Close</button>
+                <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

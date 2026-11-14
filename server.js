@@ -4,6 +4,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
+import { createCharacter, createChat, getCharacterCard, listCharacters } from './lib/characters.js';
+import {
+  ChatNotFoundError,
+  CorruptChatError,
+  InvalidChatError,
+  listChats,
+  loadChat,
+  RevisionConflictError,
+  RevisionRequiredError,
+  saveChat
+} from './lib/storage.js';
 import {
   deleteProvider,
   listProviders,
@@ -170,6 +181,124 @@ async function handleGenerate(request, response) {
   }
 }
 
+async function handleCharacterRoutes(request, response, pathname) {
+  const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
+  const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
+  const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
+  if (!cardMatch && !chatMatch && !listMatch) return false;
+
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  let characterId;
+  try {
+    characterId = decodeURIComponent((cardMatch || chatMatch || listMatch)[1]);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid character id' });
+    return true;
+  }
+
+  if (cardMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    sendJson(response, 200, { character: await getCharacterCard(user, characterId) });
+    return true;
+  }
+
+  let chatName = null;
+  if (chatMatch) {
+    try {
+      chatName = decodeURIComponent(chatMatch[2]);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid chat name' });
+      return true;
+    }
+  }
+
+  if (listMatch && request.method === 'POST') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendJson(response, 400, { error: 'Invalid chat data' });
+      return true;
+    }
+    try {
+      sendJson(response, 201, { chat: await createChat(user, characterId, body) });
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+    }
+    return true;
+  }
+
+  if (chatMatch && request.method === 'PUT') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.messages)) {
+      sendJson(response, 400, { error: 'Invalid chat data' });
+      return true;
+    }
+    try {
+      const saved = await saveChat(user, characterId, chatName, {
+        header: body.header,
+        messages: body.messages
+      }, { expectedRevision: body.expectedRevision });
+      sendJson(response, 200, { revision: saved.revision, warnings: saved.warnings });
+    } catch (error) {
+      if (error instanceof RevisionConflictError || error instanceof RevisionRequiredError) {
+        sendJson(response, 409, { error: error.message });
+        return true;
+      }
+      if (error instanceof InvalidChatError) {
+        sendJson(response, 400, { error: error.message });
+        return true;
+      }
+      if (error instanceof CorruptChatError) {
+        sendJson(response, 422, { error: error.message });
+        return true;
+      }
+      throw error;
+    }
+    return true;
+  }
+
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
+  if (listMatch) {
+    sendJson(response, 200, { chats: await listChats(user, characterId) });
+    return true;
+  }
+
+  try {
+    sendJson(response, 200, await loadChat(user, characterId, chatName));
+  } catch (error) {
+    if (error instanceof ChatNotFoundError) {
+      sendJson(response, 404, { error: error.message });
+      return true;
+    }
+    if (error instanceof CorruptChatError) {
+      sendJson(response, 422, { error: error.message });
+      return true;
+    }
+    throw error;
+  }
+  return true;
+}
+
 async function handleProviderRoutes(request, response, pathname) {
   const match = pathname.match(/^\/api\/providers\/([^/]+)$/);
   if (!match) return false;
@@ -311,6 +440,36 @@ async function handleApi(request, response, pathname) {
     if (!user && request.headers.cookie) clearUserCookie(response);
     sendJson(response, 200, { user: user ? toPublicUser(user) : null });
     return;
+  }
+
+  if (request.method === 'GET' && pathname === '/api/characters') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    sendJson(response, 200, { characters: await listCharacters(user) });
+    return;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/characters') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return;
+    }
+    try {
+      sendJson(response, 201, { character: await createCharacter(user, body) });
+    } catch (error) {
+      sendJson(response, 400, { error: error.message });
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/api/characters/')) {
+    const handled = await handleCharacterRoutes(request, response, pathname);
+    if (handled) return;
   }
 
   if (request.method === 'GET' && pathname === '/api/providers') {

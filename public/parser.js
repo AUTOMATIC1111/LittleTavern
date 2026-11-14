@@ -1,0 +1,195 @@
+export function escapeHtml(text) {
+  return text ? text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;') : "";
+}
+
+const LATEX_SYMBOLS = {
+  'rightarrow': '→',
+  'leftarrow': '←',
+  'leftrightarrow': '↔',
+  'Rightarrow': '⇒',
+  'Leftarrow': '⇐',
+  'Leftrightarrow': '⇔',
+  'pm': '±',
+  'infty': '∞',
+  'times': '×',
+  'div': '÷',
+  'approx': '≈',
+  'neq': '≠',
+  'leq': '≤',
+  'geq': '≥',
+  'alpha': 'α',
+  'beta': 'β',
+  'gamma': 'γ',
+  'Delta': 'Δ',
+  'pi': 'π',
+  'theta': 'θ'
+};
+
+function inlineFormatting(text) {
+  return text
+    .replace(/\$\\([a-zA-Z]+)\$/g, (match, cmd) => LATEX_SYMBOLS[cmd] || match)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\b__([^_]+)__\b/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\b_([^_]+)_\b/g, '<em>$1</em>');
+}
+
+export class MarkdownStreamParser {
+  constructor() {
+    this.buffer = "";
+    this.block = null;
+  }
+
+  processLine(line, block) {
+    const trimmed = line.trim();
+
+    if (block?.type === 'code') {
+      if (trimmed.startsWith('```')) {
+        return { html: this.renderBlock(block), nextBlock: null };
+      }
+      return { html: "", nextBlock: { ...block, content: [...block.content, line] } };
+    }
+
+    if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim();
+      return { html: this.renderBlock(block), nextBlock: { type: 'code', content: [], lang } };
+    }
+
+    const listMatch = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+    if (listMatch) {
+      const marker = listMatch[2];
+      const item = listMatch[3];
+      const listType = /^\d/.test(marker) ? 'ol' : 'ul';
+
+      if (block?.type === 'list' && block.listType === listType) {
+        return { html: "", nextBlock: { ...block, content: [...block.content, item] } };
+      }
+      return {
+        html: this.renderBlock(block),
+        nextBlock: { type: 'list', listType, content: [item], start: listType === 'ol' ? parseInt(marker, 10) : undefined }
+      };
+    }
+
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
+      const isSep = cells.every(c => /^:?-+:?$/.test(c));
+
+      if (block?.type === 'table') {
+        if (isSep) return { html: "", nextBlock: { ...block, hasHeader: true } };
+        return { html: "", nextBlock: { ...block, content: [...block.content, cells] } };
+      }
+      return {
+        html: this.renderBlock(block),
+        nextBlock: { type: 'table', content: isSep ? [] : [cells], hasHeader: isSep }
+      };
+    }
+    const html = this.renderBlock(block);
+
+    if (trimmed === '') {
+      return { html: html + '<div class="markdown-spacer"></div>', nextBlock: null };
+    }
+    if (/^(?:-{3,}|_{3,}|\*{3,})$/.test(trimmed)) {
+      return { html: html + '<hr class="markdown-hr">', nextBlock: null };
+    }
+    const headerMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
+    if (headerMatch) {
+      const lvl = headerMatch[1].length;
+      const hHtml = `<h${lvl}>${inlineFormatting(escapeHtml(headerMatch[2]))}</h${lvl}>`;
+      return { html: html + hHtml, nextBlock: null };
+    }
+
+    if (block?.type === 'paragraph') {
+      return { html: "", nextBlock: { ...block, content: [...block.content, line] } };
+    }
+    return { html, nextBlock: { type: 'paragraph', content: [line] } };
+  }
+
+  renderBlock(block) {
+    if (!block) return "";
+    const { type, content, lang, hasHeader, listType, start } = block;
+
+    if (type === 'code') {
+      const codeEscaped = content.map(escapeHtml).join('\n');
+      const langEscaped = escapeHtml(lang);
+      return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
+    }
+    if (type === 'list') {
+      const tag = listType || 'ul';
+      const startAttr = tag === 'ol' && start > 1 ? ` start="${start}"` : '';
+      const lis = content.map(item => `<li>${inlineFormatting(escapeHtml(item))}</li>`).join('');
+      return `<${tag}${startAttr}>${lis}</${tag}>`;
+    }
+    if (type === 'table') {
+      if (content.length === 0) return "";
+      let html = '<div class="table-container"><table class="ai-rendered-table">';
+      const startIndex = (hasHeader && content.length > 0) ? 1 : 0;
+
+      if (hasHeader && content.length > 0) {
+        const ths = content[0].map(cell => `<th>${inlineFormatting(escapeHtml(cell))}</th>`).join('');
+        html += `<thead><tr>${ths}</tr></thead>`;
+      }
+      html += '<tbody>';
+      for (let i = startIndex; i < content.length; i++) {
+        const tds = content[i].map(cell => `<td>${inlineFormatting(escapeHtml(cell))}</td>`).join('');
+        html += `<tr>${tds}</tr>`;
+      }
+      html += '</tbody></table></div>';
+      return html;
+    }
+    if (type === 'paragraph') {
+      const body = content.map(escapeHtml).join('<br>');
+      return `<p class="markdown-paragraph">${inlineFormatting(body)}</p>`;
+    }
+    return "";
+  }
+
+  feed(chunk) {
+    this.buffer += chunk.replace(/\r\n?/g, '\n');
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop();
+
+    const finalizedHtml = [];
+    for (const line of lines) {
+      const result = this.processLine(line, this.block);
+      if (result.html) finalizedHtml.push(result.html);
+      this.block = result.nextBlock;
+    }
+
+    return {
+      newHtmlLines: finalizedHtml.filter(Boolean),
+      currentLineHtml: this.getDraftHtml()
+    };
+  }
+
+  getDraftHtml() {
+    if (!this.buffer && !this.block) return "";
+    const result = this.processLine(this.buffer, this.block);
+    return (result.html || "") + this.renderBlock(result.nextBlock);
+  }
+
+  flush() {
+    const finalizedHtml = [];
+    if (this.buffer) {
+      finalizedHtml.push(...this.feed('\n').newHtmlLines);
+    }
+    if (this.block) {
+      finalizedHtml.push(this.renderBlock(this.block));
+      this.block = null;
+    }
+    return finalizedHtml.filter(Boolean);
+  }
+}
+
+export function parseMarkdown(text) {
+  const source = String(text ?? '');
+  if (!source.trim()) return "";
+  const parser = new MarkdownStreamParser();
+  const html = parser.feed(`${source}\n`).newHtmlLines;
+  return [...html, ...parser.flush()].join('');
+}

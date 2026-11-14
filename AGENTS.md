@@ -8,6 +8,8 @@ Do not use em dash.
 
 Do not start HTTP servers on different ports. If you need one, use port 9123. If it's running, kill and relaunch there.
 
+Never delete or modify the real storage/ directory. For manual server or browser verification, set TAVERN_STORAGE to a temporary directory. Tests must use temporary storage.
+
 Do not report about following any of those rules above, just follow them.
 
 Speak English to me.
