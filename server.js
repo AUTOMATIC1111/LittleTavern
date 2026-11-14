@@ -4,12 +4,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
+import {
+  deleteProvider,
+  listProviders,
+  ProviderConfigError,
+  ProviderInputError,
+  ProviderResponseError,
+  saveProvider,
+  streamGenerate
+} from './lib/providers.js';
 
 const PORT = Number(process.env.PORT || 9123);
 const HOST = process.env.HOST || '127.0.0.1';
 const SECURE_COOKIES = process.env.SECURE_COOKIES === '1';
 const PUBLIC_ROOT = fileURLToPath(new URL('./public/', import.meta.url));
-const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -26,6 +35,7 @@ const MIME_TYPES = {
 };
 
 function sendJson(response, status, payload) {
+  if (response.headersSent || response.destroyed || response.writableEnded) return;
   const body = JSON.stringify(payload);
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -51,6 +61,157 @@ async function readJson(request) {
 function isInside(root, target) {
   const relative = path.relative(root, target);
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+async function requireUser(request, response) {
+  const user = await resolveUser(request);
+  if (!user) {
+    if (request.headers.cookie) clearUserCookie(response);
+    sendJson(response, 401, { error: 'Select a user first' });
+    return null;
+  }
+  return user;
+}
+
+function sendProviderError(response, error) {
+  if (error instanceof ProviderInputError || error instanceof ProviderConfigError) {
+    sendJson(response, 400, { error: error.message });
+    return;
+  }
+  if (error instanceof ProviderResponseError) {
+    sendJson(response, 502, { error: error.message });
+    return;
+  }
+  throw error;
+}
+
+function writeNdjson(response, event) {
+  if (response.destroyed || response.writableEnded) return Promise.resolve();
+  if (response.write(`${JSON.stringify(event)}\n`)) return Promise.resolve();
+
+  return new Promise(resolve => {
+    const done = () => {
+      response.off('drain', done);
+      response.off('close', done);
+      resolve();
+    };
+    response.on('drain', done);
+    response.on('close', done);
+  });
+}
+
+async function handleGenerate(request, response) {
+  const user = await requireUser(request, response);
+  if (!user) return;
+
+  let body;
+  try {
+    body = await readJson(request);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid JSON body' });
+    return;
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    sendJson(response, 400, { error: 'Request body must be an object' });
+    return;
+  }
+
+  const controller = new AbortController();
+  const onClose = () => {
+    if (!response.writableEnded) controller.abort();
+  };
+  response.on('close', onClose);
+
+  const iterator = streamGenerate(user, body, { signal: controller.signal });
+
+  let first;
+  try {
+    first = await iterator.next();
+  } catch (error) {
+    response.off('close', onClose);
+    try {
+      sendProviderError(response, error);
+    } catch {
+      console.error(error);
+      sendJson(response, 500, { error: 'Internal server error' });
+    }
+    return;
+  }
+
+  if (first.done) {
+    response.off('close', onClose);
+    sendJson(response, 200, { ok: true });
+    return;
+  }
+
+  response.writeHead(200, {
+    'Content-Type': 'application/x-ndjson; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+
+  try {
+    await writeNdjson(response, first.value);
+    while (true) {
+      const next = await iterator.next();
+      if (next.done) break;
+      await writeNdjson(response, next.value);
+    }
+    if (!response.writableEnded) response.end();
+  } catch (error) {
+    if (!response.destroyed && !response.writableEnded) {
+      await writeNdjson(response, { type: 'error', error: error.message });
+      response.end();
+    }
+  } finally {
+    response.off('close', onClose);
+    await iterator.return().catch(() => {});
+  }
+}
+
+async function handleProviderRoutes(request, response, pathname) {
+  const match = pathname.match(/^\/api\/providers\/([^/]+)$/);
+  if (!match) return false;
+
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  let id;
+  try {
+    id = decodeURIComponent(match[1]);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid provider id' });
+    return true;
+  }
+
+  if (request.method === 'PUT') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, { provider: await saveProvider(user, id, body) });
+    } catch (error) {
+      sendProviderError(response, error);
+    }
+    return true;
+  }
+
+  if (request.method === 'DELETE') {
+    try {
+      sendJson(response, 200, await deleteProvider(user, id));
+    } catch (error) {
+      sendProviderError(response, error);
+    }
+    return true;
+  }
+
+  sendJson(response, 405, { error: 'Method not allowed' });
+  return true;
 }
 
 async function serveStatic(request, response, pathname) {
@@ -149,6 +310,23 @@ async function handleApi(request, response, pathname) {
     const user = await resolveUser(request);
     if (!user && request.headers.cookie) clearUserCookie(response);
     sendJson(response, 200, { user: user ? toPublicUser(user) : null });
+    return;
+  }
+
+  if (request.method === 'GET' && pathname === '/api/providers') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    sendJson(response, 200, await listProviders(user));
+    return;
+  }
+
+  if (pathname.startsWith('/api/providers/')) {
+    const handled = await handleProviderRoutes(request, response, pathname);
+    if (handled) return;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/generate') {
+    await handleGenerate(request, response);
     return;
   }
 

@@ -1,0 +1,250 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-providers-'));
+process.env.TAVERN_STORAGE = root;
+const settings = await import('../lib/settings.js');
+const providers = await import('../lib/providers.js');
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+async function collect(iterator) {
+  const events = [];
+  for await (const event of iterator) events.push(event);
+  return events;
+}
+
+function sseResponse(chunks) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    }
+  });
+  return new Response(body, {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' }
+  });
+}
+
+test('saves providers with masked keys and preserves them on update', async () => {
+  const user = { handle: 'provider-user' };
+  await settings.saveSettings(user, { theme: 'dark' });
+
+  const saved = await providers.saveProvider(user, 'local', {
+    type: 'openai',
+    baseUrl: 'http://127.0.0.1:8000/v1/',
+    apiKey: 'secret-key',
+    defaultModel: 'test-model',
+    defaultParams: { temperature: 0.4 },
+    makeDefault: true
+  });
+
+  assert.deepEqual(saved, {
+    id: 'local',
+    type: 'openai',
+    baseUrl: 'http://127.0.0.1:8000/v1',
+    defaultModel: 'test-model',
+    defaultParams: { temperature: 0.4 },
+    timeoutMs: 300000,
+    hasApiKey: true
+  });
+  assert.equal(saved.apiKey, undefined);
+
+  const listed = await providers.listProviders(user);
+  assert.equal(listed.providers.length, 1);
+  assert.equal(listed.providers[0].apiKey, undefined);
+  assert.equal(listed.defaultProvider, 'local');
+
+  const updated = await providers.saveProvider(user, 'local', { defaultModel: 'other-model' });
+  assert.equal(updated.hasApiKey, true);
+  assert.equal(updated.defaultModel, 'other-model');
+  assert.equal(updated.baseUrl, 'http://127.0.0.1:8000/v1');
+
+  const stored = await settings.loadSettings(user);
+  assert.equal(stored.theme, 'dark');
+  assert.equal(stored.providers.local.apiKey, 'secret-key');
+
+  const cleared = await providers.saveProvider(user, 'local', { clearApiKey: true });
+  assert.equal(cleared.hasApiKey, false);
+});
+
+test('streams and normalizes OpenAI SSE deltas', async () => {
+  const user = { handle: 'stream-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    apiKey: 'secret',
+    defaultModel: 'mock-model',
+    defaultParams: { temperature: 0.2, max_tokens: 32 },
+    makeDefault: true
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, options };
+    return sseResponse([
+      'data: {"choices":[{"delta":{"content":"Hel',
+      'lo"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{"reasoning_content":"Think"},"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":2}}\n\n',
+      'data: [DONE]\n\n'
+    ]);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    params: { temperature: 0.9, stream: false, messages: [] }
+  }, { fetch: fakeFetch }));
+
+  assert.equal(captured.url, 'http://provider.test/v1/chat/completions');
+  assert.equal(captured.options.headers.Authorization, 'Bearer secret');
+  assert.equal(captured.options.headers.Accept, 'text/event-stream');
+  assert.equal(captured.options.signal instanceof AbortSignal, true);
+
+  const body = JSON.parse(captured.options.body);
+  assert.equal(body.model, 'mock-model');
+  assert.equal(body.stream, true);
+  assert.deepEqual(body.messages, [{ role: 'user', content: 'Hi' }]);
+  assert.equal(body.temperature, 0.9);
+  assert.equal(body.max_tokens, 32);
+
+  assert.deepEqual(events, [
+    { type: 'start', provider: 'mock', model: 'mock-model' },
+    { type: 'delta', text: 'Hello' },
+    { type: 'reasoning', text: 'Think' },
+    { type: 'usage', usage: { prompt_tokens: 3, completion_tokens: 2 } },
+    { type: 'done', finishReason: 'stop', usage: { prompt_tokens: 3, completion_tokens: 2 } }
+  ]);
+});
+
+test('falls back to a non-streaming JSON response', async () => {
+  const user = { handle: 'json-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'json-model'
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'Complete.' }, finish_reason: 'stop' }],
+      usage: { total_tokens: 5 }
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }]
+  }, { fetch: fakeFetch }));
+
+  assert.equal(captured.options.headers.Authorization, undefined);
+  assert.deepEqual(events, [
+    { type: 'start', provider: 'mock', model: 'json-model' },
+    { type: 'delta', text: 'Complete.' },
+    { type: 'usage', usage: { total_tokens: 5 } },
+    { type: 'done', finishReason: 'stop', usage: { total_tokens: 5 } }
+  ]);
+});
+
+test('maps upstream failures to ProviderResponseError', async () => {
+  const user = { handle: 'error-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const fakeFetch = async () => new Response('bad key', {
+    status: 401,
+    headers: { 'content-type': 'text/plain' }
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: fakeFetch })),
+    providers.ProviderResponseError
+  );
+});
+
+test('validates provider configuration and requests', async () => {
+  const user = { handle: 'validation-user' };
+
+  await assert.rejects(
+    providers.saveProvider(user, 'Bad Id', { baseUrl: 'http://example.com/v1' }),
+    providers.ProviderInputError
+  );
+  await assert.rejects(
+    providers.saveProvider(user, 'bad', { type: 'other', baseUrl: 'http://example.com/v1' }),
+    providers.ProviderInputError
+  );
+  await assert.rejects(
+    providers.saveProvider(user, 'bad', { baseUrl: 'ftp://example.com' }),
+    providers.ProviderInputError
+  );
+  await assert.rejects(
+    providers.saveProvider(user, 'bad', { baseUrl: 'http://169.254.169.254/latest' }),
+    providers.ProviderInputError
+  );
+  await assert.rejects(
+    providers.saveProvider(user, 'bad', { defaultModel: 'm' }),
+    providers.ProviderInputError
+  );
+
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const fakeFetch = async () => {
+    throw new Error('must not be called');
+  };
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, { messages: 'nope' }, { fetch: fakeFetch })),
+    providers.ProviderInputError
+  );
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      provider: 'missing',
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: fakeFetch })),
+    providers.ProviderInputError
+  );
+
+  await providers.saveProvider(user, 'no-model', {
+    baseUrl: 'http://provider.test/v1',
+    makeDefault: true
+  });
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: fakeFetch })),
+    providers.ProviderInputError
+  );
+});
+
+test('deletes providers and picks a new default', async () => {
+  const user = { handle: 'delete-user' };
+  await providers.saveProvider(user, 'one', {
+    baseUrl: 'http://one.test/v1',
+    defaultModel: 'one',
+    makeDefault: true
+  });
+  await providers.saveProvider(user, 'two', {
+    baseUrl: 'http://two.test/v1',
+    defaultModel: 'two'
+  });
+
+  const result = await providers.deleteProvider(user, 'one');
+  assert.equal(result.providers.length, 1);
+  assert.equal(result.providers[0].id, 'two');
+  assert.equal(result.defaultProvider, 'two');
+});

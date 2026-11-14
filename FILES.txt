@@ -5,9 +5,13 @@ package.json: Node project metadata and start script
 server.js: HTTP server, API routes, static file serving
 lib/users.js: user registry, handles, per-user directory setup
 lib/identity.js: cookie parsing and current-user resolution
+lib/atomic.js: atomic file writes
+lib/settings.js: per-user settings read and write
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
+lib/providers.js: OpenAI-compatible provider adapters and normalized streaming
 public/index.html: static shell placeholder
 public/style.css: base styling
 tests/storage.test.js: storage format, revision, backup, and path tests
+tests/providers.test.js: provider settings, SSE normalization, and validation tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules
