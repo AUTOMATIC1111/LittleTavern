@@ -1,2 +1,10 @@
 FILES.txt: this file, short code index for agents
 AGENTS.md: text that gets placed in agent's context by harness automatically
+INITIAL.md: architectural plan and decisions
+package.json: Node project metadata and start script
+server.js: HTTP server, API routes, static file serving
+lib/users.js: user registry, handles, per-user directory setup
+lib/identity.js: cookie parsing and current-user resolution
+public/index.html: static shell placeholder
+public/style.css: base styling
+.gitignore: ignores storage and node_modules
