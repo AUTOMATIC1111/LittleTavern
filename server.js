@@ -6,6 +6,7 @@ import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
 import { createCharacter, createChat, getCharacterCard, listCharacters, updateCharacter } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import {
   ChatNotFoundError,
   CorruptChatError,
@@ -528,6 +529,32 @@ async function handleApi(request, response, pathname) {
     const user = await resolveUser(request);
     if (!user && request.headers.cookie) clearUserCookie(response);
     sendJson(response, 200, { user: user ? toPublicUser(user) : null });
+    return;
+  }
+
+  if (pathname === '/api/ui-settings') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method === 'GET') {
+      sendJson(response, 200, await loadUiSettings(user));
+      return;
+    }
+    if (request.method === 'PUT') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return;
+      }
+      try {
+        sendJson(response, 200, { settings: await saveUiSettings(user, body) });
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return;
   }
 

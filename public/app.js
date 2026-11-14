@@ -108,11 +108,18 @@ const app = createApp({
       settingsSearch: '',
       settingsCategory: 'interface',
       settingsCategories: [
-        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur window' }
+        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window' },
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message' }
       ],
       uiSettings: {
-        blur: true
-      }
+        blur: true,
+        blurStrength: 12,
+        fontScale: 1,
+        autoLoadLastChat: true,
+        customCss: ''
+      },
+      uiSettingsError: '',
+      uiSettingsSaveTimer: null
     };
   },
   computed: {
@@ -161,6 +168,7 @@ const app = createApp({
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
+    this.flushUiSettingsSave();
   },
   methods: {
     isSmallScreen() {
@@ -205,29 +213,96 @@ const app = createApp({
     uiSettingsStorageKey() {
       return this.user ? `little-tavern:ui:${this.user.id}` : '';
     },
-    loadUiSettings() {
-      const key = this.uiSettingsStorageKey();
-      if (!key) return;
-      let saved;
+    async loadUiSettings() {
+      this.uiSettingsError = '';
+      let applied = false;
       try {
-        saved = JSON.parse(localStorage.getItem(key) || 'null');
-      } catch {}
-      if (saved && typeof saved.blur === 'boolean') this.uiSettings.blur = saved.blur;
+        const data = await httpApi.uiSettings();
+        this.uiSettings = { ...this.uiSettings, ...data.settings };
+        if (!data.stored) applied = await this.migrateUiSettings();
+      } catch (error) {
+        this.uiSettingsError = error.message;
+      }
+      if (!applied) this.applyUiSettings();
+    },
+    async migrateUiSettings() {
+      const key = this.uiSettingsStorageKey();
+      if (!key) return false;
+      let legacy;
+      try {
+        legacy = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        return false;
+      }
+      if (!legacy || typeof legacy !== 'object') return false;
+      if (typeof legacy.blur === 'boolean') this.uiSettings.blur = legacy.blur;
+      if (Number.isFinite(legacy.blurStrength)) this.uiSettings.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
+      if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
+      if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
+      if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
       this.applyUiSettings();
+      const saved = await this.saveUiSettings();
+      if (saved) {
+        try {
+          localStorage.removeItem(key);
+        } catch {}
+      }
+      return saved;
     },
     applyUiSettings() {
-      document.documentElement.classList.toggle('no-blur', !this.uiSettings.blur);
+      const root = document.documentElement;
+      root.classList.toggle('no-blur', !this.uiSettings.blur);
+      root.style.setProperty('--tavern-blur', `${this.uiSettings.blurStrength}px`);
+      root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
+      this.applyCustomCss();
     },
-    saveUiSettings() {
-      const key = this.uiSettingsStorageKey();
-      if (!key) return;
+    applyCustomCss() {
+      let element = document.getElementById('tavern-custom-css');
+      if (!element) {
+        element = document.createElement('style');
+        element.id = 'tavern-custom-css';
+        document.head.appendChild(element);
+      }
+      element.textContent = this.uiSettings.customCss || '';
+    },
+    async saveUiSettings() {
+      if (!this.user) return false;
+      this.uiSettingsError = '';
       try {
-        localStorage.setItem(key, JSON.stringify({ blur: this.uiSettings.blur }));
-      } catch {}
+        const data = await httpApi.saveUiSettings({
+          blur: this.uiSettings.blur,
+          blurStrength: this.uiSettings.blurStrength,
+          fontScale: this.uiSettings.fontScale,
+          autoLoadLastChat: this.uiSettings.autoLoadLastChat,
+          customCss: this.uiSettings.customCss
+        });
+        this.uiSettings = { ...this.uiSettings, ...data.settings };
+        return true;
+      } catch (error) {
+        this.uiSettingsError = error.message;
+        return false;
+      }
     },
     setBlur() {
       this.applyUiSettings();
       this.saveUiSettings();
+    },
+    scheduleUiSettingsSave() {
+      if (this.uiSettingsSaveTimer) clearTimeout(this.uiSettingsSaveTimer);
+      this.uiSettingsSaveTimer = setTimeout(() => {
+        this.uiSettingsSaveTimer = null;
+        this.saveUiSettings();
+      }, 700);
+    },
+    flushUiSettingsSave() {
+      if (!this.uiSettingsSaveTimer) return;
+      clearTimeout(this.uiSettingsSaveTimer);
+      this.uiSettingsSaveTimer = null;
+      this.saveUiSettings();
+    },
+    onCustomCssInput() {
+      this.applyUiSettings();
+      this.scheduleUiSettingsSave();
     },
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
@@ -374,7 +449,7 @@ const app = createApp({
         this.user = me.user;
         this.users = users.users;
         if (this.user) {
-          this.loadUiSettings();
+          await this.loadUiSettings();
           await this.loadCharacters();
           if (this.characters.length > 0 && !this.selectedCharacter) {
             await this.selectCharacter(this.characters[0], true);
@@ -475,9 +550,9 @@ const app = createApp({
       }
       try {
         await this.loadChats(character);
-        if (openFirst) {
-          const firstReadable = this.chats.find(chat => !chat.error);
-          if (firstReadable) await this.openChat(firstReadable);
+        if (openFirst && this.uiSettings.autoLoadLastChat) {
+          const latest = this.chats.find(chat => !chat.error);
+          if (latest) await this.openChat(latest);
         }
       } catch (error) {
         this.error = error.message;

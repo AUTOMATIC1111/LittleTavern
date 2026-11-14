@@ -41,7 +41,9 @@ export const api = {
   deleteProvider: id => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'DELETE'),
   extensions: () => request('/api/extensions'),
   setExtension: (id, enabled) => jsonRequest(`/api/extensions/${encodeURIComponent(id)}`, 'PUT', { enabled }),
-  setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates })
+  setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),
+  uiSettings: () => request('/api/ui-settings'),
+  saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings)
 };
 
 export async function streamGenerate(messages, signal, onEvent) {

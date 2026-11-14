@@ -20,6 +20,9 @@
   --left-width: 280px;
   --right-width: 320px;
   --tavern-background-image: none;
+  --tavern-blur: 12px;
+  --tavern-font-scale: 1;
+  font-size: calc(16px * var(--tavern-font-scale));
 }
 
 * {
@@ -438,8 +441,8 @@ button[type="submit"]:disabled {
   min-width: 0;
   min-height: 0;
   background: rgba(26, 31, 39, 0.6);
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
 }
 
 html.no-blur .main-pane,
@@ -642,8 +645,8 @@ html.no-blur .character-sidebar {
   min-width: 0;
   min-height: 0;
   background: rgba(15, 17, 21, 0.7);
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
 }
 
 .tab-panel {
@@ -757,6 +760,35 @@ html.no-blur .character-sidebar {
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.4;
+}
+
+.settings-field {
+  padding: 0.8rem;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  gap: 0.4rem;
+}
+
+.settings-field-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.settings-field textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+
+input[type="range"] {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  accent-color: var(--accent);
 }
 
 .chat-header {

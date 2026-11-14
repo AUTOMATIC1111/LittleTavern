@@ -1,0 +1,69 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-ui-settings-'));
+process.env.TAVERN_STORAGE = root;
+const uiSettings = await import('../lib/ui-settings.js');
+const settings = await import('../lib/settings.js');
+
+const user = { handle: 'reader' };
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test('returns defaults when nothing is stored', async () => {
+  const result = await uiSettings.loadUiSettings(user);
+  assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
+});
+
+test('saves, merges, and reloads UI settings', async () => {
+  const saved = await uiSettings.saveUiSettings(user, {
+    blur: false,
+    blurStrength: 6,
+    fontScale: 1.2,
+    autoLoadLastChat: false,
+    customCss: 'body { color: red; }'
+  });
+
+  assert.equal(saved.blur, false);
+  assert.equal(saved.blurStrength, 6);
+  assert.equal(saved.fontScale, 1.2);
+  assert.equal(saved.autoLoadLastChat, false);
+  assert.equal(saved.customCss, 'body { color: red; }');
+
+  const loaded = await uiSettings.loadUiSettings(user);
+  assert.equal(loaded.stored, true);
+  assert.deepEqual(loaded.settings, saved);
+
+  const stored = await settings.loadSettings(user);
+  assert.equal(stored.ui.blurStrength, 6);
+
+  const partial = await uiSettings.saveUiSettings(user, { blur: true });
+  assert.equal(partial.blur, true);
+  assert.equal(partial.blurStrength, 6);
+  assert.equal(partial.fontScale, 1.2);
+});
+
+test('clamps stored values while reading', async () => {
+  await settings.saveSettings(user, {
+    ui: { blurStrength: 90, fontScale: 3, customCss: 42 }
+  });
+
+  const loaded = await uiSettings.loadUiSettings(user);
+  assert.equal(loaded.settings.blurStrength, 30);
+  assert.equal(loaded.settings.fontScale, 1.4);
+  assert.equal(loaded.settings.customCss, '');
+});
+
+test('rejects invalid values', async () => {
+  await assert.rejects(uiSettings.saveUiSettings(user, { blur: 'yes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { blurStrength: 50 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
+  await assert.rejects(uiSettings.saveUiSettings(user, null));
+});
