@@ -1,0 +1,2 @@
+FILES.txt: this file, short code index for agents
+AGENTS.md: text that gets placed in agent's context by harness automatically
