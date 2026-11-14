@@ -40,30 +40,29 @@
 
     <div v-else class="app-shell">
       <header class="topbar">
-        <div class="brand">Little Tavern</div>
-        <nav class="topbar-actions">
+        <div class="topbar-side">
           <button type="button" class="topbar-button" :class="{ active: chatPanelOpen }" :aria-pressed="chatPanelOpen" title="Toggle chat list" aria-label="Toggle chat list" @click="toggleChats">
             <span class="icon icon-chats" aria-hidden="true"></span>
             <span class="topbar-label">Chats</span>
           </button>
+        </div>
+        <div class="topbar-main">
+          <nav class="tabs" role="tablist" aria-label="Main views">
+            <button type="button" class="tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" @click="selectTab('chat')">Chat</button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" @click="selectTab('connections')">Connections</button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" @click="selectTab('extensions')">Extensions</button>
+          </nav>
+          <div class="topbar-account">
+            <span class="profile-chip">{{ user.name }}</span>
+            <button type="button" class="topbar-button" title="Log out" aria-label="Log out" :disabled="extensionBusy" @click="switchProfile">
+              <span class="icon icon-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <div class="topbar-side topbar-side-right">
           <button type="button" class="topbar-button" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Toggle character list" aria-label="Toggle character list" @click="toggleCharacters">
             <span class="icon icon-characters" aria-hidden="true"></span>
             <span class="topbar-label">Characters</span>
-          </button>
-          <button type="button" class="topbar-button" title="LLM connections" aria-label="LLM connections" @click="openConnections">
-            <span class="icon icon-connections" aria-hidden="true"></span>
-            <span class="topbar-label">Connections</span>
-          </button>
-          <button type="button" class="topbar-button" title="Extensions" aria-label="Extensions" @click="openExtensions">
-            <span class="icon icon-extensions" aria-hidden="true"></span>
-            <span class="topbar-label">Extensions</span>
-          </button>
-        </nav>
-        <div class="topbar-profile">
-          <span class="profile-chip">{{ user.name }}</span>
-          <button type="button" class="topbar-button" title="Switch profile" aria-label="Switch profile" :disabled="extensionBusy" @click="switchProfile">
-            <span class="icon icon-switch" aria-hidden="true"></span>
-            <span class="topbar-label">Switch</span>
           </button>
         </div>
       </header>
@@ -106,7 +105,8 @@
           </div>
         </aside>
 
-        <main class="chat-pane">
+        <main class="main-pane">
+          <section v-show="activeTab === 'chat'" class="tab-panel chat-tab">
           <p v-if="error" class="error banner">{{ error }}</p>
 
           <div v-if="chatLoading" class="center-screen">
@@ -214,6 +214,111 @@
               </button>
             </form>
           </template>
+          </section>
+
+          <section v-show="activeTab === 'connections'" class="tab-panel settings-tab">
+            <div class="connections-layout">
+              <aside class="connection-list">
+                <button type="button" class="secondary-button" @click="startNewProvider">New connection</button>
+                <div v-if="providers.length" class="list">
+                  <button v-for="provider in providers" :key="provider.id" type="button" class="list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
+                    <span class="item-title">{{ provider.id }}</span>
+                    <span class="chat-meta">{{ provider.baseUrl }}</span>
+                    <span class="connection-tags">
+                      <span v-if="provider.id === defaultProviderId" class="tag">default</span>
+                      <span v-if="provider.hasApiKey" class="tag">key stored</span>
+                      <span v-if="provider.defaultModel" class="tag model">{{ provider.defaultModel }}</span>
+                    </span>
+                  </button>
+                </div>
+                <p v-else class="empty">No connections yet.</p>
+              </aside>
+
+              <form class="connection-form" @submit.prevent="saveProvider">
+                <div class="presets">
+                  <button type="button" class="ghost" @click="applyProviderPreset('openai')">OpenAI</button>
+                  <button type="button" class="ghost" @click="applyProviderPreset('ollama')">Ollama</button>
+                  <button type="button" class="ghost" @click="applyProviderPreset('lmstudio')">LM Studio</button>
+                  <button type="button" class="ghost" @click="applyProviderPreset('koboldcpp')">KoboldCpp</button>
+                </div>
+
+                <label>
+                  <span>Connection id</span>
+                  <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
+                </label>
+
+                <label>
+                  <span>Base URL</span>
+                  <input v-model.trim="providerForm.baseUrl" type="url" placeholder="http://localhost:11434/v1" aria-label="Base URL" required>
+                  <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
+                </label>
+
+                <label>
+                  <span>API key</span>
+                  <input v-model="providerForm.apiKey" type="password" autocomplete="off" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key">
+                </label>
+
+                <label v-if="selectedProviderHasKey" class="checkbox">
+                  <input v-model="providerForm.clearApiKey" type="checkbox" aria-label="Clear stored key">
+                  <span>Clear stored key</span>
+                </label>
+
+                <label>
+                  <span>Default model</span>
+                  <input v-model.trim="providerForm.defaultModel" type="text" placeholder="gpt-4o-mini" aria-label="Default model">
+                </label>
+
+                <label>
+                  <span>Default params (JSON)</span>
+                  <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Default params JSON"></textarea>
+                </label>
+
+                <label>
+                  <span>Reasoning context</span>
+                  <select v-model="providerForm.reasoningField" aria-label="Reasoning context">
+                    <option value="none">Do not send</option>
+                    <option value="reasoning_content">reasoning_content (llama.cpp, older vLLM)</option>
+                    <option value="reasoning">reasoning (newer vLLM, GPT-OSS convention)</option>
+                  </select>
+                  <small>Sends previous assistant reasoning back on later requests. Use none if the server does not support it.</small>
+                </label>
+
+                <label class="checkbox">
+                  <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
+                  <span>Use as default connection</span>
+                </label>
+
+                <p v-if="providerError" class="error">{{ providerError }}</p>
+                <p v-if="providerNotice" class="notice">{{ providerNotice }}</p>
+
+                <div class="modal-footer">
+                  <button v-if="providerOriginalId !== null" type="button" class="danger" :disabled="providerSaving" @click="deleteProvider">Delete</button>
+                  <span class="spacer"></span>
+                  <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section v-show="activeTab === 'extensions'" class="tab-panel settings-tab">
+            <div class="settings-scroll">
+              <div v-if="extensionsList.length" class="extension-list">
+                <label v-for="extension in extensionsList" :key="extension.id" class="extension-item">
+                  <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
+                  <span class="extension-info">
+                    <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
+                    <span class="extension-description">{{ extension.description }}</span>
+                  </span>
+                </label>
+              </div>
+              <p v-else class="empty">No extensions found.</p>
+              <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
+              <p class="muted">Apply saves changes and reloads the page.</p>
+              <div class="modal-footer">
+                <button type="button" class="composer-button" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
+              </div>
+            </div>
+          </section>
         </main>
 
         <aside v-show="characterPanelOpen" class="character-sidebar">
@@ -292,127 +397,6 @@
         </section>
       </div>
 
-      <div v-if="connectionsOpen" class="modal-backdrop" @click.self="closeConnections">
-        <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title">
-          <header class="modal-header">
-            <h2 id="connections-modal-title">LLM connections</h2>
-            <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeConnections">
-              <span class="icon icon-close" aria-hidden="true"></span>
-            </button>
-          </header>
-          <div class="connections-layout">
-            <aside class="connection-list">
-              <button type="button" class="secondary-button" @click="startNewProvider">New connection</button>
-              <div v-if="providers.length" class="list">
-                <button v-for="provider in providers" :key="provider.id" type="button" class="list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
-                  <span class="item-title">{{ provider.id }}</span>
-                  <span class="chat-meta">{{ provider.baseUrl }}</span>
-                  <span class="connection-tags">
-                    <span v-if="provider.id === defaultProviderId" class="tag">default</span>
-                    <span v-if="provider.hasApiKey" class="tag">key stored</span>
-                    <span v-if="provider.defaultModel" class="tag model">{{ provider.defaultModel }}</span>
-                  </span>
-                </button>
-              </div>
-              <p v-else class="empty">No connections yet.</p>
-            </aside>
-
-            <form class="connection-form" @submit.prevent="saveProvider">
-              <div class="presets">
-                <button type="button" class="ghost" @click="applyProviderPreset('openai')">OpenAI</button>
-                <button type="button" class="ghost" @click="applyProviderPreset('ollama')">Ollama</button>
-                <button type="button" class="ghost" @click="applyProviderPreset('lmstudio')">LM Studio</button>
-                <button type="button" class="ghost" @click="applyProviderPreset('koboldcpp')">KoboldCpp</button>
-              </div>
-
-              <label>
-                <span>Connection id</span>
-                <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
-              </label>
-
-              <label>
-                <span>Base URL</span>
-                <input v-model.trim="providerForm.baseUrl" type="url" placeholder="http://localhost:11434/v1" aria-label="Base URL" required>
-                <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
-              </label>
-
-              <label>
-                <span>API key</span>
-                <input v-model="providerForm.apiKey" type="password" autocomplete="off" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key">
-              </label>
-
-              <label v-if="selectedProviderHasKey" class="checkbox">
-                <input v-model="providerForm.clearApiKey" type="checkbox" aria-label="Clear stored key">
-                <span>Clear stored key</span>
-              </label>
-
-              <label>
-                <span>Default model</span>
-                <input v-model.trim="providerForm.defaultModel" type="text" placeholder="gpt-4o-mini" aria-label="Default model">
-              </label>
-
-              <label>
-                <span>Default params (JSON)</span>
-                <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Default params JSON"></textarea>
-              </label>
-
-              <label>
-                <span>Reasoning context</span>
-                <select v-model="providerForm.reasoningField" aria-label="Reasoning context">
-                  <option value="none">Do not send</option>
-                  <option value="reasoning_content">reasoning_content (llama.cpp, older vLLM)</option>
-                  <option value="reasoning">reasoning (newer vLLM, GPT-OSS convention)</option>
-                </select>
-                <small>Sends previous assistant reasoning back on later requests. Use none if the server does not support it.</small>
-              </label>
-
-              <label class="checkbox">
-                <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
-                <span>Use as default connection</span>
-              </label>
-
-              <p v-if="providerError" class="error">{{ providerError }}</p>
-              <p v-if="providerNotice" class="notice">{{ providerNotice }}</p>
-
-              <div class="modal-footer">
-                <button v-if="providerOriginalId !== null" type="button" class="danger" :disabled="providerSaving" @click="deleteProvider">Delete</button>
-                <span class="spacer"></span>
-                <button type="button" class="ghost" @click="closeConnections">Close</button>
-                <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
-              </div>
-            </form>
-          </div>
-        </section>
-      </div>
-
-      <div v-if="extensionsOpen" class="modal-backdrop" @click.self="closeExtensions">
-        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="extensions-modal-title">
-          <header class="modal-header">
-            <h2 id="extensions-modal-title">Extensions</h2>
-            <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeExtensions">
-              <span class="icon icon-close" aria-hidden="true"></span>
-            </button>
-          </header>
-          <div class="modal-body">
-            <div v-if="extensionsList.length" class="extension-list">
-              <label v-for="extension in extensionsList" :key="extension.id" class="extension-item">
-                <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
-                <span class="extension-info">
-                  <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
-                  <span class="extension-description">{{ extension.description }}</span>
-                </span>
-              </label>
-            </div>
-            <p v-else class="empty">No extensions found.</p>
-            <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
-            <p class="muted">Apply saves changes and reloads the page.</p>
-            <div class="modal-footer">
-              <button type="button" class="ghost" :disabled="extensionsSaving" @click="closeExtensions">Cancel</button>
-              <button type="button" class="composer-button" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
-            </div>
-          </div>
-        </section>
-      </div>
     </div>
   </div>
   <script type="module" src="/app.js"></script>

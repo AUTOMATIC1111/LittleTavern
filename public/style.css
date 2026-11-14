@@ -123,7 +123,7 @@ textarea:focus-visible {
   overflow-y: auto;
 }
 
-.chat-pane > .center-screen {
+.chat-tab > .center-screen {
   flex: 1;
   min-height: 0;
 }
@@ -306,31 +306,73 @@ button[type="submit"]:disabled {
   z-index: 40;
   height: var(--topbar-height);
   flex: 0 0 var(--topbar-height);
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0 1rem;
+  display: grid;
+  grid-template-columns: 22% minmax(0, 56%) 22%;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
 }
 
-.brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.topbar-side {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 1rem;
+}
+
+.topbar-side-right {
+  justify-content: flex-end;
+}
+
+.topbar-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.tab {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 1rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.tab:hover {
+  color: var(--text);
+  background: var(--panel);
 }
 
-.topbar-profile {
-  margin-left: auto;
+.tab.active {
+  position: relative;
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+
+.topbar-account {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 .profile-chip {
@@ -393,7 +435,7 @@ button[type="submit"]:disabled {
   border-left: 1px solid var(--border);
 }
 
-.chat-pane {
+.main-pane {
   grid-column: 2;
 }
 
@@ -570,12 +612,29 @@ button[type="submit"]:disabled {
   text-overflow: ellipsis;
 }
 
-.chat-pane {
+.main-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   background: var(--bg);
+}
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
 }
 
 .chat-header {
@@ -585,7 +644,7 @@ button[type="submit"]:disabled {
   gap: 1rem;
   padding: 0.8rem 1.15rem;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 
 .chat-title {
@@ -1131,8 +1190,18 @@ small {
 
 @media (max-width: 900px) {
   .topbar {
+    display: flex;
     gap: 0.5rem;
     padding: 0 0.6rem;
+  }
+
+  .topbar-side {
+    padding: 0;
+  }
+
+  .topbar-main {
+    flex: 1;
+    padding: 0;
   }
 
   .topbar-label {
@@ -1141,6 +1210,16 @@ small {
 
   .topbar-button {
     padding: 0.45rem;
+  }
+
+  .tab {
+    height: 34px;
+    padding: 0 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  .topbar-account {
+    padding-bottom: 0.4rem;
   }
 
   .profile-chip {
@@ -1187,7 +1266,7 @@ small {
     transform: translateX(0);
   }
 
-  .chat-pane {
+  .main-pane {
     height: calc(100vh - var(--topbar-height));
   }
 
@@ -1220,12 +1299,7 @@ small {
 }
 
 @media (max-width: 600px) {
-  .brand,
   .profile-chip {
     display: none;
-  }
-
-  .topbar-profile {
-    margin-left: auto;
   }
 }

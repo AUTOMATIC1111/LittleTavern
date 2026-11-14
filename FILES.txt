@@ -11,7 +11,7 @@ lib/extensions.js: extension manifests, enablement, and style aggregation
 lib/characters.js: character card discovery and creation
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/providers.js: OpenAI-compatible provider adapters and normalized streaming
-public/index.html: Vue shell and profile, character, and chat views
+public/index.html: Vue shell and profile picker, tabbed chat, connections, and extensions views
 public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
 public/api.js: public extension API facade

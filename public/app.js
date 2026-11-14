@@ -72,7 +72,7 @@ const app = createApp({
       characterSaving: false,
       characterError: '',
       characterForm: emptyCharacterForm(),
-      connectionsOpen: false,
+      activeTab: 'chat',
       providers: [],
       defaultProviderId: null,
       providerOriginalId: null,
@@ -80,7 +80,6 @@ const app = createApp({
       providerSaving: false,
       providerError: '',
       providerNotice: '',
-      extensionsOpen: false,
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -134,8 +133,6 @@ const app = createApp({
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
       if (this.characterModalOpen) this.closeCharacterModal();
-      if (this.connectionsOpen) this.closeConnections();
-      if (this.extensionsOpen) this.closeExtensions();
     },
     renderMessage(message) {
       return parseMarkdown(message?.mes ?? '');
@@ -205,6 +202,12 @@ const app = createApp({
     toggleCharacters() {
       this.characterPanelOpen = !this.characterPanelOpen;
       if (this.characterPanelOpen && this.isSmallScreen()) this.chatPanelOpen = false;
+    },
+    async selectTab(tab) {
+      if (this.activeTab === tab) return;
+      this.activeTab = tab;
+      if (tab === 'connections') await this.openConnections();
+      if (tab === 'extensions') await this.openExtensions();
     },
     async refreshSession() {
       this.loading = true;
@@ -699,7 +702,6 @@ const app = createApp({
       }
     },
     async openConnections() {
-      this.connectionsOpen = true;
       this.providerError = '';
       this.providerNotice = '';
       this.providerSaving = false;
@@ -714,10 +716,6 @@ const app = createApp({
       } catch (error) {
         this.providerError = error.message;
       }
-    },
-    closeConnections() {
-      if (this.providerSaving) return;
-      this.connectionsOpen = false;
     },
     async loadProviders() {
       const data = await httpApi.providers();
@@ -835,7 +833,6 @@ const app = createApp({
     async openExtensions() {
       this.extensionsError = '';
       this.extensionsSaving = false;
-      this.extensionsOpen = true;
       try {
         const data = await httpApi.extensions();
         this.extensionsList = data.extensions;
@@ -846,15 +843,8 @@ const app = createApp({
         this.extensionsError = error.message;
       }
     },
-    closeExtensions() {
-      if (this.extensionsSaving) return;
-      this.extensionsOpen = false;
-    },
     async applyExtensions() {
-      if (!this.hasExtensionChanges) {
-        this.extensionsOpen = false;
-        return;
-      }
+      if (!this.hasExtensionChanges) return;
       this.extensionsError = '';
       this.extensionsSaving = true;
       const updates = {};
