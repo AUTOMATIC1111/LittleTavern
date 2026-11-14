@@ -133,6 +133,35 @@ const app = createApp({
       this.chatPanelOpen = !small;
       this.characterPanelOpen = !small;
     },
+    panelStorageKey() {
+      return this.user ? `little-tavern:panels:${this.user.id}` : '';
+    },
+    restorePanelState() {
+      const key = this.panelStorageKey();
+      if (!key) return;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        return;
+      }
+      if (!saved || typeof saved !== 'object') return;
+      if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
+      if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
+      if (this.isSmallScreen() && this.chatPanelOpen && this.characterPanelOpen) {
+        this.characterPanelOpen = false;
+      }
+    },
+    savePanelState() {
+      const key = this.panelStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          chat: this.chatPanelOpen,
+          characters: this.characterPanelOpen
+        }));
+      } catch {}
+    },
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
       if (this.characterModalOpen) this.closeCharacterModal();
@@ -201,10 +230,12 @@ const app = createApp({
     toggleChats() {
       this.chatPanelOpen = !this.chatPanelOpen;
       if (this.chatPanelOpen && this.isSmallScreen()) this.characterPanelOpen = false;
+      this.savePanelState();
     },
     toggleCharacters() {
       this.characterPanelOpen = !this.characterPanelOpen;
       if (this.characterPanelOpen && this.isSmallScreen()) this.chatPanelOpen = false;
+      this.savePanelState();
     },
     async selectTab(tab) {
       if (this.activeTab === tab) return;
@@ -224,6 +255,7 @@ const app = createApp({
           if (this.characters.length > 0 && !this.selectedCharacter) {
             await this.selectCharacter(this.characters[0], true);
           }
+          this.restorePanelState();
         }
       } catch (error) {
         this.error = error.message;
