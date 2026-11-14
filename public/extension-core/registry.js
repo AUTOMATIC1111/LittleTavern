@@ -4,6 +4,9 @@ export const messageActions = reactive([]);
 export const chatHeaderActions = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
+export const uiTabs = reactive([]);
+
+const RESERVED_TAB_IDS = new Set(['chat', 'connections', 'extensions']);
 
 function register(list, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -48,4 +51,17 @@ export function registerMessageBody(item) {
 
 export function registerReasoningBody(item) {
   return register(reasoningBodyRenderers, item);
+}
+
+export function registerUiTab(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Tab must be an object');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Tab label is required');
+  }
+  if (RESERVED_TAB_IDS.has(item.id)) {
+    throw new Error(`Tab id is reserved: ${item.id}`);
+  }
+  return register(uiTabs, item);
 }

@@ -1,3 +1,5 @@
 node_modules/
 storage/
 .openchamber/
+/extensions/backgrounds/backgrounds/*.jpg
+/extensions/backgrounds/backgrounds/*.png

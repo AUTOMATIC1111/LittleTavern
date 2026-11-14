@@ -6,7 +6,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers } from './extension-core/registry.js';
+import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 
 function emptyCharacterForm() {
@@ -104,6 +104,9 @@ const app = createApp({
     },
     extensionReasoningBodyRenderers() {
       return [...reasoningBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    extensionTabs() {
+      return [...uiTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
     hasExtensionChanges() {
       return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);

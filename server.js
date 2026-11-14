@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
 import { createCharacter, createChat, getCharacterCard, listCharacters } from './lib/characters.js';
-import { EXTENSIONS_ROOT, listExtensions, readExtensionStyles, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import {
   ChatNotFoundError,
   CorruptChatError,
@@ -543,6 +543,37 @@ async function handleApi(request, response, pathname) {
   }
 
   if (pathname.startsWith('/api/extensions/')) {
+    const dataMatch = pathname.match(/^\/api\/extensions\/([a-z0-9][a-z0-9-]{0,31})\/data$/);
+    if (dataMatch) {
+      const user = await requireUser(request, response);
+      if (!user) return;
+      if (request.method === 'GET') {
+        try {
+          sendJson(response, 200, { data: await loadExtensionData(user, dataMatch[1]) });
+        } catch (error) {
+          sendJson(response, 400, { error: error.message });
+        }
+        return;
+      }
+      if (request.method === 'PUT') {
+        let body;
+        try {
+          body = await readJson(request);
+        } catch {
+          sendJson(response, 400, { error: 'Invalid JSON body' });
+          return;
+        }
+        try {
+          sendJson(response, 200, { data: await saveExtensionData(user, dataMatch[1], body) });
+        } catch (error) {
+          sendJson(response, 400, { error: error.message });
+        }
+        return;
+      }
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+
     const match = pathname.match(/^\/api\/extensions\/([a-z0-9][a-z0-9-]{0,31})$/);
     if (!match) {
       sendJson(response, 404, { error: 'Not found' });

@@ -1,11 +1,13 @@
 import { on, off } from './extension-core/events.js';
 import { begin, end, isBusy, busy } from './extension-core/activity.js';
 import { getMessages, getChat, replaceMessages, removeMessage, notify } from './extension-core/services.js';
+import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import {
   registerChatHeaderAction,
   registerMessageAction,
   registerMessageBody,
-  registerReasoningBody
+  registerReasoningBody,
+  registerUiTab
 } from './extension-core/registry.js';
 
 /**
@@ -47,6 +49,14 @@ import {
  */
 
 /**
+ * @typedef {Object} UiTab
+ * @property {string} id Stable id, e.g. 'backgrounds'. Must not be chat, connections, or extensions.
+ * @property {string} label Text shown in the tab strip.
+ * @property {Object|Function} component Vue component rendered in the middle pane.
+ * @property {number} [order]
+ */
+
+/**
  * @typedef {Object} ChatInfo
  * @property {string} name
  * @property {string} characterId
@@ -79,6 +89,14 @@ function validateBodyRenderer(renderer) {
     throw new Error('Body renderer when is required');
   }
   return renderer;
+}
+
+function validateTab(tab) {
+  validateAction(tab);
+  if (typeof tab.label !== 'string' || !tab.label.trim()) {
+    throw new Error('Tab label is required');
+  }
+  return tab;
 }
 
 function validateEvent(name, handler) {
@@ -175,11 +193,44 @@ export const api = Object.freeze({
     },
 
     /**
+     * Add a tab to the middle pane.
+     * @param {UiTab} tab
+     * @returns {() => void} Unregister function.
+     */
+    registerTab(tab) {
+      return registerUiTab(validateTab(tab));
+    },
+
+    /**
      * Show an error message in the app banner.
      * @param {string} message
      */
     notify(message) {
       notify(String(message));
+    }
+  }),
+
+  storage: Object.freeze({
+    /**
+     * Read this extension's per-user data.
+     * @param {string} id Extension id.
+     * @returns {Promise<Object>}
+     */
+    get(id) {
+      return readExtensionData(String(id));
+    },
+
+    /**
+     * Replace this extension's per-user data.
+     * @param {string} id Extension id.
+     * @param {Object} value
+     * @returns {Promise<Object>}
+     */
+    set(id, value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Extension data must be an object');
+      }
+      return writeExtensionData(String(id), value);
     }
   }),
 

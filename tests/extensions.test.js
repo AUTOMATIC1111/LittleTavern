@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['local-history', 'message-editing']);
+  assert.deepEqual(ids, ['backgrounds', 'local-history', 'message-editing']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl.endsWith('/client.js')));
 });
@@ -46,26 +46,44 @@ test('rejects unknown extensions and invalid enabled values', async () => {
 
 test('applies multiple extension changes in one write', async () => {
   const list = await extensions.setExtensionsEnabled(user, {
+    'backgrounds': false,
     'local-history': false,
     'message-editing': false
   });
   assert.ok(list.every(item => item.enabled === false));
 
   const stored = await settings.loadSettings(user);
+  assert.equal(stored.extensions['backgrounds'], false);
   assert.equal(stored.extensions['local-history'], false);
   assert.equal(stored.extensions['message-editing'], false);
 
   const restored = await extensions.setExtensionsEnabled(user, {
+    'backgrounds': true,
     'local-history': true,
     'message-editing': true
   });
   assert.ok(restored.every(item => item.enabled === true));
 });
 
+test('stores extension data per user', async () => {
+  const saved = await extensions.saveExtensionData(user, 'backgrounds', { background: 'tavern day.jpg' });
+  assert.deepEqual(saved, { background: 'tavern day.jpg' });
+
+  const loaded = await extensions.loadExtensionData(user, 'backgrounds');
+  assert.deepEqual(loaded, { background: 'tavern day.jpg' });
+
+  const stored = await settings.loadSettings(user);
+  assert.deepEqual(stored.extensionData.backgrounds, { background: 'tavern day.jpg' });
+
+  await assert.rejects(extensions.saveExtensionData(user, 'missing', {}));
+  await assert.rejects(extensions.saveExtensionData(user, 'backgrounds', null));
+  await assert.rejects(extensions.loadExtensionData(user, 'Bad Id'));
+});
+
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles();
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['local-history', 'message-editing']);
+  assert.deepEqual(ids, ['backgrounds', 'local-history', 'message-editing']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 });
