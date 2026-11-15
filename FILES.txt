@@ -14,6 +14,7 @@ lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend and extension-provided backend types
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
+lib/net.js: network and fetch error code extraction
 lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, model listing, connection tests, and normalized streaming
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
 public/app.js: Vue application state and session flow
