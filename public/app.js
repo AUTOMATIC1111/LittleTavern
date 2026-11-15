@@ -14,26 +14,34 @@ import SliderInput from './components/slider-input.js';
 function emptyCharacterForm() {
   return {
     name: '',
+    creator: '',
+    character_version: '',
     description: '',
     personality: '',
     scenario: '',
     first_mes: '',
     mes_example: '',
     system_prompt: '',
-    post_history_instructions: ''
+    post_history_instructions: '',
+    creator_notes: '',
+    tags: ''
   };
 }
 
 function characterFormFromCard(card) {
   return {
     name: card?.name ?? '',
+    creator: card?.creator ?? '',
+    character_version: card?.character_version ?? '',
     description: card?.description ?? '',
     personality: card?.personality ?? '',
     scenario: card?.scenario ?? '',
     first_mes: card?.first_mes ?? '',
     mes_example: card?.mes_example ?? '',
     system_prompt: card?.system_prompt ?? '',
-    post_history_instructions: card?.post_history_instructions ?? ''
+    post_history_instructions: card?.post_history_instructions ?? '',
+    creator_notes: card?.creator_notes ?? '',
+    tags: Array.isArray(card?.tags) ? card.tags.join(', ') : ''
   };
 }
 
@@ -52,6 +60,16 @@ function emptyProviderForm() {
 
 function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
+}
+
+function preloadImage(url) {
+  if (!url) return Promise.resolve();
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve();
+    image.onerror = () => resolve();
+    image.src = url;
+  });
 }
 
 const app = createApp({
@@ -90,10 +108,10 @@ const app = createApp({
       characterSaving: false,
       characterError: '',
       cardImporting: false,
-      avatarUploading: false,
-      avatarRemoving: false,
+      avatarPendingFile: null,
+      avatarPendingUrl: '',
+      avatarRemovePending: false,
       avatarError: '',
-      avatarNotice: '',
       characterForm: emptyCharacterForm(),
       characterEditId: null,
       characterEditForm: emptyCharacterForm(),
@@ -101,6 +119,7 @@ const app = createApp({
       characterEditError: '',
       characterEditSaving: false,
       characterEditLoading: false,
+      characterEditTab: 'main',
       characterTokenMode: 'words',
       characterTokenCounts: {},
       characterTokenTimer: null,
@@ -147,6 +166,14 @@ const app = createApp({
     };
   },
   computed: {
+    avatarPreviewUrl() {
+      if (this.avatarRemovePending) return '';
+      if (this.avatarPendingUrl) return this.avatarPendingUrl;
+      return this.selectedCharacter?.hasAvatar ? this.selectedCharacter.avatarUrl : '';
+    },
+    avatarCanRemove() {
+      return Boolean(this.avatarPreviewUrl);
+    },
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
     },
@@ -259,11 +286,23 @@ const app = createApp({
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
+    this.clearPendingAvatarUpload();
     this.flushUiSettingsSave();
   },
   methods: {
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
+    },
+    resizeAutosizeTextareas() {
+      const elements = this.$el?.querySelectorAll('textarea.auto-grow') ?? [];
+      for (const element of elements) {
+        if (typeof element.autosize === 'function') element.autosize();
+      }
+    },
+    selectCharacterEditTab(tab) {
+      if (this.characterEditTab === tab) return;
+      this.characterEditTab = tab;
+      this.$nextTick(() => this.resizeAutosizeTextareas());
     },
     handleResize() {
       const small = this.isSmallScreen();
@@ -486,6 +525,8 @@ const app = createApp({
     async selectTab(tab) {
       if (this.activeTab === tab) return;
       this.activeTab = tab;
+      await this.$nextTick();
+      this.resizeAutosizeTextareas();
       if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
       if (tab === 'extensions') await this.openExtensions();
@@ -539,7 +580,7 @@ const app = createApp({
       await this.ensureBackendInfo();
       if (run !== this.characterTokenRun) return;
 
-      const fields = Object.keys(emptyCharacterForm());
+      const fields = ['name', 'description', 'personality', 'scenario', 'first_mes', 'mes_example', 'system_prompt', 'post_history_instructions'];
       const provider = this.currentTokenProvider();
       const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
       const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
@@ -609,11 +650,15 @@ const app = createApp({
       this.characterEditForm = form;
       this.characterEditOriginal = { ...form };
       this.characterEditError = '';
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
     },
     revertCharacterEditor() {
       if (!this.characterEditOriginal) return;
       this.characterEditForm = { ...this.characterEditOriginal };
       this.characterEditError = '';
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
     },
     async saveCharacterEditor() {
       if (this.characterEditSaving || !this.selectedCharacter) return;
@@ -624,13 +669,34 @@ const app = createApp({
       this.characterEditSaving = true;
       this.characterEditError = '';
       try {
-        const data = await httpApi.updateCharacter(this.selectedCharacter.id, this.characterEditForm);
-        this.applyCharacterEditor(data.character);
-        this.characterCard = data.character;
+        const payload = {
+          ...this.characterEditForm,
+          tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+        };
+        const data = await httpApi.updateCharacter(this.selectedCharacter.id, payload);
+        let character = data.character;
+        if (this.avatarPendingFile) {
+          const avatar = await httpApi.uploadAvatar(this.selectedCharacter.id, this.avatarPendingFile);
+          character = { ...character, ...avatar };
+          await preloadImage(character.avatarUrl);
+        }
+        if (this.avatarRemovePending) {
+          const avatar = await httpApi.removeAvatar(this.selectedCharacter.id);
+          character = { ...character, ...avatar };
+        }
+        this.applyCharacterEditor(character);
+        if (this.selectedCharacter) {
+          this.selectedCharacter = {
+            ...this.selectedCharacter,
+            hasAvatar: character.hasAvatar ?? false,
+            avatarUrl: character.avatarUrl ?? null
+          };
+        }
+        this.characterCard = character;
         await this.loadCharacters();
-        const updated = this.characters.find(character => character.id === this.selectedCharacter.id);
+        const updated = this.characters.find(item => item.id === this.selectedCharacter.id);
         if (updated) this.selectedCharacter = updated;
-        if (this.selectedChat) this.selectedChat.characterName = data.character.name;
+        if (this.selectedChat) this.selectedChat.characterName = character.name;
       } catch (error) {
         this.characterEditError = error.message;
       } finally {
@@ -732,8 +798,9 @@ const app = createApp({
       this.characterEditForm = emptyCharacterForm();
       this.characterEditOriginal = null;
       this.characterEditError = '';
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
       this.avatarError = '';
-      this.avatarNotice = '';
       this.draftMessage = '';
       this.openReasoning = [];
       this.streamingText = '';
@@ -849,8 +916,9 @@ const app = createApp({
       this.characterEditForm = emptyCharacterForm();
       this.characterEditOriginal = null;
       this.characterEditError = '';
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
       this.avatarError = '';
-      this.avatarNotice = '';
       this.draftMessage = '';
       this.openReasoning = [];
       this.streamingText = '';
@@ -1136,54 +1204,32 @@ const app = createApp({
       }
     },
     triggerAvatarUpload() {
-      if (this.extensionBusy || this.avatarUploading) return;
+      if (this.extensionBusy) return;
       this.$refs.avatarInput?.click();
     },
-    async refreshCharacterAvatar() {
-      if (!this.selectedCharacter) return;
-      await this.loadCharacters();
-      const updated = this.characters.find(character => character.id === this.selectedCharacter.id);
-      if (updated) this.selectedCharacter = updated;
-      if (this.characterCard) {
-        this.characterCard = {
-          ...this.characterCard,
-          hasAvatar: updated?.hasAvatar ?? false,
-          avatarUrl: updated?.avatarUrl ?? null
-        };
-      }
+    clearPendingAvatarUpload() {
+      if (this.avatarPendingUrl) URL.revokeObjectURL(this.avatarPendingUrl);
+      this.avatarPendingFile = null;
+      this.avatarPendingUrl = '';
     },
-    async uploadAvatar(event) {
+    uploadAvatar(event) {
       const input = event.target;
       const file = input.files?.[0] ?? null;
       input.value = '';
-      if (!file || !this.selectedCharacter || this.avatarUploading) return;
-      this.avatarUploading = true;
+      if (!file || !this.selectedCharacter) return;
+      this.clearPendingAvatarUpload();
+      this.avatarPendingFile = file;
+      this.avatarPendingUrl = URL.createObjectURL(file);
+      this.avatarRemovePending = false;
       this.avatarError = '';
-      this.avatarNotice = '';
-      try {
-        await httpApi.uploadAvatar(this.selectedCharacter.id, file);
-        await this.refreshCharacterAvatar();
-        this.avatarNotice = 'Avatar updated.';
-      } catch (error) {
-        this.avatarError = error.message;
-      } finally {
-        this.avatarUploading = false;
-      }
     },
-    async removeAvatar() {
-      if (!this.selectedCharacter || this.avatarRemoving) return;
-      this.avatarRemoving = true;
+    requestAvatarRemoval() {
+      if (this.extensionBusy) return;
+      if (!this.selectedCharacter?.hasAvatar && !this.avatarPendingUrl) return;
+      const hadPersistedAvatar = Boolean(this.selectedCharacter?.hasAvatar);
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = hadPersistedAvatar;
       this.avatarError = '';
-      this.avatarNotice = '';
-      try {
-        await httpApi.removeAvatar(this.selectedCharacter.id);
-        await this.refreshCharacterAvatar();
-        this.avatarNotice = 'Avatar removed.';
-      } catch (error) {
-        this.avatarError = error.message;
-      } finally {
-        this.avatarRemoving = false;
-      }
     },
     openCharacterModal() {
       if (this.extensionBusy) return;
@@ -1617,20 +1663,26 @@ const app = createApp({
 
 app.directive('autosize', {
   mounted(element) {
+    element.classList.add('auto-grow');
     const resize = () => {
+      if (!element.offsetParent) return;
       element.style.height = 'auto';
       element.style.height = `${element.scrollHeight}px`;
+      element.autosizeValue = element.value;
     };
     element.autosize = resize;
     element.addEventListener('input', resize);
+    window.addEventListener('resize', resize);
     resize();
     requestAnimationFrame(resize);
   },
   updated(element) {
-    if (element.autosize) element.autosize();
+    if (!element.autosize) return;
+    if (element.value !== element.autosizeValue) element.autosize();
   },
   unmounted(element) {
     element.removeEventListener('input', element.autosize);
+    window.removeEventListener('resize', element.autosize);
   }
 });
 

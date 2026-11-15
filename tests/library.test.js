@@ -134,19 +134,31 @@ test('updates a character card and preserves unknown fields', async () => {
   const updated = await characters.updateCharacter(user, 'Ines', {
     name: 'Ines Vale',
     description: 'New',
-    personality: 'Calm'
+    personality: 'Calm',
+    creator: 'Ari',
+    character_version: '1.2',
+    creator_notes: 'Best at dusk.',
+    tags: ['calm', ' watcher ']
   });
 
   assert.equal(updated.id, 'Ines');
   assert.equal(updated.name, 'Ines Vale');
   assert.equal(updated.description, 'New');
   assert.equal(updated.personality, 'Calm');
+  assert.equal(updated.creator, 'Ari');
+  assert.equal(updated.character_version, '1.2');
+  assert.equal(updated.creator_notes, 'Best at dusk.');
+  assert.deepEqual(updated.tags, ['calm', 'watcher']);
 
   const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines.json'), 'utf8'));
   assert.equal(raw.extra_top, 'keep');
   assert.deepEqual(raw.data.extensions, { foo: 'bar' });
   assert.equal(raw.data.name, 'Ines Vale');
   assert.equal(raw.data.personality, 'Calm');
+  assert.equal(raw.data.creator, 'Ari');
+  assert.equal(raw.data.character_version, '1.2');
+  assert.equal(raw.data.creator_notes, 'Best at dusk.');
+  assert.deepEqual(raw.data.tags, ['calm', 'watcher']);
 
   await assert.rejects(characters.updateCharacter(user, 'Ines', { name: '' }));
 });
@@ -158,7 +170,11 @@ test('returns full character card fields', async () => {
     personality: 'Patient.',
     scenario: 'A rooftop.',
     first_mes: 'You are late.',
-    system_prompt: 'Speak plainly.'
+    system_prompt: 'Speak plainly.',
+    creator: 'Ari',
+    character_version: '2.0',
+    creator_notes: 'Written for night scenes.',
+    tags: ['quiet', 'watcher']
   });
 
   const card = await characters.getCharacterCard(user, 'Vale');
@@ -168,6 +184,10 @@ test('returns full character card fields', async () => {
   assert.equal(card.scenario, 'A rooftop.');
   assert.equal(card.first_mes, 'You are late.');
   assert.equal(card.system_prompt, 'Speak plainly.');
+  assert.equal(card.creator, 'Ari');
+  assert.equal(card.character_version, '2.0');
+  assert.equal(card.creator_notes, 'Written for night scenes.');
+  assert.deepEqual(card.tags, ['quiet', 'watcher']);
 });
 
 test('imports a PNG card with an avatar and lorebook', async () => {
