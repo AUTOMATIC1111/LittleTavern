@@ -1548,11 +1548,18 @@ const app = createApp({
       this.sendMessage();
     },
     async sendMessage() {
-      if (this.extensionBusy || this.chatLoading || this.chatConflict) return;
+      if (this.isGenerating || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+      if (!this.selectedChat || !this.selectedCharacter) return;
       const text = this.draftMessage.trim();
-      if (!text || !this.selectedChat || !this.selectedCharacter) return;
-      this.draftMessage = '';
       this.error = '';
+      if (!text) {
+        this.draftMessage = '';
+        const last = this.messages[this.messages.length - 1];
+        const continuation = !last || !last.is_user;
+        await this.generateReply({ continuation });
+        return;
+      }
+      this.draftMessage = '';
       this.messages.push({
         name: this.activeUserName,
         is_user: true,
@@ -1585,6 +1592,7 @@ const app = createApp({
     async generateReply(options = {}) {
       if (!this.selectedCharacter || !this.selectedChat) return;
       const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
+      const continuation = options.continuation === true && swipeIndex === null;
       this.isGenerating = true;
       beginActivity('generating');
       this.resetStreamState();
@@ -1601,7 +1609,7 @@ const app = createApp({
         const card = await this.ensureCharacterCard();
         const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
-        const prompt = buildPrompt(card, this.activeUserName, history, persona);
+        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation });
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {

@@ -7,7 +7,9 @@ const PERSONA_FIELD_LABELS = {
   post_history_instructions: 'Post-history instructions'
 };
 
-export function buildPrompt(character, userName, messages, persona) {
+export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
+
+export function buildPrompt(character, userName, messages, persona, options = {}) {
   const name = character?.name || 'Character';
 
   const systemParts = [];
@@ -38,10 +40,16 @@ export function buildPrompt(character, userName, messages, persona) {
     history.push(mapped);
   }
 
-  return [
+  const prompt = [
     { role: 'system', content: systemParts.join('\n\n') },
     ...history
   ];
+
+  if (options.continuation) {
+    prompt.push({ role: 'user', content: EMPTY_CONTINUATION_PROMPT });
+  }
+
+  return prompt;
 }
 
 function buildPersonaPart(persona, characterName, userName) {

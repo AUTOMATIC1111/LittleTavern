@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt } from '../public/prompt.js';
+import { EMPTY_CONTINUATION_PROMPT, buildPrompt } from '../public/prompt.js';
 
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
@@ -83,4 +83,13 @@ test('builds a persona section from selected fields', () => {
   assert.ok(prompt[0].content.includes('Description: A cartographer.'));
   assert.ok(prompt[0].content.includes('Personality: Careful.'));
   assert.deepEqual(prompt[1], { role: 'user', content: 'Mara waits.' });
+});
+
+test('appends an empty-message continuation prompt', () => {
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'The radio hisses.' }
+  ], null, { continuation: true });
+
+  assert.deepEqual(prompt[prompt.length - 1], { role: 'user', content: EMPTY_CONTINUATION_PROMPT });
+  assert.equal(prompt.filter(message => message.role === 'user').length, 1);
 });
