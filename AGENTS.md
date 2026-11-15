@@ -6,9 +6,11 @@ I hate names starting with underscores. Do not use them.
 
 Do not use em dash.
 
-Do not start HTTP servers on different ports. If you need one, use port 9123. If it's running, kill and relaunch there.
+Do not start HTTP servers on different ports. If you need one, use port 9123. If it's running, kill and relaunch there. After finishing the task, persist the server so that the user can open and view results too.
 
-Never delete or modify the real storage/ directory. For manual server or browser verification, set TAVERN_STORAGE to a temporary directory. Tests must use temporary storage.
+Unless you really doubt your changes, do not do visual inspection of changes - screenshots cost a lot of tokens. But if you feel you need it, use it.
+
+Never delete or modify the real storage/ directory.
 
 Do not report about following any of those rules above, just follow them.
 
