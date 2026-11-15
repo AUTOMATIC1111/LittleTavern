@@ -258,35 +258,59 @@
                 <p v-if="avatarNotice" class="notice">{{ avatarNotice }}</p>
                 <p v-if="selectedCharacter.lorebookEntries" class="muted">{{ selectedCharacter.lorebookEntries }} lorebook entries stored.</p>
                 <label>
-                  <span>Name</span>
+                  <div class="field-head">
+                    <span>Name</span>
+                    <span class="field-count">{{ characterFieldCount('name') }}</span>
+                  </div>
                   <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
                 </label>
                 <label>
-                  <span>Description</span>
+                  <div class="field-head">
+                    <span>Description</span>
+                    <span class="field-count">{{ characterFieldCount('description') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.description" rows="4" aria-label="Description"></textarea>
                 </label>
                 <label>
-                  <span>Personality</span>
+                  <div class="field-head">
+                    <span>Personality</span>
+                    <span class="field-count">{{ characterFieldCount('personality') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.personality" rows="3" aria-label="Personality"></textarea>
                 </label>
                 <label>
-                  <span>Scenario</span>
+                  <div class="field-head">
+                    <span>Scenario</span>
+                    <span class="field-count">{{ characterFieldCount('scenario') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.scenario" rows="3" aria-label="Scenario"></textarea>
                 </label>
                 <label>
-                  <span>First message</span>
+                  <div class="field-head">
+                    <span>First message</span>
+                    <span class="field-count">{{ characterFieldCount('first_mes') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.first_mes" rows="4" aria-label="First message"></textarea>
                 </label>
                 <label>
-                  <span>Example messages</span>
+                  <div class="field-head">
+                    <span>Example messages</span>
+                    <span class="field-count">{{ characterFieldCount('mes_example') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.mes_example" rows="4" aria-label="Example messages"></textarea>
                 </label>
                 <label>
-                  <span>System prompt</span>
+                  <div class="field-head">
+                    <span>System prompt</span>
+                    <span class="field-count">{{ characterFieldCount('system_prompt') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.system_prompt" rows="3" aria-label="System prompt"></textarea>
                 </label>
                 <label>
-                  <span>Post-history instructions</span>
+                  <div class="field-head">
+                    <span>Post-history instructions</span>
+                    <span class="field-count">{{ characterFieldCount('post_history_instructions') }}</span>
+                  </div>
                   <textarea v-model="characterEditForm.post_history_instructions" rows="3" aria-label="Post-history instructions"></textarea>
                 </label>
                 <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
@@ -322,55 +346,53 @@
               </aside>
 
               <form class="connection-form" @submit.prevent="saveProvider">
-                <div class="presets">
-                  <button type="button" class="ghost" @click="applyProviderPreset('openai')">OpenAI</button>
-                  <button type="button" class="ghost" @click="applyProviderPreset('ollama')">Ollama</button>
-                  <button type="button" class="ghost" @click="applyProviderPreset('lmstudio')">LM Studio</button>
-                  <button type="button" class="ghost" @click="applyProviderPreset('koboldcpp')">KoboldCpp</button>
-                </div>
-
                 <label>
                   <span>Connection id</span>
                   <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
                 </label>
 
-                <label>
+                <label :class="{ 'changed-field': providerFieldChanges.type }">
+                  <span>Backend type</span>
+                  <select v-model="providerForm.type" aria-label="Backend type" @change="onProviderTypeChange">
+                    <option v-for="backend in backends" :key="backend.id" :value="backend.id">{{ backend.name }}</option>
+                    <option v-if="providerForm.type && !selectedBackend" :value="providerForm.type">{{ providerForm.type }} (unavailable)</option>
+                  </select>
+                </label>
+
+                <label :class="{ 'changed-field': providerFieldChanges.baseUrl }">
                   <span>Base URL</span>
-                  <input v-model.trim="providerForm.baseUrl" type="url" placeholder="http://localhost:11434/v1" aria-label="Base URL" required>
+                  <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
                   <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
                 </label>
 
-                <label>
+                <label :class="{ 'changed-field': providerFieldChanges.apiKey }">
                   <span>API key</span>
-                  <input v-model="providerForm.apiKey" type="password" autocomplete="off" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key">
+                  <input v-model="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key" @input="providerApiKeyDirty = true">
                 </label>
 
-                <label v-if="selectedProviderHasKey" class="checkbox">
+                <label v-if="selectedProviderHasKey" class="checkbox" :class="{ 'changed-field': providerFieldChanges.apiKey }">
                   <input v-model="providerForm.clearApiKey" type="checkbox" aria-label="Clear stored key">
                   <span>Clear stored key</span>
                 </label>
 
-                <label>
-                  <span>Default model</span>
-                  <input v-model.trim="providerForm.defaultModel" type="text" placeholder="gpt-4o-mini" aria-label="Default model">
+                <label :class="{ 'changed-field': providerFieldChanges.defaultModel }">
+                  <span>Model</span>
+                  <editable-picker
+                    v-model="providerForm.defaultModel"
+                    :load-options="loadProviderModelOptions"
+                    :can-refresh="providerBackendSupportsModelListing"
+                    placeholder="Leave empty to use the server default"
+                    input-label="Model"
+                    @error="handleProviderPickerError"
+                  ></editable-picker>
                 </label>
 
-                <label>
-                  <span>Default params (JSON)</span>
-                  <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Default params JSON"></textarea>
+                <label :class="{ 'changed-field': providerFieldChanges.defaultParams }">
+                  <span>Request parameters</span>
+                  <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
                 </label>
 
-                <label>
-                  <span>Reasoning context</span>
-                  <select v-model="providerForm.reasoningField" aria-label="Reasoning context">
-                    <option value="none">Do not send</option>
-                    <option value="reasoning_content">reasoning_content (llama.cpp, older vLLM)</option>
-                    <option value="reasoning">reasoning (newer vLLM, GPT-OSS convention)</option>
-                  </select>
-                  <small>Sends previous assistant reasoning back on later requests. Use none if the server does not support it.</small>
-                </label>
-
-                <label class="checkbox">
+                <label class="checkbox" :class="{ 'changed-field': providerFieldChanges.makeDefault }">
                   <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
                   <span>Use as default connection</span>
                 </label>
@@ -380,8 +402,37 @@
 
                 <div class="modal-footer">
                   <button v-if="providerOriginalId !== null" type="button" class="danger" :disabled="providerSaving" @click="deleteProvider">Delete</button>
+                  <button type="button" class="secondary-button" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
                   <span class="spacer"></span>
                   <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
+                </div>
+
+                <p v-if="providerTestError" class="error">{{ providerTestError }}</p>
+
+                <div v-if="providerTestResult" class="connection-test">
+                  <p class="connection-test-title">Connection OK</p>
+                  <p>
+                    <span class="muted">Model:</span>
+                    <template v-if="providerTestResult.model">
+                      {{ providerTestResult.model.name }}<span v-if="providerTestResult.model.id !== providerTestResult.model.name" class="muted"> ({{ providerTestResult.model.id }})</span>
+                    </template>
+                    <template v-else>Server default</template>
+                  </p>
+                  <p>
+                    <span class="muted">Capabilities:</span>
+                    {{ providerTestResult.model && providerTestResult.model.capabilities.length ? providerTestResult.model.capabilities.join(', ') : 'none reported' }}
+                  </p>
+                  <p>
+                    <span class="muted">Token counting:</span>
+                    <template v-if="providerTestResult.tokenCounting.supported">
+                      <template v-if="providerTestResult.tokenCounting.ok">{{ providerTestResult.tokenCounting.count }} tokens</template>
+                      <template v-else>failed: {{ providerTestResult.tokenCounting.error }}</template>
+                    </template>
+                    <template v-else>not supported</template>
+                  </p>
+                  <div v-if="providerTestResult.model && Object.keys(providerTestResult.model.parameters).length" class="model-parameters">
+                    <span v-for="(value, key) in providerTestResult.model.parameters" :key="key">{{ parameterLabel(key) }}: {{ parameterValue(key, value) }}</span>
+                  </div>
                 </div>
               </form>
             </div>

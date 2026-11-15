@@ -1,0 +1,5 @@
+{
+  "name": "llama.cpp backend",
+  "version": "1.0.0",
+  "description": "Backend type for llama.cpp server with token counting."
+}

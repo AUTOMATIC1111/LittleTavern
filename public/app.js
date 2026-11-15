@@ -8,6 +8,7 @@ import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
 import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
+import EditablePicker from './components/editable-picker.js';
 
 function emptyCharacterForm() {
   return {
@@ -38,11 +39,11 @@ function characterFormFromCard(card) {
 function emptyProviderForm() {
   return {
     id: 'local',
+    type: 'generic',
     baseUrl: '',
     apiKey: '',
     defaultModel: '',
     defaultParams: '{ "temperature": 0.8 }',
-    reasoningField: 'reasoning_content',
     makeDefault: false,
     clearApiKey: false
   };
@@ -99,14 +100,25 @@ const app = createApp({
       characterEditError: '',
       characterEditSaving: false,
       characterEditLoading: false,
+      characterTokenMode: 'words',
+      characterTokenCounts: {},
+      characterTokenTimer: null,
+      characterTokenRun: 0,
       activeTab: 'chat',
+      backends: [],
+      backendsLoaded: false,
       providers: [],
+      providersLoaded: false,
       defaultProviderId: null,
       providerOriginalId: null,
       providerForm: emptyProviderForm(),
+      providerApiKeyDirty: false,
       providerSaving: false,
       providerError: '',
       providerNotice: '',
+      providerTesting: false,
+      providerTestResult: null,
+      providerTestError: '',
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -131,6 +143,38 @@ const app = createApp({
   computed: {
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
+    },
+    selectedBackend() {
+      return this.backends.find(backend => backend.id === this.providerForm.type) || null;
+    },
+    selectedBackendPlaceholder() {
+      return this.selectedBackend ? this.selectedBackend.baseUrlPlaceholder : 'http://localhost:8000/v1';
+    },
+    providerBackendSupportsModelListing() {
+      return Boolean(this.selectedBackend && this.selectedBackend.supportsModelListing);
+    },
+    providerFieldChanges() {
+      const changes = {
+        type: false,
+        baseUrl: false,
+        apiKey: false,
+        defaultModel: false,
+        defaultParams: false,
+        makeDefault: false
+      };
+      if (this.providerOriginalId === null) return changes;
+
+      const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+      if (!stored) return changes;
+
+      const form = this.providerForm;
+      changes.type = (form.type || 'generic') !== (stored.type || 'generic');
+      changes.baseUrl = form.baseUrl.trim() !== (stored.baseUrl || '');
+      changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
+      changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
+      changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
+      changes.makeDefault = Boolean(form.makeDefault) !== (stored.id === this.defaultProviderId);
+      return changes;
     },
     extensionBusy() {
       return activityBusy.value;
@@ -163,6 +207,23 @@ const app = createApp({
     },
     settingsCategoryVisible() {
       return this.visibleSettingsCategories.some(category => category.id === this.settingsCategory);
+    }
+  },
+  watch: {
+    characterEditForm: {
+      deep: true,
+      handler() {
+        this.scheduleCharacterTokenCounts();
+      }
+    },
+    defaultProviderId() {
+      this.scheduleCharacterTokenCounts();
+    },
+    providers() {
+      this.scheduleCharacterTokenCounts();
+    },
+    backends() {
+      this.scheduleCharacterTokenCounts();
     }
   },
   async mounted() {
@@ -404,6 +465,98 @@ const app = createApp({
       if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
       if (tab === 'extensions') await this.openExtensions();
+    },
+    providerParamsChanged(raw, stored) {
+      let parsed;
+      try {
+        parsed = JSON.parse(raw || '{}');
+      } catch {
+        return true;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
+      return JSON.stringify(parsed) !== JSON.stringify(stored || {});
+    },
+    scheduleCharacterTokenCounts() {
+      if (this.characterTokenTimer) clearTimeout(this.characterTokenTimer);
+      const run = ++this.characterTokenRun;
+      this.characterTokenTimer = setTimeout(() => {
+        this.characterTokenTimer = null;
+        this.countCharacterFields(run);
+      }, 350);
+    },
+    async ensureBackendInfo() {
+      if (!this.backendsLoaded) {
+        try {
+          await this.loadBackends();
+        } catch {}
+      }
+      if (!this.providersLoaded) {
+        try {
+          await this.loadProviders();
+        } catch {}
+      }
+    },
+    currentTokenProvider() {
+      return this.providers.find(provider => provider.id === this.defaultProviderId) || this.providers[0] || null;
+    },
+    countTextWords(text) {
+      const trimmed = String(text ?? '').trim();
+      if (!trimmed) return 0;
+      return trimmed.split(/\s+/).length;
+    },
+    characterFieldCount(field) {
+      const count = this.characterTokenCounts[field];
+      if (!Number.isFinite(count)) return '';
+      const unit = this.characterTokenMode === 'tokens' ? 'token' : 'word';
+      return `${count} ${unit}${count === 1 ? '' : 's'}`;
+    },
+    async countCharacterFields(run) {
+      if (!this.selectedCharacter) return;
+      await this.ensureBackendInfo();
+      if (run !== this.characterTokenRun) return;
+
+      const fields = Object.keys(emptyCharacterForm());
+      const provider = this.currentTokenProvider();
+      const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
+      const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
+      const counts = {};
+
+      if (!canCountTokens) {
+        for (const field of fields) counts[field] = this.countTextWords(this.characterEditForm[field]);
+        this.characterTokenMode = 'words';
+        this.characterTokenCounts = counts;
+        return;
+      }
+
+      let failed = false;
+      await Promise.all(fields.map(async field => {
+        const text = String(this.characterEditForm[field] ?? '');
+        if (!text.trim()) {
+          counts[field] = 0;
+          return;
+        }
+        try {
+          const data = await httpApi.countTokens({ provider: provider.id, text });
+          if (run !== this.characterTokenRun) return;
+          counts[field] = Number.isFinite(data.count) ? data.count : this.countTextWords(text);
+        } catch {
+          failed = true;
+          counts[field] = this.countTextWords(text);
+        }
+      }));
+
+      if (run !== this.characterTokenRun) return;
+
+      if (failed) {
+        const wordCounts = {};
+        for (const field of fields) wordCounts[field] = this.countTextWords(this.characterEditForm[field]);
+        this.characterTokenMode = 'words';
+        this.characterTokenCounts = wordCounts;
+        return;
+      }
+
+      this.characterTokenMode = 'tokens';
+      this.characterTokenCounts = counts;
     },
     async loadCharacterEditor() {
       if (!this.selectedCharacter) {
@@ -1044,6 +1197,7 @@ const app = createApp({
       this.providerNotice = '';
       this.providerSaving = false;
       try {
+        await this.loadBackends();
         await this.loadProviders();
         if (this.providers.length > 0) {
           const preferred = this.providers.find(provider => provider.id === this.defaultProviderId) || this.providers[0];
@@ -1055,15 +1209,31 @@ const app = createApp({
         this.providerError = error.message;
       }
     },
+    async loadBackends() {
+      try {
+        const data = await httpApi.backends();
+        this.backends = data.backends;
+      } finally {
+        this.backendsLoaded = true;
+      }
+    },
     async loadProviders() {
-      const data = await httpApi.providers();
-      this.providers = data.providers;
-      this.defaultProviderId = data.defaultProvider;
+      try {
+        const data = await httpApi.providers();
+        this.providers = data.providers;
+        this.defaultProviderId = data.defaultProvider;
+      } finally {
+        this.providersLoaded = true;
+      }
     },
     startNewProvider() {
       this.providerOriginalId = null;
       this.providerForm = emptyProviderForm();
       this.providerForm.makeDefault = this.providers.length === 0;
+      this.providerApiKeyDirty = false;
+      this.providerTesting = false;
+      this.providerTestResult = null;
+      this.providerTestError = '';
       this.providerError = '';
       this.providerNotice = '';
     },
@@ -1071,70 +1241,123 @@ const app = createApp({
       this.providerOriginalId = provider.id;
       this.providerForm = {
         id: provider.id,
+        type: provider.type || 'generic',
         baseUrl: provider.baseUrl,
         apiKey: '',
         defaultModel: provider.defaultModel,
         defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
-        reasoningField: provider.reasoningField || 'reasoning_content',
         makeDefault: provider.id === this.defaultProviderId,
         clearApiKey: false
       };
+      this.providerApiKeyDirty = false;
+      this.providerTesting = false;
+      this.providerTestResult = null;
+      this.providerTestError = '';
       this.providerError = '';
       this.providerNotice = '';
     },
-    applyProviderPreset(name) {
-      const presets = {
-        openai: { id: 'openai', baseUrl: 'https://httpApi.openai.com/v1' },
-        ollama: { id: 'ollama', baseUrl: 'http://localhost:11434/v1' },
-        lmstudio: { id: 'lmstudio', baseUrl: 'http://localhost:1234/v1' },
-        koboldcpp: { id: 'koboldcpp', baseUrl: 'http://localhost:5001/v1' }
-      };
-      const preset = presets[name];
-      if (!preset) return;
-      if (!this.providerOriginalId) this.providerForm.id = preset.id;
-      this.providerForm.baseUrl = preset.baseUrl;
+    onProviderTypeChange() {
+      const backend = this.selectedBackend;
+      this.providerApiKeyDirty = false;
+      this.providerTestResult = null;
+      this.providerTestError = '';
+      if (!backend) return;
+      if (!this.providerForm.baseUrl.trim() && backend.defaultBaseUrl) {
+        this.providerForm.baseUrl = backend.defaultBaseUrl;
+      }
     },
-    async saveProvider() {
-      this.providerError = '';
-      this.providerNotice = '';
+    buildProviderPayload() {
       const id = this.providerForm.id.trim().toLowerCase();
       if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)) {
-        this.providerError = 'Connection id must use lowercase letters, numbers, and hyphens.';
-        return;
+        throw new Error('Connection id must use lowercase letters, numbers, and hyphens.');
       }
       if (!this.providerOriginalId && this.providers.some(provider => provider.id === id)) {
-        this.providerError = 'A connection with that id already exists.';
-        return;
+        throw new Error('A connection with that id already exists.');
       }
       if (!this.providerForm.baseUrl.trim()) {
-        this.providerError = 'Base URL is required.';
-        return;
+        throw new Error('Base URL is required.');
       }
       let defaultParams;
       try {
         defaultParams = JSON.parse(this.providerForm.defaultParams || '{}');
       } catch {
-        this.providerError = 'Default params must be valid JSON.';
-        return;
+        throw new Error('Request parameters must be valid JSON.');
       }
       if (!defaultParams || typeof defaultParams !== 'object' || Array.isArray(defaultParams)) {
-        this.providerError = 'Default params must be a JSON object.';
-        return;
+        throw new Error('Request parameters must be a JSON object.');
       }
       const payload = {
-        type: 'openai',
+        type: this.providerForm.type,
         baseUrl: this.providerForm.baseUrl.trim(),
-        defaultModel: this.providerForm.defaultModel,
+        defaultModel: this.providerForm.defaultModel.trim(),
         defaultParams,
-        reasoningField: this.providerForm.reasoningField,
         makeDefault: this.providerForm.makeDefault
       };
       const apiKey = this.providerForm.apiKey.trim();
       if (apiKey) payload.apiKey = apiKey;
       else if (this.providerForm.clearApiKey) payload.clearApiKey = true;
+      return { id, payload };
+    },
+    async loadProviderModelOptions() {
+      this.providerError = '';
+      const built = this.buildProviderPayload();
+      const data = await httpApi.providerModels(built.id, built.payload);
+      const models = data.models || [];
+      this.providerNotice = models.length > 0
+        ? `Loaded ${models.length} model${models.length === 1 ? '' : 's'}.`
+        : 'Server returned no models.';
+      return models.map(model => ({
+        value: model.id,
+        label: model.name,
+        description: model.name !== model.id ? model.id : ''
+      }));
+    },
+    handleProviderPickerError(message) {
+      this.providerError = message;
+      this.providerNotice = '';
+    },
+    async testProviderConnection() {
+      this.providerError = '';
+      this.providerTestError = '';
+      this.providerTestResult = null;
+      let built;
+      try {
+        built = this.buildProviderPayload();
+      } catch (error) {
+        this.providerError = error.message;
+        return;
+      }
+      this.providerTesting = true;
+      try {
+        this.providerTestResult = await httpApi.testProvider(built.id, built.payload);
+      } catch (error) {
+        this.providerTestError = error.message;
+      } finally {
+        this.providerTesting = false;
+      }
+    },
+    parameterLabel(key) {
+      const spaced = String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+      return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+    },
+    parameterValue(key, value) {
+      if (key === 'sizeBytes' && Number.isFinite(value)) return `${(value / 1e9).toFixed(1)} GB`;
+      if (key === 'parameterCount' && Number.isFinite(value)) return `${(value / 1e9).toFixed(1)}B`;
+      return String(value);
+    },
+    async saveProvider() {
+      this.providerError = '';
+      this.providerNotice = '';
+      let built;
+      try {
+        built = this.buildProviderPayload();
+      } catch (error) {
+        this.providerError = error.message;
+        return;
+      }
       this.providerSaving = true;
       try {
-        const data = await httpApi.saveProvider(id, payload);
+        const data = await httpApi.saveProvider(built.id, built.payload);
         await this.loadProviders();
         const saved = this.providers.find(provider => provider.id === data.provider.id);
         if (saved) this.editProvider(saved);
@@ -1221,6 +1444,8 @@ app.directive('autosize', {
 });
 
 window.tavern = extensionApi;
+
+app.component('editable-picker', EditablePicker);
 
 loadExtensions(extensionApi)
   .catch(error => console.error('Failed to load extensions', error))

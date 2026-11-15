@@ -30,13 +30,17 @@ import {
 } from './lib/storage.js';
 import {
   deleteProvider,
+  countTokens,
+  listProviderModels,
   listProviders,
   ProviderConfigError,
   ProviderInputError,
   ProviderResponseError,
   saveProvider,
-  streamGenerate
+  streamGenerate,
+  testProviderConnection
 } from './lib/providers.js';
+import { listBackends } from './lib/backends.js';
 
 const PORT = Number(process.env.PORT || 9123);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -445,7 +449,7 @@ async function handleCharacterRoutes(request, response, pathname) {
 }
 
 async function handleProviderRoutes(request, response, pathname) {
-  const match = pathname.match(/^\/api\/providers\/([^/]+)$/);
+  const match = pathname.match(/^\/api\/providers\/([^/]+)(?:\/(models|test))?$/);
   if (!match) return false;
 
   const user = await requireUser(request, response);
@@ -456,6 +460,32 @@ async function handleProviderRoutes(request, response, pathname) {
     id = decodeURIComponent(match[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid provider id' });
+    return true;
+  }
+
+  const action = match[2] || null;
+
+  if (action) {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    try {
+      if (action === 'models') {
+        sendJson(response, 200, await listProviderModels(user, id, body));
+      } else {
+        sendJson(response, 200, await testProviderConnection(user, id, body));
+      }
+    } catch (error) {
+      sendProviderError(response, error);
+    }
     return true;
   }
 
@@ -804,6 +834,38 @@ async function handleApi(request, response, pathname) {
   if (pathname.startsWith('/api/characters/')) {
     const handled = await handleCharacterRoutes(request, response, pathname);
     if (handled) return;
+  }
+
+  if (request.method === 'GET' && pathname === '/api/backends') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    sendJson(response, 200, { backends: await listBackends(user) });
+    return;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/token-count') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return;
+    }
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!response.writableEnded) controller.abort();
+    };
+    response.on('close', onClose);
+    try {
+      sendJson(response, 200, await countTokens(user, body, { signal: controller.signal }));
+    } catch (error) {
+      sendProviderError(response, error);
+    } finally {
+      response.off('close', onClose);
+    }
+    return;
   }
 
   if (request.method === 'GET' && pathname === '/api/providers') {

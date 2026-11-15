@@ -1,0 +1,5 @@
+{
+  "name": "vLLM backend",
+  "version": "1.0.0",
+  "description": "Backend type for a vLLM OpenAI-compatible server."
+}

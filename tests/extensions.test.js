@@ -18,9 +18,10 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['backgrounds', 'local-history', 'message-editing']);
+  assert.deepEqual(ids, ['backend-llamacpp', 'backend-vllm', 'backgrounds', 'local-history', 'message-editing']);
   assert.ok(list.every(item => item.enabled === true));
-  assert.ok(list.every(item => item.clientUrl.endsWith('/client.js')));
+  assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
+  assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
 });
 
 test('disables and re-enables an extension in user settings', async () => {
@@ -46,6 +47,8 @@ test('rejects unknown extensions and invalid enabled values', async () => {
 
 test('applies multiple extension changes in one write', async () => {
   const list = await extensions.setExtensionsEnabled(user, {
+    'backend-llamacpp': false,
+    'backend-vllm': false,
     'backgrounds': false,
     'local-history': false,
     'message-editing': false
@@ -58,6 +61,8 @@ test('applies multiple extension changes in one write', async () => {
   assert.equal(stored.extensions['message-editing'], false);
 
   const restored = await extensions.setExtensionsEnabled(user, {
+    'backend-llamacpp': true,
+    'backend-vllm': true,
     'backgrounds': true,
     'local-history': true,
     'message-editing': true

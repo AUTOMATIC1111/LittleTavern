@@ -48,15 +48,15 @@ test('saves providers with masked keys and preserves them on update', async () =
 
   assert.deepEqual(saved, {
     id: 'local',
-    type: 'openai',
+    type: 'generic',
     baseUrl: 'http://127.0.0.1:8000/v1',
     defaultModel: 'test-model',
     defaultParams: { temperature: 0.4 },
     timeoutMs: 300000,
-    reasoningField: 'reasoning_content',
     hasApiKey: true
   });
   assert.equal(saved.apiKey, undefined);
+  assert.equal(saved.reasoningField, undefined);
 
   const listed = await providers.listProviders(user);
   assert.equal(listed.providers.length, 1);
@@ -198,10 +198,11 @@ test('validates provider configuration and requests', async () => {
     providers.saveProvider(user, 'bad', { defaultModel: 'm' }),
     providers.ProviderInputError
   );
-  await assert.rejects(
-    providers.saveProvider(user, 'bad', { baseUrl: 'http://example.com/v1', reasoningField: 'invalid' }),
-    providers.ProviderInputError
-  );
+  const ignored = await providers.saveProvider(user, 'bad', {
+    baseUrl: 'http://example.com/v1',
+    reasoningField: 'invalid'
+  });
+  assert.equal(ignored.reasoningField, undefined);
 
   await providers.saveProvider(user, 'mock', {
     baseUrl: 'http://provider.test/v1',
@@ -228,20 +229,28 @@ test('validates provider configuration and requests', async () => {
     baseUrl: 'http://provider.test/v1',
     makeDefault: true
   });
-  await assert.rejects(
-    collect(providers.streamGenerate(user, {
-      messages: [{ role: 'user', content: 'Hi' }]
-    }, { fetch: fakeFetch })),
-    providers.ProviderInputError
-  );
+  let emptyModelBody;
+  const emptyModelFetch = async (url, options) => {
+    emptyModelBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }]
+  }, { fetch: emptyModelFetch }));
+  assert.equal(emptyModelBody.model, '');
 });
 
-test('maps reasoning into the configured provider field', async () => {
+test('maps reasoning into the backend field', async () => {
   const user = { handle: 'reasoning-user' };
   await providers.saveProvider(user, 'mock', {
+    type: 'vllm',
     baseUrl: 'http://provider.test/v1',
-    defaultModel: 'm',
-    reasoningField: 'reasoning'
+    defaultModel: 'm'
   });
 
   let captured;
@@ -267,14 +276,15 @@ test('maps reasoning into the configured provider field', async () => {
   assert.equal(captured.messages[0].reasoning, undefined);
 });
 
-test('can disable reasoning and defaults to reasoning_content', async () => {
+test('uses the reasoning field defined by each backend', async () => {
   const user = { handle: 'reasoning-mode-user' };
   await providers.saveProvider(user, 'plain', {
+    type: 'generic',
     baseUrl: 'http://provider.test/v1',
-    defaultModel: 'm',
-    reasoningField: 'none'
+    defaultModel: 'm'
   });
-  await providers.saveProvider(user, 'default', {
+  await providers.saveProvider(user, 'llama', {
+    type: 'llamacpp',
     baseUrl: 'http://provider.test/v1',
     defaultModel: 'm'
   });
@@ -298,7 +308,7 @@ test('can disable reasoning and defaults to reasoning_content', async () => {
   assert.equal(captured.body.messages[0].reasoning, undefined);
   assert.equal(captured.body.messages[0].reasoning_content, undefined);
 
-  await collect(providers.streamGenerate(user, { provider: 'default', messages }, { fetch: fakeFetch }));
+  await collect(providers.streamGenerate(user, { provider: 'llama', messages }, { fetch: fakeFetch }));
   assert.equal(captured.body.messages[0].reasoning_content, 'thought');
 });
 

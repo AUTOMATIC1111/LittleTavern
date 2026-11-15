@@ -8,11 +8,13 @@ lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
-lib/extensions.js: extension manifests, enablement, and style aggregation
+lib/extensions.js: extension manifests, client/backend module discovery, enablement, and style aggregation
 lib/characters.js: character card discovery, creation, import, and avatar storage
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
-lib/providers.js: OpenAI-compatible provider adapters and normalized streaming
+lib/backends.js: built-in generic backend and extension-provided backend types
+lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
+lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, model listing, connection tests, and normalized streaming
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
 public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
@@ -25,11 +27,16 @@ public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
 public/parser.js: markdown parser and one-shot renderer
 public/prompt.js: prompt assembly for generation
+public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/style.css: application styling
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: message editing extension client
 extensions/message-editing/style.css: message editing extension styles
+extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
+extensions/backend-llamacpp/backend.js: llama.cpp backend type and token counting
+extensions/backend-vllm/manifest.json: vLLM backend extension manifest
+extensions/backend-vllm/backend.js: vLLM backend type
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
@@ -39,7 +46,8 @@ extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds.json: list of bundled background images
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/storage.test.js: storage format, revision, backup, and path tests
-tests/providers.test.js: provider settings, SSE normalization, and validation tests
+tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
+tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, and avatar tests
 tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
