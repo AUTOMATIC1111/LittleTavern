@@ -28,3 +28,15 @@ export function removeMessage(index, options) {
 export function notify(message) {
   requireApp().extensionNotify(message);
 }
+
+export function openTemporaryTab(tab) {
+  return requireApp().extensionOpenTemporaryTab(tab);
+}
+
+export function closeTemporaryTab() {
+  requireApp().extensionCloseTemporaryTab();
+}
+
+export function buildMessageContext(index) {
+  return requireApp().extensionBuildMessageContext(index);
+}

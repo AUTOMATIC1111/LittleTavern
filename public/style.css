@@ -428,6 +428,34 @@ button[type="submit"]:disabled {
   padding-bottom: 1px;
 }
 
+.temporary-tabs {
+  display: flex;
+  align-items: flex-end;
+  margin-left: auto;
+}
+
+.tab-temporary {
+  border: 1px dashed rgba(122, 162, 247, 0.45);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--accent-strong);
+}
+
+.tab-temporary:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tab-temporary.active {
+  border-color: rgba(122, 162, 247, 0.45);
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.temporary-tab {
+  overflow: hidden;
+}
+
 .topbar-account {
   display: flex;
   align-items: center;

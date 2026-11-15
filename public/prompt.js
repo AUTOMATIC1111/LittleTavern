@@ -10,46 +10,64 @@ const PERSONA_FIELD_LABELS = {
 export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
 
 export function buildPrompt(character, userName, messages, persona, options = {}) {
+  return buildPromptWithSegments(character, userName, messages, persona, options).messages;
+}
+
+export function buildPromptWithSegments(character, userName, messages, persona, options = {}) {
   const name = character?.name || 'Character';
 
   const systemParts = [];
   if (character?.system_prompt) {
-    systemParts.push(substitute(character.system_prompt, name, userName));
+    systemParts.push({ category: 'card', text: substitute(character.system_prompt, name, userName) });
   } else {
-    systemParts.push(`You are ${name}. Stay in character.`);
+    systemParts.push({ category: 'system', text: `You are ${name}. Stay in character.` });
   }
-  if (character?.description) systemParts.push(substitute(character.description, name, userName));
-  if (character?.personality) systemParts.push(`Personality: ${substitute(character.personality, name, userName)}`);
-  if (character?.scenario) systemParts.push(`Scenario: ${substitute(character.scenario, name, userName)}`);
-  if (character?.post_history_instructions) systemParts.push(substitute(character.post_history_instructions, name, userName));
+  if (character?.description) {
+    systemParts.push({ category: 'card', text: substitute(character.description, name, userName) });
+  }
+  if (character?.personality) {
+    systemParts.push({ category: 'card', text: `Personality: ${substitute(character.personality, name, userName)}` });
+  }
+  if (character?.scenario) {
+    systemParts.push({ category: 'card', text: `Scenario: ${substitute(character.scenario, name, userName)}` });
+  }
+  if (character?.post_history_instructions) {
+    systemParts.push({ category: 'card', text: substitute(character.post_history_instructions, name, userName) });
+  }
   const personaPart = buildPersonaPart(persona, name, userName);
-  if (personaPart) systemParts.push(personaPart);
+  if (personaPart) systemParts.push({ category: 'persona', text: personaPart });
 
   const history = [];
+  const segments = systemParts.map(part => ({ ...part }));
   for (const message of messages || []) {
     if (message?.is_system) continue;
     if (typeof message?.mes !== 'string') continue;
+    const content = substitute(message.mes, name, userName);
     const mapped = {
       role: message.is_user ? 'user' : 'assistant',
-      content: substitute(message.mes, name, userName)
+      content
     };
     const reasoning = message.extra?.reasoning;
-    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
-      mapped.reasoning_content = substitute(reasoning, name, userName);
+    if (!message.is_user && options.includeReasoning && typeof reasoning === 'string' && reasoning.trim()) {
+      const reasoningText = substitute(reasoning, name, userName);
+      mapped.reasoning_content = reasoningText;
+      segments.push({ category: 'reasoning', text: reasoningText });
     }
+    segments.push({ category: message.is_user ? 'user' : 'character', text: content });
     history.push(mapped);
   }
 
   const prompt = [
-    { role: 'system', content: systemParts.join('\n\n') },
+    { role: 'system', content: systemParts.map(part => part.text).join('\n\n') },
     ...history
   ];
 
   if (options.continuation) {
     prompt.push({ role: 'user', content: EMPTY_CONTINUATION_PROMPT });
+    segments.push({ category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
   }
 
-  return prompt;
+  return { messages: prompt, segments };
 }
 
 function buildPersonaPart(persona, characterName, userName) {

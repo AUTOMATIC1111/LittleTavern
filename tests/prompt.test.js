@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_CONTINUATION_PROMPT, buildPrompt } from '../public/prompt.js';
+import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
 
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
@@ -57,11 +57,21 @@ test('skips system messages and empty history', () => {
   ]);
 });
 
-test('includes prior assistant reasoning as reasoning_content', () => {
+test('excludes prior assistant reasoning by default', () => {
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden thought.' } }
+  ]);
+
+  assert.equal(prompt[1].role, 'assistant');
+  assert.equal(prompt[1].content, 'Visible.');
+  assert.equal(prompt[1].reasoning_content, undefined);
+});
+
+test('includes prior assistant reasoning when enabled', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden {{char}} thought.' } },
     { is_user: true, mes: 'Next.' }
-  ]);
+  ], null, { includeReasoning: true });
 
   assert.equal(prompt[1].role, 'assistant');
   assert.equal(prompt[1].content, 'Visible.');
@@ -86,10 +96,40 @@ test('builds a persona section from selected fields', () => {
 });
 
 test('appends an empty-message continuation prompt', () => {
-  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'The radio hisses.' }
   ], null, { continuation: true });
 
-  assert.deepEqual(prompt[prompt.length - 1], { role: 'user', content: EMPTY_CONTINUATION_PROMPT });
-  assert.equal(prompt.filter(message => message.role === 'user').length, 1);
+  assert.deepEqual(built.messages[built.messages.length - 1], { role: 'user', content: EMPTY_CONTINUATION_PROMPT });
+  assert.equal(built.messages.filter(message => message.role === 'user').length, 1);
+  assert.deepEqual(built.segments[built.segments.length - 1], { category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
+});
+
+test('builds ordered prompt segments with categories', () => {
+  const character = {
+    name: 'Iris',
+    system_prompt: 'System card.',
+    description: 'Description card.'
+  };
+  const messages = [
+    { is_user: false, mes: 'Assistant line.', extra: { reasoning: 'Reasoning line.' } },
+    { is_user: true, mes: 'User line.' }
+  ];
+  const persona = {
+    name: 'Mara',
+    description: 'A cartographer.',
+    personaFields: ['description']
+  };
+
+  const built = buildPromptWithSegments(character, 'Master', messages, persona, { includeReasoning: true });
+
+  assert.deepEqual(built.segments.map(segment => segment.category), [
+    'card',
+    'card',
+    'persona',
+    'reasoning',
+    'character',
+    'user'
+  ]);
+  assert.deepEqual(buildPrompt(character, 'Master', messages, persona, { includeReasoning: true }), built.messages);
 });

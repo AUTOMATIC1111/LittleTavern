@@ -1,0 +1,5 @@
+{
+  "name": "Message context",
+  "version": "1.0.0",
+  "description": "Show the prompt context that would be sent for a message in a temporary tab."
+}

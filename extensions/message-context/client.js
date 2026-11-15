@@ -1,0 +1,439 @@
+const CATEGORIES = {
+  card: { label: 'Character card', color: '#e0af68' },
+  system: { label: 'System text', color: '#7aa2f7' },
+  persona: { label: 'Persona', color: '#7dcfff' },
+  character: { label: 'Character message', color: '#bb9af7' },
+  user: { label: 'User message', color: '#9ece6a' },
+  reasoning: { label: 'Reasoning', color: '#f7768e' },
+  continuation: { label: 'Continuation prompt', color: '#f5c2a0' }
+};
+
+const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
+const CELL_TOKENS = 100;
+const tokenCountCache = new Map();
+
+function categoryInfo(category) {
+  return CATEGORIES[category] || FALLBACK_CATEGORY;
+}
+
+function countWords(text) {
+  const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
+  return matches ? matches.length : 0;
+}
+
+function formatCount(value) {
+  if (!Number.isFinite(value)) return '0';
+  if (value > 0 && value < 1) return '<1';
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1).replace(/\.0$/, '')}m`;
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+  return String(Math.round(value));
+}
+
+function statsFor(extra) {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return [];
+
+  const usage = extra.usage && typeof extra.usage === 'object' && !Array.isArray(extra.usage) ? extra.usage : null;
+  const timings = extra.timings && typeof extra.timings === 'object' && !Array.isArray(extra.timings) ? extra.timings : null;
+  const promptTokens = Number.isFinite(usage?.prompt_tokens)
+    ? usage.prompt_tokens
+    : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
+  const completionTokens = Number.isFinite(usage?.completion_tokens)
+    ? usage.completion_tokens
+    : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
+  const totalTokens = Number.isFinite(usage?.total_tokens)
+    ? usage.total_tokens
+    : (promptTokens !== null && completionTokens !== null ? promptTokens + completionTokens : null);
+  const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
+    ? usage.prompt_tokens_details.cached_tokens
+    : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
+  const promptSpeed = Number.isFinite(timings?.prompt_per_second) ? timings.prompt_per_second : null;
+  const predictedSpeed = Number.isFinite(timings?.predicted_per_second) ? timings.predicted_per_second : null;
+  const promptMs = Number.isFinite(timings?.prompt_ms) ? timings.prompt_ms : null;
+  const predictedMs = Number.isFinite(timings?.predicted_ms) ? timings.predicted_ms : null;
+
+  const stats = [];
+  if (promptTokens !== null) {
+    stats.push({ key: 'prompt-tokens', kind: 'tokens', label: 'prompt', value: `${promptTokens} tok`, title: 'Prompt tokens' });
+  }
+  if (completionTokens !== null) {
+    stats.push({ key: 'completion-tokens', kind: 'tokens', label: 'gen', value: `${completionTokens} tok`, title: 'Generated tokens' });
+  }
+  if (totalTokens !== null) {
+    stats.push({ key: 'total-tokens', kind: 'tokens', label: 'total', value: `${totalTokens} tok`, title: 'Total tokens' });
+  }
+  if (cachedTokens !== null && cachedTokens > 0) {
+    stats.push({ key: 'cached-tokens', kind: 'tokens', label: 'cached', value: `${cachedTokens} tok`, title: 'Cached prompt tokens' });
+  }
+  if (promptSpeed !== null) {
+    stats.push({
+      key: 'prompt-speed',
+      kind: 'speed',
+      label: 'prompt speed',
+      value: `${promptSpeed.toFixed(1)} t/s`,
+      title: promptMs !== null ? `Prompt: ${promptMs} ms` : 'Prompt speed'
+    });
+  }
+  if (predictedSpeed !== null) {
+    stats.push({
+      key: 'gen-speed',
+      kind: 'speed',
+      label: 'gen speed',
+      value: `${predictedSpeed.toFixed(1)} t/s`,
+      title: predictedMs !== null ? `Generation: ${predictedMs} ms` : 'Generation speed'
+    });
+  }
+  if (typeof extra.model === 'string' && extra.model) {
+    stats.push({ key: 'model', kind: 'model', label: 'model', value: extra.model, title: extra.model });
+  }
+  if (typeof extra.finish_reason === 'string' && extra.finish_reason) {
+    stats.push({ key: 'finish', kind: 'finish', label: 'finish', value: extra.finish_reason, title: 'Generation stop reason' });
+  }
+  return stats;
+}
+
+function fallbackSegments(messages) {
+  const segments = [];
+  for (const message of messages || []) {
+    if (typeof message?.content !== 'string') continue;
+    segments.push({
+      category: message.role === 'system' ? 'system' : message.role === 'user' ? 'user' : 'character',
+      text: message.content
+    });
+    if (message.reasoning_content) {
+      segments.push({ category: 'reasoning', text: message.reasoning_content });
+    }
+  }
+  return segments;
+}
+
+function buildContextMap(context, exactCounts = {}) {
+  const source = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
+  const usage = context?.extra?.usage;
+  const timings = context?.extra?.timings;
+  const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
+    ? usage.prompt_tokens
+    : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
+
+  const counted = source
+    .map((segment, index) => ({
+      index,
+      category: segment.category || 'other',
+      text: String(segment.text ?? ''),
+      words: countWords(segment.text),
+      exact: Number.isFinite(exactCounts[index]) ? exactCounts[index] : null
+    }))
+    .filter(segment => segment.words > 0 || segment.exact !== null);
+
+  if (counted.length === 0) {
+    return { matrix: [], legend: [], total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
+  }
+
+  const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
+  const useKnown = Number.isFinite(knownPromptTokens) && knownPromptTokens > 0;
+  let enriched;
+  let total;
+  let unit;
+  let exactApplied = false;
+
+  if (useKnown) {
+    const exactSum = counted.reduce((sum, segment) => sum + (segment.exact ?? 0), 0);
+    const canUseExact = exactSum > 0 && exactSum <= knownPromptTokens;
+    const estimatedSegments = canUseExact ? counted.filter(segment => segment.exact === null) : counted;
+    const estimatedWords = estimatedSegments.reduce((sum, segment) => sum + segment.words, 0);
+    const remainingTotal = canUseExact ? Math.max(0, knownPromptTokens - exactSum) : knownPromptTokens;
+    const scale = estimatedWords > 0 ? remainingTotal / estimatedWords : 0;
+
+    enriched = counted.map(segment => {
+      if (canUseExact && segment.exact !== null) {
+        return { ...segment, count: segment.exact, approx: false };
+      }
+      return { ...segment, count: segment.words * scale, approx: true };
+    });
+    total = knownPromptTokens;
+    unit = 'tok';
+    exactApplied = canUseExact;
+  } else {
+    enriched = counted.map(segment => ({ ...segment, count: segment.words, approx: false }));
+    total = totalWords;
+    unit = 'words';
+  }
+
+  const legendCounter = new Map();
+  for (const segment of enriched) {
+    const entry = legendCounter.get(segment.category) || { count: 0, approx: false };
+    entry.count += segment.count;
+    entry.approx = entry.approx || segment.approx;
+    legendCounter.set(segment.category, entry);
+  }
+  const legend = [...legendCounter.entries()]
+    .map(([category, entry]) => {
+      const info = categoryInfo(category);
+      return {
+        category,
+        label: info.label,
+        color: info.color,
+        count: entry.count,
+        value: `${entry.approx ? '~' : ''}${formatCount(entry.count)} ${unit}`
+      };
+    })
+    .filter(item => item.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  const cellCount = Math.max(1, Math.ceil(total / CELL_TOKENS));
+  const matrix = [];
+  let segmentIndex = 0;
+  let segmentUsed = 0;
+
+  for (let cellIndex = 0; cellIndex < cellCount; cellIndex += 1) {
+    const capacity = Math.min(CELL_TOKENS, total - cellIndex * CELL_TOKENS);
+    if (capacity <= 0) break;
+
+    let remaining = capacity;
+    const parts = [];
+
+    while (remaining > 0.0001 && segmentIndex < enriched.length) {
+      const segment = enriched[segmentIndex];
+      const segmentRemaining = segment.count - segmentUsed;
+      if (segmentRemaining <= 0.0001) {
+        segmentIndex += 1;
+        segmentUsed = 0;
+        continue;
+      }
+      const take = Math.min(remaining, segmentRemaining);
+      const info = categoryInfo(segment.category);
+      parts.push({
+        category: segment.category,
+        label: info.label,
+        color: info.color,
+        amount: take,
+        approx: segment.approx
+      });
+      remaining -= take;
+      segmentUsed += take;
+      if (segmentUsed >= segment.count - 0.0001) {
+        segmentIndex += 1;
+        segmentUsed = 0;
+      }
+    }
+
+    if (remaining > 0.0001) {
+      parts.push({ category: null, label: 'Empty', color: 'transparent', amount: remaining, approx: false });
+    }
+
+    const tooltipParts = parts
+      .filter(part => part.category)
+      .map(part => `${part.label}: ${part.approx ? '~' : ''}${formatCount(part.amount)} ${unit}`);
+
+    matrix.push({
+      index: cellIndex,
+      parts,
+      tooltip: tooltipParts.length ? tooltipParts.join('\n') : 'No tokens'
+    });
+  }
+
+  return {
+    matrix,
+    legend,
+    total,
+    unit,
+    approx: enriched.some(segment => segment.approx),
+    known: useKnown,
+    exactApplied,
+    cellTokens: CELL_TOKENS
+  };
+}
+
+export function setup(api) {
+  const ContextTab = {
+    props: ['context'],
+    template: `
+      <div class="context-tab">
+        <header class="context-head">
+          <h2>{{ targetTitle }}</h2>
+          <p>{{ context.characterName }} · {{ context.userName }} · {{ context.messages.length }} prompt messages</p>
+        </header>
+
+        <div class="context-overview">
+          <section class="context-column">
+            <h3>Saved stats</h3>
+            <div v-if="stats.length" class="context-stats">
+              <div v-for="stat in stats" :key="stat.key" class="context-stat" :class="'context-stat-' + stat.kind" :title="stat.title">
+                <span class="context-stat-label">{{ stat.label }}</span>
+                <span class="context-stat-value">{{ stat.value }}</span>
+              </div>
+            </div>
+            <p v-else class="context-empty">No stats saved for this message.</p>
+          </section>
+
+          <section class="context-column context-matrix-column">
+            <h3>Context map</h3>
+            <div v-if="contextMap.matrix.length" class="context-matrix">
+              <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :title="cell.tooltip">
+                <span v-for="(part, partIndex) in cell.parts" :key="partIndex" class="context-cell-part" :style="{ flexGrow: part.amount, backgroundColor: part.color }"></span>
+              </div>
+            </div>
+            <p v-else class="context-empty">No context to visualize.</p>
+          </section>
+
+          <section class="context-column">
+            <h3>Legend</h3>
+            <div v-if="contextMap.legend.length" class="context-legend">
+              <div v-for="item in contextMap.legend" :key="item.category" class="context-legend-item">
+                <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
+                <span class="context-legend-label">{{ item.label }}</span>
+                <span class="context-legend-value">{{ item.value }}</span>
+              </div>
+            </div>
+            <p v-else class="context-empty">No categories.</p>
+          </section>
+        </div>
+
+        <h3 class="context-section-title">Prompt text</h3>
+        <div class="context-messages">
+          <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
+            <span class="context-role">{{ entry.role }}</span>
+            <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
+            <pre class="context-content">{{ entry.content }}</pre>
+          </article>
+        </div>
+
+        <details class="context-raw">
+          <summary>Raw prompt JSON</summary>
+          <pre>{{ rawJson }}</pre>
+        </details>
+      </div>
+    `,
+    data() {
+      return {
+        exactCounts: {},
+        exactStatus: 'pending',
+        disposed: false
+      };
+    },
+    mounted() {
+      this.refineCounts();
+    },
+    beforeUnmount() {
+      this.disposed = true;
+    },
+    computed: {
+      targetTitle() {
+        const number = String(this.context.targetIndex + 1).padStart(3, '0');
+        return this.context.targetIsUser
+          ? `Context including message #${number}`
+          : `Context before message #${number}`;
+      },
+      stats() {
+        return statsFor(this.context.extra);
+      },
+      contextMap() {
+        return buildContextMap(this.context, this.exactCounts);
+      },
+      rawJson() {
+        return JSON.stringify(this.context.messages, null, 2);
+      }
+    },
+    methods: {
+      async refineCounts() {
+        const usage = this.context?.extra?.usage;
+        const timings = this.context?.extra?.timings;
+        const known = Number.isFinite(usage?.prompt_tokens) || Number.isFinite(timings?.prompt_n);
+        if (!known) {
+          this.exactStatus = 'skipped';
+          return;
+        }
+
+        const targets = (this.context.segments || [])
+          .map((segment, index) => ({ segment, index }))
+          .filter(({ segment }) => (segment.category === 'card' || segment.category === 'system') && String(segment.text ?? '').trim());
+
+        if (targets.length === 0) {
+          this.exactStatus = 'unavailable';
+          return;
+        }
+
+        const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';
+        let success = 0;
+        let failure = 0;
+
+        await Promise.all(targets.map(async ({ segment, index }) => {
+          const text = String(segment.text ?? '');
+          const cacheKey = `${model}
+${text}`;
+          if (tokenCountCache.has(cacheKey)) {
+            if (!this.disposed) {
+              this.exactCounts[index] = tokenCountCache.get(cacheKey);
+              success += 1;
+            }
+            return;
+          }
+
+          try {
+            const result = await api.tokens.count(text, { model, addSpecial: false });
+            if (this.disposed) return;
+            const count = Number.isFinite(result?.count) ? result.count : null;
+            if (count === null) {
+              failure += 1;
+              return;
+            }
+            tokenCountCache.set(cacheKey, count);
+            this.exactCounts[index] = count;
+            success += 1;
+          } catch {
+            failure += 1;
+          }
+        }));
+
+        if (this.disposed) return;
+        this.exactStatus = success > 0 ? (failure > 0 ? 'partial' : 'done') : 'unavailable';
+      }
+    }
+  };
+
+  const ContextButton = {
+    props: ['message', 'index'],
+    template: `
+      <button
+        type="button"
+        class="message-action"
+        title="Show prompt context"
+        aria-label="Show prompt context"
+        :disabled="busy"
+        @click="show"
+      >
+        <span class="icon icon-context" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      busy() {
+        return api.activity.busy.value;
+      }
+    },
+    methods: {
+      async show() {
+        if (this.busy) return;
+        api.activity.begin('message-context');
+        try {
+          const context = await api.context.forMessage(this.index);
+          api.ui.openTemporaryTab({
+            label: 'Context',
+            component: ContextTab,
+            props: { context }
+          });
+        } catch (error) {
+          api.ui.notify(error.message);
+        } finally {
+          api.activity.end('message-context');
+        }
+      }
+    }
+  };
+
+  return api.ui.registerAnchor({
+    anchor: 'message.actions',
+    id: 'message-context.button',
+    component: ContextButton,
+    order: 20,
+    when: ({ message }) => !message.is_system
+  });
+}

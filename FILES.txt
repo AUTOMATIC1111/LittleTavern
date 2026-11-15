@@ -45,6 +45,9 @@ extensions/backend-vllm/backend.js: vLLM backend type
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
+extensions/message-context/manifest.json: message context extension manifest
+extensions/message-context/client.js: message context button and temporary context tab
+extensions/message-context/style.css: message context extension styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
 extensions/backgrounds/client.js: backgrounds extension tab and selection logic
 extensions/backgrounds/style.css: backgrounds extension styles

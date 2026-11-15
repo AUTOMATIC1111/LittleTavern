@@ -1,7 +1,17 @@
 import { on, off } from './extension-core/events.js';
 import { begin, end, isBusy, busy } from './extension-core/activity.js';
-import { getMessages, getChat, replaceMessages, removeMessage, notify } from './extension-core/services.js';
+import {
+  getMessages,
+  getChat,
+  replaceMessages,
+  removeMessage,
+  notify,
+  openTemporaryTab as openTemporaryTabService,
+  closeTemporaryTab as closeTemporaryTabService,
+  buildMessageContext
+} from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
+import { api as httpApi } from './http.js';
 import {
   registerAnchor,
   registerMessageBody,
@@ -62,6 +72,25 @@ import {
  * @property {string} characterId
  * @property {string} characterName
  * @property {string|null} revision
+ */
+
+/**
+ * @typedef {Object} TemporaryTab
+ * @property {string} label Text shown on the temporary tab.
+ * @property {Object|Function} component Vue component shown in the middle pane.
+ * @property {Object} [props] Props passed to the component.
+ */
+
+/**
+ * @typedef {Object} MessageContext
+ * @property {Object[]} messages Prompt messages built for the target message.
+ * @property {Object[]} segments Ordered prompt text segments with category and text.
+ * @property {Object} extra Saved extra metadata from the target message.
+ * @property {string} userName Active user or persona name.
+ * @property {string} characterName Active character name.
+ * @property {number} targetIndex Message index the context was built for.
+ * @property {boolean} targetIsUser Whether the target message is a user message.
+ * @property {number} totalMessages Total messages in the open chat.
  */
 
 function validateAction(action) {
@@ -163,6 +192,38 @@ export const api = Object.freeze({
     }
   }),
 
+  context: Object.freeze({
+    /**
+     * Build the prompt messages that would be sent for a message.
+     * @param {number} index
+     * @returns {Promise<MessageContext>}
+     */
+    forMessage(index) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      return buildMessageContext(index);
+    }
+  }),
+
+  tokens: Object.freeze({
+    /**
+     * Count tokens for text through the current default provider.
+     * Fails when the active backend does not support token counting.
+     * @param {string} text
+     * @param {{model?: string, provider?: string, addSpecial?: boolean}} [options]
+     * @returns {Promise<{count: number, backend: string, provider: string, model: string}>}
+     */
+    count(text, options = {}) {
+      if (typeof text !== 'string') throw new Error('text must be a string');
+      const payload = { text };
+      if (options && typeof options === 'object') {
+        if (typeof options.model === 'string' && options.model) payload.model = options.model;
+        if (typeof options.provider === 'string' && options.provider) payload.provider = options.provider;
+        if (typeof options.addSpecial === 'boolean') payload.addSpecial = options.addSpecial;
+      }
+      return httpApi.countTokens(payload);
+    }
+  }),
+
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
@@ -200,6 +261,23 @@ export const api = Object.freeze({
      */
     registerTab(tab) {
       return registerUiTab(validateTab(tab));
+    },
+
+    /**
+     * Open a temporary tab at the top right. Replaces any existing temporary tab.
+     * It closes when another tab is selected or its own label is clicked.
+     * @param {TemporaryTab} tab
+     * @returns {{close: () => void}}
+     */
+    openTemporaryTab(tab) {
+      return openTemporaryTabService(tab);
+    },
+
+    /**
+     * Close the active temporary tab and return to chat.
+     */
+    closeTemporaryTab() {
+      closeTemporaryTabService();
     },
 
     /**

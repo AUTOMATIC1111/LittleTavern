@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { api as httpApi, streamGenerate } from './http.js';
 import { MarkdownStreamParser, parseMarkdown } from './parser.js';
-import { buildPrompt } from './prompt.js';
+import { buildPrompt, buildPromptWithSegments } from './prompt.js';
 import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
@@ -79,7 +79,7 @@ function reasoningOf(message) {
   return '';
 }
 
-const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings'];
+const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation'];
 
 function isPlainObjectValue(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -92,6 +92,7 @@ function applyGenerationMetadata(extra, meta) {
   if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
   if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
   if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
+  if (meta.continuation) extra.continuation = true;
   return extra;
 }
 
@@ -299,6 +300,7 @@ const app = createApp({
       characterTokenTimer: null,
       characterTokenRun: 0,
       activeTab: 'chat',
+      temporaryTab: null,
       backends: [],
       backendsLoaded: false,
       providers: [],
@@ -326,13 +328,14 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message' }
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message reasoning prompt' }
       ],
       uiSettings: {
         blur: true,
         blurStrength: 12,
         fontScale: 1,
         autoLoadLastChat: true,
+        includeReasoning: false,
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
@@ -631,6 +634,7 @@ const app = createApp({
       if (Number.isFinite(legacy.blurStrength)) this.uiSettings.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
       if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
       if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
+      if (typeof legacy.includeReasoning === 'boolean') this.uiSettings.includeReasoning = legacy.includeReasoning;
       if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
       if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
       if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
@@ -670,6 +674,7 @@ const app = createApp({
           blurStrength: this.uiSettings.blurStrength,
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
+          includeReasoning: this.uiSettings.includeReasoning,
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
@@ -818,13 +823,44 @@ const app = createApp({
       this.togglePortrait('persona');
     },
     async selectTab(tab) {
-      if (this.activeTab === tab) return;
+      if (tab === 'temporary') {
+        this.closeTemporaryTab();
+        return;
+      }
+      if (this.activeTab === tab && !this.temporaryTab) return;
+      this.temporaryTab = null;
       this.activeTab = tab;
       await this.$nextTick();
       this.resizeAutosizeTextareas();
       if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
       if (tab === 'extensions') await this.openExtensions();
+    },
+    extensionOpenTemporaryTab(tab) {
+      if (!tab || typeof tab !== 'object' || Array.isArray(tab)) {
+        throw new Error('Temporary tab must be an object');
+      }
+      if (typeof tab.label !== 'string' || !tab.label.trim()) {
+        throw new Error('Temporary tab label is required');
+      }
+      if (!tab.component) {
+        throw new Error('Temporary tab component is required');
+      }
+      this.temporaryTab = {
+        label: tab.label.trim(),
+        component: tab.component,
+        props: isPlainObjectValue(tab.props) ? { ...tab.props } : {}
+      };
+      this.activeTab = 'temporary';
+      this.$nextTick(() => this.resizeAutosizeTextareas());
+      return { close: () => this.closeTemporaryTab() };
+    },
+    extensionCloseTemporaryTab() {
+      this.closeTemporaryTab();
+    },
+    closeTemporaryTab() {
+      this.temporaryTab = null;
+      if (this.activeTab === 'temporary') this.activeTab = 'chat';
     },
     providerParamsChanged(raw, stored) {
       let parsed;
@@ -1455,6 +1491,41 @@ const app = createApp({
     extensionNotify(message) {
       this.error = String(message);
     },
+    async extensionBuildMessageContext(index) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');
+      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+      const message = this.messages[index];
+      if (!message) throw new Error('Message not found');
+
+      const card = await this.ensureCharacterCard();
+      const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
+      const end = message.is_user ? index + 1 : index;
+      const previous = index > 0 ? this.messages[index - 1] : null;
+      const storedContinuation = message.extra?.continuation;
+      const continuation = storedContinuation === true || (
+        storedContinuation === undefined &&
+        !message.is_user &&
+        previous &&
+        !previous.is_user &&
+        !previous.is_system
+      );
+      const built = buildPromptWithSegments(card, this.activeUserName, this.messages.slice(0, end), persona, {
+        continuation,
+        includeReasoning: this.uiSettings.includeReasoning
+      });
+      const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
+
+      return {
+        messages: built.messages,
+        segments: built.segments,
+        extra,
+        userName: this.activeUserName,
+        characterName: this.selectedCharacter.name,
+        targetIndex: index,
+        targetIsUser: Boolean(message.is_user),
+        totalMessages: this.messages.length
+      };
+    },
     async switchSwipe(index, direction) {
       if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
       const message = this.messages[index];
@@ -1638,7 +1709,8 @@ const app = createApp({
         model: generationModel,
         usage: generationUsage,
         timings: generationTimings,
-        finishReason: generationFinishReason
+        finishReason: generationFinishReason,
+        continuation
       });
       if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
@@ -1646,7 +1718,7 @@ const app = createApp({
         const card = await this.ensureCharacterCard();
         const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
-        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation });
+        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation, includeReasoning: this.uiSettings.includeReasoning });
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {

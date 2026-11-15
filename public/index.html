@@ -63,6 +63,9 @@
             <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" @click="selectTab(tab.id)">{{ tab.label }}</button>
             <button type="button" class="tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" @click="selectTab('settings')">Settings</button>
           </nav>
+          <div v-if="temporaryTab" class="temporary-tabs">
+            <button type="button" class="tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" @click="closeTemporaryTab">{{ temporaryTab.label }}</button>
+          </div>
           <div class="topbar-account">
             <span class="profile-chip">{{ user.name }}</span>
             <button type="button" class="topbar-button" title="Log out" aria-label="Log out" :disabled="extensionBusy" @click="switchProfile">
@@ -572,6 +575,10 @@
             <component :is="tab.component"></component>
           </section>
 
+          <section v-if="temporaryTab" v-show="activeTab === 'temporary'" class="tab-panel temporary-tab">
+            <component :is="temporaryTab.component" v-bind="temporaryTab.props"></component>
+          </section>
+
           <section v-show="activeTab === 'settings'" class="tab-panel settings-tab">
             <div class="settings-layout">
               <aside class="settings-nav">
@@ -633,6 +640,13 @@
                       <span class="settings-option-text">
                         <span class="settings-option-title">Auto-load Last Chat</span>
                         <span class="settings-option-description">Open the most recently used chat when a character is selected.</span>
+                      </span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" v-model="uiSettings.includeReasoning" aria-label="Include Reasoning in Prompt History" @change="saveUiSettings">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Include Reasoning in Prompt History</span>
+                        <span class="settings-option-description">Send reasoning from earlier assistant messages to the model. Off by default.</span>
                       </span>
                     </label>
                   </div>
