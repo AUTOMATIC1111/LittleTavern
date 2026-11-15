@@ -160,6 +160,7 @@ select:focus-visible {
 
 .icon-chats { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%2015a2%202%200%200%201-2%202H7l-4%204V5a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202z'%2F%3E%3C%2Fsvg%3E"); }
 .icon-characters { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M17%2021v-2a4%204%200%200%200-4-4H5a4%204%200%200%200-4%204v2'%2F%3E%3Ccircle%20cx%3D'9'%20cy%3D'7'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M23%2021v-2a4%204%200%200%200-3-3.87'%2F%3E%3Cpath%20d%3D'M16%203.13a4%204%200%200%201%200%207.75'%2F%3E%3C%2Fsvg%3E"); }
+.icon-persona { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M20%2021v-2a4%204%200%200%200-4-4H8a4%204%200%200%200-4%204v2'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'7'%20r%3D'4'%2F%3E%3C%2Fsvg%3E"); }
 .icon-connections { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M10%2013a5%205%200%200%200%207.54.54l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71'%2F%3E%3Cpath%20d%3D'M14%2011a5%205%200%200%200-7.54-.54l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71'%2F%3E%3C%2Fsvg%3E"); }
 .icon-extensions { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M19.439%207.85c-.049.322.059.648.289.878l1.568%201.568c.47.47.706%201.087.706%201.704s-.235%201.233-.706%201.704l-1.611%201.611a.98.98%200%200%201-.837.276c-.47-.07-.802-.48-.968-.925a2.501%202.501%200%201%200-3.214%203.214c.446.166.855.497.925.968a.979.979%200%200%201-.276.837l-1.61%201.61a2.404%202.404%200%200%201-1.705.707%202.402%202.402%200%200%201-1.704-.706l-1.568-1.568a1.026%201.026%200%200%200-.877-.29c-.493.074-.84.504-1.02.968a2.5%202.5%200%201%201-3.237-3.237c.464-.18.894-.527.967-1.02a1.026%201.026%200%200%200-.289-.877l-1.568-1.568A2.402%202.402%200%200%201%201.998%2012c0-.617.236-1.234.706-1.704L4.23%208.77c.24-.24.581-.353.917-.303.515.077.877.528%201.073%201.01a2.5%202.5%200%201%200%203.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402%202.402%200%200%201%2012%201.998c.617%200%201.234.236%201.704.706l1.568%201.568c.23.23.556.338.877.29.493-.074.84-.504%201.02-.968a2.5%202.5%200%201%201%203.237%203.237c-.464.18-.894.527-.967%201.02Z'%2F%3E%3C%2Fsvg%3E"); }
 .icon-add { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%205v14'%2F%3E%3Cpath%20d%3D'M5%2012h14'%2F%3E%3C%2Fsvg%3E"); }
@@ -336,6 +337,7 @@ button[type="submit"]:disabled {
 
 .topbar-side-right {
   justify-content: flex-end;
+  gap: 0.25rem;
 }
 
 .topbar-main {
@@ -470,6 +472,7 @@ html.no-blur .character-sidebar {
 .character-sidebar {
   grid-column: 3;
   border-left: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .main-pane {
@@ -726,6 +729,7 @@ html.no-blur .character-sidebar {
   align-items: center;
   gap: 0.65rem;
   width: 100%;
+  min-width: 0;
   padding: 0.55rem;
   background: transparent;
   border: 1px solid transparent;
@@ -1454,7 +1458,21 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
 
-  .field-row {
+.persona-field-options {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.persona-field-title {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.field-row {
     grid-template-columns: 1fr;
   }
 
@@ -2071,6 +2089,10 @@ small {
   }
 
   .workspace:not(.hide-characters) .character-sidebar {
+    transform: translateX(0);
+  }
+
+  .workspace:not(.hide-personas) .persona-sidebar {
     transform: translateX(0);
   }
 

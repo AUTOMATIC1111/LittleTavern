@@ -26,7 +26,8 @@ test('saves, merges, and reloads UI settings', async () => {
     blurStrength: 6,
     fontScale: 1.2,
     autoLoadLastChat: false,
-    customCss: 'body { color: red; }'
+    customCss: 'body { color: red; }',
+    personaId: 'Vale'
   });
 
   assert.equal(saved.blur, false);
@@ -34,6 +35,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.fontScale, 1.2);
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.customCss, 'body { color: red; }');
+  assert.equal(saved.personaId, 'Vale');
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.stored, true);
@@ -65,5 +67,6 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, null));
 });

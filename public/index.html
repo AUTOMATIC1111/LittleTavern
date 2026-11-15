@@ -67,10 +67,14 @@
             <span class="icon icon-characters" aria-hidden="true"></span>
             <span class="topbar-label">Characters</span>
           </button>
+          <button type="button" class="topbar-button" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Toggle persona list" aria-label="Toggle persona list" @click="togglePersonas">
+            <span class="icon icon-persona" aria-hidden="true"></span>
+            <span class="topbar-label">Personas</span>
+          </button>
         </div>
       </header>
 
-      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen }">
+      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen }">
         <div class="chat-column">
           <aside v-show="chatPanelOpen" class="chat-sidebar">
             <header class="panel-header">
@@ -108,9 +112,9 @@
               <p v-else class="empty">Choose a character from the right panel.</p>
             </div>
           </aside>
-          <div v-if="selectedCharacter && portraitOpen" class="character-portrait">
-            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :alt="selectedCharacter.name">
-            <span v-else class="portrait-initial" aria-hidden="true">{{ initial(selectedCharacter.name) }}</span>
+          <div v-if="portraitOpen && portraitEntity" class="character-portrait">
+            <img v-if="portraitEntity.hasAvatar" :src="portraitEntity.avatarUrl" :alt="portraitEntity.name">
+            <span v-else class="portrait-initial" aria-hidden="true">{{ initial(portraitEntity.name) }}</span>
           </div>
         </div>
 
@@ -155,7 +159,11 @@
                     <img v-if="messageAvatar(message)" :src="messageAvatar(message)" alt="">
                     <template v-else>{{ initial(messageName(message)) }}</template>
                   </button>
-                  <span v-else class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
+                  <button v-else-if="isUserMessage(message) && selectedPersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
+                    <img v-if="userMessageAvatar(message)" :src="userMessageAvatar(message)" alt="">
+                    <template v-else>{{ initial(messageName(message)) }}</template>
+                  </button>
+                  <span v-else-if="!isUserMessage(message)" class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
                   <span class="message-number">#{{ messageNumber(index) }}</span>
                   <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
                 </div>
@@ -284,6 +292,7 @@
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" @click="selectCharacterEditTab('overrides')">Overrides</button>
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" @click="selectCharacterEditTab('lorebook')">Lorebook</button>
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" @click="selectCharacterEditTab('metadata')">Metadata</button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" @click="selectCharacterEditTab('persona')">Persona</button>
                 </div>
                 <div class="edit-tab-content">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
@@ -362,6 +371,19 @@
                       </div>
                       <input v-model="characterEditForm.tags" type="text" placeholder="tag one, tag two" aria-label="Tags to embed">
                     </label>
+                  </div>
+                  <div v-show="characterEditTab === 'persona'" class="form-grid">
+                    <label class="checkbox">
+                      <input v-model="characterEditForm.persona" type="checkbox" aria-label="Use this card as a persona">
+                      <span>Use this card as a persona</span>
+                    </label>
+                    <div class="persona-field-options">
+                      <span class="persona-field-title">Fields used in prompts</span>
+                      <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox">
+                        <input v-model="characterEditForm.persona_fields" type="checkbox" :value="field.id" :aria-label="field.label">
+                        <span>{{ field.label }}</span>
+                      </label>
+                    </div>
                   </div>
                 </div>
               </form>
@@ -605,6 +627,33 @@
             <div v-else class="empty">
               <p>No characters yet.</p>
               <p>Create one with the plus button above.</p>
+            </div>
+          </div>
+        </aside>
+
+        <aside v-show="personaPanelOpen" class="character-sidebar persona-sidebar">
+          <header class="panel-header">
+            <div>
+              <h2>Personas</h2>
+              <p class="muted">{{ personas.length }} total</p>
+            </div>
+          </header>
+          <div class="panel-body">
+            <div v-if="personas.length" class="character-list">
+              <button v-for="persona in personas" :key="persona.id" type="button" class="character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
+                <span class="avatar" :class="{ 'avatar-image': persona.hasAvatar }" aria-hidden="true">
+                  <img v-if="persona.hasAvatar" :src="persona.avatarUrl" alt="">
+                  <template v-else>{{ initial(persona.name) }}</template>
+                </span>
+                <span class="character-info">
+                  <span class="item-title">{{ persona.name }}</span>
+                  <span v-if="uiSettings.personaId === persona.id" class="tag">active</span>
+                </span>
+              </button>
+            </div>
+            <div v-else class="empty">
+              <p>No personas yet.</p>
+              <p>Mark a character as a persona in the Character tab.</p>
             </div>
           </div>
         </aside>

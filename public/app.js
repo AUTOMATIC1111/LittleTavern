@@ -25,7 +25,9 @@ function emptyCharacterForm() {
     system_prompt: '',
     post_history_instructions: '',
     creator_notes: '',
-    tags: ''
+    tags: '',
+    persona: false,
+    persona_fields: ['description']
   };
 }
 
@@ -43,7 +45,9 @@ function characterFormFromCard(card) {
     system_prompt: card?.system_prompt ?? '',
     post_history_instructions: card?.post_history_instructions ?? '',
     creator_notes: card?.creator_notes ?? '',
-    tags: Array.isArray(card?.tags) ? card.tags.join(', ') : ''
+    tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
+    persona: Boolean(card?.persona),
+    persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description']
   };
 }
 
@@ -84,6 +88,14 @@ const app = createApp({
       users: [],
       newUserName: '',
       characters: [],
+      personaFieldOptions: [
+        { id: 'description', label: 'Description' },
+        { id: 'personality', label: 'Personality' },
+        { id: 'scenario', label: 'Scenario' },
+        { id: 'mes_example', label: 'Example messages' },
+        { id: 'system_prompt', label: 'System prompt' },
+        { id: 'post_history_instructions', label: 'Post-history instructions' }
+      ],
       selectedCharacter: null,
       chats: [],
       selectedChat: null,
@@ -104,7 +116,9 @@ const app = createApp({
       openReasoning: [],
       chatPanelOpen: wide,
       characterPanelOpen: wide,
+      personaPanelOpen: false,
       portraitOpen: true,
+      portraitTarget: 'character',
       wasSmall: !wide,
       characterModalOpen: false,
       characterSaving: false,
@@ -162,7 +176,8 @@ const app = createApp({
         blurStrength: 12,
         fontScale: 1,
         autoLoadLastChat: true,
-        customCss: ''
+        customCss: '',
+        personaId: ''
       },
       uiSettingsError: '',
       uiSettingsSaveTimer: null
@@ -176,6 +191,19 @@ const app = createApp({
     },
     avatarCanRemove() {
       return Boolean(this.avatarPreviewUrl);
+    },
+    personas() {
+      return this.characters.filter(character => character.persona);
+    },
+    selectedPersona() {
+      return this.personas.find(persona => persona.id === this.uiSettings.personaId) || null;
+    },
+    activeUserName() {
+      return this.selectedPersona?.name || this.user?.name || 'User';
+    },
+    portraitEntity() {
+      if (this.portraitTarget === 'persona' && this.selectedPersona) return this.selectedPersona;
+      return this.selectedCharacter;
     },
     characterGreetingList() {
       return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
@@ -355,8 +383,14 @@ const app = createApp({
       const small = this.isSmallScreen();
       if (small === this.wasSmall) return;
       this.wasSmall = small;
-      this.chatPanelOpen = !small;
-      this.characterPanelOpen = !small;
+      if (small) {
+        this.chatPanelOpen = false;
+        this.characterPanelOpen = false;
+        this.personaPanelOpen = false;
+        return;
+      }
+      this.chatPanelOpen = true;
+      if (!this.characterPanelOpen && !this.personaPanelOpen) this.characterPanelOpen = true;
     },
     panelStorageKey() {
       return this.user ? `little-tavern:panels:${this.user.id}` : '';
@@ -373,9 +407,13 @@ const app = createApp({
       if (!saved || typeof saved !== 'object') return;
       if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
       if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
+      if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
+      if (this.characterPanelOpen && this.personaPanelOpen) this.personaPanelOpen = false;
       if (typeof saved.portrait === 'boolean') this.portraitOpen = saved.portrait;
-      if (this.isSmallScreen() && this.chatPanelOpen && this.characterPanelOpen) {
+      if (saved.portraitTarget === 'persona' || saved.portraitTarget === 'character') this.portraitTarget = saved.portraitTarget;
+      if (this.isSmallScreen() && this.chatPanelOpen) {
         this.characterPanelOpen = false;
+        this.personaPanelOpen = false;
       }
     },
     savePanelState() {
@@ -385,7 +423,9 @@ const app = createApp({
         localStorage.setItem(key, JSON.stringify({
           chat: this.chatPanelOpen,
           characters: this.characterPanelOpen,
-          portrait: this.portraitOpen
+          personas: this.personaPanelOpen,
+          portrait: this.portraitOpen,
+          portraitTarget: this.portraitTarget
         }));
       } catch {}
     },
@@ -453,7 +493,8 @@ const app = createApp({
           blurStrength: this.uiSettings.blurStrength,
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
-          customCss: this.uiSettings.customCss
+          customCss: this.uiSettings.customCss,
+          personaId: this.uiSettings.personaId
         });
         this.uiSettings = { ...this.uiSettings, ...data.settings };
         return true;
@@ -534,8 +575,8 @@ const app = createApp({
       return renderer ? renderer.component : null;
     },
     messageName(message) {
+      if (message?.is_user) return this.activeUserName;
       if (message?.name) return message.name;
-      if (message?.is_user) return 'You';
       return 'Character';
     },
     initial(name) {
@@ -544,6 +585,13 @@ const app = createApp({
     },
     isCharacterMessage(message) {
       return Boolean(message) && !message.is_user && !message.is_system;
+    },
+    isUserMessage(message) {
+      return Boolean(message) && message.is_user && !message.is_system;
+    },
+    userMessageAvatar(message) {
+      if (!this.isUserMessage(message)) return null;
+      return this.selectedPersona?.avatarUrl || null;
     },
     messageAvatar(message) {
       if (!this.isCharacterMessage(message)) return null;
@@ -562,12 +610,43 @@ const app = createApp({
     },
     toggleCharacters() {
       this.characterPanelOpen = !this.characterPanelOpen;
-      if (this.characterPanelOpen && this.isSmallScreen()) this.chatPanelOpen = false;
+      if (this.characterPanelOpen) {
+        this.personaPanelOpen = false;
+        if (this.isSmallScreen()) this.chatPanelOpen = false;
+      }
+      this.savePanelState();
+    },
+    togglePersonas() {
+      this.personaPanelOpen = !this.personaPanelOpen;
+      if (this.personaPanelOpen) {
+        this.characterPanelOpen = false;
+        if (this.isSmallScreen()) this.chatPanelOpen = false;
+      }
+      this.savePanelState();
+    },
+    togglePersona(persona) {
+      if (this.extensionBusy) return;
+      const personaId = this.uiSettings.personaId === persona.id ? '' : persona.id;
+      this.uiSettings = { ...this.uiSettings, personaId };
+      if (!personaId && this.portraitTarget === 'persona') this.portraitOpen = false;
+      this.saveUiSettings();
+    },
+    togglePortrait(target) {
+      const entity = target === 'persona' ? this.selectedPersona : this.selectedCharacter;
+      if (!entity) return;
+      if (this.portraitOpen && this.portraitTarget === target) {
+        this.portraitOpen = false;
+      } else {
+        this.portraitTarget = target;
+        this.portraitOpen = true;
+      }
       this.savePanelState();
     },
     toggleCharacterPortrait() {
-      this.portraitOpen = !this.portraitOpen;
-      this.savePanelState();
+      this.togglePortrait('character');
+    },
+    togglePersonaPortrait() {
+      this.togglePortrait('persona');
     },
     async selectTab(tab) {
       if (this.activeTab === tab) return;
@@ -703,8 +782,16 @@ const app = createApp({
     applyCharacterEditor(card) {
       const form = characterFormFromCard(card);
       this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
-      this.characterEditForm = { ...form, alternate_greetings: [...form.alternate_greetings] };
-      this.characterEditOriginal = { ...form, alternate_greetings: [...form.alternate_greetings] };
+      this.characterEditForm = {
+        ...form,
+        alternate_greetings: [...form.alternate_greetings],
+        persona_fields: [...form.persona_fields]
+      };
+      this.characterEditOriginal = {
+        ...form,
+        alternate_greetings: [...form.alternate_greetings],
+        persona_fields: [...form.persona_fields]
+      };
       this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
@@ -714,7 +801,8 @@ const app = createApp({
       if (!this.characterEditOriginal) return;
       this.characterEditForm = {
         ...this.characterEditOriginal,
-        alternate_greetings: [...this.characterEditOriginal.alternate_greetings]
+        alternate_greetings: [...this.characterEditOriginal.alternate_greetings],
+        persona_fields: [...this.characterEditOriginal.persona_fields]
       };
       this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
       this.characterEditError = '';
@@ -814,6 +902,11 @@ const app = createApp({
     async loadCharacters() {
       const data = await httpApi.characters();
       this.characters = data.characters;
+      if (this.uiSettings.personaId && !this.characters.some(character => character.id === this.uiSettings.personaId && character.persona)) {
+        this.uiSettings = { ...this.uiSettings, personaId: '' };
+        if (this.portraitTarget === 'persona') this.portraitOpen = false;
+        this.saveUiSettings();
+      }
     },
     async reloadCharacters() {
       if (this.extensionBusy) return;
@@ -1136,7 +1229,7 @@ const app = createApp({
       this.draftMessage = '';
       this.error = '';
       this.messages.push({
-        name: this.user?.name || 'You',
+        name: this.activeUserName,
         is_user: true,
         is_system: false,
         send_date: new Date().toISOString(),
@@ -1179,7 +1272,8 @@ const app = createApp({
 
       try {
         const card = await this.ensureCharacterCard();
-        const prompt = buildPrompt(card, this.user?.name || 'User', this.messages);
+        const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
+        const prompt = buildPrompt(card, this.activeUserName, this.messages, persona);
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {

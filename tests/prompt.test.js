@@ -68,3 +68,19 @@ test('includes prior assistant reasoning as reasoning_content', () => {
   assert.equal(prompt[1].reasoning_content, 'Hidden Iris thought.');
   assert.equal(prompt[2].reasoning_content, undefined);
 });
+
+test('builds a persona section from selected fields', () => {
+  const prompt = buildPrompt({ name: 'Iris' }, 'Mara', [
+    { is_user: true, mes: '{{user}} waits.' }
+  ], {
+    name: 'Mara',
+    description: 'A cartographer.',
+    personality: 'Careful.',
+    personaFields: ['description', 'personality']
+  });
+
+  assert.ok(prompt[0].content.includes('User persona (Mara):'));
+  assert.ok(prompt[0].content.includes('Description: A cartographer.'));
+  assert.ok(prompt[0].content.includes('Personality: Careful.'));
+  assert.deepEqual(prompt[1], { role: 'user', content: 'Mara waits.' });
+});

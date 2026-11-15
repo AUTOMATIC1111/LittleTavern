@@ -139,7 +139,9 @@ test('updates a character card and preserves unknown fields', async () => {
     character_version: '1.2',
     creator_notes: 'Best at dusk.',
     tags: ['calm', ' watcher '],
-    alternate_greetings: ['Another opening.', '']
+    alternate_greetings: ['Another opening.', ''],
+    persona: true,
+    persona_fields: ['description', 'personality', 'unknown']
   });
 
   assert.equal(updated.id, 'Ines');
@@ -151,10 +153,15 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(updated.creator_notes, 'Best at dusk.');
   assert.deepEqual(updated.tags, ['calm', 'watcher']);
   assert.deepEqual(updated.alternate_greetings, ['Another opening.', '']);
+  assert.equal(updated.persona, true);
+  assert.deepEqual(updated.personaFields, ['description', 'personality']);
 
   const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines.json'), 'utf8'));
   assert.equal(raw.extra_top, 'keep');
-  assert.deepEqual(raw.data.extensions, { foo: 'bar' });
+  assert.deepEqual(raw.data.extensions, {
+    foo: 'bar',
+    little_tavern: { persona: true, persona_fields: ['description', 'personality'] }
+  });
   assert.equal(raw.data.name, 'Ines Vale');
   assert.equal(raw.data.personality, 'Calm');
   assert.equal(raw.data.creator, 'Ari');
@@ -178,7 +185,9 @@ test('returns full character card fields', async () => {
     creator: 'Ari',
     character_version: '2.0',
     creator_notes: 'Written for night scenes.',
-    tags: ['quiet', 'watcher']
+    tags: ['quiet', 'watcher'],
+    persona: true,
+    persona_fields: ['description']
   });
 
   const card = await characters.getCharacterCard(user, 'Vale');
@@ -193,6 +202,8 @@ test('returns full character card fields', async () => {
   assert.equal(card.character_version, '2.0');
   assert.equal(card.creator_notes, 'Written for night scenes.');
   assert.deepEqual(card.tags, ['quiet', 'watcher']);
+  assert.equal(card.persona, true);
+  assert.deepEqual(card.personaFields, ['description']);
 });
 
 test('imports a PNG card with an avatar and lorebook', async () => {

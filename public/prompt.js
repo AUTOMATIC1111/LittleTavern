@@ -1,4 +1,13 @@
-export function buildPrompt(character, userName, messages) {
+const PERSONA_FIELD_LABELS = {
+  description: 'Description',
+  personality: 'Personality',
+  scenario: 'Scenario',
+  mes_example: 'Example messages',
+  system_prompt: 'System prompt',
+  post_history_instructions: 'Post-history instructions'
+};
+
+export function buildPrompt(character, userName, messages, persona) {
   const name = character?.name || 'Character';
 
   const systemParts = [];
@@ -11,6 +20,8 @@ export function buildPrompt(character, userName, messages) {
   if (character?.personality) systemParts.push(`Personality: ${substitute(character.personality, name, userName)}`);
   if (character?.scenario) systemParts.push(`Scenario: ${substitute(character.scenario, name, userName)}`);
   if (character?.post_history_instructions) systemParts.push(substitute(character.post_history_instructions, name, userName));
+  const personaPart = buildPersonaPart(persona, name, userName);
+  if (personaPart) systemParts.push(personaPart);
 
   const history = [];
   for (const message of messages || []) {
@@ -31,6 +42,20 @@ export function buildPrompt(character, userName, messages) {
     { role: 'system', content: systemParts.join('\n\n') },
     ...history
   ];
+}
+
+function buildPersonaPart(persona, characterName, userName) {
+  if (!persona) return '';
+  const selected = Array.isArray(persona.personaFields) ? persona.personaFields : ['description'];
+  const parts = [];
+  for (const [field, label] of Object.entries(PERSONA_FIELD_LABELS)) {
+    if (!selected.includes(field)) continue;
+    const text = String(persona[field] ?? '').trim();
+    if (!text) continue;
+    parts.push(`${label}: ${substitute(text, characterName, userName)}`);
+  }
+  if (!parts.length) return '';
+  return `User persona (${persona.name || userName}):\n${parts.join('\n\n')}`;
 }
 
 function substitute(text, characterName, userName) {
