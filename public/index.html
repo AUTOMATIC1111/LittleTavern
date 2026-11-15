@@ -280,7 +280,7 @@
                 <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
                 <div class="edit-tabs" role="tablist" aria-label="Character edit sections">
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" @click="selectCharacterEditTab('main')">Main</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'first' }" role="tab" :aria-selected="characterEditTab === 'first'" @click="selectCharacterEditTab('first')">First message</button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" @click="selectCharacterEditTab('greetings')">Greetings</button>
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" @click="selectCharacterEditTab('overrides')">Overrides</button>
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" @click="selectCharacterEditTab('lorebook')">Lorebook</button>
                   <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" @click="selectCharacterEditTab('metadata')">Metadata</button>
@@ -316,14 +316,19 @@
                       <textarea v-autosize v-model="characterEditForm.mes_example" rows="2" aria-label="Example messages"></textarea>
                     </label>
                   </div>
-                  <div v-show="characterEditTab === 'first'" class="form-grid">
-                    <label>
-                      <div class="field-head">
-                        <span>First message</span>
-                        <span class="field-count">{{ characterFieldCount('first_mes') }}</span>
+                  <div v-show="characterEditTab === 'greetings'" class="form-grid">
+                    <div class="greeting-grid">
+                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex }">
+                        <button type="button" class="greeting-select" @click="selectGreeting(index)">
+                          <span class="greeting-number">#{{ index + 1 }}:</span>
+                          <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
+                        </button>
+                        <button type="button" class="greeting-delete" title="Delete greeting" aria-label="Delete greeting" @click="deleteGreeting(index)">&times;</button>
                       </div>
-                      <textarea v-autosize v-model="characterEditForm.first_mes" rows="2" aria-label="First message"></textarea>
-                    </label>
+                      <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
+                    </div>
+                    <textarea v-autosize v-model="selectedGreetingText" rows="2" aria-label="Greeting"></textarea>
+                    <div class="greeting-preview message-body" v-html="greetingPreviewHtml"></div>
                   </div>
                   <div v-show="characterEditTab === 'overrides'" class="form-grid">
                     <label>
@@ -631,8 +636,8 @@
               <textarea v-model="characterForm.scenario" rows="2" aria-label="Scenario"></textarea>
             </label>
             <label>
-              <span>First message</span>
-              <textarea v-model="characterForm.first_mes" rows="4" aria-label="First message"></textarea>
+              <span>Greeting</span>
+              <textarea v-model="characterForm.first_mes" rows="4" aria-label="Greeting"></textarea>
             </label>
             <label>
               <span>Example messages</span>

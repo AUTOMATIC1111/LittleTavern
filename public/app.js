@@ -21,6 +21,7 @@ function emptyCharacterForm() {
     scenario: '',
     first_mes: '',
     mes_example: '',
+    alternate_greetings: [],
     system_prompt: '',
     post_history_instructions: '',
     creator_notes: '',
@@ -38,6 +39,7 @@ function characterFormFromCard(card) {
     scenario: card?.scenario ?? '',
     first_mes: card?.first_mes ?? '',
     mes_example: card?.mes_example ?? '',
+    alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(greeting => String(greeting)) : [],
     system_prompt: card?.system_prompt ?? '',
     post_history_instructions: card?.post_history_instructions ?? '',
     creator_notes: card?.creator_notes ?? '',
@@ -120,6 +122,7 @@ const app = createApp({
       characterEditSaving: false,
       characterEditLoading: false,
       characterEditTab: 'main',
+      characterGreetingIndex: 0,
       characterTokenMode: 'words',
       characterTokenCounts: {},
       characterTokenTimer: null,
@@ -173,6 +176,24 @@ const app = createApp({
     },
     avatarCanRemove() {
       return Boolean(this.avatarPreviewUrl);
+    },
+    characterGreetingList() {
+      return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
+    },
+    selectedGreetingText: {
+      get() {
+        return this.characterGreetingList[this.characterGreetingIndex] ?? '';
+      },
+      set(value) {
+        if (this.characterGreetingIndex === 0) {
+          this.characterEditForm.first_mes = value;
+          return;
+        }
+        this.characterEditForm.alternate_greetings[this.characterGreetingIndex - 1] = value;
+      }
+    },
+    greetingPreviewHtml() {
+      return parseMarkdown(this.selectedGreetingText ?? '');
     },
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
@@ -303,6 +324,32 @@ const app = createApp({
       if (this.characterEditTab === tab) return;
       this.characterEditTab = tab;
       this.$nextTick(() => this.resizeAutosizeTextareas());
+    },
+    selectGreeting(index) {
+      if (index < 0 || index >= this.characterGreetingList.length) return;
+      this.characterGreetingIndex = index;
+    },
+    greetingSnippet(text) {
+      const value = String(text ?? '').replace(/\s+/g, ' ').trim();
+      return value || 'empty';
+    },
+    addGreeting() {
+      this.characterEditForm.alternate_greetings.push('');
+      this.characterGreetingIndex = this.characterGreetingList.length - 1;
+    },
+    deleteGreeting(index) {
+      if (index < 0 || index >= this.characterGreetingList.length) return;
+      if (index === 0) {
+        if (this.characterEditForm.alternate_greetings.length) {
+          this.characterEditForm.first_mes = this.characterEditForm.alternate_greetings.shift();
+        } else {
+          this.characterEditForm.first_mes = '';
+        }
+      } else {
+        this.characterEditForm.alternate_greetings.splice(index - 1, 1);
+      }
+      if (this.characterGreetingIndex > index) this.characterGreetingIndex -= 1;
+      this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1);
     },
     handleResize() {
       const small = this.isSmallScreen();
@@ -580,22 +627,31 @@ const app = createApp({
       await this.ensureBackendInfo();
       if (run !== this.characterTokenRun) return;
 
-      const fields = ['name', 'description', 'personality', 'scenario', 'first_mes', 'mes_example', 'system_prompt', 'post_history_instructions'];
+      const form = this.characterEditForm;
+      const fields = [
+        ['name', form.name],
+        ['description', form.description],
+        ['personality', form.personality],
+        ['scenario', form.scenario],
+        ['mes_example', form.mes_example],
+        ['system_prompt', form.system_prompt],
+        ['post_history_instructions', form.post_history_instructions]
+      ];
       const provider = this.currentTokenProvider();
       const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
       const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
       const counts = {};
 
       if (!canCountTokens) {
-        for (const field of fields) counts[field] = this.countTextWords(this.characterEditForm[field]);
+        for (const [field, text] of fields) counts[field] = this.countTextWords(text);
         this.characterTokenMode = 'words';
         this.characterTokenCounts = counts;
         return;
       }
 
       let failed = false;
-      await Promise.all(fields.map(async field => {
-        const text = String(this.characterEditForm[field] ?? '');
+      await Promise.all(fields.map(async ([field, value]) => {
+        const text = String(value ?? '');
         if (!text.trim()) {
           counts[field] = 0;
           return;
@@ -614,7 +670,7 @@ const app = createApp({
 
       if (failed) {
         const wordCounts = {};
-        for (const field of fields) wordCounts[field] = this.countTextWords(this.characterEditForm[field]);
+        for (const [field, text] of fields) wordCounts[field] = this.countTextWords(text);
         this.characterTokenMode = 'words';
         this.characterTokenCounts = wordCounts;
         return;
@@ -647,15 +703,20 @@ const app = createApp({
     applyCharacterEditor(card) {
       const form = characterFormFromCard(card);
       this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
-      this.characterEditForm = form;
-      this.characterEditOriginal = { ...form };
+      this.characterEditForm = { ...form, alternate_greetings: [...form.alternate_greetings] };
+      this.characterEditOriginal = { ...form, alternate_greetings: [...form.alternate_greetings] };
+      this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
     },
     revertCharacterEditor() {
       if (!this.characterEditOriginal) return;
-      this.characterEditForm = { ...this.characterEditOriginal };
+      this.characterEditForm = {
+        ...this.characterEditOriginal,
+        alternate_greetings: [...this.characterEditOriginal.alternate_greetings]
+      };
+      this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
@@ -800,6 +861,7 @@ const app = createApp({
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
+      this.characterGreetingIndex = 0;
       this.avatarError = '';
       this.draftMessage = '';
       this.openReasoning = [];
@@ -918,6 +980,7 @@ const app = createApp({
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
+      this.characterGreetingIndex = 0;
       this.avatarError = '';
       this.draftMessage = '';
       this.openReasoning = [];

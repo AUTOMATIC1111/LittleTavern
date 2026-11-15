@@ -138,7 +138,8 @@ test('updates a character card and preserves unknown fields', async () => {
     creator: 'Ari',
     character_version: '1.2',
     creator_notes: 'Best at dusk.',
-    tags: ['calm', ' watcher ']
+    tags: ['calm', ' watcher '],
+    alternate_greetings: ['Another opening.', '']
   });
 
   assert.equal(updated.id, 'Ines');
@@ -149,6 +150,7 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(updated.character_version, '1.2');
   assert.equal(updated.creator_notes, 'Best at dusk.');
   assert.deepEqual(updated.tags, ['calm', 'watcher']);
+  assert.deepEqual(updated.alternate_greetings, ['Another opening.', '']);
 
   const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines.json'), 'utf8'));
   assert.equal(raw.extra_top, 'keep');
@@ -159,6 +161,7 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(raw.data.character_version, '1.2');
   assert.equal(raw.data.creator_notes, 'Best at dusk.');
   assert.deepEqual(raw.data.tags, ['calm', 'watcher']);
+  assert.deepEqual(raw.data.alternate_greetings, ['Another opening.', '']);
 
   await assert.rejects(characters.updateCharacter(user, 'Ines', { name: '' }));
 });
@@ -170,6 +173,7 @@ test('returns full character card fields', async () => {
     personality: 'Patient.',
     scenario: 'A rooftop.',
     first_mes: 'You are late.',
+    alternate_greetings: ['You are early.', ''],
     system_prompt: 'Speak plainly.',
     creator: 'Ari',
     character_version: '2.0',
@@ -183,6 +187,7 @@ test('returns full character card fields', async () => {
   assert.equal(card.personality, 'Patient.');
   assert.equal(card.scenario, 'A rooftop.');
   assert.equal(card.first_mes, 'You are late.');
+  assert.deepEqual(card.alternate_greetings, ['You are early.', '']);
   assert.equal(card.system_prompt, 'Speak plainly.');
   assert.equal(card.creator, 'Ari');
   assert.equal(card.character_version, '2.0');

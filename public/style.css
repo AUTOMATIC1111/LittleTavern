@@ -1487,6 +1487,14 @@ input[type="range"] {
   margin-left: auto;
 }
 
+.modal-footer > button,
+.character-edit-actions > button {
+  height: 2.45rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
 .edit-tabs {
   display: flex;
   gap: 0.25rem;
@@ -1521,6 +1529,102 @@ input[type="range"] {
 .edit-tab-content {
   display: grid;
   gap: 0.8rem;
+}
+
+.greeting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(8, 10, 14, 0.5);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.greeting-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.greeting-card.active {
+  background: var(--accent-soft);
+  border-color: rgba(122, 162, 247, 0.4);
+}
+
+.greeting-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.55rem 1.9rem 0.55rem 0.65rem;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.greeting-number {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.greeting-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.greeting-delete {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.greeting-delete:hover {
+  color: var(--danger);
+  background: rgba(247, 118, 142, 0.12);
+}
+
+.greeting-add {
+  padding: 0.55rem 0.65rem;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.greeting-add:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.greeting-preview {
+  min-height: 60px;
+  padding: 0.55rem 0;
 }
 
 .field-row {
