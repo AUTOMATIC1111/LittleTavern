@@ -121,6 +121,43 @@ test('streams and normalizes OpenAI SSE deltas', async () => {
     { type: 'usage', usage: { prompt_tokens: 3, completion_tokens: 2 } },
     { type: 'done', finishReason: 'stop', usage: { prompt_tokens: 3, completion_tokens: 2 } }
   ]);
+  assert.equal(body.stream_options.include_usage, true);
+});
+
+test('captures usage, timings, and server model from streams', async () => {
+  const user = { handle: 'metadata-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'request-model'
+  });
+
+  const fakeFetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.stream_options, { include_usage: true });
+    return sseResponse([
+      'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":null}],"model":"server-model"}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"length"}],"model":"server-model","timings":{"prompt_n":10}}\n\n',
+      'data: {"choices":[],"model":"server-model","usage":{"total_tokens":7},"timings":{"prompt_n":10,"predicted_n":3}}\n\n',
+      'data: [DONE]\n\n'
+    ]);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }]
+  }, { fetch: fakeFetch }));
+
+  assert.deepEqual(events, [
+    { type: 'start', provider: 'mock', model: 'request-model' },
+    { type: 'delta', text: 'Hi' },
+    { type: 'usage', usage: { total_tokens: 7 } },
+    {
+      type: 'done',
+      finishReason: 'length',
+      usage: { total_tokens: 7 },
+      timings: { prompt_n: 10, predicted_n: 3 },
+      model: 'server-model'
+    }
+  ]);
 });
 
 test('falls back to a non-streaming JSON response', async () => {

@@ -78,7 +78,29 @@ function reasoningOf(message) {
   return '';
 }
 
-function withSwipeMessage(message, snapshot) {
+const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings'];
+
+function isPlainObjectValue(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function applyGenerationMetadata(extra, meta) {
+  for (const key of GENERATION_EXTRA_KEYS) delete extra[key];
+  if (!meta) return extra;
+  if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
+  if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
+  if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
+  if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
+  return extra;
+}
+
+function buildGenerationExtra(reasoning, meta) {
+  const extra = {};
+  if (reasoning) extra.reasoning = reasoning;
+  return applyGenerationMetadata(extra, meta);
+}
+
+function withSwipeMessage(message, snapshot, meta) {
   const { text, reasoning, startedAt, finishedAt } = snapshot;
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
@@ -86,16 +108,18 @@ function withSwipeMessage(message, snapshot) {
   const swipeInfo = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
   const index = swipes.length;
   swipes.push(text);
-  swipeInfo.push({
-    send_date: finishedAt,
-    gen_started: startedAt,
-    gen_finished: finishedAt,
-    extra: reasoning ? { reasoning } : {}
-  });
 
   const extra = { ...(message.extra || {}) };
   if (reasoning) extra.reasoning = reasoning;
   else delete extra.reasoning;
+  applyGenerationMetadata(extra, meta);
+
+  swipeInfo.push({
+    send_date: finishedAt,
+    gen_started: startedAt,
+    gen_finished: finishedAt,
+    extra: { ...extra }
+  });
 
   return {
     ...message,
@@ -121,17 +145,21 @@ function withSwipeIndex(message, index) {
     if (typeof info.send_date === 'string') updated.send_date = info.send_date;
     if (typeof info.gen_started === 'string') updated.gen_started = info.gen_started;
     if (typeof info.gen_finished === 'string') updated.gen_finished = info.gen_finished;
-
-    const infoExtra = info.extra && typeof info.extra === 'object' && !Array.isArray(info.extra) ? info.extra : null;
-    if (infoExtra) {
-      updated.extra = { ...(message.extra || {}) };
-      const reasoning = typeof infoExtra.reasoning === 'string'
-        ? infoExtra.reasoning
-        : (typeof infoExtra.reasoning_content === 'string' ? infoExtra.reasoning_content : '');
-      if (reasoning) updated.extra.reasoning = reasoning;
-      else delete updated.extra.reasoning;
-    }
   }
+
+  const infoExtra = isPlainObjectValue(info?.extra) ? info.extra : null;
+  const extra = { ...(message.extra || {}) };
+  const reasoning = typeof infoExtra?.reasoning === 'string'
+    ? infoExtra.reasoning
+    : (typeof infoExtra?.reasoning_content === 'string' ? infoExtra.reasoning_content : '');
+  if (reasoning) extra.reasoning = reasoning;
+  else delete extra.reasoning;
+
+  for (const key of GENERATION_EXTRA_KEYS) {
+    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
+    else delete extra[key];
+  }
+  updated.extra = extra;
 
   return updated;
 }
@@ -229,6 +257,7 @@ const app = createApp({
       characterCard: null,
       draftMessage: '',
       isGenerating: false,
+      sendingMessage: false,
       streamingText: '',
       streamingReasoning: '',
       streamingBlocks: [],
@@ -1502,17 +1531,18 @@ const app = createApp({
         this.conflictSaving = false;
       }
     },
-    finalizeAssistantMessage(snapshot = this.generationSnapshot()) {
+    finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null) {
       if (!snapshot) return false;
       const { text, reasoning, startedAt, finishedAt } = snapshot;
-      const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: reasoning ? { reasoning } : {} };
+      const extra = buildGenerationExtra(reasoning, meta);
+      const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
       this.messages.push({
         name: this.selectedCharacter.name,
         is_user: false,
         is_system: false,
         send_date: finishedAt,
         mes: text,
-        extra: reasoning ? { reasoning } : {},
+        extra,
         gen_started: startedAt,
         gen_finished: finishedAt,
         swipes: [text],
@@ -1522,11 +1552,11 @@ const app = createApp({
       this.scrollMessagesToBottom();
       return true;
     },
-    finalizeSwipeMessage(index, snapshot = this.generationSnapshot()) {
+    finalizeSwipeMessage(index, snapshot = this.generationSnapshot(), meta = null) {
       if (!snapshot) return false;
       const message = this.messages[index];
       if (!message) return false;
-      this.messages.splice(index, 1, withSwipeMessage(message, snapshot));
+      this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta));
       this.scrollMessagesToBottom();
       return true;
     },
@@ -1548,7 +1578,7 @@ const app = createApp({
       this.sendMessage();
     },
     async sendMessage() {
-      if (this.isGenerating || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+      if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
       if (!this.selectedChat || !this.selectedCharacter) return;
       const text = this.draftMessage.trim();
       this.error = '';
@@ -1559,33 +1589,38 @@ const app = createApp({
         await this.generateReply({ continuation });
         return;
       }
-      this.draftMessage = '';
-      this.messages.push({
-        name: this.activeUserName,
-        is_user: true,
-        is_system: false,
-        send_date: new Date().toISOString(),
-        mes: text,
-        extra: {}
-      });
-      this.scrollMessagesToBottom();
-      this.$nextTick(() => this.$refs.composerInput?.focus());
+      this.sendingMessage = true;
       try {
-        await this.persistChat(this.messages, { source: 'user-message' });
-        emitExtensionEvent('messagesChanged', {
-          source: 'user-message',
-          messages: cloneMessages(this.messages),
-          chat: this.chatInfo()
+        this.draftMessage = '';
+        this.messages.push({
+          name: this.activeUserName,
+          is_user: true,
+          is_system: false,
+          send_date: new Date().toISOString(),
+          mes: text,
+          extra: {}
         });
-      } catch (error) {
-        if (error.status === 409) {
+        this.scrollMessagesToBottom();
+        this.$nextTick(() => this.$refs.composerInput?.focus());
+        try {
+          await this.persistChat(this.messages, { source: 'user-message' });
+          emitExtensionEvent('messagesChanged', {
+            source: 'user-message',
+            messages: cloneMessages(this.messages),
+            chat: this.chatInfo()
+          });
+        } catch (error) {
+          if (error.status === 409) {
+            this.error = error.message;
+            return;
+          }
+          this.messages.pop();
+          this.draftMessage = text;
           this.error = error.message;
           return;
         }
-        this.messages.pop();
-        this.draftMessage = text;
-        this.error = error.message;
-        return;
+      } finally {
+        this.sendingMessage = false;
       }
       await this.generateReply();
     },
@@ -1603,6 +1638,16 @@ const app = createApp({
       const controller = new AbortController();
       this.generationController = controller;
       let finalized = false;
+      let generationModel = null;
+      let generationUsage = null;
+      let generationTimings = null;
+      let generationFinishReason = null;
+      const generationMeta = () => ({
+        model: generationModel,
+        usage: generationUsage,
+        timings: generationTimings,
+        finishReason: generationFinishReason
+      });
       if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
       try {
@@ -1626,13 +1671,24 @@ const app = createApp({
           } else if (event.type === 'reasoning') {
             this.streamingReasoning += event.text;
             if (!this.streamingHasContent) this.draftReasoningOpen = true;
+          } else if (event.type === 'start') {
+            if (typeof event.model === 'string' && event.model) generationModel = event.model;
+          } else if (event.type === 'usage') {
+            if (isPlainObjectValue(event.usage)) generationUsage = event.usage;
+            if (isPlainObjectValue(event.timings)) generationTimings = event.timings;
+          } else if (event.type === 'done') {
+            if (typeof event.model === 'string' && event.model) generationModel = event.model;
+            if (isPlainObjectValue(event.usage)) generationUsage = event.usage;
+            if (isPlainObjectValue(event.timings)) generationTimings = event.timings;
+            if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
           } else if (event.type === 'error') {
             controller.abort();
             throw new Error(event.error || 'Generation failed');
           }
         });
         const snapshot = this.generationSnapshot();
-        const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot) : this.finalizeSwipeMessage(swipeIndex, snapshot);
+        const meta = generationMeta();
+        const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta);
         finalized = true;
         await this.persistChat();
         if (added) {
@@ -1646,8 +1702,9 @@ const app = createApp({
       } catch (error) {
         const aborted = error?.name === 'AbortError';
         const snapshot = finalized ? null : this.generationSnapshot();
+        const meta = generationMeta();
         const added = snapshot
-          ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot) : this.finalizeSwipeMessage(swipeIndex, snapshot))
+          ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta))
           : false;
         if (added) {
           try {
