@@ -123,7 +123,7 @@
           <section v-show="activeTab === 'chat'" class="tab-panel chat-tab">
           <p v-if="error" class="error banner">{{ error }}</p>
 
-          <div v-if="chatLoading" class="center-screen">
+          <div v-if="chatLoading && !selectedChat" class="center-screen">
             <p class="muted">Loading chat...</p>
           </div>
 
@@ -139,8 +139,8 @@
           <template v-else>
             <header class="chat-header">
               <div class="chat-title">
-                <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" :title="portraitOpen ? 'Hide character image' : 'Show character image'" :aria-pressed="portraitOpen" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                  <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': openChatHasAvatar }" :title="portraitOpen ? 'Hide character image' : 'Show character image'" :aria-pressed="portraitOpen" aria-label="Toggle character image" :disabled="chatLoading" @click="toggleCharacterPortrait">
+                  <img v-if="openChatHasAvatar" :src="openChatAvatarUrl" alt="">
                   <template v-else>{{ initial(selectedChat.characterName) }}</template>
                 </button>
                 <div>
@@ -153,7 +153,7 @@
               </div>
             </header>
 
-            <div class="messages" ref="messagesEl">
+            <div class="messages" :class="{ 'is-loading': chatLoading }" ref="messagesEl">
               <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
                 <div class="message-gutter">
                   <button v-if="isCharacterMessage(message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
@@ -234,10 +234,10 @@
                 rows="1"
                 placeholder="Message..."
                 aria-label="Message"
-                :disabled="extensionBusy"
+                :disabled="extensionBusy || chatLoading"
                 @keydown.enter.exact.prevent="sendMessage"
               ></textarea>
-              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (!draftMessage.trim() || extensionBusy)">
+              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (!draftMessage.trim() || extensionBusy || chatLoading)">
                 {{ isGenerating ? 'Stop' : 'Send' }}
               </button>
             </form>
@@ -246,8 +246,8 @@
 
           <section v-show="activeTab === 'character'" class="tab-panel settings-tab">
             <div class="settings-scroll always-scroll">
-              <p v-if="characterEditLoading" class="muted">Loading character...</p>
-              <form v-else-if="selectedCharacter" class="form-grid" @submit.prevent="saveCharacterEditor">
+              <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
+              <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading }" @submit.prevent="saveCharacterEditor">
                 <div class="character-edit-head">
                   <div class="avatar-editor">
                     <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove }">
@@ -260,8 +260,8 @@
                     <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
                   </div>
                   <div class="character-edit-actions">
-                    <button type="button" class="ghost" :disabled="characterEditSaving || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
-                    <button type="submit" :disabled="characterEditSaving || !characterEditForm.name">Apply</button>
+                    <button type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                    <button type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
                   </div>
                 </div>
                 <div class="field-row three">
@@ -620,7 +620,6 @@
                   <span class="item-title">{{ character.name }}</span>
                   <span v-if="character.creatorNotes" class="character-sub" :title="character.creatorNotes">{{ character.creatorNotes }}</span>
                   <span v-if="!character.hasCard" class="tag">chats only</span>
-                  <span v-else-if="character.lorebookEntries" class="tag">lorebook</span>
                   <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
                 </span>
               </button>

@@ -205,6 +205,16 @@ const app = createApp({
       if (this.portraitTarget === 'persona' && this.selectedPersona) return this.selectedPersona;
       return this.selectedCharacter;
     },
+    openChatHasAvatar() {
+      if (!this.selectedChat) return false;
+      if (this.selectedChat.characterId === this.selectedCharacter?.id) return Boolean(this.selectedCharacter.hasAvatar);
+      return Boolean(this.selectedChat.characterAvatarUrl);
+    },
+    openChatAvatarUrl() {
+      if (!this.selectedChat) return null;
+      if (this.selectedChat.characterId === this.selectedCharacter?.id) return this.selectedCharacter.avatarUrl || null;
+      return this.selectedChat.characterAvatarUrl || null;
+    },
     characterGreetingList() {
       return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
     },
@@ -595,7 +605,7 @@ const app = createApp({
     },
     messageAvatar(message) {
       if (!this.isCharacterMessage(message)) return null;
-      return this.selectedCharacter?.avatarUrl || null;
+      return this.openChatAvatarUrl;
     },
     formatDate(value) {
       if (!value) return '';
@@ -775,6 +785,11 @@ const app = createApp({
         this.characterCard = data.character;
       } catch (error) {
         this.characterEditError = error.message;
+        if (this.characterEditId !== this.selectedCharacter?.id) {
+          this.characterEditId = null;
+          this.characterEditForm = emptyCharacterForm();
+          this.characterEditOriginal = null;
+        }
       } finally {
         this.characterEditLoading = false;
       }
@@ -940,21 +955,24 @@ const app = createApp({
       if (this.extensionBusy) return;
       this.error = '';
       const hadChat = Boolean(this.selectedChat);
+      const keepChatVisible = this.activeTab === 'chat' && hadChat;
+      const shouldLoadEditor = this.activeTab === 'character' && this.characterEditId !== character.id;
       this.selectedCharacter = character;
-      this.selectedChat = null;
-      this.chatHeader = null;
-      this.chatRevision = null;
-      this.chatWarnings = [];
-      this.messages = [];
-      this.chats = [];
+      if (keepChatVisible) {
+        this.chatLoading = true;
+      } else {
+        this.selectedChat = null;
+        this.chatHeader = null;
+        this.chatRevision = null;
+        this.chatWarnings = [];
+        this.messages = [];
+        this.chats = [];
+      }
       this.characterCard = null;
-      this.characterEditId = null;
-      this.characterEditForm = emptyCharacterForm();
-      this.characterEditOriginal = null;
+      if (shouldLoadEditor) this.characterEditLoading = true;
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
-      this.characterGreetingIndex = 0;
       this.avatarError = '';
       this.draftMessage = '';
       this.openReasoning = [];
@@ -970,12 +988,31 @@ const app = createApp({
       }
       try {
         await this.loadChats(character);
+        let opened = false;
         if (openFirst && this.uiSettings.autoLoadLastChat) {
           const latest = this.chats.find(chat => !chat.error);
-          if (latest) await this.openChat(latest);
+          if (latest) {
+            await this.openChat(latest);
+            opened = true;
+          }
+        }
+        if (!opened) {
+          this.selectedChat = null;
+          this.chatHeader = null;
+          this.chatRevision = null;
+          this.chatWarnings = [];
+          this.messages = [];
         }
       } catch (error) {
         this.error = error.message;
+        this.selectedChat = null;
+        this.chatHeader = null;
+        this.chatRevision = null;
+        this.chatWarnings = [];
+        this.messages = [];
+        this.chats = [];
+      } finally {
+        if (keepChatVisible) this.chatLoading = false;
       }
       if (this.activeTab === 'character') await this.loadCharacterEditor();
     },
@@ -1028,6 +1065,7 @@ const app = createApp({
         this.selectedChat = {
           characterId: this.selectedCharacter.id,
           characterName: this.selectedCharacter.name,
+          characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
           name: chat.name
         };
         this.chatHeader = data.header;
@@ -1223,7 +1261,7 @@ const app = createApp({
       this.sendMessage();
     },
     async sendMessage() {
-      if (this.extensionBusy) return;
+      if (this.extensionBusy || this.chatLoading) return;
       const text = this.draftMessage.trim();
       if (!text || !this.selectedChat || !this.selectedCharacter) return;
       this.draftMessage = '';

@@ -965,6 +965,10 @@ input[type="range"] {
   flex-direction: column;
 }
 
+.messages.is-loading {
+  pointer-events: none;
+}
+
 .composer {
   display: flex;
   align-items: flex-end;
@@ -1488,6 +1492,10 @@ input[type="range"] {
 .form-grid {
   display: grid;
   gap: 0.8rem;
+}
+
+.form-loading {
+  pointer-events: none;
 }
 
 .character-edit-head {
