@@ -31,6 +31,8 @@ public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/style.css: application styling
+public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
+public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: message editing extension client

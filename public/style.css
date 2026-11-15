@@ -1,6 +1,22 @@
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/noto-sans.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/noto-sans-italic.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: 'Noto Sans', system-ui, -apple-system, "Segoe UI", sans-serif;
   --bg: #0f1115;
   --bg-elevated: #161a21;
   --panel: #1a1f27;
@@ -1259,6 +1275,7 @@ input[type="color"]::-webkit-color-swatch {
 .reasoning-body {
   color: var(--muted);
   font-size: 0.85rem;
+  font-weight: 500;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1268,6 +1285,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .message-body {
+  font-weight: 500;
   line-height: 1.55;
   font-size: 0.94rem;
   overflow-wrap: anywhere;
