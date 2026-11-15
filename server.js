@@ -402,7 +402,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       const saved = await saveChat(user, characterId, chatName, {
         header: body.header,
         messages: body.messages
-      }, { expectedRevision: body.expectedRevision });
+      }, { expectedRevision: body.expectedRevision, force: body.force === true });
       sendJson(response, 200, { revision: saved.revision, warnings: saved.warnings });
     } catch (error) {
       if (error instanceof RevisionConflictError || error instanceof RevisionRequiredError) {

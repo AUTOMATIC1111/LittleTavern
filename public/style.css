@@ -122,6 +122,30 @@ select:focus-visible {
   background: rgba(247, 118, 142, 0.08);
 }
 
+.conflict-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.conflict-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+
+.conflict-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.conflict-actions .secondary-button {
+  padding: 0.3rem 0.7rem;
+}
+
 .warnings {
   padding: 0.75rem 1rem;
   color: var(--warning);
@@ -1094,6 +1118,42 @@ input[type="range"] {
 .swipes {
   color: var(--muted);
   font-size: 0.7rem;
+}
+
+.swipe-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  white-space: nowrap;
+}
+
+.message-gutter .swipe-nav {
+  gap: 0.05rem;
+}
+
+.swipe-step {
+  padding: 0.05rem 0.1rem;
+}
+
+.message-gutter .swipe-step {
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+}
+
+.message-gutter .swipe-nav .swipes {
+  font-size: 0.6rem;
+}
+
+.swipe-step .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.swipe-prev .icon {
+  transform: rotate(180deg);
 }
 
 .message-actions {

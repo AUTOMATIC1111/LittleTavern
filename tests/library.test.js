@@ -114,9 +114,77 @@ test('creates a new chat with the character first message', async () => {
   assert.equal(loaded.messages.length, 1);
   assert.equal(loaded.messages[0].name, 'Orion');
   assert.equal(loaded.messages[0].mes, 'The observatory doors open.');
+  assert.deepEqual(loaded.messages[0].swipes, ['The observatory doors open.']);
+  assert.equal(loaded.messages[0].swipe_id, 0);
+  assert.equal(loaded.messages[0].swipe_info.length, 1);
 
   const second = await characters.createChat(user, 'Orion');
   assert.notEqual(second.name, first.name);
+});
+
+test('updates greeting-only chats when the character greeting changes', async () => {
+  await characters.createCharacter(user, { name: 'Greeting Sync', first_mes: 'Old greeting.' });
+  const greetingOnly = await characters.createChat(user, 'Greeting Sync');
+  const withHistory = await characters.createChat(user, 'Greeting Sync');
+
+  const historyChat = await storage.loadChat(user, 'Greeting Sync', withHistory.name);
+  historyChat.messages.push({ name: 'Traveler', is_user: true, is_system: false, mes: 'Hi.', extra: {} });
+  await storage.saveChat(user, 'Greeting Sync', withHistory.name, {
+    header: historyChat.header,
+    messages: historyChat.messages
+  }, { expectedRevision: historyChat.revision });
+
+  await characters.updateCharacter(user, 'Greeting Sync', { name: 'Greeting Sync', first_mes: 'New greeting.' });
+
+  const updated = await storage.loadChat(user, 'Greeting Sync', greetingOnly.name);
+  assert.equal(updated.messages.length, 1);
+  assert.equal(updated.messages[0].mes, 'New greeting.');
+  assert.deepEqual(updated.messages[0].swipes, ['New greeting.']);
+  assert.equal(updated.messages[0].swipe_id, 0);
+
+  const untouched = await storage.loadChat(user, 'Greeting Sync', withHistory.name);
+  assert.equal(untouched.messages[0].mes, 'Old greeting.');
+  assert.equal(untouched.messages.length, 2);
+});
+
+test('adds a greeting to an empty chat when the character gains one', async () => {
+  await characters.createCharacter(user, { name: 'Late Greeting' });
+  const created = await characters.createChat(user, 'Late Greeting');
+  const empty = await storage.loadChat(user, 'Late Greeting', created.name);
+  assert.equal(empty.messages.length, 0);
+
+  await characters.updateCharacter(user, 'Late Greeting', { name: 'Late Greeting', first_mes: 'Finally here.' });
+
+  const updated = await storage.loadChat(user, 'Late Greeting', created.name);
+  assert.equal(updated.messages.length, 1);
+  assert.equal(updated.messages[0].mes, 'Finally here.');
+  assert.deepEqual(updated.messages[0].swipes, ['Finally here.']);
+  assert.equal(updated.messages[0].swipe_id, 0);
+});
+
+test('creates a new chat with alternate greetings as swipes', async () => {
+  await characters.createCharacter(user, {
+    name: 'Many Greetings',
+    first_mes: 'First.',
+    alternate_greetings: ['Second.', 'Third.', '']
+  });
+  const created = await characters.createChat(user, 'Many Greetings');
+  const loaded = await storage.loadChat(user, 'Many Greetings', created.name);
+  assert.deepEqual(loaded.messages[0].swipes, ['First.', 'Second.', 'Third.']);
+  assert.equal(loaded.messages[0].mes, 'First.');
+  assert.equal(loaded.messages[0].swipe_id, 0);
+  assert.equal(loaded.messages[0].swipe_info.length, 3);
+
+  await characters.updateCharacter(user, 'Many Greetings', {
+    name: 'Many Greetings',
+    first_mes: 'First new.',
+    alternate_greetings: ['Second new.', 'Third.', '']
+  });
+
+  const updated = await storage.loadChat(user, 'Many Greetings', created.name);
+  assert.deepEqual(updated.messages[0].swipes, ['First new.', 'Second new.', 'Third.']);
+  assert.equal(updated.messages[0].mes, 'First new.');
+  assert.equal(updated.messages[0].swipe_id, 0);
 });
 
 test('updates a character card and preserves unknown fields', async () => {

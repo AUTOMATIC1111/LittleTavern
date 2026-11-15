@@ -83,6 +83,16 @@ export function setup(api) {
     }
     if (state.reasoningDraft !== originalReasoning) {
       updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
+      if (Array.isArray(updated.swipes) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
+        const info = Array.isArray(updated.swipe_info) ? [...updated.swipe_info] : [];
+        while (info.length <= updated.swipe_id) info.push({});
+        const current = info[updated.swipe_id] && typeof info[updated.swipe_id] === 'object' ? info[updated.swipe_id] : {};
+        info[updated.swipe_id] = {
+          ...current,
+          extra: { ...(current.extra || {}), reasoning: state.reasoningDraft }
+        };
+        updated.swipe_info = info;
+      }
     }
 
     const nextMessages = messages.map((item, itemIndex) => (itemIndex === index ? updated : item));

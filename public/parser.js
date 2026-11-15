@@ -30,14 +30,87 @@ const LATEX_SYMBOLS = {
   'theta': 'θ'
 };
 
-function inlineFormatting(text) {
+function formatText(text) {
   return text
     .replace(/\$\\([a-zA-Z]+)\$/g, (match, cmd) => LATEX_SYMBOLS[cmd] || match)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\b__([^_]+)__\b/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/\b_([^_]+)_\b/g, '<em>$1</em>');
+}
+
+function inlineFormatting(text) {
+  let html = '';
+  let index = 0;
+
+  while (index < text.length) {
+    const open = text.indexOf('`', index);
+    if (open === -1) {
+      html += formatText(text.slice(index));
+      break;
+    }
+    const close = text.indexOf('`', open + 1);
+    if (close === -1) {
+      html += formatText(text.slice(index));
+      break;
+    }
+    html += formatText(text.slice(index, open));
+    html += `<code>${text.slice(open + 1, close)}</code>`;
+    index = close + 1;
+  }
+
+  return html;
+}
+
+function indentationWidth(whitespace) {
+  return whitespace.replace(/\t/g, '    ').length;
+}
+
+function listTag(item) {
+  return /^\d/.test(item.marker) ? 'ol' : 'ul';
+}
+
+function renderListLevel(items, start, indent) {
+  const tag = listTag(items[start]);
+  const startNumber = tag === 'ol' ? parseInt(items[start].marker, 10) : 1;
+  const startAttr = tag === 'ol' && Number.isFinite(startNumber) && startNumber > 1 ? ` start="${startNumber}"` : '';
+  let html = `<${tag}${startAttr}>`;
+  let index = start;
+
+  while (index < items.length) {
+    const item = items[index];
+    if (item.indent < indent) break;
+    if (item.indent > indent) break;
+    if (listTag(item) !== tag) break;
+
+    index += 1;
+    html += `<li>${inlineFormatting(escapeHtml(item.text))}`;
+
+    while (index < items.length && items[index].indent > indent) {
+      const nestedIndent = items[index].indent;
+      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent);
+      html += nestedHtml;
+      index = nextIndex;
+    }
+
+    html += '</li>';
+  }
+
+  html += `</${tag}>`;
+  return [html, index];
+}
+
+function renderList(items) {
+  let html = '';
+  let index = 0;
+
+  while (index < items.length) {
+    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent);
+    html += levelHtml;
+    index = nextIndex;
+  }
+
+  return html;
 }
 
 export class MarkdownStreamParser {
@@ -63,17 +136,16 @@ export class MarkdownStreamParser {
 
     const listMatch = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
     if (listMatch) {
-      const marker = listMatch[2];
-      const item = listMatch[3];
-      const listType = /^\d/.test(marker) ? 'ol' : 'ul';
-
-      if (block?.type === 'list' && block.listType === listType) {
-        return { html: "", nextBlock: { ...block, content: [...block.content, item] } };
-      }
-      return {
-        html: this.renderBlock(block),
-        nextBlock: { type: 'list', listType, content: [item], start: listType === 'ol' ? parseInt(marker, 10) : undefined }
+      const item = {
+        indent: indentationWidth(listMatch[1]),
+        marker: listMatch[2],
+        text: listMatch[3]
       };
+
+      if (block?.type === 'list') {
+        return { html: "", nextBlock: { ...block, items: [...block.items, item] } };
+      }
+      return { html: this.renderBlock(block), nextBlock: { type: 'list', items: [item] } };
     }
 
     if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
@@ -89,6 +161,7 @@ export class MarkdownStreamParser {
         nextBlock: { type: 'table', content: isSep ? [] : [cells], hasHeader: isSep }
       };
     }
+
     const html = this.renderBlock(block);
 
     if (trimmed === '') {
@@ -112,7 +185,7 @@ export class MarkdownStreamParser {
 
   renderBlock(block) {
     if (!block) return "";
-    const { type, content, lang, hasHeader, listType, start } = block;
+    const { type, content, lang, hasHeader } = block;
 
     if (type === 'code') {
       const codeEscaped = content.map(escapeHtml).join('\n');
@@ -120,10 +193,7 @@ export class MarkdownStreamParser {
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
     if (type === 'list') {
-      const tag = listType || 'ul';
-      const startAttr = tag === 'ol' && start > 1 ? ` start="${start}"` : '';
-      const lis = content.map(item => `<li>${inlineFormatting(escapeHtml(item))}</li>`).join('');
-      return `<${tag}${startAttr}>${lis}</${tag}>`;
+      return renderList(block.items);
     }
     if (type === 'table') {
       if (content.length === 0) return "";
@@ -168,7 +238,7 @@ export class MarkdownStreamParser {
   }
 
   getDraftHtml() {
-    if (!this.buffer && !this.block) return "";
+    if (!this.buffer) return this.renderBlock(this.block);
     const result = this.processLine(this.buffer, this.block);
     return (result.html || "") + this.renderBlock(result.nextBlock);
   }

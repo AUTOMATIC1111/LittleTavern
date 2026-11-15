@@ -122,6 +122,16 @@
         <main class="main-pane">
           <section v-show="activeTab === 'chat'" class="tab-panel chat-tab">
           <p v-if="error" class="error banner">{{ error }}</p>
+          <div v-if="chatConflict" class="banner conflict-banner">
+            <div class="conflict-text">
+              <strong>This chat changed elsewhere.</strong>
+              <span>{{ chatConflict.message }}</span>
+            </div>
+            <div class="conflict-actions">
+              <button type="button" class="secondary-button" :disabled="conflictSaving" @click="overwriteConflict">Keep mine</button>
+              <button type="button" class="secondary-button" :disabled="conflictSaving" @click="reloadConflict">Reload chat</button>
+            </div>
+          </div>
 
           <div v-if="chatLoading && !selectedChat" class="center-screen">
             <p class="muted">Loading chat...</p>
@@ -167,35 +177,59 @@
                   <span v-else-if="!isUserMessage(message)" class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
                   <span class="message-number">#{{ messageNumber(index) }}</span>
                   <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
+                  <div v-if="message.swipes && message.swipes.length > 1" class="swipe-nav">
+                    <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
+                      <span class="icon icon-chevron" aria-hidden="true"></span>
+                    </button>
+                    <span class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
+                    <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
+                      <span class="icon icon-chevron" aria-hidden="true"></span>
+                    </button>
+                  </div>
                 </div>
                 <div class="message-main">
                   <header class="message-header">
                     <span class="message-name">{{ messageName(message) }}</span>
-                    <span class="message-time">{{ formatDate(message.send_date) }}</span>
-                    <span v-if="message.swipes && message.swipes.length > 1" class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
+                    <span class="message-time">{{ swipeTargetIndex === index && isGenerating ? 'streaming...' : formatDate(message.send_date) }}</span>
                     <div class="message-actions">
                       <button v-if="messageReasoning(message)" type="button" class="message-action reasoning-toggle" :class="{ open: isReasoningOpen(index) }" :aria-expanded="isReasoningOpen(index)" title="Toggle reasoning" @click="toggleReasoning(index)">
                         <span class="icon icon-chevron" aria-hidden="true"></span>
                         <span>Reasoning</span>
                       </button>
+                      <button v-if="index === lastCharacterMessageIndex" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
+                        <span class="icon icon-refresh" aria-hidden="true"></span>
+                      </button>
                       <component v-for="action in messageActionsFor(message, index)" :key="action.id" :is="action.component" :message="message" :index="index"></component>
                     </div>
                   </header>
 
-                  <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
+                  <div v-if="swipeTargetIndex !== index && isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
                     <header class="reasoning-header">
                       <span>Reasoning</span>
                     </header>
                     <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
                     <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
                   </div>
+                  <div v-if="swipeTargetIndex === index && streamingReasoning && draftReasoningOpen" class="reasoning-block">
+                    <header class="reasoning-header">
+                      <span>Reasoning</span>
+                    </header>
+                    <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
+                  </div>
 
-                  <component v-if="resolveMessageBody(message, index)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
+                  <template v-if="swipeTargetIndex === index">
+                    <div v-if="streamingBlocks.length || streamingDraftHtml" class="message-body">
+                      <div v-for="(blockHtml, blockIndex) in streamingBlocks" :key="blockIndex" v-html="blockHtml"></div>
+                      <div v-if="streamingDraftHtml" v-html="streamingDraftHtml"></div>
+                    </div>
+                    <p v-else class="muted">Thinking...</p>
+                  </template>
+                  <component v-else-if="resolveMessageBody(message, index)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
                   <div v-else class="message-body" v-html="renderMessage(message)"></div>
                 </div>
               </article>
 
-              <article v-if="isGenerating || streamingText" class="message draft">
+              <article v-if="(isGenerating || streamingText) && swipeTargetIndex === null" class="message draft">
                 <div class="message-gutter">
                   <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
                     <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
@@ -217,7 +251,10 @@
                   <div v-if="draftReasoningOpen && streamingReasoning" class="reasoning-block">
                     <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
                   </div>
-                  <div v-if="streamingText" class="message-body" v-html="renderStreamingMessage()"></div>
+                  <div v-if="streamingBlocks.length || streamingDraftHtml" class="message-body">
+                    <div v-for="(blockHtml, blockIndex) in streamingBlocks" :key="blockIndex" v-html="blockHtml"></div>
+                    <div v-if="streamingDraftHtml" v-html="streamingDraftHtml"></div>
+                  </div>
                   <p v-else class="muted">Thinking...</p>
                 </div>
               </article>
@@ -234,10 +271,10 @@
                 rows="1"
                 placeholder="Message..."
                 aria-label="Message"
-                :disabled="extensionBusy || chatLoading"
+                :disabled="extensionBusy || chatLoading || chatConflict"
                 @keydown.enter.exact.prevent="sendMessage"
               ></textarea>
-              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (!draftMessage.trim() || extensionBusy || chatLoading)">
+              <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (!draftMessage.trim() || extensionBusy || chatLoading || chatConflict)">
                 {{ isGenerating ? 'Stop' : 'Send' }}
               </button>
             </form>
