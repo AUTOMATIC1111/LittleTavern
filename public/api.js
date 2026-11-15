@@ -3,8 +3,7 @@ import { begin, end, isBusy, busy } from './extension-core/activity.js';
 import { getMessages, getChat, replaceMessages, removeMessage, notify } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import {
-  registerChatHeaderAction,
-  registerMessageAction,
+  registerAnchor,
   registerMessageBody,
   registerReasoningBody,
   registerUiTab
@@ -33,10 +32,11 @@ import {
  */
 
 /**
- * @typedef {Object} MessageAction
- * @property {string} id Stable id, e.g. 'message-editing.edit'.
- * @property {Object|Function} component Vue component rendered in the message header.
- * @property {(message: MessageLike, index: number) => boolean} [when]
+ * @typedef {Object} AnchorAction
+ * @property {string} anchor Anchor name, e.g. 'message.actions' or 'chat.header.actions'.
+ * @property {string} id Stable id, e.g. 'message-editing.actions'.
+ * @property {Object|Function} component Vue component rendered at the anchor.
+ * @property {(context: {anchor: string, message?: MessageLike, index?: number}) => boolean} [when]
  * @property {number} [order]
  */
 
@@ -81,6 +81,14 @@ function validateAction(action) {
     throw new Error('Action order must be a number');
   }
   return action;
+}
+
+function validateAnchor(action) {
+  validateAction(action);
+  if (typeof action.anchor !== 'string' || !action.anchor.trim()) {
+    throw new Error('Anchor is required');
+  }
+  return { ...action, anchor: action.anchor.trim() };
 }
 
 function validateBodyRenderer(renderer) {
@@ -157,21 +165,14 @@ export const api = Object.freeze({
 
   ui: Object.freeze({
     /**
-     * Register an action in every message header.
-     * @param {MessageAction} action
+     * Register a component at a named extension anchor.
+     * Anchors: chat.header.actions, message.header.before, message.name.after,
+     * message.time.after, message.actions, message.body.before, message.body.after.
+     * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */
-    registerMessageAction(action) {
-      return registerMessageAction(validateAction(action));
-    },
-
-    /**
-     * Register an action in the chat header.
-     * @param {MessageAction} action
-     * @returns {() => void} Unregister function.
-     */
-    registerChatHeaderAction(action) {
-      return registerChatHeaderAction(validateAction(action));
+    registerAnchor(action) {
+      return registerAnchor(validateAnchor(action));
     },
 
     /**

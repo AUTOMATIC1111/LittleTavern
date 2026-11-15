@@ -6,10 +6,11 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
+import { messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
+import ExtensionAnchor from './components/extension-anchor.js';
 
 let streamParser = null;
 
@@ -447,12 +448,6 @@ const app = createApp({
     extensionBusy() {
       return activityBusy.value;
     },
-    extensionMessageActions() {
-      return [...messageActions].sort((a, b) => (a.order || 0) - (b.order || 0));
-    },
-    extensionChatHeaderActions() {
-      return [...chatHeaderActions].sort((a, b) => (a.order || 0) - (b.order || 0));
-    },
     extensionMessageBodyRenderers() {
       return [...messageBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
@@ -739,9 +734,6 @@ const app = createApp({
     },
     toggleReasoning(index) {
       this.openReasoning[index] = !this.openReasoning[index];
-    },
-    messageActionsFor(message, index) {
-      return this.extensionMessageActions.filter(action => !action.when || action.when(message, index));
     },
     resolveMessageBody(message, index) {
       const renderer = this.extensionMessageBodyRenderers.find(item => item.when(message, index));
@@ -2242,6 +2234,7 @@ window.tavern = extensionApi;
 
 app.component('editable-picker', EditablePicker);
 app.component('slider-input', SliderInput);
+app.component('extension-anchor', ExtensionAnchor);
 
 loadExtensions(extensionApi)
   .catch(error => console.error('Failed to load extensions', error))

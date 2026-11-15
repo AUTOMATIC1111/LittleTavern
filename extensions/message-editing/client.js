@@ -240,7 +240,7 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerMessageAction({ id: 'message-editing.actions', component: MessageActions, order: 10 }),
+    api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.actions', component: MessageActions, order: 10 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, order: 10 }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
     api.events.on('chatOpened', () => cancelEditing()),

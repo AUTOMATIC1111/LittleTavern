@@ -152,7 +152,7 @@
                 </div>
               </div>
               <div class="chat-header-actions">
-                <component v-for="action in extensionChatHeaderActions" :key="action.id" :is="action.component"></component>
+                <extension-anchor name="chat.header.actions"></extension-anchor>
               </div>
             </header>
 
@@ -182,8 +182,11 @@
                 </div>
                 <div class="message-main">
                   <header class="message-header">
+                    <extension-anchor name="message.header.before" :message="message" :index="index"></extension-anchor>
                     <span class="message-name">{{ messageName(message) }}</span>
+                    <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
                     <span class="message-time">{{ swipeTargetIndex === index && isGenerating ? 'streaming...' : formatDate(message.send_date) }}</span>
+                    <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
                     <div class="message-actions">
                       <button v-if="messageReasoning(message)" type="button" class="message-action reasoning-toggle" :class="{ open: isReasoningOpen(index) }" :aria-expanded="isReasoningOpen(index)" title="Toggle reasoning" @click="toggleReasoning(index)">
                         <span class="icon icon-chevron" aria-hidden="true"></span>
@@ -192,7 +195,7 @@
                       <button v-if="index === lastCharacterMessageIndex" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
                         <span class="icon icon-refresh" aria-hidden="true"></span>
                       </button>
-                      <component v-for="action in messageActionsFor(message, index)" :key="action.id" :is="action.component" :message="message" :index="index"></component>
+                      <extension-anchor name="message.actions" :message="message" :index="index"></extension-anchor>
                     </div>
                   </header>
 
@@ -210,6 +213,7 @@
                     <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
                   </div>
 
+                  <extension-anchor name="message.body.before" :message="message" :index="index"></extension-anchor>
                   <template v-if="swipeTargetIndex === index">
                     <div v-if="streamingBlocks.length || streamingDraftHtml" class="message-body">
                       <div v-for="(blockHtml, blockIndex) in streamingBlocks" :key="blockIndex" v-html="blockHtml"></div>
@@ -219,6 +223,7 @@
                   </template>
                   <component v-else-if="resolveMessageBody(message, index)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
                   <div v-else class="message-body" v-html="renderMessage(message)"></div>
+                  <extension-anchor name="message.body.after" :message="message" :index="index"></extension-anchor>
                 </div>
               </article>
 

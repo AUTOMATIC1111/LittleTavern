@@ -21,7 +21,7 @@ public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
 public/api.js: public extension API facade
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension action, tab, and body registries
+public/extension-core/registry.js: extension anchor, tab, and body registries
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
@@ -30,6 +30,7 @@ public/parser.js: markdown parser and one-shot renderer
 public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
+public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics

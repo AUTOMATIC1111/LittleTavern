@@ -89,7 +89,7 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerChatHeaderAction({ id: 'local-history.actions', component: HistoryActions, order: 10 }),
+    api.ui.registerAnchor({ anchor: 'chat.header.actions', id: 'local-history.actions', component: HistoryActions, order: 10 }),
     api.events.on('chatOpened', payload => reset(payload.messages)),
     api.events.on('chatClosed', () => clear()),
     api.events.on('messagesChanged', payload => {

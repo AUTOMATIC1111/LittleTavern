@@ -1,12 +1,12 @@
 import { reactive } from 'vue';
 
-export const messageActions = reactive([]);
-export const chatHeaderActions = reactive([]);
+export const anchorItems = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const uiTabs = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
+const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 
 function register(list, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -37,12 +37,14 @@ function register(list, item) {
   };
 }
 
-export function registerMessageAction(item) {
-  return register(messageActions, item);
-}
-
-export function registerChatHeaderAction(item) {
-  return register(chatHeaderActions, item);
+export function registerAnchor(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Extension item must be an object');
+  }
+  if (typeof item.anchor !== 'string' || !ANCHOR_NAME.test(item.anchor)) {
+    throw new Error('Extension anchor must be a valid anchor name');
+  }
+  return register(anchorItems, item);
 }
 
 export function registerMessageBody(item) {
