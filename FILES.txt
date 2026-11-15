@@ -12,7 +12,7 @@ lib/extensions.js: extension manifests, client/backend module discovery, enablem
 lib/characters.js: character card discovery, creation, import, and avatar storage
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
-lib/backends.js: built-in generic backend and extension-provided backend types
+lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network and fetch error code extraction
 lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, model listing, connection tests, and normalized streaming
@@ -29,13 +29,14 @@ public/extension-core/loader.js: enabled extension loader
 public/parser.js: markdown parser and one-shot renderer
 public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
+public/components/slider-input.js: reusable number input paired with a range slider
 public/style.css: application styling
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: message editing extension client
 extensions/message-editing/style.css: message editing extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
-extensions/backend-llamacpp/backend.js: llama.cpp backend type and token counting
+extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/local-history/manifest.json: local history extension manifest

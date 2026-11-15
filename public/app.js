@@ -9,6 +9,7 @@ import { begin as beginActivity, end as endActivity, busy as activityBusy } from
 import { chatHeaderActions, messageActions, messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
+import SliderInput from './components/slider-input.js';
 
 function emptyCharacterForm() {
   return {
@@ -119,6 +120,11 @@ const app = createApp({
       providerTesting: false,
       providerTestResult: null,
       providerTestError: '',
+      parameterDialogOpen: false,
+      parameterDialogValues: {},
+      parameterDialogOrder: [],
+      parameterDialogExtra: '{}',
+      parameterDialogError: '',
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -152,6 +158,24 @@ const app = createApp({
     },
     providerBackendSupportsModelListing() {
       return Boolean(this.selectedBackend && this.selectedBackend.supportsModelListing);
+    },
+    providerParameterFields() {
+      return this.selectedBackend && Array.isArray(this.selectedBackend.requestParameters)
+        ? this.selectedBackend.requestParameters
+        : [];
+    },
+    providerParameterGroups() {
+      const groups = [];
+      for (const field of this.providerParameterFields) {
+        const name = field.group || 'Parameters';
+        let group = groups.find(item => item.name === name);
+        if (!group) {
+          group = { name, fields: [] };
+          groups.push(group);
+        }
+        group.fields.push(field);
+      }
+      return groups;
     },
     providerFieldChanges() {
       const changes = {
@@ -1231,6 +1255,7 @@ const app = createApp({
       this.providerForm = emptyProviderForm();
       this.providerForm.makeDefault = this.providers.length === 0;
       this.providerApiKeyDirty = false;
+      this.parameterDialogOpen = false;
       this.providerTesting = false;
       this.providerTestResult = null;
       this.providerTestError = '';
@@ -1250,6 +1275,7 @@ const app = createApp({
         clearApiKey: false
       };
       this.providerApiKeyDirty = false;
+      this.parameterDialogOpen = false;
       this.providerTesting = false;
       this.providerTestResult = null;
       this.providerTestError = '';
@@ -1259,12 +1285,177 @@ const app = createApp({
     onProviderTypeChange() {
       const backend = this.selectedBackend;
       this.providerApiKeyDirty = false;
+      this.parameterDialogOpen = false;
       this.providerTestResult = null;
       this.providerTestError = '';
       if (!backend) return;
       if (!this.providerForm.baseUrl.trim() && backend.defaultBaseUrl) {
         this.providerForm.baseUrl = backend.defaultBaseUrl;
       }
+    },
+    isSliderParameter(field) {
+      if (field.type !== 'number' && field.type !== 'integer') return false;
+      if (!Number.isFinite(field.min) || !Number.isFinite(field.max)) return false;
+      return field.max > field.min && field.max - field.min <= 1000;
+    },
+    isWideParameter(field) {
+      return field.type === 'text' || field.type === 'json' || field.type === 'string-list';
+    },
+    parameterStep(field) {
+      if (Number.isFinite(field.step)) return field.step;
+      return field.type === 'integer' ? 1 : 'any';
+    },
+    parameterPlaceholder(field) {
+      if (field.type === 'json') return '{}';
+      if (field.type === 'string-list') return 'One value per line';
+      if (field.type === 'text') return 'unset';
+      return 'unset';
+    },
+    parameterRows(field) {
+      if (field.type === 'json') return 6;
+      if (field.type === 'text') return 5;
+      if (field.type === 'string-list') return 4;
+      return 4;
+    },
+    parameterValueToEditor(field, value) {
+      if (field.type === 'boolean') {
+        if (value === true) return 'true';
+        if (value === false) return 'false';
+        return '';
+      }
+      if (field.type === 'string-list') {
+        if (Array.isArray(value)) return value.map(item => String(item)).join('\n');
+        return value === undefined || value === null ? '' : String(value);
+      }
+      if (field.type === 'json') {
+        try {
+          return JSON.stringify(value, null, 2);
+        } catch {
+          return '';
+        }
+      }
+      return value === undefined || value === null ? '' : String(value);
+    },
+    parameterEditorToValue(field, raw) {
+      const label = field.label || field.name;
+      if (field.type === 'boolean') {
+        if (raw === '' || raw === null || raw === undefined) return { set: false };
+        return { set: true, value: raw === 'true' };
+      }
+      if (field.type === 'number' || field.type === 'integer') {
+        if (raw === '' || raw === null || raw === undefined) return { set: false };
+        const value = Number(raw);
+        if (!Number.isFinite(value)) throw new Error(`${label} must be a number.`);
+        return { set: true, value };
+      }
+      if (field.type === 'string-list') {
+        if (typeof raw !== 'string' || !raw.trim()) return { set: false };
+        return {
+          set: true,
+          value: raw.split(/\r?\n/).map(item => item.trim()).filter(item => item.length > 0)
+        };
+      }
+      if (field.type === 'json') {
+        if (typeof raw !== 'string' || !raw.trim()) return { set: false };
+        try {
+          return { set: true, value: JSON.parse(raw) };
+        } catch {
+          throw new Error(`${label} must be valid JSON.`);
+        }
+      }
+      if (field.type === 'enum') {
+        if (raw === '' || raw === null || raw === undefined) return { set: false };
+        const option = (field.options || []).find(item => String(item.value) === String(raw));
+        return { set: true, value: option ? option.value : raw };
+      }
+      if (raw === '' || raw === null || raw === undefined) return { set: false };
+      return { set: true, value: String(raw) };
+    },
+    openParameterDialog() {
+      this.parameterDialogError = '';
+      this.providerError = '';
+      let parsed;
+      try {
+        parsed = JSON.parse(this.providerForm.defaultParams || '{}');
+      } catch {
+        this.providerError = 'Request parameters must be valid JSON before using the editor.';
+        return;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        this.providerError = 'Request parameters must be a JSON object before using the editor.';
+        return;
+      }
+
+      const fields = this.providerParameterFields;
+      const names = new Set(fields.map(field => field.name));
+      const values = {};
+      for (const field of fields) {
+        values[field.name] = Object.prototype.hasOwnProperty.call(parsed, field.name)
+          ? this.parameterValueToEditor(field, parsed[field.name])
+          : '';
+      }
+      const extra = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        if (!names.has(key)) extra[key] = value;
+      }
+
+      this.parameterDialogValues = values;
+      this.parameterDialogOrder = Object.keys(parsed);
+      this.parameterDialogExtra = JSON.stringify(extra, null, 2);
+      this.parameterDialogOpen = true;
+    },
+    closeParameterDialog() {
+      this.parameterDialogOpen = false;
+      this.parameterDialogError = '';
+    },
+    saveParameterDialog() {
+      this.parameterDialogError = '';
+      let extra;
+      try {
+        extra = JSON.parse(this.parameterDialogExtra || '{}');
+      } catch {
+        this.parameterDialogError = 'Extra parameters must be valid JSON.';
+        return;
+      }
+      if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
+        this.parameterDialogError = 'Extra parameters must be a JSON object.';
+        return;
+      }
+
+      const fields = this.providerParameterFields;
+      const extraValues = { ...extra };
+      for (const field of fields) delete extraValues[field.name];
+
+      const knownValues = {};
+      for (const field of fields) {
+        try {
+          const converted = this.parameterEditorToValue(field, this.parameterDialogValues[field.name]);
+          if (converted.set) knownValues[field.name] = converted.value;
+        } catch (error) {
+          this.parameterDialogError = error.message;
+          return;
+        }
+      }
+
+      const result = {};
+      for (const key of this.parameterDialogOrder) {
+        if (Object.prototype.hasOwnProperty.call(knownValues, key)) {
+          result[key] = knownValues[key];
+        } else if (Object.prototype.hasOwnProperty.call(extraValues, key)) {
+          result[key] = extraValues[key];
+        }
+      }
+      for (const field of fields) {
+        if (Object.prototype.hasOwnProperty.call(knownValues, field.name)) {
+          result[field.name] = knownValues[field.name];
+        }
+      }
+      for (const [key, value] of Object.entries(extraValues)) {
+        if (!Object.prototype.hasOwnProperty.call(result, key)) result[key] = value;
+      }
+
+      this.providerForm.defaultParams = JSON.stringify(result, null, 2);
+      this.parameterDialogOpen = false;
     },
     buildProviderPayload() {
       const id = this.providerForm.id.trim().toLowerCase();
@@ -1446,6 +1637,7 @@ app.directive('autosize', {
 window.tavern = extensionApi;
 
 app.component('editable-picker', EditablePicker);
+app.component('slider-input', SliderInput);
 
 loadExtensions(extensionApi)
   .catch(error => console.error('Failed to load extensions', error))

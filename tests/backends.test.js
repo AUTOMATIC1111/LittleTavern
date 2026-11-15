@@ -31,11 +31,24 @@ test('lists the built-in backend and extension backends', async () => {
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
   assert.equal(generic.builtin, true);
+  assert.deepEqual(generic.requestParameters, []);
 
   const llamacpp = list.find(backend => backend.id === 'llamacpp');
   assert.equal(llamacpp.builtin, false);
   assert.equal(llamacpp.reasoningField, 'reasoning_content');
   assert.equal(llamacpp.supportsTokenCounting, true);
+  assert.ok(llamacpp.requestParameters.length > 0);
+
+  const temperature = llamacpp.requestParameters.find(parameter => parameter.name === 'temperature');
+  assert.equal(temperature.type, 'number');
+  assert.equal(temperature.label, 'Temperature');
+  assert.equal(temperature.min, 0);
+  assert.equal(temperature.max, 2);
+  assert.equal(temperature.group, 'Sampling');
+
+  const mirostat = llamacpp.requestParameters.find(parameter => parameter.name === 'mirostat');
+  assert.equal(mirostat.type, 'enum');
+  assert.deepEqual(mirostat.options.map(option => option.value), [0, 1, 2]);
 
   const vllm = list.find(backend => backend.id === 'vllm');
   assert.equal(vllm.reasoningField, 'reasoning');
