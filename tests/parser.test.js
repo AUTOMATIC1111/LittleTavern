@@ -44,6 +44,18 @@ test('keeps emphasis inside code spans literal', () => {
   assert.ok(html.includes('<strong>bold</strong>'));
 });
 
+test('marks quoted text separately from code spans', () => {
+  const html = parseMarkdown('She said "hello" and `"literal"`');
+  assert.ok(html.includes('<span class="quoted">&quot;hello&quot;</span>'));
+  assert.ok(html.includes('<code>&quot;literal&quot;</code>'));
+  assert.equal(html.includes('<span class="quoted">&quot;literal&quot;</span>'), false);
+});
+
+test('marks curly quoted text', () => {
+  const html = parseMarkdown('“hello there”');
+  assert.ok(html.includes('<span class="quoted">“hello there”</span>'));
+});
+
 test('renders nested lists with indentation', () => {
   const html = parseMarkdown('- one\n  - two\n    - three\n  - four\n- five');
   assert.ok(html.includes('<ul><li>one<ul><li>two<ul><li>three</li></ul></li><li>four</li></ul></li><li>five</li></ul>'));

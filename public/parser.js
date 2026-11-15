@@ -36,7 +36,9 @@ function formatText(text) {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\b__([^_]+)__\b/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/\b_([^_]+)_\b/g, '<em>$1</em>');
+    .replace(/\b_([^_]+)_\b/g, '<em>$1</em>')
+    .replace(/&quot;([\s\S]*?)&quot;/g, '<span class="quoted">&quot;$1&quot;</span>')
+    .replace(/“([\s\S]*?)”/g, '<span class="quoted">“$1”</span>');
 }
 
 function inlineFormatting(text) {

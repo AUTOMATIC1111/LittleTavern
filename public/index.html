@@ -592,6 +592,20 @@
                       <input type="range" min="0.8" max="1.4" step="0.05" v-model.number="uiSettings.fontScale" aria-label="Font Scale" @input="applyUiSettings" @change="saveUiSettings">
                     </label>
                     <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Quoted Text Color</span>
+                        <span class="muted">{{ uiSettings.quoteColor }}</span>
+                      </span>
+                      <input type="color" v-model="uiSettings.quoteColor" aria-label="Quoted text color" @input="applyUiSettings" @change="saveUiSettings">
+                    </label>
+                    <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Italic Text Color</span>
+                        <span class="muted">{{ uiSettings.italicColor }}</span>
+                      </span>
+                      <input type="color" v-model="uiSettings.italicColor" aria-label="Italic text color" @input="applyUiSettings" @change="saveUiSettings">
+                    </label>
+                    <label class="settings-field">
                       <span>Custom CSS</span>
                       <small>Applied to the whole app.</small>
                       <textarea v-model="uiSettings.customCss" rows="8" spellcheck="false" aria-label="Custom CSS" @input="onCustomCssInput" @change="saveUiSettings"></textarea>

@@ -295,7 +295,7 @@ const app = createApp({
       settingsSearch: '',
       settingsCategory: 'interface',
       settingsCategories: [
-        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window' },
+        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
         { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message' }
       ],
       uiSettings: {
@@ -304,7 +304,9 @@ const app = createApp({
         fontScale: 1,
         autoLoadLastChat: true,
         customCss: '',
-        personaId: ''
+        personaId: '',
+        quoteColor: '#e18a24',
+        italicColor: '#a6a6a6'
       },
       uiSettingsError: '',
       uiSettingsSaveTimer: null
@@ -606,6 +608,8 @@ const app = createApp({
       if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
       if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
       if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
+      if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
+      if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
       this.applyUiSettings();
       const saved = await this.saveUiSettings();
       if (saved) {
@@ -620,6 +624,8 @@ const app = createApp({
       root.classList.toggle('no-blur', !this.uiSettings.blur);
       root.style.setProperty('--tavern-blur', `${this.uiSettings.blurStrength}px`);
       root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
+      root.style.setProperty('--tavern-quote-color', this.uiSettings.quoteColor);
+      root.style.setProperty('--tavern-italic-color', this.uiSettings.italicColor);
       this.applyCustomCss();
     },
     applyCustomCss() {
@@ -641,7 +647,9 @@ const app = createApp({
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
           customCss: this.uiSettings.customCss,
-          personaId: this.uiSettings.personaId
+          personaId: this.uiSettings.personaId,
+          quoteColor: this.uiSettings.quoteColor,
+          italicColor: this.uiSettings.italicColor
         });
         this.uiSettings = { ...this.uiSettings, ...data.settings };
         return true;
