@@ -4,7 +4,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
-import { createCharacter, createChat, getCharacterCard, listCharacters, updateCharacter } from './lib/characters.js';
+import { CardImportError } from './lib/card-import.js';
+import {
+  createCharacter,
+  createChat,
+  getCharacterCard,
+  importCharacterCard,
+  listCharacters,
+  readAvatar,
+  removeAvatar,
+  saveAvatar,
+  updateCharacter
+} from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import {
@@ -32,6 +43,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const SECURE_COOKIES = process.env.SECURE_COOKIES === '1';
 const PUBLIC_ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -59,16 +72,25 @@ function sendJson(response, status, payload) {
   response.end(body);
 }
 
-async function readJson(request) {
+async function readBody(request, limit = MAX_BODY_BYTES) {
   const chunks = [];
   let total = 0;
   for await (const chunk of request) {
     total += chunk.length;
-    if (total > MAX_BODY_BYTES) throw new Error('Request body too large');
+    if (total > limit) {
+      const error = new Error('Request body too large');
+      error.status = 413;
+      throw error;
+    }
     chunks.push(chunk);
   }
-  if (chunks.length === 0) return {};
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks);
+}
+
+async function readJson(request) {
+  const body = await readBody(request);
+  if (body.length === 0) return {};
+  return JSON.parse(body.toString('utf8'));
 }
 
 function isInside(root, target) {
@@ -84,6 +106,55 @@ async function requireUser(request, response) {
     return null;
   }
   return user;
+}
+
+function headerText(value) {
+  if (typeof value !== 'string') return '';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+async function handleImportCharacter(request, response) {
+  if (request.method !== 'POST') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  const user = await requireUser(request, response);
+  if (!user) return;
+
+  let body;
+  try {
+    body = await readBody(request, MAX_IMPORT_BYTES);
+  } catch (error) {
+    if (error.status === 413) {
+      sendJson(response, 413, { error: 'Card file is too large' });
+      return;
+    }
+    throw error;
+  }
+
+  if (body.length === 0) {
+    sendJson(response, 400, { error: 'Card file is empty' });
+    return;
+  }
+
+  try {
+    const character = await importCharacterCard(user, {
+      data: body,
+      filename: headerText(request.headers['x-card-filename'])
+    });
+    sendJson(response, 201, { character });
+  } catch (error) {
+    if (error instanceof CardImportError || !error.code) {
+      sendJson(response, 400, { error: error.message });
+      return;
+    }
+    throw error;
+  }
 }
 
 function sendProviderError(response, error) {
@@ -184,19 +255,76 @@ async function handleGenerate(request, response) {
 }
 
 async function handleCharacterRoutes(request, response, pathname) {
+  const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!cardMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !cardMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((cardMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || cardMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
+    return true;
+  }
+
+  if (avatarMatch) {
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const avatar = await readAvatar(user, characterId);
+      if (!avatar) {
+        sendJson(response, 404, { error: 'Avatar not found' });
+        return true;
+      }
+      if (request.headers['if-none-match'] === avatar.etag) {
+        response.writeHead(304, { ETag: avatar.etag });
+        response.end();
+        return true;
+      }
+      response.writeHead(200, {
+        'Content-Type': avatar.contentType,
+        'Content-Length': avatar.data.length,
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        ETag: avatar.etag,
+        'X-Content-Type-Options': 'nosniff'
+      });
+      response.end(request.method === 'HEAD' ? undefined : avatar.data);
+      return true;
+    }
+    if (request.method === 'PUT') {
+      let body;
+      try {
+        body = await readBody(request, MAX_AVATAR_BYTES);
+      } catch (error) {
+        if (error.status === 413) {
+          sendJson(response, 413, { error: 'Avatar image is too large' });
+          return true;
+        }
+        throw error;
+      }
+      if (body.length === 0) {
+        sendJson(response, 400, { error: 'Avatar image is empty' });
+        return true;
+      }
+      try {
+        sendJson(response, 200, await saveAvatar(user, characterId, body));
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return true;
+    }
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await removeAvatar(user, characterId));
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }
 
@@ -640,6 +768,11 @@ async function handleApi(request, response, pathname) {
     } catch (error) {
       sendJson(response, 400, { error: error.message });
     }
+    return;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/characters/import') {
+    await handleImportCharacter(request, response);
     return;
   }
 

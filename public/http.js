@@ -22,6 +22,14 @@ function characterPath(characterId, suffix = '') {
   return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
 }
 
+function encodedHeader(value) {
+  try {
+    return encodeURIComponent(String(value ?? ''));
+  } catch {
+    return '';
+  }
+}
+
 export const api = {
   me: () => request('/api/me'),
   users: () => request('/api/users'),
@@ -31,7 +39,21 @@ export const api = {
   characters: () => request('/api/characters'),
   character: characterId => request(characterPath(characterId)),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
+  importCharacter: file => request('/api/characters/import', {
+    method: 'POST',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Card-Filename': encodedHeader(file.name)
+    },
+    body: file
+  }),
   updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
+  uploadAvatar: (characterId, file) => request(characterPath(characterId, '/avatar'), {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file
+  }),
+  removeAvatar: characterId => request(characterPath(characterId, '/avatar'), { method: 'DELETE' }),
   chats: characterId => request(characterPath(characterId, '/chats')),
   createChat: characterId => jsonRequest(characterPath(characterId, '/chats'), 'POST', {}),
   chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),

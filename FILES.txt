@@ -5,11 +5,12 @@ package.json: Node project metadata and start script
 server.js: HTTP server, API routes, static file serving
 lib/users.js: user registry, handles, per-user directory setup
 lib/identity.js: cookie parsing and current-user resolution
-lib/atomic.js: atomic file writes
+lib/atomic.js: atomic text and binary file writes
 lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/extensions.js: extension manifests, enablement, and style aggregation
-lib/characters.js: character card discovery and creation
+lib/characters.js: character card discovery, creation, import, and avatar storage
+lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/providers.js: OpenAI-compatible provider adapters and normalized streaming
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
@@ -39,7 +40,8 @@ extensions/backgrounds/backgrounds.json: list of bundled background images
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/storage.test.js: storage format, revision, backup, and path tests
 tests/providers.test.js: provider settings, SSE normalization, and validation tests
-tests/library.test.js: character and chat listing tests
+tests/library.test.js: character, chat, card import, and avatar tests
+tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests

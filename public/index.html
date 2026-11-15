@@ -71,42 +71,48 @@
       </header>
 
       <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen }">
-        <aside v-show="chatPanelOpen" class="chat-sidebar">
-          <header class="panel-header">
-            <div>
-              <h2>Chats</h2>
-              <p class="muted">{{ selectedCharacter ? selectedCharacter.name : 'No character selected' }}</p>
-            </div>
-            <div class="panel-actions">
-              <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || extensionBusy" @click="createChat">
-                <span class="icon icon-add" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || extensionBusy" @click="reloadChats">
-                <span class="icon icon-refresh" aria-hidden="true"></span>
-              </button>
-            </div>
-          </header>
-          <div class="panel-body">
-            <template v-if="selectedCharacter">
-              <div v-if="chats.length" class="list">
-                <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
-                  <span class="item-title">{{ chat.name }}</span>
-                  <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
-                  <span class="chat-meta">
-                    {{ chat.messageCount }} messages
-                    <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
-                  </span>
-                  <span v-if="chat.error" class="tag error-tag">unreadable</span>
+        <div class="chat-column">
+          <aside v-show="chatPanelOpen" class="chat-sidebar">
+            <header class="panel-header">
+              <div>
+                <h2>Chats</h2>
+                <p class="muted">{{ selectedCharacter ? selectedCharacter.name : 'No character selected' }}</p>
+              </div>
+              <div class="panel-actions">
+                <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || extensionBusy" @click="createChat">
+                  <span class="icon icon-add" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || extensionBusy" @click="reloadChats">
+                  <span class="icon icon-refresh" aria-hidden="true"></span>
                 </button>
               </div>
-              <div v-else class="empty-state">
-                <p class="empty">No chats for this character yet.</p>
-                <button type="button" class="secondary-button" @click="createChat">Start a chat</button>
-              </div>
-            </template>
-            <p v-else class="empty">Choose a character from the right panel.</p>
+            </header>
+            <div class="panel-body">
+              <template v-if="selectedCharacter">
+                <div v-if="chats.length" class="list">
+                  <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+                    <span class="item-title">{{ chat.name }}</span>
+                    <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
+                    <span class="chat-meta">
+                      {{ chat.messageCount }} messages
+                      <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+                    </span>
+                    <span v-if="chat.error" class="tag error-tag">unreadable</span>
+                  </button>
+                </div>
+                <div v-else class="empty-state">
+                  <p class="empty">No chats for this character yet.</p>
+                  <button type="button" class="secondary-button" @click="createChat">Start a chat</button>
+                </div>
+              </template>
+              <p v-else class="empty">Choose a character from the right panel.</p>
+            </div>
+          </aside>
+          <div v-if="selectedCharacter && portraitOpen" class="character-portrait">
+            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :alt="selectedCharacter.name">
+            <span v-else class="portrait-initial" aria-hidden="true">{{ initial(selectedCharacter.name) }}</span>
           </div>
-        </aside>
+        </div>
 
         <main class="main-pane">
           <section v-show="activeTab === 'chat'" class="tab-panel chat-tab">
@@ -128,7 +134,10 @@
           <template v-else>
             <header class="chat-header">
               <div class="chat-title">
-                <span class="avatar" aria-hidden="true">{{ initial(selectedChat.characterName) }}</span>
+                <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" :title="portraitOpen ? 'Hide character image' : 'Show character image'" :aria-pressed="portraitOpen" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                  <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                  <template v-else>{{ initial(selectedChat.characterName) }}</template>
+                </button>
                 <div>
                   <h1>{{ selectedChat.characterName }}</h1>
                   <p class="muted">{{ selectedChat.name }} · {{ messages.length }} messages</p>
@@ -142,7 +151,11 @@
             <div class="messages" ref="messagesEl">
               <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
                 <div class="message-gutter">
-                  <span class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
+                  <button v-if="isCharacterMessage(message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                    <img v-if="messageAvatar(message)" :src="messageAvatar(message)" alt="">
+                    <template v-else>{{ initial(messageName(message)) }}</template>
+                  </button>
+                  <span v-else class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
                   <span class="message-number">#{{ messageNumber(index) }}</span>
                   <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
                 </div>
@@ -175,7 +188,10 @@
 
               <article v-if="isGenerating || streamingText" class="message draft">
                 <div class="message-gutter">
-                  <span class="avatar" aria-hidden="true">{{ initial(selectedCharacter.name) }}</span>
+                  <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                    <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                    <template v-else>{{ initial(selectedCharacter.name) }}</template>
+                  </button>
                   <span class="message-number">#{{ messageNumber(messages.length) }}</span>
                 </div>
                 <div class="message-main">
@@ -223,6 +239,24 @@
             <div class="settings-scroll">
               <p v-if="characterEditLoading" class="muted">Loading character...</p>
               <form v-else-if="selectedCharacter" class="form-grid" @submit.prevent="saveCharacterEditor">
+                <div class="avatar-editor">
+                  <span class="avatar avatar-large" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
+                    <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                    <template v-else>{{ initial(selectedCharacter.name) }}</template>
+                  </span>
+                  <div class="avatar-editor-actions">
+                    <button type="button" class="secondary-button" :disabled="avatarUploading || extensionBusy" @click="triggerAvatarUpload">
+                      {{ avatarUploading ? 'Uploading...' : 'Upload avatar' }}
+                    </button>
+                    <button v-if="selectedCharacter.hasAvatar" type="button" class="ghost" :disabled="avatarRemoving || extensionBusy" @click="removeAvatar">
+                      {{ avatarRemoving ? 'Removing...' : 'Remove avatar' }}
+                    </button>
+                    <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
+                  </div>
+                </div>
+                <p v-if="avatarError" class="error">{{ avatarError }}</p>
+                <p v-if="avatarNotice" class="notice">{{ avatarNotice }}</p>
+                <p v-if="selectedCharacter.lorebookEntries" class="muted">{{ selectedCharacter.lorebookEntries }} lorebook entries stored.</p>
                 <label>
                   <span>Name</span>
                   <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
@@ -444,6 +478,10 @@
               <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="extensionBusy" @click="reloadCharacters">
                 <span class="icon icon-refresh" aria-hidden="true"></span>
               </button>
+              <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden-file" @change="importCard">
+              <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
+                <span class="icon icon-import" aria-hidden="true"></span>
+              </button>
               <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
                 <span class="icon icon-add" aria-hidden="true"></span>
               </button>
@@ -452,10 +490,14 @@
           <div class="panel-body">
             <div v-if="characters.length" class="character-list">
               <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
-                <span class="avatar" aria-hidden="true">{{ initial(character.name) }}</span>
+                <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
+                  <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
+                  <template v-else>{{ initial(character.name) }}</template>
+                </span>
                 <span class="character-info">
                   <span class="item-title">{{ character.name }}</span>
                   <span v-if="!character.hasCard" class="tag">chats only</span>
+                  <span v-else-if="character.lorebookEntries" class="tag">lorebook</span>
                   <span v-else-if="character.id !== character.name" class="character-sub">{{ character.id }}</span>
                 </span>
               </button>

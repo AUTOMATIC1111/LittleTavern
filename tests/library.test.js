@@ -22,6 +22,20 @@ async function writeFile(relative, content) {
   return target;
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  return Buffer.concat([length, Buffer.from(type, 'latin1'), data, Buffer.alloc(4)]);
+}
+
+function pngCard(card) {
+  const encoded = Buffer.from(JSON.stringify(card)).toString('base64');
+  const text = Buffer.concat([Buffer.from('chara', 'latin1'), Buffer.from([0]), Buffer.from(encoded, 'latin1')]);
+  return Buffer.concat([PNG_SIGNATURE, pngChunk('tEXt', text), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
 test('lists character cards and chats-only directories', async () => {
   await writeFile('characters/Seraphina.json', JSON.stringify({
     spec: 'chara_card_v2',
@@ -154,4 +168,104 @@ test('returns full character card fields', async () => {
   assert.equal(card.scenario, 'A rooftop.');
   assert.equal(card.first_mes, 'You are late.');
   assert.equal(card.system_prompt, 'Speak plainly.');
+});
+
+test('imports a PNG card with an avatar and lorebook', async () => {
+  const png = pngCard({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Imported Ivy',
+      description: 'A fae.',
+      first_mes: 'Hello.',
+      character_book: { entries: [{ id: 1 }, { id: 2 }] },
+      tags: ['fae'],
+      extensions: { source: 'test' }
+    }
+  });
+
+  const imported = await characters.importCharacterCard(user, {
+    data: png,
+    filename: 'main_ivy.png',
+    contentType: 'image/png'
+  });
+
+  assert.equal(imported.id, 'Imported Ivy');
+  assert.equal(imported.hasAvatar, true);
+  assert.equal(imported.lorebookEntries, 2);
+  assert.match(imported.avatarUrl, /^\/api\/characters\/Imported%20Ivy\/avatar\?v=/);
+
+  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy.json'), 'utf8'));
+  assert.equal(card.data.name, 'Imported Ivy');
+  assert.equal(card.data.character_book.entries.length, 2);
+  assert.deepEqual(card.data.tags, ['fae']);
+
+  const avatar = await fs.readFile(path.join(root, 'reader', 'characters', 'avatars', 'Imported Ivy.png'));
+  assert.deepEqual(avatar, png);
+
+  const listed = (await characters.listCharacters(user)).find(character => character.id === 'Imported Ivy');
+  assert.equal(listed.hasAvatar, true);
+  assert.equal(listed.lorebookEntries, 2);
+
+  const loaded = await characters.getCharacterCard(user, 'Imported Ivy');
+  assert.equal(loaded.lorebookEntries, 2);
+  assert.equal(loaded.hasAvatar, true);
+
+  const storedAvatar = await characters.readAvatar(user, 'Imported Ivy');
+  assert.equal(storedAvatar.contentType, 'image/png');
+  assert.deepEqual(storedAvatar.data, png);
+});
+
+test('keeps imported lorebooks when editing and can remove avatars', async () => {
+  await writeFile('characters/Bookkeeper.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Bookkeeper',
+      description: 'Old',
+      character_book: { name: 'Archive', entries: [{ id: 7 }] }
+    }
+  }));
+
+  const updated = await characters.updateCharacter(user, 'Bookkeeper', {
+    name: 'Bookkeeper',
+    description: 'New'
+  });
+  assert.equal(updated.lorebookEntries, 1);
+
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Bookkeeper.json'), 'utf8'));
+  assert.equal(raw.data.character_book.name, 'Archive');
+  assert.equal(raw.data.character_book.entries[0].id, 7);
+
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(32)]);
+  const saved = await characters.saveAvatar(user, 'Bookkeeper', jpeg);
+  assert.equal(saved.hasAvatar, true);
+  assert.equal((await characters.readAvatar(user, 'Bookkeeper')).contentType, 'image/jpeg');
+
+  await characters.removeAvatar(user, 'Bookkeeper');
+  assert.equal(await characters.readAvatar(user, 'Bookkeeper'), null);
+  assert.equal((await characters.getCharacterCard(user, 'Bookkeeper')).hasAvatar, false);
+});
+
+test('imports a JSON card file and keeps alternate greetings', async () => {
+  const json = Buffer.from(JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Json Card',
+      description: 'Stored as JSON',
+      alternate_greetings: ['One', 'Two']
+    }
+  }));
+
+  const imported = await characters.importCharacterCard(user, {
+    data: json,
+    filename: 'card.json',
+    contentType: 'application/json'
+  });
+
+  assert.equal(imported.hasAvatar, false);
+
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Json Card.json'), 'utf8'));
+  assert.deepEqual(raw.data.alternate_greetings, ['One', 'Two']);
 });
