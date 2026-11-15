@@ -16,6 +16,7 @@ import {
   registerAnchor,
   registerMessageBody,
   registerReasoningBody,
+  registerSettingsPanel,
   registerUiTab
 } from './extension-core/registry.js';
 
@@ -63,6 +64,13 @@ import {
  * @property {string} id Stable id, e.g. 'backgrounds'. Must not be chat, connections, or extensions.
  * @property {string} label Text shown in the tab strip.
  * @property {Object|Function} component Vue component rendered in the middle pane.
+ * @property {number} [order]
+ */
+
+/**
+ * @typedef {Object} SettingsPanel
+ * @property {Object} extension The extension manifest passed to setup.
+ * @property {Object|Function} component Vue component rendered in Settings.
  * @property {number} [order]
  */
 
@@ -134,6 +142,28 @@ function validateTab(tab) {
     throw new Error('Tab label is required');
   }
   return tab;
+}
+
+function validateSettingsPanel(panel) {
+  if (!panel || typeof panel !== 'object' || Array.isArray(panel)) {
+    throw new Error('Settings panel must be an object');
+  }
+  if (!panel.extension || typeof panel.extension !== 'object' || Array.isArray(panel.extension)) {
+    throw new Error('Settings panel extension is required');
+  }
+  if (typeof panel.extension.id !== 'string' || !panel.extension.id) {
+    throw new Error('Settings panel extension id is required');
+  }
+  if (typeof panel.extension.name !== 'string' || !panel.extension.name.trim()) {
+    throw new Error('Settings panel extension name is required');
+  }
+  if (panel.component === undefined) {
+    throw new Error('Settings panel component is required');
+  }
+  if (panel.order !== undefined && !Number.isFinite(panel.order)) {
+    throw new Error('Settings panel order must be a number');
+  }
+  return panel;
 }
 
 function validateEvent(name, handler) {
@@ -261,6 +291,16 @@ export const api = Object.freeze({
      */
     registerTab(tab) {
       return registerUiTab(validateTab(tab));
+    },
+
+    /**
+     * Register a settings panel for this extension. It appears as its own
+     * category in Settings, named after the extension.
+     * @param {SettingsPanel} panel
+     * @returns {() => void} Unregister function.
+     */
+    registerSettingsPanel(panel) {
+      return registerSettingsPanel(validateSettingsPanel(panel));
     },
 
     /**

@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 
 export const anchorItems = reactive([]);
+export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const uiTabs = reactive([]);
@@ -45,6 +46,29 @@ export function registerAnchor(item) {
     throw new Error('Extension anchor must be a valid anchor name');
   }
   return register(anchorItems, item);
+}
+
+export function registerSettingsPanel(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Extension settings panel must be an object');
+  }
+  if (!item.extension || typeof item.extension !== 'object' || Array.isArray(item.extension)) {
+    throw new Error('Extension settings panel extension is required');
+  }
+  if (typeof item.extension.id !== 'string' || !item.extension.id) {
+    throw new Error('Extension settings panel extension id is required');
+  }
+  if (typeof item.extension.name !== 'string' || !item.extension.name.trim()) {
+    throw new Error('Extension settings panel extension name is required');
+  }
+
+  return register(settingsPanels, {
+    id: `extension:${item.extension.id}`,
+    label: item.extension.name.trim(),
+    keywords: typeof item.extension.description === 'string' ? item.extension.description : '',
+    component: item.component,
+    order: item.order
+  });
 }
 
 export function registerMessageBody(item) {

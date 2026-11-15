@@ -21,7 +21,7 @@ public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
 public/api.js: public extension API facade
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, tab, and body registries
+public/extension-core/registry.js: extension anchor, settings panel, tab, and body registries
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client

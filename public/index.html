@@ -642,13 +642,9 @@
                         <span class="settings-option-description">Open the most recently used chat when a character is selected.</span>
                       </span>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.includeReasoning" aria-label="Include Reasoning in Prompt History" @change="saveUiSettings">
-                      <span class="settings-option-text">
-                        <span class="settings-option-title">Include Reasoning in Prompt History</span>
-                        <span class="settings-option-description">Send reasoning from earlier assistant messages to the model. Off by default.</span>
-                      </span>
-                    </label>
+                  </div>
+                  <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
+                    <component :is="activeExtensionSettingsPanel.component"></component>
                   </div>
                 </template>
                 <p v-else class="empty">No settings match your search.</p>

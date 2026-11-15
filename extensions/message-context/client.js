@@ -1,3 +1,5 @@
+import { reactive } from 'vue';
+
 const CATEGORIES = {
   card: { label: 'Character card', color: '#e0af68' },
   system: { label: 'System text', color: '#7aa2f7' },
@@ -106,15 +108,16 @@ function fallbackSegments(messages) {
   return segments;
 }
 
-function buildContextMap(context, exactCounts = {}) {
+function buildContextMap(context, exactCounts = {}, countReasoning = false) {
   const source = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
+  const segments = countReasoning ? source : source.filter(segment => segment.category !== 'reasoning');
   const usage = context?.extra?.usage;
   const timings = context?.extra?.timings;
   const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
     ? usage.prompt_tokens
     : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
 
-  const counted = source
+  const counted = segments
     .map((segment, index) => ({
       index,
       category: segment.category || 'other',
@@ -243,7 +246,15 @@ function buildContextMap(context, exactCounts = {}) {
   };
 }
 
-export function setup(api) {
+export async function setup(api, extension) {
+  const settings = reactive({ countReasoning: false });
+  try {
+    const stored = await api.storage.get(extension.id);
+    settings.countReasoning = stored.countReasoning === true;
+  } catch (error) {
+    console.error('Failed to load message context settings', error);
+  }
+
   const ContextTab = {
     props: ['context'],
     template: `
@@ -326,8 +337,11 @@ export function setup(api) {
       stats() {
         return statsFor(this.context.extra);
       },
+      countReasoning() {
+        return settings.countReasoning;
+      },
       contextMap() {
-        return buildContextMap(this.context, this.exactCounts);
+        return buildContextMap(this.context, this.exactCounts, this.countReasoning);
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
@@ -429,11 +443,70 @@ ${text}`;
     }
   };
 
-  return api.ui.registerAnchor({
-    anchor: 'message.actions',
-    id: 'message-context.button',
-    component: ContextButton,
-    order: 20,
-    when: ({ message }) => !message.is_system
-  });
+  const ContextSettings = {
+    template: `
+      <label class="settings-option">
+        <input
+          type="checkbox"
+          :checked="countReasoning"
+          aria-label="Count Reasoning in Context"
+          :disabled="saving"
+          @change="save"
+        >
+        <span class="settings-option-text">
+          <span class="settings-option-title">Count Reasoning in Context</span>
+          <span class="settings-option-description">Include reasoning blocks when calculating context token totals and the context map. Backends may strip reasoning from the actual model context. Off by default.</span>
+        </span>
+      </label>
+    `,
+    data() {
+      return {
+        saving: false
+      };
+    },
+    computed: {
+      countReasoning() {
+        return settings.countReasoning;
+      }
+    },
+    methods: {
+      async save(event) {
+        if (this.saving) return;
+        const next = event.target.checked;
+        const previous = settings.countReasoning;
+        if (next === previous) return;
+        settings.countReasoning = next;
+        this.saving = true;
+        try {
+          const stored = await api.storage.get(extension.id);
+          await api.storage.set(extension.id, { ...stored, countReasoning: next });
+        } catch (error) {
+          settings.countReasoning = previous;
+          event.target.checked = previous;
+          api.ui.notify(error.message);
+        } finally {
+          this.saving = false;
+        }
+      }
+    }
+  };
+
+  const disposers = [
+    api.ui.registerAnchor({
+      anchor: 'message.actions',
+      id: 'message-context.button',
+      component: ContextButton,
+      order: 20,
+      when: ({ message }) => !message.is_system
+    }),
+    api.ui.registerSettingsPanel({
+      extension,
+      component: ContextSettings,
+      order: 20
+    })
+  ];
+
+  return () => {
+    for (const dispose of disposers) dispose();
+  };
 }

@@ -48,7 +48,7 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
       content
     };
     const reasoning = message.extra?.reasoning;
-    if (!message.is_user && options.includeReasoning && typeof reasoning === 'string' && reasoning.trim()) {
+    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
       const reasoningText = substitute(reasoning, name, userName);
       mapped.reasoning_content = reasoningText;
       segments.push({ category: 'reasoning', text: reasoningText });

@@ -57,21 +57,11 @@ test('skips system messages and empty history', () => {
   ]);
 });
 
-test('excludes prior assistant reasoning by default', () => {
-  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden thought.' } }
-  ]);
-
-  assert.equal(prompt[1].role, 'assistant');
-  assert.equal(prompt[1].content, 'Visible.');
-  assert.equal(prompt[1].reasoning_content, undefined);
-});
-
-test('includes prior assistant reasoning when enabled', () => {
+test('includes prior assistant reasoning as reasoning_content', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden {{char}} thought.' } },
     { is_user: true, mes: 'Next.' }
-  ], null, { includeReasoning: true });
+  ]);
 
   assert.equal(prompt[1].role, 'assistant');
   assert.equal(prompt[1].content, 'Visible.');
@@ -121,7 +111,7 @@ test('builds ordered prompt segments with categories', () => {
     personaFields: ['description']
   };
 
-  const built = buildPromptWithSegments(character, 'Master', messages, persona, { includeReasoning: true });
+  const built = buildPromptWithSegments(character, 'Master', messages, persona);
 
   assert.deepEqual(built.segments.map(segment => segment.category), [
     'card',
@@ -131,5 +121,5 @@ test('builds ordered prompt segments with categories', () => {
     'character',
     'user'
   ]);
-  assert.deepEqual(buildPrompt(character, 'Master', messages, persona, { includeReasoning: true }), built.messages);
+  assert.deepEqual(buildPrompt(character, 'Master', messages, persona), built.messages);
 });

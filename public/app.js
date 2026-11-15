@@ -6,7 +6,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { messageBodyRenderers, reasoningBodyRenderers, uiTabs } from './extension-core/registry.js';
+import { messageBodyRenderers, reasoningBodyRenderers, settingsPanels, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -328,14 +328,13 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message reasoning prompt' }
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message' }
       ],
       uiSettings: {
         blur: true,
         blurStrength: 12,
         fontScale: 1,
         autoLoadLastChat: true,
-        includeReasoning: false,
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
@@ -463,13 +462,22 @@ const app = createApp({
     hasExtensionChanges() {
       return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
     },
+    extensionSettingsCategories() {
+      return [...settingsPanels].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    allSettingsCategories() {
+      return [...this.settingsCategories, ...this.extensionSettingsCategories];
+    },
     visibleSettingsCategories() {
       const query = this.settingsSearch.trim().toLowerCase();
-      if (!query) return this.settingsCategories;
-      return this.settingsCategories.filter(category => `${category.label} ${category.keywords}`.toLowerCase().includes(query));
+      if (!query) return this.allSettingsCategories;
+      return this.allSettingsCategories.filter(category => `${category.label} ${category.keywords || ''}`.toLowerCase().includes(query));
     },
     activeSettingsCategory() {
-      return this.settingsCategories.find(category => category.id === this.settingsCategory) || null;
+      return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;
+    },
+    activeExtensionSettingsPanel() {
+      return this.extensionSettingsCategories.find(panel => panel.id === this.settingsCategory) || null;
     },
     settingsCategoryVisible() {
       return this.visibleSettingsCategories.some(category => category.id === this.settingsCategory);
@@ -634,7 +642,6 @@ const app = createApp({
       if (Number.isFinite(legacy.blurStrength)) this.uiSettings.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
       if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
       if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
-      if (typeof legacy.includeReasoning === 'boolean') this.uiSettings.includeReasoning = legacy.includeReasoning;
       if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
       if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
       if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
@@ -674,7 +681,6 @@ const app = createApp({
           blurStrength: this.uiSettings.blurStrength,
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
-          includeReasoning: this.uiSettings.includeReasoning,
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
@@ -1510,8 +1516,7 @@ const app = createApp({
         !previous.is_system
       );
       const built = buildPromptWithSegments(card, this.activeUserName, this.messages.slice(0, end), persona, {
-        continuation,
-        includeReasoning: this.uiSettings.includeReasoning
+        continuation
       });
       const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
 
@@ -1718,7 +1723,7 @@ const app = createApp({
         const card = await this.ensureCharacterCard();
         const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
-        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation, includeReasoning: this.uiSettings.includeReasoning });
+        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation });
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {

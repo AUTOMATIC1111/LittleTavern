@@ -40,3 +40,4 @@ export function closeTemporaryTab() {
 export function buildMessageContext(index) {
   return requireApp().extensionBuildMessageContext(index);
 }
+
