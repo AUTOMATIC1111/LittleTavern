@@ -55,7 +55,7 @@ export const api = {
   }),
   removeAvatar: characterId => request(characterPath(characterId, '/avatar'), { method: 'DELETE' }),
   chats: characterId => request(characterPath(characterId, '/chats')),
-  createChat: characterId => jsonRequest(characterPath(characterId, '/chats'), 'POST', {}),
+  createChat: (characterId, payload = {}) => jsonRequest(characterPath(characterId, '/chats'), 'POST', payload),
   chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),
   saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
   providers: () => request('/api/providers'),

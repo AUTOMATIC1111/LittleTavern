@@ -78,24 +78,14 @@
       <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen }">
         <div class="chat-column">
           <aside v-show="chatPanelOpen" class="chat-sidebar">
-            <header class="panel-header">
-              <div>
-                <h2>Chats</h2>
-                <p class="muted">{{ selectedCharacter ? selectedCharacter.name : 'No character selected' }}</p>
-              </div>
-              <div class="panel-actions">
-                <button type="button" class="icon-button" title="New chat" aria-label="New chat" :disabled="!selectedCharacter || extensionBusy" @click="createChat">
-                  <span class="icon icon-add" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon-button" title="Refresh chats" aria-label="Refresh chats" :disabled="!selectedCharacter || extensionBusy" @click="reloadChats">
-                  <span class="icon icon-refresh" aria-hidden="true"></span>
-                </button>
-              </div>
-            </header>
             <div class="panel-body">
               <template v-if="selectedCharacter">
-                <div v-if="chats.length" class="list">
-                  <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+                <div class="list">
+                  <button type="button" class="list-item chat-item new-chat-item" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+                    <span class="item-title">New chat</span>
+                    <span class="chat-preview">Start a fresh conversation</span>
+                  </button>
+                  <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                     <span class="item-title">{{ chat.name }}</span>
                     <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
                     <span class="chat-meta">
@@ -104,10 +94,6 @@
                     </span>
                     <span v-if="chat.error" class="tag error-tag">unreadable</span>
                   </button>
-                </div>
-                <div v-else class="empty-state">
-                  <p class="empty">No chats for this character yet.</p>
-                  <button type="button" class="secondary-button" @click="createChat">Start a chat</button>
                 </div>
               </template>
               <p v-else class="empty">Choose a character from the right panel.</p>
@@ -141,7 +127,7 @@
             <div class="empty-chat">
               <p class="muted" v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</p>
               <p class="muted" v-else>Select a character from the character list.</p>
-              <button v-if="selectedCharacter" type="button" class="secondary-button" @click="createChat">Start a chat</button>
+              <button v-if="selectedCharacter" type="button" class="secondary-button" @click="startNewChat">Start a chat</button>
               <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="secondary-button" @click="toggleCharacters">Show characters</button>
             </div>
           </div>

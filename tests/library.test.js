@@ -187,6 +187,36 @@ test('creates a new chat with alternate greetings as swipes', async () => {
   assert.equal(updated.messages[0].swipe_id, 0);
 });
 
+test('creates a chat from provided draft messages and header', async () => {
+  await characters.createCharacter(user, { name: 'Draft Card', first_mes: 'Ignored greeting.' });
+  const messages = [{
+    name: 'Draft Card',
+    is_user: false,
+    is_system: false,
+    send_date: '2026-11-15T00:00:00.000Z',
+    mes: 'Second greeting.',
+    extra: {},
+    swipes: ['First greeting.', 'Second greeting.'],
+    swipe_id: 1,
+    swipe_info: [{ extra: {} }, { extra: {} }]
+  }];
+
+  const created = await characters.createChat(user, 'Draft Card', {
+    messages,
+    header: { chat_metadata: { note: 'keep' }, user_name: 'unused', character_name: 'unused' }
+  });
+
+  assert.equal(created.messageCount, 1);
+  assert.equal(created.header.chat_metadata.note, 'keep');
+  assert.equal(typeof created.header.chat_metadata.integrity, 'string');
+
+  const loaded = await storage.loadChat(user, 'Draft Card', created.name);
+  assert.deepEqual(loaded.messages[0].swipes, ['First greeting.', 'Second greeting.']);
+  assert.equal(loaded.messages[0].mes, 'Second greeting.');
+  assert.equal(loaded.messages[0].swipe_id, 1);
+  assert.equal(loaded.header.chat_metadata.note, 'keep');
+});
+
 test('updates a character card and preserves unknown fields', async () => {
   await writeFile('characters/Ines.json', JSON.stringify({
     spec: 'chara_card_v2',

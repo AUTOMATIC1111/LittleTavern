@@ -597,6 +597,21 @@ html.no-blur .character-sidebar {
   border-color: rgba(122, 162, 247, 0.4);
 }
 
+.new-chat-item {
+  border: 1px dashed var(--border);
+  color: var(--muted);
+}
+
+.new-chat-item:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.new-chat-item.active {
+  border-style: dashed;
+  color: var(--text);
+}
+
 .list-item:disabled,
 .character-card:disabled {
   opacity: 0.55;
