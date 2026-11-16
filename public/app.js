@@ -14,6 +14,26 @@ import ExtensionAnchor from './components/extension-anchor.js';
 
 let streamParser = null;
 
+const TAB_SHORT_LABELS = {
+  chat: 'CHAT',
+  chats: 'CHATS',
+  character: 'CHAR',
+  characters: 'CHARS',
+  connections: 'CONN',
+  extensions: 'EXT',
+  backgrounds: 'BACK',
+  context: 'CTX',
+  logprobs: 'PROBS',
+  personas: 'PERS',
+  settings: 'CFG'
+};
+
+function shortTabLabel(label) {
+  const value = String(label ?? '').trim();
+  if (!value) return '';
+  return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
+}
+
 function emptyCharacterForm() {
   return {
     name: '',
@@ -577,6 +597,9 @@ const app = createApp({
   methods: {
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
+    },
+    shortTabLabel(label) {
+      return shortTabLabel(label);
     },
     resizeAutosizeTextareas() {
       const elements = this.$el?.querySelectorAll('textarea.auto-grow') ?? [];
