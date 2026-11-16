@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['backend-llamacpp', 'backend-vllm', 'backgrounds', 'context-compaction', 'local-history', 'message-context', 'message-continue', 'message-editing', 'message-impersonate']);
+  assert.deepEqual(ids, ['backend-llamacpp', 'backend-vllm', 'backgrounds', 'context-compaction', 'local-history', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -55,6 +55,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-context': false,
     'message-continue': false,
     'message-editing': false,
+    'message-ghost': false,
     'message-impersonate': false
   });
   assert.ok(list.every(item => item.enabled === false));
@@ -65,6 +66,7 @@ test('applies multiple extension changes in one write', async () => {
   assert.equal(stored.extensions['message-context'], false);
   assert.equal(stored.extensions['message-continue'], false);
   assert.equal(stored.extensions['message-editing'], false);
+  assert.equal(stored.extensions['message-ghost'], false);
   assert.equal(stored.extensions['message-impersonate'], false);
 
   const restored = await extensions.setExtensionsEnabled(user, {
@@ -76,6 +78,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-context': true,
     'message-continue': true,
     'message-editing': true,
+    'message-ghost': true,
     'message-impersonate': true
   });
   assert.ok(restored.every(item => item.enabled === true));
@@ -99,7 +102,7 @@ test('stores extension data per user', async () => {
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles();
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'local-history', 'message-context', 'message-continue', 'message-editing', 'message-impersonate']);
+  assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'local-history', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 });
