@@ -19,7 +19,7 @@ lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, mod
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
 public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
-public/api.js: public extension API facade
+public/api.js: public extension API facade including prompt transforms, raw generation, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, settings panel, tab, and body registries
 public/extension-core/activity.js: shared busy state for extensions
@@ -48,6 +48,9 @@ extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
 extensions/message-context/client.js: message context button and temporary context tab
 extensions/message-context/style.css: message context extension styles
+extensions/context-compaction/manifest.json: context compaction extension manifest
+extensions/context-compaction/client.js: context compaction summary snapshots, per-swipe summary IDs, prompt transform, settings, and streaming UI
+extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
 extensions/backgrounds/client.js: backgrounds extension tab and selection logic
 extensions/backgrounds/style.css: backgrounds extension styles

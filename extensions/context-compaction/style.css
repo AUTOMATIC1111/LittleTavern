@@ -1,0 +1,54 @@
+.message:has(.compaction-body),
+.message.compaction-message {
+  background: rgba(122, 162, 247, 0.045);
+  border: 1px solid rgba(122, 162, 247, 0.18);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  margin: 0.45rem 0;
+}
+
+.message:has(.compaction-body) .message-gutter .avatar,
+.message.compaction-message .message-gutter .avatar {
+  background: rgba(122, 162, 247, 0.14);
+  color: var(--accent-strong);
+}
+
+.message:has(.compaction-body) .message-name,
+.message.compaction-message .message-name {
+  color: var(--accent-strong);
+}
+
+.compaction-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.compaction-text {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.compaction-reasoning {
+  white-space: pre-wrap;
+}
+
+.compaction-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.compaction-window {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.compaction-window .secondary-button {
+  align-self: flex-start;
+}

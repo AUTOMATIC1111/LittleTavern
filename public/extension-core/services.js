@@ -37,7 +37,7 @@ export function closeTemporaryTab() {
   requireApp().extensionCloseTemporaryTab();
 }
 
-export function buildMessageContext(index) {
-  return requireApp().extensionBuildMessageContext(index);
+export function buildMessageContext(index, options) {
+  return requireApp().extensionBuildMessageContext(index, options);
 }
 

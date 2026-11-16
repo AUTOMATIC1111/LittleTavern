@@ -4,6 +4,7 @@ export const anchorItems = reactive([]);
 export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
+export const promptTransforms = reactive([]);
 export const uiTabs = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
@@ -77,6 +78,31 @@ export function registerMessageBody(item) {
 
 export function registerReasoningBody(item) {
   return register(reasoningBodyRenderers, item);
+}
+
+export function registerPromptTransform(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Prompt transform must be an object');
+  }
+  if (typeof item.id !== 'string' || !item.id) {
+    throw new Error('Prompt transform id is required');
+  }
+  if (typeof item.apply !== 'function') {
+    throw new Error('Prompt transform apply must be a function');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Prompt transform order must be a number');
+  }
+  if (promptTransforms.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate prompt transform id: ${item.id}`);
+  }
+
+  promptTransforms.push(item);
+
+  return () => {
+    const index = promptTransforms.indexOf(item);
+    if (index !== -1) promptTransforms.splice(index, 1);
+  };
 }
 
 export function registerUiTab(item) {

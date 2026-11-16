@@ -6,7 +6,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { messageBodyRenderers, reasoningBodyRenderers, settingsPanels, uiTabs } from './extension-core/registry.js';
+import { messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -69,6 +69,20 @@ function emptyProviderForm() {
 
 function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
+}
+
+function applyPromptTransforms(messages, context) {
+  let result = messages;
+  const transforms = [...promptTransforms].sort((a, b) => (a.order || 0) - (b.order || 0));
+  for (const transform of transforms) {
+    try {
+      const next = transform.apply(result, context);
+      if (Array.isArray(next)) result = next;
+    } catch (error) {
+      console.error(`Prompt transform ${transform.id} failed`, error);
+    }
+  }
+  return result;
 }
 
 function reasoningOf(message) {
@@ -1497,28 +1511,58 @@ const app = createApp({
     extensionNotify(message) {
       this.error = String(message);
     },
-    async extensionBuildMessageContext(index) {
+    async extensionBuildMessageContext(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');
       if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
       const message = this.messages[index];
       if (!message) throw new Error('Message not found');
+      if (!isPlainObjectValue(options)) options = {};
+
+      const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
+      const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;
+      if (stored && Array.isArray(stored.messages) && stored.messages.length > 0) {
+        return {
+          messages: JSON.parse(JSON.stringify(stored.messages)),
+          segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
+          extra,
+          userName: typeof stored.userName === 'string' ? stored.userName : this.activeUserName,
+          characterName: typeof stored.characterName === 'string' ? stored.characterName : this.selectedCharacter.name,
+          targetIndex: index,
+          targetIsUser: Boolean(message.is_user),
+          totalMessages: this.messages.length,
+          stored: true
+        };
+      }
 
       const card = await this.ensureCharacterCard();
       const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
-      const end = message.is_user ? index + 1 : index;
+      const includeTarget = options.includeTarget === true;
+      const end = includeTarget ? index + 1 : (message.is_user ? index + 1 : index);
       const previous = index > 0 ? this.messages[index - 1] : null;
       const storedContinuation = message.extra?.continuation;
-      const continuation = storedContinuation === true || (
-        storedContinuation === undefined &&
-        !message.is_user &&
-        previous &&
-        !previous.is_user &&
-        !previous.is_system
-      );
-      const built = buildPromptWithSegments(card, this.activeUserName, this.messages.slice(0, end), persona, {
+      const continuation = typeof options.continuation === 'boolean'
+        ? options.continuation
+        : (includeTarget ? false : (storedContinuation === true || (
+          storedContinuation === undefined &&
+          !message.is_user &&
+          previous &&
+          !previous.is_user &&
+          !previous.is_system
+        )));
+      const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
+      const history = applyPromptTransforms(this.messages.slice(0, end), {
+        chat: this.chatInfo(),
+        characterName: this.selectedCharacter.name,
+        userName: this.activeUserName,
+        mode,
+        targetIndex: index,
+        targetMessage: message,
+        allMessages: this.messages,
+        end
+      });
+      const built = buildPromptWithSegments(card, this.activeUserName, history, persona, {
         continuation
       });
-      const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
 
       return {
         messages: built.messages,
@@ -1706,6 +1750,7 @@ const app = createApp({
       const controller = new AbortController();
       this.generationController = controller;
       let finalized = false;
+      let producedIndex = null;
       let generationModel = null;
       let generationUsage = null;
       let generationTimings = null;
@@ -1723,7 +1768,17 @@ const app = createApp({
         const card = await this.ensureCharacterCard();
         const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
-        const prompt = buildPrompt(card, this.activeUserName, history, persona, { continuation });
+        const promptMessages = applyPromptTransforms(history, {
+          chat: this.chatInfo(),
+          characterName: this.selectedCharacter.name,
+          userName: this.activeUserName,
+          mode: swipeIndex === null ? 'generation' : 'swipe',
+          targetIndex: swipeIndex,
+          targetMessage: swipeIndex === null ? null : this.messages[swipeIndex],
+          allMessages: this.messages,
+          end: history.length
+        });
+        const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, { continuation });
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {
@@ -1759,6 +1814,7 @@ const app = createApp({
         const meta = generationMeta();
         const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta);
         finalized = true;
+        if (added) producedIndex = swipeIndex === null ? this.messages.length - 1 : swipeIndex;
         await this.persistChat();
         if (added) {
           emitExtensionEvent('messagesChanged', {
@@ -1776,6 +1832,7 @@ const app = createApp({
           ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta))
           : false;
         if (added) {
+          producedIndex = swipeIndex === null ? this.messages.length - 1 : swipeIndex;
           try {
             await this.persistChat();
             emitExtensionEvent('messagesChanged', {
@@ -1799,7 +1856,7 @@ const app = createApp({
         this.generationController = null;
         this.resetStreamState();
         this.generationStartedAt = null;
-        emitExtensionEvent('generationFinished', { chat: this.chatInfo() });
+        emitExtensionEvent('generationFinished', { chat: this.chatInfo(), targetIndex: producedIndex, swipe: swipeIndex !== null });
       }
     },
     triggerCardImport() {

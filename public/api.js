@@ -11,10 +11,11 @@ import {
   buildMessageContext
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
-import { api as httpApi } from './http.js';
+import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerAnchor,
   registerMessageBody,
+  registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
   registerUiTab
@@ -40,6 +41,7 @@ import {
  * @property {number} [swipe_id]
  * @property {string} [gen_started]
  * @property {string} [gen_finished]
+ * @property {{messages: Object[], segments?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
  */
 
 /**
@@ -99,6 +101,7 @@ import {
  * @property {number} targetIndex Message index the context was built for.
  * @property {boolean} targetIsUser Whether the target message is a user message.
  * @property {number} totalMessages Total messages in the open chat.
+ * @property {boolean} [stored] Whether the returned prompt came from saved extra.promptContext.
  */
 
 function validateAction(action) {
@@ -171,6 +174,22 @@ function validateEvent(name, handler) {
   if (typeof handler !== 'function') throw new Error('Event handler must be a function');
 }
 
+function validatePromptTransform(transform) {
+  if (!transform || typeof transform !== 'object' || Array.isArray(transform)) {
+    throw new Error('Prompt transform must be an object');
+  }
+  if (typeof transform.id !== 'string' || !transform.id) {
+    throw new Error('Prompt transform id is required');
+  }
+  if (typeof transform.apply !== 'function') {
+    throw new Error('Prompt transform apply must be a function');
+  }
+  if (transform.order !== undefined && !Number.isFinite(transform.order)) {
+    throw new Error('Prompt transform order must be a number');
+  }
+  return transform;
+}
+
 export const api = Object.freeze({
   /** Public API version. */
   version: 1,
@@ -225,12 +244,75 @@ export const api = Object.freeze({
   context: Object.freeze({
     /**
      * Build the prompt messages that would be sent for a message.
+     * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string}} [options]
      * @returns {Promise<MessageContext>}
      */
-    forMessage(index) {
+    forMessage(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
-      return buildMessageContext(index);
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      return buildMessageContext(index, options);
+    }
+  }),
+
+  prompt: Object.freeze({
+    /**
+     * Register a transform that rewrites the chat history before a prompt is built.
+     * The returned array is passed to the next transform and then to prompt assembly.
+     * Context includes chat, characterName, userName, mode, targetIndex, targetMessage,
+     * allMessages, and end. Used for features such as context compaction.
+     * @param {{id: string, apply: (messages: MessageLike[], context: Object) => MessageLike[], order?: number}} transform
+     * @returns {() => void} Unregister function.
+     */
+    registerTransform(transform) {
+      return registerPromptTransform(validatePromptTransform(transform));
+    }
+  }),
+
+  generate: Object.freeze({
+    /**
+     * Stream a raw prompt through the default provider. The callback receives
+     * the same normalized events as normal chat generation.
+     * @param {Object[]} messages
+     * @param {{signal?: AbortSignal, onEvent?: (event: Object) => void}} [options]
+     * @returns {Promise<void>}
+     */
+    async stream(messages, options = {}) {
+      if (!Array.isArray(messages) || messages.length === 0) {
+        throw new Error('messages must be a non-empty array');
+      }
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      if (options.onEvent !== undefined && typeof options.onEvent !== 'function') {
+        throw new Error('options.onEvent must be a function');
+      }
+      await streamGenerate(messages, options.signal, event => {
+        if (typeof options.onEvent === 'function') options.onEvent(event);
+      });
+    }
+  }),
+
+  providers: Object.freeze({
+    /**
+     * List provider summaries and the default provider id.
+     * @returns {Promise<{providers: Object[], defaultProvider: string|null}>}
+     */
+    list() {
+      return httpApi.providers();
+    },
+
+    /**
+     * List models for a configured provider.
+     * @param {string} id Provider id.
+     * @returns {Promise<{provider: string, backend: string, models: Object[]}>}
+     */
+    models(id) {
+      if (typeof id !== 'string' || !id) throw new Error('Provider id is required');
+      return httpApi.providerModels(id, {});
     }
   }),
 
@@ -257,8 +339,9 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, message.header.before, message.name.after,
-     * message.time.after, message.actions, message.body.before, message.body.after.
+     * Anchors: chat.header.actions, chat.messages.after, message.header.before,
+     * message.name.after, message.time.after, message.actions, message.body.before,
+     * message.body.after.
      * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */
@@ -361,7 +444,7 @@ export const api = Object.freeze({
      * - chatClosed: {}
      * - messagesChanged: { source: string, messages: MessageLike[], chat: ChatInfo }
      * - streamDelta: { text: string }
-     * - generationFinished: { chat: ChatInfo }
+     * - generationFinished: { chat: ChatInfo, targetIndex: number|null, swipe: boolean }
      * @param {string} name
      * @param {(payload: any) => void} handler
      * @returns {() => void} Unsubscribe function.

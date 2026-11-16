@@ -330,6 +330,7 @@ export async function setup(api, extension) {
     computed: {
       targetTitle() {
         const number = String(this.context.targetIndex + 1).padStart(3, '0');
+        if (this.context.stored) return `Saved prompt for message #${number}`;
         return this.context.targetIsUser
           ? `Context including message #${number}`
           : `Context before message #${number}`;
@@ -496,8 +497,7 @@ ${text}`;
       anchor: 'message.actions',
       id: 'message-context.button',
       component: ContextButton,
-      order: 20,
-      when: ({ message }) => !message.is_system
+      order: 20
     }),
     api.ui.registerSettingsPanel({
       extension,
