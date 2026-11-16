@@ -332,6 +332,7 @@ const app = createApp({
       characterTokenRun: 0,
       activeTab: 'chat',
       temporaryTab: null,
+      temporaryTabPrevious: 'chat',
       backends: [],
       backendsLoaded: false,
       providers: [],
@@ -925,6 +926,7 @@ const app = createApp({
       }
       if (this.activeTab === tab && !this.temporaryTab) return;
       this.temporaryTab = null;
+      this.temporaryTabPrevious = 'chat';
       this.activeTab = tab;
       await this.$nextTick();
       this.resizeAutosizeTextareas();
@@ -942,6 +944,7 @@ const app = createApp({
       if (!tab.component) {
         throw new Error('Temporary tab component is required');
       }
+      if (this.activeTab !== 'temporary') this.temporaryTabPrevious = this.activeTab;
       this.temporaryTab = {
         label: tab.label.trim(),
         component: tab.component,
@@ -955,8 +958,11 @@ const app = createApp({
       this.closeTemporaryTab();
     },
     closeTemporaryTab() {
+      const hadTemporary = Boolean(this.temporaryTab);
+      const previous = this.temporaryTabPrevious || 'chat';
       this.temporaryTab = null;
-      if (this.activeTab === 'temporary') this.activeTab = 'chat';
+      this.temporaryTabPrevious = 'chat';
+      if (hadTemporary && this.activeTab === 'temporary') this.activeTab = previous;
     },
     providerParamsChanged(raw, stored) {
       let parsed;
@@ -1251,6 +1257,7 @@ const app = createApp({
     },
     async selectCharacter(character, openFirst = false, options = {}) {
       if (this.extensionBusy) return;
+      this.closeTemporaryTab();
       this.error = '';
       const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
       const keepEmpty = options.keepEmpty === true;
@@ -1328,6 +1335,7 @@ const app = createApp({
     },
     async startNewChat() {
       if (this.extensionBusy || !this.selectedCharacter) return;
+      this.closeTemporaryTab();
       this.error = '';
       this.chatLoading = true;
       try {
@@ -1371,6 +1379,7 @@ const app = createApp({
         return;
       }
       if (!this.selectedCharacter) return;
+      this.closeTemporaryTab();
       this.chatLoading = true;
       this.error = '';
       try {
@@ -1414,6 +1423,7 @@ const app = createApp({
       }
     },
     clearSelection() {
+      this.closeTemporaryTab();
       const hadChat = Boolean(this.selectedChat);
       this.selectedCharacter = null;
       this.selectedChat = null;
