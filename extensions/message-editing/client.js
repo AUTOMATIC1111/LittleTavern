@@ -12,6 +12,17 @@ function clone(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
+function sizeEditor(element) {
+  const current = element.offsetHeight;
+  const content = element.scrollHeight;
+  if (content > current) {
+    element.style.height = `${content}px`;
+    return;
+  }
+  element.style.height = 'auto';
+  element.style.height = `${element.scrollHeight}px`;
+}
+
 export function setup(api) {
   const state = reactive({
     index: null,
@@ -21,6 +32,17 @@ export function setup(api) {
   });
 
   let savePromise = null;
+  let restoreBottomOnMount = false;
+
+  function restoreEditorScroll(element) {
+    if (!restoreBottomOnMount) return;
+    requestAnimationFrame(() => {
+      if (!restoreBottomOnMount) return;
+      restoreBottomOnMount = false;
+      const container = element.closest('.messages');
+      if (container) container.scrollTop = container.scrollHeight;
+    });
+  }
 
   function isEditing(index) {
     return state.index === index;
@@ -31,6 +53,11 @@ export function setup(api) {
     const messages = api.messages.get();
     const message = messages[index];
     if (!message) return;
+    const container = document.querySelector('.messages');
+    const atBottom = container
+      ? container.scrollHeight - container.scrollTop - container.clientHeight <= 8
+      : false;
+    restoreBottomOnMount = atBottom && index === messages.length - 1;
     state.index = index;
     state.draft = message.mes || '';
     state.reasoningDraft = reasoningOf(message);
@@ -45,6 +72,7 @@ export function setup(api) {
     state.draft = '';
     state.reasoningDraft = '';
     state.saving = false;
+    restoreBottomOnMount = false;
     if (wasEditing) api.activity.end('message-editing');
   }
 
@@ -180,7 +208,7 @@ export function setup(api) {
 
   const MessageEditor = {
     props: ['message', 'index'],
-    template: `<textarea v-autosize class="message-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    template: `<textarea class="message-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
     computed: {
       draft() {
         return state.draft;
@@ -191,8 +219,9 @@ export function setup(api) {
     },
     mounted() {
       this.$nextTick(() => {
-        this.$el.focus();
+        this.$el.focus({ preventScroll: true });
         this.resize();
+        restoreEditorScroll(this.$el);
       });
     },
     updated() {
@@ -203,16 +232,14 @@ export function setup(api) {
         state.draft = event.target.value;
       },
       resize() {
-        const element = this.$el;
-        element.style.height = 'auto';
-        element.style.height = `${element.scrollHeight}px`;
+        sizeEditor(this.$el);
       }
     }
   };
 
   const ReasoningEditor = {
     props: ['message', 'index'],
-    template: `<textarea v-autosize class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
+    template: `<textarea class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
     computed: {
       draft() {
         return state.reasoningDraft;
@@ -222,7 +249,10 @@ export function setup(api) {
       }
     },
     mounted() {
-      this.$nextTick(() => this.resize());
+      this.$nextTick(() => {
+        this.resize();
+        restoreEditorScroll(this.$el);
+      });
     },
     updated() {
       this.$nextTick(() => this.resize());
@@ -232,9 +262,7 @@ export function setup(api) {
         state.reasoningDraft = event.target.value;
       },
       resize() {
-        const element = this.$el;
-        element.style.height = 'auto';
-        element.style.height = `${element.scrollHeight}px`;
+        sizeEditor(this.$el);
       }
     }
   };
