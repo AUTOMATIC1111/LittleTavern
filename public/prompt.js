@@ -3,8 +3,7 @@ const PERSONA_FIELD_LABELS = {
   personality: 'Personality',
   scenario: 'Scenario',
   mes_example: 'Example messages',
-  system_prompt: 'System prompt',
-  post_history_instructions: 'Post-history instructions'
+  system_prompt: 'System prompt'
 };
 
 export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
@@ -31,11 +30,20 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
   if (character?.scenario) {
     systemParts.push({ category: 'card', text: `Scenario: ${substitute(character.scenario, name, userName)}` });
   }
-  if (character?.post_history_instructions) {
-    systemParts.push({ category: 'card', text: substitute(character.post_history_instructions, name, userName) });
-  }
   const personaPart = buildPersonaPart(persona, name, userName);
   if (personaPart) systemParts.push({ category: 'persona', text: personaPart });
+
+  const postHistoryParts = [];
+  if (character?.post_history_instructions) {
+    postHistoryParts.push({ category: 'card', text: substitute(character.post_history_instructions, name, userName) });
+  }
+  if (persona) {
+    const selected = Array.isArray(persona.personaFields) ? persona.personaFields : ['description'];
+    const personaPostHistory = String(persona.post_history_instructions ?? '').trim();
+    if (selected.includes('post_history_instructions') && personaPostHistory) {
+      postHistoryParts.push({ category: 'persona', text: substitute(personaPostHistory, name, userName) });
+    }
+  }
 
   const history = [];
   const segments = systemParts.map(part => ({ ...part }));
@@ -61,6 +69,11 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
     { role: 'system', content: systemParts.map(part => part.text).join('\n\n') },
     ...history
   ];
+
+  for (const part of postHistoryParts) {
+    prompt.push({ role: 'system', content: part.text });
+    segments.push(part);
+  }
 
   if (options.continuation) {
     prompt.push({ role: 'user', content: EMPTY_CONTINUATION_PROMPT });

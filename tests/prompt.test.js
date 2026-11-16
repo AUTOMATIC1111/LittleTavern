@@ -95,6 +95,38 @@ test('appends an empty-message continuation prompt', () => {
   assert.deepEqual(built.segments[built.segments.length - 1], { category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
 });
 
+test('appends post-history instructions after chat history', () => {
+  const built = buildPromptWithSegments({
+    name: 'Iris',
+    system_prompt: 'System card.',
+    post_history_instructions: 'Stay as {{char}}.'
+  }, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' },
+    { is_user: true, mes: 'Anything on the wire?' }
+  ], {
+    name: 'Mara',
+    post_history_instructions: 'Speak as {{user}}.',
+    personaFields: ['post_history_instructions']
+  });
+
+  assert.deepEqual(built.messages.map(message => message.role), [
+    'system',
+    'assistant',
+    'user',
+    'system',
+    'system'
+  ]);
+  assert.ok(!built.messages[0].content.includes('Stay as Iris.'));
+  assert.deepEqual(built.messages.slice(3), [
+    { role: 'system', content: 'Stay as Iris.' },
+    { role: 'system', content: 'Speak as Master.' }
+  ]);
+  assert.deepEqual(built.segments.slice(-2), [
+    { category: 'card', text: 'Stay as Iris.' },
+    { category: 'persona', text: 'Speak as Master.' }
+  ]);
+});
+
 test('builds ordered prompt segments with categories', () => {
   const character = {
     name: 'Iris',
