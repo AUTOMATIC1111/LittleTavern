@@ -785,15 +785,17 @@ html.no-blur .character-sidebar {
 }
 
 .avatar-large {
-  width: 72px;
-  height: 72px;
-  font-size: 1.5rem;
+  width: 128px;
+  height: 128px;
+  font-size: 2.75rem;
 }
 
 .avatar-editor {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 1rem;
+  grid-area: avatar;
+  align-self: start;
 }
 
 .hidden-file {
@@ -1708,10 +1710,17 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .character-edit-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "avatar actions"
+    "avatar fields";
   align-items: center;
   gap: 1rem;
+}
+
+.character-edit-fields {
+  grid-area: fields;
 }
 
 .character-edit-actions {
@@ -1719,7 +1728,17 @@ input[type="color"]::-webkit-color-swatch {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-left: auto;
+  grid-area: actions;
+}
+
+@media (max-width: 760px) {
+  .character-edit-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "avatar"
+      "actions"
+      "fields";
+  }
 }
 
 .modal-footer > button,

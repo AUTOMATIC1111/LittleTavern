@@ -297,31 +297,31 @@
                     </div>
                     <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
                   </div>
+                  <div class="field-row three character-edit-fields">
+                    <label>
+                      <div class="field-head">
+                        <span>Name</span>
+                        <span class="field-count">{{ characterFieldCount('name') }}</span>
+                      </div>
+                      <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
+                    </label>
+                    <label>
+                      <div class="field-head">
+                        <span>Author</span>
+                      </div>
+                      <input v-model.trim="characterEditForm.creator" type="text" aria-label="Author">
+                    </label>
+                    <label>
+                      <div class="field-head">
+                        <span>Version</span>
+                      </div>
+                      <input v-model.trim="characterEditForm.character_version" type="text" aria-label="Character version">
+                    </label>
+                  </div>
                   <div class="character-edit-actions">
                     <button type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
                     <button type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
                   </div>
-                </div>
-                <div class="field-row three">
-                  <label>
-                    <div class="field-head">
-                      <span>Name</span>
-                      <span class="field-count">{{ characterFieldCount('name') }}</span>
-                    </div>
-                    <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
-                  </label>
-                  <label>
-                    <div class="field-head">
-                      <span>Author</span>
-                    </div>
-                    <input v-model.trim="characterEditForm.creator" type="text" aria-label="Author">
-                  </label>
-                  <label>
-                    <div class="field-head">
-                      <span>Version</span>
-                    </div>
-                    <input v-model.trim="characterEditForm.character_version" type="text" aria-label="Character version">
-                  </label>
                 </div>
                 <p v-if="avatarError" class="error">{{ avatarError }}</p>
                 <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
