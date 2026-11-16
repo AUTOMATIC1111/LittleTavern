@@ -198,7 +198,11 @@
                     <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
                       <span class="icon icon-chevron" aria-hidden="true"></span>
                     </button>
-                    <span class="swipes">{{ (message.swipe_id || 0) + 1 }} / {{ message.swipes.length }}</span>
+                    <div class="swipes" :aria-label="`${(message.swipe_id || 0) + 1} of ${message.swipes.length}`">
+                      <span>{{ (message.swipe_id || 0) + 1 }}</span>
+                      <hr class="swipe-rule" aria-hidden="true">
+                      <span>{{ message.swipes.length }}</span>
+                    </div>
                     <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
                       <span class="icon icon-chevron" aria-hidden="true"></span>
                     </button>
