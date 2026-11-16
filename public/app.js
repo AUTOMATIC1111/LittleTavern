@@ -1404,6 +1404,57 @@ const app = createApp({
       const data = await httpApi.chats(character.id);
       this.chats = data.chats;
     },
+    async renameChat(chat) {
+      if (!this.selectedCharacter) return;
+      const input = window.prompt('Rename chat', chat.name);
+      if (input === null) return;
+      const name = input.trim();
+      if (!name || name === chat.name) return;
+      this.error = '';
+      try {
+        const data = await httpApi.renameChat(this.selectedCharacter.id, chat.name, name);
+        if (this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name) {
+          this.selectedChat = { ...this.selectedChat, name: data.chat.name };
+          this.rememberLastChat();
+        }
+        await this.loadChats(this.selectedCharacter);
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+    async deleteChat(chat) {
+      if (!this.selectedCharacter) return;
+      if (!window.confirm(`Delete chat "${chat.name}"?`)) return;
+      this.error = '';
+      try {
+        await httpApi.deleteChat(this.selectedCharacter.id, chat.name);
+        const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
+        await this.loadChats(this.selectedCharacter);
+        if (wasSelected) {
+          try {
+            localStorage.removeItem(this.lastChatStorageKey());
+          } catch {}
+          this.selectedChat = null;
+          this.chatHeader = null;
+          this.chatRevision = null;
+          this.chatWarnings = [];
+          this.messages = [];
+          emitExtensionEvent('chatClosed', {});
+          await this.startNewChat();
+        }
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+    downloadChat(chat) {
+      if (!this.selectedCharacter) return;
+      const link = document.createElement('a');
+      link.href = httpApi.chatDownloadUrl(this.selectedCharacter.id, chat.name);
+      link.download = `${chat.name}.jsonl`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    },
     async startNewChat() {
       if (this.extensionBusy || !this.selectedCharacter) return;
       this.closeTemporaryTab();

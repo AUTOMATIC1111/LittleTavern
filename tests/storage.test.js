@@ -266,3 +266,36 @@ test('treats an empty file as a new chat', async () => {
   const result = await storage.saveChat(alice, 'Mira', 'empty', loaded, { backupThrottleMs: 0 });
   assert.ok(result.revision);
 });
+
+test('renames a chat without touching its contents', async () => {
+  const saved = await storage.saveChat(alice, 'Mira', 'old name', {
+    messages: [{ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} }]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+  const before = await fs.readFile(saved.path, 'utf8');
+
+  const renamed = await storage.renameChat(alice, 'Mira', 'old name', 'new name');
+  assert.equal(renamed.name, 'new name');
+
+  await assert.rejects(storage.loadChat(alice, 'Mira', 'old name'), storage.ChatNotFoundError);
+  assert.equal(await storage.readChatFile(alice, 'Mira', 'new name'), before);
+  const loaded = await storage.loadChat(alice, 'Mira', 'new name');
+  assert.equal(loaded.revision, saved.revision);
+  assert.equal(loaded.messages[0].mes, 'Kept.');
+});
+
+test('refuses to rename onto an existing chat', async () => {
+  await storage.saveChat(alice, 'Mira', 'first', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+  await storage.saveChat(alice, 'Mira', 'second', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  await assert.rejects(storage.renameChat(alice, 'Mira', 'first', 'second'), storage.InvalidChatError);
+  await assert.rejects(storage.renameChat(alice, 'Mira', 'missing', 'other'), storage.ChatNotFoundError);
+});
+
+test('deletes a chat file', async () => {
+  await storage.saveChat(alice, 'Mira', 'to delete', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  const result = await storage.deleteChat(alice, 'Mira', 'to delete');
+  assert.equal(result.name, 'to delete');
+  await assert.rejects(storage.loadChat(alice, 'Mira', 'to delete'), storage.ChatNotFoundError);
+  await assert.rejects(storage.deleteChat(alice, 'Mira', 'to delete'), storage.ChatNotFoundError);
+});

@@ -113,15 +113,28 @@
                     <span class="item-title">New chat</span>
                     <span class="chat-preview">Start a fresh conversation</span>
                   </button>
-                  <button v-for="chat in chats" :key="chat.name" type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
-                    <span class="item-title">{{ chat.name }}</span>
-                    <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
-                    <span class="chat-meta">
-                      {{ chat.messageCount }} messages
-                      <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
-                    </span>
-                    <span v-if="chat.error" class="tag error-tag">unreadable</span>
-                  </button>
+                  <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
+                    <button type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+                      <span class="item-title">{{ chat.name }}</span>
+                      <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
+                      <span class="chat-meta">
+                        {{ chat.messageCount }} messages
+                        <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+                      </span>
+                      <span v-if="chat.error" class="tag error-tag">unreadable</span>
+                    </button>
+                    <div class="chat-item-actions">
+                      <button type="button" class="icon-button chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
+                        <span class="icon icon-rename" aria-hidden="true"></span>
+                      </button>
+                      <button type="button" class="icon-button chat-action" title="Download chat" aria-label="Download chat" @click="downloadChat(chat)">
+                        <span class="icon icon-download" aria-hidden="true"></span>
+                      </button>
+                      <button type="button" class="icon-button chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
+                        <span class="icon icon-delete" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </template>
               <p v-else class="empty">Choose a character from the right panel.</p>

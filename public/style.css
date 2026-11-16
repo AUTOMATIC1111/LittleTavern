@@ -220,6 +220,9 @@ select:focus-visible {
 .icon-tab-backgrounds { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M2%2019.5L8.8%207.8l4.4%206.5%202.9-4.1L22%2019.5H2Z%22%2F%3E%3Ccircle%20cx%3D%2217.5%22%20cy%3D%226%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-tab-settings { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M10.6%202.2h2.8l.5%202.8c.7.2%201.4.5%202%20.9l2.4-1.5%202%202-1.5%202.4c.4.6.7%201.3.9%202l2.8.5v2.8l-2.8.5c-.2.7-.5%201.4-.9%202l1.5%202.4-2%202-2.4-1.5c-.6.4-1.3.7-2%20.9l-.5%202.8h-2.8l-.5-2.8c-.7-.2-1.4-.5-2-.9l-2.4%201.5-2-2%201.5-2.4c-.4-.6-.7-1.3-.9-2l-2.8-.5v-2.8l2.8-.5c.2-.7.5-1.4.9-2L3.7%206.4l2-2%202.4%201.5c.6-.4%201.3-.7%202-.9l.5-2.8ZM12%208.7a3.3%203.3%200%201%200%200%206.6%203.3%203.3%200%200%200%200-6.6Z%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-send { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201792%201792%22%20fill%3D%22black%22%3E%3Cg%20transform%3D%22translate%280%2C1536%29%20scale%281%2C-1%29%22%3E%3Cpath%20d%3D%22M1764%201525q33%20-24%2027%20-64l-256%20-1536q-5%20-29%20-32%20-45q-14%20-8%20-31%20-8q-11%200%20-24%205l-453%20185l-242%20-295q-18%20-23%20-49%20-23q-13%200%20-22%204q-19%207%20-30.5%2023.5t-11.5%2036.5v349l864%201059l-1069%20-925l-395%20162q-37%2014%20-40%2055q-2%2040%2032%2059l1664%20960q15%209%2032%209q20%200%2036%20-11z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
+.icon-rename { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M3%2017.25V21h3.75L17.81%209.94l-3.75-3.75L3%2017.25Z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M20.71%207.04a1%201%200%200%200%200-1.41l-2.34-2.34a1%201%200%200%200-1.41%200l-1.83%201.83%203.75%203.75%201.83-1.83Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.icon-download { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M11%203h2v9.2l3.1-3.1%201.4%201.4L12%2016l-5.5-5.5%201.4-1.4L11%2012.2V3Z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M4%2018h16v3H4z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.icon-delete { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M9.5%202.5h5l.8%202H20v2H4v-2h4.7l.8-2Z%22%3E%3C%2Fpath%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M5.5%208h13l-.9%2011.5a2%202%200%200%201-2%202H8.4a2%202%200%200%201-2-2L5.5%208Zm3.2%202.8v7.4h1.3v-7.4H8.7Zm2.65%200v7.4h1.3v-7.4h-1.3Zm2.65%200v7.4h1.3v-7.4H14Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
 
 .picker {
   width: min(420px, 100%);
@@ -716,6 +719,62 @@ html.no-blur .character-sidebar {
 .chat-item .chat-meta {
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+.chat-item-row {
+  position: relative;
+  min-width: 0;
+}
+
+.chat-item-row .chat-item {
+  padding-right: 0.7rem;
+}
+
+.chat-item-row .item-title {
+  padding-right: 5.1rem;
+}
+
+.chat-item-actions {
+  position: absolute;
+  top: 0.32rem;
+  right: 0.32rem;
+  display: flex;
+  gap: 0.05rem;
+  padding: 0;
+  border-radius: 7px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.chat-item-row:hover .chat-item-actions,
+.chat-item-row:focus-within .chat-item-actions,
+.chat-item-row .chat-item.active + .chat-item-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-item-actions .chat-action {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+
+.chat-item-actions .chat-action:hover {
+  color: var(--text);
+  background: var(--panel-raised);
+}
+
+.chat-item-actions .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (hover: none) {
+  .chat-item-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .tag {

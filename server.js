@@ -21,9 +21,12 @@ import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import {
   ChatNotFoundError,
   CorruptChatError,
+  deleteChat,
   InvalidChatError,
   listChats,
   loadChat,
+  readChatFile,
+  renameChat,
   RevisionConflictError,
   RevisionRequiredError,
   saveChat
@@ -261,16 +264,17 @@ async function handleGenerate(request, response) {
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
+  const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !cardMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((avatarMatch || cardMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
     return true;
@@ -357,13 +361,81 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   let chatName = null;
-  if (chatMatch) {
+  if (chatMatch || downloadMatch) {
     try {
-      chatName = decodeURIComponent(chatMatch[2]);
+      chatName = decodeURIComponent((chatMatch || downloadMatch)[2]);
     } catch {
       sendJson(response, 400, { error: 'Invalid chat name' });
       return true;
     }
+  }
+
+  if (downloadMatch) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    let content;
+    try {
+      content = await readChatFile(user, characterId, chatName);
+    } catch (error) {
+      if (error instanceof ChatNotFoundError) {
+        sendJson(response, 404, { error: error.message });
+        return true;
+      }
+      throw error;
+    }
+    const body = Buffer.from(content, 'utf8');
+    response.writeHead(200, {
+      'Content-Type': 'application/jsonl; charset=utf-8',
+      'Content-Length': body.length,
+      'Content-Disposition': `attachment; filename="${chatName.replace(/["\\\r\n]/g, '_')}.jsonl"; filename*=UTF-8''${encodeURIComponent(chatName)}.jsonl`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    response.end(request.method === 'HEAD' ? undefined : body);
+    return true;
+  }
+
+  if (chatMatch && request.method === 'PATCH') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.name !== 'string') {
+      sendJson(response, 400, { error: 'Invalid chat name' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, { chat: await renameChat(user, characterId, chatName, body.name) });
+    } catch (error) {
+      if (error instanceof ChatNotFoundError) {
+        sendJson(response, 404, { error: error.message });
+        return true;
+      }
+      if (error instanceof InvalidChatError || (!error.code && error.message)) {
+        sendJson(response, 400, { error: error.message });
+        return true;
+      }
+      throw error;
+    }
+    return true;
+  }
+
+  if (chatMatch && request.method === 'DELETE') {
+    try {
+      sendJson(response, 200, await deleteChat(user, characterId, chatName));
+    } catch (error) {
+      if (error instanceof ChatNotFoundError) {
+        sendJson(response, 404, { error: error.message });
+        return true;
+      }
+      throw error;
+    }
+    return true;
   }
 
   if (listMatch && request.method === 'POST') {
