@@ -12,6 +12,44 @@ function clone(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
+function updateMessageParts(parts, draft, reasoningDraft, updateText, updateReasoning) {
+  if (!Array.isArray(parts)) return null;
+
+  let textApplied = false;
+  let reasoningApplied = false;
+  const next = [];
+
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue;
+    if (part.type === 'text') {
+      if (!updateText) {
+        next.push(part);
+        continue;
+      }
+      if (textApplied) continue;
+      textApplied = true;
+      next.push({ ...part, text: draft });
+      continue;
+    }
+    if (part.type === 'reasoning') {
+      if (!updateReasoning) {
+        next.push(part);
+        continue;
+      }
+      if (reasoningApplied) continue;
+      reasoningApplied = true;
+      next.push({ ...part, text: reasoningDraft });
+      continue;
+    }
+    next.push(part);
+  }
+
+  if (updateText && !textApplied && draft) next.push({ type: 'text', text: draft });
+  if (updateReasoning && !reasoningApplied && reasoningDraft) next.unshift({ type: 'reasoning', text: reasoningDraft });
+
+  return next;
+}
+
 function sizeEditor(element) {
   const current = element.offsetHeight;
   const content = element.scrollHeight;
@@ -109,8 +147,12 @@ export function setup(api) {
       updated.swipes = [...message.swipes];
       updated.swipes[message.swipe_id] = state.draft;
     }
+
+    const textChanged = state.draft !== (message.mes || '');
+    const reasoningChanged = state.reasoningDraft !== originalReasoning;
     const hasParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
-    if (state.reasoningDraft !== originalReasoning) {
+
+    if (reasoningChanged) {
       updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
       if (Array.isArray(updated.swipes) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
         const info = Array.isArray(updated.swipe_info) ? [...updated.swipe_info] : [];
@@ -123,17 +165,21 @@ export function setup(api) {
         updated.swipe_info = info;
       }
     }
-    if (hasParts) {
-      updated.extra = { ...(updated.extra || message.extra || {}) };
-      delete updated.extra.parts;
-      if (Array.isArray(updated.swipe_info) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
-        const info = [...updated.swipe_info];
-        const current = info[updated.swipe_id];
-        if (current && typeof current === 'object' && current.extra) {
-          const extra = { ...current.extra };
-          delete extra.parts;
-          info[updated.swipe_id] = { ...current, extra };
-          updated.swipe_info = info;
+
+    if (hasParts && (textChanged || reasoningChanged)) {
+      const parts = updateMessageParts(message.extra.parts, state.draft, state.reasoningDraft, textChanged, reasoningChanged);
+      if (parts) {
+        updated.extra = { ...(updated.extra || message.extra || {}), parts };
+        if (Array.isArray(updated.swipe_info) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
+          const info = [...updated.swipe_info];
+          const current = info[updated.swipe_id];
+          if (current && typeof current === 'object') {
+            info[updated.swipe_id] = {
+              ...current,
+              extra: { ...(current.extra || {}), parts: clone(parts) }
+            };
+            updated.swipe_info = info;
+          }
         }
       }
     }

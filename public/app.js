@@ -127,7 +127,7 @@ function cleanParts(parts) {
       continue;
     }
     if (part.type === 'tool') {
-      result.push({
+      const item = {
         type: 'tool',
         callId: typeof part.callId === 'string' ? part.callId : '',
         name: typeof part.name === 'string' ? part.name : '',
@@ -135,7 +135,9 @@ function cleanParts(parts) {
         result: typeof part.result === 'string' ? part.result : '',
         display: typeof part.display === 'string' ? part.display : '',
         error: typeof part.error === 'string' ? part.error : ''
-      });
+      };
+      if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+      result.push(item);
     }
   }
   return result;
@@ -200,18 +202,19 @@ function mergeTimings(current, next) {
 
 function normalizeToolOutput(output) {
   if (typeof output === 'string') {
-    return { content: output, display: output, error: '' };
+    return { content: output, display: output, error: '', data: null };
   }
   if (!isPlainObjectValue(output)) {
     const text = output === undefined || output === null ? '' : String(output);
-    return { content: text, display: text, error: '' };
+    return { content: text, display: text, error: '', data: null };
   }
   const content = typeof output.content === 'string'
     ? output.content
     : (output.content === undefined || output.content === null ? '' : JSON.stringify(output.content));
   const display = typeof output.display === 'string' ? output.display : content;
   const error = typeof output.error === 'string' ? output.error : '';
-  return { content: content || (error ? `Error: ${error}` : ''), display: display || content || error, error };
+  const data = isPlainObjectValue(output.data) ? JSON.parse(JSON.stringify(output.data)) : null;
+  return { content: content || (error ? `Error: ${error}` : ''), display: display || content || error, error, data };
 }
 
 function isPlainObjectValue(value) {
@@ -1019,6 +1022,11 @@ const app = createApp({
       const renderer = this.extensionMessageBodyRenderers.find(item => item.when(message, index));
       return renderer ? renderer.component : null;
     },
+    resolveToolBody(part) {
+      if (!part || part.error) return null;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      return tool && tool.component ? tool.component : null;
+    },
     resolveReasoningBody(message, index) {
       const renderer = this.extensionReasoningBodyRenderers.find(item => item.when(message, index));
       return renderer ? renderer.component : null;
@@ -1744,7 +1752,7 @@ const app = createApp({
       this.streamingReasoning += text;
     },
     pushStreamingTool(part) {
-      this.streamingParts.push({
+      const item = {
         type: 'tool',
         callId: part.callId || '',
         name: part.name || '',
@@ -1752,7 +1760,9 @@ const app = createApp({
         result: part.result || '',
         display: part.display || '',
         error: part.error || ''
-      });
+      };
+      if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+      this.streamingParts.push(item);
       this.scrollMessagesToBottom();
     },
     scrollMessagesToBottom(force = false) {
@@ -2374,6 +2384,7 @@ const app = createApp({
             let result = '';
             let display = '';
             let error = '';
+            let data = null;
             if (!tool) {
               error = `Unknown tool: ${call.name}`;
               result = `Error: ${error}`;
@@ -2390,6 +2401,7 @@ const app = createApp({
                 result = normalized.content;
                 display = normalized.display;
                 error = normalized.error;
+                data = normalized.data;
               } catch (toolError) {
                 error = toolError?.message || 'Tool failed';
                 result = `Error: ${error}`;
@@ -2403,7 +2415,8 @@ const app = createApp({
               arguments: call.arguments,
               result,
               display,
-              error
+              error,
+              data
             });
           }
         }

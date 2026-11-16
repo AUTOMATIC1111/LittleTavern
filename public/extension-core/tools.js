@@ -24,6 +24,11 @@ export function registerTool(tool) {
   if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
 
+  const componentType = typeof tool.component;
+  if (tool.component !== undefined && (componentType !== 'object' || !tool.component) && componentType !== 'function') {
+    throw new Error('Tool component must be a Vue component');
+  }
+
   if (registeredTools.some(item => item.id === id)) throw new Error(`Duplicate tool id: ${id}`);
   if (registeredTools.some(item => item.name === name)) throw new Error(`Duplicate tool name: ${name}`);
 
@@ -32,7 +37,8 @@ export function registerTool(tool) {
     name,
     description,
     parameters: tool.parameters,
-    execute: tool.execute
+    execute: tool.execute,
+    component: tool.component
   };
   registeredTools.push(item);
 

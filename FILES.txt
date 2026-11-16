@@ -51,7 +51,8 @@ extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
 extensions/tool-roll/manifest.json: dice roller tool extension manifest
-extensions/tool-roll/client.js: dice roller tool definition and dice expression evaluator
+extensions/tool-roll/client.js: dice roller tool definition, dice expression evaluator, and roll card renderer
+extensions/tool-roll/style.css: roll card and dice styles
 extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, and settings
 extensions/logprobs/style.css: logprobs extension styles

@@ -94,8 +94,11 @@ import {
  * @property {string} description What the tool does and when to use it.
  * @property {Object} parameters JSON Schema object for the tool arguments.
  * @property {(args: Object, context: {chat: ChatInfo|null, callId: string, name: string}) => Object|string|Promise<Object|string>} execute
- *   Runs the tool. Return a string, or an object with content (sent to the model)
- *   and display (rendered in the chat), plus optional error.
+ *   Runs the tool. Return a string, or an object with content (sent to the model),
+ *   display (fallback chat text), optional data (structured result for component),
+ *   and optional error.
+ * @property {Object|Function} [component] Vue component that renders this tool part in chat.
+ *   Receives a part prop containing name, arguments, result, display, and data.
  */
 
 /**

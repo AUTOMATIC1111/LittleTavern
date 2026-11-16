@@ -258,6 +258,7 @@
                           <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                           <div v-if="part.draft" v-html="part.draft"></div>
                         </div>
+                        <component v-else-if="part.type === 'tool' && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part"></component>
                         <div v-else-if="part.type === 'tool'" class="message-tool" :class="{ 'tool-error': part.error }">
                           <div class="message-tool-head">
                             <span class="message-tool-name">{{ part.name }}</span>
@@ -274,6 +275,18 @@
                       <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
                       <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
                     </div>
+                    <template v-if="messageParts(message)">
+                      <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
+                        <component v-if="part.type === 'tool' && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part"></component>
+                        <div v-else-if="part.type === 'tool'" class="message-tool" :class="{ 'tool-error': part.error }">
+                          <div class="message-tool-head">
+                            <span class="message-tool-name">{{ part.name }}</span>
+                            <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                          </div>
+                          <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                        </div>
+                      </template>
+                    </template>
                     <component :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
                   </template>
                   <template v-else-if="messageParts(message)">
@@ -282,6 +295,7 @@
                         <div class="reasoning-body" v-html="renderMarkdown(part.text)"></div>
                       </div>
                       <div v-else-if="part.type === 'text'" class="message-body" v-html="renderMarkdown(part.text)"></div>
+                      <component v-else-if="part.type === 'tool' && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part"></component>
                       <div v-else-if="part.type === 'tool'" class="message-tool" :class="{ 'tool-error': part.error }">
                         <div class="message-tool-head">
                           <span class="message-tool-name">{{ part.name }}</span>
@@ -328,6 +342,7 @@
                         <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                         <div v-if="part.draft" v-html="part.draft"></div>
                       </div>
+                      <component v-else-if="part.type === 'tool' && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part"></component>
                       <div v-else-if="part.type === 'tool'" class="message-tool" :class="{ 'tool-error': part.error }">
                         <div class="message-tool-head">
                           <span class="message-tool-name">{{ part.name }}</span>
