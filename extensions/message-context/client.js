@@ -308,6 +308,11 @@ export async function setup(api, extension) {
           </article>
         </div>
 
+        <details v-if="rawResponse !== null" class="context-raw">
+          <summary>Model response</summary>
+          <pre>{{ rawResponse }}</pre>
+        </details>
+
         <details class="context-raw">
           <summary>Raw prompt JSON</summary>
           <pre>{{ rawJson }}</pre>
@@ -343,6 +348,10 @@ export async function setup(api, extension) {
       },
       contextMap() {
         return buildContextMap(this.context, this.exactCounts, this.countReasoning);
+      },
+      rawResponse() {
+        const value = this.context?.extra?.rawResponse;
+        return typeof value === 'string' ? value : null;
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);

@@ -38,6 +38,9 @@ public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: message editing extension client
 extensions/message-editing/style.css: message editing extension styles
+extensions/message-continue/manifest.json: message continue extension manifest
+extensions/message-continue/client.js: message continue extension client and streaming UI
+extensions/message-continue/style.css: message continue extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest

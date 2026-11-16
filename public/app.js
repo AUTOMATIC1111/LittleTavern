@@ -1637,7 +1637,7 @@ const app = createApp({
 
       const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
       const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;
-      if (stored && Array.isArray(stored.messages) && stored.messages.length > 0) {
+      if (options.skipStored !== true && stored && Array.isArray(stored.messages) && stored.messages.length > 0) {
         return {
           messages: JSON.parse(JSON.stringify(stored.messages)),
           segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
@@ -1680,6 +1680,12 @@ const app = createApp({
       const built = buildPromptWithSegments(card, this.activeUserName, history, persona, {
         continuation
       });
+
+      if (typeof options.appendPrompt === 'string' && options.appendPrompt.trim()) {
+        const category = typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension';
+        built.messages.push({ role: 'user', content: options.appendPrompt });
+        built.segments.push({ category, text: options.appendPrompt });
+      }
 
       return {
         messages: built.messages,

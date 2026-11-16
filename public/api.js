@@ -8,7 +8,9 @@ import {
   notify,
   openTemporaryTab as openTemporaryTabService,
   closeTemporaryTab as closeTemporaryTabService,
-  buildMessageContext
+  buildMessageContext,
+  renderMarkdown,
+  scrollToBottom
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { api as httpApi, streamGenerate } from './http.js';
@@ -257,7 +259,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string}} [options]
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, appendPrompt?: string, appendCategory?: string}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {
@@ -351,9 +353,9 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, chat.messages.after, message.header.before,
-     * message.name.after, message.time.after, message.actions, message.body.before,
-     * message.body.after.
+     * Anchors: chat.header.actions, chat.messages.after, composer.actions,
+     * message.header.before, message.name.after, message.time.after, message.actions,
+     * message.body.before, message.body.after.
      * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */
@@ -413,6 +415,22 @@ export const api = Object.freeze({
      */
     closeTemporaryTab() {
       closeTemporaryTabService();
+    },
+
+    /**
+     * Render chat markdown with the current UI settings.
+     * @param {string} text
+     * @returns {string}
+     */
+    renderMarkdown(text) {
+      return renderMarkdown(text);
+    },
+
+    /**
+     * Scroll the chat to the bottom when the user is following the end.
+     */
+    scrollToBottom() {
+      scrollToBottom();
     },
 
     /**

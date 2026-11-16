@@ -1,0 +1,259 @@
+import { reactive } from 'vue';
+
+const CONTINUE_PROMPT = 'Continue the last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation text, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not repeat or restate any part of the last message, do not switch speakers, and do not add commentary.';
+
+const CONTINUE_USER_PROMPT = 'Continue the user\'s last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation of that user message, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not write an assistant reply, do not switch speakers, do not repeat or restate any part of the last message, and do not add commentary.';
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function createContinuationSwipe(message, text, reasoning, meta) {
+  const swipes = Array.isArray(message.swipes) && message.swipes.length
+    ? [...message.swipes]
+    : [String(message.mes ?? '')];
+  const swipeInfo = Array.isArray(message.swipe_info) ? JSON.parse(JSON.stringify(message.swipe_info)) : [];
+  const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
+    ? message.swipe_id
+    : 0;
+
+  while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
+  if (!Array.isArray(message.swipe_info) && swipeInfo[current]) {
+    swipeInfo[current] = {
+      send_date: message.send_date,
+      gen_started: message.gen_started,
+      gen_finished: message.gen_finished,
+      extra: JSON.parse(JSON.stringify(message.extra || {}))
+    };
+  }
+
+  const extra = {};
+  if (reasoning) extra.reasoning = reasoning;
+  if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
+  if (isPlainObject(meta.usage)) extra.usage = JSON.parse(JSON.stringify(meta.usage));
+  if (isPlainObject(meta.timings)) extra.timings = JSON.parse(JSON.stringify(meta.timings));
+  if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
+  if (isPlainObject(meta.promptContext)) extra.promptContext = JSON.parse(JSON.stringify(meta.promptContext));
+  if (typeof text === 'string') extra.rawResponse = text;
+
+  const newText = `${swipes[current] ?? ''}${text}`;
+  const newIndex = current + 1;
+  swipes.splice(newIndex, 0, newText);
+  swipeInfo.splice(newIndex, 0, {
+    send_date: meta.finishedAt,
+    gen_started: meta.startedAt,
+    gen_finished: meta.finishedAt,
+    extra: JSON.parse(JSON.stringify(extra))
+  });
+
+  return {
+    ...message,
+    mes: newText,
+    send_date: meta.finishedAt,
+    gen_started: meta.startedAt,
+    gen_finished: meta.finishedAt,
+    extra,
+    swipes,
+    swipe_id: newIndex,
+    swipe_info: swipeInfo
+  };
+}
+
+function chatKeyOf(chat) {
+  return chat ? `${chat.characterId}\n${chat.name}` : '';
+}
+
+export function setup(api) {
+  const state = reactive({
+    available: false,
+    running: false,
+    index: null,
+    text: '',
+    reasoning: ''
+  });
+
+  let controller = null;
+  let discard = false;
+
+  function currentChatKey() {
+    return chatKeyOf(api.chat.get());
+  }
+
+  function cancelForChatChange() {
+    discard = true;
+    if (controller) controller.abort();
+  }
+
+  async function persist(index, text, reasoning, meta, streamError) {
+    const messages = api.messages.get();
+    const message = messages[index];
+    if (!message) {
+      if (streamError) api.ui.notify(streamError);
+      return;
+    }
+    const updated = createContinuationSwipe(message, text, reasoning, meta);
+    try {
+      await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
+        source: 'continue'
+      });
+    } catch (error) {
+      api.ui.notify(error.message);
+    }
+    if (streamError) api.ui.notify(streamError);
+  }
+
+  async function runContinue() {
+    if (state.running || api.activity.isBusy()) return;
+    const chat = api.chat.get();
+    const messages = api.messages.get();
+    if (!chat || messages.length === 0) return;
+    const index = messages.length - 1;
+    const target = messages[index];
+    const chatKey = chatKeyOf(chat);
+
+    state.running = true;
+    state.index = index;
+    state.text = '';
+    state.reasoning = '';
+    discard = false;
+    const generationController = new AbortController();
+    controller = generationController;
+    const removeCancel = api.activity.registerCancel(() => generationController.abort());
+    api.activity.begin('message-continue');
+
+    let streamError = '';
+    let promptContext = null;
+    let generationModel = '';
+    let generationUsage = null;
+    let generationTimings = null;
+    let generationFinishReason = '';
+    let startedAt = new Date().toISOString();
+    try {
+      const context = await api.context.forMessage(index, {
+        includeTarget: true,
+        mode: 'continue',
+        skipStored: true,
+        appendPrompt: target.is_user ? CONTINUE_USER_PROMPT : CONTINUE_PROMPT,
+        appendCategory: 'continuation'
+      });
+      promptContext = {
+        messages: JSON.parse(JSON.stringify(context.messages)),
+        segments: Array.isArray(context.segments) ? JSON.parse(JSON.stringify(context.segments)) : undefined,
+        userName: context.userName,
+        characterName: context.characterName
+      };
+      startedAt = new Date().toISOString();
+      await api.generate.stream(context.messages, {
+        signal: generationController.signal,
+        onEvent(event) {
+          if (event.type === 'delta' && typeof event.text === 'string') {
+            state.text += event.text;
+            api.ui.scrollToBottom();
+          } else if (event.type === 'reasoning' && typeof event.text === 'string') {
+            state.reasoning += event.text;
+            api.ui.scrollToBottom();
+          } else if (event.type === 'start') {
+            if (typeof event.model === 'string' && event.model) generationModel = event.model;
+          } else if (event.type === 'usage') {
+            if (isPlainObject(event.usage)) generationUsage = event.usage;
+            if (isPlainObject(event.timings)) generationTimings = event.timings;
+          } else if (event.type === 'done') {
+            if (typeof event.model === 'string' && event.model) generationModel = event.model;
+            if (isPlainObject(event.usage)) generationUsage = event.usage;
+            if (isPlainObject(event.timings)) generationTimings = event.timings;
+            if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
+          } else if (event.type === 'error') {
+            streamError = typeof event.error === 'string' ? event.error : 'Generation failed';
+            generationController.abort();
+          }
+        }
+      });
+    } catch (error) {
+      if (error?.name !== 'AbortError' && !streamError) streamError = error.message;
+    } finally {
+      removeCancel();
+      api.activity.end('message-continue');
+      const text = state.text;
+      const reasoning = state.reasoning.trim();
+      const keep = !discard && chatKey === currentChatKey() && (text || reasoning);
+      const meta = {
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        model: generationModel,
+        usage: generationUsage,
+        timings: generationTimings,
+        finishReason: generationFinishReason,
+        promptContext
+      };
+      state.running = false;
+      state.index = null;
+      state.text = '';
+      state.reasoning = '';
+      controller = null;
+      if (keep) await persist(index, text, reasoning, meta, streamError);
+      else if (!discard && streamError) api.ui.notify(streamError);
+    }
+  }
+
+  const ContinueButton = {
+    template: `
+      <button type="button" class="message-continue-button" :disabled="disabled" title="Continue last message" aria-label="Continue last message" @click="run">
+        <span class="icon icon-continue" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      disabled() {
+        return state.running || !state.available || api.activity.busy.value;
+      }
+    },
+    methods: {
+      run() {
+        runContinue();
+      }
+    }
+  };
+
+  const LiveMessage = {
+    props: ['message', 'index'],
+    template: `
+      <div v-if="reasoningHtml" class="reasoning-block">
+        <header class="reasoning-header">
+          <span>Reasoning</span>
+        </header>
+        <div class="reasoning-body" v-html="reasoningHtml"></div>
+      </div>
+      <div class="message-body" v-html="messageHtml"></div>
+    `,
+    computed: {
+      messageHtml() {
+        return api.ui.renderMarkdown(`${this.message.mes || ''}${state.text}`);
+      },
+      reasoningHtml() {
+        return state.text ? '' : api.ui.renderMarkdown(state.reasoning);
+      }
+    }
+  };
+
+  const disposers = [
+    api.messages.registerSwipeExtraKey('promptContext'),
+    api.messages.registerSwipeExtraKey('rawResponse'),
+    api.ui.registerAnchor({ anchor: 'composer.actions', id: 'message-continue.button', component: ContinueButton, order: 10 }),
+    api.ui.registerMessageBody({ id: 'message-continue.body', when: (message, index) => state.running && state.index === index, component: LiveMessage, order: 5 }),
+    api.events.on('chatOpened', payload => {
+      if (state.running) cancelForChatChange();
+      state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
+    }),
+    api.events.on('chatClosed', () => {
+      if (state.running) cancelForChatChange();
+      state.available = false;
+    }),
+    api.events.on('messagesChanged', payload => {
+      state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
+    })
+  ];
+
+  return () => {
+    if (state.running) cancelForChatChange();
+    for (const dispose of disposers) dispose();
+  };
+}

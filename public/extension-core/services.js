@@ -41,3 +41,11 @@ export function buildMessageContext(index, options) {
   return requireApp().extensionBuildMessageContext(index, options);
 }
 
+export function renderMarkdown(text) {
+  return requireApp().renderMarkdown(String(text ?? ''));
+}
+
+export function scrollToBottom() {
+  requireApp().scrollMessagesToBottom();
+}
+

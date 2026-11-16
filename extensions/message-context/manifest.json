@@ -1,5 +1,5 @@
 {
   "name": "Message context",
-  "version": "1.0.0",
-  "description": "Prompt context, token stats, and reasoning settings for a message."
+  "version": "1.0.1",
+  "description": "Prompt context, token stats, raw model response, and reasoning settings for a message."
 }
