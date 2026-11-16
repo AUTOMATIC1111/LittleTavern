@@ -30,8 +30,48 @@ const LATEX_SYMBOLS = {
   'theta': 'θ'
 };
 
-function formatText(text) {
-  return text
+function completeDraftMarkers(text) {
+  const stack = [];
+  let index = 0;
+
+  while (index < text.length) {
+    if (text.startsWith('&quot;', index)) {
+      if (stack[stack.length - 1] === '&quot;') stack.pop();
+      else stack.push('&quot;');
+      index += 6;
+      continue;
+    }
+    if (text.startsWith('**', index)) {
+      if (stack[stack.length - 1] === '**') stack.pop();
+      else stack.push('**');
+      index += 2;
+      continue;
+    }
+    if (text[index] === '*') {
+      if (stack[stack.length - 1] === '*') stack.pop();
+      else stack.push('*');
+      index += 1;
+      continue;
+    }
+    if (text[index] === '“') {
+      stack.push('”');
+      index += 1;
+      continue;
+    }
+    if (text[index] === '”') {
+      if (stack[stack.length - 1] === '”') stack.pop();
+      index += 1;
+      continue;
+    }
+    index += 1;
+  }
+
+  return text + stack.reverse().join('');
+}
+
+function formatText(text, draft = false) {
+  const source = draft ? completeDraftMarkers(text) : text;
+  return source
     .replace(/\$\\([a-zA-Z]+)\$/g, (match, cmd) => LATEX_SYMBOLS[cmd] || match)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\b__([^_]+)__\b/g, '<strong>$1</strong>')
@@ -77,7 +117,7 @@ function parseImageToken(text, open) {
   return { alt, url, end };
 }
 
-function inlineFormatting(text, images) {
+function inlineFormatting(text, images, draft = false) {
   let html = '';
   let index = 0;
 
@@ -96,14 +136,14 @@ function inlineFormatting(text, images) {
     }
 
     if (open === -1) {
-      html += formatText(text.slice(index));
+      html += formatText(text.slice(index), draft);
       break;
     }
 
     if (kind === 'code') {
       const close = text.indexOf('`', open + 1);
       if (close === -1) {
-        html += formatText(text.slice(index));
+        html += formatText(text.slice(index), draft);
         break;
       }
       html += formatText(text.slice(index, open));
@@ -135,7 +175,7 @@ function listTag(item) {
   return /^\d/.test(item.marker) ? 'ol' : 'ul';
 }
 
-function renderListLevel(items, start, indent, images) {
+function renderListLevel(items, start, indent, images, draft) {
   const tag = listTag(items[start]);
   const startNumber = tag === 'ol' ? parseInt(items[start].marker, 10) : 1;
   const startAttr = tag === 'ol' && Number.isFinite(startNumber) && startNumber > 1 ? ` start="${startNumber}"` : '';
@@ -148,12 +188,13 @@ function renderListLevel(items, start, indent, images) {
     if (item.indent > indent) break;
     if (listTag(item) !== tag) break;
 
+    const itemIndex = index;
     index += 1;
-    html += `<li>${inlineFormatting(escapeHtml(item.text), images)}`;
+    html += `<li>${inlineFormatting(escapeHtml(item.text), images, draft && itemIndex === items.length - 1)}`;
 
     while (index < items.length && items[index].indent > indent) {
       const nestedIndent = items[index].indent;
-      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent, images);
+      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent, images, draft);
       html += nestedHtml;
       index = nextIndex;
     }
@@ -165,12 +206,12 @@ function renderListLevel(items, start, indent, images) {
   return [html, index];
 }
 
-function renderList(items, images) {
+function renderList(items, images, draft) {
   let html = '';
   let index = 0;
 
   while (index < items.length) {
-    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent, images);
+    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent, images, draft);
     html += levelHtml;
     index = nextIndex;
   }
@@ -249,7 +290,7 @@ export class MarkdownStreamParser {
     return { html, nextBlock: { type: 'paragraph', content: [line] } };
   }
 
-  renderBlock(block) {
+  renderBlock(block, draft = false) {
     if (!block) return "";
     const { type, content, lang, hasHeader } = block;
 
@@ -259,7 +300,7 @@ export class MarkdownStreamParser {
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
     if (type === 'list') {
-      return renderList(block.items, this.images);
+      return renderList(block.items, this.images, draft);
     }
     if (type === 'table') {
       if (content.length === 0) return "";
@@ -280,7 +321,7 @@ export class MarkdownStreamParser {
     }
     if (type === 'paragraph') {
       const body = content.map(escapeHtml).join('<br>');
-      return `<p class="markdown-paragraph">${inlineFormatting(body, this.images)}</p>`;
+      return `<p class="markdown-paragraph">${inlineFormatting(body, this.images, draft)}</p>`;
     }
     return "";
   }
@@ -306,7 +347,8 @@ export class MarkdownStreamParser {
   getDraftHtml() {
     if (!this.buffer) return this.renderBlock(this.block);
     const result = this.processLine(this.buffer, this.block);
-    return (result.html || "") + this.renderBlock(result.nextBlock);
+    const draft = result.nextBlock?.type === 'paragraph' || result.nextBlock?.type === 'list';
+    return (result.html || "") + this.renderBlock(result.nextBlock, draft);
   }
 
   flush() {

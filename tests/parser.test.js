@@ -83,6 +83,19 @@ test('renders nested lists with indentation', () => {
   assert.ok(html.includes('<ul><li>one<ul><li>two<ul><li>three</li></ul></li><li>four</li></ul></li><li>five</li></ul>'));
 });
 
+test('styles unclosed quotes and italics in the streaming draft', () => {
+  const parser = new MarkdownStreamParser();
+  parser.feed('She says "hello *wor');
+  assert.equal(parser.getDraftHtml(), '<p class="markdown-paragraph">She says <span class="quoted">&quot;hello <em>wor</em>&quot;</span></p>');
+});
+
+test('does not style unclosed markers in finalized markdown', () => {
+  const html = parseMarkdown('She says "hello *wor');
+  assert.ok(html.includes('&quot;hello *wor'));
+  assert.equal(html.includes('class="quoted"'), false);
+  assert.equal(html.includes('<em>'), false);
+});
+
 test('draft renderer does not invent a blank line', () => {
   const parser = new MarkdownStreamParser();
   parser.feed('Hello\n');
