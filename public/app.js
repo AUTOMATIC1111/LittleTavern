@@ -1568,6 +1568,23 @@ const app = createApp({
     extensionGetChat() {
       return this.chatInfo();
     },
+    extensionGetComposerDraft() {
+      return this.draftMessage;
+    },
+    extensionSetComposerDraft(value) {
+      const text = String(value ?? '');
+      this.draftMessage = text;
+      this.$nextTick(() => {
+        const element = this.$refs.composerInput;
+        if (!element) return;
+        element.scrollTop = element.scrollHeight;
+        if (typeof element.setSelectionRange === 'function') {
+          try {
+            element.setSelectionRange(text.length, text.length);
+          } catch {}
+        }
+      });
+    },
     async extensionReplaceMessages(messages, options = {}) {
       if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
       if (this.chatConflict) throw new Error('Resolve the chat conflict first');

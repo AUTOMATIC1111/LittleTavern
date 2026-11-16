@@ -49,3 +49,11 @@ export function scrollToBottom() {
   requireApp().scrollMessagesToBottom();
 }
 
+export function getComposerDraft() {
+  return requireApp().extensionGetComposerDraft();
+}
+
+export function setComposerDraft(text) {
+  requireApp().extensionSetComposerDraft(String(text ?? ''));
+}
+

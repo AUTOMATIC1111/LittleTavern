@@ -10,7 +10,9 @@ import {
   closeTemporaryTab as closeTemporaryTabService,
   buildMessageContext,
   renderMarkdown,
-  scrollToBottom
+  scrollToBottom,
+  getComposerDraft,
+  setComposerDraft
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { api as httpApi, streamGenerate } from './http.js';
@@ -431,6 +433,22 @@ export const api = Object.freeze({
      */
     scrollToBottom() {
       scrollToBottom();
+    },
+
+    /**
+     * Read the current composer draft.
+     * @returns {string}
+     */
+    getComposerDraft() {
+      return getComposerDraft();
+    },
+
+    /**
+     * Replace the current composer draft.
+     * @param {string} text
+     */
+    setComposerDraft(text) {
+      setComposerDraft(text);
     },
 
     /**

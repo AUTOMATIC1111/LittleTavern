@@ -41,6 +41,9 @@ extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
 extensions/message-continue/client.js: message continue extension client and streaming UI
 extensions/message-continue/style.css: message continue extension styles
+extensions/message-impersonate/manifest.json: message impersonate extension manifest
+extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output
+extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest
