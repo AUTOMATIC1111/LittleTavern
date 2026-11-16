@@ -299,18 +299,26 @@ export async function setup(api, extension) {
           </section>
         </div>
 
-        <h3 class="context-section-title">Prompt text</h3>
-        <div class="context-messages">
-          <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
-            <span class="context-role">{{ entry.role }}</span>
-            <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
-            <pre class="context-content">{{ entry.content }}</pre>
-          </article>
-        </div>
+        <details class="context-raw">
+          <summary>Request</summary>
+          <div class="context-messages">
+            <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
+              <span class="context-role">{{ entry.role }}</span>
+              <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
+              <pre class="context-content">{{ entry.content }}</pre>
+            </article>
+          </div>
+        </details>
 
         <details v-if="rawResponse !== null" class="context-raw">
           <summary>Model response</summary>
-          <pre>{{ rawResponse }}</pre>
+          <div class="context-messages">
+            <article class="context-message assistant">
+              <span class="context-role">assistant</span>
+              <pre v-if="rawReasoning" class="context-reasoning">{{ rawReasoning }}</pre>
+              <pre class="context-content">{{ rawResponse }}</pre>
+            </article>
+          </div>
         </details>
 
         <details class="context-raw">
@@ -352,6 +360,12 @@ export async function setup(api, extension) {
       rawResponse() {
         const value = this.context?.extra?.rawResponse;
         return typeof value === 'string' ? value : null;
+      },
+      rawReasoning() {
+        const extra = this.context?.extra;
+        if (typeof extra?.reasoning === 'string') return extra.reasoning;
+        if (typeof extra?.reasoning_content === 'string') return extra.reasoning_content;
+        return '';
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);

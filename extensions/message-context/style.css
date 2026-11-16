@@ -217,6 +217,10 @@
   font-size: 0.78rem;
 }
 
+.context-raw .context-messages {
+  margin-top: 0.5rem;
+}
+
 .context-raw pre {
   margin: 0.5rem 0 0;
   padding: 0.7rem;
