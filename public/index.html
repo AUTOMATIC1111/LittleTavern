@@ -224,16 +224,10 @@
                   </header>
 
                   <div v-if="swipeTargetIndex !== index && isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
-                    <header class="reasoning-header">
-                      <span>Reasoning</span>
-                    </header>
                     <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
                     <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
                   </div>
                   <div v-if="swipeTargetIndex === index && streamingReasoning && draftReasoningOpen" class="reasoning-block">
-                    <header class="reasoning-header">
-                      <span>Reasoning</span>
-                    </header>
                     <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
                   </div>
 

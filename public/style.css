@@ -1247,12 +1247,9 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .message-name {
+  color: var(--text);
   font-weight: 600;
   font-size: 0.88rem;
-}
-
-.message.user .message-name {
-  color: var(--accent);
 }
 
 .message-time {

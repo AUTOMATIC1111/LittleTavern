@@ -71,6 +71,7 @@ function chatKeyOf(chat) {
 export function setup(api) {
   const state = reactive({
     available: false,
+    lastIndex: -1,
     running: false,
     index: null,
     text: '',
@@ -205,8 +206,9 @@ export function setup(api) {
   }
 
   const ContinueButton = {
+    props: ['message', 'index'],
     template: `
-      <button type="button" class="message-continue-button" :disabled="disabled" title="Continue last message" aria-label="Continue last message" @click="run">
+      <button type="button" class="message-action message-continue-action" :disabled="disabled" title="Continue" aria-label="Continue" @click="run">
         <span class="icon icon-continue" aria-hidden="true"></span>
       </button>
     `,
@@ -226,9 +228,6 @@ export function setup(api) {
     props: ['message', 'index'],
     template: `
       <div v-if="reasoningHtml" class="reasoning-block">
-        <header class="reasoning-header">
-          <span>Reasoning</span>
-        </header>
         <div class="reasoning-body" v-html="reasoningHtml"></div>
       </div>
       <div class="message-body" v-html="messageHtml"></div>
@@ -246,18 +245,29 @@ export function setup(api) {
   const disposers = [
     api.messages.registerSwipeExtraKey('promptContext'),
     api.messages.registerSwipeExtraKey('rawResponse'),
-    api.ui.registerAnchor({ anchor: 'composer.actions', id: 'message-continue.button', component: ContinueButton, order: 10 }),
+    api.ui.registerAnchor({
+      anchor: 'message.actions',
+      id: 'message-continue.button',
+      component: ContinueButton,
+      order: 15,
+      when: context => state.available && context.index === state.lastIndex
+    }),
     api.ui.registerMessageBody({ id: 'message-continue.body', when: (message, index) => state.running && state.index === index, component: LiveMessage, order: 5 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
-      state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
+      const messages = Array.isArray(payload.messages) ? payload.messages : [];
+      state.available = messages.length > 0;
+      state.lastIndex = messages.length - 1;
     }),
     api.events.on('chatClosed', () => {
       if (state.running) cancelForChatChange();
       state.available = false;
+      state.lastIndex = -1;
     }),
     api.events.on('messagesChanged', payload => {
-      state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
+      const messages = Array.isArray(payload.messages) ? payload.messages : [];
+      state.available = messages.length > 0;
+      state.lastIndex = messages.length - 1;
     })
   ];
 

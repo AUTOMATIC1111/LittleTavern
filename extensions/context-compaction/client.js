@@ -568,9 +568,6 @@ export async function setup(api, extension) {
             </div>
           </header>
           <div v-if="streamState.reasoningOpen && streamState.reasoning" class="reasoning-block">
-            <header class="reasoning-header">
-              <span>Reasoning</span>
-            </header>
             <div class="reasoning-body compaction-reasoning">{{ streamState.reasoning }}</div>
           </div>
           <div class="compaction-body">

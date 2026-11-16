@@ -1,5 +1,5 @@
 {
   "name": "Message impersonate",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Write the next user message into the composer without sending it."
 }

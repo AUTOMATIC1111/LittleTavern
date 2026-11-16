@@ -24,16 +24,8 @@
   transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
-.composer:has(.message-continue-button) .message-impersonate-button {
-  right: 6.2rem;
-}
-
 .composer:has(.message-impersonate-button) textarea {
   padding-right: 6.2rem;
-}
-
-.composer:has(.message-continue-button):has(.message-impersonate-button) textarea {
-  padding-right: 8.8rem;
 }
 
 .composer .message-impersonate-button:hover:not(:disabled) {
