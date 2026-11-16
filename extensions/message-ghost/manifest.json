@@ -1,5 +1,5 @@
 {
   "name": "Message ghost",
-  "version": "1.0.1",
+  "version": "1.0.6",
   "description": "Hide individual messages from the model while keeping them in the chat."
 }

@@ -1,23 +1,42 @@
+import { reactive } from 'vue';
+
 function isGhosted(message) {
   return message?.extra?.ghosted === true;
 }
 
 export function setup(api) {
+  const pending = reactive({});
+
+  function pendingGhosted(index) {
+    return Object.prototype.hasOwnProperty.call(pending, index) ? pending[index] : null;
+  }
+
+  function clearPending() {
+    for (const key of Object.keys(pending)) delete pending[key];
+  }
+
   async function toggleGhost(index) {
     const messages = api.messages.get();
     const message = messages[index];
     if (!message) return;
+    const current = pendingGhosted(index);
+    const ghosted = current === null ? isGhosted(message) : current;
+    const next = !ghosted;
+    pending[index] = next;
     const extra = { ...(message.extra || {}) };
-    if (isGhosted(message)) delete extra.ghosted;
-    else extra.ghosted = true;
+    if (next) extra.ghosted = true;
+    else delete extra.ghosted;
     const updated = { ...message, extra };
     try {
       await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
         source: 'ghost'
       });
     } catch (error) {
+      delete pending[index];
       api.ui.notify(error.message);
+      return;
     }
+    delete pending[index];
   }
 
   const GhostButton = {
@@ -38,10 +57,11 @@ export function setup(api) {
     `,
     computed: {
       ghosted() {
-        return isGhosted(this.message);
+        const value = pendingGhosted(this.index);
+        return value === null ? isGhosted(this.message) : value;
       },
       busy() {
-        return api.activity.busy.value;
+        return api.activity.busy.value || Object.prototype.hasOwnProperty.call(pending, this.index);
       }
     },
     methods: {
@@ -59,7 +79,9 @@ export function setup(api) {
       apply(messages) {
         return messages.filter(message => !isGhosted(message));
       }
-    })
+    }),
+    api.events.on('chatOpened', clearPending),
+    api.events.on('chatClosed', clearPending)
   ];
 
   return () => {

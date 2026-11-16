@@ -96,6 +96,7 @@ import {
 /**
  * @typedef {Object} TemporaryTab
  * @property {string} label Text shown on the temporary tab.
+ * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component shown in the middle pane.
  * @property {Object} [props] Props passed to the component.
  */

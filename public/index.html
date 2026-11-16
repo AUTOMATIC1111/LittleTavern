@@ -79,7 +79,10 @@
             </button>
           </nav>
           <div v-if="temporaryTab" class="temporary-tabs">
-            <button type="button" class="tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" @click="closeTemporaryTab">{{ temporaryTab.label }}</button>
+            <button type="button" class="tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" @click="closeTemporaryTab">
+              <span v-if="temporaryTab.icon" class="icon tab-icon" :class="temporaryTab.icon" aria-hidden="true"></span>
+              <span>{{ temporaryTab.label }}</span>
+            </button>
           </div>
           <div class="topbar-account">
             <span class="profile-chip">{{ user.name }}</span>
@@ -177,7 +180,7 @@
               </div>
             </header>
 
-            <div class="messages" :class="{ 'is-loading': chatLoading }" ref="messagesEl" @scroll.passive="onMessagesScroll">
+            <div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': initialScrollPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
               <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
                 <div class="message-gutter">
                   <button v-if="isCharacterMessage(message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
@@ -208,13 +211,13 @@
                     <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
                     <span class="message-time">{{ swipeTargetIndex === index && isGenerating ? 'streaming...' : formatDate(message.send_date) }}</span>
                     <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
-                    <div class="message-actions">
-                      <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                        <span>Reasoning</span>
-                      </button>
+                    <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
+                      <span class="icon icon-chevron" aria-hidden="true"></span>
+                      <span>Reasoning</span>
+                    </button>
+                    <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
                       <button v-if="index === lastCharacterMessageIndex" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
-                        <span class="icon icon-refresh" aria-hidden="true"></span>
+                        <span class="icon icon-regenerate" aria-hidden="true"></span>
                       </button>
                       <extension-anchor name="message.actions" :message="message" :index="index"></extension-anchor>
                     </div>
@@ -260,12 +263,10 @@
                   <header class="message-header">
                     <span class="message-name">{{ selectedCharacter.name }}</span>
                     <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
-                    <div class="message-actions">
-                      <button v-if="streamingReasoning" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="draftReasoningOpen = !draftReasoningOpen">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                        <span>Reasoning</span>
-                      </button>
-                    </div>
+                    <button v-if="streamingReasoning" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="draftReasoningOpen = !draftReasoningOpen">
+                      <span class="icon icon-chevron" aria-hidden="true"></span>
+                      <span>Reasoning</span>
+                    </button>
                   </header>
                   <div v-if="draftReasoningOpen && streamingReasoning" class="reasoning-block">
                     <div class="reasoning-body" v-html="renderStreamingReasoning()"></div>
@@ -668,6 +669,13 @@
                       <span class="settings-option-text">
                         <span class="settings-option-title">Show Images</span>
                         <span class="settings-option-description">Render image links in messages and previews.</span>
+                      </span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" v-model="uiSettings.hideMessageButtons" aria-label="Hide Message Buttons" @change="saveUiSettings">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Hide Message Buttons</span>
+                        <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
                     </label>
                   </div>

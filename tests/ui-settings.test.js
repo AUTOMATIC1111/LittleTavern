@@ -27,6 +27,7 @@ test('saves, merges, and reloads UI settings', async () => {
     fontScale: 1.2,
     autoLoadLastChat: false,
     allowImages: false,
+    hideMessageButtons: false,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
     quoteColor: '#ABCDEF',
@@ -38,6 +39,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.fontScale, 1.2);
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
+  assert.equal(saved.hideMessageButtons, false);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.quoteColor, '#abcdef');
@@ -73,6 +75,7 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { quoteColor: 'red' }));

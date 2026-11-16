@@ -286,6 +286,7 @@ const app = createApp({
       chatWarnings: [],
       messages: [],
       chatLoading: false,
+      initialScrollPending: false,
       followChatEnd: true,
       programmaticScrollTop: null,
       characterCard: null,
@@ -362,7 +363,7 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image' }
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover' }
       ],
       uiSettings: {
         blur: true,
@@ -370,6 +371,7 @@ const app = createApp({
         fontScale: 1,
         autoLoadLastChat: true,
         allowImages: true,
+        hideMessageButtons: true,
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
@@ -730,6 +732,7 @@ const app = createApp({
       if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
       if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
       if (typeof legacy.allowImages === 'boolean') this.uiSettings.allowImages = legacy.allowImages;
+      if (typeof legacy.hideMessageButtons === 'boolean') this.uiSettings.hideMessageButtons = legacy.hideMessageButtons;
       if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
       if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
       if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
@@ -770,6 +773,7 @@ const app = createApp({
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
           allowImages: this.uiSettings.allowImages,
+          hideMessageButtons: this.uiSettings.hideMessageButtons,
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
@@ -971,6 +975,7 @@ const app = createApp({
       if (this.activeTab !== 'temporary') this.temporaryTabPrevious = this.activeTab;
       this.temporaryTab = {
         label: tab.label.trim(),
+        icon: typeof tab.icon === 'string' && tab.icon.trim() ? tab.icon.trim() : '',
         component: tab.component,
         props: isPlainObjectValue(tab.props) ? { ...tab.props } : {}
       };
@@ -1210,9 +1215,28 @@ const app = createApp({
       } catch (error) {
         this.error = error.message;
       } finally {
+        if (this.selectedChat) this.initialScrollPending = true;
         this.loading = false;
       }
-      if (this.selectedChat) this.scrollMessagesToLastMessage();
+      if (this.selectedChat) this.settleInitialChatScroll();
+    },
+    async settleInitialChatScroll() {
+      await this.$nextTick();
+      if (document.fonts) {
+        try {
+          await document.fonts.load('16px "Noto Sans"');
+          await document.fonts.load('italic 16px "Noto Sans"');
+          await document.fonts.ready;
+        } catch {}
+      }
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!this.selectedChat) {
+        this.initialScrollPending = false;
+        return;
+      }
+      this.scrollMessagesToBottom(true);
+      await this.$nextTick();
+      this.initialScrollPending = false;
     },
     async createUser() {
       if (!this.newUserName) return;

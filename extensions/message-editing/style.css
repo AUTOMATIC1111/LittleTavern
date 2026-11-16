@@ -3,8 +3,8 @@
   background: var(--accent-soft);
 }
 
-.icon-edit { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%2020h9'%2F%3E%3Cpath%20d%3D'M16.5%203.5a2.12%202.12%200%200%201%203%203L7%2019l-4%201%201-4z'%2F%3E%3C%2Fsvg%3E"); }
-.icon-trash { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%206h18'%2F%3E%3Cpath%20d%3D'M8%206V4h8v2'%2F%3E%3Cpath%20d%3D'M19%206l-1%2014H6L5%206'%2F%3E%3C%2Fsvg%3E"); }
+.icon-edit { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M3%204.5h10v2.4H5.4v11.7h11.7V11h2.4v10H3V4.5Z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M20.8%204.2l-2-2-9.2%209.2-.7%202.8%202.8-.7%209.1-9.3Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.icon-trash { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M9.5%202.5h5l.8%202H20v2H4v-2h4.7l.8-2Z%22%3E%3C%2Fpath%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M5.5%208h13l-.9%2011.5a2%202%200%200%201-2%202H8.4a2%202%200%200%201-2-2L5.5%208Zm3.2%202.8v7.4h1.3v-7.4H8.7Zm2.65%200v7.4h1.3v-7.4h-1.3Zm2.65%200v7.4h1.3v-7.4H14Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
 
 .message-edit-input,
 .reasoning-edit-input {

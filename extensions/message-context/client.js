@@ -455,6 +455,7 @@ ${text}`;
           const context = await api.context.forMessage(this.index);
           api.ui.openTemporaryTab({
             label: 'Context',
+            icon: 'icon-context',
             component: ContextTab,
             props: { context }
           });
