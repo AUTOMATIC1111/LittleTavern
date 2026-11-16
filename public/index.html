@@ -159,7 +159,7 @@
               </div>
             </header>
 
-            <div class="messages" :class="{ 'is-loading': chatLoading }" ref="messagesEl">
+            <div class="messages" :class="{ 'is-loading': chatLoading }" ref="messagesEl" @scroll.passive="onMessagesScroll">
               <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
                 <div class="message-gutter">
                   <button v-if="isCharacterMessage(message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
@@ -191,7 +191,7 @@
                     <span class="message-time">{{ swipeTargetIndex === index && isGenerating ? 'streaming...' : formatDate(message.send_date) }}</span>
                     <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
                     <div class="message-actions">
-                      <button v-if="messageReasoning(message)" type="button" class="message-action reasoning-toggle" :class="{ open: isReasoningOpen(index) }" :aria-expanded="isReasoningOpen(index)" title="Toggle reasoning" @click="toggleReasoning(index)">
+                      <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
                         <span class="icon icon-chevron" aria-hidden="true"></span>
                         <span>Reasoning</span>
                       </button>
@@ -638,10 +638,10 @@
                   </div>
                   <div v-else-if="settingsCategory === 'chat'" class="settings-options">
                     <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.autoLoadLastChat" aria-label="Auto-load Last Chat" @change="saveUiSettings">
+                      <input type="checkbox" v-model="uiSettings.autoLoadLastChat" aria-label="Restore Last Chat" @change="saveUiSettings">
                       <span class="settings-option-text">
-                        <span class="settings-option-title">Auto-load Last Chat</span>
-                        <span class="settings-option-description">Open the most recently used chat when a character is selected.</span>
+                        <span class="settings-option-title">Restore Last Chat</span>
+                        <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
                       </span>
                     </label>
                   </div>

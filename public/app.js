@@ -285,6 +285,8 @@ const app = createApp({
       chatWarnings: [],
       messages: [],
       chatLoading: false,
+      followChatEnd: true,
+      programmaticScrollTop: null,
       characterCard: null,
       draftMessage: '',
       isGenerating: false,
@@ -645,6 +647,41 @@ const app = createApp({
         }));
       } catch {}
     },
+    lastChatStorageKey() {
+      return this.user ? `little-tavern:last-chat:${this.user.id}` : '';
+    },
+    readLastChat() {
+      const key = this.lastChatStorageKey();
+      if (!key) return null;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        return null;
+      }
+      if (!saved || typeof saved !== 'object') return null;
+      if (typeof saved.characterId !== 'string' || !saved.characterId) return null;
+      if (typeof saved.name !== 'string' || !saved.name) return null;
+      return { characterId: saved.characterId, name: saved.name };
+    },
+    rememberLastChat() {
+      const key = this.lastChatStorageKey();
+      if (!key || !this.selectedCharacter || !this.selectedChat || this.selectedChat.draft) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          characterId: this.selectedCharacter.id,
+          name: this.selectedChat.name
+        }));
+      } catch {}
+    },
+    async restoreLastChat() {
+      const saved = this.readLastChat();
+      if (!saved) return false;
+      const character = this.characters.find(item => item.id === saved.characterId);
+      if (!character) return false;
+      await this.selectCharacter(character, false, { chatName: saved.name, keepEmpty: true });
+      return Boolean(this.selectedChat);
+    },
     uiSettingsStorageKey() {
       return this.user ? `little-tavern:ui:${this.user.id}` : '';
     },
@@ -777,6 +814,21 @@ const app = createApp({
     },
     toggleReasoning(index) {
       this.openReasoning[index] = !this.openReasoning[index];
+    },
+    hasMessageReasoning(index) {
+      if (this.swipeTargetIndex === index) return Boolean(this.streamingReasoning);
+      return Boolean(this.messageReasoning(this.messages[index]));
+    },
+    isMessageReasoningOpen(index) {
+      if (this.swipeTargetIndex === index) return this.draftReasoningOpen;
+      return this.isReasoningOpen(index);
+    },
+    toggleMessageReasoning(index) {
+      if (this.swipeTargetIndex === index) {
+        this.draftReasoningOpen = !this.draftReasoningOpen;
+        return;
+      }
+      this.toggleReasoning(index);
     },
     resolveMessageBody(message, index) {
       const renderer = this.extensionMessageBodyRenderers.find(item => item.when(message, index));
@@ -1116,15 +1168,17 @@ const app = createApp({
         if (this.user) {
           await this.loadUiSettings();
           await this.loadCharacters();
-          if (this.characters.length > 0 && !this.selectedCharacter) {
-            await this.selectCharacter(this.characters[0], true);
-          }
           this.restorePanelState();
+          if (this.uiSettings.autoLoadLastChat) await this.restoreLastChat();
         }
       } catch (error) {
         this.error = error.message;
       } finally {
         this.loading = false;
+      }
+      if (this.selectedChat) {
+        await this.$nextTick();
+        this.scrollMessagesToBottom(true);
       }
     },
     async createUser() {
@@ -1192,9 +1246,11 @@ const app = createApp({
         this.error = error.message;
       }
     },
-    async selectCharacter(character, openFirst = false) {
+    async selectCharacter(character, openFirst = false, options = {}) {
       if (this.extensionBusy) return;
       this.error = '';
+      const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
+      const keepEmpty = options.keepEmpty === true;
       const hadChat = Boolean(this.selectedChat);
       const keepChatVisible = this.activeTab === 'chat' && hadChat;
       const shouldLoadEditor = this.activeTab === 'character' && this.characterEditId !== character.id;
@@ -1228,11 +1284,18 @@ const app = createApp({
       try {
         await this.loadChats(character);
         let opened = false;
-        if (openFirst && this.uiSettings.autoLoadLastChat) {
+        if (preferredChatName) {
+          const preferred = this.chats.find(chat => chat.name === preferredChatName && !chat.error);
+          if (preferred) {
+            await this.openChat(preferred);
+            opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);
+          }
+        }
+        if (!opened && openFirst && this.uiSettings.autoLoadLastChat) {
           const latest = this.chats.find(chat => !chat.error);
           if (latest) {
             await this.openChat(latest);
-            opened = true;
+            opened = Boolean(this.selectedChat && this.selectedChat.name === latest.name);
           }
         }
         if (!opened) {
@@ -1241,7 +1304,7 @@ const app = createApp({
           this.chatRevision = null;
           this.chatWarnings = [];
           this.messages = [];
-          await this.startNewChat();
+          if (!keepEmpty) await this.startNewChat();
         }
       } catch (error) {
         this.error = error.message;
@@ -1286,6 +1349,7 @@ const app = createApp({
         this.resetStreamState();
         this.chatConflict = null;
         this.generationStartedAt = null;
+        this.followChatEnd = true;
         emitExtensionEvent('chatOpened', {
           chat: this.chatInfo(),
           messages: cloneMessages(this.messages)
@@ -1338,6 +1402,9 @@ const app = createApp({
           messages: cloneMessages(this.messages)
         });
         if (this.isSmallScreen()) this.chatPanelOpen = false;
+        this.followChatEnd = true;
+        this.rememberLastChat();
+        this.scrollMessagesToBottom();
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
         this.error = error.message;
@@ -1380,11 +1447,25 @@ const app = createApp({
       this.swipeTargetIndex = null;
       streamParser = null;
     },
-    scrollMessagesToBottom() {
+    scrollMessagesToBottom(force = false) {
+      if (!this.followChatEnd && !force) return;
+      this.followChatEnd = true;
       this.$nextTick(() => {
         const element = this.$refs.messagesEl;
-        if (element) element.scrollTop = element.scrollHeight;
+        if (!element) return;
+        element.scrollTop = element.scrollHeight;
+        this.programmaticScrollTop = element.scrollTop;
       });
+    },
+    onMessagesScroll(event) {
+      const element = event.target;
+      if (!element) return;
+      if (this.programmaticScrollTop !== null && Math.abs(element.scrollTop - this.programmaticScrollTop) <= 1) {
+        this.programmaticScrollTop = null;
+        return;
+      }
+      this.programmaticScrollTop = null;
+      this.followChatEnd = element.scrollHeight - element.scrollTop - element.clientHeight <= 8;
     },
     scrollMessageIntoView(index) {
       this.$nextTick(() => {
@@ -1422,6 +1503,7 @@ const app = createApp({
         this.chatRevision = chat.revision;
         this.chatWarnings = Array.isArray(chat.warnings) ? chat.warnings : [];
         this.selectedChat = { ...this.selectedChat, name: chat.name, draft: false };
+        this.rememberLastChat();
         try {
           await this.loadChats(this.selectedCharacter);
         } catch (error) {
@@ -1726,6 +1808,7 @@ const app = createApp({
       this.sendingMessage = true;
       try {
         this.draftMessage = '';
+        this.followChatEnd = true;
         this.messages.push({
           name: this.activeUserName,
           is_user: true,
@@ -1763,6 +1846,7 @@ const app = createApp({
       const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
       const continuation = options.continuation === true && swipeIndex === null;
       this.isGenerating = true;
+      if (swipeIndex === null) this.followChatEnd = true;
       beginActivity('generating');
       this.resetStreamState();
       streamParser = new MarkdownStreamParser();
@@ -1816,8 +1900,9 @@ const app = createApp({
             emitExtensionEvent('streamDelta', { text: event.text });
             this.scrollMessagesToBottom();
           } else if (event.type === 'reasoning') {
+            if (!this.streamingReasoning && !this.streamingHasContent) this.draftReasoningOpen = true;
             this.streamingReasoning += event.text;
-            if (!this.streamingHasContent) this.draftReasoningOpen = true;
+            this.scrollMessagesToBottom();
           } else if (event.type === 'start') {
             if (typeof event.model === 'string' && event.model) generationModel = event.model;
           } else if (event.type === 'usage') {
