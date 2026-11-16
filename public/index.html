@@ -49,12 +49,30 @@
         </div>
         <div class="topbar-main">
           <nav class="tabs" role="tablist" aria-label="Main views">
-            <button type="button" class="tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" @click="selectTab('chat')">Chat</button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" @click="selectTab('character')">Character</button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" @click="selectTab('connections')">Connections</button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" @click="selectTab('extensions')">Extensions</button>
-            <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" @click="selectTab(tab.id)">{{ tab.label }}</button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" @click="selectTab('settings')">Settings</button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" @click="selectTab('chat')">
+              <span class="icon tab-icon icon-tab-chat" aria-hidden="true"></span>
+              <span>Chat</span>
+            </button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" @click="selectTab('character')">
+              <span class="icon tab-icon icon-tab-character" aria-hidden="true"></span>
+              <span>Character</span>
+            </button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" @click="selectTab('connections')">
+              <span class="icon tab-icon icon-tab-connections" aria-hidden="true"></span>
+              <span>Connections</span>
+            </button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" @click="selectTab('extensions')">
+              <span class="icon tab-icon icon-tab-extensions" aria-hidden="true"></span>
+              <span>Extensions</span>
+            </button>
+            <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" @click="selectTab(tab.id)">
+              <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
+              <span>{{ tab.label }}</span>
+            </button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" @click="selectTab('settings')">
+              <span class="icon tab-icon icon-tab-settings" aria-hidden="true"></span>
+              <span>Settings</span>
+            </button>
           </nav>
           <div v-if="temporaryTab" class="temporary-tabs">
             <button type="button" class="tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" @click="closeTemporaryTab">{{ temporaryTab.label }}</button>

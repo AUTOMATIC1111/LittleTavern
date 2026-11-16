@@ -71,6 +71,7 @@ export async function setup(api, extension) {
   const disposeTab = api.ui.registerTab({
     id: 'backgrounds',
     label: 'Backgrounds',
+    icon: 'icon-tab-backgrounds',
     component: BackgroundsPanel,
     order: 10
   });

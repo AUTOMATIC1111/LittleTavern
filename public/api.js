@@ -70,6 +70,7 @@ import {
  * @typedef {Object} UiTab
  * @property {string} id Stable id, e.g. 'backgrounds'. Must not be chat, connections, or extensions.
  * @property {string} label Text shown in the tab strip.
+ * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component rendered in the middle pane.
  * @property {number} [order]
  */
@@ -148,6 +149,9 @@ function validateTab(tab) {
   validateAction(tab);
   if (typeof tab.label !== 'string' || !tab.label.trim()) {
     throw new Error('Tab label is required');
+  }
+  if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
+    throw new Error('Tab icon must be a CSS class name');
   }
   return tab;
 }
