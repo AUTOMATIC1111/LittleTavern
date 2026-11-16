@@ -8,6 +8,7 @@ lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
+lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend module discovery, enablement, and style aggregation
 lib/characters.js: character card discovery, creation, import, and avatar storage
 lib/card-import.js: PNG and JSON character card parsing and normalization
@@ -15,10 +16,10 @@ lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network and fetch error code extraction
-lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, logprobs, model listing, connection tests, and normalized streaming
+lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
-public/app.js: Vue application state and session flow
+public/app.js: Vue application state, session flow, and tool calling loop
 public/http.js: client HTTP helpers
 public/api.js: public extension API facade including prompt transforms, raw generation, and provider metadata
 public/extension-core/events.js: extension event bus
@@ -27,6 +28,7 @@ public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
+public/extension-core/tools.js: tool registry for extension-provided tools
 public/parser.js: markdown parser and one-shot renderer
 public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
@@ -48,6 +50,8 @@ extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
+extensions/tool-roll/manifest.json: dice roller tool extension manifest
+extensions/tool-roll/client.js: dice roller tool definition and dice expression evaluator
 extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, and settings
 extensions/logprobs/style.css: logprobs extension styles
@@ -78,5 +82,6 @@ tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
+tests/tools.test.js: enabled tool state tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

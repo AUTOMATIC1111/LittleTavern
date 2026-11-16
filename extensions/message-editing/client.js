@@ -109,6 +109,7 @@ export function setup(api) {
       updated.swipes = [...message.swipes];
       updated.swipes[message.swipe_id] = state.draft;
     }
+    const hasParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
     if (state.reasoningDraft !== originalReasoning) {
       updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
       if (Array.isArray(updated.swipes) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
@@ -120,6 +121,20 @@ export function setup(api) {
           extra: { ...(current.extra || {}), reasoning: state.reasoningDraft }
         };
         updated.swipe_info = info;
+      }
+    }
+    if (hasParts) {
+      updated.extra = { ...(updated.extra || message.extra || {}) };
+      delete updated.extra.parts;
+      if (Array.isArray(updated.swipe_info) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
+        const info = [...updated.swipe_info];
+        const current = info[updated.swipe_id];
+        if (current && typeof current === 'object' && current.extra) {
+          const extra = { ...current.extra };
+          delete extra.parts;
+          info[updated.swipe_id] = { ...current, extra };
+          updated.swipe_info = info;
+        }
       }
     }
 

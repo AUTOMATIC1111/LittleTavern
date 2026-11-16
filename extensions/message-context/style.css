@@ -179,6 +179,51 @@
   border-color: rgba(122, 162, 247, 0.25);
 }
 
+.context-message.tool {
+  background: rgba(42, 195, 222, 0.08);
+  border-color: rgba(42, 195, 222, 0.45);
+}
+
+.context-message.tool .context-role {
+  color: #2ac3de;
+}
+
+.context-message.tool-call {
+  background: rgba(137, 221, 255, 0.07);
+  border-color: rgba(137, 221, 255, 0.4);
+}
+
+.context-message.tool-call .context-role {
+  color: #89ddff;
+}
+
+.context-message.reasoning {
+  border-color: rgba(247, 118, 142, 0.3);
+}
+
+.context-message.response {
+  border-color: rgba(199, 169, 255, 0.35);
+}
+
+.context-tool-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+.context-tool-call {
+  padding: 0.45rem 0.55rem;
+  background: rgba(42, 195, 222, 0.08);
+  border: 1px dashed var(--border);
+  border-left: 2px solid #2ac3de;
+  border-radius: 8px;
+}
+
+.context-tool-call .context-role {
+  color: #2ac3de;
+}
+
 .context-role {
   display: block;
   margin-bottom: 0.3rem;
@@ -186,6 +231,56 @@
   font-size: 0.65rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.context-message.context-part {
+  position: relative;
+  padding-top: 1rem;
+}
+
+.context-part-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0 0.55rem;
+  transform: translateY(-50%);
+}
+
+.context-part-head .context-role {
+  margin-bottom: 0;
+  padding: 0.12rem 0.38rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.context-token-count {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.context-part-head .context-token-count {
+  margin: 0;
+  padding: 0.12rem 0.38rem;
+  background: var(--panel);
+  line-height: 1.2;
+}
+
+.context-raw summary .context-token-count {
+  margin-left: 0.45rem;
+  margin-bottom: 0;
 }
 
 .context-content {

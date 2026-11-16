@@ -5,8 +5,11 @@ const CATEGORIES = {
   system: { label: 'System text', color: '#7aa2f7' },
   persona: { label: 'Persona', color: '#7dcfff' },
   character: { label: 'Character message', color: '#bb9af7' },
+  response: { label: 'Model response', color: '#c7a9ff' },
   user: { label: 'User message', color: '#9ece6a' },
   reasoning: { label: 'Reasoning', color: '#f7768e' },
+  'tool-call': { label: 'Tool call', color: '#89ddff' },
+  tool: { label: 'Tool result', color: '#2ac3de' },
   continuation: { label: 'Continuation prompt', color: '#f5c2a0' }
 };
 
@@ -108,58 +111,133 @@ function fallbackSegments(messages) {
   return segments;
 }
 
-function buildContextMap(context, exactCounts = {}, countReasoning = false) {
-  const source = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
-  const segments = countReasoning ? source : source.filter(segment => segment.category !== 'reasoning');
+const ESTIMATE_TOKENS_PER_WORD = 1.35;
+
+function enrichGroup(counted, known) {
+  const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
+  if (counted.length === 0) {
+    return { segments: [], total: 0, unit: 'words', known: false, exactApplied: false };
+  }
+
+  const exactCount = counted.filter(segment => segment.exact !== null).length;
+  const exactSum = counted.reduce((sum, segment) => sum + (segment.exact ?? 0), 0);
+
+  if (exactCount === counted.length) {
+    return {
+      segments: counted.map(segment => ({ ...segment, count: segment.exact, approx: false })),
+      total: exactSum,
+      unit: 'tok',
+      known: true,
+      exactApplied: true
+    };
+  }
+
+  const useKnown = Number.isFinite(known) && known > 0;
+  if (useKnown) {
+    const canUseExact = exactCount > 0 && exactSum <= known;
+    const estimatedSegments = canUseExact ? counted.filter(segment => segment.exact === null) : counted;
+    const estimatedWords = estimatedSegments.reduce((sum, segment) => sum + segment.words, 0);
+    const remainingTotal = canUseExact ? Math.max(0, known - exactSum) : known;
+    const scale = estimatedWords > 0 ? remainingTotal / estimatedWords : 0;
+
+    return {
+      segments: counted.map(segment => {
+        if (canUseExact && segment.exact !== null) {
+          return { ...segment, count: segment.exact, approx: false };
+        }
+        return { ...segment, count: segment.words * scale, approx: true };
+      }),
+      total: known,
+      unit: 'tok',
+      known: true,
+      exactApplied: canUseExact
+    };
+  }
+
+  return {
+    segments: counted.map(segment => ({ ...segment, count: segment.words, approx: false })),
+    total: totalWords,
+    unit: 'words',
+    known: false,
+    exactApplied: false
+  };
+}
+
+function convertGroup(group, unit) {
+  if (group.unit === unit) return group;
+  if (unit === 'tok') {
+    return {
+      ...group,
+      segments: group.segments.map(segment => ({
+        ...segment,
+        count: segment.count * ESTIMATE_TOKENS_PER_WORD,
+        approx: true
+      })),
+      total: group.total * ESTIMATE_TOKENS_PER_WORD,
+      unit: 'tok'
+    };
+  }
+  return group;
+}
+
+function buildContextMap(context, exactCounts = {}, countReasoning = false, extraSegments = []) {
+  const base = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
+  const promptSource = countReasoning ? base : base.filter(segment => segment.category !== 'reasoning');
+  const outputSource = countReasoning ? extraSegments : extraSegments.filter(segment => segment.category !== 'reasoning');
   const usage = context?.extra?.usage;
   const timings = context?.extra?.timings;
   const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
     ? usage.prompt_tokens
     : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
+  const knownOutputTokens = Number.isFinite(usage?.completion_tokens)
+    ? usage.completion_tokens
+    : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
 
-  const counted = segments
-    .map((segment, index) => ({
+  const promptCounted = [];
+  promptSource.forEach((segment, index) => {
+    const text = String(segment.text ?? '');
+    const words = countWords(text);
+    const exact = Number.isFinite(exactCounts[index])
+      ? exactCounts[index]
+      : (Number.isFinite(segment.exact) ? segment.exact : null);
+    if (words === 0 && exact === null) return;
+    promptCounted.push({
       index,
+      group: 'prompt',
       category: segment.category || 'other',
-      text: String(segment.text ?? ''),
-      words: countWords(segment.text),
-      exact: Number.isFinite(exactCounts[index]) ? exactCounts[index] : null
-    }))
-    .filter(segment => segment.words > 0 || segment.exact !== null);
+      text,
+      words,
+      exact
+    });
+  });
 
-  if (counted.length === 0) {
+  const outputCounted = [];
+  outputSource.forEach((segment, index) => {
+    const text = String(segment.text ?? '');
+    const words = countWords(text);
+    const exact = Number.isFinite(segment.exact) ? segment.exact : null;
+    if (words === 0 && exact === null) return;
+    outputCounted.push({
+      index: promptSource.length + index,
+      group: 'output',
+      category: segment.category || 'other',
+      text,
+      words,
+      exact
+    });
+  });
+
+  if (promptCounted.length === 0 && outputCounted.length === 0) {
     return { matrix: [], legend: [], total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
   }
 
-  const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
-  const useKnown = Number.isFinite(knownPromptTokens) && knownPromptTokens > 0;
-  let enriched;
-  let total;
-  let unit;
-  let exactApplied = false;
-
-  if (useKnown) {
-    const exactSum = counted.reduce((sum, segment) => sum + (segment.exact ?? 0), 0);
-    const canUseExact = exactSum > 0 && exactSum <= knownPromptTokens;
-    const estimatedSegments = canUseExact ? counted.filter(segment => segment.exact === null) : counted;
-    const estimatedWords = estimatedSegments.reduce((sum, segment) => sum + segment.words, 0);
-    const remainingTotal = canUseExact ? Math.max(0, knownPromptTokens - exactSum) : knownPromptTokens;
-    const scale = estimatedWords > 0 ? remainingTotal / estimatedWords : 0;
-
-    enriched = counted.map(segment => {
-      if (canUseExact && segment.exact !== null) {
-        return { ...segment, count: segment.exact, approx: false };
-      }
-      return { ...segment, count: segment.words * scale, approx: true };
-    });
-    total = knownPromptTokens;
-    unit = 'tok';
-    exactApplied = canUseExact;
-  } else {
-    enriched = counted.map(segment => ({ ...segment, count: segment.words, approx: false }));
-    total = totalWords;
-    unit = 'words';
-  }
+  const promptGroup = enrichGroup(promptCounted, knownPromptTokens);
+  const outputGroup = enrichGroup(outputCounted, knownOutputTokens);
+  const unit = promptGroup.unit === 'tok' || outputGroup.unit === 'tok' ? 'tok' : 'words';
+  const promptConverted = convertGroup(promptGroup, unit);
+  const outputConverted = convertGroup(outputGroup, unit);
+  const enriched = [...promptConverted.segments, ...outputConverted.segments];
+  const total = promptConverted.total + outputConverted.total;
 
   const legendCounter = new Map();
   for (const segment of enriched) {
@@ -240,8 +318,8 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false) {
     total,
     unit,
     approx: enriched.some(segment => segment.approx),
-    known: useKnown,
-    exactApplied,
+    known: promptConverted.known || outputConverted.known,
+    exactApplied: promptConverted.exactApplied || outputConverted.exactApplied,
     cellTokens: CELL_TOKENS
   };
 }
@@ -305,8 +383,45 @@ export async function setup(api, extension) {
             <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
               <span class="context-role">{{ entry.role }}</span>
               <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
-              <pre class="context-content">{{ entry.content }}</pre>
+              <pre v-if="entry.content !== null && entry.content !== undefined && entry.content !== ''" class="context-content">{{ entry.content }}</pre>
+              <div v-if="entry.tool_calls && entry.tool_calls.length" class="context-tool-calls">
+                <div v-for="(call, callIndex) in entry.tool_calls" :key="callIndex" class="context-tool-call">
+                  <span class="context-role">tool call {{ call.function && call.function.name }}</span>
+                  <pre class="context-content">{{ call.function && call.function.arguments }}</pre>
+                </div>
+              </div>
             </article>
+          </div>
+        </details>
+
+        <details v-if="outputParts.length" class="context-raw">
+          <summary>Model output <span v-if="outputTotal > 0" class="context-token-count">{{ outputTotal }} tok</span></summary>
+          <div class="context-messages">
+            <template v-for="(part, partIndex) in outputParts" :key="partIndex">
+              <template v-if="part.type === 'tool'">
+                <article class="context-message context-part tool-call">
+                  <div class="context-part-head">
+                    <span class="context-role">tool call {{ part.name }}</span>
+                    <span v-if="partCountLabel(partIndex, 'call')" class="context-token-count">{{ partCountLabel(partIndex, 'call') }}</span>
+                  </div>
+                  <pre v-if="part.arguments" class="context-content">{{ part.arguments }}</pre>
+                </article>
+                <article class="context-message context-part tool">
+                  <div class="context-part-head">
+                    <span class="context-role">result</span>
+                    <span v-if="partCountLabel(partIndex, 'result')" class="context-token-count">{{ partCountLabel(partIndex, 'result') }}</span>
+                  </div>
+                  <pre class="context-content">{{ part.display || part.result || part.error }}</pre>
+                </article>
+              </template>
+              <article v-else class="context-message context-part" :class="part.type === 'text' ? 'response' : part.type">
+                <div class="context-part-head">
+                  <span class="context-role">{{ partLabel(part) }}</span>
+                  <span v-if="partCountLabel(partIndex, 'text')" class="context-token-count">{{ partCountLabel(partIndex, 'text') }}</span>
+                </div>
+                <pre class="context-content">{{ part.text }}</pre>
+              </article>
+            </template>
           </div>
         </details>
 
@@ -331,11 +446,14 @@ export async function setup(api, extension) {
       return {
         exactCounts: {},
         exactStatus: 'pending',
+        outputCounts: {},
+        outputStatus: 'pending',
         disposed: false
       };
     },
     mounted() {
       this.refineCounts();
+      this.refineOutputCounts();
     },
     beforeUnmount() {
       this.disposed = true;
@@ -354,8 +472,49 @@ export async function setup(api, extension) {
       countReasoning() {
         return settings.countReasoning;
       },
+      outputSegments() {
+        const parts = this.context?.extra?.parts;
+        if (!Array.isArray(parts)) return [];
+        const segments = [];
+        parts.forEach((part, index) => {
+          if (part.type === 'reasoning') {
+            if (String(part.text ?? '').trim()) {
+              segments.push({ category: 'reasoning', text: part.text, exact: this.outputCounts[`${index}:text`] });
+            }
+            return;
+          }
+          if (part.type === 'text') {
+            if (String(part.text ?? '').trim()) {
+              segments.push({ category: 'response', text: part.text, exact: this.outputCounts[`${index}:text`] });
+            }
+            return;
+          }
+          if (part.type === 'tool') {
+            const callText = `${part.name || ''} ${part.arguments || ''}`.trim();
+            if (callText) {
+              segments.push({ category: 'tool-call', text: callText, exact: this.outputCounts[`${index}:call`] });
+            }
+            const resultText = part.result || part.display || part.error || '';
+            if (String(resultText).trim()) {
+              segments.push({ category: 'tool', text: resultText, exact: this.outputCounts[`${index}:result`] });
+            }
+          }
+        });
+        return segments;
+      },
       contextMap() {
-        return buildContextMap(this.context, this.exactCounts, this.countReasoning);
+        return buildContextMap(this.context, this.exactCounts, this.countReasoning, this.outputSegments);
+      },
+      outputParts() {
+        const parts = this.context?.extra?.parts;
+        return Array.isArray(parts) ? parts : [];
+      },
+      outputTotal() {
+        let total = 0;
+        for (const value of Object.values(this.outputCounts)) {
+          if (Number.isFinite(value)) total += value;
+        }
+        return total;
       },
       rawResponse() {
         const value = this.context?.extra?.rawResponse;
@@ -372,6 +531,75 @@ export async function setup(api, extension) {
       }
     },
     methods: {
+      partLabel(part) {
+        if (part.type === 'tool') return `tool call ${part.name || ''}`.trim();
+        if (part.type === 'reasoning') return 'reasoning';
+        if (part.type === 'text') return 'response';
+        return part.type || 'output';
+      },
+      partCountLabel(partIndex, key) {
+        const value = this.outputCounts[`${partIndex}:${key}`];
+        return Number.isFinite(value) ? `${value} tok` : '';
+      },
+      async countExact(text) {
+        const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';
+        const cacheKey = `${model}
+${text}`;
+        if (tokenCountCache.has(cacheKey)) return tokenCountCache.get(cacheKey);
+        try {
+          const result = await api.tokens.count(text, { model, addSpecial: false });
+          const count = Number.isFinite(result?.count) ? result.count : null;
+          if (count !== null) tokenCountCache.set(cacheKey, count);
+          return count;
+        } catch {
+          return null;
+        }
+      },
+      async refineOutputCounts() {
+        const parts = Array.isArray(this.context?.extra?.parts) ? this.context.extra.parts : [];
+        if (parts.length === 0) {
+          this.outputStatus = 'unavailable';
+          return;
+        }
+
+        const targets = [];
+        parts.forEach((part, index) => {
+          if (part.type === 'reasoning' || part.type === 'text') {
+            const text = String(part.text ?? '');
+            if (text.trim()) targets.push({ key: `${index}:text`, text });
+            return;
+          }
+          if (part.type === 'tool') {
+            const callText = `${part.name || ''} ${part.arguments || ''}`.trim();
+            if (callText) targets.push({ key: `${index}:call`, text: callText });
+            const resultText = String(part.result || part.display || part.error || '');
+            if (resultText.trim()) targets.push({ key: `${index}:result`, text: resultText });
+          }
+        });
+
+        if (targets.length === 0) {
+          this.outputStatus = 'unavailable';
+          return;
+        }
+
+        this.outputStatus = 'loading';
+        let success = 0;
+        let failure = 0;
+
+        await Promise.all(targets.map(async ({ key, text }) => {
+          const count = await this.countExact(text);
+          if (this.disposed) return;
+          if (count === null) {
+            failure += 1;
+            return;
+          }
+          this.outputCounts[key] = count;
+          success += 1;
+        }));
+
+        if (this.disposed) return;
+        this.outputStatus = success > 0 ? (failure > 0 ? 'partial' : 'done') : 'unavailable';
+      },
       async refineCounts() {
         const usage = this.context?.extra?.usage;
         const timings = this.context?.extra?.timings;

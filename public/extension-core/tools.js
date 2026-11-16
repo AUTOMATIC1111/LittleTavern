@@ -1,0 +1,43 @@
+import { reactive } from 'vue';
+
+export const registeredTools = reactive([]);
+
+const TOOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function registerTool(tool) {
+  if (!isPlainObject(tool)) throw new Error('Tool must be an object');
+
+  const id = typeof tool.id === 'string' ? tool.id.trim() : '';
+  if (!TOOL_ID.test(id)) throw new Error('Tool id must use lowercase letters, numbers, dashes, and underscores');
+
+  const name = typeof tool.name === 'string' && tool.name.trim() ? tool.name.trim() : id;
+  if (!TOOL_NAME.test(name)) throw new Error('Tool name must use letters, numbers, dashes, and underscores');
+
+  const description = typeof tool.description === 'string' ? tool.description.trim() : '';
+  if (!description) throw new Error('Tool description is required');
+
+  if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
+  if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
+
+  if (registeredTools.some(item => item.id === id)) throw new Error(`Duplicate tool id: ${id}`);
+  if (registeredTools.some(item => item.name === name)) throw new Error(`Duplicate tool name: ${name}`);
+
+  const item = {
+    id,
+    name,
+    description,
+    parameters: tool.parameters,
+    execute: tool.execute
+  };
+  registeredTools.push(item);
+
+  return () => {
+    const index = registeredTools.indexOf(item);
+    if (index !== -1) registeredTools.splice(index, 1);
+  };
+}

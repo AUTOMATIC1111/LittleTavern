@@ -69,6 +69,55 @@ test('includes prior assistant reasoning as reasoning_content', () => {
   assert.equal(prompt[2].reasoning_content, undefined);
 });
 
+test('expands tool call parts into assistant and tool messages', () => {
+  const messages = [
+    {
+      is_user: false,
+      mes: 'I check the lock.',
+      extra: {
+        reasoning: 'First thought.',
+        parts: [
+          { type: 'reasoning', text: 'First thought.' },
+          { type: 'text', text: 'I check the lock.' },
+          {
+            type: 'tool',
+            callId: 'call_1',
+            name: 'roll',
+            arguments: '{"roll":"2d6+2","reason":"picking the lock"}',
+            result: 'picking the lock: 2d6+2 = 9',
+            display: '9'
+          },
+          { type: 'reasoning', text: 'Second thought.' },
+          { type: 'text', text: 'The lock gives way.' }
+        ]
+      }
+    }
+  ];
+
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+  const prompt = built.messages;
+
+  assert.deepEqual(prompt.slice(1), [
+    {
+      role: 'assistant',
+      content: 'I check the lock.',
+      reasoning_content: 'First thought.',
+      tool_calls: [{
+        id: 'call_1',
+        type: 'function',
+        function: { name: 'roll', arguments: '{"roll":"2d6+2","reason":"picking the lock"}' }
+      }]
+    },
+    { role: 'tool', tool_call_id: 'call_1', content: 'picking the lock: 2d6+2 = 9' },
+    { role: 'assistant', content: 'The lock gives way.', reasoning_content: 'Second thought.' }
+  ]);
+
+  const toolCallSegment = built.segments.find(segment => segment.category === 'tool-call');
+  const toolResultSegment = built.segments.find(segment => segment.category === 'tool');
+  assert.equal(toolCallSegment.text, 'roll({"roll":"2d6+2","reason":"picking the lock"})');
+  assert.equal(toolResultSegment.text, 'picking the lock: 2d6+2 = 9');
+});
+
 test('builds a persona section from selected fields', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Mara', [
     { is_user: true, mes: '{{user}} waits.' }

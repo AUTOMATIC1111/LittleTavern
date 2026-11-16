@@ -178,6 +178,68 @@ test('rejects invalid logprobs counts', async () => {
   );
 });
 
+test('sends tool definitions and streams tool call fragments', async () => {
+  const user = { handle: 'tool-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, options };
+    return sseResponse([
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"roll","arguments":"{\\"roll\\":"}}]},"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"2d6+2\\",\\"reason\\":\\"test\\"}"}}]},"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n',
+      'data: [DONE]\n\n'
+    ]);
+  };
+
+  const tools = [{
+    type: 'function',
+    function: {
+      name: 'roll',
+      description: 'Roll dice.',
+      parameters: { type: 'object', properties: { roll: { type: 'string' } } }
+    }
+  }];
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Roll' }],
+    tools,
+    tool_choice: 'auto'
+  }, { fetch: fakeFetch }));
+
+  const body = JSON.parse(captured.options.body);
+  assert.deepEqual(body.tools, tools);
+  assert.equal(body.tool_choice, 'auto');
+
+  const calls = events.filter(event => event.type === 'tool_call');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].id, 'call_1');
+  assert.equal(calls[0].name, 'roll');
+  assert.equal(calls[0].argumentsDelta, '{"roll":');
+  assert.equal(calls[1].argumentsDelta, '"2d6+2","reason":"test"}');
+  assert.equal(events.find(event => event.type === 'done').finishReason, 'tool_calls');
+});
+
+test('rejects invalid tool definitions', async () => {
+  const user = { handle: 'bad-tool-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }],
+      tools: [{ type: 'function', function: { name: '' } }]
+    }, { fetch: async () => sseResponse([]) })),
+    /tools\[0\]/
+  );
+});
+
 test('captures usage, timings, and server model from streams', async () => {
   const user = { handle: 'metadata-user' };
   await providers.saveProvider(user, 'mock', {

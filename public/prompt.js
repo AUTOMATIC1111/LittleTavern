@@ -50,6 +50,11 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
   for (const message of messages || []) {
     if (message?.is_system) continue;
     if (typeof message?.mes !== 'string') continue;
+    const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
+    if (!message.is_user && parts.length > 0) {
+      expandPartsMessage(message, parts, name, userName, history, segments);
+      continue;
+    }
     const content = substitute(message.mes, name, userName);
     const mapped = {
       role: message.is_user ? 'user' : 'assistant',
@@ -81,6 +86,68 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
   }
 
   return { messages: prompt, segments };
+}
+
+function toolResultText(part) {
+  if (typeof part?.result === 'string' && part.result.trim()) return part.result;
+  if (typeof part?.display === 'string' && part.display.trim()) return part.display;
+  if (typeof part?.error === 'string' && part.error.trim()) return `Error: ${part.error}`;
+  return '';
+}
+
+function expandPartsMessage(message, parts, name, userName, history, segments) {
+  let text = '';
+  let reasoning = '';
+
+  const flush = (toolCalls = null) => {
+    if (!text && !reasoning && !toolCalls) return;
+    const mapped = { role: 'assistant', content: text || (toolCalls ? null : '') };
+    if (reasoning) mapped.reasoning_content = reasoning;
+    if (toolCalls) mapped.tool_calls = toolCalls;
+    history.push(mapped);
+    text = '';
+    reasoning = '';
+  };
+
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue;
+
+    if (part.type === 'reasoning') {
+      const value = String(part.text ?? '');
+      if (!value.trim()) continue;
+      const replaced = substitute(value, name, userName);
+      reasoning = reasoning ? `${reasoning}\n\n${replaced}` : replaced;
+      segments.push({ category: 'reasoning', text: replaced });
+      continue;
+    }
+
+    if (part.type === 'text') {
+      const value = String(part.text ?? '');
+      if (!value.trim()) continue;
+      const replaced = substitute(value, name, userName);
+      text = text ? `${text}\n\n${replaced}` : replaced;
+      segments.push({ category: 'character', text: replaced });
+      continue;
+    }
+
+    if (part.type === 'tool') {
+      const callName = typeof part.name === 'string' ? part.name : '';
+      if (!callName) continue;
+      const callId = typeof part.callId === 'string' && part.callId
+        ? part.callId
+        : `call-${history.length}-${segments.length}`;
+      const args = typeof part.arguments === 'string'
+        ? part.arguments
+        : JSON.stringify(part.arguments ?? {});
+      flush([{ id: callId, type: 'function', function: { name: callName, arguments: args } }]);
+      const result = substitute(toolResultText(part), name, userName);
+      history.push({ role: 'tool', tool_call_id: callId, content: result });
+      segments.push({ category: 'tool-call', text: `${callName}(${args})` });
+      segments.push({ category: 'tool', text: result });
+    }
+  }
+
+  flush();
 }
 
 function buildPersonaPart(persona, characterName, userName) {

@@ -8,6 +8,7 @@ import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
 import { collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
+import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
 import ExtensionAnchor from './components/extension-anchor.js';
@@ -114,6 +115,104 @@ function reasoningOf(message) {
 }
 
 const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
+const MAX_TOOL_ROUNDS = 8;
+
+function cleanParts(parts) {
+  const result = [];
+  for (const part of Array.isArray(parts) ? parts : []) {
+    if (!part || typeof part !== 'object') continue;
+    if (part.type === 'reasoning' || part.type === 'text') {
+      const text = typeof part.text === 'string' ? part.text : '';
+      if (text) result.push({ type: part.type, text });
+      continue;
+    }
+    if (part.type === 'tool') {
+      result.push({
+        type: 'tool',
+        callId: typeof part.callId === 'string' ? part.callId : '',
+        name: typeof part.name === 'string' ? part.name : '',
+        arguments: typeof part.arguments === 'string' ? part.arguments : '',
+        result: typeof part.result === 'string' ? part.result : '',
+        display: typeof part.display === 'string' ? part.display : '',
+        error: typeof part.error === 'string' ? part.error : ''
+      });
+    }
+  }
+  return result;
+}
+
+function needsStoredParts(parts) {
+  let seenText = false;
+  let reasoningCount = 0;
+  let textCount = 0;
+  for (const part of parts) {
+    if (part.type === 'tool') return true;
+    if (part.type === 'text') {
+      seenText = true;
+      textCount += 1;
+      continue;
+    }
+    if (part.type === 'reasoning') {
+      reasoningCount += 1;
+      if (seenText) return true;
+    }
+  }
+  return reasoningCount > 1 || textCount > 1;
+}
+
+function mergeNumericObjects(current, next) {
+  if (!isPlainObjectValue(next)) return current;
+  const result = isPlainObjectValue(current) ? { ...current } : {};
+  for (const [key, value] of Object.entries(next)) {
+    if (Number.isFinite(value)) {
+      result[key] = Number.isFinite(result[key]) ? result[key] + value : value;
+    } else if (isPlainObjectValue(value)) {
+      result[key] = mergeNumericObjects(isPlainObjectValue(result[key]) ? result[key] : {}, value);
+    } else if (result[key] === undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+const TIMING_SUM_KEYS = ['prompt_n', 'predicted_n', 'prompt_ms', 'predicted_ms', 'cache_n', 'total_n'];
+
+function mergeTimings(current, next) {
+  if (!isPlainObjectValue(next)) return current;
+  const result = isPlainObjectValue(current) ? { ...current } : {};
+  for (const key of TIMING_SUM_KEYS) {
+    if (Number.isFinite(next[key])) {
+      result[key] = Number.isFinite(result[key]) ? result[key] + next[key] : next[key];
+    }
+  }
+  for (const [key, value] of Object.entries(next)) {
+    if (TIMING_SUM_KEYS.includes(key)) continue;
+    if (result[key] === undefined) result[key] = value;
+  }
+  if (Number.isFinite(result.prompt_n) && Number.isFinite(result.prompt_ms) && result.prompt_ms > 0) {
+    result.prompt_per_second = result.prompt_n / (result.prompt_ms / 1000);
+  }
+  if (Number.isFinite(result.predicted_n) && Number.isFinite(result.predicted_ms) && result.predicted_ms > 0) {
+    result.predicted_per_second = result.predicted_n / (result.predicted_ms / 1000);
+  }
+  return result;
+}
+
+function normalizeToolOutput(output) {
+  if (typeof output === 'string') {
+    return { content: output, display: output, error: '' };
+  }
+  if (!isPlainObjectValue(output)) {
+    const text = output === undefined || output === null ? '' : String(output);
+    return { content: text, display: text, error: '' };
+  }
+  const content = typeof output.content === 'string'
+    ? output.content
+    : (output.content === undefined || output.content === null ? '' : JSON.stringify(output.content));
+  const display = typeof output.display === 'string' ? output.display : content;
+  const error = typeof output.error === 'string' ? output.error : '';
+  return { content: content || (error ? `Error: ${error}` : ''), display: display || content || error, error };
+}
 
 function isPlainObjectValue(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -161,6 +260,8 @@ function withSwipeMessage(message, snapshot, meta, generationExtra) {
   else delete extra.reasoning;
   applyGenerationMetadata(extra, meta);
   applyGenerationExtra(extra, generationExtra);
+  if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
+  else delete extra.parts;
 
   swipeInfo.push({
     send_date: finishedAt,
@@ -210,6 +311,11 @@ function withSwipeIndex(message, index) {
   for (const key of swipeExtraKeys) {
     if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
     else delete extra[key];
+  }
+  if (infoExtra && Array.isArray(infoExtra.parts) && infoExtra.parts.length > 0) {
+    extra.parts = JSON.parse(JSON.stringify(infoExtra.parts));
+  } else {
+    delete extra.parts;
   }
   updated.extra = extra;
 
@@ -315,8 +421,7 @@ const app = createApp({
       sendingMessage: false,
       streamingText: '',
       streamingReasoning: '',
-      streamingBlocks: [],
-      streamingDraftHtml: '',
+      streamingParts: [],
       streamingHasContent: false,
       draftReasoningOpen: false,
       swipeTargetIndex: null,
@@ -379,6 +484,10 @@ const app = createApp({
       extensionsDraft: {},
       extensionsError: '',
       extensionsSaving: false,
+      toolsDraft: {},
+      toolsLoaded: false,
+      toolsError: '',
+      toolsSaving: false,
       settingsSearch: '',
       settingsCategory: 'interface',
       settingsCategories: [
@@ -518,6 +627,9 @@ const app = createApp({
     },
     extensionTabs() {
       return [...uiTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    availableTools() {
+      return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));
     },
     extensionSidebarTabs() {
       return [...sidebarTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -840,14 +952,34 @@ const app = createApp({
     renderMessage(message) {
       return this.renderMarkdown(message?.mes ?? '');
     },
-    renderStreamingReasoning() {
-      return this.renderMarkdown(this.streamingReasoning);
-    },
     renderReasoning(message) {
       return this.renderMarkdown(this.messageReasoning(message));
     },
     messageReasoning(message) {
-      return reasoningOf(message);
+      const stored = reasoningOf(message);
+      if (stored) return stored;
+      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      return parts
+        .filter(part => part?.type === 'reasoning' && typeof part.text === 'string')
+        .map(part => part.text)
+        .join('\n\n');
+    },
+    messageParts(message) {
+      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      return parts.length > 0 ? parts : null;
+    },
+    toolArgumentsText(part) {
+      const raw = typeof part?.arguments === 'string' ? part.arguments.trim() : '';
+      if (!raw) return '';
+      try {
+        const parsed = JSON.parse(raw);
+        if (isPlainObjectValue(parsed)) {
+          return Object.entries(parsed)
+            .map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
+            .join(', ');
+        }
+      } catch {}
+      return raw;
     },
     messageNumber(index) {
       return String(index + 1).padStart(3, '0');
@@ -868,6 +1000,9 @@ const app = createApp({
     hasMessageReasoning(index) {
       if (this.swipeTargetIndex === index) return Boolean(this.streamingReasoning);
       return Boolean(this.messageReasoning(this.messages[index]));
+    },
+    hasStreamingReasoning() {
+      return this.streamingParts.some(part => part.type === 'reasoning' && String(part.text || '').trim());
     },
     isMessageReasoningOpen(index) {
       if (this.swipeTargetIndex === index) return this.draftReasoningOpen;
@@ -984,6 +1119,7 @@ const app = createApp({
       if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
       if (tab === 'extensions') await this.openExtensions();
+      if (tab === 'tools') await this.loadTools();
     },
     extensionOpenTemporaryTab(tab) {
       if (!tab || typeof tab !== 'object' || Array.isArray(tab)) {
@@ -1232,6 +1368,7 @@ const app = createApp({
         if (this.user) {
           await this.loadUiSettings();
           await this.loadCharacters();
+          await this.loadTools();
           this.restorePanelState();
           if (this.uiSettings.autoLoadLastChat) await this.restoreLastChat();
         }
@@ -1573,12 +1710,50 @@ const app = createApp({
     resetStreamState() {
       this.streamingText = '';
       this.streamingReasoning = '';
-      this.streamingBlocks = [];
-      this.streamingDraftHtml = '';
+      this.streamingParts = [];
       this.streamingHasContent = false;
       this.draftReasoningOpen = false;
       this.swipeTargetIndex = null;
       streamParser = null;
+    },
+    appendStreamingText(text) {
+      let part = this.streamingParts[this.streamingParts.length - 1];
+      if (!part || part.type !== 'text') {
+        part = { type: 'text', text: '', blocks: [], draft: '' };
+        this.streamingParts.push(part);
+        streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages });
+      }
+      part.text += text;
+      const result = streamParser.feed(text);
+      if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
+      part.draft = result.currentLineHtml;
+      this.streamingText += text;
+      if (!this.streamingHasContent) {
+        this.streamingHasContent = true;
+        this.draftReasoningOpen = false;
+      }
+    },
+    appendStreamingReasoning(text) {
+      let part = this.streamingParts[this.streamingParts.length - 1];
+      if (!part || part.type !== 'reasoning') {
+        part = { type: 'reasoning', text: '' };
+        this.streamingParts.push(part);
+        this.draftReasoningOpen = true;
+      }
+      part.text += text;
+      this.streamingReasoning += text;
+    },
+    pushStreamingTool(part) {
+      this.streamingParts.push({
+        type: 'tool',
+        callId: part.callId || '',
+        name: part.name || '',
+        arguments: part.arguments || '',
+        result: part.result || '',
+        display: part.display || '',
+        error: part.error || ''
+      });
+      this.scrollMessagesToBottom();
     },
     scrollMessagesToBottom(force = false) {
       if (!this.followChatEnd && !force) return;
@@ -1953,6 +2128,8 @@ const app = createApp({
       if (!snapshot) return false;
       const { text, reasoning, startedAt, finishedAt } = snapshot;
       const extra = buildGenerationExtra(reasoning, meta, generationExtra);
+      if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
+      else delete extra.parts;
       const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
       this.messages.push({
         name: this.selectedCharacter.name,
@@ -1979,11 +2156,19 @@ const app = createApp({
       return true;
     },
     generationSnapshot() {
-      const text = this.streamingText.trim();
-      const reasoning = this.streamingReasoning.trim();
-      if ((!text && !reasoning) || !this.selectedCharacter) return null;
+      const parts = cleanParts(this.streamingParts);
+      const text = parts.filter(part => part.type === 'text').map(part => part.text).join('').trim();
+      const reasoning = parts.filter(part => part.type === 'reasoning').map(part => part.text).join('\n\n').trim();
+      const hasTool = parts.some(part => part.type === 'tool');
+      if ((!text && !reasoning && !hasTool) || !this.selectedCharacter) return null;
       const finishedAt = new Date().toISOString();
-      return { text, reasoning, startedAt: this.generationStartedAt || finishedAt, finishedAt };
+      return {
+        text,
+        reasoning,
+        parts: needsStoredParts(parts) ? parts : [],
+        startedAt: this.generationStartedAt || finishedAt,
+        finishedAt
+      };
     },
     stopGeneration() {
       if (this.generationController) this.generationController.abort();
@@ -2055,7 +2240,7 @@ const app = createApp({
       if (swipeIndex === null) this.followChatEnd = true;
       beginActivity('generating');
       this.resetStreamState();
-      streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages });
+      streamParser = null;
       this.swipeTargetIndex = swipeIndex;
       this.generationStartedAt = null;
       this.error = '';
@@ -2068,6 +2253,7 @@ const app = createApp({
       let generationTimings = null;
       let generationFinishReason = null;
       let generationLogprobs = [];
+      let toolCallCounter = 0;
       const generationMeta = () => ({
         model: generationModel,
         usage: generationUsage,
@@ -2079,6 +2265,9 @@ const app = createApp({
       if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
       try {
+        await this.ensureToolsLoaded();
+        const toolDefinitions = this.enabledToolDefinitions();
+        const toolMap = this.enabledToolMap();
         const card = await this.ensureCharacterCard();
         const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
@@ -2099,40 +2288,126 @@ const app = createApp({
           mode: swipeIndex === null ? 'generation' : 'swipe',
           targetIndex: swipeIndex
         });
+        if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
         this.generationStartedAt = new Date().toISOString();
-        await streamGenerate(prompt, controller.signal, event => {
-          if (event.type === 'delta') {
-            this.streamingText += event.text;
-            const result = streamParser.feed(event.text);
-            if (result.newHtmlLines.length) this.streamingBlocks.push(...result.newHtmlLines);
-            this.streamingDraftHtml = result.currentLineHtml;
-            if (!this.streamingHasContent) {
-              this.streamingHasContent = true;
-              this.draftReasoningOpen = false;
+
+        const conversation = [...prompt];
+        let rounds = 0;
+
+        while (true) {
+          const pendingCalls = new Map();
+          let roundText = '';
+          let roundReasoning = '';
+          let roundUsage = null;
+          let roundTimings = null;
+
+          await streamGenerate(conversation, controller.signal, event => {
+            if (event.type === 'delta') {
+              roundText += event.text;
+              this.appendStreamingText(event.text);
+              emitExtensionEvent('streamDelta', { text: event.text });
+              this.scrollMessagesToBottom();
+            } else if (event.type === 'reasoning') {
+              roundReasoning += event.text;
+              this.appendStreamingReasoning(event.text);
+              this.scrollMessagesToBottom();
+            } else if (event.type === 'tool_call') {
+              const index = Number.isInteger(event.index) ? event.index : 0;
+              let call = pendingCalls.get(index);
+              if (!call) {
+                call = { index, id: '', name: '', arguments: '' };
+                pendingCalls.set(index, call);
+              }
+              if (typeof event.id === 'string' && event.id) call.id = event.id;
+              if (typeof event.name === 'string' && event.name) call.name = event.name;
+              if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
+            } else if (event.type === 'start') {
+              if (typeof event.model === 'string' && event.model) generationModel = event.model;
+            } else if (event.type === 'usage') {
+              if (isPlainObjectValue(event.usage)) roundUsage = event.usage;
+              if (isPlainObjectValue(event.timings)) roundTimings = event.timings;
+            } else if (event.type === 'done') {
+              if (typeof event.model === 'string' && event.model) generationModel = event.model;
+              if (isPlainObjectValue(event.usage)) roundUsage = event.usage;
+              if (isPlainObjectValue(event.timings)) roundTimings = event.timings;
+              if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
+            } else if (event.type === 'logprobs') {
+              if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
+            } else if (event.type === 'error') {
+              controller.abort();
+              throw new Error(event.error || 'Generation failed');
             }
-            emitExtensionEvent('streamDelta', { text: event.text });
-            this.scrollMessagesToBottom();
-          } else if (event.type === 'reasoning') {
-            if (!this.streamingReasoning && !this.streamingHasContent) this.draftReasoningOpen = true;
-            this.streamingReasoning += event.text;
-            this.scrollMessagesToBottom();
-          } else if (event.type === 'start') {
-            if (typeof event.model === 'string' && event.model) generationModel = event.model;
-          } else if (event.type === 'usage') {
-            if (isPlainObjectValue(event.usage)) generationUsage = event.usage;
-            if (isPlainObjectValue(event.timings)) generationTimings = event.timings;
-          } else if (event.type === 'done') {
-            if (typeof event.model === 'string' && event.model) generationModel = event.model;
-            if (isPlainObjectValue(event.usage)) generationUsage = event.usage;
-            if (isPlainObjectValue(event.timings)) generationTimings = event.timings;
-            if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
-          } else if (event.type === 'logprobs') {
-            if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
-          } else if (event.type === 'error') {
-            controller.abort();
-            throw new Error(event.error || 'Generation failed');
+          }, requestOptions);
+
+          if (roundUsage) generationUsage = mergeNumericObjects(generationUsage, roundUsage);
+          if (roundTimings) generationTimings = mergeTimings(generationTimings, roundTimings);
+
+          const calls = [...pendingCalls.values()]
+            .filter(call => call.name)
+            .sort((a, b) => a.index - b.index);
+          if (calls.length === 0) break;
+
+          rounds += 1;
+          if (rounds > MAX_TOOL_ROUNDS) {
+            this.error = 'Tool call limit reached';
+            break;
           }
-        }, requestOptions);
+
+          for (const call of calls) {
+            if (!call.id) call.id = `call-${Date.now()}-${++toolCallCounter}`;
+          }
+
+          const assistantMessage = {
+            role: 'assistant',
+            content: roundText || null,
+            tool_calls: calls.map(call => ({
+              id: call.id,
+              type: 'function',
+              function: { name: call.name, arguments: call.arguments || '{}' }
+            }))
+          };
+          if (roundReasoning.trim()) assistantMessage.reasoning_content = roundReasoning;
+          conversation.push(assistantMessage);
+
+          for (const call of calls) {
+            const tool = toolMap.get(call.name);
+            let result = '';
+            let display = '';
+            let error = '';
+            if (!tool) {
+              error = `Unknown tool: ${call.name}`;
+              result = `Error: ${error}`;
+              display = result;
+            } else {
+              try {
+                const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
+                const output = await tool.execute(args, {
+                  chat: this.chatInfo(),
+                  callId: call.id,
+                  name: call.name
+                });
+                const normalized = normalizeToolOutput(output);
+                result = normalized.content;
+                display = normalized.display;
+                error = normalized.error;
+              } catch (toolError) {
+                error = toolError?.message || 'Tool failed';
+                result = `Error: ${error}`;
+                display = result;
+              }
+            }
+            conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
+            this.pushStreamingTool({
+              callId: call.id,
+              name: call.name,
+              arguments: call.arguments,
+              result,
+              display,
+              error
+            });
+          }
+        }
+
         const snapshot = this.generationSnapshot();
         const meta = generationMeta();
         const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
@@ -2626,6 +2901,53 @@ const app = createApp({
       } finally {
         this.providerSaving = false;
       }
+    },
+    async loadTools() {
+      this.toolsError = '';
+      try {
+        const data = await httpApi.tools();
+        this.toolsDraft = { ...(data.tools || {}) };
+        this.toolsLoaded = true;
+      } catch (error) {
+        this.toolsError = error.message;
+      }
+    },
+    async ensureToolsLoaded() {
+      if (!this.toolsLoaded) await this.loadTools();
+    },
+    async setToolEnabled(id, enabled) {
+      const previous = { ...this.toolsDraft };
+      this.toolsDraft = { ...this.toolsDraft, [id]: enabled };
+      this.toolsError = '';
+      this.toolsSaving = true;
+      try {
+        const data = await httpApi.saveTools(this.toolsDraft);
+        this.toolsDraft = { ...(data.tools || {}) };
+      } catch (error) {
+        this.toolsDraft = previous;
+        this.toolsError = error.message;
+      } finally {
+        this.toolsSaving = false;
+      }
+    },
+    enabledToolDefinitions() {
+      return this.availableTools
+        .filter(tool => this.toolsDraft[tool.id] === true)
+        .map(tool => ({
+          type: 'function',
+          function: {
+            name: tool.name,
+            description: tool.description,
+            parameters: tool.parameters
+          }
+        }));
+    },
+    enabledToolMap() {
+      const map = new Map();
+      for (const tool of this.availableTools) {
+        if (this.toolsDraft[tool.id] === true) map.set(tool.name, tool);
+      }
+      return map;
     },
     async openExtensions() {
       this.extensionsError = '';

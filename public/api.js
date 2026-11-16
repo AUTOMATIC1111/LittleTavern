@@ -15,6 +15,7 @@ import {
   setComposerDraft
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
+import { registerTool, registeredTools } from './extension-core/tools.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerAnchor,
@@ -50,6 +51,7 @@ import {
  * @property {string} [gen_started]
  * @property {string} [gen_finished]
  * @property {{messages: Object[], segments?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
+ * @property {Object[]} [extra.parts] Ordered reasoning, text, and tool result blocks for this message.
  */
 
 /**
@@ -83,6 +85,17 @@ import {
  * @property {Object} extension The extension manifest passed to setup.
  * @property {Object|Function} component Vue component rendered in Settings.
  * @property {number} [order]
+ */
+
+/**
+ * @typedef {Object} Tool
+ * @property {string} id Stable tool id, e.g. 'roll'.
+ * @property {string} [name] Function name offered to the model. Defaults to id.
+ * @property {string} description What the tool does and when to use it.
+ * @property {Object} parameters JSON Schema object for the tool arguments.
+ * @property {(args: Object, context: {chat: ChatInfo|null, callId: string, name: string}) => Object|string|Promise<Object|string>} execute
+ *   Runs the tool. Return a string, or an object with content (sent to the model)
+ *   and display (rendered in the chat), plus optional error.
  */
 
 /**
@@ -344,6 +357,27 @@ export const api = Object.freeze({
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
       }, requestOptions);
+    }
+  }),
+
+  tools: Object.freeze({
+    /**
+     * Register a tool the model can call. Tools are disabled until the user
+     * selects them in the Tools tab. Results are shown in the chat and sent
+     * back to the model as tool output.
+     * @param {Tool} tool
+     * @returns {() => void} Unregister function.
+     */
+    register(tool) {
+      return registerTool(tool);
+    },
+
+    /**
+     * List registered tools.
+     * @returns {Tool[]}
+     */
+    list() {
+      return registeredTools.map(tool => ({ ...tool }));
     }
   }),
 

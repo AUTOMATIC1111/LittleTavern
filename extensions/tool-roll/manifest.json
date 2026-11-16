@@ -1,0 +1,5 @@
+{
+  "name": "Dice roller tool",
+  "version": "1.0.0",
+  "description": "Lets the model roll dice with a reason and shows the result in the chat."
+}

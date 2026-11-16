@@ -18,6 +18,7 @@ import {
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
+import { loadToolStates, saveToolStates } from './lib/tools.js';
 import {
   ChatNotFoundError,
   CorruptChatError,
@@ -779,6 +780,32 @@ async function handleApi(request, response, pathname) {
       }
       try {
         sendJson(response, 200, { settings: await saveUiSettings(user, body) });
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  if (pathname === '/api/tools') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method === 'GET') {
+      sendJson(response, 200, await loadToolStates(user));
+      return;
+    }
+    if (request.method === 'PUT') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return;
+      }
+      try {
+        sendJson(response, 200, await saveToolStates(user, body.tools));
       } catch (error) {
         sendJson(response, 400, { error: error.message });
       }
