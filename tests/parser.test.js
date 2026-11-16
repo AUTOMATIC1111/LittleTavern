@@ -18,6 +18,28 @@ test('escapes raw HTML from messages', () => {
   assert.ok(html.includes('&lt;img'));
 });
 
+test('renders markdown image links', () => {
+  const html = parseMarkdown('Before ![](https://example.com/image.png) after');
+  assert.ok(html.includes('<img class="markdown-image" src="https://example.com/image.png" alt=""'));
+});
+
+test('can disable markdown image links', () => {
+  const html = parseMarkdown('![](https://example.com/image.png)', { images: false });
+  assert.equal(html.includes('<img'), false);
+  assert.ok(html.includes('![](https://example.com/image.png)'));
+});
+
+test('rejects unsafe image links', () => {
+  const html = parseMarkdown('![](javascript:alert(1))');
+  assert.equal(html.includes('<img'), false);
+});
+
+test('keeps image syntax literal inside code spans', () => {
+  const html = parseMarkdown('`![alt](https://example.com/image.png)`');
+  assert.ok(html.includes('<code>![alt](https://example.com/image.png)</code>'));
+  assert.equal(html.includes('<img'), false);
+});
+
 test('renders inline formatting and line breaks', () => {
   const html = parseMarkdown('First *line*\nsecond **line**');
   assert.ok(html.includes('<br>'));
@@ -70,7 +92,7 @@ test('draft renderer does not invent a blank line', () => {
 });
 
 test('incremental rendering matches one-shot rendering for every split', () => {
-  const text = '# Head\n\nFirst *line*\nsecond **line** with `**raw**`.\n\n- one\n  - nested two\n    - deeper\n  - nested again\n- three\n\n1. first\n2. second\n\n```js\nconst x = 1 < 2;\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n---\n\ntail';
+  const text = '# Head\n\nFirst *line*\nsecond **line** with `**raw**`.\n\n![pic](https://example.com/pic.png)\n\n- one\n  - nested two\n    - deeper\n  - nested again\n- three\n\n1. first\n2. second\n\n```js\nconst x = 1 < 2;\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n---\n\ntail';
 
   for (let index = 0; index <= text.length; index++) {
     const chunked = renderWithChunks(text, [text.slice(0, index), text.slice(index)]);

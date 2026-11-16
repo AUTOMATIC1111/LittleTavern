@@ -644,6 +644,13 @@
                         <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
                       </span>
                     </label>
+                    <label class="settings-option">
+                      <input type="checkbox" v-model="uiSettings.allowImages" aria-label="Show Images" @change="saveUiSettings">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Show Images</span>
+                        <span class="settings-option-description">Render image links in messages and previews.</span>
+                      </span>
+                    </label>
                   </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>

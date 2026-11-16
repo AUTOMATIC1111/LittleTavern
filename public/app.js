@@ -359,13 +359,14 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message' }
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image' }
       ],
       uiSettings: {
         blur: true,
         blurStrength: 12,
         fontScale: 1,
         autoLoadLastChat: true,
+        allowImages: true,
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
@@ -423,7 +424,7 @@ const app = createApp({
       }
     },
     greetingPreviewHtml() {
-      return parseMarkdown(this.selectedGreetingText ?? '');
+      return this.renderMarkdown(this.selectedGreetingText ?? '');
     },
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
@@ -711,6 +712,7 @@ const app = createApp({
       if (Number.isFinite(legacy.blurStrength)) this.uiSettings.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
       if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
       if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
+      if (typeof legacy.allowImages === 'boolean') this.uiSettings.allowImages = legacy.allowImages;
       if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
       if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
       if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
@@ -750,6 +752,7 @@ const app = createApp({
           blurStrength: this.uiSettings.blurStrength,
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
+          allowImages: this.uiSettings.allowImages,
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
@@ -787,14 +790,17 @@ const app = createApp({
       if (event.key !== 'Escape') return;
       if (this.characterModalOpen) this.closeCharacterModal();
     },
+    renderMarkdown(text) {
+      return parseMarkdown(text, { images: this.uiSettings.allowImages });
+    },
     renderMessage(message) {
-      return parseMarkdown(message?.mes ?? '');
+      return this.renderMarkdown(message?.mes ?? '');
     },
     renderStreamingReasoning() {
-      return parseMarkdown(this.streamingReasoning);
+      return this.renderMarkdown(this.streamingReasoning);
     },
     renderReasoning(message) {
-      return parseMarkdown(this.messageReasoning(message));
+      return this.renderMarkdown(this.messageReasoning(message));
     },
     messageReasoning(message) {
       return reasoningOf(message);
@@ -1176,10 +1182,7 @@ const app = createApp({
       } finally {
         this.loading = false;
       }
-      if (this.selectedChat) {
-        await this.$nextTick();
-        this.scrollMessagesToBottom(true);
-      }
+      if (this.selectedChat) this.scrollMessagesToLastMessage();
     },
     async createUser() {
       if (!this.newUserName) return;
@@ -1349,12 +1352,11 @@ const app = createApp({
         this.resetStreamState();
         this.chatConflict = null;
         this.generationStartedAt = null;
-        this.followChatEnd = true;
         emitExtensionEvent('chatOpened', {
           chat: this.chatInfo(),
           messages: cloneMessages(this.messages)
         });
-        this.scrollMessagesToBottom();
+        this.scrollMessagesToLastMessage();
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
         this.error = error.message;
@@ -1402,9 +1404,8 @@ const app = createApp({
           messages: cloneMessages(this.messages)
         });
         if (this.isSmallScreen()) this.chatPanelOpen = false;
-        this.followChatEnd = true;
         this.rememberLastChat();
-        this.scrollMessagesToBottom();
+        this.scrollMessagesToLastMessage();
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
         this.error = error.message;
@@ -1455,6 +1456,22 @@ const app = createApp({
         if (!element) return;
         element.scrollTop = element.scrollHeight;
         this.programmaticScrollTop = element.scrollTop;
+      });
+    },
+    scrollMessagesToLastMessage() {
+      this.$nextTick(() => {
+        const element = this.$refs.messagesEl;
+        if (!element) return;
+        const containerTop = element.getBoundingClientRect().top;
+        const messages = element.querySelectorAll('.message[data-message-index]');
+        const lastMessage = messages[messages.length - 1];
+        const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight);
+        const lastMessageTop = lastMessage
+          ? lastMessage.getBoundingClientRect().top - containerTop + element.scrollTop
+          : 0;
+        element.scrollTop = Math.min(maxScroll, Math.max(0, lastMessageTop));
+        this.programmaticScrollTop = element.scrollTop;
+        this.followChatEnd = maxScroll - element.scrollTop <= 8;
       });
     },
     onMessagesScroll(event) {
@@ -1849,7 +1866,7 @@ const app = createApp({
       if (swipeIndex === null) this.followChatEnd = true;
       beginActivity('generating');
       this.resetStreamState();
-      streamParser = new MarkdownStreamParser();
+      streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages });
       this.swipeTargetIndex = swipeIndex;
       this.generationStartedAt = null;
       this.error = '';

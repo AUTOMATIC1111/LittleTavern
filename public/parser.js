@@ -41,24 +41,87 @@ function formatText(text) {
     .replace(/“([\s\S]*?)”/g, '<span class="quoted">“$1”</span>');
 }
 
-function inlineFormatting(text) {
+function normalizeImageUrl(value) {
+  const url = String(value ?? '').trim();
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/\//.test(url)) return url;
+  if (/^\/(?!\/)/.test(url)) return url;
+  return '';
+}
+
+function parseImageToken(text, open) {
+  const marker = text.indexOf('](', open + 2);
+  if (marker === -1) return null;
+  const urlStart = marker + 2;
+  let depth = 0;
+  let end = -1;
+
+  for (let index = urlStart; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '(') depth += 1;
+    else if (char === ')') {
+      if (depth === 0) {
+        end = index;
+        break;
+      }
+      depth -= 1;
+    }
+  }
+
+  if (end === -1) return null;
+  const alt = text.slice(open + 2, marker);
+  const target = text.slice(urlStart, end).trim().split(/\s+/)[0];
+  const url = normalizeImageUrl(target);
+  if (!url) return null;
+  return { alt, url, end };
+}
+
+function inlineFormatting(text, images) {
   let html = '';
   let index = 0;
 
   while (index < text.length) {
-    const open = text.indexOf('`', index);
+    const codeOpen = text.indexOf('`', index);
+    const imageOpen = images ? text.indexOf('![', index) : -1;
+    let open = -1;
+    let kind = '';
+
+    if (codeOpen !== -1 && (imageOpen === -1 || codeOpen < imageOpen)) {
+      open = codeOpen;
+      kind = 'code';
+    } else if (imageOpen !== -1) {
+      open = imageOpen;
+      kind = 'image';
+    }
+
     if (open === -1) {
       html += formatText(text.slice(index));
       break;
     }
-    const close = text.indexOf('`', open + 1);
-    if (close === -1) {
-      html += formatText(text.slice(index));
-      break;
+
+    if (kind === 'code') {
+      const close = text.indexOf('`', open + 1);
+      if (close === -1) {
+        html += formatText(text.slice(index));
+        break;
+      }
+      html += formatText(text.slice(index, open));
+      html += `<code>${text.slice(open + 1, close)}</code>`;
+      index = close + 1;
+      continue;
     }
+
+    const image = parseImageToken(text, open);
+    if (!image) {
+      html += formatText(text.slice(index, open + 2));
+      index = open + 2;
+      continue;
+    }
+
     html += formatText(text.slice(index, open));
-    html += `<code>${text.slice(open + 1, close)}</code>`;
-    index = close + 1;
+    html += `<img class="markdown-image" src="${image.url}" alt="${image.alt}" loading="lazy" referrerpolicy="no-referrer">`;
+    index = image.end + 1;
   }
 
   return html;
@@ -72,7 +135,7 @@ function listTag(item) {
   return /^\d/.test(item.marker) ? 'ol' : 'ul';
 }
 
-function renderListLevel(items, start, indent) {
+function renderListLevel(items, start, indent, images) {
   const tag = listTag(items[start]);
   const startNumber = tag === 'ol' ? parseInt(items[start].marker, 10) : 1;
   const startAttr = tag === 'ol' && Number.isFinite(startNumber) && startNumber > 1 ? ` start="${startNumber}"` : '';
@@ -86,11 +149,11 @@ function renderListLevel(items, start, indent) {
     if (listTag(item) !== tag) break;
 
     index += 1;
-    html += `<li>${inlineFormatting(escapeHtml(item.text))}`;
+    html += `<li>${inlineFormatting(escapeHtml(item.text), images)}`;
 
     while (index < items.length && items[index].indent > indent) {
       const nestedIndent = items[index].indent;
-      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent);
+      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent, images);
       html += nestedHtml;
       index = nextIndex;
     }
@@ -102,12 +165,12 @@ function renderListLevel(items, start, indent) {
   return [html, index];
 }
 
-function renderList(items) {
+function renderList(items, images) {
   let html = '';
   let index = 0;
 
   while (index < items.length) {
-    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent);
+    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent, images);
     html += levelHtml;
     index = nextIndex;
   }
@@ -116,9 +179,10 @@ function renderList(items) {
 }
 
 export class MarkdownStreamParser {
-  constructor() {
+  constructor(options = {}) {
     this.buffer = "";
     this.block = null;
+    this.images = options.images !== false;
   }
 
   processLine(line, block) {
@@ -175,7 +239,7 @@ export class MarkdownStreamParser {
     const headerMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (headerMatch) {
       const lvl = headerMatch[1].length;
-      const hHtml = `<h${lvl}>${inlineFormatting(escapeHtml(headerMatch[2]))}</h${lvl}>`;
+      const hHtml = `<h${lvl}>${inlineFormatting(escapeHtml(headerMatch[2]), this.images)}</h${lvl}>`;
       return { html: html + hHtml, nextBlock: null };
     }
 
@@ -195,7 +259,7 @@ export class MarkdownStreamParser {
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
     if (type === 'list') {
-      return renderList(block.items);
+      return renderList(block.items, this.images);
     }
     if (type === 'table') {
       if (content.length === 0) return "";
@@ -203,12 +267,12 @@ export class MarkdownStreamParser {
       const startIndex = (hasHeader && content.length > 0) ? 1 : 0;
 
       if (hasHeader && content.length > 0) {
-        const ths = content[0].map(cell => `<th>${inlineFormatting(escapeHtml(cell))}</th>`).join('');
+        const ths = content[0].map(cell => `<th>${inlineFormatting(escapeHtml(cell), this.images)}</th>`).join('');
         html += `<thead><tr>${ths}</tr></thead>`;
       }
       html += '<tbody>';
       for (let i = startIndex; i < content.length; i++) {
-        const tds = content[i].map(cell => `<td>${inlineFormatting(escapeHtml(cell))}</td>`).join('');
+        const tds = content[i].map(cell => `<td>${inlineFormatting(escapeHtml(cell), this.images)}</td>`).join('');
         html += `<tr>${tds}</tr>`;
       }
       html += '</tbody></table></div>';
@@ -216,7 +280,7 @@ export class MarkdownStreamParser {
     }
     if (type === 'paragraph') {
       const body = content.map(escapeHtml).join('<br>');
-      return `<p class="markdown-paragraph">${inlineFormatting(body)}</p>`;
+      return `<p class="markdown-paragraph">${inlineFormatting(body, this.images)}</p>`;
     }
     return "";
   }
@@ -258,10 +322,10 @@ export class MarkdownStreamParser {
   }
 }
 
-export function parseMarkdown(text) {
+export function parseMarkdown(text, options = {}) {
   const source = String(text ?? '');
   if (!source.trim()) return "";
-  const parser = new MarkdownStreamParser();
+  const parser = new MarkdownStreamParser(options);
   const html = parser.feed(`${source}\n`).newHtmlLines;
   return [...html, ...parser.flush()].join('');
 }
