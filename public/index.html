@@ -219,6 +219,9 @@
                     <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
                       <span class="icon icon-chevron" aria-hidden="true"></span>
                     </button>
+                    <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
+                      <span class="icon icon-delete" aria-hidden="true"></span>
+                    </button>
                   </div>
                 </div>
                 <div class="message-main">

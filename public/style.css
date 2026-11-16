@@ -1372,7 +1372,24 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .message-gutter .swipe-nav {
+  display: grid;
+  grid-template-columns: 13px 18px 13px;
+  align-items: center;
+  justify-content: center;
+  justify-items: center;
+  width: 100%;
   gap: 0.05rem;
+}
+
+.message-gutter .swipe-nav .swipe-delete {
+  grid-column: 1 / -1;
+  width: 18px;
+  height: 18px;
+}
+
+.message-gutter .swipe-nav .swipe-delete .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .swipe-step {

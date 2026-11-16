@@ -1874,6 +1874,40 @@ const app = createApp({
         chat: this.chatInfo()
       });
     },
+    async deleteSwipe(index) {
+      if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
+      const message = this.messages[index];
+      if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
+      const rawCurrent = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
+      const current = Math.min(Math.max(rawCurrent, 0), message.swipes.length - 1);
+      const swipes = message.swipes.filter((item, itemIndex) => itemIndex !== current);
+      const info = Array.isArray(message.swipe_info)
+        ? message.swipe_info.filter((item, itemIndex) => itemIndex !== current)
+        : [];
+      while (info.length < swipes.length) info.push({ extra: {} });
+      const next = Math.min(current, swipes.length - 1);
+      const updated = withSwipeIndex({ ...message, swipes, swipe_info: info }, next);
+      const previousMessages = this.messages;
+      this.messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
+      this.openReasoning = [];
+      this.error = '';
+      if (this.selectedChat && this.selectedChat.draft) return;
+      try {
+        await this.persistChat();
+      } catch (error) {
+        if (error.status !== 409) {
+          this.messages = previousMessages;
+          this.refreshChatSummary();
+        }
+        this.error = error.message;
+        return;
+      }
+      emitExtensionEvent('messagesChanged', {
+        source: 'swipe-delete',
+        messages: cloneMessages(this.messages),
+        chat: this.chatInfo()
+      });
+    },
     generateSwipe(index) {
       if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
       this.generateReply({ swipeIndex: index });
