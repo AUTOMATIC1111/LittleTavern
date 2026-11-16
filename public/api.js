@@ -19,9 +19,12 @@ import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerAnchor,
   registerMessageBody,
+  collectGenerationOptions,
+  registerGenerationOption,
   registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
+  registerSidebarTab,
   registerSwipeExtraKey,
   registerUiTab
 } from './extension-core/registry.js';
@@ -143,6 +146,17 @@ function validateBodyRenderer(renderer) {
     throw new Error('Body renderer when is required');
   }
   return renderer;
+}
+
+function validateSidebarTab(tab) {
+  validateAction(tab);
+  if (typeof tab.label !== 'string' || !tab.label.trim()) {
+    throw new Error('Sidebar tab label is required');
+  }
+  if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
+    throw new Error('Sidebar tab icon must be a CSS class name');
+  }
+  return tab;
 }
 
 function validateTab(tab) {
@@ -294,6 +308,18 @@ export const api = Object.freeze({
 
   generate: Object.freeze({
     /**
+     * Register a callback that contributes extra request fields to the next
+     * normal chat generation. The callback receives the current generation
+     * context and must return a plain object.
+     * @param {(context: Object) => Object} provider
+     * @returns {() => void} Unregister function.
+     */
+    registerOptions(provider) {
+      if (typeof provider !== 'function') throw new Error('Generation option provider must be a function');
+      return registerGenerationOption(provider);
+    },
+
+    /**
      * Stream a raw prompt through the default provider. The callback receives
      * the same normalized events as normal chat generation.
      * @param {Object[]} messages
@@ -310,9 +336,13 @@ export const api = Object.freeze({
       if (options.onEvent !== undefined && typeof options.onEvent !== 'function') {
         throw new Error('options.onEvent must be a function');
       }
+      const requestOptions = collectGenerationOptions({
+        chat: getChat(),
+        mode: 'extension'
+      });
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
-      });
+      }, requestOptions);
     }
   }),
 
@@ -394,6 +424,16 @@ export const api = Object.freeze({
      */
     registerTab(tab) {
       return registerUiTab(validateTab(tab));
+    },
+
+    /**
+     * Add a tab to the left sidebar. It appears next to the Chats tab.
+     * Set when() to control when the tab is visible.
+     * @param {UiTab} tab
+     * @returns {() => void} Unregister function.
+     */
+    registerSidebarTab(tab) {
+      return registerSidebarTab(validateSidebarTab(tab));
     },
 
     /**

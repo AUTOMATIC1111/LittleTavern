@@ -15,7 +15,8 @@ lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network and fetch error code extraction
-lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, model listing, connection tests, and normalized streaming
+lib/providers.js: backend-driven OpenAI-compatible adapters, token counting, logprobs, model listing, connection tests, and normalized streaming
+lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
 public/app.js: Vue application state and session flow
 public/http.js: client HTTP helpers
@@ -47,6 +48,9 @@ extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
+extensions/logprobs/manifest.json: logprobs extension manifest
+extensions/logprobs/client.js: logprobs request options, sidebar token view, and settings
+extensions/logprobs/style.css: logprobs extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest

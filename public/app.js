@@ -6,7 +6,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
+import { collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -93,7 +93,7 @@ function reasoningOf(message) {
   return '';
 }
 
-const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation'];
+const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
 
 function isPlainObjectValue(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -106,6 +106,7 @@ function applyGenerationMetadata(extra, meta) {
   if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
   if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
   if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
+  if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
   if (meta.continuation) extra.continuation = true;
   return extra;
 }
@@ -304,6 +305,7 @@ const app = createApp({
       conflictSaving: false,
       openReasoning: [],
       chatPanelOpen: wide,
+      sidebarTab: 'chats',
       characterPanelOpen: wide,
       personaPanelOpen: false,
       portraitOpen: true,
@@ -495,6 +497,12 @@ const app = createApp({
     extensionTabs() {
       return [...uiTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
+    extensionSidebarTabs() {
+      return [...sidebarTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    visibleExtensionSidebarTabs() {
+      return this.extensionSidebarTabs.filter(tab => !tab.when || tab.when());
+    },
     hasExtensionChanges() {
       return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
     },
@@ -544,6 +552,12 @@ const app = createApp({
     },
     backends() {
       this.scheduleCharacterTokenCounts();
+    },
+    visibleExtensionSidebarTabs(tabs) {
+      if (this.sidebarTab !== 'chats' && !tabs.some(tab => tab.id === this.sidebarTab)) {
+        this.sidebarTab = 'chats';
+        this.savePanelState();
+      }
     }
   },
   async mounted() {
@@ -626,6 +640,7 @@ const app = createApp({
       }
       if (!saved || typeof saved !== 'object') return;
       if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
+      if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) this.sidebarTab = saved.sidebarTab;
       if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
       if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
       if (this.characterPanelOpen && this.personaPanelOpen) this.personaPanelOpen = false;
@@ -642,6 +657,7 @@ const app = createApp({
       try {
         localStorage.setItem(key, JSON.stringify({
           chat: this.chatPanelOpen,
+          sidebarTab: this.sidebarTab,
           characters: this.characterPanelOpen,
           personas: this.personaPanelOpen,
           portrait: this.portraitOpen,
@@ -875,8 +891,16 @@ const app = createApp({
       return date.toLocaleString();
     },
     toggleChats() {
-      this.chatPanelOpen = !this.chatPanelOpen;
-      if (this.chatPanelOpen && this.isSmallScreen()) this.characterPanelOpen = false;
+      this.toggleSidebarTab('chats');
+    },
+    toggleSidebarTab(id) {
+      if (this.chatPanelOpen && this.sidebarTab === id) {
+        this.chatPanelOpen = false;
+      } else {
+        this.chatPanelOpen = true;
+        this.sidebarTab = id;
+        if (this.isSmallScreen()) this.characterPanelOpen = false;
+      }
       this.savePanelState();
     },
     toggleCharacters() {
@@ -1911,11 +1935,13 @@ const app = createApp({
       let generationUsage = null;
       let generationTimings = null;
       let generationFinishReason = null;
+      let generationLogprobs = [];
       const generationMeta = () => ({
         model: generationModel,
         usage: generationUsage,
         timings: generationTimings,
         finishReason: generationFinishReason,
+        logprobs: generationLogprobs,
         continuation
       });
       if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
@@ -1936,6 +1962,11 @@ const app = createApp({
           generationExtra
         });
         const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, { continuation });
+        const requestOptions = collectGenerationOptions({
+          chat: this.chatInfo(),
+          mode: swipeIndex === null ? 'generation' : 'swipe',
+          targetIndex: swipeIndex
+        });
         this.generationStartedAt = new Date().toISOString();
         await streamGenerate(prompt, controller.signal, event => {
           if (event.type === 'delta') {
@@ -1963,11 +1994,13 @@ const app = createApp({
             if (isPlainObjectValue(event.usage)) generationUsage = event.usage;
             if (isPlainObjectValue(event.timings)) generationTimings = event.timings;
             if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
+          } else if (event.type === 'logprobs') {
+            if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
           } else if (event.type === 'error') {
             controller.abort();
             throw new Error(event.error || 'Generation failed');
           }
-        });
+        }, requestOptions);
         const snapshot = this.generationSnapshot();
         const meta = generationMeta();
         const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);

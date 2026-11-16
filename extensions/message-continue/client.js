@@ -35,6 +35,11 @@ function createContinuationSwipe(message, text, reasoning, meta) {
   if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
   if (isPlainObject(meta.promptContext)) extra.promptContext = JSON.parse(JSON.stringify(meta.promptContext));
   if (typeof text === 'string') extra.rawResponse = text;
+  if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) {
+    const prefix = swipes[current] ?? '';
+    const tokens = JSON.parse(JSON.stringify(meta.logprobs));
+    extra.logprobs = prefix ? [{ token: prefix, prefix: true }, ...tokens] : tokens;
+  }
 
   const newText = `${swipes[current] ?? ''}${text}`;
   const newIndex = current + 1;
@@ -127,6 +132,7 @@ export function setup(api) {
     let generationUsage = null;
     let generationTimings = null;
     let generationFinishReason = '';
+    let generationLogprobs = [];
     let startedAt = new Date().toISOString();
     try {
       const context = await api.context.forMessage(index, {
@@ -162,6 +168,8 @@ export function setup(api) {
             if (isPlainObject(event.usage)) generationUsage = event.usage;
             if (isPlainObject(event.timings)) generationTimings = event.timings;
             if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
+          } else if (event.type === 'logprobs') {
+            if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
           } else if (event.type === 'error') {
             streamError = typeof event.error === 'string' ? event.error : 'Generation failed';
             generationController.abort();
@@ -183,6 +191,7 @@ export function setup(api) {
         usage: generationUsage,
         timings: generationTimings,
         finishReason: generationFinishReason,
+        logprobs: generationLogprobs,
         promptContext
       };
       state.running = false;

@@ -1,3 +1,5 @@
+import { normalizeOpenAiLogprobs, openAiLogprobsRequest } from '../../lib/logprobs.js';
+
 export default {
   id: 'vllm',
   name: 'vLLM',
@@ -5,5 +7,8 @@ export default {
   reasoningField: 'reasoning',
   defaultBaseUrl: 'http://localhost:8000/v1',
   baseUrlPlaceholder: 'http://localhost:8000/v1',
-  supportsTokenCounting: false
+  supportsTokenCounting: false,
+  supportsLogprobs: true,
+  logprobsRequest: openAiLogprobsRequest,
+  normalizeLogprobs: normalizeOpenAiLogprobs
 };

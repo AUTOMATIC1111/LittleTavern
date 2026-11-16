@@ -7,6 +7,8 @@ export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
 export const uiTabs = reactive([]);
+export const sidebarTabs = reactive([]);
+export const generationOptions = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -123,4 +125,38 @@ export function registerUiTab(item) {
     throw new Error(`Tab id is reserved: ${item.id}`);
   }
   return register(uiTabs, item);
+}
+
+export function registerSidebarTab(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Sidebar tab must be an object');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Sidebar tab label is required');
+  }
+  return register(sidebarTabs, item);
+}
+
+export function registerGenerationOption(provider) {
+  if (typeof provider !== 'function') {
+    throw new Error('Generation option provider must be a function');
+  }
+  generationOptions.push(provider);
+  return () => {
+    const index = generationOptions.indexOf(provider);
+    if (index !== -1) generationOptions.splice(index, 1);
+  };
+}
+
+export function collectGenerationOptions(context) {
+  const options = {};
+  for (const provider of generationOptions) {
+    try {
+      const value = provider(context);
+      if (value && typeof value === 'object' && !Array.isArray(value)) Object.assign(options, value);
+    } catch (error) {
+      console.error('Generation option provider failed', error);
+    }
+  }
+  return options;
 }

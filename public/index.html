@@ -42,9 +42,13 @@
     <div v-else class="app-shell">
       <header class="topbar">
         <div class="topbar-side">
-          <button type="button" class="topbar-button" :class="{ active: chatPanelOpen }" :aria-pressed="chatPanelOpen" title="Toggle chat list" aria-label="Toggle chat list" @click="toggleChats">
+          <button type="button" class="topbar-button" :class="{ active: chatPanelOpen && sidebarTab === 'chats' }" :aria-pressed="chatPanelOpen && sidebarTab === 'chats'" title="Toggle chat list" aria-label="Toggle chat list" @click="toggleChats">
             <span class="icon icon-chats" aria-hidden="true"></span>
             <span class="topbar-label">Chats</span>
+          </button>
+          <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="topbar-button" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
+            <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
+            <span class="topbar-label">{{ tab.label }}</span>
           </button>
         </div>
         <div class="topbar-main">
@@ -98,7 +102,7 @@
 
       <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen }">
         <div class="chat-column">
-          <aside v-show="chatPanelOpen" class="chat-sidebar">
+          <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
             <div class="panel-body">
               <template v-if="selectedCharacter">
                 <div class="list">
@@ -119,6 +123,9 @@
               </template>
               <p v-else class="empty">Choose a character from the right panel.</p>
             </div>
+          </aside>
+          <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar">
+            <component :is="tab.component"></component>
           </aside>
           <div v-if="portraitOpen && portraitEntity" class="character-portrait">
             <img v-if="portraitEntity.hasAvatar" :src="portraitEntity.avatarUrl" :alt="portraitEntity.name">

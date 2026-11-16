@@ -1,4 +1,5 @@
 import { fetchJson, fetchOpenAiModels, normalizeOpenAiModel } from '../../lib/model-catalog.js';
+import { normalizeOpenAiLogprobs, openAiLogprobsRequest } from '../../lib/logprobs.js';
 
 function serverRoot(baseUrl) {
   const url = new URL(baseUrl);
@@ -143,8 +144,11 @@ export default {
   baseUrlPlaceholder: 'http://localhost:8080/v1',
   supportsTokenCounting: true,
   supportsModelListing: true,
+  supportsLogprobs: true,
   requestParameters,
   listModels,
+  logprobsRequest: openAiLogprobsRequest,
+  normalizeLogprobs: normalizeOpenAiLogprobs,
 
   async countTokens({ config, text, messages, addSpecial, fetchImpl, signal }) {
     const root = serverRoot(config.baseUrl);

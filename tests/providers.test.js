@@ -94,6 +94,8 @@ test('streams and normalizes OpenAI SSE deltas', async () => {
       'lo"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{"reasoning_content":"Think"},"finish_reason":null}]}\n\n',
       'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":2}}\n\n',
       'data: [DONE]\n\n'
+
+
     ]);
   };
 
@@ -124,6 +126,58 @@ test('streams and normalizes OpenAI SSE deltas', async () => {
   assert.equal(body.stream_options.include_usage, true);
 });
 
+
+test('requests and normalizes logprobs', async () => {
+  const user = { handle: 'logprobs-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, options };
+    return sseResponse([
+      'data: {"choices":[{"delta":{"content":"Hi"},"logprobs":{"content":[{"token":"Hi","logprob":-0.2,"top_logprobs":[{"token":"Hi","logprob":-0.2},{"token":"Hello","logprob":-1.6}]}]},"finish_reason":null}]}\n\n',
+      'data: [DONE]\n\n'
+    ]);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    logprobs: 3
+  }, { fetch: fakeFetch }));
+
+  const body = JSON.parse(captured.options.body);
+  assert.equal(body.logprobs, true);
+  assert.equal(body.top_logprobs, 3);
+
+  const logprobs = events.find(event => event.type === 'logprobs');
+  assert.ok(logprobs);
+  assert.equal(logprobs.tokens.length, 1);
+  assert.equal(logprobs.tokens[0].token, 'Hi');
+  assert.equal(logprobs.tokens[0].logprob, -0.2);
+  assert.ok(Math.abs(logprobs.tokens[0].probability - Math.exp(-0.2)) < 1e-9);
+  assert.equal(logprobs.tokens[0].alternatives.length, 2);
+  assert.equal(logprobs.tokens[0].alternatives[1].token, 'Hello');
+});
+
+test('rejects invalid logprobs counts', async () => {
+  const user = { handle: 'bad-logprobs-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }],
+      logprobs: 21
+    }, { fetch: async () => sseResponse([]) })),
+    /logprobs/
+  );
+});
+
 test('captures usage, timings, and server model from streams', async () => {
   const user = { handle: 'metadata-user' };
   await providers.saveProvider(user, 'mock', {
@@ -139,6 +193,7 @@ test('captures usage, timings, and server model from streams', async () => {
       'data: {"choices":[{"delta":{},"finish_reason":"length"}],"model":"server-model","timings":{"prompt_n":10}}\n\n',
       'data: {"choices":[],"model":"server-model","usage":{"total_tokens":7},"timings":{"prompt_n":10,"predicted_n":3}}\n\n',
       'data: [DONE]\n\n'
+
     ]);
   };
 

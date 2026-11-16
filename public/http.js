@@ -72,11 +72,11 @@ export const api = {
   saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings)
 };
 
-export async function streamGenerate(messages, signal, onEvent) {
+export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {
   const response = await fetch('/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, ...requestOptions }),
     signal
   });
 

@@ -1,5 +1,5 @@
 {
   "name": "Message continue",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Continue the last message exactly where it stopped, whether a user or character wrote it."
 }
