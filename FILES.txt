@@ -49,7 +49,7 @@ extensions/message-context/manifest.json: message context extension manifest
 extensions/message-context/client.js: message context button and temporary context tab
 extensions/message-context/style.css: message context extension styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
-extensions/context-compaction/client.js: context compaction summary snapshots, per-swipe summary IDs, prompt transform, settings, and streaming UI
+extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
 extensions/backgrounds/client.js: backgrounds extension tab and selection logic

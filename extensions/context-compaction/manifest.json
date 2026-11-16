@@ -1,5 +1,5 @@
 {
   "name": "Context compaction",
-  "version": "1.3.2",
+  "version": "2.0.3",
   "description": "Summarize older chat history into a visible system message when the model context fills up."
 }

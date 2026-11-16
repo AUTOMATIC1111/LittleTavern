@@ -5,6 +5,7 @@ export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
+export const swipeExtraKeys = new Set();
 export const uiTabs = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
@@ -103,6 +104,12 @@ export function registerPromptTransform(item) {
     const index = promptTransforms.indexOf(item);
     if (index !== -1) promptTransforms.splice(index, 1);
   };
+}
+
+export function registerSwipeExtraKey(key) {
+  if (typeof key !== 'string' || !key) throw new Error('Swipe extra key is required');
+  swipeExtraKeys.add(key);
+  return () => swipeExtraKeys.delete(key);
 }
 
 export function registerUiTab(item) {

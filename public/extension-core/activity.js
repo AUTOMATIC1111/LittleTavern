@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue';
 
 const reasons = reactive({});
+const cancelHandlers = reactive(new Set());
 
 export function begin(reason) {
   const key = String(reason || '');
@@ -19,4 +20,21 @@ export function isBusy() {
   return Object.keys(reasons).length > 0;
 }
 
+export function registerCancel(handler) {
+  if (typeof handler !== 'function') throw new Error('Cancel handler must be a function');
+  cancelHandlers.add(handler);
+  return () => cancelHandlers.delete(handler);
+}
+
+export function cancel() {
+  for (const handler of [...cancelHandlers]) {
+    try {
+      handler();
+    } catch (error) {
+      console.error('Activity cancel handler failed', error);
+    }
+  }
+}
+
 export const busy = computed(() => Object.keys(reasons).length > 0);
+export const cancellable = computed(() => cancelHandlers.size > 0);

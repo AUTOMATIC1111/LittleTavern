@@ -25,7 +25,6 @@ let running = false;
 let controller = null;
 let windowCache = { key: '', value: null, at: 0 };
 let windowWarned = false;
-let pendingSummaryUse = null;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -79,6 +78,12 @@ function summaryInfoOf(message) {
   return isPlainObject(message?.extra?.contextCompaction) ? message.extra.contextCompaction : null;
 }
 
+function summaryIdOf(message) {
+  const info = summaryInfoOf(message);
+  if (typeof info?.id === 'string' && info.id) return info.id;
+  return `legacy:${message?.send_date || '0'}`;
+}
+
 function readSummaryIds(info) {
   if (!isPlainObject(info)) return [];
   if (Array.isArray(info.summaryIds)) {
@@ -101,66 +106,8 @@ function storedSummaryIds(message) {
     const value = legacy[String(swipeId)];
     if (typeof value === 'string' && value) return [value];
   }
-  if (Array.isArray(message.swipes) && message.swipes.length > 1) {
-    if (swipeId === message.swipe_id) return readSummaryIds(info);
-    return [];
-  }
+  if (Array.isArray(message.swipes) && message.swipes.length > 1) return [];
   return readSummaryIds(info);
-}
-
-function summarySnapshots(summary, allMessages) {
-  if (!summary) return [];
-  const info = summaryInfoOf(summary);
-  let snapshots = [];
-
-  if (Array.isArray(info?.history)) {
-    for (const item of info.history) {
-      if (!isPlainObject(item)) continue;
-      if (typeof item.id !== 'string' || !item.id) continue;
-      if (typeof item.text !== 'string') continue;
-      snapshots.push({
-        id: item.id,
-        text: item.text,
-        coveredMessages: Number.isFinite(item.coveredMessages) ? item.coveredMessages : 0,
-        createdAt: typeof item.createdAt === 'string' ? item.createdAt : null
-      });
-    }
-  }
-
-  if (snapshots.length === 0 && Array.isArray(info?.versions)) {
-    const sections = info.versions.filter(item => (
-      isPlainObject(item) &&
-      typeof item.id === 'string' &&
-      item.id &&
-      typeof item.section === 'string'
-    ));
-    for (let index = 0; index < sections.length; index += 1) {
-      const section = sections[index];
-      snapshots.push({
-        id: section.id,
-        text: sections.slice(0, index + 1).map(item => item.section).join(SUMMARY_SEPARATOR),
-        coveredMessages: Number.isFinite(section.coveredMessages) ? section.coveredMessages : 0,
-        createdAt: typeof section.createdAt === 'string' ? section.createdAt : null
-      });
-    }
-  }
-
-  if (snapshots.length === 0) {
-    const index = Array.isArray(allMessages) ? allMessages.indexOf(summary) : -1;
-    const covered = index >= 0 ? allMessages.slice(0, index).filter(message => !isSummary(message)).length : 0;
-    snapshots = [{
-      id: typeof info?.id === 'string' && info.id ? info.id : `legacy:${summary.send_date || '0'}`,
-      text: typeof summary.mes === 'string' ? summary.mes : '',
-      coveredMessages: covered,
-      createdAt: typeof summary.send_date === 'string' ? summary.send_date : null
-    }];
-  }
-
-  const mes = typeof summary.mes === 'string' ? summary.mes : '';
-  if (mes && snapshots[snapshots.length - 1].text !== mes) {
-    snapshots[snapshots.length - 1].text = mes;
-  }
-  return snapshots;
 }
 
 function createSummaryId() {
@@ -180,12 +127,17 @@ function estimateTokens(text, words) {
 
 function usageTokens(messages) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const usage = messages[index]?.extra?.usage;
-    if (!isPlainObject(usage)) continue;
-    const prompt = Number(usage.prompt_tokens);
-    const completion = Number(usage.completion_tokens);
-    if (Number.isFinite(prompt) && Number.isFinite(completion)) return prompt + completion;
-    if (Number.isFinite(Number(usage.total_tokens))) return Number(usage.total_tokens);
+    const extra = messages[index]?.extra;
+    const usage = isPlainObject(extra?.usage) ? extra.usage : null;
+    const timings = isPlainObject(extra?.timings) ? extra.timings : null;
+    if (Number.isFinite(usage?.total_tokens)) return usage.total_tokens;
+    const prompt = Number.isFinite(usage?.prompt_tokens)
+      ? usage.prompt_tokens
+      : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
+    const completion = Number.isFinite(usage?.completion_tokens)
+      ? usage.completion_tokens
+      : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
+    if (prompt !== null && completion !== null) return prompt + completion;
   }
   return null;
 }
@@ -238,7 +190,7 @@ async function backendContextWindow(api, force = false) {
   const provider = data.providers.find(item => item.id === data.defaultProvider) || data.providers[0];
   if (!provider) return null;
 
-  const key = `${provider.id}:${provider.defaultModel || ''}`;
+  const key = `${provider.id}:${provider.type || ''}:${provider.baseUrl || ''}:${provider.defaultModel || ''}`;
   if (!force && windowCache.key === key && Date.now() - windowCache.at < WINDOW_CACHE_MS) {
     return windowCache.value;
   }
@@ -296,20 +248,14 @@ async function thresholdStatus(api, size) {
 
 function planCompaction(messages) {
   const summaryIndex = findSummaryIndex(messages);
-  const summary = summaryIndex >= 0 ? messages[summaryIndex] : null;
-  const originals = messages.filter(message => !isSummary(message));
-  let covered = 0;
-  if (summaryIndex >= 0) {
-    for (let index = 0; index < summaryIndex; index += 1) {
-      if (!isSummary(messages[index])) covered += 1;
-    }
-  }
+  const regionStart = summaryIndex + 1;
+  const region = messages.slice(regionStart);
 
   const minCharacterResponses = Math.max(0, Math.round(settings.minCharacterResponses));
   if (minCharacterResponses > 0) {
     let available = 0;
-    for (let index = covered; index < originals.length; index += 1) {
-      if (isCharacterMessage(originals[index])) available += 1;
+    for (const message of region) {
+      if (isCharacterMessage(message)) available += 1;
     }
     if (available < minCharacterResponses) return null;
   }
@@ -317,8 +263,8 @@ function planCompaction(messages) {
   const keep = Math.max(1, Math.round(settings.keepMessages));
   let keptCharacters = 0;
   let earliestKept = -1;
-  for (let index = originals.length - 1; index >= covered; index -= 1) {
-    if (!isCharacterMessage(originals[index])) continue;
+  for (let index = region.length - 1; index >= 0; index -= 1) {
+    if (!isCharacterMessage(region[index])) continue;
     keptCharacters += 1;
     if (keptCharacters >= keep) {
       earliestKept = index;
@@ -328,96 +274,77 @@ function planCompaction(messages) {
   if (earliestKept < 0) return null;
 
   let cutoff = earliestKept;
-  for (let index = earliestKept - 1; index >= covered; index -= 1) {
-    if (originals[index]?.is_user) {
+  for (let index = earliestKept - 1; index >= 0; index -= 1) {
+    if (region[index]?.is_user) {
       cutoff = index;
       break;
     }
   }
 
-  while (cutoff > covered) {
+  while (cutoff > 0) {
     let last = cutoff - 1;
-    while (last >= covered && originals[last]?.is_system) last -= 1;
-    if (last < covered || !originals[last]?.is_user) break;
+    while (last >= 0 && region[last]?.is_system) last -= 1;
+    if (last < 0 || !region[last]?.is_user) break;
     let start = last;
-    while (start > covered && (originals[start - 1]?.is_user || originals[start - 1]?.is_system)) start -= 1;
+    while (start > 0 && (region[start - 1]?.is_user || region[start - 1]?.is_system)) start -= 1;
     cutoff = start;
   }
-  if (cutoff <= covered) return null;
+  if (cutoff <= 0) return null;
 
-  const toSummarize = originals.slice(covered, cutoff);
+  const toSummarize = region.slice(0, cutoff);
   if (toSummarize.length === 0) return null;
 
-  return { summary, originals, covered, cutoff, toSummarize };
+  return {
+    insertIndex: regionStart + cutoff,
+    toSummarize,
+    hasPreviousSummary: summaryIndex >= 0
+  };
 }
 
-function summaryInstruction(plan) {
+function summaryInstruction(hasPreviousSummary) {
   const rules = [
     '[Out of character request] Write a summary of this conversation for context compaction.',
     'Preserve character names, relationships, important facts, promises, plans, conflicts, emotional developments, the current scene, and unresolved threads.',
     'Write in past tense, third person, plain prose. Do not continue the story, do not invent events, do not address the reader, and do not mention that this is a summary.',
-    plan.summary
-      ? 'The earlier summary in the context already covers old events. Summarize only the events after it and do not repeat the earlier summary.'
+    hasPreviousSummary
+      ? 'The context already contains summaries of earlier events. Summarize only the events after the last summary and do not repeat earlier summaries.'
       : 'Include the greeting and the opening scene.',
     'Output only the summary.'
   ];
   return rules.join(' ');
 }
 
-function makeSummaryMessage(plan, text, reasoning, promptContext, allMessages) {
-  const snapshots = summarySnapshots(plan.summary, allMessages);
-  const previousText = snapshots.length ? snapshots[snapshots.length - 1].text : '';
+function makeSummaryMessage(text, reasoning, promptContext) {
   const now = new Date().toISOString();
-  const combined = previousText ? `${previousText}${SUMMARY_SEPARATOR}${text}` : text;
-  const snapshot = {
-    id: createSummaryId(),
-    text: combined,
-    coveredMessages: plan.cutoff,
-    createdAt: now
+  const extra = {
+    promptContext: JSON.parse(JSON.stringify(promptContext)),
+    contextCompaction: {
+      summary: true,
+      id: createSummaryId()
+    }
   };
-  const history = [...snapshots, snapshot];
-  const previousExtra = isPlainObject(plan.summary?.extra) ? JSON.parse(JSON.stringify(plan.summary.extra)) : {};
-  const info = isPlainObject(previousExtra.contextCompaction) ? { ...previousExtra.contextCompaction } : {};
-  delete info.versions;
-  delete info.latestId;
-  delete info.sections;
-  delete info.summarizedMessages;
-  delete previousExtra.reasoning;
-  delete previousExtra.reasoning_content;
-  if (reasoning) previousExtra.reasoning = reasoning;
+  if (reasoning) extra.reasoning = reasoning;
 
   return {
     name: SUMMARY_NAME,
     is_user: false,
     is_system: true,
     send_date: now,
-    mes: combined,
-    extra: {
-      ...previousExtra,
-      promptContext: JSON.parse(JSON.stringify(promptContext)),
-      contextCompaction: {
-        ...info,
-        summary: true,
-        id: snapshot.id,
-        coveredMessages: plan.cutoff,
-        history,
-        updatedAt: now,
-        keepMessages: settings.keepMessages
-      }
-    }
+    mes: text,
+    extra
   };
 }
 
-function insertSummary(plan, summary) {
-  const next = [...plan.originals];
-  next.splice(plan.cutoff, 0, summary);
+function insertSummary(messages, plan, summary) {
+  const next = [...messages];
+  next.splice(plan.insertIndex, 0, summary);
   return next;
 }
 
-function desiredSummaryIds(allMessages, summary, snapshots, context) {
+function desiredSummaryIds(allMessages, summaries, context) {
   const mode = typeof context?.mode === 'string' ? context.mode : 'inspect';
-  const latestIds = snapshots.map(item => item.id);
-  if (mode === 'generation' || mode === 'summary' || mode === 'current') return latestIds;
+  const allIds = summaries.map(item => item.id);
+  if (mode === 'generation' || mode === 'summary' || mode === 'current') return allIds;
 
   const targetMessage = context?.targetMessage || null;
   const targetIndex = Number.isInteger(context?.targetIndex) ? context.targetIndex : -1;
@@ -429,179 +356,51 @@ function desiredSummaryIds(allMessages, summary, snapshots, context) {
       if (!message || message.is_user || message.is_system || isSummary(message)) continue;
       return storedSummaryIds(message);
     }
-    const summaryIndex = allMessages.indexOf(summary);
-    return summaryIndex >= 0 && summaryIndex < targetIndex ? latestIds : [];
+    return allIds;
   }
 
   return storedSummaryIds(targetMessage);
 }
 
+function setGenerationSummaryIds(context, ids) {
+  if (!isPlainObject(context?.generationExtra)) return;
+  context.generationExtra.contextCompaction = ids.length > 0 ? { summaryIds: [...ids] } : undefined;
+}
+
 function compactMessages(messages, context) {
   const allMessages = Array.isArray(context?.allMessages) ? context.allMessages : messages;
   const recordsUse = context?.mode === 'generation' || context?.mode === 'swipe';
-  const summaryIndex = findSummaryIndex(allMessages);
-  if (summaryIndex < 0) {
-    if (recordsUse) pendingSummaryUse = null;
-    return messages.filter(message => !isSummary(message));
+  const summaries = [];
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (!isSummary(message)) continue;
+    summaries.push({ id: summaryIdOf(message), message, index });
   }
 
-  const summary = allMessages[summaryIndex];
-  const snapshots = summarySnapshots(summary, allMessages);
-  if (snapshots.length === 0) {
-    if (recordsUse) pendingSummaryUse = null;
-    return messages.filter(message => !isSummary(message));
-  }
+  const desiredIds = desiredSummaryIds(allMessages, summaries, context || {});
+  const desired = new Set(desiredIds);
+  const selected = summaries.filter(item => desired.has(item.id));
+  const appliedIds = selected.map(item => item.id);
 
-  const desiredIds = desiredSummaryIds(allMessages, summary, snapshots, context || {});
-  const originals = messages.filter(message => !isSummary(message));
-  let snapshot = null;
-  let snapshotIndex = -1;
-  for (let index = desiredIds.length - 1; index >= 0; index -= 1) {
-    const found = snapshots.findIndex(item => item.id === desiredIds[index]);
-    if (found >= 0) {
-      snapshot = snapshots[found];
-      snapshotIndex = found;
-      break;
-    }
-  }
+  if (recordsUse) setGenerationSummaryIds(context, appliedIds);
+  if (selected.length === 0) return messages.filter(message => !isSummary(message));
 
-  const covered = snapshot ? Math.max(0, Math.round(snapshot.coveredMessages)) : 0;
-  const appliedIds = snapshot && originals.length > covered
-    ? snapshots.slice(0, snapshotIndex + 1).map(item => item.id)
-    : [];
-
-  if (recordsUse) {
-    pendingSummaryUse = {
-      summaryIds: appliedIds,
-      mode: context.mode,
-      targetIndex: Number.isInteger(context.targetIndex) ? context.targetIndex : null,
-      chatName: typeof context.chat?.name === 'string' ? context.chat.name : null,
-      characterId: typeof context.chat?.characterId === 'string' ? context.chat.characterId : null,
-      at: Date.now()
-    };
-  }
-
-  if (!snapshot || appliedIds.length === 0) return originals;
-
-  const preparedExtra = {
-    ...(isPlainObject(summary.extra) ? summary.extra : {}),
-    contextCompaction: { summary: true }
-  };
-  delete preparedExtra.reasoning;
-  delete preparedExtra.reasoning_content;
+  const lastSelected = selected[selected.length - 1];
+  const combined = selected
+    .map(item => String(item.message.mes ?? '').trim())
+    .filter(Boolean)
+    .join(SUMMARY_SEPARATOR);
 
   const prepared = {
     name: SUMMARY_NAME,
     is_user: false,
     is_system: false,
-    send_date: summary.send_date,
-    mes: `${CONTEXT_NOTE}\n\n${snapshot.text}`,
-    extra: preparedExtra
+    send_date: lastSelected.message.send_date,
+    mes: combined ? `${CONTEXT_NOTE}\n\n${combined}` : CONTEXT_NOTE,
+    extra: { contextCompaction: { summary: true } }
   };
 
-  return [prepared, ...originals.slice(covered)];
-}
-
-function takePendingSummaryUse(payload) {
-  if (!pendingSummaryUse) return undefined;
-  const mode = payload?.swipe ? 'swipe' : 'generation';
-  const chat = payload?.chat;
-  if (pendingSummaryUse.mode !== mode) return undefined;
-  if (chat && pendingSummaryUse.characterId && pendingSummaryUse.characterId !== chat.characterId) return undefined;
-  if (chat && pendingSummaryUse.chatName && pendingSummaryUse.chatName !== 'New chat' && pendingSummaryUse.chatName !== chat.name) return undefined;
-  if (mode === 'swipe' && pendingSummaryUse.targetIndex !== payload.targetIndex) return undefined;
-  const use = pendingSummaryUse;
-  pendingSummaryUse = null;
-  return use;
-}
-
-function fallbackSummaryIds(messages, targetIndex, swipe) {
-  const summaryIndex = findSummaryIndex(messages);
-  if (summaryIndex < 0 || summaryIndex >= targetIndex) return [];
-  if (swipe) return [];
-  const summary = messages[summaryIndex];
-  return summarySnapshots(summary, messages).map(item => item.id);
-}
-
-async function annotateGeneratedMessage(api, payload) {
-  const targetIndex = Number.isInteger(payload?.targetIndex) ? payload.targetIndex : -1;
-  if (targetIndex < 0) return;
-
-  const messages = api.messages.get();
-  const target = messages[targetIndex];
-  if (!target || target.is_user || target.is_system) return;
-
-  const pending = takePendingSummaryUse(payload);
-  if (!pending && payload?.swipe === true) return;
-  const ids = (pending ? pending.summaryIds || [] : fallbackSummaryIds(messages, targetIndex, false))
-    .filter(id => typeof id === 'string' && id);
-  const swipeId = Number.isInteger(target.swipe_id) ? target.swipe_id : 0;
-  const hasSwipeInfo = Array.isArray(target.swipe_info);
-  const swipeInfo = hasSwipeInfo
-    ? target.swipe_info.map(item => {
-        const entry = isPlainObject(item) ? { ...item } : {};
-        entry.extra = isPlainObject(entry.extra) ? { ...entry.extra } : {};
-        return entry;
-      })
-    : [];
-
-  const sameIds = (left, right) => (
-    left.length === right.length &&
-    left.every((id, index) => id === right[index])
-  );
-
-  const setSwipeIds = (index, values) => {
-    if (!hasSwipeInfo || !Number.isInteger(index) || index < 0) return false;
-    while (swipeInfo.length <= index) swipeInfo.push({ extra: {} });
-    const entry = swipeInfo[index];
-    if (!isPlainObject(entry.extra)) entry.extra = {};
-    const entryInfo = isPlainObject(entry.extra.contextCompaction) ? { ...entry.extra.contextCompaction } : {};
-    const current = readSummaryIds(entryInfo);
-    const hadLegacy = typeof entryInfo.summaryId === 'string' ||
-      (entryInfo.summaryIds !== undefined && !Array.isArray(entryInfo.summaryIds));
-    if (sameIds(current, values) && !hadLegacy) return false;
-    delete entryInfo.summaryId;
-    if (values.length > 0) entryInfo.summaryIds = [...values];
-    else delete entryInfo.summaryIds;
-    if (Object.keys(entryInfo).length > 0) entry.extra.contextCompaction = entryInfo;
-    else delete entry.extra.contextCompaction;
-    return true;
-  };
-
-  const extra = isPlainObject(target.extra) ? { ...target.extra } : {};
-  const info = isPlainObject(extra.contextCompaction) ? { ...extra.contextCompaction } : {};
-  let changed = false;
-
-  if (isPlainObject(info.summaryIds)) {
-    for (const [key, value] of Object.entries(info.summaryIds)) {
-      const index = Number(key);
-      if (!Number.isInteger(index)) continue;
-      if (typeof value !== 'string' || !value) continue;
-      if (setSwipeIds(index, [value])) changed = true;
-    }
-    delete info.summaryIds;
-    changed = true;
-  }
-
-  const currentTop = readSummaryIds(info);
-  const topLegacy = typeof info.summaryId === 'string' ||
-    (info.summaryIds !== undefined && !Array.isArray(info.summaryIds));
-  if (!sameIds(currentTop, ids) || topLegacy) {
-    delete info.summaryId;
-    if (ids.length > 0) info.summaryIds = [...ids];
-    else delete info.summaryIds;
-    changed = true;
-  }
-  if (setSwipeIds(swipeId, ids)) changed = true;
-  if (!changed) return;
-
-  if (Object.keys(info).length > 0) extra.contextCompaction = info;
-  else delete extra.contextCompaction;
-
-  const updated = { ...target, extra };
-  if (hasSwipeInfo) updated.swipe_info = swipeInfo;
-  const nextMessages = messages.map((message, index) => (index === targetIndex ? updated : message));
-  await api.messages.replace(nextMessages, { source: 'context-compaction' });
+  return [prepared, ...messages.slice(lastSelected.index + 1).filter(message => !isSummary(message))];
 }
 
 async function generateCompaction(api, plan, messages, chat) {
@@ -613,7 +412,7 @@ async function generateCompaction(api, plan, messages, chat) {
     includeTarget: true,
     mode: 'summary'
   });
-  const instruction = summaryInstruction(plan);
+  const instruction = summaryInstruction(plan.hasPreviousSummary);
   const promptMessages = [
     ...summaryContext.messages,
     { role: 'user', content: instruction }
@@ -629,6 +428,9 @@ async function generateCompaction(api, plan, messages, chat) {
   };
 
   controller = new AbortController();
+  const unregisterCancel = api.activity.registerCancel(() => {
+    if (controller) controller.abort();
+  });
   stream.active = true;
   stream.text = '';
   stream.reasoning = '';
@@ -671,7 +473,7 @@ async function generateCompaction(api, plan, messages, chat) {
       throw new Error('The chat changed while the summary was being written.');
     }
 
-    await api.messages.replace(insertSummary(plan, makeSummaryMessage(plan, text, reasoning, promptContext, messages)), {
+    await api.messages.replace(insertSummary(messages, plan, makeSummaryMessage(text, reasoning, promptContext)), {
       source: 'context-compaction',
       resetReasoning: true
     });
@@ -679,6 +481,7 @@ async function generateCompaction(api, plan, messages, chat) {
     if (failure) throw failure;
     throw error;
   } finally {
+    unregisterCancel();
     stream.active = false;
     stream.text = '';
     stream.reasoning = '';
@@ -713,13 +516,12 @@ async function maybeCompact(api) {
   await generateCompaction(api, plan, messages, chat);
 }
 
-async function handleGenerationFinished(api, payload) {
-  if (running) return;
+async function handleGenerationFinished(api) {
+  if (running || !settings.automatic) return;
   running = true;
   api.activity.begin('context-compaction');
   try {
-    await annotateGeneratedMessage(api, payload);
-    if (settings.automatic) await maybeCompact(api);
+    await maybeCompact(api);
   } catch (error) {
     if (error?.name !== 'AbortError') {
       api.ui.notify(`Context compaction failed: ${error.message}`);
@@ -970,15 +772,14 @@ export async function setup(api, extension) {
       order: 10,
       apply: compactMessages
     }),
-    api.events.on('generationFinished', payload => {
-      handleGenerationFinished(api, payload).catch(error => console.error('Context compaction check failed', error));
+    api.messages.registerSwipeExtraKey('contextCompaction'),
+    api.events.on('generationFinished', () => {
+      handleGenerationFinished(api).catch(error => console.error('Context compaction check failed', error));
     }),
     api.events.on('chatClosed', () => {
-      pendingSummaryUse = null;
       if (controller) controller.abort();
     }),
     api.events.on('chatOpened', () => {
-      pendingSummaryUse = null;
       if (controller) controller.abort();
     })
   ];

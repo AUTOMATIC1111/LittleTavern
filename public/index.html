@@ -279,8 +279,8 @@
                   :disabled="extensionBusy || chatLoading || chatConflict"
                   @keydown.enter.exact.prevent="sendMessage"
                 ></textarea>
-                <button type="submit" class="composer-button" :class="{ stop: isGenerating }" :disabled="!isGenerating && (extensionBusy || chatLoading || chatConflict)" :title="isGenerating ? 'Stop generating' : 'Send message'" :aria-label="isGenerating ? 'Stop generating' : 'Send message'">
-                  <svg v-if="!isGenerating" class="composer-icon" viewBox="0 0 1792 1792" aria-hidden="true"><use href="#send-plane-icon"></use></svg>
+                <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
+                  <svg v-if="!isGenerating && !extensionCanCancel" class="composer-icon" viewBox="0 0 1792 1792" aria-hidden="true"><use href="#send-plane-icon"></use></svg>
                   <span v-else class="icon icon-stop" aria-hidden="true"></span>
                 </button>
               </form>

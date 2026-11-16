@@ -1,5 +1,5 @@
 import { on, off } from './extension-core/events.js';
-import { begin, end, isBusy, busy } from './extension-core/activity.js';
+import { begin, end, isBusy, busy, registerCancel } from './extension-core/activity.js';
 import {
   getMessages,
   getChat,
@@ -18,6 +18,7 @@ import {
   registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
+  registerSwipeExtraKey,
   registerUiTab
 } from './extension-core/registry.js';
 
@@ -228,6 +229,16 @@ export const api = Object.freeze({
     async remove(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
       return removeMessage(index, options);
+    },
+
+    /**
+     * Mark an extra key as swipe-specific. When the user switches swipes,
+     * the top-level message extra is synchronized from that swipe's extra.
+     * @param {string} key
+     * @returns {() => void} Unregister function.
+     */
+    registerSwipeExtraKey(key) {
+      return registerSwipeExtraKey(key);
     }
   }),
 
@@ -263,7 +274,8 @@ export const api = Object.freeze({
      * Register a transform that rewrites the chat history before a prompt is built.
      * The returned array is passed to the next transform and then to prompt assembly.
      * Context includes chat, characterName, userName, mode, targetIndex, targetMessage,
-     * allMessages, and end. Used for features such as context compaction.
+     * allMessages, end, and generationExtra. generationExtra is mutable: its fields are
+     * merged into the generated message extra, and undefined values delete fields.
      * @param {{id: string, apply: (messages: MessageLike[], context: Object) => MessageLike[], order?: number}} transform
      * @returns {() => void} Unregister function.
      */
@@ -444,7 +456,7 @@ export const api = Object.freeze({
      * - chatClosed: {}
      * - messagesChanged: { source: string, messages: MessageLike[], chat: ChatInfo }
      * - streamDelta: { text: string }
-     * - generationFinished: { chat: ChatInfo, targetIndex: number|null, swipe: boolean }
+     * - generationFinished: { chat: ChatInfo }
      * @param {string} name
      * @param {(payload: any) => void} handler
      * @returns {() => void} Unsubscribe function.
@@ -495,6 +507,16 @@ export const api = Object.freeze({
      * Reactive version of isBusy(), for Vue components.
      * @type {import('vue').ComputedRef<boolean>}
      */
-    busy
+    busy,
+
+    /**
+     * Register a handler the base calls when the user presses the Stop button.
+     * The button is enabled while at least one handler is registered.
+     * @param {() => void} handler
+     * @returns {() => void} Unregister function.
+     */
+    registerCancel(handler) {
+      return registerCancel(handler);
+    }
   })
 });

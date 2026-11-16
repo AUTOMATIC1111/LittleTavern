@@ -5,8 +5,8 @@ import { buildPrompt, buildPromptWithSegments } from './prompt.js';
 import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
-import { begin as beginActivity, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, uiTabs } from './extension-core/registry.js';
+import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
+import { messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -110,13 +110,23 @@ function applyGenerationMetadata(extra, meta) {
   return extra;
 }
 
-function buildGenerationExtra(reasoning, meta) {
-  const extra = {};
-  if (reasoning) extra.reasoning = reasoning;
-  return applyGenerationMetadata(extra, meta);
+function applyGenerationExtra(extra, generationExtra) {
+  if (!isPlainObjectValue(generationExtra)) return extra;
+  for (const [key, value] of Object.entries(generationExtra)) {
+    if (value === undefined) delete extra[key];
+    else extra[key] = value;
+  }
+  return extra;
 }
 
-function withSwipeMessage(message, snapshot, meta) {
+function buildGenerationExtra(reasoning, meta, generationExtra) {
+  const extra = {};
+  if (reasoning) extra.reasoning = reasoning;
+  applyGenerationMetadata(extra, meta);
+  return applyGenerationExtra(extra, generationExtra);
+}
+
+function withSwipeMessage(message, snapshot, meta, generationExtra) {
   const { text, reasoning, startedAt, finishedAt } = snapshot;
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
@@ -129,6 +139,7 @@ function withSwipeMessage(message, snapshot, meta) {
   if (reasoning) extra.reasoning = reasoning;
   else delete extra.reasoning;
   applyGenerationMetadata(extra, meta);
+  applyGenerationExtra(extra, generationExtra);
 
   swipeInfo.push({
     send_date: finishedAt,
@@ -172,6 +183,10 @@ function withSwipeIndex(message, index) {
   else delete extra.reasoning;
 
   for (const key of GENERATION_EXTRA_KEYS) {
+    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
+    else delete extra[key];
+  }
+  for (const key of swipeExtraKeys) {
     if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
     else delete extra[key];
   }
@@ -463,6 +478,9 @@ const app = createApp({
     },
     extensionBusy() {
       return activityBusy.value;
+    },
+    extensionCanCancel() {
+      return activityCancellable.value;
     },
     extensionMessageBodyRenderers() {
       return [...messageBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -1643,10 +1661,10 @@ const app = createApp({
         this.conflictSaving = false;
       }
     },
-    finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null) {
+    finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
       if (!snapshot) return false;
       const { text, reasoning, startedAt, finishedAt } = snapshot;
-      const extra = buildGenerationExtra(reasoning, meta);
+      const extra = buildGenerationExtra(reasoning, meta, generationExtra);
       const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
       this.messages.push({
         name: this.selectedCharacter.name,
@@ -1664,11 +1682,11 @@ const app = createApp({
       this.scrollMessagesToBottom();
       return true;
     },
-    finalizeSwipeMessage(index, snapshot = this.generationSnapshot(), meta = null) {
+    finalizeSwipeMessage(index, snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
       if (!snapshot) return false;
       const message = this.messages[index];
       if (!message) return false;
-      this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta));
+      this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta, generationExtra));
       this.scrollMessagesToBottom();
       return true;
     },
@@ -1685,6 +1703,10 @@ const app = createApp({
     submitComposer() {
       if (this.isGenerating) {
         this.stopGeneration();
+        return;
+      }
+      if (this.extensionCanCancel) {
+        cancelExtensionActivity();
         return;
       }
       this.sendMessage();
@@ -1749,8 +1771,8 @@ const app = createApp({
       this.error = '';
       const controller = new AbortController();
       this.generationController = controller;
+      const generationExtra = {};
       let finalized = false;
-      let producedIndex = null;
       let generationModel = null;
       let generationUsage = null;
       let generationTimings = null;
@@ -1776,7 +1798,8 @@ const app = createApp({
           targetIndex: swipeIndex,
           targetMessage: swipeIndex === null ? null : this.messages[swipeIndex],
           allMessages: this.messages,
-          end: history.length
+          end: history.length,
+          generationExtra
         });
         const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, { continuation });
         this.generationStartedAt = new Date().toISOString();
@@ -1812,9 +1835,8 @@ const app = createApp({
         });
         const snapshot = this.generationSnapshot();
         const meta = generationMeta();
-        const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta);
+        const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
         finalized = true;
-        if (added) producedIndex = swipeIndex === null ? this.messages.length - 1 : swipeIndex;
         await this.persistChat();
         if (added) {
           emitExtensionEvent('messagesChanged', {
@@ -1829,10 +1851,9 @@ const app = createApp({
         const snapshot = finalized ? null : this.generationSnapshot();
         const meta = generationMeta();
         const added = snapshot
-          ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta))
+          ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
           : false;
         if (added) {
-          producedIndex = swipeIndex === null ? this.messages.length - 1 : swipeIndex;
           try {
             await this.persistChat();
             emitExtensionEvent('messagesChanged', {
@@ -1856,7 +1877,7 @@ const app = createApp({
         this.generationController = null;
         this.resetStreamState();
         this.generationStartedAt = null;
-        emitExtensionEvent('generationFinished', { chat: this.chatInfo(), targetIndex: producedIndex, swipe: swipeIndex !== null });
+        emitExtensionEvent('generationFinished', { chat: this.chatInfo() });
       }
     },
     triggerCardImport() {
