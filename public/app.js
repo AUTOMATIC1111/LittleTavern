@@ -1023,7 +1023,7 @@ const app = createApp({
       return renderer ? renderer.component : null;
     },
     resolveToolBody(part) {
-      if (!part || part.error) return null;
+      if (!part || part.error || !isPlainObjectValue(part.data)) return null;
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },

@@ -46,32 +46,31 @@ function evaluate(source) {
   return { expression, total, terms };
 }
 
-function describeTerm(term, first) {
-  if (term.type === 'modifier') {
-    if (first && term.sign > 0) return String(term.value);
-    return `${term.sign < 0 ? '-' : '+'}${term.value}`;
-  }
-  const sign = first && term.sign > 0 ? '' : (term.sign < 0 ? '-' : '+');
-  return `${sign}${term.count}d${term.sides}[${term.rolls.join(', ')}]`;
-}
-
 function roll(args) {
   const { expression, total, terms } = evaluate(args?.roll);
   const reason = String(args?.reason ?? '').trim();
-  const detail = terms.map((term, termIndex) => describeTerm(term, termIndex === 0)).join(' ');
-  const label = reason || 'Roll';
-  const content = `${label}: ${expression} = ${total}. ${detail}`;
-  const display = `**${label}**: \`${expression}\` = **${total}**\n\n${detail}`;
   const dice = [];
+  const values = [];
   let modifier = 0;
   for (const term of terms) {
     if (term.type === 'dice') {
-      for (const value of term.rolls) dice.push({ sides: term.sides, value });
+      for (const value of term.rolls) {
+        dice.push({ sides: term.sides, value });
+        values.push(term.sign * value);
+      }
     } else {
-      modifier += term.sign * term.value;
+      const value = term.sign * term.value;
+      modifier += value;
+      values.push(value);
     }
   }
-  return { content, display, data: { expression, intent: reason || 'Roll', total, dice, modifier } };
+  const pieces = values.map((value, index) => {
+    const amount = Math.abs(value);
+    if (index === 0) return value < 0 ? `-${amount}` : String(amount);
+    return value < 0 ? `- ${amount}` : `+ ${amount}`;
+  });
+  const result = pieces.length === 1 ? String(total) : `${pieces.join(' ')} = ${total}`;
+  return { content: result, display: result, data: { expression, intent: reason || 'Roll', total, dice, modifier } };
 }
 
 function hashText(value) {
@@ -89,46 +88,7 @@ function weirdShapeIndex(callId, messageNumber, dieIndex) {
 }
 
 function parseRollPart(part) {
-  if (part && part.data && typeof part.data === 'object') return part.data;
-
-  let args = {};
-  try {
-    args = JSON.parse(part?.arguments || '{}');
-  } catch {
-    return null;
-  }
-
-  const expression = String(args.roll || '').trim().toLowerCase().replace(/\s+/g, '');
-  if (!expression) return null;
-  const result = String(part?.result || '');
-  const marker = `${expression} = `;
-  const markerIndex = result.indexOf(marker);
-  if (markerIndex === -1) return null;
-
-  const rest = result.slice(markerIndex + marker.length);
-  const totalMatch = rest.match(/^(-?\d+)/);
-  if (!totalMatch) return null;
-
-  const total = Number(totalMatch[1]);
-  const detailIndex = rest.indexOf('. ');
-  const detail = detailIndex === -1 ? '' : rest.slice(detailIndex + 2);
-  const dice = [];
-  let modifier = 0;
-  const termPattern = /([+-]?)(?:(\d*)d(\d+)\[([^\]]+)\]|(\d+))/g;
-  let match;
-
-  while ((match = termPattern.exec(detail)) !== null) {
-    const sign = match[1] === '-' ? -1 : 1;
-    if (match[3]) {
-      const sides = Number(match[3]);
-      const values = match[4].split(',').map(item => Number(item.trim())).filter(Number.isFinite);
-      for (const value of values) dice.push({ sides, value });
-    } else if (match[5]) {
-      modifier += sign * Number(match[5]);
-    }
-  }
-
-  return { expression, intent: String(args.reason || 'Roll'), total, dice, modifier };
+  return part && part.data && typeof part.data === 'object' ? part.data : null;
 }
 
 export const RollCard = {
