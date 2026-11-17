@@ -51,7 +51,7 @@ import {
  * @property {number} [swipe_id]
  * @property {string} [gen_started]
  * @property {string} [gen_finished]
- * @property {{messages: Object[], segments?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
+ * @property {{messages: Object[], segments?: Object[], tools?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
  * @property {Object[]} [extra.parts] Ordered reasoning, text, and tool result blocks for this message.
  */
 
@@ -122,6 +122,7 @@ import {
  * @typedef {Object} MessageContext
  * @property {Object[]} messages Prompt messages built for the target message.
  * @property {Object[]} segments Ordered prompt text segments with category and text.
+ * @property {Object[]} tools Tool definitions sent with the request when tools are enabled.
  * @property {Object} extra Saved extra metadata from the target message.
  * @property {string} userName Active user or persona name.
  * @property {string} characterName Active character name.

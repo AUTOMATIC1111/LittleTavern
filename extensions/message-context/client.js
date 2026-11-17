@@ -96,6 +96,66 @@ function statsFor(extra) {
   return stats;
 }
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function schemaType(schema) {
+  if (!isPlainObject(schema)) return '';
+  if (typeof schema.type === 'string') {
+    if (schema.type === 'array' && isPlainObject(schema.items) && typeof schema.items.type === 'string') {
+      return `array<${schema.items.type}>`;
+    }
+    return schema.type;
+  }
+  if (Array.isArray(schema.type)) return schema.type.join(' | ');
+  return '';
+}
+
+function schemaValues(schema) {
+  return Array.isArray(schema?.enum)
+    ? schema.enum.map(value => (typeof value === 'string' ? value : JSON.stringify(value)))
+    : [];
+}
+
+function schemaDefault(schema) {
+  return schema?.default === undefined ? '' : JSON.stringify(schema.default);
+}
+
+function toolParameterRows(schema, prefix = '', depth = 0, rows = []) {
+  if (!isPlainObject(schema) || !isPlainObject(schema.properties)) return rows;
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  for (const [key, value] of Object.entries(schema.properties)) {
+    if (!isPlainObject(value)) continue;
+    const name = prefix ? `${prefix}.${key}` : key;
+    rows.push({
+      key: `${name}:${depth}`,
+      name,
+      depth,
+      type: schemaType(value),
+      required: required.has(key),
+      description: typeof value.description === 'string' ? value.description : '',
+      values: schemaValues(value),
+      fallback: schemaDefault(value)
+    });
+    toolParameterRows(value, name, depth + 1, rows);
+    if (isPlainObject(value.items)) toolParameterRows(value.items, `${name}[]`, depth + 1, rows);
+  }
+  return rows;
+}
+
+function toolViews(tools) {
+  return (Array.isArray(tools) ? tools : []).map(tool => {
+    const fn = isPlainObject(tool?.function) ? tool.function : {};
+    return {
+      name: typeof fn.name === 'string' ? fn.name : '',
+      type: typeof tool?.type === 'string' ? tool.type : '',
+      description: typeof fn.description === 'string' ? fn.description : '',
+      parameters: toolParameterRows(fn.parameters)
+    };
+  });
+}
+
 function fallbackSegments(messages) {
   const segments = [];
   for (const message of messages || []) {
@@ -440,6 +500,37 @@ export async function setup(api, extension) {
           <summary>Raw prompt JSON</summary>
           <pre>{{ rawJson }}</pre>
         </details>
+
+        <details v-if="tools.length" class="context-raw">
+          <summary>Tool definitions <span class="context-token-count">{{ tools.length }}</span></summary>
+          <div class="context-tools">
+            <article v-for="tool in tools" :key="tool.name" class="context-tool">
+              <header class="context-tool-head">
+                <span class="context-tool-name">{{ tool.name }}</span>
+                <span v-if="tool.type" class="context-tool-type">{{ tool.type }}</span>
+              </header>
+              <p v-if="tool.description" class="context-tool-description">{{ tool.description }}</p>
+              <div v-if="tool.parameters.length" class="context-tool-params">
+                <div v-for="param in tool.parameters" :key="param.key" class="context-tool-param" :style="{ paddingLeft: (0.45 + param.depth * 0.9) + 'rem' }">
+                  <div class="context-tool-param-head">
+                    <code class="context-tool-param-name">{{ param.name }}</code>
+                    <span v-if="param.type" class="context-tool-param-type">{{ param.type }}</span>
+                    <span v-if="param.required" class="context-tool-param-required">required</span>
+                  </div>
+                  <p v-if="param.description" class="context-tool-param-description">{{ param.description }}</p>
+                  <p v-if="param.values.length" class="context-tool-param-meta">values: {{ param.values.join(', ') }}</p>
+                  <p v-if="param.fallback" class="context-tool-param-meta">default: {{ param.fallback }}</p>
+                </div>
+              </div>
+              <p v-else class="context-tool-empty">No parameters.</p>
+            </article>
+          </div>
+        </details>
+
+        <details v-if="tools.length" class="context-raw">
+          <summary>Tool definitions JSON</summary>
+          <pre>{{ toolJson }}</pre>
+        </details>
       </div>
     `,
     data() {
@@ -528,6 +619,12 @@ export async function setup(api, extension) {
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
+      },
+      tools() {
+        return toolViews(this.context.tools);
+      },
+      toolJson() {
+        return JSON.stringify(Array.isArray(this.context.tools) ? this.context.tools : [], null, 2);
       }
     },
     methods: {

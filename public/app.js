@@ -2482,6 +2482,7 @@ const app = createApp({
         return {
           messages: JSON.parse(JSON.stringify(stored.messages)),
           segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
+          tools: Array.isArray(stored.tools) ? JSON.parse(JSON.stringify(stored.tools)) : [],
           extra,
           userName: typeof stored.userName === 'string' ? stored.userName : this.activeUserName,
           characterName: typeof stored.characterName === 'string' ? stored.characterName : this.selectedCharacter.name,
@@ -2535,10 +2536,16 @@ const app = createApp({
         append,
         continuation: this.contextDoc ? false : continuation
       });
+      let tools = [];
+      try {
+        await this.ensureToolsLoaded();
+        tools = this.enabledToolDefinitions();
+      } catch {}
 
       return {
         messages: built.messages,
         segments: built.segments,
+        tools,
         extra,
         userName: this.activeUserName,
         characterName: this.selectedCharacter.name,
