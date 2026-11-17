@@ -8,6 +8,7 @@ import { CardImportError } from './lib/card-import.js';
 import {
   createCharacter,
   createChat,
+  deleteCharacter,
   getCharacterCard,
   getCharacterMeta,
   importCharacterCard,
@@ -369,6 +370,14 @@ async function handleCharacterRoutes(request, response, pathname) {
       }
       try {
         sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return true;
+    }
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await deleteCharacter(user, characterId));
       } catch (error) {
         sendJson(response, 400, { error: error.message });
       }

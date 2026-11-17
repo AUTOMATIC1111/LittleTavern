@@ -369,6 +369,47 @@ test('returns full character card fields', async () => {
   assert.deepEqual(card.personaFields, ['description']);
 });
 
+test('stores a persona override on the character card', async () => {
+  const created = await characters.createCharacter(user, {
+    name: 'Override Holder',
+    persona_override: 'Narrator Persona'
+  });
+
+  const card = await characters.getCharacterCard(user, created.id);
+  assert.equal(card.personaOverride, 'Narrator Persona');
+
+  const listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
+  assert.equal(listed.personaOverride, 'Narrator Persona');
+
+  const meta = await characters.getCharacterMeta(user, created.id);
+  assert.equal(meta.personaOverride, 'Narrator Persona');
+
+  const updated = await characters.updateCharacter(user, created.id, {
+    name: 'Override Holder',
+    persona_override: ''
+  });
+  assert.equal(updated.personaOverride, '');
+});
+
+test('deletes a character with its chats and avatar', async () => {
+  const png = pngCard({ data: { name: 'Doomed' } });
+  await characters.importCharacterCard(user, { data: png, filename: 'doomed.png' });
+  await characters.createChat(user, 'Doomed');
+
+  const characterPath = path.join(root, 'reader', 'characters', 'Doomed.json');
+  const chatsPath = path.join(root, 'reader', 'chats', 'Doomed');
+  const avatarPath = path.join(root, 'reader', 'characters', 'avatars', 'Doomed.png');
+  assert.ok((await fs.stat(chatsPath)).isDirectory());
+
+  const deleted = await characters.deleteCharacter(user, 'Doomed');
+  assert.equal(deleted.id, 'Doomed');
+  await assert.rejects(fs.stat(characterPath));
+  await assert.rejects(fs.stat(chatsPath));
+  await assert.rejects(fs.stat(avatarPath));
+  assert.equal((await characters.listCharacters(user)).some(character => character.id === 'Doomed'), false);
+  await assert.rejects(characters.deleteCharacter(user, 'Doomed'));
+});
+
 test('imports a PNG card with an avatar and lorebook', async () => {
   const png = pngCard({
     spec: 'chara_card_v2',

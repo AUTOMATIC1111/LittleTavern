@@ -36,6 +36,24 @@ function shortTabLabel(label) {
 }
 
 const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'chats-desc', 'chats-asc', 'random'];
+const CHARACTER_EDIT_FIELDS = [
+  'name',
+  'creator',
+  'character_version',
+  'description',
+  'personality',
+  'scenario',
+  'first_mes',
+  'mes_example',
+  'alternate_greetings',
+  'system_prompt',
+  'post_history_instructions',
+  'creator_notes',
+  'tags',
+  'persona',
+  'persona_fields',
+  'persona_override'
+];
 
 function emptyCharacterForm() {
   return {
@@ -53,7 +71,8 @@ function emptyCharacterForm() {
     creator_notes: '',
     tags: '',
     persona: false,
-    persona_fields: ['description']
+    persona_fields: ['description'],
+    persona_override: ''
   };
 }
 
@@ -73,7 +92,8 @@ function characterFormFromCard(card) {
     creator_notes: card?.creator_notes ?? '',
     tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
     persona: Boolean(card?.persona),
-    persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description']
+    persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],
+    persona_override: card?.personaOverride ?? ''
   };
 }
 
@@ -540,11 +560,30 @@ const app = createApp({
     avatarCanRemove() {
       return Boolean(this.avatarPreviewUrl);
     },
+    characterEditDirty() {
+      if (!this.characterEditOriginal) return false;
+      if (this.avatarPendingFile || this.avatarRemovePending) return true;
+      return CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field));
+    },
+    personaOverrideInfo() {
+      const id = this.characterEditForm.persona_override;
+      if (!id) return null;
+      return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null };
+    },
     selectedPersona() {
       return this.personas.find(persona => persona.id === this.uiSettings.personaId) || null;
     },
+    effectivePersonaId() {
+      const override = this.selectedCharacter?.personaOverride;
+      if (override && this.personas.some(persona => persona.id === override)) return override;
+      return this.uiSettings.personaId;
+    },
+    activePersona() {
+      const id = this.effectivePersonaId;
+      return id ? this.personas.find(persona => persona.id === id) || null : null;
+    },
     activeUserName() {
-      return this.selectedPersona?.name || this.user?.name || 'User';
+      return this.activePersona?.name || this.user?.name || 'User';
     },
     portraitEntity() {
       if (this.portraitTarget === 'persona' && this.selectedPersona) return this.selectedPersona;
@@ -1313,6 +1352,33 @@ const app = createApp({
       this.characterTokenMode = 'tokens';
       this.characterTokenCounts = counts;
     },
+    characterFieldChanged(field) {
+      if (!this.characterEditOriginal) return false;
+      const current = this.characterEditForm[field];
+      const original = this.characterEditOriginal[field];
+      if (Array.isArray(current) || Array.isArray(original)) {
+        const left = Array.isArray(current) ? current : [];
+        const right = Array.isArray(original) ? original : [];
+        if (field === 'persona_fields') {
+          return [...left].sort().join('\n') !== [...right].sort().join('\n');
+        }
+        return left.length !== right.length || left.some((value, index) => value !== right[index]);
+      }
+      return current !== original;
+    },
+    greetingChanged(index) {
+      if (!this.characterEditOriginal) return false;
+      if (index >= this.characterGreetingList.length) return false;
+      const originalGreetings = [this.characterEditOriginal.first_mes, ...this.characterEditOriginal.alternate_greetings];
+      if (index >= originalGreetings.length) return true;
+      return this.characterGreetingList[index] !== originalGreetings[index];
+    },
+    personaFieldChanged(fieldId) {
+      if (!this.characterEditOriginal) return false;
+      const current = this.characterEditForm.persona_fields ?? [];
+      const original = this.characterEditOriginal.persona_fields ?? [];
+      return current.includes(fieldId) !== original.includes(fieldId);
+    },
     async loadCharacterEditor() {
       if (!this.selectedCharacter) {
         this.characterEditId = null;
@@ -1368,6 +1434,46 @@ const app = createApp({
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
       this.avatarRemovePending = false;
+    },
+    setPersonaOverride() {
+      if (!this.uiSettings.personaId) return;
+      this.characterEditForm.persona_override = this.uiSettings.personaId;
+    },
+    clearPersonaOverride() {
+      this.characterEditForm.persona_override = '';
+    },
+    async resolvePersona() {
+      const id = this.effectivePersonaId;
+      if (!id) return null;
+      try {
+        return (await httpApi.character(id)).character;
+      } catch {
+        return null;
+      }
+    },
+    async deleteSelectedCharacter() {
+      const character = this.selectedCharacter;
+      if (!character || this.extensionBusy || this.characterEditSaving) return;
+      const label = character.name || character.id;
+      if (!window.confirm(`Delete "${label}" and all of its chats? This cannot be undone.`)) return;
+      this.characterEditSaving = true;
+      this.error = '';
+      try {
+        await httpApi.deleteCharacter(character.id);
+        const saved = this.readLastChat();
+        if (saved?.characterId === character.id) {
+          try {
+            localStorage.removeItem(this.lastChatStorageKey());
+          } catch {}
+        }
+        this.clearSelection();
+        await this.loadCharacters();
+        if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.characterEditSaving = false;
+      }
     },
     async saveCharacterEditor() {
       if (this.characterEditSaving || !this.selectedCharacter) return;
@@ -2094,7 +2200,7 @@ const app = createApp({
       }
 
       const card = await this.ensureCharacterCard();
-      const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
+      const persona = await this.resolvePersona();
       const includeTarget = options.includeTarget === true;
       const end = includeTarget ? index + 1 : (message.is_user ? index + 1 : index);
       const previous = index > 0 ? this.messages[index - 1] : null;
@@ -2387,7 +2493,7 @@ const app = createApp({
         const toolDefinitions = this.enabledToolDefinitions();
         const toolMap = this.enabledToolMap();
         const card = await this.ensureCharacterCard();
-        const persona = this.selectedPersona ? (await httpApi.character(this.selectedPersona.id)).character : null;
+        const persona = await this.resolvePersona();
         const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
         const promptMessages = applyPromptTransforms(history, {
           chat: this.chatInfo(),

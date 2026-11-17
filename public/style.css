@@ -1944,6 +1944,7 @@ input[type="color"]::-webkit-color-swatch {
   .parameter-grid {
     grid-template-columns: 1fr;
   }
+}
 
 .persona-field-options {
   display: grid;
@@ -1959,7 +1960,65 @@ input[type="color"]::-webkit-color-swatch {
   font-size: 0.8rem;
 }
 
-.field-row {
+.persona-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.persona-override {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.persona-override-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.persona-override-head small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.persona-override-body {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.persona-override-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.persona-override.changed-field {
+  border-color: rgba(224, 175, 104, 0.45);
+}
+
+.persona-override.changed-field .persona-override-name {
+  color: var(--warning);
+}
+
+.changed-field > input[type="checkbox"] {
+  accent-color: var(--warning);
+}
+
+.changed-field .field-head > span:first-child {
+  color: var(--warning);
+}
+
+@media (max-width: 760px) {
+  .field-row {
     grid-template-columns: 1fr;
   }
 
@@ -1995,12 +2054,53 @@ input[type="color"]::-webkit-color-swatch {
   grid-area: fields;
 }
 
+.character-edit-info {
+  grid-area: fields;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.character-id {
+  display: inline-flex;
+  align-items: center;
+  max-width: 50%;
+  padding: 0.15rem 0.45rem;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.character-delete {
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  color: var(--danger);
+  border-color: rgba(247, 118, 142, 0.35);
+}
+
+.character-delete:hover {
+  color: var(--danger);
+  background: rgba(247, 118, 142, 0.12);
+  border-color: rgba(247, 118, 142, 0.6);
+}
+
 .character-edit-actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 0.5rem;
   grid-area: actions;
+}
+
+.character-edit-actions > .character-id {
+  margin-right: auto;
 }
 
 @media (max-width: 760px) {
@@ -2019,6 +2119,14 @@ input[type="color"]::-webkit-color-swatch {
   padding: 0.55rem 0.9rem;
   border-radius: 8px;
   font-size: 1rem;
+}
+
+.character-edit-actions > button.character-delete {
+  display: inline-grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
 }
 
 .edit-tabs {
@@ -2082,6 +2190,15 @@ input[type="color"]::-webkit-color-swatch {
 .greeting-card.active {
   background: var(--accent-soft);
   border-color: rgba(122, 162, 247, 0.4);
+}
+
+.greeting-card.changed-field {
+  border-color: rgba(224, 175, 104, 0.45);
+  background: rgba(224, 175, 104, 0.08);
+}
+
+.greeting-card.changed-field .greeting-snippet {
+  color: var(--warning);
 }
 
 .greeting-select {

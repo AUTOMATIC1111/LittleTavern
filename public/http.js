@@ -57,6 +57,7 @@ export const api = {
     body: file
   }),
   updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
+  deleteCharacter: characterId => jsonRequest(characterPath(characterId), 'DELETE'),
   uploadAvatar: (characterId, file) => request(characterPath(characterId, '/avatar'), {
     method: 'PUT',
     headers: { 'Content-Type': file.type || 'application/octet-stream' },

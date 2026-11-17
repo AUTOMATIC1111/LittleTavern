@@ -400,30 +400,36 @@
                     </div>
                     <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
                   </div>
-                  <div class="field-row three character-edit-fields">
-                    <label>
-                      <div class="field-head">
-                        <span>Name</span>
-                        <span class="field-count">{{ characterFieldCount('name') }}</span>
-                      </div>
-                      <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
-                    </label>
-                    <label>
-                      <div class="field-head">
-                        <span>Author</span>
-                      </div>
-                      <input v-model.trim="characterEditForm.creator" type="text" aria-label="Author">
-                    </label>
-                    <label>
-                      <div class="field-head">
-                        <span>Version</span>
-                      </div>
-                      <input v-model.trim="characterEditForm.character_version" type="text" aria-label="Character version">
-                    </label>
+                  <div class="character-edit-info">
+                    <div class="field-row three character-edit-fields">
+                      <label :class="{ 'changed-field': characterFieldChanged('name') }">
+                        <div class="field-head">
+                          <span>Name</span>
+                          <span class="field-count">{{ characterFieldCount('name') }}</span>
+                        </div>
+                        <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
+                      </label>
+                      <label :class="{ 'changed-field': characterFieldChanged('creator') }">
+                        <div class="field-head">
+                          <span>Author</span>
+                        </div>
+                        <input v-model.trim="characterEditForm.creator" type="text" aria-label="Author">
+                      </label>
+                      <label :class="{ 'changed-field': characterFieldChanged('character_version') }">
+                        <div class="field-head">
+                          <span>Version</span>
+                        </div>
+                        <input v-model.trim="characterEditForm.character_version" type="text" aria-label="Character version">
+                      </label>
+                    </div>
                   </div>
                   <div class="character-edit-actions">
-                    <button type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
-                    <button type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
+                    <span class="character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
+                    <button v-if="characterEditDirty" type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                    <button v-if="characterEditDirty" type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
+                    <button type="button" class="icon-button character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
+                      <span class="icon icon-delete" aria-hidden="true"></span>
+                    </button>
                   </div>
                 </div>
                 <p v-if="avatarError" class="error">{{ avatarError }}</p>
@@ -438,28 +444,28 @@
                 </div>
                 <div class="edit-tab-content">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('description') }">
                       <div class="field-head">
                         <span>Description</span>
                         <span class="field-count">{{ characterFieldCount('description') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.description" rows="2" aria-label="Description"></textarea>
                     </label>
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('personality') }">
                       <div class="field-head">
                         <span>Personality</span>
                         <span class="field-count">{{ characterFieldCount('personality') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.personality" rows="2" aria-label="Personality"></textarea>
                     </label>
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('scenario') }">
                       <div class="field-head">
                         <span>Scenario</span>
                         <span class="field-count">{{ characterFieldCount('scenario') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.scenario" rows="2" aria-label="Scenario"></textarea>
                     </label>
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('mes_example') }">
                       <div class="field-head">
                         <span>Example messages</span>
                         <span class="field-count">{{ characterFieldCount('mes_example') }}</span>
@@ -469,7 +475,7 @@
                   </div>
                   <div v-show="characterEditTab === 'greetings'" class="form-grid">
                     <div class="greeting-grid">
-                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex }">
+                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index) }">
                         <button type="button" class="greeting-select" @click="selectGreeting(index)">
                           <span class="greeting-number">#{{ index + 1 }}:</span>
                           <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
@@ -478,18 +484,20 @@
                       </div>
                       <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
                     </div>
-                    <textarea v-autosize v-model="selectedGreetingText" rows="2" aria-label="Greeting"></textarea>
+                    <label :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
+                      <textarea v-autosize v-model="selectedGreetingText" rows="2" aria-label="Greeting"></textarea>
+                    </label>
                     <div class="greeting-preview message-body" v-html="greetingPreviewHtml"></div>
                   </div>
                   <div v-show="characterEditTab === 'overrides'" class="form-grid">
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
                       <div class="field-head">
                         <span>System prompt</span>
                         <span class="field-count">{{ characterFieldCount('system_prompt') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.system_prompt" rows="2" aria-label="System prompt"></textarea>
                     </label>
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
                       <div class="field-head">
                         <span>Post-history instructions</span>
                         <span class="field-count">{{ characterFieldCount('post_history_instructions') }}</span>
@@ -501,13 +509,13 @@
                     <p class="muted">{{ selectedCharacter.lorebookEntries ? `${selectedCharacter.lorebookEntries} lorebook entries stored.` : 'No lorebook.' }}</p>
                   </div>
                   <div v-show="characterEditTab === 'metadata'" class="form-grid">
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
                       <div class="field-head">
                         <span>Creator's Notes</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.creator_notes" rows="2" aria-label="Creator's notes"></textarea>
                     </label>
-                    <label>
+                    <label :class="{ 'changed-field': characterFieldChanged('tags') }">
                       <div class="field-head">
                         <span>Tags to Embed</span>
                       </div>
@@ -515,16 +523,33 @@
                     </label>
                   </div>
                   <div v-show="characterEditTab === 'persona'" class="form-grid">
-                    <label class="checkbox">
-                      <input v-model="characterEditForm.persona" type="checkbox" aria-label="Use this card as a persona">
-                      <span>Use this card as a persona</span>
+                    <p class="muted persona-help">Personas represent you in chats and prompts.</p>
+                    <label class="checkbox" :class="{ 'changed-field': characterFieldChanged('persona') }">
+                      <input v-model="characterEditForm.persona" type="checkbox" aria-label="Allow using this card as a persona">
+                      <span>Allow using this card as a persona</span>
                     </label>
                     <div class="persona-field-options">
-                      <span class="persona-field-title">Fields used in prompts</span>
-                      <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox">
+                      <span class="persona-field-title">When used as persona, put those in context:</span>
+                      <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox" :class="{ 'changed-field': personaFieldChanged(field.id) }">
                         <input v-model="characterEditForm.persona_fields" type="checkbox" :value="field.id" :aria-label="field.label">
                         <span>{{ field.label }}</span>
                       </label>
+                    </div>
+                    <div class="persona-override" :class="{ 'changed-field': characterFieldChanged('persona_override') }">
+                      <div class="persona-override-head">
+                        <span class="persona-field-title">Persona override</span>
+                        <small>When speaking to this character, ignore the active persona and use this one instead.</small>
+                      </div>
+                      <div class="persona-override-body">
+                        <span class="avatar" :class="{ 'avatar-image': personaOverrideInfo && personaOverrideInfo.hasAvatar }" aria-hidden="true">
+                          <img v-if="personaOverrideInfo && personaOverrideInfo.hasAvatar" :src="personaOverrideInfo.avatarUrl" alt="">
+                          <template v-else-if="personaOverrideInfo">{{ initial(personaOverrideInfo.name) }}</template>
+                          <template v-else>?</template>
+                        </span>
+                        <span class="persona-override-name">{{ personaOverrideInfo ? personaOverrideInfo.name : 'None' }}</span>
+                        <button type="button" class="ghost" :disabled="!uiSettings.personaId" @click="setPersonaOverride">Set</button>
+                        <button type="button" class="ghost" :disabled="!characterEditForm.persona_override" @click="clearPersonaOverride">Unset</button>
+                      </div>
                     </div>
                   </div>
                 </div>
