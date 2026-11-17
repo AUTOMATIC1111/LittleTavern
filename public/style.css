@@ -2228,6 +2228,156 @@ input[type="color"]::-webkit-color-swatch {
   gap: 0.8rem;
 }
 
+.lorebook-head {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(15, 17, 21, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.lorebook-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lorebook-heading strong {
+  font-size: 0.9rem;
+}
+
+.lorebook-heading .muted {
+  font-size: 0.72rem;
+}
+
+.lorebook-description {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.lorebook-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.lorebook-entry {
+  background: rgba(15, 17, 21, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.lorebook-entry summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lorebook-entry summary::-webkit-details-marker {
+  display: none;
+}
+
+.lorebook-entry summary::before {
+  content: '▸';
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.7rem;
+  transition: transform 120ms ease;
+}
+
+.lorebook-entry[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.lorebook-entry[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.lorebook-entry-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lorebook-entry-disabled .lorebook-entry-title {
+  color: var(--muted);
+}
+
+.lorebook-entry-flags {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+}
+
+.lorebook-flag {
+  padding: 0.05rem 0.4rem;
+  background: rgba(35, 42, 52, 0.5);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.lorebook-flag.flag-disabled {
+  border-color: rgba(247, 118, 142, 0.35);
+  background: rgba(247, 118, 142, 0.08);
+  color: var(--danger);
+}
+
+.lorebook-entry-body {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.lorebook-entry-comment {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.lorebook-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.lorebook-key {
+  padding: 0.1rem 0.45rem;
+  background: var(--accent-soft);
+  border: 1px solid rgba(122, 162, 247, 0.3);
+  border-radius: 999px;
+  color: var(--accent-strong);
+  font-size: 0.68rem;
+}
+
+.lorebook-key.secondary {
+  background: rgba(35, 42, 52, 0.4);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.lorebook-content {
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
 .greeting-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

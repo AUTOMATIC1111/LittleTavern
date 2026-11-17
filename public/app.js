@@ -460,6 +460,7 @@ const app = createApp({
       followChatEnd: true,
       programmaticScrollTop: null,
       characterCard: null,
+      characterLorebook: null,
       draftMessage: '',
       isGenerating: false,
       sendingMessage: false,
@@ -837,6 +838,23 @@ const app = createApp({
     greetingSnippet(text) {
       const value = String(text ?? '').replace(/\s+/g, ' ').trim();
       return value || 'empty';
+    },
+    lorebookEntryTitle(entry, index) {
+      return entry?.name || entry?.comment || `Entry ${index + 1}`;
+    },
+    lorebookPositionLabel(entry) {
+      const labels = {
+        before_char: 'Before character',
+        after_char: 'After character',
+        0: 'Before character',
+        1: 'After character',
+        2: "Before author's note",
+        3: "After author's note",
+        4: 'At depth'
+      };
+      const position = entry?.position;
+      if (position === null || position === undefined || position === '') return '';
+      return labels[position] ?? `Position ${position}`;
     },
     addGreeting() {
       this.characterEditForm.alternate_greetings.push('');
@@ -1657,6 +1675,7 @@ const app = createApp({
         this.characterCard = data.character;
       } catch (error) {
         this.characterEditError = error.message;
+        this.characterLorebook = null;
         if (this.characterEditId !== this.selectedCharacter?.id) {
           this.characterEditId = null;
           this.characterEditForm = emptyCharacterForm();
@@ -1668,6 +1687,7 @@ const app = createApp({
     },
     applyCharacterEditor(card) {
       const form = characterFormFromCard(card);
+      this.characterLorebook = card?.lorebook ?? null;
       this.characterTokenCounts = {};
       this.characterTokenPending = {};
       this.characterTokenProvider = null;
@@ -1971,6 +1991,7 @@ const app = createApp({
         this.chats = [];
       }
       this.characterCard = null;
+      if (this.characterEditId !== character.id) this.characterLorebook = null;
       if (shouldLoadEditor) this.characterEditLoading = true;
       this.characterEditError = '';
       this.clearPendingAvatarUpload();
@@ -2179,6 +2200,7 @@ const app = createApp({
       this.chatRevision = null;
       this.chatWarnings = [];
       this.characterCard = null;
+      this.characterLorebook = null;
       this.characterEditId = null;
       this.characterEditForm = emptyCharacterForm();
       this.characterEditOriginal = null;

@@ -487,6 +487,60 @@ test('keeps imported lorebooks when editing and can remove avatars', async () =>
   assert.equal((await characters.getCharacterCard(user, 'Bookkeeper')).hasAvatar, false);
 });
 
+test('exposes lorebook entries with content and metadata', async () => {
+  await writeFile('characters/Lorekeeper.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Lorekeeper',
+      character_book: {
+        name: 'Tome',
+        description: 'Old notes',
+        scan_depth: 4,
+        token_budget: 512,
+        recursive_scanning: true,
+        entries: [{
+          id: 7,
+          name: 'The Gate',
+          comment: 'Behind the gate',
+          keys: ['gate', 'door'],
+          secondary_keys: ['key'],
+          content: 'The **gate** is locked.',
+          enabled: false,
+          constant: true,
+          insertion_order: 25,
+          priority: 40,
+          position: 'before_char'
+        }]
+      }
+    }
+  }));
+
+  const loaded = await characters.getCharacterCard(user, 'Lorekeeper');
+  assert.equal(loaded.lorebookEntries, 1);
+  assert.deepEqual(loaded.lorebook, {
+    name: 'Tome',
+    description: 'Old notes',
+    scanDepth: 4,
+    tokenBudget: 512,
+    recursiveScanning: true,
+    entries: [{
+      id: 7,
+      name: 'The Gate',
+      comment: 'Behind the gate',
+      keys: ['gate', 'door'],
+      secondaryKeys: ['key'],
+      content: 'The **gate** is locked.',
+      enabled: false,
+      constant: true,
+      selective: true,
+      insertionOrder: 25,
+      priority: 40,
+      position: 'before_char'
+    }]
+  });
+});
+
 test('imports a JSON card file and keeps alternate greetings', async () => {
   const json = Buffer.from(JSON.stringify({
     spec: 'chara_card_v2',
