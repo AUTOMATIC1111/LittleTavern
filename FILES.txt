@@ -10,7 +10,7 @@ lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend module discovery, enablement, and style aggregation
-lib/characters.js: character card discovery, creation, import, and avatar storage
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, and avatar storage
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization

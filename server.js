@@ -9,12 +9,14 @@ import {
   createCharacter,
   createChat,
   getCharacterCard,
+  getCharacterMeta,
   importCharacterCard,
-  listCharacters,
+  queryCharacters,
   readAvatar,
   removeAvatar,
   saveAvatar,
-  updateCharacter
+  updateCharacter,
+  warmCharacterIndexes
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
@@ -264,20 +266,35 @@ async function handleGenerate(request, response) {
 
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
+  const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((avatarMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || metaMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
+    return true;
+  }
+
+  if (metaMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const character = await getCharacterMeta(user, characterId);
+    if (!character) {
+      sendJson(response, 404, { error: 'Character not found' });
+      return true;
+    }
+    sendJson(response, 200, { character });
     return true;
   }
 
@@ -908,7 +925,14 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'GET' && pathname === '/api/characters') {
     const user = await requireUser(request, response);
     if (!user) return;
-    sendJson(response, 200, { characters: await listCharacters(user) });
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    sendJson(response, 200, await queryCharacters(user, {
+      query: params.get('q') ?? '',
+      sort: params.get('sort') ?? '',
+      page: params.get('page'),
+      pageSize: params.get('pageSize'),
+      seed: params.get('seed')
+    }));
     return;
   }
 
@@ -1020,6 +1044,11 @@ try {
   process.exit(1);
 }
 
-server.listen(PORT, HOST, () => {
+server.listen(PORT, HOST, async () => {
   console.log(`Little Tavern listening on http://${HOST}:${PORT}`);
+  try {
+    await warmCharacterIndexes(await listUsers());
+  } catch (error) {
+    console.error('Failed to warm character index', error);
+  }
 });

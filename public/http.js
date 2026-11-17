@@ -36,7 +36,16 @@ export const api = {
   createUser: name => jsonRequest('/api/users', 'POST', { name }),
   selectUser: userId => jsonRequest('/api/users/select', 'POST', { userId }),
   logout: () => jsonRequest('/api/users/select', 'DELETE'),
-  characters: () => request('/api/characters'),
+  characters: (options = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(options)) {
+      if (value === undefined || value === null || value === '') continue;
+      params.set(key, String(value));
+    }
+    const suffix = params.toString();
+    return request(`/api/characters${suffix ? `?${suffix}` : ''}`);
+  },
+  characterMeta: characterId => request(characterPath(characterId, '/meta')),
   character: characterId => request(characterPath(characterId)),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
   importCharacter: file => request('/api/characters/import', {

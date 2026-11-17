@@ -35,6 +35,8 @@ function shortTabLabel(label) {
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
 }
 
+const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'chats-desc', 'chats-asc', 'random'];
+
 function emptyCharacterForm() {
   return {
     name: '',
@@ -399,6 +401,15 @@ const app = createApp({
       users: [],
       newUserName: '',
       characters: [],
+      personas: [],
+      characterSearch: '',
+      characterSort: 'name-asc',
+      characterOrderSeed: 1,
+      characterPage: 1,
+      characterPageCount: 1,
+      characterTotal: 0,
+      characterAllTotal: 0,
+      characterLoadTimer: null,
       personaFieldOptions: [
         { id: 'description', label: 'Description' },
         { id: 'personality', label: 'Personality' },
@@ -495,7 +506,8 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover' }
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover' },
+        { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' }
       ],
       uiSettings: {
         blur: true,
@@ -504,6 +516,7 @@ const app = createApp({
         autoLoadLastChat: true,
         allowImages: true,
         hideMessageButtons: true,
+        characterPageSize: 20,
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
@@ -514,6 +527,11 @@ const app = createApp({
     };
   },
   computed: {
+    characterSummary() {
+      return this.characterTotal === this.characterAllTotal
+        ? `${this.characterAllTotal} total`
+        : `${this.characterTotal} of ${this.characterAllTotal}`;
+    },
     avatarPreviewUrl() {
       if (this.avatarRemovePending) return '';
       if (this.avatarPendingUrl) return this.avatarPendingUrl;
@@ -521,9 +539,6 @@ const app = createApp({
     },
     avatarCanRemove() {
       return Boolean(this.avatarPreviewUrl);
-    },
-    personas() {
-      return this.characters.filter(character => character.persona);
     },
     selectedPersona() {
       return this.personas.find(persona => persona.id === this.uiSettings.personaId) || null;
@@ -675,6 +690,18 @@ const app = createApp({
     }
   },
   watch: {
+    characterSearch() {
+      this.characterPage = 1;
+      this.scheduleCharacterLoad();
+    },
+    characterSort(value, previous) {
+      this.characterPage = 1;
+      if (value === 'random' && previous !== 'random' && !this.loading) {
+        this.characterOrderSeed = Math.floor(Math.random() * 2147483646) + 1;
+      }
+      this.saveCharacterListPrefs();
+      this.scheduleCharacterLoad();
+    },
     characterEditForm: {
       deep: true,
       handler() {
@@ -706,6 +733,7 @@ const app = createApp({
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
+    if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();
     this.flushUiSettingsSave();
   },
@@ -805,6 +833,29 @@ const app = createApp({
         }));
       } catch {}
     },
+    characterListStorageKey() {
+      return this.user ? `little-tavern:characters:${this.user.id}` : '';
+    },
+    restoreCharacterListPrefs() {
+      const key = this.characterListStorageKey();
+      if (!key) return;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        return;
+      }
+      if (!saved || typeof saved !== 'object') return;
+      if (CHARACTER_SORTS.includes(saved.sort)) this.characterSort = saved.sort;
+      if (this.characterSort === 'random') this.characterOrderSeed = Math.floor(Math.random() * 2147483646) + 1;
+    },
+    saveCharacterListPrefs() {
+      const key = this.characterListStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ sort: this.characterSort }));
+      } catch {}
+    },
     lastChatStorageKey() {
       return this.user ? `little-tavern:last-chat:${this.user.id}` : '';
     },
@@ -835,7 +886,7 @@ const app = createApp({
     async restoreLastChat() {
       const saved = this.readLastChat();
       if (!saved) return false;
-      const character = this.characters.find(item => item.id === saved.characterId);
+      const character = this.characters.find(item => item.id === saved.characterId) ?? await this.fetchCharacterMeta(saved.characterId);
       if (!character) return false;
       await this.selectCharacter(character, false, { chatName: saved.name, keepEmpty: true });
       return Boolean(this.selectedChat);
@@ -912,6 +963,7 @@ const app = createApp({
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
           allowImages: this.uiSettings.allowImages,
           hideMessageButtons: this.uiSettings.hideMessageButtons,
+          characterPageSize: this.uiSettings.characterPageSize,
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
@@ -1353,7 +1405,7 @@ const app = createApp({
         }
         this.characterCard = character;
         await this.loadCharacters();
-        const updated = this.characters.find(item => item.id === this.selectedCharacter.id);
+        const updated = this.characters.find(item => item.id === this.selectedCharacter.id) ?? await this.fetchCharacterMeta(this.selectedCharacter.id);
         if (updated) this.selectedCharacter = updated;
         if (this.selectedChat) this.selectedChat.characterName = character.name;
         const greetingChanged = previousFirstMes !== (character.first_mes ?? '') || previousName !== character.name;
@@ -1375,9 +1427,10 @@ const app = createApp({
         this.users = users.users;
         if (this.user) {
           await this.loadUiSettings();
-          await this.loadCharacters();
           await this.loadTools();
           this.restorePanelState();
+          this.restoreCharacterListPrefs();
+          await this.loadCharacters();
           if (this.uiSettings.autoLoadLastChat) await this.restoreLastChat();
         }
       } catch (error) {
@@ -1433,13 +1486,68 @@ const app = createApp({
       window.location.reload();
     },
     async loadCharacters() {
-      const data = await httpApi.characters();
+      const data = await httpApi.characters({
+        q: this.characterSearch.trim(),
+        sort: this.characterSort,
+        page: this.characterPage,
+        pageSize: this.uiSettings.characterPageSize,
+        seed: this.characterSort === 'random' ? this.characterOrderSeed : undefined
+      });
       this.characters = data.characters;
-      if (this.uiSettings.personaId && !this.characters.some(character => character.id === this.uiSettings.personaId && character.persona)) {
+      this.personas = data.personas;
+      this.characterTotal = data.total;
+      this.characterAllTotal = data.allTotal;
+      this.characterPageCount = data.pageCount;
+      this.characterPage = data.page;
+      if (this.characterSort === 'random' && Number.isFinite(data.seed)) this.characterOrderSeed = data.seed;
+      if (this.selectedCharacter) {
+        const current = data.characters.find(character => character.id === this.selectedCharacter.id);
+        if (current) this.selectedCharacter = current;
+      }
+      if (this.uiSettings.personaId && !this.personas.some(persona => persona.id === this.uiSettings.personaId)) {
         this.uiSettings = { ...this.uiSettings, personaId: '' };
         if (this.portraitTarget === 'persona') this.portraitOpen = false;
         this.saveUiSettings();
       }
+    },
+    scheduleCharacterLoad() {
+      if (this.loading) return;
+      if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
+      this.characterLoadTimer = setTimeout(() => {
+        this.characterLoadTimer = null;
+        this.loadCharacters().catch(error => {
+          this.error = error.message;
+        });
+      }, 200);
+    },
+    async fetchCharacterMeta(characterId) {
+      try {
+        const data = await httpApi.characterMeta(characterId);
+        return data.character ?? null;
+      } catch {
+        return null;
+      }
+    },
+    async goToCharacterPage(page) {
+      const next = Math.min(Math.max(1, page), this.characterPageCount);
+      if (next === this.characterPage) return;
+      this.characterPage = next;
+      try {
+        await this.loadCharacters();
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+    setCharacterPageSize() {
+      const previous = this.uiSettings.characterPageSize;
+      const size = Math.min(200, Math.max(5, Math.round(Number(this.uiSettings.characterPageSize) || 20)));
+      this.uiSettings = { ...this.uiSettings, characterPageSize: size };
+      this.saveUiSettings();
+      if (size === previous) return;
+      this.characterPage = 1;
+      this.loadCharacters().catch(error => {
+        this.error = error.message;
+      });
     },
     async reloadCharacters() {
       if (this.extensionBusy) return;
@@ -1448,7 +1556,7 @@ const app = createApp({
       try {
         await this.loadCharacters();
         if (!previous) return;
-        const next = this.characters.find(character => character.id === previous.id);
+        const next = this.characters.find(character => character.id === previous.id) ?? await this.fetchCharacterMeta(previous.id);
         if (!next) {
           this.clearSelection();
           if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
@@ -2482,7 +2590,7 @@ const app = createApp({
       try {
         const data = await httpApi.importCharacter(file);
         await this.loadCharacters();
-        const created = this.characters.find(character => character.id === data.character.id);
+        const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
         if (created) await this.selectCharacter(created, true);
       } catch (error) {
         this.error = error.message;
@@ -2541,7 +2649,7 @@ const app = createApp({
         this.characterModalOpen = false;
         this.characterForm = emptyCharacterForm();
         await this.loadCharacters();
-        const created = this.characters.find(character => character.id === data.character.id);
+        const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
         if (created) await this.selectCharacter(created, true);
       } catch (error) {
         this.characterError = error.message;

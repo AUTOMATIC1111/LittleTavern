@@ -28,6 +28,7 @@ test('saves, merges, and reloads UI settings', async () => {
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
+    characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
     quoteColor: '#ABCDEF',
@@ -40,6 +41,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
+  assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.quoteColor, '#abcdef');
@@ -60,12 +62,13 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { blurStrength: 90, fontScale: 3, customCss: 42 }
+    ui: { blurStrength: 90, fontScale: 3, characterPageSize: 500, customCss: 42 }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.blurStrength, 30);
   assert.equal(loaded.settings.fontScale, 1.4);
+  assert.equal(loaded.settings.characterPageSize, 200);
   assert.equal(loaded.settings.customCss, '');
 });
 
@@ -76,6 +79,9 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 201 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { quoteColor: 'red' }));

@@ -773,6 +773,16 @@
                       </span>
                     </label>
                   </div>
+                  <div v-else-if="settingsCategory === 'characters'" class="settings-options">
+                    <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Characters Per Page</span>
+                        <span class="muted">{{ uiSettings.characterPageSize }}</span>
+                      </span>
+                      <input type="number" min="5" max="200" step="1" v-model.number="uiSettings.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
+                      <small>How many characters the character list shows on each page.</small>
+                    </label>
+                  </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>
                   </div>
@@ -787,7 +797,7 @@
           <header class="panel-header">
             <div>
               <h2>Characters</h2>
-              <p class="muted">{{ characters.length }} total</p>
+              <p class="muted">{{ characterSummary }}</p>
             </div>
             <div class="panel-actions">
               <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="extensionBusy" @click="reloadCharacters">
@@ -803,6 +813,20 @@
             </div>
           </header>
           <div class="panel-body">
+            <div class="character-tools">
+              <input v-model="characterSearch" type="search" class="character-search" placeholder="Search characters" aria-label="Search characters">
+              <select v-model="characterSort" class="character-sort" aria-label="Sort characters">
+                <option value="name-asc">Name A-Z</option>
+                <option value="name-desc">Name Z-A</option>
+                <option value="created-desc">Created newest</option>
+                <option value="created-asc">Created oldest</option>
+                <option value="updated-desc">Updated newest</option>
+                <option value="updated-asc">Updated oldest</option>
+                <option value="chats-desc">Most chats</option>
+                <option value="chats-asc">Fewest chats</option>
+                <option value="random">Random</option>
+              </select>
+            </div>
             <div v-if="characters.length" class="character-list">
               <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
                 <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
@@ -817,9 +841,17 @@
                 </span>
               </button>
             </div>
+            <div v-else-if="characterAllTotal" class="empty">
+              <p>No characters match your search.</p>
+            </div>
             <div v-else class="empty">
               <p>No characters yet.</p>
               <p>Create one with the plus button above.</p>
+            </div>
+            <div v-if="characterPageCount > 1" class="character-pager">
+              <button type="button" class="ghost" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">Prev</button>
+              <span class="muted">{{ characterPage }} / {{ characterPageCount }}</span>
+              <button type="button" class="ghost" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">Next</button>
             </div>
           </div>
         </aside>

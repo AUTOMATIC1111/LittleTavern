@@ -625,6 +625,38 @@ html.no-blur .character-sidebar {
   gap: 0.6rem;
 }
 
+.character-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.character-tools .character-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.character-tools .character-sort {
+  width: auto;
+  flex: 0 0 auto;
+  max-width: 45%;
+  padding: 0.55rem 0.4rem;
+  font-size: 0.75rem;
+}
+
+.character-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
+}
+
+.character-pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .character-portrait {
   flex: 0 0 auto;
   display: block;

@@ -49,6 +49,71 @@ test('lists character cards and chats-only directories', async () => {
   assert.deepEqual(result.map(character => character.name), ['Mira', 'Seraphina']);
   assert.equal(result.find(character => character.id === 'Mira').hasCard, false);
   assert.equal(result.find(character => character.id === 'Seraphina').hasCard, true);
+  for (const character of result) {
+    assert.equal(character.chatCount, 0);
+    assert.ok(Number.isFinite(character.createdAt));
+    assert.ok(Number.isFinite(character.updatedAt));
+  }
+});
+
+test('reports chat counts and timestamps for character sorting', async () => {
+  await writeFile('characters/Metadata.json', JSON.stringify({ data: { name: 'Metadata' } }));
+  await writeFile('chats/Metadata/one.jsonl', '{}\n');
+  await writeFile('chats/Metadata/two.jsonl', '{}\n');
+  await writeFile('chats/Metadata/notes.txt', 'ignored');
+  await writeFile('chats/No Card/chat.jsonl', '{}\n');
+
+  const result = await characters.listCharacters(user);
+  const card = result.find(character => character.id === 'Metadata');
+  assert.equal(card.chatCount, 2);
+  assert.ok(Number.isFinite(card.createdAt));
+  assert.ok(Number.isFinite(card.updatedAt));
+  assert.ok(card.updatedAt >= card.createdAt);
+
+  const chatsOnly = result.find(character => character.id === 'No Card');
+  assert.equal(chatsOnly.hasCard, false);
+  assert.equal(chatsOnly.chatCount, 1);
+  assert.ok(chatsOnly.updatedAt >= chatsOnly.createdAt);
+});
+
+test('refreshes cached character metadata when files change', async () => {
+  await writeFile('characters/Cached.json', JSON.stringify({ data: { name: 'Cached One' } }));
+
+  let listed = (await characters.listCharacters(user)).find(character => character.id === 'Cached');
+  assert.equal(listed.name, 'Cached One');
+  assert.equal(listed.chatCount, 0);
+
+  await writeFile('chats/Cached/first.jsonl', '{}\n');
+  await writeFile('characters/Cached.json', JSON.stringify({ data: { name: 'Cached Updated' } }));
+
+  listed = (await characters.listCharacters(user)).find(character => character.id === 'Cached');
+  assert.equal(listed.name, 'Cached Updated');
+  assert.equal(listed.chatCount, 1);
+});
+
+test('queries characters with search, sort, paging, and random seed', async () => {
+  await writeFile('characters/Alpha.json', JSON.stringify({ data: { name: 'Alpha Query' } }));
+  await writeFile('characters/Beta.json', JSON.stringify({ data: { name: 'Beta Query' } }));
+  await writeFile('characters/Gamma.json', JSON.stringify({ data: { name: 'Gamma Query' } }));
+
+  const first = await characters.queryCharacters(user, { query: 'query', sort: 'name-desc', page: 1, pageSize: 2 });
+  assert.equal(first.total, 3);
+  assert.equal(first.allTotal, (await characters.listCharacters(user)).length);
+  assert.equal(first.pageCount, 2);
+  assert.deepEqual(first.characters.map(character => character.name), ['Gamma Query', 'Beta Query']);
+
+  const second = await characters.queryCharacters(user, { query: 'query', sort: 'name-desc', page: 2, pageSize: 2 });
+  assert.equal(second.page, 2);
+  assert.deepEqual(second.characters.map(character => character.name), ['Alpha Query']);
+
+  const randomA = await characters.queryCharacters(user, { sort: 'random', seed: 12345, pageSize: 100 });
+  const randomB = await characters.queryCharacters(user, { sort: 'random', seed: 12345, pageSize: 100 });
+  assert.equal(randomA.seed, 12345);
+  assert.deepEqual(randomA.characters.map(character => character.id), randomB.characters.map(character => character.id));
+
+  const meta = await characters.getCharacterMeta(user, 'Beta');
+  assert.equal(meta.name, 'Beta Query');
+  assert.equal(await characters.getCharacterMeta(user, 'Missing'), null);
 });
 
 test('lists chats with message metadata and unreadable files', async () => {
