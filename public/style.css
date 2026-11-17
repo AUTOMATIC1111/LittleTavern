@@ -2844,3 +2844,345 @@ small {
     display: none;
   }
 }
+
+.icon-tab-context { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22currentColor%22%3E%3Cpath%20d%3D%22M3%204h14v4.2H3V4Z%22%3E%3C%2Fpath%3E%3Cpath%20opacity%3D%220.65%22%20d%3D%22M3%209.9h11.5v4.2H3V9.9Z%22%3E%3C%2Fpath%3E%3Cpath%20opacity%3D%220.38%22%20d%3D%22M3%2015.8h7.5V20H3v-4.2Z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M21.4%2011.4l-2-2-7.4%207.4-.7%202.8%202.8-.7%207.3-7.5Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+
+.hidden-input {
+  display: none;
+}
+
+.context-builder {
+  gap: 1rem;
+}
+
+.context-builder-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.context-builder-head h2 {
+  margin: 0 0 0.25rem;
+}
+
+.context-builder-head p {
+  margin: 0;
+}
+
+.context-builder-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.context-block-list,
+.context-prompt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.context-block-list {
+  position: relative;
+  gap: 1.6rem;
+}
+
+.context-section-title {
+  margin: 0.2rem 0 -0.2rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.context-prompt {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  padding: 0;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.context-prompt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+}
+
+.context-prompt-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.context-prompt-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.context-block {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  padding: 0;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.context-block-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.9rem 0.7rem 0.6rem;
+}
+
+.context-block.fixed .context-block-main {
+  padding-top: 0.6rem;
+}
+
+.context-block.disabled {
+  opacity: 0.55;
+}
+
+.context-block.fixed {
+  border-color: rgba(122, 162, 247, 0.3);
+}
+
+.context-block.dragging {
+  opacity: 0.35;
+}
+
+.context-block-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.context-block-head input[type="checkbox"] {
+  width: auto;
+}
+
+.context-handle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  border-radius: 8px 0 0 8px;
+  background: rgba(15, 17, 21, 0.25);
+}
+
+.context-drag-handle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: -0.15em;
+  user-select: none;
+  cursor: grab;
+}
+
+.context-handle.has-toggle .context-drag-handle {
+  padding-top: 24px;
+}
+
+.context-drag-handle:hover {
+  color: var(--text);
+  background: rgba(122, 162, 247, 0.08);
+}
+
+.context-drag-handle:active {
+  cursor: grabbing;
+}
+
+.context-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px 0 0 0;
+  background: var(--panel-raised);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.context-toggle.on {
+  background: #34413c;
+  color: var(--success);
+}
+
+.context-fixed-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.context-role-group {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.context-role-button {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.68rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  margin-left: -1px;
+  color: var(--muted);
+}
+
+.context-role-button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+
+.context-role-button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.context-role-button.active {
+  background: #2f3f5c;
+  border-color: rgba(122, 162, 247, 0.5);
+  color: var(--accent-strong);
+  position: relative;
+  z-index: 1;
+}
+
+.context-block-controls {
+  position: absolute;
+  right: 0.35rem;
+  top: 0;
+  z-index: 3;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.context-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.context-remove:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.context-remove .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.context-block-select {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.context-block-text {
+  width: 100%;
+  min-height: 0;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  resize: none;
+}
+
+.context-drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 5;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
+}
+
+.context-drop-indicator::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.context-add-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.context-add-block {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-add-block:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.context-apply {
+  padding: 0.5rem 0.9rem;
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  color: #0d1117;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.context-apply:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+

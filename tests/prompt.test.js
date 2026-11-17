@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
+import { normalizeContextDocument } from '../public/context.js';
 
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
@@ -203,4 +204,175 @@ test('builds ordered prompt segments with categories', () => {
     'user'
   ]);
   assert.deepEqual(buildPrompt(character, 'Master', messages, persona), built.messages);
+});
+
+test('renders layout fields with before and after text', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.scenario', before: '<scenario>', after: '</scenario>' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({
+    name: 'Iris',
+    description: 'A radio operator.',
+    scenario: ''
+  }, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' },
+    { is_user: true, mes: 'Anything on the wire?' }
+  ], null, { layout, inputIndex: 1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: '<description>A radio operator.</description>' },
+    { role: 'assistant', content: 'The radio is warm.' },
+    { role: 'user', content: 'Anything on the wire?' }
+  ]);
+});
+
+test('removes the current input from chat history', () => {
+  const layout = normalizeContextDocument({
+    merge: 'adjacent',
+    blocks: [
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'system', before: 'Input: ', after: ' end' }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' },
+    { is_user: true, mes: 'Anything on the wire?' }
+  ], null, { layout, inputIndex: 1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'assistant', content: 'The radio is warm.' },
+    { role: 'user', content: 'Anything on the wire?' }
+  ]);
+});
+
+test('skips disabled blocks, comments, and empty fields', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: false, role: 'system', text: 'Hidden.' },
+      { kind: 'comment', enabled: true, text: 'Section header' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris', description: '' }, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' }
+  ], null, { layout, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [{ role: 'assistant', content: 'The radio is warm.' }]);
+});
+
+test('merges adjacent sections with the same role', () => {
+  const layout = normalizeContextDocument({
+    merge: 'adjacent',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'First.' },
+      { kind: 'text', enabled: true, role: 'system', text: 'Second.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: true, mes: 'Hello.' }
+  ], null, { layout, inputIndex: 0 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'First.\n\nSecond.' },
+    { role: 'user', content: 'Hello.' }
+  ]);
+});
+
+test('strict merge hoists system sections into one leading message', () => {
+  const layout = normalizeContextDocument({
+    merge: 'strict',
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions' },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({
+    name: 'Iris',
+    description: 'Desc.',
+    post_history_instructions: 'Post.'
+  }, 'Master', [
+    { is_user: false, mes: 'Hi.' },
+    { is_user: true, mes: 'Yo.' }
+  ], null, { layout, inputIndex: 1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Desc.\n\nPost.' },
+    { role: 'assistant', content: 'Hi.' },
+    { role: 'user', content: 'Yo.' }
+  ]);
+});
+
+test('appends lifecycle messages through the layout merge', () => {
+  const layout = normalizeContextDocument({
+    merge: 'adjacent',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Hi.' }
+  ], null, {
+    layout,
+    inputIndex: -1,
+    append: [{ role: 'user', text: 'Continue.', category: 'continuation' }]
+  });
+
+  assert.deepEqual(built.messages, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'assistant', content: 'Hi.' },
+    { role: 'user', content: 'Continue.' }
+  ]);
+  assert.deepEqual(built.segments.slice(-1), [{ category: 'continuation', text: 'Continue.' }]);
+});
+
+test('renders persona fields with character block order and wrappers', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.personality', before: 'Personality: ' },
+      { kind: 'field', enabled: true, role: 'system', field: 'persona', before: '<persona>', after: '</persona>' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const prompt = buildPrompt({
+    name: 'Iris',
+    description: 'A radio operator.'
+  }, 'Mara', [
+    { is_user: false, mes: 'Hi.' }
+  ], {
+    name: 'Mara',
+    description: 'A cartographer.',
+    personality: 'Careful.',
+    personaFields: ['description', 'personality']
+  }, { layout, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: '<description>A radio operator.</description>' },
+    { role: 'system', content: '<persona><description>A cartographer.</description>\n\nPersonality: Careful.</persona>' },
+    { role: 'assistant', content: 'Hi.' }
+  ]);
 });

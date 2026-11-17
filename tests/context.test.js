@@ -1,0 +1,138 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-context-'));
+process.env.TAVERN_STORAGE = root;
+const contextStore = await import('../lib/context.js');
+const shared = await import('../public/context.js');
+
+const user = { handle: 'reader' };
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+function blockKinds(context) {
+  return context.blocks.map(block => block.kind);
+}
+
+test('loads the default context when nothing is stored', async () => {
+  const context = await contextStore.loadContext(user);
+  assert.equal(context.format, shared.CONTEXT_FORMAT);
+  assert.equal(context.merge, 'adjacent');
+  assert.equal(blockKinds(context).filter(kind => kind === 'chat').length, 1);
+  assert.equal(blockKinds(context).filter(kind => kind === 'input').length, 1);
+  assert.equal('enabled' in context.prompts.impersonate, false);
+  assert.equal(context.prompts.impersonate.text, shared.DEFAULT_LIFECYCLE_PROMPTS.impersonate.text);
+});
+
+test('saves and reloads a normalized context', async () => {
+  const saved = await contextStore.saveContext(user, {
+    merge: 'strict',
+    blocks: [
+      { id: 'description', kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
+      { id: 'chat', kind: 'chat', enabled: false },
+      { id: 'chat-copy', kind: 'chat', enabled: true },
+      { id: 'input', kind: 'input', enabled: false },
+      { id: 'input-copy', kind: 'input', enabled: true, role: 'system', before: 'drop', after: 'drop' },
+      { id: 'note', kind: 'comment', enabled: false, text: 'local note' }
+    ],
+    prompts: {
+      impersonate: { role: 'system', text: 'Act as the user.' },
+      unknown: { role: 'user', text: 'drop me' }
+    }
+  });
+
+  assert.equal(saved.merge, 'strict');
+  assert.equal(blockKinds(saved).filter(kind => kind === 'chat').length, 1);
+  assert.equal(blockKinds(saved).filter(kind => kind === 'input').length, 1);
+  assert.equal(saved.blocks.find(block => block.kind === 'chat').enabled, true);
+  const inputBlock = saved.blocks.find(block => block.kind === 'input');
+  assert.equal(inputBlock.enabled, true);
+  assert.equal(inputBlock.role, 'user');
+  assert.equal(inputBlock.before, '');
+  assert.equal(inputBlock.after, '');
+  assert.equal(saved.blocks.find(block => block.id === 'note').enabled, true);
+  assert.equal('enabled' in saved.prompts.impersonate, false);
+  assert.equal(saved.prompts.impersonate.role, 'system');
+  assert.equal(saved.prompts.unknown, undefined);
+
+  const loaded = await contextStore.loadContext(user);
+  assert.deepEqual(loaded, saved);
+});
+
+test('writes the LittleTavern format near the top of the stored template', async () => {
+  const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
+  const parsed = JSON.parse(raw);
+  assert.deepEqual(Object.keys(parsed).slice(0, 3), ['format', 'application', 'version']);
+  assert.equal(parsed.format, shared.CONTEXT_FORMAT);
+  assert.equal(parsed.application, 'LittleTavern');
+});
+
+test('imports only LittleTavern context templates', () => {
+  const template = shared.serializeContextTemplate(shared.createDefaultContext());
+  const parsed = shared.parseContextTemplate(JSON.stringify(template));
+  assert.equal(parsed.format, shared.CONTEXT_FORMAT);
+  assert.throws(
+    () => shared.parseContextTemplate(JSON.stringify({ temperature: 1, prompts: [] })),
+    /Not a LittleTavern context template/
+  );
+  assert.throws(
+    () => shared.parseContextTemplate('{'),
+    /valid JSON/
+  );
+});
+
+test('keeps fixed blocks when a template has no blocks', () => {
+  const normalized = shared.normalizeContextDocument({ blocks: [], merge: 'off' });
+  assert.equal(normalized.merge, 'off');
+  assert.deepEqual(blockKinds(normalized), ['chat', 'input']);
+});
+
+test('collapses persona fields into one persona block', () => {
+  const normalized = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'field', field: 'persona.description', before: '<persona>', after: '</persona>' },
+      { kind: 'field', field: 'persona.post_history_instructions' },
+      { kind: 'chat' },
+      { kind: 'input' }
+    ]
+  });
+  const personaBlocks = normalized.blocks.filter(block => block.field === 'persona');
+  assert.equal(personaBlocks.length, 1);
+  assert.equal(personaBlocks[0].before, '<persona>');
+  assert.equal(personaBlocks[0].after, '</persona>');
+  assert.equal(shared.FIELD_DEFINITIONS.filter(field => field.id.startsWith('persona')).length, 1);
+});
+
+test('migrates character identity and name field blocks', () => {
+  const normalized = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'field', enabled: false, field: 'character.identity' },
+      { kind: 'field', field: 'character.name' },
+      { kind: 'chat' },
+      { kind: 'input' }
+    ]
+  });
+  const identity = normalized.blocks.find(block => block.id === 'block');
+  assert.ok(identity);
+  assert.equal(identity.kind, 'text');
+  assert.equal(identity.text, 'You are {{char}}. Stay in character.');
+  assert.equal(identity.enabled, false);
+  assert.equal(normalized.blocks.some(block => block.field === 'character.name'), false);
+  assert.equal(normalized.blocks.some(block => block.field === 'character.identity'), false);
+});
+
+test('defaults to one system identity and user fields', () => {
+  const context = shared.createDefaultContext();
+  assert.equal(context.blocks[0].kind, 'text');
+  assert.equal(context.blocks[0].role, 'system');
+  const fields = context.blocks.filter(block => block.kind === 'field');
+  assert.ok(fields.length > 0);
+  assert.ok(fields.every(block => block.role === 'user'));
+  assert.ok(context.blocks.some(block => block.field === 'character.mes_example'));
+  assert.equal(context.blocks.find(block => block.kind === 'input').role, 'user');
+});

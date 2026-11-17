@@ -2,6 +2,15 @@ import { createApp } from 'vue';
 import { api as httpApi, streamGenerate } from './http.js';
 import { MarkdownStreamParser, parseMarkdown } from './parser.js';
 import { buildPrompt, buildPromptWithSegments } from './prompt.js';
+import {
+  DEFAULT_LIFECYCLE_PROMPTS,
+  FIELD_DEFINITIONS,
+  MERGE_OPTIONS,
+  ROLE_OPTIONS,
+  createDefaultContext,
+  parseContextTemplate,
+  serializeContextTemplate
+} from './context.js';
 import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
@@ -21,6 +30,7 @@ const TAB_SHORT_LABELS = {
   character: 'CHAR',
   characters: 'CHARS',
   connections: 'CONN',
+  'context builder': 'CNTX',
   extensions: 'EXT',
   backgrounds: 'BACK',
   context: 'CTX',
@@ -528,7 +538,8 @@ const app = createApp({
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
         { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover' },
-        { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' }
+        { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' },
+        { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' }
       ],
       uiSettings: {
         blur: true,
@@ -544,7 +555,18 @@ const app = createApp({
         italicColor: '#a6a6a6'
       },
       uiSettingsError: '',
-      uiSettingsSaveTimer: null
+      uiSettingsSaveTimer: null,
+      contextDoc: null,
+      contextError: '',
+      contextSaving: false,
+      contextDragIndex: null,
+      contextDropIndex: null,
+      contextDragging: false,
+      contextDropIndicatorTop: 0,
+      contextFields: FIELD_DEFINITIONS,
+      contextMergeOptions: MERGE_OPTIONS,
+      contextRoleOptions: ROLE_OPTIONS,
+      contextPromptDefinitions: DEFAULT_LIFECYCLE_PROMPTS
     };
   },
   computed: {
@@ -708,6 +730,16 @@ const app = createApp({
       const query = this.settingsSearch.trim().toLowerCase();
       if (!query) return this.allSettingsCategories;
       return this.allSettingsCategories.filter(category => `${category.label} ${category.keywords || ''}`.toLowerCase().includes(query));
+    },
+    contextPromptEntries() {
+      return Object.entries(this.contextPromptDefinitions).map(([key, definition]) => ({ key, ...definition }));
+    },
+    contextMergeDescription() {
+      return this.contextMergeOptions.find(option => option.id === this.contextDoc?.merge)?.description || '';
+    },
+    contextDragWouldMove() {
+      if (this.contextDragIndex === null || this.contextDropIndex === null) return false;
+      return this.contextDropIndex !== this.contextDragIndex && this.contextDropIndex !== this.contextDragIndex + 1;
     },
     activeSettingsCategory() {
       return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;
@@ -1050,6 +1082,163 @@ const app = createApp({
       this.uiSettingsSaveTimer = null;
       this.saveUiSettings();
     },
+    async loadContext() {
+      this.contextDoc = null;
+      this.contextError = '';
+      try {
+        const data = await httpApi.context();
+        this.contextDoc = data.context;
+      } catch (error) {
+        this.contextDoc = createDefaultContext();
+        this.contextError = error.message;
+      }
+    },
+    async saveContext() {
+      if (!this.contextDoc || this.contextSaving) return false;
+      this.contextSaving = true;
+      this.contextError = '';
+      try {
+        const data = await httpApi.saveContext(this.contextDoc);
+        this.contextDoc = data.context;
+        return true;
+      } catch (error) {
+        this.contextError = error.message;
+        return false;
+      } finally {
+        this.contextSaving = false;
+      }
+    },
+    isFixedContextBlock(block) {
+      return block?.kind === 'chat' || block?.kind === 'input';
+    },
+    contextFieldDescription(fieldId) {
+      return this.contextFields.find(field => field.id === fieldId)?.description || '';
+    },
+    addContextBlock(kind) {
+      if (!this.contextDoc) return;
+      const id = `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      let block;
+      if (kind === 'field') {
+        block = { id, kind, enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' };
+      } else if (kind === 'comment') {
+        block = { id, kind, enabled: true, role: 'user', field: '', before: '', after: '', text: '' };
+      } else {
+        block = { id, kind: 'text', enabled: true, role: 'user', field: '', before: '', after: '', text: '' };
+      }
+      this.contextDoc.blocks.push(block);
+      this.$nextTick(() => this.resizeAutosizeTextareas());
+    },
+    removeContextBlock(block) {
+      if (!this.contextDoc || this.isFixedContextBlock(block)) return;
+      const index = this.contextDoc.blocks.findIndex(item => item.id === block.id);
+      if (index === -1) return;
+      this.contextDoc.blocks.splice(index, 1);
+    },
+    startContextBlockDrag(index, event) {
+      if (!this.contextDoc) return;
+      this.contextDragIndex = index;
+      this.contextDropIndex = null;
+      this.contextDragging = true;
+      if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(index));
+      }
+    },
+    onContextBlockDragOver(event) {
+      if (!this.contextDragging || !this.contextDoc) return;
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const rects = [...event.currentTarget.querySelectorAll('.context-block')].map(block => block.getBoundingClientRect());
+      const listRect = event.currentTarget.getBoundingClientRect();
+      let index = rects.length;
+      for (let blockIndex = 0; blockIndex < rects.length; blockIndex += 1) {
+        if (event.clientY < rects[blockIndex].top + rects[blockIndex].height / 2) {
+          index = blockIndex;
+          break;
+        }
+      }
+      let top = 0;
+      if (rects.length === 0) {
+        top = 0;
+      } else if (index === 0) {
+        top = rects[0].top - listRect.top;
+      } else if (index >= rects.length) {
+        top = rects[rects.length - 1].bottom - listRect.top;
+      } else {
+        top = ((rects[index - 1].bottom + rects[index].top) / 2) - listRect.top;
+      }
+      this.contextDropIndex = index;
+      this.contextDropIndicatorTop = top;
+    },
+    endContextBlockDrag() {
+      this.contextDragIndex = null;
+      this.contextDropIndex = null;
+      this.contextDragging = false;
+      this.contextDropIndicatorTop = 0;
+    },
+    onContextBlockDrop() {
+      if (!this.contextDoc || this.contextDragIndex === null || this.contextDropIndex === null || !this.contextDragWouldMove) {
+        this.endContextBlockDrag();
+        return;
+      }
+      let target = this.contextDropIndex;
+      if (target > this.contextDragIndex) target -= 1;
+      const [block] = this.contextDoc.blocks.splice(this.contextDragIndex, 1);
+      this.contextDoc.blocks.splice(target, 0, block);
+      this.endContextBlockDrag();
+    },
+    resetLifecyclePrompt(key) {
+      const definition = this.contextPromptDefinitions[key];
+      if (!definition || !this.contextDoc) return;
+      this.contextDoc.prompts[key] = { role: definition.role, text: definition.text };
+    },
+    async resetContext() {
+      if (!this.contextDoc) return;
+      if (!window.confirm('Reset the context builder to defaults?')) return;
+      this.contextDoc = createDefaultContext();
+      await this.saveContext();
+    },
+    triggerContextImport() {
+      this.$refs.contextImportInput?.click();
+    },
+    async importContextFile(event) {
+      const input = event.target;
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      this.contextError = '';
+      try {
+        const text = await file.text();
+        this.contextDoc = parseContextTemplate(text);
+        await this.saveContext();
+      } catch (error) {
+        this.contextError = error.message;
+      }
+    },
+    exportContext() {
+      if (!this.contextDoc) return;
+      const template = serializeContextTemplate(this.contextDoc);
+      const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'littletavern-context.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    },
+    resolveLifecyclePrompt(key) {
+      const definition = this.contextPromptDefinitions[key];
+      if (!definition) throw new Error(`Unknown lifecycle prompt: ${key}`);
+      const entry = this.contextDoc?.prompts?.[key];
+      const role = entry && this.contextRoleOptions.some(option => option.id === entry.role)
+        ? entry.role
+        : definition.role;
+      return { role, text: entry ? String(entry.text ?? '') : definition.text };
+    },
+    extensionGetLifecyclePrompt(key) {
+      return this.resolveLifecyclePrompt(key);
+    },
     onCustomCssInput() {
       this.applyUiSettings();
       this.scheduleUiSettingsSave();
@@ -1238,6 +1427,7 @@ const app = createApp({
       this.resizeAutosizeTextareas();
       if (tab === 'character') await this.loadCharacterEditor();
       if (tab === 'connections') await this.openConnections();
+      if (tab === 'context-builder' && !this.contextDoc) await this.loadContext();
       if (tab === 'extensions') await this.openExtensions();
       if (tab === 'tools') await this.loadTools();
     },
@@ -1607,6 +1797,7 @@ const app = createApp({
         this.users = users.users;
         if (this.user) {
           await this.loadUiSettings();
+          await this.loadContext();
           await this.loadTools();
           this.restorePanelState();
           this.restoreCharacterListPrefs();
@@ -2299,15 +2490,23 @@ const app = createApp({
         allMessages: this.messages,
         end
       });
-      const built = buildPromptWithSegments(card, this.activeUserName, history, persona, {
-        continuation
-      });
-
+      const inputIndex = message.is_user && mode !== 'impersonate' && mode !== 'continue' && history.length > 0
+        ? history.length - 1
+        : -1;
+      const append = [];
       if (typeof options.appendPrompt === 'string' && options.appendPrompt.trim()) {
-        const category = typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension';
-        built.messages.push({ role: 'user', content: options.appendPrompt });
-        built.segments.push({ category, text: options.appendPrompt });
+        append.push({
+          role: options.appendRole || 'user',
+          text: options.appendPrompt,
+          category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
+        });
       }
+      const built = buildPromptWithSegments(card, this.activeUserName, history, persona, {
+        layout: this.contextDoc,
+        inputIndex,
+        append,
+        continuation: this.contextDoc ? false : continuation
+      });
 
       return {
         messages: built.messages,
@@ -2580,7 +2779,22 @@ const app = createApp({
           end: history.length,
           generationExtra
         });
-        const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, { continuation });
+        let inputIndex = -1;
+        if (swipeIndex === null && promptMessages.length > 0) {
+          const last = promptMessages[promptMessages.length - 1];
+          if (last?.is_user && !last.is_system) inputIndex = promptMessages.length - 1;
+        }
+        const append = [];
+        if (continuation && this.contextDoc) {
+          const lifecycle = this.resolveLifecyclePrompt('continue_empty');
+          if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
+        }
+        const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, {
+          layout: this.contextDoc,
+          inputIndex,
+          append,
+          continuation: this.contextDoc ? false : continuation
+        });
         const requestOptions = collectGenerationOptions({
           chat: this.chatInfo(),
           mode: swipeIndex === null ? 'generation' : 'swipe',

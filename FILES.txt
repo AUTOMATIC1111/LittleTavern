@@ -8,6 +8,7 @@ lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
+lib/context.js: per-user context builder layout, lifecycle prompt overrides, and template persistence
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend module discovery, enablement, and style aggregation
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, and avatar storage
@@ -30,6 +31,7 @@ public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
 public/extension-core/tools.js: tool registry for extension-provided tools
 public/parser.js: markdown parser and one-shot renderer
+public/context.js: context builder schema, defaults, field registry, normalization, and template import/export
 public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -81,6 +83,7 @@ tests/library.test.js: character, chat, card import, and avatar tests
 tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
+tests/context.test.js: context builder normalization, storage, and template tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests

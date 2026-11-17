@@ -1,9 +1,5 @@
 import { reactive } from 'vue';
 
-const IMPERSONATE_PROMPT = 'Write the next message as the user. Output only the message text, in the user\'s voice and style, without role labels, speaker names, or commentary. Do not write the character\'s reply.';
-
-const CONTINUE_DRAFT_PROMPT = 'Continue the user\'s unsent draft message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting. Do not repeat or restate the draft and do not add commentary.\n\nDraft:\n';
-
 function chatKeyOf(chat) {
   return chat ? `${chat.characterId}\n${chat.name}` : '';
 }
@@ -41,7 +37,11 @@ export function setup(api) {
     const draft = api.ui.getComposerDraft();
     const prefix = draft.trim() ? draft : '';
     const chatKey = chatKeyOf(chat);
-    const instruction = prefix ? `${CONTINUE_DRAFT_PROMPT}${prefix}` : IMPERSONATE_PROMPT;
+    const prompt = api.context.prompt(prefix ? 'impersonate_draft' : 'impersonate');
+    const instructionParts = [];
+    if (prompt.text.trim()) instructionParts.push(prompt.text);
+    if (prefix) instructionParts.push(`Draft:\n${prefix}`);
+    const instruction = instructionParts.join('\n\n');
 
     state.running = true;
     state.text = '';
@@ -53,13 +53,17 @@ export function setup(api) {
 
     let streamError = '';
     try {
-      const context = await api.context.forMessage(messages.length - 1, {
+      const contextOptions = {
         includeTarget: true,
         mode: 'impersonate',
-        skipStored: true,
-        appendPrompt: instruction,
-        appendCategory: 'impersonate'
-      });
+        skipStored: true
+      };
+      if (instruction.trim()) {
+        contextOptions.appendPrompt = instruction;
+        contextOptions.appendRole = prompt.role;
+        contextOptions.appendCategory = 'impersonate';
+      }
+      const context = await api.context.forMessage(messages.length - 1, contextOptions);
       await api.generate.stream(context.messages, {
         signal: generationController.signal,
         onEvent(event) {

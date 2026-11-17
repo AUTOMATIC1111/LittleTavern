@@ -1,18 +1,28 @@
-const PERSONA_FIELD_LABELS = {
-  description: 'Description',
-  personality: 'Personality',
-  scenario: 'Scenario',
-  mes_example: 'Example messages',
-  system_prompt: 'System prompt'
-};
+import {
+  EMPTY_CONTINUATION_PROMPT,
+  buildPersonaText,
+  fieldCategory,
+  fieldValue,
+  normalizeContextDocument,
+  personaFieldForCharacterField,
+  substitute
+} from './context.js';
 
-export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
+export { EMPTY_CONTINUATION_PROMPT } from './context.js';
+
+const MERGE_ROLES = new Set(['system', 'user', 'assistant']);
 
 export function buildPrompt(character, userName, messages, persona, options = {}) {
   return buildPromptWithSegments(character, userName, messages, persona, options).messages;
 }
 
 export function buildPromptWithSegments(character, userName, messages, persona, options = {}) {
+  return options.layout
+    ? buildLayoutPrompt(character, userName, messages, persona, options)
+    : buildLegacyPrompt(character, userName, messages, persona, options);
+}
+
+function buildLegacyPrompt(character, userName, messages, persona, options) {
   const name = character?.name || 'Character';
 
   const systemParts = [];
@@ -30,7 +40,7 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
   if (character?.scenario) {
     systemParts.push({ category: 'card', text: `Scenario: ${substitute(character.scenario, name, userName)}` });
   }
-  const personaPart = buildPersonaPart(persona, name, userName);
+  const personaPart = buildPersonaText(persona, name, userName);
   if (personaPart) systemParts.push({ category: 'persona', text: personaPart });
 
   const postHistoryParts = [];
@@ -85,7 +95,192 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
     segments.push({ category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
   }
 
+  appendMessages(prompt, segments, options.append);
+
   return { messages: prompt, segments };
+}
+
+function buildLayoutPrompt(character, userName, messages, persona, options) {
+  const layout = normalizeContextDocument(options.layout);
+  const name = character?.name || 'Character';
+  const list = Array.isArray(messages) ? messages : [];
+  const inputIndex = Number.isInteger(options.inputIndex) && options.inputIndex >= 0 && options.inputIndex < list.length
+    ? options.inputIndex
+    : -1;
+  const rendered = [];
+  const segments = [];
+
+  for (const block of layout.blocks) {
+    if (block.enabled === false) continue;
+    if (block.kind === 'comment') continue;
+
+    if (block.kind === 'chat') {
+      appendHistory(list, inputIndex, name, userName, rendered, segments);
+      continue;
+    }
+
+    if (block.kind === 'input') {
+      appendInput(list, inputIndex, name, userName, rendered, segments);
+      continue;
+    }
+
+    if (block.kind === 'field') {
+      const raw = block.field === 'persona'
+        ? renderPersonaContent(layout, character, userName, persona)
+        : fieldValue(block.field, character, userName, persona);
+      if (!raw || !raw.trim()) continue;
+      const content = substitute(`${block.before}${raw}${block.after}`, name, userName);
+      if (!content.trim()) continue;
+      pushRendered(rendered, { role: block.role, content }, true);
+      segments.push({ category: fieldCategory(block.field), text: content });
+      continue;
+    }
+
+    const content = substitute(block.text, name, userName);
+    if (!content.trim()) continue;
+    pushRendered(rendered, { role: block.role, content }, true);
+    segments.push({ category: roleCategory(block.role), text: content });
+  }
+
+  appendMessagesToRendered(rendered, segments, options.append);
+
+  return { messages: mergeRendered(rendered, layout.merge), segments };
+}
+
+function renderPersonaContent(layout, character, userName, persona) {
+  if (!persona) return '';
+  const name = character?.name || 'Character';
+  const parts = [];
+  for (const block of layout.blocks) {
+    if (block.enabled === false || block.kind !== 'field') continue;
+    const personaField = personaFieldForCharacterField(block.field);
+    if (!personaField) continue;
+    const raw = fieldValue(personaField, character, userName, persona);
+    if (!raw || !raw.trim()) continue;
+    const content = substitute(`${block.before}${raw}${block.after}`, name, userName);
+    if (!content.trim()) continue;
+    parts.push(content);
+  }
+  return parts.join('\n\n');
+}
+
+function appendMessages(prompt, segments, append) {
+  for (const item of append || []) {
+    const text = typeof item?.text === 'string' ? item.text : '';
+    if (!text.trim()) continue;
+    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
+    prompt.push({ role, content: text });
+    segments.push({ category: item.category || 'extension', text });
+  }
+}
+
+function appendMessagesToRendered(rendered, segments, append) {
+  for (const item of append || []) {
+    const text = typeof item?.text === 'string' ? item.text : '';
+    if (!text.trim()) continue;
+    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
+    pushRendered(rendered, { role, content: text }, true);
+    segments.push({ category: item.category || 'extension', text });
+  }
+}
+
+function appendHistory(messages, inputIndex, name, userName, rendered, segments) {
+  for (let index = 0; index < messages.length; index += 1) {
+    if (index === inputIndex) continue;
+    const message = messages[index];
+    if (message?.is_system) continue;
+    if (typeof message?.mes !== 'string') continue;
+
+    const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
+    if (!message.is_user && parts.length > 0) {
+      const expanded = [];
+      expandPartsMessage(message, parts, name, userName, expanded, segments);
+      for (const entry of expanded) pushRendered(rendered, entry, false);
+      continue;
+    }
+
+    const content = substitute(message.mes, name, userName);
+    const mapped = {
+      role: message.is_user ? 'user' : 'assistant',
+      content
+    };
+    const reasoning = message.extra?.reasoning;
+    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
+      const reasoningText = substitute(reasoning, name, userName);
+      mapped.reasoning_content = reasoningText;
+      segments.push({ category: 'reasoning', text: reasoningText });
+    }
+    segments.push({ category: message.is_user ? 'user' : 'character', text: content });
+    pushRendered(rendered, mapped, !mapped.reasoning_content);
+  }
+}
+
+function appendInput(messages, inputIndex, name, userName, rendered, segments) {
+  if (inputIndex < 0) return;
+  const message = messages[inputIndex];
+  if (!message || message.is_user !== true || message.is_system) return;
+  if (typeof message.mes !== 'string' || !message.mes.trim()) return;
+  const content = substitute(message.mes, name, userName);
+  if (!content.trim()) return;
+  pushRendered(rendered, { role: 'user', content }, true);
+  segments.push({ category: 'user', text: content });
+}
+
+function pushRendered(rendered, message, mergeable) {
+  rendered.push({ message, mergeable });
+}
+
+function roleCategory(role) {
+  if (role === 'user') return 'user';
+  if (role === 'assistant') return 'character';
+  return 'system';
+}
+
+function mergeRendered(rendered, mode) {
+  if (mode === 'off') return rendered.map(item => item.message);
+  let items = mergeAdjacent(rendered);
+  if (mode === 'strict') items = mergeStrict(items);
+  return items.map(item => item.message);
+}
+
+function mergeAdjacent(items) {
+  const output = [];
+  for (const item of items) {
+    const last = output[output.length - 1];
+    if (last && canMerge(last, item)) {
+      output[output.length - 1] = {
+        message: {
+          ...last.message,
+          content: `${last.message.content}\n\n${item.message.content}`
+        },
+        mergeable: true
+      };
+    } else {
+      output.push(item);
+    }
+  }
+  return output;
+}
+
+function mergeStrict(items) {
+  const systems = items.filter(item => item.message.role === 'system');
+  if (systems.length === 0) return mergeAdjacent(items);
+  if (systems.length === 1 && items[0]?.message.role === 'system') return items;
+  const content = systems.map(item => item.message.content).join('\n\n');
+  const rest = items.filter(item => item.message.role !== 'system');
+  return mergeAdjacent([
+    { message: { role: 'system', content }, mergeable: true },
+    ...rest
+  ]);
+}
+
+function canMerge(left, right) {
+  if (!left.mergeable || !right.mergeable) return false;
+  if (left.message.role !== right.message.role) return false;
+  if (!MERGE_ROLES.has(left.message.role)) return false;
+  if (typeof left.message.content !== 'string' || typeof right.message.content !== 'string') return false;
+  if (left.message.reasoning_content || right.message.reasoning_content) return false;
+  return true;
 }
 
 function toolResultText(part) {
@@ -148,24 +343,4 @@ function expandPartsMessage(message, parts, name, userName, history, segments) {
   }
 
   flush();
-}
-
-function buildPersonaPart(persona, characterName, userName) {
-  if (!persona) return '';
-  const selected = Array.isArray(persona.personaFields) ? persona.personaFields : ['description'];
-  const parts = [];
-  for (const [field, label] of Object.entries(PERSONA_FIELD_LABELS)) {
-    if (!selected.includes(field)) continue;
-    const text = String(persona[field] ?? '').trim();
-    if (!text) continue;
-    parts.push(`${label}: ${substitute(text, characterName, userName)}`);
-  }
-  if (!parts.length) return '';
-  return `User persona (${persona.name || userName}):\n${parts.join('\n\n')}`;
-}
-
-function substitute(text, characterName, userName) {
-  return String(text ?? '')
-    .replace(/\{\{char\}\}/gi, characterName)
-    .replace(/\{\{user\}\}/gi, userName);
 }

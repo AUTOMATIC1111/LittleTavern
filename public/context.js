@@ -1,0 +1,380 @@
+export const CONTEXT_FORMAT = 'littletavern.context';
+export const CONTEXT_VERSION = 1;
+export const MAX_BLOCK_TEXT = 200000;
+export const MAX_LIFECYCLE_TEXT = 50000;
+export const MAX_BLOCKS = 200;
+
+export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input'];
+export const BLOCK_ROLES = ['system', 'user', 'assistant'];
+export const MERGE_MODES = ['off', 'adjacent', 'strict'];
+
+export const MERGE_OPTIONS = [
+  {
+    id: 'off',
+    label: 'Off',
+    description: 'Send sections as authored. Some local backends reject repeated roles.'
+  },
+  {
+    id: 'adjacent',
+    label: 'Adjacent sections',
+    description: 'Merge consecutive sections with the same role into one message.'
+  },
+  {
+    id: 'strict',
+    label: 'One leading system',
+    description: 'Merge adjacent roles and move every system section into one leading system message.'
+  }
+];
+
+export const ROLE_OPTIONS = [
+  { id: 'system', label: 'System' },
+  { id: 'user', label: 'User' },
+  { id: 'assistant', label: 'Assistant' }
+];
+
+export const FIELD_DEFINITIONS = [
+  { id: 'character.description', label: 'Description', description: 'Description text from the character definition.' },
+  { id: 'character.personality', label: 'Personality', description: 'Personality text from the character definition.' },
+  { id: 'character.scenario', label: 'Scenario', description: 'Scenario text from the character definition.' },
+  { id: 'character.system_prompt', label: 'System prompt', description: 'System prompt from the character definition. Omitted when empty.' },
+  { id: 'character.mes_example', label: 'Example messages', description: 'Example dialogue from the character definition.' },
+  { id: 'character.post_history_instructions', label: 'Post-history instructions', description: 'Instructions from the character definition, sent where this section is placed.' },
+  { id: 'persona', label: 'Persona description', description: 'Renders the persona fields using the character sections, in their order and before/after text.' }
+];
+
+export const PERSONA_FIELD_LABELS = {
+  description: 'Description',
+  personality: 'Personality',
+  scenario: 'Scenario',
+  mes_example: 'Example messages',
+  system_prompt: 'System prompt'
+};
+
+export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
+
+export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
+  impersonate: {
+    label: 'Impersonate',
+    description: 'Added when generating a message as the user.',
+    role: 'user',
+    text: 'Write the next message as the user. Output only the message text, in the user\'s voice and style, without role labels, speaker names, or commentary. Do not write the character\'s reply.'
+  },
+  impersonate_draft: {
+    label: 'Continue user draft',
+    description: 'Added when continuing the user\'s unsent draft. The draft is appended after this text.',
+    role: 'user',
+    text: 'Continue the user\'s unsent draft message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting. Do not repeat or restate the draft and do not add commentary.'
+  },
+  continue_character: {
+    label: 'Continue character message',
+    description: 'Added when continuing a character message.',
+    role: 'user',
+    text: 'Continue the last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation text, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not repeat or restate any part of the last message, do not switch speakers, and do not add commentary.'
+  },
+  continue_user: {
+    label: 'Continue user message',
+    description: 'Added when continuing a user message.',
+    role: 'user',
+    text: 'Continue the user\'s last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation of that user message, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not write an assistant reply, do not switch speakers, do not repeat or restate any part of the last message, and do not add commentary.'
+  },
+  continue_empty: {
+    label: 'Empty input',
+    description: 'Added when generating with an empty input.',
+    role: 'user',
+    text: EMPTY_CONTINUATION_PROMPT
+  }
+});
+
+const FIELD_IDS = new Set(FIELD_DEFINITIONS.map(field => field.id));
+const KIND_IDS = new Set(BLOCK_KINDS);
+const ROLE_IDS = new Set(BLOCK_ROLES);
+const MERGE_IDS = new Set(MERGE_MODES);
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function textValue(value, limit) {
+  return typeof value === 'string' ? value.slice(0, limit) : '';
+}
+
+function uniqueId(value, usedIds) {
+  const base = typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : 'block';
+  let candidate = base;
+  let counter = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}
+
+function defaultPromptEntry(key) {
+  const definition = DEFAULT_LIFECYCLE_PROMPTS[key];
+  return { role: definition.role, text: definition.text };
+}
+
+const DEFAULT_IDENTITY_TEXT = 'You are {{char}}. Stay in character.';
+
+export function createDefaultContext() {
+  const prompts = {};
+  for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
+  return {
+    format: CONTEXT_FORMAT,
+    version: CONTEXT_VERSION,
+    merge: 'adjacent',
+    blocks: [
+      { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
+      { id: 'description', kind: 'field', enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' },
+      { id: 'personality', kind: 'field', enabled: true, role: 'user', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
+      { id: 'scenario', kind: 'field', enabled: true, role: 'user', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
+      { id: 'persona', kind: 'field', enabled: true, role: 'user', field: 'persona', before: '', after: '', text: '' },
+      { id: 'example-messages', kind: 'field', enabled: true, role: 'user', field: 'character.mes_example', before: '', after: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', text: '' },
+      { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', field: 'character.post_history_instructions', before: '', after: '', text: '' }
+    ],
+    prompts
+  };
+}
+
+function normalizeBlock(block, usedIds) {
+  if (!isPlainObject(block)) return null;
+  const kind = KIND_IDS.has(block.kind) ? block.kind : 'text';
+  if (kind === 'field' && block.field === 'character.identity') {
+    return normalizeBlock({ ...block, kind: 'text', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT }, usedIds);
+  }
+  if (kind === 'field' && block.field === 'character.name') return null;
+  const role = kind === 'input' ? 'user' : (ROLE_IDS.has(block.role) ? block.role : 'system');
+  const requestedField = typeof block.field === 'string' ? block.field : '';
+  const mappedField = requestedField.startsWith('persona.') ? 'persona' : requestedField;
+  const field = FIELD_IDS.has(mappedField) ? mappedField : '';
+  const normalized = {
+    id: uniqueId(block.id, usedIds),
+    kind,
+    enabled: kind === 'chat' || kind === 'input' || kind === 'comment' ? true : block.enabled !== false,
+    role,
+    field: kind === 'field' ? (field || 'character.description') : '',
+    before: textValue(block.before, MAX_BLOCK_TEXT),
+    after: textValue(block.after, MAX_BLOCK_TEXT),
+    text: textValue(block.text, MAX_BLOCK_TEXT)
+  };
+  if (kind === 'chat' || kind === 'input') {
+    normalized.text = '';
+    normalized.field = '';
+    normalized.before = '';
+    normalized.after = '';
+  }
+  if (kind === 'text' || kind === 'comment') {
+    normalized.field = '';
+    normalized.before = '';
+    normalized.after = '';
+  }
+  if (kind === 'field') {
+    normalized.text = '';
+  }
+  return normalized;
+}
+
+export function normalizeContextDocument(input) {
+  const source = isPlainObject(input) ? input : {};
+  const merge = MERGE_IDS.has(source.merge) ? source.merge : 'adjacent';
+  const usedIds = new Set();
+  let blocks = [];
+
+  if (Array.isArray(source.blocks)) {
+    for (const block of source.blocks.slice(0, MAX_BLOCKS)) {
+      const normalized = normalizeBlock(block, usedIds);
+      if (normalized) blocks.push(normalized);
+    }
+  } else {
+    blocks = createDefaultContext().blocks.map(block => normalizeBlock(block, usedIds));
+  }
+
+  let chatIndex = blocks.findIndex(block => block.kind === 'chat');
+  if (chatIndex === -1) {
+    const inputIndex = blocks.findIndex(block => block.kind === 'input');
+    const insertAt = inputIndex === -1 ? blocks.length : inputIndex;
+    blocks.splice(insertAt, 0, {
+      id: uniqueId('chat', usedIds),
+      kind: 'chat',
+      enabled: true,
+      role: 'system',
+      field: '',
+      before: '',
+      after: '',
+      text: ''
+    });
+    chatIndex = insertAt;
+  }
+  blocks = blocks.filter((block, index) => block.kind !== 'chat' || index === chatIndex);
+  chatIndex = blocks.findIndex(block => block.kind === 'chat');
+
+  let inputIndex = blocks.findIndex(block => block.kind === 'input');
+  if (inputIndex === -1) {
+    const insertAt = chatIndex + 1;
+    blocks.splice(insertAt, 0, {
+      id: uniqueId('input', usedIds),
+      kind: 'input',
+      enabled: true,
+      role: 'user',
+      field: '',
+      before: '',
+      after: '',
+      text: ''
+    });
+    inputIndex = insertAt;
+  }
+  blocks = blocks.filter((block, index) => block.kind !== 'input' || index === inputIndex);
+  const inputBlock = blocks.find(block => block.kind === 'input');
+  if (inputBlock) inputBlock.enabled = true;
+
+  let personaSeen = false;
+  blocks = blocks.filter(block => {
+    if (block.kind !== 'field' || block.field !== 'persona') return true;
+    if (personaSeen) return false;
+    personaSeen = true;
+    return true;
+  });
+
+  const prompts = {};
+  const sourcePrompts = isPlainObject(source.prompts) ? source.prompts : {};
+  for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) {
+    const definition = DEFAULT_LIFECYCLE_PROMPTS[key];
+    const entry = isPlainObject(sourcePrompts[key]) ? sourcePrompts[key] : {};
+    prompts[key] = {
+      role: ROLE_IDS.has(entry.role) ? entry.role : definition.role,
+      text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : definition.text
+    };
+  }
+
+  return {
+    format: CONTEXT_FORMAT,
+    version: CONTEXT_VERSION,
+    merge,
+    blocks,
+    prompts
+  };
+}
+
+export function serializeContextTemplate(context) {
+  const normalized = normalizeContextDocument(context);
+  return {
+    format: CONTEXT_FORMAT,
+    application: 'LittleTavern',
+    version: CONTEXT_VERSION,
+    merge: normalized.merge,
+    blocks: normalized.blocks,
+    prompts: normalized.prompts
+  };
+}
+
+export function parseContextTemplate(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Template is not valid JSON.');
+  }
+  if (!isPlainObject(parsed)) throw new Error('Template must be a JSON object.');
+  if (parsed.format !== CONTEXT_FORMAT) {
+    throw new Error('Not a LittleTavern context template.');
+  }
+  const version = Number(parsed.version);
+  if (!Number.isInteger(version) || version < 1) {
+    throw new Error('Template version is missing or invalid.');
+  }
+  if (version > CONTEXT_VERSION) {
+    throw new Error('Template was made by a newer LittleTavern version.');
+  }
+  return normalizeContextDocument(parsed);
+}
+
+export function substitute(text, characterName, userName) {
+  return String(text ?? '')
+    .replace(/\{\{char\}\}/gi, characterName)
+    .replace(/\{\{user\}\}/gi, userName);
+}
+
+function personaSelected(persona) {
+  return Array.isArray(persona?.personaFields) ? persona.personaFields : ['description'];
+}
+
+export function buildPersonaText(persona, characterName, userName) {
+  if (!persona) return '';
+  const selected = personaSelected(persona);
+  const parts = [];
+  for (const [field, label] of Object.entries(PERSONA_FIELD_LABELS)) {
+    if (!selected.includes(field)) continue;
+    const text = String(persona[field] ?? '').trim();
+    if (!text) continue;
+    parts.push(`${label}: ${substitute(text, characterName, userName)}`);
+  }
+  if (!parts.length) return '';
+  return `User persona (${persona.name || userName}):\n${parts.join('\n\n')}`;
+}
+
+export function fieldValue(fieldId, character, userName, persona) {
+  const name = character?.name || 'Character';
+  const systemPrompt = String(character?.system_prompt ?? '');
+  switch (fieldId) {
+    case 'character.description':
+      return String(character?.description ?? '');
+    case 'character.personality':
+      return String(character?.personality ?? '');
+    case 'character.scenario':
+      return String(character?.scenario ?? '');
+    case 'character.system_prompt':
+      return systemPrompt;
+    case 'character.mes_example':
+      return String(character?.mes_example ?? '');
+    case 'character.post_history_instructions':
+      return String(character?.post_history_instructions ?? '');
+    case 'persona':
+      return buildPersonaText(persona, name, userName);
+    case 'persona.name':
+      return String(persona?.name ?? '');
+    case 'persona.description':
+      return personaSelected(persona).includes('description') ? String(persona?.description ?? '') : '';
+    case 'persona.personality':
+      return personaSelected(persona).includes('personality') ? String(persona?.personality ?? '') : '';
+    case 'persona.scenario':
+      return personaSelected(persona).includes('scenario') ? String(persona?.scenario ?? '') : '';
+    case 'persona.system_prompt':
+      return personaSelected(persona).includes('system_prompt') ? String(persona?.system_prompt ?? '') : '';
+    case 'persona.mes_example':
+      return personaSelected(persona).includes('mes_example') ? String(persona?.mes_example ?? '') : '';
+    case 'persona.post_history_instructions':
+      return personaSelected(persona).includes('post_history_instructions') ? String(persona?.post_history_instructions ?? '') : '';
+    default:
+      return '';
+  }
+}
+
+export function fieldLabel(fieldId) {
+  return FIELD_DEFINITIONS.find(field => field.id === fieldId)?.label || 'Unknown field';
+}
+
+export function fieldCategory(fieldId) {
+  return String(fieldId ?? '').startsWith('persona') ? 'persona' : 'card';
+}
+
+export function personaFieldForCharacterField(fieldId) {
+  switch (fieldId) {
+    case 'character.system_prompt':
+      return 'persona.system_prompt';
+    case 'character.description':
+      return 'persona.description';
+    case 'character.personality':
+      return 'persona.personality';
+    case 'character.scenario':
+      return 'persona.scenario';
+    case 'character.mes_example':
+      return 'persona.mes_example';
+    case 'character.post_history_instructions':
+      return 'persona.post_history_instructions';
+    default:
+      return '';
+  }
+}

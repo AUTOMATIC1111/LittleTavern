@@ -1,9 +1,5 @@
 import { reactive } from 'vue';
 
-const CONTINUE_PROMPT = 'Continue the last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation text, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not repeat or restate any part of the last message, do not switch speakers, and do not add commentary.';
-
-const CONTINUE_USER_PROMPT = 'Continue the user\'s last message exactly from the point where it stops, even if it ends mid-word, mid-sentence, or inside a quote. Output only the continuation of that user message, starting with the next character. If the continuation begins a new word, include the required leading space; only omit it when continuing inside a word. Preserve punctuation, whitespace, capitalization, and Markdown formatting, and use the same formatting on additional lines where appropriate. Close any open italic or bold span where the formatted text ends, not at the end of the message; for example, close italics before quoted dialogue begins. Do not write an assistant reply, do not switch speakers, do not repeat or restate any part of the last message, and do not add commentary.';
-
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -136,13 +132,18 @@ export function setup(api) {
     let generationLogprobs = [];
     let startedAt = new Date().toISOString();
     try {
-      const context = await api.context.forMessage(index, {
+      const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
+      const contextOptions = {
         includeTarget: true,
         mode: 'continue',
-        skipStored: true,
-        appendPrompt: target.is_user ? CONTINUE_USER_PROMPT : CONTINUE_PROMPT,
-        appendCategory: 'continuation'
-      });
+        skipStored: true
+      };
+      if (lifecycle.text.trim()) {
+        contextOptions.appendPrompt = lifecycle.text;
+        contextOptions.appendRole = lifecycle.role;
+        contextOptions.appendCategory = 'continuation';
+      }
+      const context = await api.context.forMessage(index, contextOptions);
       promptContext = {
         messages: JSON.parse(JSON.stringify(context.messages)),
         segments: Array.isArray(context.segments) ? JSON.parse(JSON.stringify(context.segments)) : undefined,

@@ -84,7 +84,9 @@ export const api = {
   setExtension: (id, enabled) => jsonRequest(`/api/extensions/${encodeURIComponent(id)}`, 'PUT', { enabled }),
   setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),
   uiSettings: () => request('/api/ui-settings'),
-  saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings)
+  saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings),
+  context: () => request('/api/context'),
+  saveContext: context => jsonRequest('/api/context', 'PUT', context)
 };
 
 export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {

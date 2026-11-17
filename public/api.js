@@ -9,6 +9,7 @@ import {
   openTemporaryTab as openTemporaryTabService,
   closeTemporaryTab as closeTemporaryTabService,
   buildMessageContext,
+  getLifecyclePrompt,
   renderMarkdown,
   scrollToBottom,
   getComposerDraft,
@@ -296,7 +297,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, appendPrompt?: string, appendCategory?: string}} [options]
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {
@@ -305,6 +306,17 @@ export const api = Object.freeze({
         throw new Error('options must be an object');
       }
       return buildMessageContext(index, options);
+    },
+
+    /**
+     * Resolve a lifecycle prompt from the Context Builder.
+     * Disabled overrides return the built-in default text.
+     * @param {'impersonate'|'impersonate_draft'|'continue_character'|'continue_user'|'continue_empty'} key
+     * @returns {{role: string, text: string}}
+     */
+    prompt(key) {
+      if (typeof key !== 'string' || !key) throw new Error('prompt key is required');
+      return getLifecyclePrompt(key);
     }
   }),
 

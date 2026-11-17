@@ -73,6 +73,10 @@
               <span class="icon tab-icon icon-tab-tools" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Tools') }}</span>
             </button>
+            <button type="button" class="tab" :class="{ active: activeTab === 'context-builder' }" role="tab" :aria-selected="activeTab === 'context-builder'" title="Context Builder" @click="selectTab('context-builder')">
+              <span class="icon tab-icon icon-tab-context" aria-hidden="true"></span>
+              <span class="tab-label">{{ shortTabLabel('Context Builder') }}</span>
+            </button>
             <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
               <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
@@ -736,6 +740,86 @@
             </div>
           </section>
 
+          <section v-show="activeTab === 'context-builder'" class="tab-panel settings-tab">
+            <div class="settings-scroll context-builder">
+              <header class="context-builder-head">
+                <div>
+                  <h2>Context Builder</h2>
+                </div>
+                <div class="context-builder-actions">
+                  <button type="button" class="context-apply" :disabled="contextSaving" @click="saveContext">Apply</button>
+                  <button type="button" class="secondary-button" @click="triggerContextImport">Import</button>
+                  <button type="button" class="secondary-button" @click="exportContext">Export</button>
+                  <button type="button" class="ghost" :disabled="contextSaving" @click="resetContext">Reset</button>
+                </div>
+                <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden-input" @change="importContextFile">
+              </header>
+
+              <p v-if="contextError" class="error">{{ contextError }}</p>
+
+              <template v-if="contextDoc">
+                <h3 class="context-section-title">Context Layout</h3>
+                <div class="context-block-list" @dragover.prevent="onContextBlockDragOver" @drop.prevent="onContextBlockDrop">
+                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: contextDragWouldMove && contextDragIndex === index, fixed: isFixedContextBlock(block) }">
+                    <div class="context-handle" :class="{ 'has-toggle': block.kind === 'text' || block.kind === 'field' }">
+                      <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startContextBlockDrag(index, $event)" @dragend="endContextBlockDrag">⋮⋮</span>
+                      <button v-if="block.kind === 'text' || block.kind === 'field'" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
+                    </div>
+
+                    <div v-if="!isFixedContextBlock(block)" class="context-block-controls">
+                      <div v-if="block.kind === 'text' || block.kind === 'field'" class="context-role-group" role="group" aria-label="Role">
+                        <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>
+                      </div>
+                      <button type="button" class="context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
+                        <span class="icon icon-delete" aria-hidden="true"></span>
+                      </button>
+                    </div>
+
+                    <div class="context-block-main">
+                      <span v-if="isFixedContextBlock(block)" class="context-fixed-label">{{ block.kind === 'chat' ? 'Chat history' : 'Current user input' }}</span>
+                      <template v-else-if="block.kind === 'field'">
+                        <textarea v-autosize v-model="block.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
+                        <select v-model="block.field" class="context-block-select" :title="contextFieldDescription(block.field)" aria-label="Field">
+                          <option v-for="field in contextFields" :key="field.id" :value="field.id">{{ field.label }}</option>
+                        </select>
+                        <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
+                      </template>
+                      <textarea v-else v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : 'Text'"></textarea>
+                    </div>
+                  </article>
+
+                  <div class="context-add-row">
+                    <button type="button" class="context-add-block" @click="addContextBlock('text')">+ Text</button>
+                    <button type="button" class="context-add-block" @click="addContextBlock('comment')">+ Comment</button>
+                    <button type="button" class="context-add-block" @click="addContextBlock('field')">+ Field</button>
+                  </div>
+
+                  <div v-if="contextDragging && contextDragWouldMove" class="context-drop-indicator" :style="{ top: contextDropIndicatorTop + 'px' }" aria-hidden="true"></div>
+                </div>
+
+                <h3 class="context-section-title">Prompt Overrides</h3>
+                <div class="context-prompt-list">
+                  <article v-for="entry in contextPromptEntries" :key="entry.key" class="context-prompt">
+                    <div class="context-handle" aria-hidden="true"></div>
+                    <div class="context-prompt-main">
+                      <div class="context-prompt-head">
+                        <span class="context-prompt-title" :title="entry.description">{{ entry.label }}</span>
+                        <span class="spacer"></span>
+                        <div class="context-role-group" role="group" aria-label="Role">
+                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
+                        </div>
+                        <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLifecyclePrompt(entry.key)">
+                          <span class="icon icon-delete" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <textarea v-autosize v-model="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label"></textarea>
+                    </div>
+                  </article>
+                </div>
+              </template>
+            </div>
+          </section>
+
           <section v-for="tab in extensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab">
             <component :is="tab.component"></component>
           </section>
@@ -829,6 +913,20 @@
                       <input type="number" min="5" max="200" step="1" v-model.number="uiSettings.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
                       <small>How many characters the character list shows on each page.</small>
                     </label>
+                  </div>
+                  <div v-else-if="settingsCategory === 'context'" class="settings-options">
+                    <label v-if="contextDoc" class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Merge Mode</span>
+                        <span class="muted">{{ contextMergeDescription }}</span>
+                      </span>
+                      <select v-model="contextDoc.merge" aria-label="Merge mode" @change="saveContext">
+                        <option v-for="option in contextMergeOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
+                      </select>
+                      <small>Controls how consecutive roles are combined before the prompt is sent.</small>
+                    </label>
+                    <p v-else class="muted">Context settings are loading.</p>
+                    <p v-if="contextError" class="error">{{ contextError }}</p>
                   </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>

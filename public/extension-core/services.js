@@ -41,6 +41,10 @@ export function buildMessageContext(index, options) {
   return requireApp().extensionBuildMessageContext(index, options);
 }
 
+export function getLifecyclePrompt(key) {
+  return requireApp().extensionGetLifecyclePrompt(key);
+}
+
 export function renderMarkdown(text) {
   return requireApp().renderMarkdown(String(text ?? ''));
 }
