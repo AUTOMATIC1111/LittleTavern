@@ -168,6 +168,7 @@ function cleanParts(parts) {
         error: typeof part.error === 'string' ? part.error : ''
       };
       if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+      if (part.hidden === true) item.hidden = true;
       result.push(item);
     }
   }
@@ -1345,7 +1346,7 @@ const app = createApp({
       return renderer ? renderer.component : null;
     },
     resolveToolBody(part) {
-      if (!part || part.error || !isPlainObjectValue(part.data)) return null;
+      if (!part || part.hidden || part.error || !isPlainObjectValue(part.data)) return null;
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },
@@ -2269,6 +2270,7 @@ const app = createApp({
         error: part.error || ''
       };
       if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+      if (part.hidden === true) item.hidden = true;
       this.streamingParts.push(item);
       this.scrollMessagesToBottom();
     },
@@ -2953,7 +2955,8 @@ const app = createApp({
               result,
               display,
               error,
-              data
+              data,
+              hidden: Boolean(tool?.hidden)
             });
           }
         }

@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'tool-roll']);
+  assert.deepEqual(ids, ['backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'tool-js', 'tool-roll']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -59,6 +59,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-editing': false,
     'message-ghost': false,
     'message-impersonate': false,
+    'tool-js': false,
     'tool-roll': false
   });
   assert.ok(list.every(item => item.enabled === false));
@@ -86,6 +87,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-editing': true,
     'message-ghost': true,
     'message-impersonate': true,
+    'tool-js': true,
     'tool-roll': true
   });
   assert.ok(restored.every(item => item.enabled === true));

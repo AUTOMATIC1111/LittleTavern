@@ -23,6 +23,7 @@ export function registerTool(tool) {
 
   if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
+  if (tool.hidden !== undefined && typeof tool.hidden !== 'boolean') throw new Error('Tool hidden must be a boolean');
 
   const componentType = typeof tool.component;
   if (tool.component !== undefined && (componentType !== 'object' || !tool.component) && componentType !== 'function') {
@@ -38,7 +39,8 @@ export function registerTool(tool) {
     description,
     parameters: tool.parameters,
     execute: tool.execute,
-    component: tool.component
+    component: tool.component,
+    hidden: tool.hidden === true
   };
   registeredTools.push(item);
 

@@ -100,6 +100,8 @@ import {
  *   and optional error.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
+ * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
+ *   sending them to the model.
  */
 
 /**
