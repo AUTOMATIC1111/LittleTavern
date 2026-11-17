@@ -30,7 +30,7 @@ public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
-public/extension-core/tools.js: tool registry for extension-provided tools with optional groups
+public/extension-core/tools.js: tool registry with optional groups and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer
 public/context.js: context builder schema, defaults, field registry, normalization, and template import/export
 public/prompt.js: prompt assembly for generation

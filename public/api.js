@@ -94,6 +94,7 @@ import {
  * @property {string} id Stable tool id, e.g. 'roll'.
  * @property {string} [name] Function name offered to the model. Defaults to id.
  * @property {string} description What the tool does and when to use it.
+ * @property {string} [summary] Short human-facing description shown in the Tools tab.
  * @property {Object} parameters JSON Schema object for the tool arguments.
  * @property {(args: Object, context: {chat: ChatInfo|null, callId: string, name: string}) => Object|string|Promise<Object|string>} execute
  *   Runs the tool. Return a string, or an object with content (sent to the model),
@@ -101,7 +102,7 @@ import {
  *   and optional error.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
- * @property {{id: string, name?: string, description?: string}} [group] Tools sharing a
+ * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
  *   group id are enabled together with one checkbox in the Tools tab.
  * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
  *   sending them to the model.

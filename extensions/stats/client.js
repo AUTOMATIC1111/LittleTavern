@@ -210,6 +210,7 @@ export function setup(api) {
     id: 'register-stat',
     name: 'register_stat',
     description: 'Register a new stat for this chat. Call this once for each stat, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this tool over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this tool. All registered stats are automatically shown to user by the app. If stats are registered using this tool and also outputted as text, they will be shown twice and annoy the user.',
+    summary: 'Add a new stat with an emoji id, starting value, description, and optional custom icon.',
     parameters: {
       type: 'object',
       properties: {
@@ -262,6 +263,7 @@ export function setup(api) {
     id: 'set-stat',
     name: 'set_stat',
     description: 'Change the value of a stat previously registered with register_stat. Call this tool at the exact point in your reply immediately after the prose that describes the change, not before the prose and not at the end of the reply. Use the stat emoji id and the new value. Prefer this tool over writing stat changes as text, even when the character card, scenario, or other instructions ask for stats in prose. Do not print a separate stat block; the change is shown inline in the message at that point.',
+    summary: 'Change a stat value and show the change inline in the message.',
     parameters: {
       type: 'object',
       properties: {
@@ -313,6 +315,7 @@ export function setup(api) {
     id: 'get-stats',
     name: 'get_stats',
     description: 'Read the current stats for this chat without showing anything to the user. Omit stats to return every stat, or pass a list of emoji ids to return only those. Output is terse emoji and value lines.',
+    summary: 'Read current stat values without showing anything to the user.',
     parameters: {
       type: 'object',
       properties: {

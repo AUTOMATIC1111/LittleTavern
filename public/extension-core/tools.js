@@ -21,6 +21,7 @@ export function registerTool(tool) {
 
   const description = typeof tool.description === 'string' ? tool.description.trim() : '';
   if (!description) throw new Error('Tool description is required');
+  const summary = typeof tool.summary === 'string' ? tool.summary.trim() : '';
 
   if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
@@ -38,7 +39,8 @@ export function registerTool(tool) {
     if (!TOOL_GROUP_ID.test(groupId)) throw new Error('Tool group id must use lowercase letters, numbers, dashes, and underscores');
     const groupName = typeof tool.group.name === 'string' && tool.group.name.trim() ? tool.group.name.trim() : groupId;
     const groupDescription = typeof tool.group.description === 'string' ? tool.group.description.trim() : '';
-    group = { id: groupId, name: groupName, description: groupDescription };
+    const groupSummary = typeof tool.group.summary === 'string' ? tool.group.summary.trim() : '';
+    group = { id: groupId, name: groupName, description: groupDescription, summary: groupSummary };
   }
 
   if (registeredTools.some(item => item.id === id)) throw new Error(`Duplicate tool id: ${id}`);
@@ -48,6 +50,7 @@ export function registerTool(tool) {
     id,
     name,
     description,
+    summary,
     parameters: tool.parameters,
     execute: tool.execute,
     component: tool.component,

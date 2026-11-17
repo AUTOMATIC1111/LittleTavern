@@ -2906,11 +2906,32 @@ small {
   line-height: 1.4;
 }
 
-.extension-tool-list {
+.extension-divider {
+  width: 100%;
+  height: 1px;
+  margin: 0.35rem 0 0.15rem;
+  background: var(--border);
+}
+
+.extension-tool-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.extension-tool-entry + .extension-tool-entry {
+  margin-top: 0.45rem;
+}
+
+.extension-tool-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.extension-tool-summary {
   color: var(--muted);
-  font-size: 0.72rem;
-  line-height: 1.4;
-  opacity: 0.8;
+  font-size: 0.76rem;
+  line-height: 1.35;
 }
 
 @media (max-width: 1000px) {

@@ -729,7 +729,7 @@ const app = createApp({
             id,
             grouped: Boolean(tool.group),
             name: tool.group?.name || tool.name,
-            description: tool.group?.description || tool.description,
+            summary: tool.group ? (tool.group.summary || '') : (tool.summary || tool.description),
             tools: []
           };
           groups.set(id, group);

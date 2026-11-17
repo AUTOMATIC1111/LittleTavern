@@ -66,6 +66,7 @@ export function setup(api) {
     name: 'js',
     hidden: true,
     description: 'Execute JavaScript code and get its output. The code runs as the body of an async function in the browser, so top-level await is allowed. Use return to send a value back; console.log output is captured too. The code and its output are not shown to the user, only returned to you.',
+    summary: 'Run JavaScript in the browser and return its output to the model.',
     parameters: {
       type: 'object',
       properties: {

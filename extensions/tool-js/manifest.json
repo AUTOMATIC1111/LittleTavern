@@ -1,5 +1,5 @@
 {
   "name": "JavaScript tool",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lets the model run JavaScript code and see the result without showing it in the chat."
 }

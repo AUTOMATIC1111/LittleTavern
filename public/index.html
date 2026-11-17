@@ -818,18 +818,23 @@
           <section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
             <div class="settings-scroll">
               <div v-if="toolGroups.length" class="extension-list">
-                <label v-for="group in toolGroups" :key="group.id" class="extension-item">
+                <label v-for="group in toolGroups" :key="group.id" class="extension-item" :class="{ 'extension-group': group.grouped }">
                   <input type="checkbox" :checked="group.enabled" :disabled="toolsSaving" :aria-label="group.name" @change="setToolGroupEnabled(group.id, $event.target.checked)">
                   <span class="extension-info">
                     <span class="extension-name">{{ group.name }}</span>
-                    <span class="extension-description">{{ group.description }}</span>
-                    <span v-if="group.grouped" class="extension-tool-list">{{ group.tools.map(tool => tool.name).join(', ') }}</span>
+                    <span v-if="!group.grouped" class="extension-description">{{ group.summary }}</span>
+                    <template v-if="group.grouped">
+                      <span class="extension-divider" aria-hidden="true"></span>
+                      <span v-for="tool in group.tools" :key="tool.id" class="extension-tool-entry">
+                        <span class="extension-tool-name">{{ tool.name }}</span>
+                        <span class="extension-tool-summary">{{ tool.summary || tool.description }}</span>
+                      </span>
+                    </template>
                   </span>
                 </label>
               </div>
               <p v-else class="empty">No tools are available. Enable an extension that provides tools.</p>
               <p v-if="toolsError" class="error">{{ toolsError }}</p>
-              <p class="muted">Enabled tools are offered to the model. Tool results appear in the chat.</p>
             </div>
           </section>
 
