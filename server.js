@@ -20,6 +20,7 @@ import {
   warmCharacterIndexes
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { handleExtensionRequest } from './lib/extension-server.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContext, saveContext } from './lib/context.js';
 import { loadToolStates, saveToolStates } from './lib/tools.js';
@@ -68,6 +69,8 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2'
 };
@@ -658,7 +661,8 @@ async function serveExtensionAsset(request, response, pathname) {
   }
 
   const relative = decoded.replace(/^\/extensions\/?/, '');
-  if (!relative) {
+  const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
+  if (!relative || fileName === 'server.js') {
     sendJson(response, 404, { error: 'Not found' });
     return;
   }
@@ -928,29 +932,48 @@ async function handleApi(request, response, pathname) {
     }
 
     const match = pathname.match(/^\/api\/extensions\/([a-z0-9][a-z0-9-]{0,31})$/);
-    if (!match) {
-      sendJson(response, 404, { error: 'Not found' });
+    if (match) {
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { error: 'Method not allowed' });
+        return;
+      }
+      const user = await requireUser(request, response);
+      if (!user) return;
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return;
+      }
+      try {
+        const extensions = await setExtensionEnabled(user, match[1], body.enabled);
+        sendJson(response, 200, { extensions });
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
       return;
     }
-    if (request.method !== 'PUT') {
-      sendJson(response, 405, { error: 'Method not allowed' });
+
+    const routeMatch = pathname.match(/^\/api\/extensions\/([a-z0-9][a-z0-9-]{0,31})(\/.*)$/);
+    if (!routeMatch) {
+      sendJson(response, 404, { error: 'Not found' });
       return;
     }
     const user = await requireUser(request, response);
     if (!user) return;
-    let body;
+    const requestUrl = new URL(request.url, 'http://localhost');
+    let handled = false;
     try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
+      handled = await handleExtensionRequest(request, response, user, routeMatch[1], routeMatch[2], requestUrl.searchParams);
+    } catch (error) {
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      if (status >= 500) console.error(error);
+      sendJson(response, status, { error: error.message || 'Extension request failed' });
       return;
     }
-    try {
-      const extensions = await setExtensionEnabled(user, match[1], body.enabled);
-      sendJson(response, 200, { extensions });
-    } catch (error) {
-      sendJson(response, 400, { error: error.message });
-    }
+    if (handled) return;
+    sendJson(response, 404, { error: 'Not found' });
     return;
   }
 

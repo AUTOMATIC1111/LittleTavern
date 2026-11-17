@@ -1,0 +1,167 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BUNDLED_ROOT = fileURLToPath(new URL('./backgrounds/', import.meta.url));
+const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
+const IMAGE_TYPES = new Map([
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+  ['.gif', 'image/gif'],
+  ['.avif', 'image/avif']
+]);
+
+function httpError(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function imageMime(name) {
+  return IMAGE_TYPES.get(path.extname(name).toLowerCase()) || '';
+}
+
+function normalizeName(value) {
+  let name = String(value ?? '').normalize('NFKC').trim();
+  if (!name) throw httpError(400, 'Image name is required');
+  if (/[\\/]/.test(name)) throw httpError(400, 'Invalid image name');
+  name = name
+    .replace(/[\u0000-\u001f<>:"|?*]/g, '')
+    .replace(/^\.+/, '')
+    .slice(0, 120)
+    .replace(/[. ]+$/g, '');
+  if (!name) throw httpError(400, 'Invalid image name');
+  if (!imageMime(name)) throw httpError(400, 'Unsupported image type');
+  return name;
+}
+
+function decodeSegment(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw httpError(400, 'Invalid image name');
+  }
+}
+
+function userRoot(context) {
+  return path.join(context.dataDir, 'backgrounds');
+}
+
+function imageUrl(base, name, modifiedMs) {
+  return `${base}/${encodeURIComponent(name)}?v=${Math.floor(modifiedMs)}`;
+}
+
+async function listImages(directory, source, base) {
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+
+  const images = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !imageMime(entry.name)) continue;
+    const target = path.join(directory, entry.name);
+    try {
+      const stats = await fs.stat(target);
+      if (!stats.isFile()) continue;
+      images.push({
+        name: entry.name,
+        source,
+        url: imageUrl(base, entry.name, stats.mtimeMs),
+        size: stats.size,
+        modifiedAt: stats.mtime.toISOString()
+      });
+    } catch {}
+  }
+  return images;
+}
+
+async function serveImage(context, name) {
+  const target = path.join(userRoot(context), name);
+  let data;
+  try {
+    const stats = await fs.stat(target);
+    if (!stats.isFile()) throw httpError(404, 'Image not found');
+    data = await fs.readFile(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw httpError(404, 'Image not found');
+    throw error;
+  }
+
+  return {
+    status: 200,
+    body: data,
+    headers: {
+      'Content-Type': imageMime(name),
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  };
+}
+
+async function uploadImage(context) {
+  const name = normalizeName(context.query.get('name'));
+  const body = await context.readBody(MAX_UPLOAD_BYTES);
+  if (body.length === 0) throw httpError(400, 'Image is empty');
+
+  const directory = userRoot(context);
+  await fs.mkdir(directory, { recursive: true });
+  const target = path.join(directory, name);
+  await fs.writeFile(target, body);
+  const stats = await fs.stat(target);
+
+  return {
+    image: {
+      name,
+      source: 'user',
+      url: imageUrl(userBase(context), name, stats.mtimeMs),
+      size: stats.size,
+      modifiedAt: stats.mtime.toISOString()
+    }
+  };
+}
+
+function userBase(context) {
+  return `/api/extensions/${context.extension.id}/images`;
+}
+
+async function deleteImage(context, name) {
+  const target = path.join(userRoot(context), name);
+  try {
+    await fs.unlink(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw httpError(404, 'Image not found');
+    throw error;
+  }
+  return { deleted: name };
+}
+
+export default async function handle(context) {
+  if (context.path === '/images' || context.path === '/images/') {
+    if (context.method === 'GET') {
+      const bundled = await listImages(BUNDLED_ROOT, 'bundled', `/extensions/${context.extension.id}/backgrounds`);
+      const user = await listImages(userRoot(context), 'user', userBase(context));
+      return {
+        images: [...bundled, ...user].sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name))
+      };
+    }
+    if (context.method === 'POST') return uploadImage(context);
+    throw httpError(405, 'Method not allowed');
+  }
+
+  if (context.path.startsWith('/images/')) {
+    const encoded = context.path.slice('/images/'.length);
+    if (!encoded) throw httpError(404, 'Image not found');
+    const name = normalizeName(decodeSegment(encoded));
+    if (context.method === 'GET') return serveImage(context, name);
+    if (context.method === 'DELETE') return deleteImage(context, name);
+    throw httpError(405, 'Method not allowed');
+  }
+
+  return null;
+}

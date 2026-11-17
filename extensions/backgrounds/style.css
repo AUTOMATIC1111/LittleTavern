@@ -5,14 +5,67 @@
   padding: 1rem;
 }
 
+.backgrounds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.85rem;
+}
+
+.backgrounds-upload {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent-strong);
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.backgrounds-upload:hover {
+  border-color: var(--accent-strong);
+}
+
+.backgrounds-upload.busy {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.backgrounds-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.backgrounds-error {
+  color: var(--danger);
+  font-size: 0.75rem;
+}
+
+.backgrounds-status {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .backgrounds-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 0.75rem;
 }
 
+.backgrounds-card-wrap {
+  position: relative;
+  display: flex;
+}
+
 .backgrounds-card {
   position: relative;
+  flex: 1;
   aspect-ratio: 16 / 10;
   padding: 0;
   overflow: hidden;
@@ -22,6 +75,46 @@
   border: 2px solid var(--border);
   border-radius: 10px;
   cursor: pointer;
+}
+
+.backgrounds-delete {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  z-index: 1;
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+  background: rgba(15, 17, 21, 0.82);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.backgrounds-delete:hover {
+  border-color: var(--danger);
+}
+
+.backgrounds-delete:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.backgrounds-source {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  padding: 0.12rem 0.35rem;
+  background: rgba(15, 17, 21, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .backgrounds-card:hover {

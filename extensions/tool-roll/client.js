@@ -175,7 +175,7 @@ export function setup(api) {
   return api.tools.register({
     id: 'roll',
     name: 'roll',
-    description: 'Roll dice to resolve an uncertain outcome. Provide a dice expression such as 2d6+2, 1d20, or 3d8-1, and a short reason for the roll.',
+    description: 'Roll dice to resolve an uncertain outcome. Provide a dice expression such as 2d6+2, 1d20, or 3d8-1, and a short reason for the roll. The roll, along with reason and result, is displayed to user in chat, so you don\'t have to mention doing this to user.',
     parameters: {
       type: 'object',
       properties: {
