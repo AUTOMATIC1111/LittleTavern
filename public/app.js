@@ -114,8 +114,7 @@ function emptyProviderForm() {
     baseUrl: '',
     apiKey: '',
     defaultModel: '',
-    defaultParams: '{ "temperature": 0.8 }',
-    makeDefault: false,
+    defaultParams: '',
     clearApiKey: false
   };
 }
@@ -511,13 +510,12 @@ const app = createApp({
       backendsLoaded: false,
       providers: [],
       providersLoaded: false,
-      defaultProviderId: null,
+      activeProviderId: null,
       providerOriginalId: null,
       providerForm: emptyProviderForm(),
       providerApiKeyDirty: false,
       providerSaving: false,
       providerError: '',
-      providerNotice: '',
       providerTesting: false,
       providerTestResult: null,
       providerTestError: '',
@@ -644,6 +642,9 @@ const app = createApp({
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
     },
+    selectedProviderRequiresKey() {
+      return Boolean(this.selectedBackend && this.selectedBackend.requiresApiKey);
+    },
     selectedBackend() {
       return this.backends.find(backend => backend.id === this.providerForm.type) || null;
     },
@@ -677,8 +678,7 @@ const app = createApp({
         baseUrl: false,
         apiKey: false,
         defaultModel: false,
-        defaultParams: false,
-        makeDefault: false
+        defaultParams: false
       };
       if (this.providerOriginalId === null) return changes;
 
@@ -691,8 +691,14 @@ const app = createApp({
       changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
       changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
       changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
-      changes.makeDefault = Boolean(form.makeDefault) !== (stored.id === this.defaultProviderId);
       return changes;
+    },
+    providerHasChanges() {
+      if (this.providerOriginalId === null) return true;
+      return Object.values(this.providerFieldChanges).some(Boolean);
+    },
+    providerIsActive() {
+      return this.providerOriginalId !== null && this.providerOriginalId === this.activeProviderId;
     },
     extensionBusy() {
       return activityBusy.value;
@@ -784,7 +790,7 @@ const app = createApp({
     characterGreetingIndex() {
       this.scheduleCharacterTokenCounts(0);
     },
-    defaultProviderId() {
+    activeProviderId() {
       this.scheduleCharacterTokenCounts(0);
     },
     providers() {
@@ -1519,7 +1525,7 @@ const app = createApp({
       }
     },
     currentTokenProvider() {
-      return this.providers.find(provider => provider.id === this.defaultProviderId) || this.providers[0] || null;
+      return this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0] || null;
     },
     countTextWords(text) {
       const trimmed = String(text ?? '').trim();
@@ -3075,13 +3081,12 @@ const app = createApp({
     },
     async openConnections() {
       this.providerError = '';
-      this.providerNotice = '';
       this.providerSaving = false;
       try {
         await this.loadBackends();
         await this.loadProviders();
         if (this.providers.length > 0) {
-          const preferred = this.providers.find(provider => provider.id === this.defaultProviderId) || this.providers[0];
+          const preferred = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
           this.editProvider(preferred);
         } else {
           this.startNewProvider();
@@ -3102,7 +3107,7 @@ const app = createApp({
       try {
         const data = await httpApi.providers();
         this.providers = data.providers;
-        this.defaultProviderId = data.defaultProvider;
+        this.activeProviderId = data.defaultProvider;
       } finally {
         this.providersLoaded = true;
       }
@@ -3110,14 +3115,12 @@ const app = createApp({
     startNewProvider() {
       this.providerOriginalId = null;
       this.providerForm = emptyProviderForm();
-      this.providerForm.makeDefault = this.providers.length === 0;
       this.providerApiKeyDirty = false;
       this.parameterDialogOpen = false;
       this.providerTesting = false;
       this.providerTestResult = null;
       this.providerTestError = '';
       this.providerError = '';
-      this.providerNotice = '';
     },
     editProvider(provider) {
       this.providerOriginalId = provider.id;
@@ -3128,7 +3131,6 @@ const app = createApp({
         apiKey: '',
         defaultModel: provider.defaultModel,
         defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
-        makeDefault: provider.id === this.defaultProviderId,
         clearApiKey: false
       };
       this.providerApiKeyDirty = false;
@@ -3137,7 +3139,6 @@ const app = createApp({
       this.providerTestResult = null;
       this.providerTestError = '';
       this.providerError = '';
-      this.providerNotice = '';
     },
     onProviderTypeChange() {
       const backend = this.selectedBackend;
@@ -3338,8 +3339,7 @@ const app = createApp({
         type: this.providerForm.type,
         baseUrl: this.providerForm.baseUrl.trim(),
         defaultModel: this.providerForm.defaultModel.trim(),
-        defaultParams,
-        makeDefault: this.providerForm.makeDefault
+        defaultParams
       };
       const apiKey = this.providerForm.apiKey.trim();
       if (apiKey) payload.apiKey = apiKey;
@@ -3348,12 +3348,10 @@ const app = createApp({
     },
     async loadProviderModelOptions() {
       this.providerError = '';
+      this.providerTestError = '';
       const built = this.buildProviderPayload();
       const data = await httpApi.providerModels(built.id, built.payload);
       const models = data.models || [];
-      this.providerNotice = models.length > 0
-        ? `Loaded ${models.length} model${models.length === 1 ? '' : 's'}.`
-        : 'Server returned no models.';
       return models.map(model => ({
         value: model.id,
         label: model.name,
@@ -3361,8 +3359,9 @@ const app = createApp({
       }));
     },
     handleProviderPickerError(message) {
-      this.providerError = message;
-      this.providerNotice = '';
+      this.providerError = '';
+      this.providerTestResult = null;
+      this.providerTestError = message;
     },
     async testProviderConnection() {
       this.providerError = '';
@@ -3372,7 +3371,7 @@ const app = createApp({
       try {
         built = this.buildProviderPayload();
       } catch (error) {
-        this.providerError = error.message;
+        this.providerTestError = error.message;
         return;
       }
       this.providerTesting = true;
@@ -3395,7 +3394,6 @@ const app = createApp({
     },
     async saveProvider() {
       this.providerError = '';
-      this.providerNotice = '';
       let built;
       try {
         built = this.buildProviderPayload();
@@ -3409,7 +3407,24 @@ const app = createApp({
         await this.loadProviders();
         const saved = this.providers.find(provider => provider.id === data.provider.id);
         if (saved) this.editProvider(saved);
-        this.providerNotice = 'Connection saved.';
+      } catch (error) {
+        this.providerError = error.message;
+      } finally {
+        this.providerSaving = false;
+      }
+    },
+    revertProviderChanges() {
+      const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+      if (!stored) return;
+      this.editProvider(stored);
+    },
+    async activateProvider() {
+      if (!this.providerOriginalId) return;
+      this.providerSaving = true;
+      this.providerError = '';
+      try {
+        await httpApi.saveProvider(this.providerOriginalId, { makeDefault: true });
+        await this.loadProviders();
       } catch (error) {
         this.providerError = error.message;
       } finally {
@@ -3421,18 +3436,16 @@ const app = createApp({
       if (!window.confirm(`Delete connection "${this.providerOriginalId}"?`)) return;
       this.providerSaving = true;
       this.providerError = '';
-      this.providerNotice = '';
       try {
         const data = await httpApi.deleteProvider(this.providerOriginalId);
         this.providers = data.providers;
-        this.defaultProviderId = data.defaultProvider;
+        this.activeProviderId = data.defaultProvider;
         if (this.providers.length > 0) {
-          const next = this.providers.find(provider => provider.id === this.defaultProviderId) || this.providers[0];
+          const next = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
           this.editProvider(next);
         } else {
           this.startNewProvider();
         }
-        this.providerNotice = 'Connection deleted.';
       } catch (error) {
         this.providerError = error.message;
       } finally {

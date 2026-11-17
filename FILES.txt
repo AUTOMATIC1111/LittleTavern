@@ -16,7 +16,7 @@ lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
-lib/net.js: network and fetch error code extraction
+lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
@@ -62,6 +62,8 @@ extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
+extensions/backend-opencode-go/manifest.json: OpenCode Go backend extension manifest
+extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting, and session headers
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles

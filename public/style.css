@@ -729,17 +729,20 @@ html.no-blur .character-sidebar {
   -webkit-backdrop-filter: var(--hover-blur);
 }
 
-.new-chat-item {
+.new-chat-item,
+.new-connection-item {
   border: 1px dashed var(--border);
   color: var(--muted);
 }
 
-.new-chat-item:hover {
+.new-chat-item:hover,
+.new-connection-item:hover {
   border-color: var(--accent);
   color: var(--text);
 }
 
-.new-chat-item.active {
+.new-chat-item.active,
+.new-connection-item.active {
   border-style: dashed;
   color: var(--text);
 }
@@ -758,7 +761,8 @@ html.no-blur .character-sidebar {
   white-space: nowrap;
 }
 
-.chat-item .chat-preview {
+.chat-item .chat-preview,
+.new-connection-item .chat-preview {
   color: var(--muted);
   font-size: 0.78rem;
   white-space: nowrap;
@@ -2652,7 +2656,8 @@ label > span {
 
 .changed-field > input:not([type="checkbox"]),
 .changed-field > textarea,
-.changed-field > select {
+.changed-field > select,
+.changed-field .secret-field input {
   background: rgba(224, 175, 104, 0.12);
   border-color: rgba(224, 175, 104, 0.45);
 }
@@ -2660,6 +2665,10 @@ label > span {
 .changed-field .editable-picker-input {
   background: rgba(224, 175, 104, 0.12);
   border-color: rgba(224, 175, 104, 0.45);
+}
+
+.connection-test-actions {
+  display: flex;
 }
 
 .connection-test {
@@ -2670,6 +2679,12 @@ label > span {
   font-size: 0.78rem;
   display: grid;
   gap: 0.3rem;
+}
+
+.connection-test.error {
+  border-color: rgba(247, 118, 142, 0.4);
+  background: rgba(247, 118, 142, 0.1);
+  color: var(--danger);
 }
 
 .connection-test p {
@@ -2772,6 +2787,56 @@ small {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
+}
+
+.connection-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.connection-actions-left,
+.connection-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.connection-actions .icon-button {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.connection-actions button[type="submit"] {
+  height: 2.25rem;
+  padding: 0.4rem 0.8rem;
+}
+
+.connection-delete:hover {
+  color: var(--danger);
+  border-color: rgba(247, 118, 142, 0.5);
+  background: rgba(247, 118, 142, 0.12);
+}
+
+.secret-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.secret-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-clear {
+  flex: none;
+}
+
+.secret-clear.active {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(247, 118, 142, 0.12);
 }
 
 .connection-form input:-webkit-autofill,

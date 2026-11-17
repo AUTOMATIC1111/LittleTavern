@@ -26,7 +26,7 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  assert.deepEqual(ids, ['generic', 'llamacpp', 'vllm']);
+  assert.deepEqual(ids, ['generic', 'llamacpp', 'opencode-go', 'vllm']);
 
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
@@ -53,6 +53,15 @@ test('lists the built-in backend and extension backends', async () => {
   const vllm = list.find(backend => backend.id === 'vllm');
   assert.equal(vllm.reasoningField, 'reasoning');
   assert.equal(vllm.supportsTokenCounting, false);
+
+  const opencodeGo = list.find(backend => backend.id === 'opencode-go');
+  assert.equal(opencodeGo.reasoningField, 'reasoning_content');
+  assert.equal(opencodeGo.defaultBaseUrl, 'https://opencode.ai/inference/go/openai/v1');
+  assert.equal(opencodeGo.supportsModelListing, true);
+  assert.equal(opencodeGo.supportsTokenCounting, true);
+  assert.equal(opencodeGo.supportsLogprobs, false);
+  assert.equal(opencodeGo.requiresApiKey, true);
+  assert.ok(opencodeGo.requestParameters.some(parameter => parameter.name === 'reasoning_effort'));
 });
 
 test('maps legacy openai provider types to the generic backend', async () => {
@@ -65,7 +74,7 @@ test('maps legacy openai provider types to the generic backend', async () => {
 test('hides backends from disabled extensions', async () => {
   await settings.saveSettings(user, { extensions: { 'backend-vllm': false } });
   const list = await backends.listBackends(user);
-  assert.deepEqual(list.map(backend => backend.id).sort(), ['generic', 'llamacpp']);
+  assert.deepEqual(list.map(backend => backend.id).sort(), ['generic', 'llamacpp', 'opencode-go']);
   assert.equal(await backends.getBackend(user, 'vllm'), null);
   await settings.saveSettings(user, {});
 });
@@ -247,4 +256,191 @@ test('tests connections with an empty model', async () => {
   assert.equal(tested.requestedModel, '');
   assert.equal(tested.model.id, 'server-model');
   assert.equal(tested.tokenCounting.supported, false);
+});
+
+test('lists OpenCode Go models with catalog metadata', async () => {
+  const goUser = { handle: 'opencode-user' };
+  await providers.saveProvider(goUser, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    apiKey: 'go-secret',
+    defaultModel: 'deepseek-v4.1-flash',
+    makeDefault: true
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, headers: options.headers });
+    return jsonResponse({
+      data: [
+        {
+          id: 'deepseek-v4.1-flash',
+          name: 'DeepSeek V4.1 Flash 1017',
+          modalities: { input: ['text', 'image/png'], output: ['text'] },
+          capabilities: {
+            reasoning: { supported: true, effort: ['low', 'high'] },
+            tools: { supported: true },
+            structured_output: true
+          },
+          limit: { context: 1000000, output: 384000 },
+          family: 'deepseek-flash',
+          knowledge: '2025-05',
+          release_date: '2026-10-17'
+        }
+      ]
+    });
+  };
+
+  const result = await providers.listProviderModels(goUser, 'go', {}, { fetch: fakeFetch });
+  assert.equal(calls[0].url, 'https://opencode.ai/inference/go/openai/v1/models');
+  assert.equal(calls[0].headers.Authorization, 'Bearer go-secret');
+  assert.deepEqual(result.models.map(model => model.id), ['deepseek-v4.1-flash']);
+  assert.deepEqual(result.models[0].capabilities, ['completion', 'vision', 'reasoning', 'tools', 'structured output']);
+  assert.equal(result.models[0].parameters.contextLength, 1000000);
+  assert.equal(result.models[0].parameters.maxOutputTokens, 384000);
+  assert.equal(result.models[0].parameters.reasoningEffort, 'low, high');
+});
+
+test('sends OpenCode Go session headers with stable conversation ids', async () => {
+  const goUser = { handle: 'opencode-session-user' };
+  await providers.saveProvider(goUser, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    apiKey: 'go-secret',
+    defaultModel: 'deepseek-v4.1-flash',
+    makeDefault: true
+  });
+
+  const messages = [
+    { role: 'system', content: 'You are a helpful character.' },
+    { role: 'user', content: 'Hello there.' }
+  ];
+
+  async function capture(messagesToSend) {
+    let captured;
+    const fakeFetch = async (url, options) => {
+      captured = { url, options };
+      return jsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }]
+      });
+    };
+    for await (const event of providers.streamGenerate(goUser, { provider: 'go', messages: messagesToSend }, { fetch: fakeFetch })) {
+      assert.ok(event.type);
+    }
+    return captured.options.headers;
+  }
+
+  const first = await capture(messages);
+  const second = await capture([...messages, { role: 'assistant', content: 'Hi' }]);
+  const other = await capture([
+    { role: 'system', content: 'You are a helpful character.' },
+    { role: 'user', content: 'A different conversation.' }
+  ]);
+
+  assert.equal(first.Authorization, 'Bearer go-secret');
+  assert.equal(first['User-Agent'], 'LittleTavern/0.1.0');
+  assert.match(first['x-opencode-session'], /^tavern-[0-9a-f]{32}$/);
+  assert.equal(second['x-opencode-session'], first['x-opencode-session']);
+  assert.notEqual(other['x-opencode-session'], first['x-opencode-session']);
+});
+
+test('makes the OpenCode Go connection test request without a saved API key', async () => {
+  const keylessUser = { handle: 'opencode-keyless-user' };
+  await providers.saveProvider(keylessUser, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    defaultModel: 'deepseek-v4.1-flash',
+    makeDefault: true
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, headers: options.headers };
+    return new Response(JSON.stringify({
+      error: { type: 'authentication_error', message: 'Invalid credential' }
+    }), {
+      status: 401,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await assert.rejects(
+    providers.testProviderConnection(keylessUser, 'go', {}, { fetch: fakeFetch }),
+    { name: 'ProviderResponseError', message: 'Invalid credential' }
+  );
+  assert.equal(captured.url, 'https://opencode.ai/inference/go/openai/v1/models');
+  assert.match(captured.headers.Authorization, /^Bearer\s*$/);
+});
+
+test('shows remote model listing errors verbatim', async () => {
+  const user = { handle: 'opencode-listing-error-user' };
+  await providers.saveProvider(user, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    apiKey: 'bad-key',
+    defaultModel: 'deepseek-v4.1-flash',
+    makeDefault: true
+  });
+
+  const remote = 'Invalid credential';
+  const fakeFetch = async () => new Response(JSON.stringify({
+    error: { type: 'authentication_error', message: remote }
+  }), {
+    status: 401,
+    headers: { 'content-type': 'application/json' }
+  });
+
+  await assert.rejects(
+    providers.listProviderModels(user, 'go', {}, { fetch: fakeFetch }),
+    { name: 'ProviderResponseError', message: remote }
+  );
+});
+
+test('counts OpenCode Go tokens through the Anthropic endpoint', async () => {
+  const user = { handle: 'opencode-token-user' };
+  await providers.saveProvider(user, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    apiKey: 'go-secret',
+    defaultModel: 'deepseek-v4.1-flash',
+    makeDefault: true
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return jsonResponse({ input_tokens: 42 });
+  };
+
+  const textResult = await providers.countTokens(user, {
+    provider: 'go',
+    text: 'Hello, world!'
+  }, { fetch: fakeFetch });
+
+  assert.deepEqual(textResult, {
+    provider: 'go',
+    backend: 'opencode-go',
+    model: 'deepseek-v4.1-flash',
+    count: 42
+  });
+  assert.equal(calls[0].url, 'https://opencode.ai/inference/go/anthropic/v1/messages/count_tokens');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer go-secret');
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    model: 'deepseek-v4.1-flash',
+    messages: [{ role: 'user', content: 'Hello, world!' }]
+  });
+
+  await providers.countTokens(user, {
+    provider: 'go',
+    messages: [
+      { role: 'system', content: 'Be terse.' },
+      { role: 'user', content: 'Hi' }
+    ]
+  }, { fetch: fakeFetch });
+
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    model: 'deepseek-v4.1-flash',
+    system: 'Be terse.',
+    messages: [{ role: 'user', content: 'Hi' }]
+  });
 });

@@ -631,22 +631,67 @@
           <section v-show="activeTab === 'connections'" class="tab-panel settings-tab">
             <div class="connections-layout">
               <aside class="connection-list">
-                <button type="button" class="secondary-button" @click="startNewProvider">New connection</button>
                 <div v-if="providers.length" class="list">
                   <button v-for="provider in providers" :key="provider.id" type="button" class="list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
                     <span class="item-title">{{ provider.id }}</span>
                     <span class="chat-meta">{{ provider.baseUrl }}</span>
                     <span class="connection-tags">
-                      <span v-if="provider.id === defaultProviderId" class="tag">default</span>
+                      <span v-if="provider.id === activeProviderId" class="tag">active</span>
                       <span v-if="provider.hasApiKey" class="tag">key stored</span>
                       <span v-if="provider.defaultModel" class="tag model">{{ provider.defaultModel }}</span>
                     </span>
                   </button>
                 </div>
                 <p v-else class="empty">No connections yet.</p>
+                <button type="button" class="list-item new-connection-item" @click="startNewProvider">
+                  <span class="item-title">New connection</span>
+                  <span class="chat-preview">Add an endpoint</span>
+                </button>
               </aside>
 
               <form class="connection-form" @submit.prevent="saveProvider">
+                <div class="connection-actions">
+                  <div class="connection-actions-left">
+                    <button
+                      v-if="providerOriginalId !== null && !providerIsActive"
+                      type="button"
+                      class="secondary-button"
+                      :disabled="providerSaving"
+                      title="Use this connection for requests"
+                      @click="activateProvider"
+                    >Activate</button>
+                  </div>
+                  <span class="spacer"></span>
+                  <div class="connection-actions-right">
+                    <button
+                      v-if="providerHasChanges && providerOriginalId !== null"
+                      type="button"
+                      class="secondary-button"
+                      :disabled="providerSaving"
+                      title="Revert unsaved changes"
+                      @click="revertProviderChanges"
+                    >Revert</button>
+                    <button v-if="providerHasChanges" type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
+                    <button
+                      v-if="providerOriginalId !== null"
+                      type="button"
+                      class="icon-button connection-delete"
+                      :disabled="providerSaving"
+                      title="Delete connection"
+                      aria-label="Delete connection"
+                      @click="deleteProvider"
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4h8v2"></path>
+                        <path d="M19 6l-1 14H6L5 6"></path>
+                        <path d="M10 11v5"></path>
+                        <path d="M14 11v5"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
                 <label>
                   <span>Connection id</span>
                   <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
@@ -668,12 +713,27 @@
 
                 <label :class="{ 'changed-field': providerFieldChanges.apiKey }">
                   <span>API key</span>
-                  <input v-model="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : 'Optional for local providers'" aria-label="API key" @input="providerApiKeyDirty = true">
-                </label>
-
-                <label v-if="selectedProviderHasKey" class="checkbox" :class="{ 'changed-field': providerFieldChanges.apiKey }">
-                  <input v-model="providerForm.clearApiKey" type="checkbox" aria-label="Clear stored key">
-                  <span>Clear stored key</span>
+                  <div class="secret-field">
+                    <input v-model="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : (selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers')" aria-label="API key" @input="providerApiKeyDirty = true">
+                    <button
+                      v-if="selectedProviderHasKey"
+                      type="button"
+                      class="icon-button secret-clear"
+                      :class="{ active: providerForm.clearApiKey }"
+                      :aria-pressed="providerForm.clearApiKey"
+                      :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
+                      aria-label="Clear stored key"
+                      @click="providerForm.clearApiKey = !providerForm.clearApiKey"
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4h8v2"></path>
+                        <path d="M19 6l-1 14H6L5 6"></path>
+                        <path d="M10 11v5"></path>
+                        <path d="M14 11v5"></path>
+                      </svg>
+                    </button>
+                  </div>
                 </label>
 
                 <label :class="{ 'changed-field': providerFieldChanges.defaultModel }">
@@ -696,24 +756,15 @@
                   <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
                 </label>
 
-                <label class="checkbox" :class="{ 'changed-field': providerFieldChanges.makeDefault }">
-                  <input v-model="providerForm.makeDefault" type="checkbox" aria-label="Use as default connection">
-                  <span>Use as default connection</span>
-                </label>
-
-                <p v-if="providerError" class="error">{{ providerError }}</p>
-                <p v-if="providerNotice" class="notice">{{ providerNotice }}</p>
-
-                <div class="modal-footer">
-                  <button v-if="providerOriginalId !== null" type="button" class="danger" :disabled="providerSaving" @click="deleteProvider">Delete</button>
+                <div class="connection-test-actions">
                   <button type="button" class="secondary-button" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
-                  <span class="spacer"></span>
-                  <button type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Create connection' : 'Save connection' }}</button>
                 </div>
 
-                <p v-if="providerTestError" class="error">{{ providerTestError }}</p>
+                <div v-if="providerError || providerTestError" class="connection-test error">
+                  <p>{{ providerError || providerTestError }}</p>
+                </div>
 
-                <div v-if="providerTestResult" class="connection-test">
+                <div v-else-if="providerTestResult" class="connection-test">
                   <p class="connection-test-title">Connection OK</p>
                   <p>
                     <span class="muted">Model:</span>

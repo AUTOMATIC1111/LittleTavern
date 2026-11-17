@@ -14,4 +14,6 @@ Never delete or modify the real storage/ directory.
 
 Do not report about following any of those rules above, just follow them.
 
+You can put notes for yourself for later in agent.txt file, it's not going to be used by anyone else.
+
 Speak English to me.

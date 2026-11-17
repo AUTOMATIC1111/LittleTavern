@@ -325,7 +325,49 @@ test('maps upstream failures to ProviderResponseError', async () => {
     collect(providers.streamGenerate(user, {
       messages: [{ role: 'user', content: 'Hi' }]
     }, { fetch: fakeFetch })),
-    providers.ProviderResponseError
+    { name: 'ProviderResponseError', message: 'bad key' }
+  );
+});
+
+test('shows remote error messages verbatim', async () => {
+  const user = { handle: 'remote-error-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const remote = 'logprobs are not supported by the cell router yet';
+  const fakeFetch = async () => new Response(JSON.stringify({
+    error: { type: 'invalid_request_error', message: remote }
+  }), {
+    status: 400,
+    headers: { 'content-type': 'application/json' }
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: fakeFetch })),
+    { name: 'ProviderResponseError', message: remote }
+  );
+});
+
+test('shows remote stream error messages verbatim', async () => {
+  const user = { handle: 'remote-stream-error-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"error":{"type":"overloaded_error","message":"model overloaded"}}\n\n'
+  ]);
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: fakeFetch })),
+    { name: 'ProviderResponseError', message: 'model overloaded' }
   );
 });
 
