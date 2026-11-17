@@ -617,7 +617,7 @@ async function handleProviderRoutes(request, response, pathname) {
   return true;
 }
 
-async function serveStyles(response) {
+async function serveStyles(request, response) {
   let css;
   try {
     css = await fs.readFile(path.join(PUBLIC_ROOT, 'style.css'), 'utf8');
@@ -629,7 +629,8 @@ async function serveStyles(response) {
     throw error;
   }
 
-  for (const style of await readExtensionStyles()) {
+  const user = await resolveUser(request);
+  for (const style of await readExtensionStyles(user)) {
     css += `\n\n/* ${style.source} */\n${style.content}\n`;
   }
 
@@ -1024,7 +1025,7 @@ const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/style.css') {
-      await serveStyles(response);
+      await serveStyles(request, response);
       return;
     }
     if (url.pathname.startsWith('/extensions/')) {

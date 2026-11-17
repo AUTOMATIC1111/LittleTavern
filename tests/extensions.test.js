@@ -105,9 +105,14 @@ test('stores extension data per user', async () => {
 });
 
 test('concatenates extension styles with source comments', async () => {
-  const styles = await extensions.readExtensionStyles();
+  const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
   assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
+
+  await extensions.setExtensionEnabled(user, 'local-history', false);
+  const filtered = await extensions.readExtensionStyles(user);
+  assert.ok(!filtered.some(style => style.id === 'local-history'));
+  await extensions.setExtensionEnabled(user, 'local-history', true);
 });
