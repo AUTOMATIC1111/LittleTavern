@@ -185,21 +185,9 @@
           </div>
 
           <template v-else>
-            <header class="chat-header">
-              <div class="chat-title">
-                <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': openChatHasAvatar }" :title="portraitOpen ? 'Hide character image' : 'Show character image'" :aria-pressed="portraitOpen" aria-label="Toggle character image" :disabled="chatLoading" @click="toggleCharacterPortrait">
-                  <img v-if="openChatHasAvatar" :src="openChatAvatarUrl" alt="">
-                  <template v-else>{{ initial(selectedChat.characterName) }}</template>
-                </button>
-                <div>
-                  <h1>{{ selectedChat.characterName }}</h1>
-                  <p class="muted">{{ selectedChat.name }} · {{ messages.length }} messages</p>
-                </div>
-              </div>
-              <div class="chat-header-actions">
-                <extension-anchor name="chat.header.actions"></extension-anchor>
-              </div>
-            </header>
+            <div class="chat-header-actions">
+              <extension-anchor name="chat.header.actions"></extension-anchor>
+            </div>
 
             <div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': initialScrollPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
               <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
