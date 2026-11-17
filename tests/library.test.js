@@ -116,6 +116,37 @@ test('queries characters with search, sort, paging, and random seed', async () =
   assert.equal(await characters.getCharacterMeta(user, 'Missing'), null);
 });
 
+test('sorts characters by the last message date across chats', async () => {
+  await writeFile('characters/Fresh.json', JSON.stringify({ data: { name: 'Fresh' } }));
+  await writeFile('characters/Stale.json', JSON.stringify({ data: { name: 'Stale' } }));
+  await writeFile('chats/Fresh/first.jsonl', [
+    JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
+    JSON.stringify({ name: 'Traveler', is_user: true, mes: 'Early.', send_date: '2030-01-01T00:00:00.000Z' }),
+    ''
+  ].join('\n'));
+  await writeFile('chats/Fresh/second.jsonl', [
+    JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
+    JSON.stringify({ name: 'Fresh', is_user: false, mes: 'Late.', send_date: '2035-06-01T00:00:00.000Z' }),
+    ''
+  ].join('\n'));
+  await writeFile('chats/Stale/only.jsonl', [
+    JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Stale' }),
+    JSON.stringify({ name: 'Stale', is_user: false, mes: 'Old.', send_date: '2020-01-01T00:00:00.000Z' }),
+    ''
+  ].join('\n'));
+
+  const listed = await characters.listCharacters(user);
+  const fresh = listed.find(character => character.id === 'Fresh');
+  assert.equal(fresh.lastMessageAt, Date.parse('2035-06-01T00:00:00.000Z'));
+  assert.equal(listed.find(character => character.id === 'Stale').lastMessageAt, Date.parse('2020-01-01T00:00:00.000Z'));
+
+  const sorted = await characters.queryCharacters(user, { sort: 'last-message-desc', pageSize: 200 });
+  assert.deepEqual(sorted.characters.slice(0, 2).map(character => character.id), ['Fresh', 'Stale']);
+
+  const ascending = await characters.queryCharacters(user, { sort: 'last-message-asc', pageSize: 200 });
+  assert.ok(ascending.characters.findIndex(character => character.id === 'Stale') < ascending.characters.findIndex(character => character.id === 'Fresh'));
+});
+
 test('lists chats with message metadata and unreadable files', async () => {
   const first = await storage.saveChat(user, 'Seraphina', 'evening', {
     messages: [

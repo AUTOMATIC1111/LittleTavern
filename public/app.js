@@ -32,7 +32,7 @@ const TAB_SHORT_LABELS = {
   connections: 'CONN',
   'context builder': 'CNTX',
   extensions: 'EXT',
-  backgrounds: 'BACK',
+  backgrounds: 'BCGR',
   context: 'CTX',
   logprobs: 'PROBS',
   personas: 'PERS',
@@ -45,7 +45,7 @@ function shortTabLabel(label) {
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
 }
 
-const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'chats-desc', 'chats-asc', 'random'];
+const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 const CHARACTER_EDIT_FIELDS = [
   'name',
   'creator',
