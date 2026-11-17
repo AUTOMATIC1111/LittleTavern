@@ -58,7 +58,7 @@ import {
 /**
  * @typedef {Object} AnchorAction
  * @property {string} anchor Anchor name, e.g. 'message.actions' or 'chat.header.actions'.
- * @property {string} id Stable id, e.g. 'message-editing.actions'.
+ * @property {string} id Stable id, e.g. 'message-editing.edit'.
  * @property {Object|Function} component Vue component rendered at the anchor.
  * @property {(context: {anchor: string, message?: MessageLike, index?: number}) => boolean} [when]
  * @property {number} [order]

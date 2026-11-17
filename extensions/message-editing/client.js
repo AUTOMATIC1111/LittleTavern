@@ -210,7 +210,7 @@ export function setup(api) {
     }
   }
 
-  const MessageActions = {
+  const MessageEditActions = {
     props: ['message', 'index'],
     template: `
       <button v-if="!editing" type="button" class="message-action" title="Edit message" aria-label="Edit message" data-message-edit :disabled="busy" @click="edit">
@@ -221,9 +221,6 @@ export function setup(api) {
       </button>
       <button v-if="editing" type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit" :disabled="saving" @click="cancel">
         <span class="icon icon-close" aria-hidden="true"></span>
-      </button>
-      <button v-if="!editing" type="button" class="message-action" title="Delete message" aria-label="Delete message" data-message-delete :disabled="busy" @click="remove">
-        <span class="icon icon-trash" aria-hidden="true"></span>
       </button>
     `,
     computed: {
@@ -246,7 +243,26 @@ export function setup(api) {
       },
       cancel() {
         cancelEditing();
+      }
+    }
+  };
+
+  const MessageDeleteAction = {
+    props: ['message', 'index'],
+    template: `
+      <button v-if="!editing" type="button" class="message-action" title="Delete message" aria-label="Delete message" data-message-delete :disabled="busy" @click="remove">
+        <span class="icon icon-trash" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      editing() {
+        return isEditing(this.index);
       },
+      busy() {
+        return api.activity.busy.value && state.index === null;
+      }
+    },
+    methods: {
       remove() {
         deleteMessage(this.index);
       }
@@ -326,7 +342,8 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.actions', component: MessageActions, order: 10 }),
+    api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.edit', component: MessageEditActions, order: 10 }),
+    api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.delete', component: MessageDeleteAction, order: 11 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
     api.events.on('chatOpened', () => cancelEditing()),

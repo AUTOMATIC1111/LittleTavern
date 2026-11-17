@@ -232,10 +232,12 @@
                       <span>Reasoning</span>
                     </button>
                     <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
-                      <button v-if="index === lastCharacterMessageIndex" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
-                        <span class="icon icon-regenerate" aria-hidden="true"></span>
-                      </button>
-                      <extension-anchor name="message.actions" :message="message" :index="index"></extension-anchor>
+                      <template v-for="item in messageActionItems" :key="item.id">
+                        <button v-if="item.core && messageActionItemVisible(item, message, index)" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
+                          <span class="icon icon-regenerate" aria-hidden="true"></span>
+                        </button>
+                        <component v-else-if="item.component && messageActionItemVisible(item, message, index)" :is="item.component" :message="message" :index="index"></component>
+                      </template>
                     </div>
                   </header>
 
@@ -1001,6 +1003,23 @@
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
                     </label>
+                    <div class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Message Button Order</span>
+                      </span>
+                      <small>Drag the buttons to change the order in the top right corner of messages.</small>
+                      <div class="message-action-order" @dragover.prevent="onMessageActionDragOver" @drop.prevent="onMessageActionDrop">
+                        <div v-for="(item, index) in messageActionItems" :key="item.id" class="message-action-order-item" :class="{ dragging: messageActionDragWouldMove && messageActionDragIndex === index }">
+                          <div class="message-action-order-preview" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startMessageActionDrag(index, $event)" @dragend="endMessageActionDrag" @click.capture.prevent.stop>
+                            <button v-if="item.core" type="button" class="message-action" tabindex="-1">
+                              <span class="icon icon-regenerate" aria-hidden="true"></span>
+                            </button>
+                            <component v-else :is="item.component"></component>
+                          </div>
+                        </div>
+                        <div v-if="messageActionDragging && messageActionDragWouldMove" class="message-action-drop-indicator" :style="{ left: messageActionDropIndicatorLeft + 'px' }" aria-hidden="true"></div>
+                      </div>
+                    </div>
                   </div>
                   <div v-else-if="settingsCategory === 'characters'" class="settings-options">
                     <label class="settings-field">

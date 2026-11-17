@@ -15,7 +15,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
+import { anchorItems, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
@@ -45,6 +45,7 @@ function shortTabLabel(label) {
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
 }
 
+const REGENERATE_ACTION_ID = 'core.regenerate';
 const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 const CHARACTER_EDIT_FIELDS = [
   'name',
@@ -537,7 +538,7 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover' },
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' }
       ],
@@ -552,7 +553,8 @@ const app = createApp({
         customCss: '',
         personaId: '',
         quoteColor: '#e18a24',
-        italicColor: '#a6a6a6'
+        italicColor: '#a6a6a6',
+        messageActionOrder: []
       },
       uiSettingsError: '',
       uiSettingsSaveTimer: null,
@@ -563,6 +565,10 @@ const app = createApp({
       contextDropIndex: null,
       contextDragging: false,
       contextDropIndicatorTop: 0,
+      messageActionDragIndex: null,
+      messageActionDropIndex: null,
+      messageActionDragging: false,
+      messageActionDropIndicatorLeft: 0,
       contextFields: FIELD_DEFINITIONS,
       contextMergeOptions: MERGE_OPTIONS,
       contextRoleOptions: ROLE_OPTIONS,
@@ -770,6 +776,24 @@ const app = createApp({
     contextDragWouldMove() {
       if (this.contextDragIndex === null || this.contextDropIndex === null) return false;
       return this.contextDropIndex !== this.contextDragIndex && this.contextDropIndex !== this.contextDragIndex + 1;
+    },
+    messageActionItems() {
+      const registered = anchorItems.filter(item => item.anchor === 'message.actions');
+      const order = Array.isArray(this.uiSettings.messageActionOrder) ? this.uiSettings.messageActionOrder : [];
+      const rank = new Map(order.map((id, index) => [id, index]));
+      const items = [{ id: REGENERATE_ACTION_ID, order: -1, core: true }, ...registered];
+      return items.slice().sort((a, b) => {
+        const aRank = rank.has(a.id) ? rank.get(a.id) : Infinity;
+        const bRank = rank.has(b.id) ? rank.get(b.id) : Infinity;
+        if (aRank !== bRank) return aRank - bRank;
+        const aOrder = Number.isFinite(a.order) ? a.order : 0;
+        const bOrder = Number.isFinite(b.order) ? b.order : 0;
+        return aOrder - bOrder;
+      });
+    },
+    messageActionDragWouldMove() {
+      if (this.messageActionDragIndex === null || this.messageActionDropIndex === null) return false;
+      return this.messageActionDropIndex !== this.messageActionDragIndex && this.messageActionDropIndex !== this.messageActionDragIndex + 1;
     },
     activeSettingsCategory() {
       return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;
@@ -1089,7 +1113,8 @@ const app = createApp({
           customCss: this.uiSettings.customCss,
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
-          italicColor: this.uiSettings.italicColor
+          italicColor: this.uiSettings.italicColor,
+          messageActionOrder: this.uiSettings.messageActionOrder || []
         });
         this.uiSettings = { ...this.uiSettings, ...data.settings };
         return true;
@@ -1180,6 +1205,77 @@ const app = createApp({
       const index = this.contextDoc.blocks.findIndex(item => item.id === block.id);
       if (index === -1) return;
       this.contextDoc.blocks.splice(index, 1);
+    },
+    messageActionItemVisible(item, message, index) {
+      if (item.core) return index === this.lastCharacterMessageIndex;
+      if (!item.when) return true;
+      try {
+        return Boolean(item.when({ message, index, anchor: 'message.actions' }));
+      } catch (error) {
+        console.error(`Message action check failed for ${item.id}`, error);
+        return false;
+      }
+    },
+    startMessageActionDrag(index, event) {
+      this.messageActionDragIndex = index;
+      this.messageActionDropIndex = null;
+      this.messageActionDragging = true;
+      if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(index));
+      }
+    },
+    onMessageActionDragOver(event) {
+      if (!this.messageActionDragging) return;
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const items = [...event.currentTarget.querySelectorAll('.message-action-order-item')];
+      const rects = items.map(item => item.getBoundingClientRect());
+      const listRect = event.currentTarget.getBoundingClientRect();
+      const scrollLeft = event.currentTarget.scrollLeft || 0;
+      let index = rects.length;
+      for (let itemIndex = 0; itemIndex < rects.length; itemIndex += 1) {
+        if (event.clientX < rects[itemIndex].left + rects[itemIndex].width / 2) {
+          index = itemIndex;
+          break;
+        }
+      }
+      let left = 0;
+      if (rects.length === 0) {
+        left = 0;
+      } else if (index === 0) {
+        left = rects[0].left - listRect.left + scrollLeft;
+      } else if (index >= rects.length) {
+        left = rects[rects.length - 1].right - listRect.left + scrollLeft;
+      } else {
+        left = ((rects[index - 1].right + rects[index].left) / 2) - listRect.left + scrollLeft;
+      }
+      this.messageActionDropIndex = index;
+      this.messageActionDropIndicatorLeft = left;
+    },
+    endMessageActionDrag() {
+      this.messageActionDragIndex = null;
+      this.messageActionDropIndex = null;
+      this.messageActionDragging = false;
+      this.messageActionDropIndicatorLeft = 0;
+    },
+    onMessageActionDrop() {
+      if (this.messageActionDragIndex === null || this.messageActionDropIndex === null || !this.messageActionDragWouldMove) {
+        this.endMessageActionDrag();
+        return;
+      }
+      const items = [...this.messageActionItems];
+      let target = this.messageActionDropIndex;
+      if (target > this.messageActionDragIndex) target -= 1;
+      const [item] = items.splice(this.messageActionDragIndex, 1);
+      items.splice(target, 0, item);
+      const order = items.map(entry => entry.id);
+      const known = new Set(order);
+      for (const id of this.uiSettings.messageActionOrder || []) {
+        if (!known.has(id)) order.push(id);
+      }
+      this.uiSettings = { ...this.uiSettings, messageActionOrder: order };
+      this.endMessageActionDrag();
+      this.saveUiSettings();
     },
     startContextBlockDrag(index, event) {
       if (!this.contextDoc) return;

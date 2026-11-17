@@ -32,7 +32,8 @@ test('saves, merges, and reloads UI settings', async () => {
     customCss: 'body { color: red; }',
     personaId: 'Vale',
     quoteColor: '#ABCDEF',
-    italicColor: '#123456'
+    italicColor: '#123456',
+    messageActionOrder: ['message-context.button', 'core.regenerate', 'message-editing.edit']
   });
 
   assert.equal(saved.blur, false);
@@ -46,6 +47,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.quoteColor, '#abcdef');
   assert.equal(saved.italicColor, '#123456');
+  assert.deepEqual(saved.messageActionOrder, ['message-context.button', 'core.regenerate', 'message-editing.edit']);
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.stored, true);
@@ -72,6 +74,15 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.customCss, '');
 });
 
+test('normalizes stored message action order', async () => {
+  await settings.saveSettings(user, {
+    ui: { messageActionOrder: ['core.regenerate', 7, 'core.regenerate', 'message-context.button', 'bad id'] }
+  });
+
+  const loaded = await uiSettings.loadUiSettings(user);
+  assert.deepEqual(loaded.settings.messageActionOrder, ['core.regenerate', 'message-context.button']);
+});
+
 test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { blur: 'yes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { blurStrength: 50 }));
@@ -86,5 +97,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { quoteColor: 'red' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { italicColor: '#fff' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: 'core.regenerate' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: [42] }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: ['bad id'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, null));
 });
