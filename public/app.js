@@ -1019,6 +1019,20 @@ const app = createApp({
       this.applyUiSettings();
       this.saveUiSettings();
     },
+    setBlurStrength(value) {
+      if (value === '' || value === null || value === undefined) return;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return;
+      this.uiSettings = { ...this.uiSettings, blurStrength: Math.min(30, Math.max(0, number)) };
+      this.applyUiSettings();
+    },
+    setFontScale(value) {
+      if (value === '' || value === null || value === undefined) return;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return;
+      this.uiSettings = { ...this.uiSettings, fontScale: Math.min(1.4, Math.max(0.8, number)) };
+      this.applyUiSettings();
+    },
     scheduleUiSettingsSave() {
       if (this.uiSettingsSaveTimer) clearTimeout(this.uiSettingsSaveTimer);
       this.uiSettingsSaveTimer = setTimeout(() => {

@@ -28,7 +28,7 @@ export default {
       default: 'unset'
     }
   },
-  emits: ['update:modelValue'],
+  emits: ['update:modelValue', 'change'],
   setup(props, { emit }) {
     const sliderValue = computed(() => {
       const value = Number(props.modelValue);
@@ -44,12 +44,17 @@ export default {
       emit('update:modelValue', event.target.value);
     }
 
-    return { sliderValue, edit, slide };
+    function change(event) {
+      emit('update:modelValue', event.target.value);
+      emit('change', event.target.value);
+    }
+
+    return { sliderValue, edit, slide, change };
   },
   template: `
     <div class="slider-input">
-      <input class="slider-input-edit" type="number" step="any" :value="modelValue" :placeholder="placeholder" :aria-label="inputLabel" @input="edit">
-      <input class="slider-input-range" type="range" :min="min" :max="max" :step="step" :value="sliderValue" :aria-label="inputLabel" @input="slide">
+      <input class="slider-input-edit" type="number" step="any" :value="modelValue" :placeholder="placeholder" :aria-label="inputLabel" @input="edit" @change="change">
+      <input class="slider-input-range" type="range" :min="min" :max="max" :step="step" :value="sliderValue" :aria-label="inputLabel" @input="slide" @change="change">
     </div>
   `
 };

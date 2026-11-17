@@ -743,17 +743,15 @@
                     </label>
                     <label class="settings-field">
                       <span class="settings-field-head">
-                        <span>Blur Strength</span>
-                        <span class="muted">{{ uiSettings.blurStrength }}px</span>
+                        <span>Blur Strength (px)</span>
                       </span>
-                      <input type="range" min="0" max="30" step="1" v-model.number="uiSettings.blurStrength" aria-label="Blur Strength" @input="applyUiSettings" @change="saveUiSettings">
+                      <slider-input :model-value="uiSettings.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="setBlurStrength" @change="saveUiSettings"></slider-input>
                     </label>
                     <label class="settings-field">
                       <span class="settings-field-head">
-                        <span>Font Scale</span>
-                        <span class="muted">{{ uiSettings.fontScale.toFixed(2) }}x</span>
+                        <span>Font Scale (x)</span>
                       </span>
-                      <input type="range" min="0.8" max="1.4" step="0.05" v-model.number="uiSettings.fontScale" aria-label="Font Scale" @input="applyUiSettings" @change="saveUiSettings">
+                      <slider-input :model-value="uiSettings.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale" @change="saveUiSettings"></slider-input>
                     </label>
                     <label class="settings-field">
                       <span class="settings-field-head">
