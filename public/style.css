@@ -458,6 +458,8 @@ button[type="submit"]:disabled {
   border-color: var(--border);
   margin-bottom: -1px;
   padding-bottom: 1px;
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .temporary-tabs {
@@ -539,6 +541,8 @@ button[type="submit"]:disabled {
   color: var(--text);
   background: var(--accent-soft);
   border-color: rgba(122, 162, 247, 0.25);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .topbar-button:disabled {
@@ -721,6 +725,8 @@ html.no-blur .character-sidebar {
 .list-item.active {
   background: var(--accent-soft);
   border-color: rgba(122, 162, 247, 0.4);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .new-chat-item {
@@ -972,6 +978,8 @@ html.no-blur .character-sidebar {
 .character-card.active {
   background: var(--accent-soft);
   border-color: rgba(122, 162, 247, 0.35);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .character-info {
@@ -1067,6 +1075,8 @@ html.no-blur .character-sidebar {
   color: var(--text);
   background: var(--accent-soft);
   border-color: rgba(122, 162, 247, 0.35);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .settings-body {
@@ -2160,6 +2170,8 @@ input[type="color"]::-webkit-color-swatch {
 .edit-tab.active {
   color: var(--text);
   background: var(--panel-raised);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
 }
 
 .edit-tab-content {
