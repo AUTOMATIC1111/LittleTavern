@@ -609,7 +609,16 @@ export async function setup(api, extension) {
       },
       rawResponse() {
         const value = this.context?.extra?.rawResponse;
-        return typeof value === 'string' ? value : null;
+        if (typeof value === 'string') return value;
+        if (this.context?.targetIsUser) return null;
+        let message = null;
+        try {
+          message = api.messages.get()[this.context?.targetIndex];
+        } catch {
+          return null;
+        }
+        if (!message || message.is_user || message.is_system) return null;
+        return typeof message.mes === 'string' ? message.mes : null;
       },
       rawReasoning() {
         const extra = this.context?.extra;
