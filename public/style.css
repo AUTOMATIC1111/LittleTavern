@@ -2329,8 +2329,17 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .greeting-preview {
-  min-height: 60px;
-  padding: 0.55rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.greeting-preview .message {
+  padding: 1rem 0;
+  border-bottom: 0;
+}
+
+.greeting-preview .message-body:empty::before {
+  content: 'No greeting text yet.';
+  color: var(--muted);
 }
 
 .field-row {

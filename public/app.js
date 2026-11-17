@@ -488,8 +488,9 @@ const app = createApp({
       characterEditLoading: false,
       characterEditTab: 'main',
       characterGreetingIndex: 0,
-      characterTokenMode: 'words',
       characterTokenCounts: {},
+      characterTokenPending: {},
+      characterTokenProvider: null,
       characterTokenTimer: null,
       characterTokenRun: 0,
       activeTab: 'chat',
@@ -747,14 +748,17 @@ const app = createApp({
         this.scheduleCharacterTokenCounts();
       }
     },
+    characterGreetingIndex() {
+      this.scheduleCharacterTokenCounts(0);
+    },
     defaultProviderId() {
-      this.scheduleCharacterTokenCounts();
+      this.scheduleCharacterTokenCounts(0);
     },
     providers() {
-      this.scheduleCharacterTokenCounts();
+      this.scheduleCharacterTokenCounts(0);
     },
     backends() {
-      this.scheduleCharacterTokenCounts();
+      this.scheduleCharacterTokenCounts(0);
     },
     visibleExtensionSidebarTabs(tabs) {
       if (this.sidebarTab !== 'chats' && !tabs.some(tab => tab.id === this.sidebarTab)) {
@@ -1165,6 +1169,9 @@ const app = createApp({
       if (Number.isNaN(date.getTime())) return String(value);
       return date.toLocaleString();
     },
+    greetingPreviewDate() {
+      return this.formatDate(new Date());
+    },
     toggleChats() {
       this.toggleSidebarTab('chats');
     },
@@ -1275,13 +1282,21 @@ const app = createApp({
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
       return JSON.stringify(parsed) !== JSON.stringify(stored || {});
     },
-    scheduleCharacterTokenCounts() {
+    scheduleCharacterTokenCounts(delay = 500) {
       if (this.characterTokenTimer) clearTimeout(this.characterTokenTimer);
+      const pending = { ...this.characterTokenPending };
+      for (const field of this.characterTokenStaleFields()) pending[field] = true;
+      this.characterTokenPending = pending;
       const run = ++this.characterTokenRun;
+      if (delay <= 0) {
+        this.characterTokenTimer = null;
+        this.countCharacterFields(run);
+        return;
+      }
       this.characterTokenTimer = setTimeout(() => {
         this.characterTokenTimer = null;
         this.countCharacterFields(run);
-      }, 350);
+      }, delay);
     },
     async ensureBackendInfo() {
       if (!this.backendsLoaded) {
@@ -1303,68 +1318,110 @@ const app = createApp({
       if (!trimmed) return 0;
       return trimmed.split(/\s+/).length;
     },
-    characterFieldCount(field) {
-      const count = this.characterTokenCounts[field];
-      if (!Number.isFinite(count)) return '';
-      const unit = this.characterTokenMode === 'tokens' ? 'token' : 'word';
-      return `${count} ${unit}${count === 1 ? '' : 's'}`;
-    },
-    async countCharacterFields(run) {
-      if (!this.selectedCharacter) return;
-      await this.ensureBackendInfo();
-      if (run !== this.characterTokenRun) return;
-
+    characterTokenFields() {
       const form = this.characterEditForm;
-      const fields = [
+      return [
         ['name', form.name],
         ['description', form.description],
         ['personality', form.personality],
         ['scenario', form.scenario],
         ['mes_example', form.mes_example],
         ['system_prompt', form.system_prompt],
-        ['post_history_instructions', form.post_history_instructions]
-      ];
+        ['post_history_instructions', form.post_history_instructions],
+        ['greeting', this.selectedGreetingText]
+      ].map(([field, value]) => [field, String(value ?? '')]);
+    },
+    characterTokenTarget() {
       const provider = this.currentTokenProvider();
       const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
       const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
-      const counts = {};
+      return {
+        provider,
+        canCountTokens,
+        unit: canCountTokens ? 'tokens' : 'words',
+        signature: provider ? `${provider.id}|${provider.type}|${provider.defaultModel || ''}` : null
+      };
+    },
+    characterTokenStaleFields() {
+      const target = this.characterTokenTarget();
+      const counts = this.characterTokenProvider === target.signature ? this.characterTokenCounts : {};
+      return this.characterTokenFields()
+        .filter(([field, text]) => {
+          const entry = counts[field];
+          return !entry || entry.unit !== target.unit || entry.failed || entry.text !== text;
+        })
+        .map(([field]) => field);
+    },
+    clearCharacterTokenPending(field) {
+      if (!this.characterTokenPending[field]) return;
+      const pending = { ...this.characterTokenPending };
+      delete pending[field];
+      this.characterTokenPending = pending;
+    },
+    characterFieldCount(field) {
+      if (this.characterTokenPending[field]) return '...';
+      const entry = this.characterTokenCounts[field];
+      if (!entry || !Number.isFinite(entry.count)) return '';
+      const unit = entry.unit === 'tokens' ? 'token' : 'word';
+      return `${entry.count} ${unit}${entry.count === 1 ? '' : 's'}`;
+    },
+    async countCharacterFields(run) {
+      if (!this.selectedCharacter) return;
+      await this.ensureBackendInfo();
+      if (run !== this.characterTokenRun) return;
 
-      if (!canCountTokens) {
-        for (const [field, text] of fields) counts[field] = this.countTextWords(text);
-        this.characterTokenMode = 'words';
-        this.characterTokenCounts = counts;
+      const fields = this.characterTokenFields();
+      const target = this.characterTokenTarget();
+
+      if (this.characterTokenProvider !== target.signature) {
+        this.characterTokenProvider = target.signature;
+        this.characterTokenCounts = {};
+      }
+
+      const update = (field, entry) => {
+        this.characterTokenCounts = { ...this.characterTokenCounts, [field]: entry };
+        this.clearCharacterTokenPending(field);
+      };
+      const cached = (field, text, unit) => {
+        const entry = this.characterTokenCounts[field];
+        return entry && entry.unit === unit && !entry.failed && entry.text === text ? entry : null;
+      };
+
+      if (!target.canCountTokens) {
+        for (const [field, text] of fields) {
+          if (cached(field, text, 'words')) {
+            this.clearCharacterTokenPending(field);
+            continue;
+          }
+          update(field, { text, count: this.countTextWords(text), unit: 'words', failed: false });
+        }
         return;
       }
 
-      let failed = false;
-      await Promise.all(fields.map(async ([field, value]) => {
-        const text = String(value ?? '');
+      await Promise.all(fields.map(async ([field, text]) => {
+        if (cached(field, text, 'tokens')) {
+          this.clearCharacterTokenPending(field);
+          return;
+        }
         if (!text.trim()) {
-          counts[field] = 0;
+          update(field, { text, count: 0, unit: 'tokens', failed: false });
           return;
         }
         try {
-          const data = await httpApi.countTokens({ provider: provider.id, text });
+          const data = await httpApi.countTokens({ provider: target.provider.id, text });
           if (run !== this.characterTokenRun) return;
-          counts[field] = Number.isFinite(data.count) ? data.count : this.countTextWords(text);
+          const valid = Number.isFinite(data.count);
+          update(field, {
+            text,
+            count: valid ? data.count : this.countTextWords(text),
+            unit: valid ? 'tokens' : 'words',
+            failed: !valid
+          });
         } catch {
-          failed = true;
-          counts[field] = this.countTextWords(text);
+          if (run !== this.characterTokenRun) return;
+          update(field, { text, count: this.countTextWords(text), unit: 'words', failed: true });
         }
       }));
-
-      if (run !== this.characterTokenRun) return;
-
-      if (failed) {
-        const wordCounts = {};
-        for (const [field, text] of fields) wordCounts[field] = this.countTextWords(text);
-        this.characterTokenMode = 'words';
-        this.characterTokenCounts = wordCounts;
-        return;
-      }
-
-      this.characterTokenMode = 'tokens';
-      this.characterTokenCounts = counts;
     },
     characterFieldChanged(field) {
       if (!this.characterEditOriginal) return false;
@@ -1421,6 +1478,9 @@ const app = createApp({
     },
     applyCharacterEditor(card) {
       const form = characterFormFromCard(card);
+      this.characterTokenCounts = {};
+      this.characterTokenPending = {};
+      this.characterTokenProvider = null;
       this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
       this.characterEditForm = {
         ...form,

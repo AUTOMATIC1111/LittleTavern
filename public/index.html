@@ -485,9 +485,33 @@
                       <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
                     </div>
                     <label :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
+                      <div class="field-head">
+                        <span>Greeting</span>
+                        <span class="field-count">{{ characterFieldCount('greeting') }}</span>
+                      </div>
                       <textarea v-autosize v-model="selectedGreetingText" rows="2" aria-label="Greeting"></textarea>
                     </label>
-                    <div class="greeting-preview message-body" v-html="greetingPreviewHtml"></div>
+                    <div class="field-head">
+                      <span>Preview</span>
+                    </div>
+                    <div class="greeting-preview">
+                      <article class="message">
+                        <div class="message-gutter">
+                          <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
+                            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                            <template v-else>{{ initial(characterEditForm.name) }}</template>
+                          </span>
+                          <span class="message-number">#{{ messageNumber(0) }}</span>
+                        </div>
+                        <div class="message-main">
+                          <header class="message-header">
+                            <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
+                            <span class="message-time">{{ greetingPreviewDate() }}</span>
+                          </header>
+                          <div class="message-body" v-html="greetingPreviewHtml"></div>
+                        </div>
+                      </article>
+                    </div>
                   </div>
                   <div v-show="characterEditTab === 'overrides'" class="form-grid">
                     <label :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
