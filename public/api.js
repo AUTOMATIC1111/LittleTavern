@@ -69,6 +69,7 @@ import {
  * @property {string} id Stable id, e.g. 'message-editing.body'.
  * @property {Object|Function} component Vue component rendered instead of the body.
  * @property {(message: MessageLike, index: number) => boolean} when
+ * @property {boolean} [parts] Render once per text part with part and partIndex props.
  * @property {number} [order]
  */
 
@@ -100,6 +101,8 @@ import {
  *   and optional error.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
+ * @property {{id: string, name?: string, description?: string}} [group] Tools sharing a
+ *   group id are enabled together with one checkbox in the Tools tab.
  * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
  *   sending them to the model.
  */

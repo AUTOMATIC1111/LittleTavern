@@ -719,6 +719,28 @@ const app = createApp({
     availableTools() {
       return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));
     },
+    toolGroups() {
+      const groups = new Map();
+      for (const tool of this.availableTools) {
+        const id = tool.group ? `group:${tool.group.id}` : `tool:${tool.id}`;
+        let group = groups.get(id);
+        if (!group) {
+          group = {
+            id,
+            grouped: Boolean(tool.group),
+            name: tool.group?.name || tool.name,
+            description: tool.group?.description || tool.description,
+            tools: []
+          };
+          groups.set(id, group);
+        }
+        group.tools.push(tool);
+      }
+      return [...groups.values()].map(group => ({
+        ...group,
+        enabled: group.tools.some(tool => this.toolsDraft[tool.id] === true)
+      }));
+    },
     extensionSidebarTabs() {
       return [...sidebarTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
@@ -1294,6 +1316,11 @@ const app = createApp({
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
       return parts.length > 0 ? parts : null;
     },
+    firstTextPartIndex(message) {
+      const parts = this.messageParts(message);
+      if (!parts) return -1;
+      return parts.findIndex(part => part.type === 'text');
+    },
     toolArgumentsText(part) {
       const raw = typeof part?.arguments === 'string' ? part.arguments.trim() : '';
       if (!raw) return '';
@@ -1341,9 +1368,14 @@ const app = createApp({
       }
       this.toggleReasoning(index);
     },
+    messageBodyRenderer(message, index) {
+      return this.extensionMessageBodyRenderers.find(item => item.when(message, index)) || null;
+    },
+    messageBodyPartAware(message, index) {
+      return this.messageBodyRenderer(message, index)?.parts === true;
+    },
     resolveMessageBody(message, index) {
-      const renderer = this.extensionMessageBodyRenderers.find(item => item.when(message, index));
-      return renderer ? renderer.component : null;
+      return this.messageBodyRenderer(message, index)?.component || null;
     },
     resolveToolBody(part) {
       if (!part || part.hidden || part.error || !isPlainObjectValue(part.data)) return null;
@@ -3475,13 +3507,15 @@ const app = createApp({
     async ensureToolsLoaded() {
       if (!this.toolsLoaded) await this.loadTools();
     },
-    async setToolEnabled(id, enabled) {
+    async setToolsEnabled(ids, enabled) {
       const previous = { ...this.toolsDraft };
-      this.toolsDraft = { ...this.toolsDraft, [id]: enabled };
+      const next = { ...this.toolsDraft };
+      for (const id of ids) next[id] = enabled;
+      this.toolsDraft = next;
       this.toolsError = '';
       this.toolsSaving = true;
       try {
-        const data = await httpApi.saveTools(this.toolsDraft);
+        const data = await httpApi.saveTools(next);
         this.toolsDraft = { ...(data.tools || {}) };
       } catch (error) {
         this.toolsDraft = previous;
@@ -3490,9 +3524,22 @@ const app = createApp({
         this.toolsSaving = false;
       }
     },
+    async setToolEnabled(id, enabled) {
+      await this.setToolsEnabled([id], enabled);
+    },
+    async setToolGroupEnabled(groupId, enabled) {
+      const group = this.toolGroups.find(item => item.id === groupId);
+      if (!group) return;
+      await this.setToolsEnabled(group.tools.map(tool => tool.id), enabled);
+    },
+    isToolEnabled(tool) {
+      if (!tool.group) return this.toolsDraft[tool.id] === true;
+      const group = this.toolGroups.find(item => item.id === `group:${tool.group.id}`);
+      return Boolean(group?.enabled);
+    },
     enabledToolDefinitions() {
       return this.availableTools
-        .filter(tool => this.toolsDraft[tool.id] === true)
+        .filter(tool => this.isToolEnabled(tool))
         .map(tool => ({
           type: 'function',
           function: {
@@ -3505,7 +3552,7 @@ const app = createApp({
     enabledToolMap() {
       const map = new Map();
       for (const tool of this.availableTools) {
-        if (this.toolsDraft[tool.id] === true) map.set(tool.name, tool);
+        if (this.isToolEnabled(tool)) map.set(tool.name, tool);
       }
       return map;
     },

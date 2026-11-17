@@ -267,9 +267,10 @@
                       <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
                       <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
                     </div>
-                    <template v-if="messageParts(message)">
+                    <template v-if="messageBodyPartAware(message, index) && messageParts(message)">
                       <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
-                        <component v-if="part.type === 'tool' && !part.hidden && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part" :message-number="index"></component>
+                        <component v-if="part.type === 'text'" :is="resolveMessageBody(message, index)" :message="message" :index="index" :part="part" :part-index="partIndex"></component>
+                        <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part" :message-number="index"></component>
                         <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                           <div class="message-tool-head">
                             <span class="message-tool-name">{{ part.name }}</span>
@@ -279,7 +280,20 @@
                         </div>
                       </template>
                     </template>
-                    <component :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
+                    <template v-else-if="messageParts(message)">
+                      <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
+                        <component v-if="part.type === 'text' && partIndex === firstTextPartIndex(message)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
+                        <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part)" :is="resolveToolBody(part)" :part="part" :message-number="index"></component>
+                        <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                          <div class="message-tool-head">
+                            <span class="message-tool-name">{{ part.name }}</span>
+                            <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                          </div>
+                          <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                        </div>
+                      </template>
+                    </template>
+                    <component v-if="firstTextPartIndex(message) < 0" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
                   </template>
                   <template v-else-if="messageParts(message)">
                     <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
@@ -803,12 +817,13 @@
 
           <section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
             <div class="settings-scroll">
-              <div v-if="availableTools.length" class="extension-list">
-                <label v-for="tool in availableTools" :key="tool.id" class="extension-item">
-                  <input type="checkbox" :checked="toolsDraft[tool.id] === true" :disabled="toolsSaving" :aria-label="tool.name" @change="setToolEnabled(tool.id, $event.target.checked)">
+              <div v-if="toolGroups.length" class="extension-list">
+                <label v-for="group in toolGroups" :key="group.id" class="extension-item">
+                  <input type="checkbox" :checked="group.enabled" :disabled="toolsSaving" :aria-label="group.name" @change="setToolGroupEnabled(group.id, $event.target.checked)">
                   <span class="extension-info">
-                    <span class="extension-name">{{ tool.name }}</span>
-                    <span class="extension-description">{{ tool.description }}</span>
+                    <span class="extension-name">{{ group.name }}</span>
+                    <span class="extension-description">{{ group.description }}</span>
+                    <span v-if="group.grouped" class="extension-tool-list">{{ group.tools.map(tool => tool.name).join(', ') }}</span>
                   </span>
                 </label>
               </div>

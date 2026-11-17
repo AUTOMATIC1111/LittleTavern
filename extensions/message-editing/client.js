@@ -12,44 +12,6 @@ function clone(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
-function updateMessageParts(parts, draft, reasoningDraft, updateText, updateReasoning) {
-  if (!Array.isArray(parts)) return null;
-
-  let textApplied = false;
-  let reasoningApplied = false;
-  const next = [];
-
-  for (const part of parts) {
-    if (!part || typeof part !== 'object') continue;
-    if (part.type === 'text') {
-      if (!updateText) {
-        next.push(part);
-        continue;
-      }
-      if (textApplied) continue;
-      textApplied = true;
-      next.push({ ...part, text: draft });
-      continue;
-    }
-    if (part.type === 'reasoning') {
-      if (!updateReasoning) {
-        next.push(part);
-        continue;
-      }
-      if (reasoningApplied) continue;
-      reasoningApplied = true;
-      next.push({ ...part, text: reasoningDraft });
-      continue;
-    }
-    next.push(part);
-  }
-
-  if (updateText && !textApplied && draft) next.push({ type: 'text', text: draft });
-  if (updateReasoning && !reasoningApplied && reasoningDraft) next.unshift({ type: 'reasoning', text: reasoningDraft });
-
-  return next;
-}
-
 function sizeEditor(element) {
   const current = element.offsetHeight;
   const content = element.scrollHeight;
@@ -65,6 +27,7 @@ export function setup(api) {
   const state = reactive({
     index: null,
     draft: '',
+    partDrafts: {},
     reasoningDraft: '',
     saving: false
   });
@@ -98,6 +61,12 @@ export function setup(api) {
     restoreBottomOnMount = atBottom && index === messages.length - 1;
     state.index = index;
     state.draft = message.mes || '';
+    state.partDrafts = {};
+    if (Array.isArray(message.extra?.parts)) {
+      message.extra.parts.forEach((part, partIndex) => {
+        if (part?.type === 'text') state.partDrafts[partIndex] = typeof part.text === 'string' ? part.text : '';
+      });
+    }
     state.reasoningDraft = reasoningOf(message);
     state.saving = false;
     savePromise = null;
@@ -108,6 +77,7 @@ export function setup(api) {
     const wasEditing = state.index !== null;
     state.index = null;
     state.draft = '';
+    state.partDrafts = {};
     state.reasoningDraft = '';
     state.saving = false;
     restoreBottomOnMount = false;
@@ -137,50 +107,66 @@ export function setup(api) {
     }
 
     const originalReasoning = reasoningOf(message);
-    if (state.draft === (message.mes || '') && state.reasoningDraft === originalReasoning) {
+    const originalParts = Array.isArray(message.extra?.parts) ? message.extra.parts : null;
+    let updatedParts = null;
+    let nextMes = message.mes || '';
+    let textChanged = false;
+
+    if (originalParts) {
+      updatedParts = originalParts.map((part, partIndex) => {
+        if (part?.type !== 'text') return part;
+        const nextText = state.partDrafts[partIndex];
+        const text = typeof nextText === 'string' ? nextText : (part.text || '');
+        if (text !== (part.text || '')) textChanged = true;
+        return { ...part, text };
+      });
+      if (textChanged) nextMes = updatedParts.filter(part => part.type === 'text').map(part => part.text || '').join('');
+    } else {
+      textChanged = state.draft !== (message.mes || '');
+      nextMes = state.draft;
+    }
+
+    const reasoningChanged = state.reasoningDraft !== originalReasoning;
+    if (!textChanged && !reasoningChanged) {
       cancelEditing();
       return true;
     }
 
-    const updated = { ...message, mes: state.draft };
-    if (Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
+    const updated = { ...message, mes: textChanged ? nextMes : (message.mes || '') };
+    if (textChanged && Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
       updated.swipes = [...message.swipes];
-      updated.swipes[message.swipe_id] = state.draft;
+      updated.swipes[message.swipe_id] = nextMes;
     }
 
-    const textChanged = state.draft !== (message.mes || '');
-    const reasoningChanged = state.reasoningDraft !== originalReasoning;
-    const hasParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
+    const swipeInfo = () => {
+      if (!Array.isArray(updated.swipe_info) || typeof updated.swipe_id !== 'number' || updated.swipe_id < 0) return null;
+      const info = [...updated.swipe_info];
+      while (info.length <= updated.swipe_id) info.push({});
+      const current = info[updated.swipe_id] && typeof info[updated.swipe_id] === 'object' ? info[updated.swipe_id] : {};
+      return { info, current };
+    };
 
     if (reasoningChanged) {
       updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
-      if (Array.isArray(updated.swipes) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
-        const info = Array.isArray(updated.swipe_info) ? [...updated.swipe_info] : [];
-        while (info.length <= updated.swipe_id) info.push({});
-        const current = info[updated.swipe_id] && typeof info[updated.swipe_id] === 'object' ? info[updated.swipe_id] : {};
-        info[updated.swipe_id] = {
-          ...current,
-          extra: { ...(current.extra || {}), reasoning: state.reasoningDraft }
+      const target = swipeInfo();
+      if (target) {
+        target.info[updated.swipe_id] = {
+          ...target.current,
+          extra: { ...(target.current.extra || {}), reasoning: state.reasoningDraft }
         };
-        updated.swipe_info = info;
+        updated.swipe_info = target.info;
       }
     }
 
-    if (hasParts && (textChanged || reasoningChanged)) {
-      const parts = updateMessageParts(message.extra.parts, state.draft, state.reasoningDraft, textChanged, reasoningChanged);
-      if (parts) {
-        updated.extra = { ...(updated.extra || message.extra || {}), parts };
-        if (Array.isArray(updated.swipe_info) && typeof updated.swipe_id === 'number' && updated.swipe_id >= 0) {
-          const info = [...updated.swipe_info];
-          const current = info[updated.swipe_id];
-          if (current && typeof current === 'object') {
-            info[updated.swipe_id] = {
-              ...current,
-              extra: { ...(current.extra || {}), parts: clone(parts) }
-            };
-            updated.swipe_info = info;
-          }
-        }
+    if (textChanged && updatedParts) {
+      updated.extra = { ...(updated.extra || message.extra || {}), parts: updatedParts };
+      const target = swipeInfo();
+      if (target) {
+        target.info[updated.swipe_id] = {
+          ...target.current,
+          extra: { ...(target.current.extra || {}), parts: clone(updatedParts) }
+        };
+        updated.swipe_info = target.info;
       }
     }
 
@@ -268,10 +254,14 @@ export function setup(api) {
   };
 
   const MessageEditor = {
-    props: ['message', 'index'],
-    template: `<textarea class="message-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    props: ['message', 'index', 'part', 'partIndex'],
+    template: `<textarea class="message-edit-input" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
     computed: {
-      draft() {
+      hasPart() {
+        return Number.isInteger(this.partIndex) && this.part?.type === 'text';
+      },
+      value() {
+        if (this.hasPart) return state.partDrafts[this.partIndex] ?? '';
         return state.draft;
       },
       saving() {
@@ -280,17 +270,24 @@ export function setup(api) {
     },
     mounted() {
       this.$nextTick(() => {
-        this.$el.focus({ preventScroll: true });
+        if (this.shouldFocus()) this.$el.focus({ preventScroll: true });
         this.resize();
-        restoreEditorScroll(this.$el);
+        if (this.shouldFocus()) restoreEditorScroll(this.$el);
       });
     },
     updated() {
       this.$nextTick(() => this.resize());
     },
     methods: {
+      shouldFocus() {
+        if (!this.hasPart) return true;
+        const parts = this.message?.extra?.parts;
+        if (!Array.isArray(parts)) return true;
+        return parts.findIndex(part => part?.type === 'text') === this.partIndex;
+      },
       onInput(event) {
-        state.draft = event.target.value;
+        if (this.hasPart) state.partDrafts[this.partIndex] = event.target.value;
+        else state.draft = event.target.value;
       },
       resize() {
         sizeEditor(this.$el);
@@ -330,7 +327,7 @@ export function setup(api) {
 
   const disposers = [
     api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.actions', component: MessageActions, order: 10 }),
-    api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, order: 10 }),
+    api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
     api.events.on('chatOpened', () => cancelEditing()),
     api.events.on('chatClosed', () => cancelEditing())

@@ -4,6 +4,7 @@ export const registeredTools = reactive([]);
 
 const TOOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+const TOOL_GROUP_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -30,6 +31,16 @@ export function registerTool(tool) {
     throw new Error('Tool component must be a Vue component');
   }
 
+  let group = null;
+  if (tool.group !== undefined) {
+    if (!isPlainObject(tool.group)) throw new Error('Tool group must be an object');
+    const groupId = typeof tool.group.id === 'string' ? tool.group.id.trim() : '';
+    if (!TOOL_GROUP_ID.test(groupId)) throw new Error('Tool group id must use lowercase letters, numbers, dashes, and underscores');
+    const groupName = typeof tool.group.name === 'string' && tool.group.name.trim() ? tool.group.name.trim() : groupId;
+    const groupDescription = typeof tool.group.description === 'string' ? tool.group.description.trim() : '';
+    group = { id: groupId, name: groupName, description: groupDescription };
+  }
+
   if (registeredTools.some(item => item.id === id)) throw new Error(`Duplicate tool id: ${id}`);
   if (registeredTools.some(item => item.name === name)) throw new Error(`Duplicate tool name: ${name}`);
 
@@ -40,6 +51,7 @@ export function registerTool(tool) {
     parameters: tool.parameters,
     execute: tool.execute,
     component: tool.component,
+    group,
     hidden: tool.hidden === true
   };
   registeredTools.push(item);
