@@ -12,8 +12,8 @@ function renderWithChunks(text, chunks) {
   return html.join('');
 }
 
-test('escapes raw HTML from messages', () => {
-  const html = parseMarkdown('<img src=x onerror="alert(1)">');
+test('escapes raw HTML from messages when HTML rendering is disabled', () => {
+  const html = parseMarkdown('<img src=x onerror="alert(1)">', { html: false });
   assert.equal(html.includes('<img'), false);
   assert.ok(html.includes('&lt;img'));
 });

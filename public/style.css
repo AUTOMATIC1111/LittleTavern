@@ -2200,6 +2200,11 @@ input[type="color"]::-webkit-color-swatch {
   gap: 0.8rem;
 }
 
+.notes-preview {
+  display: block;
+  overflow: visible;
+}
+
 .form-loading {
   pointer-events: none;
 }

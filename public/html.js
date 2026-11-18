@@ -1,0 +1,403 @@
+const VOID_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'
+]);
+
+const DROP_CONTENT_TAGS = new Set([
+  'script', 'iframe', 'object', 'embed', 'applet', 'frame', 'frameset', 'noframes', 'noembed',
+  'noscript', 'plaintext', 'xmp', 'textarea', 'title', 'template'
+]);
+
+const DROP_TAGS = new Set([
+  'meta', 'base', 'link', 'form', 'input', 'button', 'select', 'option', 'optgroup', 'datalist', 'output', 'keygen'
+]);
+
+const MEDIA_TAGS = new Set(['img', 'picture', 'video', 'audio', 'source', 'track', 'image']);
+
+const BLOCKED_ATTRIBUTES = new Set([
+  'srcdoc', 'http-equiv', 'action', 'formaction', 'ping', 'srcset', 'contenteditable', 'autofocus',
+  'autoplay', 'is', 'itemscope', 'itemtype', 'itemid', 'itemref', 'itemprop'
+]);
+
+const URL_ATTRIBUTES = new Set([
+  'href', 'src', 'xlink:href', 'poster', 'background', 'cite', 'longdesc', 'data'
+]);
+
+const LINK_URL_ATTRIBUTES = new Set(['href', 'xlink:href', 'cite', 'longdesc']);
+
+const ATTRIBUTE_NAME = /^[a-zA-Z_:][a-zA-Z0-9:._-]*$/;
+const ENTITY_VALUES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  colon: ':',
+  tab: '\t',
+  newline: '\n',
+  nbsp: '\u00a0'
+};
+
+function codepoint(value) {
+  const number = Number.parseInt(value, 10);
+  if (!Number.isFinite(number) || number < 0 || number > 0x10ffff) return null;
+  try {
+    return String.fromCodePoint(number);
+  } catch {
+    return null;
+  }
+}
+
+function decodeEntities(value) {
+  return String(value ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]+);/gi, (match, entity) => {
+    const key = entity.toLowerCase();
+    if (key.startsWith('#x')) return codepoint(Number.parseInt(key.slice(2), 16).toString(10)) ?? match;
+    if (key.startsWith('#')) return codepoint(key.slice(1)) ?? match;
+    return Object.prototype.hasOwnProperty.call(ENTITY_VALUES, key) ? ENTITY_VALUES[key] : match;
+  });
+}
+
+function normalizeUrl(value) {
+  return decodeEntities(value).replace(/[\u0000-\u0020\u007f]+/g, '');
+}
+
+function safeLinkUrl(value) {
+  const url = normalizeUrl(value);
+  if (!url) return true;
+  if (/^(javascript|vbscript|data|file):/i.test(url)) return false;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return /^(https?|mailto|tel):/i.test(url);
+  return true;
+}
+
+function safeMediaUrl(value, options) {
+  if (!options.images) return false;
+  const url = normalizeUrl(value);
+  if (!url) return true;
+  if (/^data:/i.test(url)) return /^data:image\//i.test(url);
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return /^https?:/i.test(url);
+  return true;
+}
+
+function safeUrl(name, value, options) {
+  return LINK_URL_ATTRIBUTES.has(name) ? safeLinkUrl(value) : safeMediaUrl(value, options);
+}
+
+function findTagEnd(source, from) {
+  let quote = '';
+  for (let index = from; index < source.length; index += 1) {
+    const char = source[index];
+    if (quote) {
+      if (char === quote) quote = '';
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '>') return index;
+  }
+  return -1;
+}
+
+function findClosingTagStart(source, tag, from) {
+  const pattern = new RegExp(`</\\s*${tag}\\b`, 'i');
+  const match = pattern.exec(source.slice(from));
+  return match ? from + match.index : -1;
+}
+
+function findClosingTagEnd(source, tag, from) {
+  const start = findClosingTagStart(source, tag, from);
+  if (start === -1) return -1;
+  const end = findTagEnd(source, start + 2);
+  return end === -1 ? source.length : end + 1;
+}
+
+function parseAttributes(source) {
+  const attributes = [];
+  let index = 0;
+
+  while (index < source.length) {
+    while (index < source.length && /[\s/]/.test(source[index])) index += 1;
+    if (index >= source.length) break;
+
+    const nameStart = index;
+    while (index < source.length && !/[\s=/>]/.test(source[index])) index += 1;
+    const name = source.slice(nameStart, index);
+    if (!name) {
+      index += 1;
+      continue;
+    }
+
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+
+    let value = null;
+    if (source[index] === '=') {
+      index += 1;
+      while (index < source.length && /\s/.test(source[index])) index += 1;
+      if (source[index] === '"' || source[index] === "'") {
+        const quote = source[index];
+        index += 1;
+        const valueStart = index;
+        while (index < source.length && source[index] !== quote) index += 1;
+        value = source.slice(valueStart, index);
+        if (source[index] === quote) index += 1;
+      } else {
+        const valueStart = index;
+        while (index < source.length && !/[\s>]/.test(source[index])) index += 1;
+        value = source.slice(valueStart, index);
+      }
+    }
+
+    attributes.push([name.toLowerCase(), value]);
+  }
+
+  return attributes;
+}
+
+function parseOpenTag(rawTag) {
+  const selfClosing = /\/\s*>$/.test(rawTag);
+  let body = rawTag.slice(1, rawTag.length - 1);
+  if (selfClosing) body = body.replace(/\/\s*$/, '');
+
+  const match = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+  if (!match) return null;
+  return {
+    tag: match[1].toLowerCase(),
+    attributes: parseAttributes(body.slice(match[0].length)),
+    selfClosing
+  };
+}
+
+function stripCssComments(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+function splitDeclarations(css) {
+  const declarations = [];
+  let start = 0;
+  let depth = 0;
+  let quote = '';
+
+  for (let index = 0; index < css.length; index += 1) {
+    const char = css[index];
+    if (quote) {
+      if (char === quote) quote = '';
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === '(') {
+      depth += 1;
+      continue;
+    }
+    if (char === ')') {
+      if (depth > 0) depth -= 1;
+      continue;
+    }
+    if (char === ';' && depth === 0) {
+      declarations.push(css.slice(start, index));
+      start = index + 1;
+    }
+  }
+
+  declarations.push(css.slice(start));
+  return declarations;
+}
+
+function sanitizeStyleAttribute(value, options) {
+  const source = stripCssComments(decodeEntities(value));
+  const output = [];
+
+  for (const declaration of splitDeclarations(source)) {
+    const colon = declaration.indexOf(':');
+    if (colon <= 0) continue;
+    const property = declaration.slice(0, colon).trim();
+    const propertyValue = declaration.slice(colon + 1).trim();
+    if (!property || !propertyValue) continue;
+    const lowerProperty = property.toLowerCase();
+    if (lowerProperty === '-moz-binding' || lowerProperty === '-ms-behavior' || lowerProperty.startsWith('behavior')) continue;
+    if (/(expression|javascript|vbscript)\s*[:(]/i.test(propertyValue)) continue;
+    if (/[<>]/.test(propertyValue)) continue;
+    if (!options.images && /url\s*\(/i.test(propertyValue)) continue;
+    output.push(`${property}: ${propertyValue}`);
+  }
+
+  return output.join('; ');
+}
+
+function sanitizeStyleContent(css, options) {
+  let output = stripCssComments(css);
+  output = output.replace(/@import\b[^;]*;?/gi, '');
+  output = output.replace(/expression\s*\([^)]*\)/gi, 'none');
+  output = output.replace(/(javascript|vbscript)\s*:/gi, 'none:');
+  output = output.replace(/(?:-moz-binding|-ms-behavior|behavior)\s*:[^;}]*;?/gi, '');
+  if (!options.images) output = output.replace(/url\s*\([^)]*\)/gi, 'none');
+  return output;
+}
+
+function escapeAttribute(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function sanitizeAttributes(attributes, tag, options) {
+  const output = [];
+
+  for (const [rawName, rawValue] of attributes) {
+    const name = rawName.toLowerCase();
+    if (!ATTRIBUTE_NAME.test(name)) continue;
+    if (name.startsWith('on') || BLOCKED_ATTRIBUTES.has(name)) continue;
+
+    if (name === 'style') {
+      const style = sanitizeStyleAttribute(rawValue ?? '', options);
+      if (style) output.push(['style', style]);
+      continue;
+    }
+
+    if (URL_ATTRIBUTES.has(name)) {
+      if (!safeUrl(name, rawValue ?? '', options)) continue;
+      output.push([name, decodeEntities(rawValue ?? '')]);
+      continue;
+    }
+
+    if (name === 'target') {
+      if (rawValue && decodeEntities(rawValue).trim() === '_blank') output.push(['target', '_blank']);
+      continue;
+    }
+
+    output.push([name, rawValue === null ? null : decodeEntities(rawValue)]);
+  }
+
+  if (tag === 'a' && output.some(([name]) => name === 'href')) {
+    const rel = output.findIndex(([name]) => name === 'rel');
+    if (rel === -1) output.push(['rel', 'noopener noreferrer']);
+    else output[rel] = ['rel', 'noopener noreferrer'];
+  }
+
+  return output;
+}
+
+function renderAttributes(attributes) {
+  return attributes
+    .map(([name, value]) => value === null ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`)
+    .join('');
+}
+
+function sanitizeTag(openTag, options) {
+  const { tag, attributes, selfClosing } = openTag;
+  if (DROP_TAGS.has(tag)) return '';
+  if (!options.images && MEDIA_TAGS.has(tag)) return '';
+
+  const rendered = renderAttributes(sanitizeAttributes(attributes, tag, options));
+  if (selfClosing && !VOID_TAGS.has(tag)) return `<${tag}${rendered}></${tag}>`;
+  return `<${tag}${rendered}>`;
+}
+
+function closingTag(tag, options) {
+  if (DROP_TAGS.has(tag) || DROP_CONTENT_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
+  if (!options.images && MEDIA_TAGS.has(tag)) return '';
+  return `</${tag}>`;
+}
+
+export function sanitizeHtml(input, options = {}) {
+  const settings = { images: options.images !== false };
+  const source = String(input ?? '');
+  let output = '';
+  let index = 0;
+
+  while (index < source.length) {
+    const open = source.indexOf('<', index);
+    if (open === -1) {
+      output += source.slice(index);
+      break;
+    }
+
+    output += source.slice(index, open);
+
+    if (source.startsWith('<!--', open)) {
+      const end = source.indexOf('-->', open + 4);
+      index = end === -1 ? source.length : end + 3;
+      continue;
+    }
+
+    if (source.startsWith('<![CDATA[', open)) {
+      const end = source.indexOf(']]>', open + 9);
+      index = end === -1 ? source.length : end + 3;
+      continue;
+    }
+
+    const next = source[open + 1];
+    if (next === '!' || next === '?') {
+      const end = source.indexOf('>', open + 2);
+      index = end === -1 ? source.length : end + 1;
+      continue;
+    }
+
+    if (next === '/') {
+      const match = source.slice(open).match(/^<\s*\/\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
+      if (!match) {
+        output += '&lt;';
+        index = open + 1;
+        continue;
+      }
+      const end = findTagEnd(source, open + 2);
+      if (end === -1) break;
+      output += closingTag(match[1].toLowerCase(), settings);
+      index = end + 1;
+      continue;
+    }
+
+    if (!/[a-zA-Z]/.test(next ?? '')) {
+      output += '&lt;';
+      index = open + 1;
+      continue;
+    }
+
+    const end = findTagEnd(source, open + 1);
+    if (end === -1) break;
+
+    const rawTag = source.slice(open, end + 1);
+    const parsed = parseOpenTag(rawTag);
+    if (!parsed) {
+      output += '&lt;';
+      index = open + 1;
+      continue;
+    }
+
+    const { tag, selfClosing } = parsed;
+
+    if (tag === 'style') {
+      if (selfClosing) {
+        output += '<style></style>';
+        index = end + 1;
+        continue;
+      }
+      const closeStart = findClosingTagStart(source, 'style', end + 1);
+      if (closeStart === -1) {
+        output += `<style>${sanitizeStyleContent(source.slice(end + 1), settings)}</style>`;
+        index = source.length;
+        continue;
+      }
+      const closeEnd = findTagEnd(source, closeStart + 2);
+      output += `<style>${sanitizeStyleContent(source.slice(end + 1, closeStart), settings)}</style>`;
+      index = closeEnd === -1 ? source.length : closeEnd + 1;
+      continue;
+    }
+
+    if (DROP_CONTENT_TAGS.has(tag)) {
+      if (selfClosing) {
+        index = end + 1;
+        continue;
+      }
+      const closeEnd = findClosingTagEnd(source, tag, end + 1);
+      index = closeEnd === -1 ? source.length : closeEnd;
+      continue;
+    }
+
+    output += sanitizeTag(parsed, settings);
+    index = end + 1;
+  }
+
+  return output;
+}

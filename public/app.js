@@ -609,8 +609,8 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag' },
-        { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' },
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag html render' },
+        { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
         { id: 'imagegen-connections', label: 'Image gen - connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', label: 'Image gen - profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
@@ -621,6 +621,8 @@ const app = createApp({
         fontScale: 1,
         autoLoadLastChat: true,
         allowImages: true,
+        renderChatHtml: true,
+        renderNotesHtml: true,
         hideMessageButtons: true,
         characterPageSize: 20,
         customCss: '',
@@ -721,6 +723,11 @@ const app = createApp({
     },
     greetingPreviewHtml() {
       return this.renderMarkdown(this.selectedGreetingText ?? '');
+    },
+    creatorNotesHtml() {
+      const notes = String(this.characterEditForm.creator_notes ?? '');
+      if (!this.uiSettings.renderNotesHtml || !notes.trim()) return '';
+      return parseMarkdown(notes, { images: this.uiSettings.allowImages, html: true });
     },
     selectedProviderHasKey() {
       return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
@@ -1195,6 +1202,8 @@ const app = createApp({
           fontScale: this.uiSettings.fontScale,
           autoLoadLastChat: this.uiSettings.autoLoadLastChat,
           allowImages: this.uiSettings.allowImages,
+          renderChatHtml: this.uiSettings.renderChatHtml,
+          renderNotesHtml: this.uiSettings.renderNotesHtml,
           hideMessageButtons: this.uiSettings.hideMessageButtons,
           characterPageSize: this.uiSettings.characterPageSize,
           customCss: this.uiSettings.customCss,
@@ -1542,7 +1551,7 @@ const app = createApp({
       if (this.characterModalOpen) this.closeCharacterModal();
     },
     renderMarkdown(text) {
-      return parseMarkdown(text, { images: this.uiSettings.allowImages });
+      return parseMarkdown(text, { images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
     },
     renderMessage(message) {
       return this.renderMarkdown(message?.mes ?? '');
@@ -2523,7 +2532,7 @@ const app = createApp({
       if (!part || part.type !== 'text') {
         part = { type: 'text', text: '', blocks: [], draft: '' };
         this.streamingParts.push(part);
-        streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages });
+        streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
       }
       part.text += text;
       const result = streamParser.feed(text);
@@ -4015,6 +4024,110 @@ const app = createApp({
         this.extensionsSaving = false;
       }
     }
+  }
+});
+
+const NOTES_PREVIEW_STYLES = `
+:host {
+  display: block;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.55;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+:host img,
+:host video,
+:host svg {
+  max-width: 100%;
+  height: auto;
+}
+:host a {
+  color: var(--accent-strong);
+}
+:host p {
+  margin: 0.2em 0;
+}
+:host h1,
+:host h2,
+:host h3,
+:host h4,
+:host h5,
+:host h6 {
+  margin: 0.7em 0 0.3em;
+  font-size: 1em;
+}
+:host h1 {
+  font-size: 1.25em;
+}
+:host h2 {
+  font-size: 1.15em;
+}
+:host h3 {
+  font-size: 1.05em;
+}
+:host ul,
+:host ol {
+  margin: 0.4em 0;
+  padding-left: 1.4em;
+}
+:host li {
+  margin: 0.15em 0;
+}
+:host blockquote {
+  margin: 0.5em 0;
+  padding-left: 0.75em;
+  border-left: 3px solid var(--border);
+}
+:host code {
+  padding: 0.1em 0.3em;
+  background: rgba(35, 42, 52, 0.55);
+  border-radius: 4px;
+  font-size: 0.88em;
+}
+:host pre {
+  margin: 0.6em 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  background: rgba(16, 19, 26, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+:host pre code {
+  padding: 0;
+  background: transparent;
+}
+:host table {
+  width: 100%;
+  border-collapse: collapse;
+}
+:host th,
+:host td {
+  padding: 0.3em 0.5em;
+  border: 1px solid var(--border);
+}
+`;
+
+app.directive('notes-preview', {
+  mounted(element, binding) {
+    const root = element.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = NOTES_PREVIEW_STYLES;
+    root.appendChild(style);
+    element.notesPreviewContent = document.createElement('div');
+    root.appendChild(element.notesPreviewContent);
+    element.notesPreviewUpdate = value => {
+      element.notesPreviewContent.innerHTML = value || '';
+    };
+    element.notesPreviewUpdate(binding.value);
+  },
+  updated(element, binding) {
+    if (!element.notesPreviewUpdate || binding.value === binding.oldValue) return;
+    element.notesPreviewUpdate(binding.value);
+  },
+  unmounted(element) {
+    element.notesPreviewUpdate = null;
+    element.notesPreviewContent = null;
   }
 });
 

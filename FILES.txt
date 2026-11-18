@@ -22,8 +22,8 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images, settings including image generation profiles, and extension views
-public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, and in-memory image recovery
+public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
+public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, HTML rendering settings, and in-memory image recovery
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
@@ -33,7 +33,8 @@ public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
 public/extension-core/tools.js: tool registry with optional groups and human-facing summaries
-public/parser.js: markdown parser and one-shot renderer
+public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
+public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, normalization, and template import/export
 public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
@@ -99,6 +100,7 @@ tests/backends.test.js: backend discovery, enablement, model listing, connection
 tests/library.test.js: character, chat, card import, and avatar tests
 tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
+tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 tests/prompt.test.js: prompt assembly tests
 tests/context.test.js: context builder normalization, storage, and template tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests

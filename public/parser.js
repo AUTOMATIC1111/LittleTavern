@@ -1,3 +1,5 @@
+import { sanitizeHtml } from './html.js';
+
 export function escapeHtml(text) {
   return text ? text
     .replace(/&/g, '&amp;')
@@ -5,6 +7,162 @@ export function escapeHtml(text) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;') : "";
+}
+
+const HTML_BLOCK_TAGS = new Set([
+  'address', 'article', 'aside', 'audio', 'base', 'basefont', 'blockquote', 'body', 'canvas', 'caption',
+  'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir', 'div', 'dl', 'dt', 'fieldset',
+  'figcaption', 'figure', 'footer', 'form', 'frame', 'frameset', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'head', 'header', 'hgroup', 'hr', 'html', 'iframe', 'legend', 'li', 'link', 'main', 'math', 'menu',
+  'menuitem', 'nav', 'noframes', 'noscript', 'ol', 'optgroup', 'option', 'p', 'param', 'picture',
+  'pre', 'script', 'section', 'source', 'style', 'summary', 'svg', 'table', 'tbody', 'td', 'tfoot',
+  'th', 'thead', 'title', 'tr', 'track', 'ul', 'video', 'xmp'
+]);
+
+const HTML_RAW_TEXT_TAGS = new Set([
+  'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp'
+]);
+
+const HTML_VOID_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'
+]);
+
+const HTML_BLANK_LINE_TAGS = new Set(['p']);
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function htmlBlockTag(trimmed) {
+  const match = trimmed.match(/^<([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)/);
+  if (!match) return '';
+  const tag = match[1].toLowerCase();
+  return HTML_BLOCK_TAGS.has(tag) ? tag : '';
+}
+
+function isHtmlBlockComplete(block, content) {
+  const tag = block.tag;
+  const source = content.join('\n');
+  if (HTML_VOID_TAGS.has(tag)) return true;
+  if (HTML_RAW_TEXT_TAGS.has(tag)) return new RegExp(`</\\s*${escapeRegExp(tag)}\\b`, 'i').test(source);
+  if (HTML_BLANK_LINE_TAGS.has(tag) && content.slice(1).some(line => line.trim() === '')) return true;
+
+  const pattern = new RegExp(`<\\s*/?\\s*${escapeRegExp(tag)}\\b[^>]*>`, 'gis');
+  let depth = 0;
+  let opened = false;
+
+  for (const match of source.matchAll(pattern)) {
+    const token = match[0];
+    const closing = /^<\s*\//.test(token);
+    const selfClosing = /\/\s*>$/.test(token);
+    if (closing) depth -= 1;
+    else if (!selfClosing) {
+      depth += 1;
+      opened = true;
+    }
+  }
+
+  return opened && depth <= 0;
+}
+
+class HtmlProtector {
+  constructor() {
+    this.values = [];
+  }
+
+  add(value) {
+    this.values.push(value);
+    return `\uE002${this.values.length - 1}\uE003`;
+  }
+
+  restore(html) {
+    return html.replace(/\uE002(\d+)\uE003/g, (match, index) => this.values[Number(index)] ?? '');
+  }
+}
+
+function findInlineTagEnd(text, from) {
+  let quote = '';
+  for (let index = from; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (char === quote) quote = '';
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '>') return index;
+  }
+  return -1;
+}
+
+function protectInlineHtml(text, options, protector) {
+  let output = '';
+  let index = 0;
+
+  while (index < text.length) {
+    const open = text.indexOf('<', index);
+    if (open === -1) {
+      output += text.slice(index);
+      break;
+    }
+
+    output += text.slice(index, open);
+    if (isEscaped(text, open)) {
+      output += '<';
+      index = open + 1;
+      continue;
+    }
+
+    if (text.startsWith('<!--', open)) {
+      const end = text.indexOf('-->', open + 4);
+      index = end === -1 ? text.length : end + 3;
+      continue;
+    }
+
+    const next = text[open + 1];
+    if (next === '!' || next === '?') {
+      const end = text.indexOf('>', open + 2);
+      index = end === -1 ? text.length : end + 1;
+      continue;
+    }
+
+    const afterOpen = text.slice(open + 1);
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(afterOpen)) {
+      output += '<';
+      index = open + 1;
+      continue;
+    }
+
+    const tagMatch = afterOpen.match(/^\/?\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
+    if (!tagMatch) {
+      output += '<';
+      index = open + 1;
+      continue;
+    }
+
+    const end = findInlineTagEnd(text, open + 1);
+    if (end === -1) {
+      output += text.slice(open);
+      break;
+    }
+
+    const rawTag = text.slice(open, end + 1);
+    const tag = tagMatch[1].toLowerCase();
+    const closing = rawTag.startsWith('</');
+
+    if (!closing && HTML_RAW_TEXT_TAGS.has(tag)) {
+      const close = text.slice(end + 1).search(new RegExp(`</\\s*${escapeRegExp(tag)}\\b`, 'i'));
+      if (close === -1) break;
+      const closeEnd = findInlineTagEnd(text, end + 1 + close + 2);
+      index = closeEnd === -1 ? text.length : closeEnd + 1;
+      continue;
+    }
+
+    const sanitized = sanitizeHtml(rawTag, options);
+    if (sanitized) output += protector.add(sanitized);
+    index = end + 1;
+  }
+
+  return output;
 }
 
 const LATEX_SYMBOLS = {
@@ -371,7 +529,7 @@ function listTag(item) {
   return /^\d/.test(item.marker) ? 'ol' : 'ul';
 }
 
-function renderListLevel(items, start, indent, images, draft) {
+function renderListLevel(items, start, indent, parser, draft) {
   const tag = listTag(items[start]);
   const startNumber = tag === 'ol' ? parseInt(items[start].marker, 10) : 1;
   const startAttr = tag === 'ol' && Number.isFinite(startNumber) && startNumber > 1 ? ` start="${startNumber}"` : '';
@@ -393,11 +551,11 @@ function renderListLevel(items, start, indent, images, draft) {
       : '';
     const itemText = taskMatch ? (taskMatch[2] ?? '') : item.text;
     const itemClass = taskMatch ? ' class="task-list-item"' : '';
-    html += `<li${itemClass}>${task}${inlineFormatting(escapeHtml(itemText), images, draft && itemIndex === items.length - 1)}`;
+    html += `<li${itemClass}>${task}${parser.inlineText(itemText, draft && itemIndex === items.length - 1)}`;
 
     while (index < items.length && items[index].indent > indent) {
       const nestedIndent = items[index].indent;
-      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent, images, draft);
+      const [nestedHtml, nextIndex] = renderListLevel(items, index, nestedIndent, parser, draft);
       html += nestedHtml;
       index = nextIndex;
     }
@@ -409,12 +567,12 @@ function renderListLevel(items, start, indent, images, draft) {
   return [html, index];
 }
 
-function renderList(items, images, draft) {
+function renderList(items, parser, draft) {
   let html = '';
   let index = 0;
 
   while (index < items.length) {
-    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent, images, draft);
+    const [levelHtml, nextIndex] = renderListLevel(items, index, items[index].indent, parser, draft);
     html += levelHtml;
     index = nextIndex;
   }
@@ -427,6 +585,23 @@ export class MarkdownStreamParser {
     this.buffer = "";
     this.block = null;
     this.images = options.images !== false;
+    this.html = options.html !== false;
+  }
+
+  inlineText(text, draft = false) {
+    if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft);
+    const protector = new HtmlProtector();
+    const protectedText = protectInlineHtml(text, { images: this.images }, protector);
+    return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft));
+  }
+
+  inlineLines(lines, draft = false) {
+    if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft);
+    const protector = new HtmlProtector();
+    const body = lines
+      .map(line => escapeHtml(protectInlineHtml(line, { images: this.images }, protector)))
+      .join('<br>');
+    return protector.restore(inlineFormatting(body, this.images, draft));
   }
 
   processLine(line, block) {
@@ -441,9 +616,28 @@ export class MarkdownStreamParser {
       return { html: "", nextBlock: { ...block, content: [...block.content, line] } };
     }
 
+    if (block?.type === 'html') {
+      const content = [...block.content, line];
+      if (isHtmlBlockComplete(block, content)) {
+        return { html: this.renderBlock({ ...block, content }), nextBlock: null };
+      }
+      return { html: "", nextBlock: { ...block, content } };
+    }
+
     if (trimmed.startsWith('```')) {
       const lang = trimmed.slice(3).trim();
       return { html: this.renderBlock(block), nextBlock: { type: 'code', content: [], lang } };
+    }
+
+    if (this.html) {
+      const tag = htmlBlockTag(trimmed);
+      if (tag) {
+        const nextBlock = { type: 'html', tag, content: [line] };
+        if (isHtmlBlockComplete(nextBlock, nextBlock.content)) {
+          return { html: this.renderBlock(block) + this.renderBlock(nextBlock), nextBlock: null };
+        }
+        return { html: this.renderBlock(block), nextBlock };
+      }
     }
 
     const quoteMatch = line.match(/^\s*>\s?(.*)$/);
@@ -511,7 +705,7 @@ export class MarkdownStreamParser {
     }
     if (headerMatch) {
       const lvl = headerMatch[1].length;
-      const hHtml = `<h${lvl}>${inlineFormatting(escapeHtml(headerMatch[2]), this.images)}</h${lvl}>`;
+      const hHtml = `<h${lvl}>${this.inlineText(headerMatch[2])}</h${lvl}>`;
       return { html: html + hHtml, nextBlock: null };
     }
 
@@ -533,8 +727,11 @@ export class MarkdownStreamParser {
       const langEscaped = escapeHtml(lang);
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
+    if (type === 'html') {
+      return sanitizeHtml(content.join('\n'), { images: this.images });
+    }
     if (type === 'list') {
-      return renderList(block.items, this.images, draft);
+      return renderList(block.items, this, draft);
     }
     if (type === 'table') {
       if (content.length === 0) return "";
@@ -543,24 +740,24 @@ export class MarkdownStreamParser {
       const startIndex = (hasHeader && content.length > 0) ? 1 : 0;
 
       if (hasHeader && content.length > 0) {
-        const ths = content[0].map((cell, column) => `<th${alignmentStyle(alignments, column)}>${inlineFormatting(escapeHtml(cell), this.images)}</th>`).join('');
+        const ths = content[0].map((cell, column) => `<th${alignmentStyle(alignments, column)}>${this.inlineText(cell)}</th>`).join('');
         html += `<thead><tr>${ths}</tr></thead>`;
       }
       html += '<tbody>';
       for (let i = startIndex; i < content.length; i++) {
-        const tds = content[i].map((cell, column) => `<td${alignmentStyle(alignments, column)}>${inlineFormatting(escapeHtml(cell), this.images)}</td>`).join('');
+        const tds = content[i].map((cell, column) => `<td${alignmentStyle(alignments, column)}>${this.inlineText(cell)}</td>`).join('');
         html += `<tr>${tds}</tr>`;
       }
       html += '</tbody></table></div>';
       return html;
     }
     if (type === 'quote') {
-      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images });
+      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html });
       return `<blockquote>${inner}</blockquote>`;
     }
     if (type === 'paragraph') {
-      const body = content.map(escapeHtml).join('<br>');
-      return `<p class="markdown-paragraph">${inlineFormatting(body, this.images, draft)}</p>`;
+      const body = this.inlineLines(content, draft);
+      return `<p class="markdown-paragraph">${body}</p>`;
     }
     return "";
   }
