@@ -13,6 +13,40 @@ function clone(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
+function storedParts(message) {
+  return Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+}
+
+function textGroups(parts, deletedParts) {
+  const groups = [];
+  let current = null;
+  let bridged = false;
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
+    if (part?.type === 'text') {
+      if (current && bridged) {
+        current.indices.push(index);
+      } else {
+        current = { start: index, indices: [index] };
+        groups.push(current);
+      }
+      bridged = false;
+      continue;
+    }
+    if (part?.type === 'tool' && deletedParts[index] === true) {
+      bridged = current !== null;
+      continue;
+    }
+    current = null;
+    bridged = false;
+  }
+  return groups;
+}
+
+function textGroupAt(parts, deletedParts, partIndex) {
+  return textGroups(parts, deletedParts).find(group => group.indices.includes(partIndex)) || null;
+}
+
 function sizeEditor(element) {
   const current = element.offsetHeight;
   const content = element.scrollHeight;
@@ -31,6 +65,7 @@ export async function setup(api, extension) {
     partDrafts: {},
     toolDrafts: {},
     toolErrors: {},
+    deletedParts: {},
     reasoningDraft: '',
     toolEditing: false,
     saving: false
@@ -60,6 +95,32 @@ export async function setup(api, extension) {
     return state.index === index;
   }
 
+  function groupText(parts, group) {
+    return group.indices
+      .map(index => {
+        const draft = state.partDrafts[index];
+        if (typeof draft === 'string') return draft;
+        const text = parts[index]?.text;
+        return typeof text === 'string' ? text : '';
+      })
+      .join('');
+  }
+
+  function deleteToolPart(partIndex) {
+    if (state.index === null) return;
+    state.deletedParts = { ...state.deletedParts, [partIndex]: true };
+    if (state.toolDrafts[partIndex]) {
+      const drafts = { ...state.toolDrafts };
+      delete drafts[partIndex];
+      state.toolDrafts = drafts;
+    }
+    if (state.toolErrors[partIndex]) {
+      const errors = { ...state.toolErrors };
+      delete errors[partIndex];
+      state.toolErrors = errors;
+    }
+  }
+
   function beginEditing(index) {
     if (state.index !== null || api.activity.isBusy()) return;
     const messages = api.messages.get();
@@ -75,6 +136,7 @@ export async function setup(api, extension) {
     state.partDrafts = {};
     state.toolDrafts = {};
     state.toolErrors = {};
+    state.deletedParts = {};
     if (Array.isArray(message.extra?.parts)) {
       message.extra.parts.forEach((part, partIndex) => {
         if (part?.type === 'text') state.partDrafts[partIndex] = typeof part.text === 'string' ? part.text : '';
@@ -99,6 +161,7 @@ export async function setup(api, extension) {
     state.partDrafts = {};
     state.toolDrafts = {};
     state.toolErrors = {};
+    state.deletedParts = {};
     state.reasoningDraft = '';
     state.saving = false;
     restoreBottomOnMount = false;
@@ -138,22 +201,50 @@ export async function setup(api, extension) {
     const toolErrors = {};
 
     if (originalParts) {
-      updatedParts = originalParts.map((part, partIndex) => {
+      const groups = textGroups(originalParts, state.deletedParts);
+      const groupByPart = new Map();
+      for (const group of groups) {
+        for (const partIndex of group.indices) groupByPart.set(partIndex, group);
+      }
+
+      const nextParts = [];
+      originalParts.forEach((part, partIndex) => {
         if (part?.type === 'text') {
+          const group = groupByPart.get(partIndex) || { start: partIndex, indices: [partIndex] };
+          if (group.start !== partIndex) return;
+          if (group.indices.length > 1) {
+            const text = groupText(originalParts, group);
+            const originalText = group.indices.map(groupIndex => originalParts[groupIndex]?.text || '').join('');
+            if (text !== originalText) textChanged = true;
+            partsChanged = true;
+            nextParts.push({ ...part, text });
+            return;
+          }
           const nextText = state.partDrafts[partIndex];
           const text = typeof nextText === 'string' ? nextText : (part.text || '');
           if (text !== (part.text || '')) textChanged = true;
-          return { ...part, text };
+          nextParts.push({ ...part, text });
+          return;
         }
 
         if (part?.type === 'tool' && state.toolEditing) {
+          if (state.deletedParts[partIndex] === true) {
+            partsChanged = true;
+            return;
+          }
           const draft = state.toolDrafts[partIndex];
-          if (!draft) return part;
+          if (!draft) {
+            nextParts.push(part);
+            return;
+          }
           const nextArguments = typeof draft.arguments === 'string' ? draft.arguments : (part.arguments || '');
           const nextResult = typeof draft.result === 'string' ? draft.result : (part.result || '');
           const argumentsChanged = nextArguments !== (part.arguments || '');
           const resultChanged = nextResult !== (part.result || '');
-          if (!argumentsChanged && !resultChanged) return part;
+          if (!argumentsChanged && !resultChanged) {
+            nextParts.push(part);
+            return;
+          }
 
           const tool = tools.find(item => item.name === part.name);
           const validation = validateToolPart(tool, nextArguments, nextResult, {
@@ -166,21 +257,24 @@ export async function setup(api, extension) {
               result: validation.resultError
             };
             toolInvalid = true;
-            return part;
+            nextParts.push(part);
+            return;
           }
 
           partsChanged = true;
-          return {
+          nextParts.push({
             ...part,
             arguments: nextArguments,
             result: nextResult,
             display: nextResult,
             error: ''
-          };
+          });
+          return;
         }
 
-        return part;
+        nextParts.push(part);
       });
+      updatedParts = nextParts;
       if (textChanged) nextMes = updatedParts.filter(part => part.type === 'text').map(part => part.text || '').join('');
     } else {
       textChanged = state.draft !== (message.mes || '');
@@ -335,14 +429,23 @@ export async function setup(api, extension) {
 
   const MessageEditor = {
     props: ['message', 'index', 'part', 'partIndex'],
-    template: `<textarea class="message-edit-input" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    template: `<textarea v-if="primary" class="message-edit-input" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
     computed: {
       hasPart() {
         return Number.isInteger(this.partIndex) && this.part?.type === 'text';
       },
+      group() {
+        if (!this.hasPart) return null;
+        return textGroupAt(storedParts(this.message), state.deletedParts, this.partIndex);
+      },
+      primary() {
+        if (!this.hasPart) return true;
+        return !this.group || this.group.start === this.partIndex;
+      },
       value() {
-        if (this.hasPart) return state.partDrafts[this.partIndex] ?? '';
-        return state.draft;
+        if (!this.hasPart) return state.draft;
+        if (this.group) return groupText(storedParts(this.message), this.group);
+        return state.partDrafts[this.partIndex] ?? '';
       },
       saving() {
         return state.saving;
@@ -366,10 +469,21 @@ export async function setup(api, extension) {
         return parts.findIndex(part => part?.type === 'text') === this.partIndex;
       },
       onInput(event) {
-        if (this.hasPart) state.partDrafts[this.partIndex] = event.target.value;
-        else state.draft = event.target.value;
+        if (!this.hasPart) {
+          state.draft = event.target.value;
+          return;
+        }
+        if (this.group && this.group.indices.length > 1) {
+          state.partDrafts[this.group.start] = event.target.value;
+          for (const index of this.group.indices) {
+            if (index !== this.group.start) state.partDrafts[index] = '';
+          }
+          return;
+        }
+        state.partDrafts[this.partIndex] = event.target.value;
       },
       resize() {
+        if (!this.primary) return;
         sizeEditor(this.$el);
       }
     }
@@ -378,10 +492,13 @@ export async function setup(api, extension) {
   const ToolEditor = {
     props: ['message', 'index', 'part', 'partIndex'],
     template: `
-      <div class="message-tool-editor" :class="{ 'tool-error': part.error }">
+      <div v-if="!deleted" class="message-tool-editor" :class="{ 'tool-error': part.error }">
         <div class="message-tool-editor-head">
           <span class="message-tool-name">{{ part.name }}</span>
           <span class="message-tool-call-id">{{ part.callId }}</span>
+          <button type="button" class="tool-edit-delete" title="Delete tool call" aria-label="Delete tool call" data-tool-delete :disabled="saving" @click="remove">
+            <span class="icon icon-trash" aria-hidden="true"></span>
+          </button>
         </div>
         <label class="tool-edit-field">
           <span class="tool-edit-label">Request JSON</span>
@@ -403,6 +520,9 @@ export async function setup(api, extension) {
       </div>
     `,
     computed: {
+      deleted() {
+        return state.deletedParts[this.partIndex] === true;
+      },
       draft() {
         const current = state.toolDrafts[this.partIndex];
         if (current) return current;
@@ -459,7 +579,11 @@ export async function setup(api, extension) {
           state.toolErrors = errors;
         }
       },
+      remove() {
+        deleteToolPart(this.partIndex);
+      },
       resize() {
+        if (this.deleted) return;
         this.$el.querySelectorAll('textarea').forEach(sizeEditor);
       }
     }
@@ -494,6 +618,7 @@ export async function setup(api, extension) {
         if (!next) {
           state.toolDrafts = {};
           state.toolErrors = {};
+          state.deletedParts = {};
         }
         this.saving = true;
         try {
@@ -558,7 +683,7 @@ export async function setup(api, extension) {
 
   function handleOutside(event) {
     if (state.index === null) return;
-    if (event.target.closest?.('[data-message-edit], [data-message-delete]')) return;
+    if (event.target.closest?.('[data-message-edit], [data-message-delete], [data-tool-delete]')) return;
     const article = event.target.closest?.('[data-message-index]');
     if (article && Number(article.dataset.messageIndex) === state.index) return;
     saveEditing();

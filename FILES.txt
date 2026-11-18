@@ -47,7 +47,7 @@ public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by th
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
-extensions/message-editing/client.js: per-part message and reasoning editing extension client
+extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion and text merging
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
