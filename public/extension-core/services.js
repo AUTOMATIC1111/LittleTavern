@@ -25,6 +25,14 @@ export function removeMessage(index, options) {
   return requireApp().extensionRemoveMessage(index, options);
 }
 
+export function attachMessageImage(index, image, options) {
+  return requireApp().extensionAttachImage(index, image, options);
+}
+
+export function removeMessageImage(index, imageId, options) {
+  return requireApp().extensionRemoveImage(index, imageId, options);
+}
+
 export function notify(message) {
   requireApp().extensionNotify(message);
 }

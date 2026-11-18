@@ -58,6 +58,15 @@ export const api = {
   }),
   updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
   deleteCharacter: characterId => jsonRequest(characterPath(characterId), 'DELETE'),
+  uploadCharacterImage: (characterId, blob, options = {}) => request(characterPath(characterId, '/images'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': blob.type || 'application/octet-stream',
+      ...(options.id ? { 'X-Image-Id': options.id } : {})
+    },
+    body: blob
+  }),
+  deleteCharacterImage: (characterId, imageId) => jsonRequest(characterPath(characterId, `/images/${encodeURIComponent(imageId)}`), 'DELETE'),
   uploadAvatar: (characterId, file) => request(characterPath(characterId, '/avatar'), {
     method: 'PUT',
     headers: { 'Content-Type': file.type || 'application/octet-stream' },

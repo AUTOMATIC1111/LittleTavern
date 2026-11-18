@@ -50,6 +50,7 @@ import {
   testProviderConnection
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
+import { deleteCharacterImage, readCharacterImage, saveCharacterImage } from './lib/character-images.js';
 import {
   createImagegenConnection,
   createImagegenProfile,
@@ -70,6 +71,7 @@ const PUBLIC_ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
+const MAX_CHAT_IMAGE_BYTES = 32 * 1024 * 1024;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -284,18 +286,20 @@ async function handleGenerate(request, response) {
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
+  const imagesMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images$/);
+  const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((avatarMatch || metaMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || metaMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
     return true;
@@ -367,6 +371,74 @@ async function handleCharacterRoutes(request, response, pathname) {
       }
       return true;
     }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
+  if (imagesMatch) {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    let body;
+    try {
+      body = await readBody(request, MAX_CHAT_IMAGE_BYTES);
+    } catch (error) {
+      if (error.status === 413) {
+        sendJson(response, 413, { error: 'Image is too large' });
+        return true;
+      }
+      throw error;
+    }
+    try {
+      const image = await saveCharacterImage(user, characterId, body, request.headers['x-image-id']);
+      sendJson(response, 201, { image });
+    } catch (error) {
+      sendJson(response, error.message === 'Character not found' ? 404 : 400, { error: error.message });
+    }
+    return true;
+  }
+
+  if (imageMatch) {
+    let fileName;
+    try {
+      fileName = decodeURIComponent(imageMatch[2]);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid image name' });
+      return true;
+    }
+
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      try {
+        const image = await readCharacterImage(user, characterId, fileName);
+        if (request.headers['if-none-match'] === image.etag) {
+          response.writeHead(304, { ETag: image.etag });
+          response.end();
+          return true;
+        }
+        response.writeHead(200, {
+          'Content-Type': image.contentType,
+          'Content-Length': image.data.length,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          ETag: image.etag,
+          'X-Content-Type-Options': 'nosniff'
+        });
+        response.end(request.method === 'HEAD' ? undefined : image.data);
+      } catch (error) {
+        sendJson(response, error.message === 'Image not found' ? 404 : 400, { error: error.message });
+      }
+      return true;
+    }
+
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await deleteCharacterImage(user, characterId, fileName));
+      } catch (error) {
+        sendJson(response, error.message === 'Character not found' ? 404 : 400, { error: error.message });
+      }
+      return true;
+    }
+
     sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }

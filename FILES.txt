@@ -12,19 +12,20 @@ lib/context.js: per-user context builder layout, lifecycle prompt overrides, and
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, and avatar storage
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, avatar storage, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
+lib/character-images.js: generated image storage under characters/imagegen/chats, serving, deletion, and restore
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat, settings including image generation profiles, and extension views
-public/app.js: Vue application state, session flow, tool calling loop, and settings categories
-public/http.js: client HTTP helpers including image generation profile and generation requests
-public/api.js: public extension API facade including prompt transforms, raw generation, image generation, and provider metadata
+public/index.html: Vue shell and profile picker, tabbed chat with message images, settings including image generation profiles, and extension views
+public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, and in-memory image recovery
+public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
+public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, settings panel, tab, and body registries
 public/extension-core/activity.js: shared busy state for extensions
@@ -76,7 +77,7 @@ extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catal
 extensions/imagegen-a1111/manifest.json: AUTOMATIC1111 image generation provider manifest
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
 extensions/imagegen-chat/manifest.json: chat image generation extension manifest
-extensions/imagegen-chat/client.js: Generate Image composer button, IMG temporary tab with streaming reasoning and prompt, image gallery, profile setting, and Context Builder prompt override item
+extensions/imagegen-chat/client.js: Generate Image composer button, IMG temporary tab with streaming reasoning and prompt, image gallery, add-to-chat action, profile setting, and Context Builder prompt override item
 extensions/imagegen-chat/style.css: chat image button, IMG tab, and gallery styles
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
@@ -102,6 +103,7 @@ tests/prompt.test.js: prompt assembly tests
 tests/context.test.js: context builder normalization, storage, and template tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
+tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests

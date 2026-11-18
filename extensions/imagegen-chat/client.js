@@ -92,6 +92,7 @@ export async function setup(api, extension) {
         textGenerating: false,
         textEditable: false,
         imageGenerating: false,
+        attaching: false,
         images: [],
         imageIndex: 0,
         expectedWidth: 0,
@@ -106,7 +107,7 @@ export async function setup(api, extension) {
       let stopRequested = false;
       let activityActive = false;
 
-      const currentImage = computed(() => view.images[view.imageIndex] || '');
+      const currentImage = computed(() => view.images[view.imageIndex] || null);
       const renderedReasoning = computed(() => api.ui.renderMarkdown(view.reasoningText));
       const canvasStyle = computed(() => {
         if (!view.expectedWidth || !view.expectedHeight) return { width: '100%', minHeight: '280px' };
@@ -158,7 +159,13 @@ export async function setup(api, extension) {
           if (!image || typeof image.base64 !== 'string' || !image.base64) {
             throw new Error('Image generation returned no image.');
           }
-          view.images.push(`data:${image.mime || 'image/png'};base64,${image.base64}`);
+          view.images.push({
+            src: `data:${image.mime || 'image/png'};base64,${image.base64}`,
+            base64: image.base64,
+            mime: image.mime || 'image/png',
+            width: image.width,
+            height: image.height
+          });
           view.imageIndex = view.images.length - 1;
         } catch (error) {
           if (disposed) return;
@@ -273,6 +280,31 @@ export async function setup(api, extension) {
         view.reasoningOpen = !view.reasoningOpen;
       }
 
+      async function attachCurrentImage() {
+        if (view.attaching || !currentImage.value) return;
+        const messages = api.messages.get();
+        if (messages.length === 0) {
+          view.error = 'Open a chat before adding an image.';
+          return;
+        }
+        view.attaching = true;
+        view.notice = '';
+        view.error = '';
+        try {
+          await api.messages.attachImage(messages.length - 1, {
+            base64: currentImage.value.base64,
+            mime: currentImage.value.mime,
+            width: currentImage.value.width,
+            height: currentImage.value.height
+          });
+          view.notice = 'Image added to chat.';
+        } catch (error) {
+          view.error = error.message || 'Failed to add image to chat.';
+        } finally {
+          view.attaching = false;
+        }
+      }
+
       function onPromptInput(event) {
         view.promptText = event.target.value;
       }
@@ -313,6 +345,7 @@ export async function setup(api, extension) {
         canGoPrevious,
         canGoNext,
         toggleReasoning,
+        attachCurrentImage,
         onPromptInput,
         previous,
         nextOrGenerate,
@@ -328,7 +361,7 @@ export async function setup(api, extension) {
             </button>
             <div class="imagegen-chat-frame">
               <div class="imagegen-chat-canvas" :class="{ placeholder: !currentImage }" :style="canvasStyle">
-                <img v-if="currentImage" :src="currentImage" alt="Generated image">
+                <img v-if="currentImage" :src="currentImage.src" alt="Generated image">
                 <p v-else-if="!view.imageGenerating" class="muted">No image yet.</p>
                 <div v-if="view.imageGenerating" class="imagegen-chat-generating">
                   <span>Generating...</span>
@@ -364,6 +397,9 @@ export async function setup(api, extension) {
               aria-label="Image prompt"
               @input="onPromptInput"
             ></textarea>
+          </div>
+          <div class="imagegen-chat-attach-row">
+            <button type="button" class="imagegen-chat-attach" :disabled="!currentImage || view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
           </div>
           <p v-if="view.notice" class="muted">{{ view.notice }}</p>
           <p v-if="view.error" class="error">{{ view.error }}</p>

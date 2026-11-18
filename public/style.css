@@ -3617,3 +3617,102 @@ small {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+.message-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.message-image {
+  position: relative;
+}
+
+.message-image-open {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  line-height: 0;
+  cursor: zoom-in;
+}
+
+.message-image img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 360px;
+  max-height: 320px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.message-image-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: rgba(15, 17, 21, 0.68);
+  border: 0;
+  border-radius: 7px;
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.message-image:hover .message-image-remove,
+.message-image:focus-within .message-image-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message-image-remove:hover {
+  color: var(--danger);
+}
+
+.message-image-remove .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.image-dialog-backdrop {
+  z-index: 130;
+}
+
+.image-dialog {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 96vw;
+  max-height: 94vh;
+}
+
+.image-dialog img {
+  display: block;
+  max-width: 94vw;
+  max-height: 92vh;
+  border-radius: 10px;
+  object-fit: contain;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.image-dialog-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 2;
+  background: rgba(15, 17, 21, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}

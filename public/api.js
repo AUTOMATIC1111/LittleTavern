@@ -7,6 +7,8 @@ import {
   removeMessage,
   notify,
   openTemporaryTab as openTemporaryTabService,
+  attachMessageImage,
+  removeMessageImage,
   closeTemporaryTab as closeTemporaryTabService,
   buildMessageContext,
   getLifecyclePrompt,
@@ -276,6 +278,33 @@ export const api = Object.freeze({
     async remove(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
       return removeMessage(index, options);
+    },
+
+    /**
+     * Upload an image and attach it to a message.
+     * @param {number} index Message index.
+     * @param {{base64: string, mime?: string, width?: number, height?: number}} image
+     * @param {{source?: string}} [options]
+     * @returns {Promise<Object>} The stored image record.
+     */
+    async attachImage(index, image, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      if (!image || typeof image !== 'object' || Array.isArray(image)) throw new Error('image must be an object');
+      if (typeof image.base64 !== 'string' || !image.base64) throw new Error('image.base64 is required');
+      return attachMessageImage(index, image, options);
+    },
+
+    /**
+     * Remove an attached image from a message.
+     * @param {number} index Message index.
+     * @param {string} imageId
+     * @param {{source?: string}} [options]
+     * @returns {Promise<ChatInfo>}
+     */
+    async removeImage(index, imageId, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      if (typeof imageId !== 'string' || !imageId) throw new Error('imageId is required');
+      return removeMessageImage(index, imageId, options);
     },
 
     /**
