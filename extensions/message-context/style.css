@@ -108,6 +108,11 @@
   border-radius: 3px;
 }
 
+.context-cell-uncached {
+  background: transparent;
+  border: 2px dotted #8b93a7;
+}
+
 .context-cell-part {
   flex-basis: 0;
   min-width: 0;
@@ -132,6 +137,11 @@
   width: 12px;
   height: 12px;
   border-radius: 3px;
+}
+
+.context-legend-swatch-uncached {
+  border: 2px dotted #8b93a7;
+  background-clip: padding-box;
 }
 
 .context-legend-label {

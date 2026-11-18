@@ -14,6 +14,7 @@ const CATEGORIES = {
 };
 
 const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
+const CACHE_COLOR = '#8b93a7';
 const CELL_TOKENS = 100;
 const tokenCountCache = new Map();
 
@@ -252,6 +253,9 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
   const knownOutputTokens = Number.isFinite(usage?.completion_tokens)
     ? usage.completion_tokens
     : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
+  const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
+    ? usage.prompt_tokens_details.cached_tokens
+    : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
 
   const promptCounted = [];
   promptSource.forEach((segment, index) => {
@@ -288,7 +292,7 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
   });
 
   if (promptCounted.length === 0 && outputCounted.length === 0) {
-    return { matrix: [], legend: [], total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
+    return { matrix: [], legend: [], cache: null, total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
   }
 
   const promptGroup = enrichGroup(promptCounted, knownPromptTokens);
@@ -298,6 +302,9 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
   const outputConverted = convertGroup(outputGroup, unit);
   const enriched = [...promptConverted.segments, ...outputConverted.segments];
   const total = promptConverted.total + outputConverted.total;
+  const cachedPrompt = cachedTokens === null || unit !== 'tok'
+    ? null
+    : Math.min(Math.max(cachedTokens, 0), promptConverted.total);
 
   const legendCounter = new Map();
   for (const segment of enriched) {
@@ -331,6 +338,13 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
 
     let remaining = capacity;
     const parts = [];
+    const cellStart = cellIndex * CELL_TOKENS;
+    const cellEnd = cellStart + capacity;
+    let cache = null;
+    if (cachedPrompt !== null && cellStart < promptConverted.total) {
+      const promptEnd = Math.min(cellEnd, promptConverted.total);
+      cache = promptEnd > cachedPrompt ? 'uncached' : 'cached';
+    }
 
     while (remaining > 0.0001 && segmentIndex < enriched.length) {
       const segment = enriched[segmentIndex];
@@ -361,6 +375,14 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
       parts.push({ category: null, label: 'Empty', color: 'transparent', amount: remaining, approx: false });
     }
 
+    let dominantColor = CACHE_COLOR;
+    let dominantAmount = 0;
+    for (const part of parts) {
+      if (!part.category || part.amount <= dominantAmount) continue;
+      dominantColor = part.color;
+      dominantAmount = part.amount;
+    }
+
     const tooltipParts = parts
       .filter(part => part.category)
       .map(part => `${part.label}: ${part.approx ? '~' : ''}${formatCount(part.amount)} ${unit}`);
@@ -368,6 +390,8 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
     matrix.push({
       index: cellIndex,
       parts,
+      cache,
+      cacheColor: dominantColor,
       tooltip: tooltipParts.length ? tooltipParts.join('\n') : 'No tokens'
     });
   }
@@ -375,6 +399,13 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
   return {
     matrix,
     legend,
+    cache: cachedPrompt === null ? null : {
+      color: CACHE_COLOR,
+      cached: cachedPrompt,
+      uncached: Math.max(0, promptConverted.total - cachedPrompt),
+      cachedLabel: `${formatCount(cachedPrompt)} ${unit}`,
+      uncachedLabel: `${formatCount(Math.max(0, promptConverted.total - cachedPrompt))} ${unit}`
+    },
     total,
     unit,
     approx: enriched.some(segment => segment.approx),
@@ -417,7 +448,7 @@ export async function setup(api, extension) {
           <section class="context-column context-matrix-column">
             <h3>Context map</h3>
             <div v-if="contextMap.matrix.length" class="context-matrix">
-              <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :title="cell.tooltip">
+              <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :class="{ 'context-cell-uncached': cell.cache === 'uncached' }" :style="cell.cache === 'uncached' ? { borderColor: cell.cacheColor } : null" :title="cell.tooltip">
                 <span v-for="(part, partIndex) in cell.parts" :key="partIndex" class="context-cell-part" :style="{ flexGrow: part.amount, backgroundColor: part.color }"></span>
               </div>
             </div>
@@ -426,12 +457,24 @@ export async function setup(api, extension) {
 
           <section class="context-column">
             <h3>Legend</h3>
-            <div v-if="contextMap.legend.length" class="context-legend">
+            <div v-if="contextMap.legend.length || contextMap.cache" class="context-legend">
               <div v-for="item in contextMap.legend" :key="item.category" class="context-legend-item">
                 <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
                 <span class="context-legend-label">{{ item.label }}</span>
                 <span class="context-legend-value">{{ item.value }}</span>
               </div>
+              <template v-if="contextMap.cache">
+                <div class="context-legend-item">
+                  <span class="context-legend-swatch" :style="{ backgroundColor: contextMap.cache.color }"></span>
+                  <span class="context-legend-label">Cached</span>
+                  <span class="context-legend-value">{{ contextMap.cache.cachedLabel }}</span>
+                </div>
+                <div class="context-legend-item">
+                  <span class="context-legend-swatch context-legend-swatch-uncached" :style="{ backgroundColor: contextMap.cache.color, borderColor: contextMap.cache.color }"></span>
+                  <span class="context-legend-label">Uncached</span>
+                  <span class="context-legend-value">{{ contextMap.cache.uncachedLabel }}</span>
+                </div>
+              </template>
             </div>
             <p v-else class="context-empty">No categories.</p>
           </section>
