@@ -133,6 +133,40 @@ test('counts message tokens through the llama.cpp chat template', async () => {
   assert.deepEqual(calls[1].body, { content: '<|user|>Hi<|assistant|>', add_special: true });
 });
 
+test('sends the llama.cpp api key to model, props, and token endpoints', async () => {
+  const authUser = { handle: 'llama-auth-user' };
+  await providers.saveProvider(authUser, 'llama', {
+    type: 'llamacpp',
+    baseUrl: 'http://llama.test:8080/v1',
+    apiKey: 'llama-secret',
+    defaultModel: 'm',
+    makeDefault: true
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, headers: options.headers });
+    if (url.endsWith('/v1/models')) return jsonResponse({ data: [{ id: 'm' }] });
+    if (url.endsWith('/props')) return jsonResponse({});
+    if (url.endsWith('/apply-template')) return jsonResponse({ prompt: 'prompt' });
+    return jsonResponse({ tokens: [1, 2] });
+  };
+
+  await providers.listProviderModels(authUser, 'llama', {}, { fetch: fakeFetch });
+  await providers.countTokens(authUser, {
+    provider: 'llama',
+    messages: [{ role: 'user', content: 'Hi' }]
+  }, { fetch: fakeFetch });
+
+  assert.deepEqual(calls.map(call => call.url), [
+    'http://llama.test:8080/v1/models',
+    'http://llama.test:8080/props',
+    'http://llama.test:8080/apply-template',
+    'http://llama.test:8080/tokenize'
+  ]);
+  assert.ok(calls.every(call => call.headers.Authorization === 'Bearer llama-secret'));
+});
+
 test('rejects token counting for backends that do not support it', async () => {
   await providers.saveProvider(user, 'vllm', {
     type: 'vllm',

@@ -13,6 +13,13 @@ function addUnique(list, value) {
   if (typeof value === 'string' && value && !list.includes(value)) list.push(value);
 }
 
+function authHeaders(apiKey, headers = {}) {
+  if (typeof apiKey === 'string' && apiKey.length > 0) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
+
 async function listModels({ config, fetchImpl, signal }) {
   const items = await fetchOpenAiModels({
     baseUrl: config.baseUrl,
@@ -26,7 +33,7 @@ async function listModels({ config, fetchImpl, signal }) {
   try {
     props = await fetchJson(fetchImpl, `${serverRoot(config.baseUrl)}/props`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: authHeaders(config.apiKey, { Accept: 'application/json' }),
       signal
     });
   } catch (error) {
@@ -65,13 +72,13 @@ async function listModels({ config, fetchImpl, signal }) {
   return models;
 }
 
-async function postJson(fetchImpl, url, body, signal) {
+async function postJson(fetchImpl, url, body, apiKey, signal) {
   const response = await fetchImpl(url, {
     method: 'POST',
-    headers: {
+    headers: authHeaders(apiKey, {
       'Content-Type': 'application/json',
       Accept: 'application/json'
-    },
+    }),
     body: JSON.stringify(body),
     signal
   });
@@ -156,7 +163,7 @@ export default {
     let special = addSpecial;
 
     if (Array.isArray(messages)) {
-      const template = await postJson(fetchImpl, `${root}/apply-template`, { messages }, signal);
+      const template = await postJson(fetchImpl, `${root}/apply-template`, { messages }, config.apiKey, signal);
       if (typeof template.prompt !== 'string') {
         throw new Error('llama.cpp returned no prompt for the messages');
       }
@@ -169,7 +176,7 @@ export default {
     const result = await postJson(fetchImpl, `${root}/tokenize`, {
       content,
       add_special: special
-    }, signal);
+    }, config.apiKey, signal);
 
     if (!Array.isArray(result.tokens)) {
       throw new Error('llama.cpp returned no tokens');
