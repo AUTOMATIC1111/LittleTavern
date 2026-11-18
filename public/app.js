@@ -300,13 +300,29 @@ function mergeTimings(current, next) {
   return result;
 }
 
+function normalizeToolImages(value) {
+  if (!Array.isArray(value)) return [];
+  const images = [];
+  for (const image of value) {
+    if (!isPlainObjectValue(image)) continue;
+    if (typeof image.base64 !== 'string' || !image.base64) continue;
+    images.push({
+      base64: image.base64,
+      mime: typeof image.mime === 'string' && image.mime ? image.mime : 'image/png',
+      width: Number.isInteger(image.width) ? image.width : null,
+      height: Number.isInteger(image.height) ? image.height : null
+    });
+  }
+  return images;
+}
+
 function normalizeToolOutput(output) {
   if (typeof output === 'string') {
-    return { content: output, display: output, error: '', data: null };
+    return { content: output, display: output, error: '', data: null, images: [] };
   }
   if (!isPlainObjectValue(output)) {
     const text = output === undefined || output === null ? '' : String(output);
-    return { content: text, display: text, error: '', data: null };
+    return { content: text, display: text, error: '', data: null, images: [] };
   }
   const content = typeof output.content === 'string'
     ? output.content
@@ -314,7 +330,14 @@ function normalizeToolOutput(output) {
   const display = typeof output.display === 'string' ? output.display : content;
   const error = typeof output.error === 'string' ? output.error : '';
   const data = isPlainObjectValue(output.data) ? JSON.parse(JSON.stringify(output.data)) : null;
-  return { content: content || (error ? `Error: ${error}` : ''), display: display || content || error, error, data };
+  const images = normalizeToolImages(output.images);
+  return {
+    content: content || (error ? `Error: ${error}` : ''),
+    display: display || content || error,
+    error,
+    data,
+    images
+  };
 }
 
 function isPlainObjectValue(value) {
@@ -2567,7 +2590,7 @@ const app = createApp({
       part.text += text;
       this.streamingReasoning += text;
     },
-    pushStreamingTool(part) {
+    streamingToolPart(part) {
       const item = {
         type: 'tool',
         callId: part.callId || '',
@@ -2579,7 +2602,24 @@ const app = createApp({
       };
       if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
       if (part.hidden === true) item.hidden = true;
-      this.streamingParts.push(item);
+      if (part.pending === true) {
+        item.pending = true;
+        if (typeof part.pendingLabel === 'string') item.pendingLabel = part.pendingLabel;
+      }
+      return item;
+    },
+    pushStreamingTool(part) {
+      this.streamingParts.push(this.streamingToolPart(part));
+      this.scrollMessagesToBottom();
+    },
+    replaceStreamingTool(callId, part) {
+      const item = this.streamingToolPart(part);
+      const index = this.streamingParts.findIndex(current => current.type === 'tool' && current.callId === callId);
+      if (index === -1) {
+        this.streamingParts.push(item);
+      } else {
+        this.streamingParts.splice(index, 1, item);
+      }
       this.scrollMessagesToBottom();
     },
     scrollMessagesToBottom(force = false) {
@@ -2810,17 +2850,8 @@ const app = createApp({
       this.persistedImages = next;
       this.serverImages = server;
     },
-    async extensionAttachImage(index, image, options = {}) {
-      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-      if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-      if (this.isGenerating) throw new Error('Cannot change messages while generating');
-      if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-        throw new Error('Message not found');
-      }
-      if (!image || typeof image !== 'object' || typeof image.base64 !== 'string' || !image.base64) {
-        throw new Error('Image data is required');
-      }
-
+    async uploadMessageImage(image) {
+      if (!this.selectedCharacter) throw new Error('No character is selected');
       const mime = typeof image.mime === 'string' && image.mime ? image.mime : 'image/png';
       const blob = base64ToBlob(image.base64, mime);
       let upload;
@@ -2843,7 +2874,33 @@ const app = createApp({
       const imageMime = upload.mime || mime;
       rememberImage(record.id, blob, `data:${imageMime};base64,${image.base64}`);
       this.serverImages.add(record.id);
+      return record;
+    },
+    async attachGeneratedImages(index, images) {
+      if (!Array.isArray(images) || images.length === 0) return;
+      const message = this.messages[index];
+      if (!message) return;
+      for (const image of images) {
+        try {
+          const record = await this.uploadMessageImage(image);
+          addMessageImage(message, record);
+        } catch (error) {
+          console.error('Failed to attach generated image', error);
+        }
+      }
+    },
+    async extensionAttachImage(index, image, options = {}) {
+      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+      if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+      if (this.isGenerating) throw new Error('Cannot change messages while generating');
+      if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+        throw new Error('Message not found');
+      }
+      if (!image || typeof image !== 'object' || typeof image.base64 !== 'string' || !image.base64) {
+        throw new Error('Image data is required');
+      }
 
+      const record = await this.uploadMessageImage(image);
       const previousMessages = this.messages;
       const previousRevision = this.chatRevision;
       const messages = cloneMessages(this.messages);
@@ -3303,6 +3360,7 @@ const app = createApp({
       const controller = new AbortController();
       this.generationController = controller;
       const generationExtra = {};
+      const generationImages = [];
       let finalized = false;
       let generationModel = null;
       let generationUsage = null;
@@ -3446,6 +3504,16 @@ const app = createApp({
             let display = '';
             let error = '';
             let data = null;
+            const pendingLabel = typeof tool?.pendingLabel === 'string' ? tool.pendingLabel.trim() : '';
+            if (pendingLabel) {
+              this.pushStreamingTool({
+                callId: call.id,
+                name: call.name,
+                arguments: call.arguments,
+                pending: true,
+                pendingLabel
+              });
+            }
             if (!tool) {
               error = `Unknown tool: ${call.name}`;
               result = `Error: ${error}`;
@@ -3463,6 +3531,7 @@ const app = createApp({
                 display = normalized.display;
                 error = normalized.error;
                 data = normalized.data;
+                if (normalized.images.length > 0) generationImages.push(...normalized.images);
               } catch (toolError) {
                 error = toolError?.message || 'Tool failed';
                 result = `Error: ${error}`;
@@ -3470,7 +3539,7 @@ const app = createApp({
               }
             }
             conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
-            this.pushStreamingTool({
+            const part = {
               callId: call.id,
               name: call.name,
               arguments: call.arguments,
@@ -3479,7 +3548,9 @@ const app = createApp({
               error,
               data,
               hidden: Boolean(tool?.hidden)
-            });
+            };
+            if (pendingLabel) this.replaceStreamingTool(call.id, part);
+            else this.pushStreamingTool(part);
           }
         }
 
@@ -3487,6 +3558,7 @@ const app = createApp({
         const meta = generationMeta();
         const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
         finalized = true;
+        if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationImages);
         await this.persistChat();
         if (added) {
           emitExtensionEvent('messagesChanged', {
@@ -3504,6 +3576,7 @@ const app = createApp({
           ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
           : false;
         if (added) {
+          await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationImages);
           try {
             await this.persistChat();
             emitExtensionEvent('messagesChanged', {

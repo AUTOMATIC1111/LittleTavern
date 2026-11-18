@@ -101,10 +101,12 @@ import {
  * @property {string} [name] Function name offered to the model. Defaults to id.
  * @property {string} description What the tool does and when to use it.
  * @property {string} [summary] Short human-facing description shown in the Tools tab.
+ * @property {string} [pendingLabel] Text shown while the tool runs, with the tool component and a cancel action.
  * @property {Object} parameters JSON Schema object for the tool arguments.
  * @property {(args: Object, context: {chat: ChatInfo|null, callId: string, name: string}) => Object|string|Promise<Object|string>} execute
  *   Runs the tool. Return a string, or an object with content (sent to the model),
  *   display (fallback chat text), optional data (structured result for component),
+ *   optional images (base64 image objects attached to the generated message),
  *   and optional error.
  * @property {(result: string, args: Object) => void|boolean|string} [validateResult]
  *   Optional check for edited tool results. Throw or return a message to reject a result.

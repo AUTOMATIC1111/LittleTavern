@@ -1,5 +1,5 @@
 {
   "name": "Image gen - chat",
   "version": "1.0.0",
-  "description": "Generate an image from the current chat without saving it."
+  "description": "Generate an image from the current chat with a composer button or a model tool."
 }

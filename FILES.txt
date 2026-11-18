@@ -32,7 +32,7 @@ public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
-public/extension-core/tools.js: tool registry with optional groups and human-facing summaries
+public/extension-core/tools.js: tool registry with optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, normalization, and template import/export
@@ -86,7 +86,7 @@ extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catal
 extensions/imagegen-a1111/manifest.json: AUTOMATIC1111 image generation provider manifest
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
 extensions/imagegen-chat/manifest.json: chat image generation extension manifest
-extensions/imagegen-chat/client.js: Generate Image composer button, IMG temporary tab with streaming reasoning and prompt, image gallery, add-to-chat action, profile setting, and Context Builder prompt override item
+extensions/imagegen-chat/client.js: Generate Image composer button, IMG temporary tab with streaming reasoning and prompt, image gallery, add-to-chat action, generate_image tool, profile settings, and Context Builder prompt override item
 extensions/imagegen-chat/style.css: chat image button, IMG tab, and gallery styles
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
