@@ -23,6 +23,7 @@ import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
 import ExtensionAnchor from './components/extension-anchor.js';
+import ReorderableList from './components/reorderable-list.js';
 import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
 
@@ -671,19 +672,8 @@ const app = createApp({
       contextDoc: null,
       contextError: '',
       contextSaving: false,
-      contextDragIndex: null,
-      contextDropIndex: null,
-      contextDragging: false,
-      contextDropIndicatorTop: 0,
-      actionButtonDragIndex: null,
-      actionButtonDropIndex: null,
-      actionButtonDragging: false,
-      actionButtonDropIndicatorTop: 0,
       chatboxMenuOpen: false,
       messageMenuIndex: null,
-      greetingDragIndex: null,
-      greetingDropIndex: null,
-      greetingDragging: false,
       contextFields: FIELD_DEFINITIONS,
       contextMergeOptions: MERGE_OPTIONS,
       contextRoleOptions: ROLE_OPTIONS,
@@ -895,20 +885,6 @@ const app = createApp({
     contextMergeDescription() {
       return this.contextMergeOptions.find(option => option.id === this.contextDoc?.merge)?.description || '';
     },
-    contextDragWouldMove() {
-      if (this.contextDragIndex === null || this.contextDropIndex === null) return false;
-      return this.contextDropIndex !== this.contextDragIndex && this.contextDropIndex !== this.contextDragIndex + 1;
-    },
-    greetingDragWouldMove() {
-      if (this.greetingDragIndex === null || this.greetingDropIndex === null) return false;
-      return this.greetingDropIndex !== this.greetingDragIndex && this.greetingDropIndex !== this.greetingDragIndex + 1;
-    },
-    greetingDropMarker() {
-      if (!this.greetingDragWouldMove) return null;
-      const count = this.characterGreetingList.length;
-      if (this.greetingDropIndex >= count) return { index: count - 1, side: 'after' };
-      return { index: this.greetingDropIndex, side: 'before' };
-    },
     actionButtonCatalog() {
       return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], this.uiSettings.actionButtons);
     },
@@ -920,10 +896,6 @@ const app = createApp({
       const context = this.composerActionContext;
       const visible = item => this.actionButtonItemVisible(item, context.message, context.index, 'chatbox');
       return resolveActionButtonEntries(this.actionButtonCatalog, 'chatbox', 'chatboxMenu', visible);
-    },
-    actionButtonDragWouldMove() {
-      if (this.actionButtonDragIndex === null || this.actionButtonDropIndex === null) return false;
-      return this.actionButtonDropIndex !== this.actionButtonDragIndex && this.actionButtonDropIndex !== this.actionButtonDragIndex + 1;
     },
     activeSettingsCategory() {
       return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;
@@ -1389,60 +1361,13 @@ const app = createApp({
       this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
       this.saveUiSettings();
     },
-    startActionButtonDrag(index, event) {
-      this.actionButtonDragIndex = index;
-      this.actionButtonDropIndex = null;
-      this.actionButtonDragging = true;
-      if (event?.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(index));
-      }
-    },
-    onActionButtonDragOver(event) {
-      if (!this.actionButtonDragging) return;
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      const rows = [...event.currentTarget.querySelectorAll('.action-button-row')];
-      const rects = rows.map(row => row.getBoundingClientRect());
-      const listRect = event.currentTarget.getBoundingClientRect();
-      const scrollTop = event.currentTarget.scrollTop || 0;
-      let index = rects.length;
-      for (let rowIndex = 0; rowIndex < rects.length; rowIndex += 1) {
-        if (event.clientY < rects[rowIndex].top + rects[rowIndex].height / 2) {
-          index = rowIndex;
-          break;
-        }
-      }
-      let top = 0;
-      if (rects.length === 0) {
-        top = 0;
-      } else if (index === 0) {
-        top = rects[0].top - listRect.top + scrollTop;
-      } else if (index >= rects.length) {
-        top = rects[rects.length - 1].bottom - listRect.top + scrollTop;
-      } else {
-        top = ((rects[index - 1].bottom + rects[index].top) / 2) - listRect.top + scrollTop;
-      }
-      this.actionButtonDropIndex = index;
-      this.actionButtonDropIndicatorTop = top;
-    },
-    endActionButtonDrag() {
-      this.actionButtonDragIndex = null;
-      this.actionButtonDropIndex = null;
-      this.actionButtonDragging = false;
-      this.actionButtonDropIndicatorTop = 0;
-    },
-    onActionButtonDrop() {
-      if (this.actionButtonDragIndex === null || this.actionButtonDropIndex === null || !this.actionButtonDragWouldMove) {
-        this.endActionButtonDrag();
-        return;
-      }
+    reorderActionButtons({ from, to }) {
       const rows = [...this.actionButtonCatalog];
-      let target = this.actionButtonDropIndex;
-      if (target > this.actionButtonDragIndex) target -= 1;
-      const [row] = rows.splice(this.actionButtonDragIndex, 1);
+      let target = to;
+      if (target > from) target -= 1;
+      const [row] = rows.splice(from, 1);
       rows.splice(target, 0, row);
       this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
-      this.endActionButtonDrag();
       this.saveUiSettings();
     },
     toggleChatboxMenu() {
@@ -1464,102 +1389,12 @@ const app = createApp({
     handleDocumentClick(event) {
       if (!event.target?.closest?.('.action-dropdown')) this.closeActionMenus();
     },
-    startContextBlockDrag(index, event) {
+    reorderContextBlocks({ from, to }) {
       if (!this.contextDoc) return;
-      this.contextDragIndex = index;
-      this.contextDropIndex = null;
-      this.contextDragging = true;
-      if (event?.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(index));
-      }
-    },
-    onContextBlockDragOver(event) {
-      if (!this.contextDragging || !this.contextDoc) return;
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      const rects = [...event.currentTarget.querySelectorAll('.context-block')].map(block => block.getBoundingClientRect());
-      const listRect = event.currentTarget.getBoundingClientRect();
-      let index = rects.length;
-      for (let blockIndex = 0; blockIndex < rects.length; blockIndex += 1) {
-        if (event.clientY < rects[blockIndex].top + rects[blockIndex].height / 2) {
-          index = blockIndex;
-          break;
-        }
-      }
-      let top = 0;
-      if (rects.length === 0) {
-        top = 0;
-      } else if (index === 0) {
-        top = rects[0].top - listRect.top;
-      } else if (index >= rects.length) {
-        top = rects[rects.length - 1].bottom - listRect.top;
-      } else {
-        top = ((rects[index - 1].bottom + rects[index].top) / 2) - listRect.top;
-      }
-      this.contextDropIndex = index;
-      this.contextDropIndicatorTop = top;
-    },
-    endContextBlockDrag() {
-      this.contextDragIndex = null;
-      this.contextDropIndex = null;
-      this.contextDragging = false;
-      this.contextDropIndicatorTop = 0;
-    },
-    onContextBlockDrop() {
-      if (!this.contextDoc || this.contextDragIndex === null || this.contextDropIndex === null || !this.contextDragWouldMove) {
-        this.endContextBlockDrag();
-        return;
-      }
-      let target = this.contextDropIndex;
-      if (target > this.contextDragIndex) target -= 1;
-      const [block] = this.contextDoc.blocks.splice(this.contextDragIndex, 1);
+      let target = to;
+      if (target > from) target -= 1;
+      const [block] = this.contextDoc.blocks.splice(from, 1);
       this.contextDoc.blocks.splice(target, 0, block);
-      this.endContextBlockDrag();
-    },
-    startGreetingDrag(index, event) {
-      if (index < 0 || index >= this.characterGreetingList.length) return;
-      this.greetingDragIndex = index;
-      this.greetingDropIndex = null;
-      this.greetingDragging = true;
-      if (event?.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(index));
-      }
-    },
-    onGreetingDragOver(event) {
-      if (!this.greetingDragging) return;
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      const rects = [...event.currentTarget.querySelectorAll('.greeting-card')].map(card => card.getBoundingClientRect());
-      if (!rects.length) return;
-      let nearest = 0;
-      let nearestDistance = Infinity;
-      rects.forEach((rect, index) => {
-        const dx = event.clientX - (rect.left + rect.width / 2);
-        const dy = event.clientY - (rect.top + rect.height / 2);
-        const distance = dx * dx + dy * dy;
-        if (distance < nearestDistance) {
-          nearest = index;
-          nearestDistance = distance;
-        }
-      });
-      const rect = rects[nearest];
-      const dx = event.clientX - (rect.left + rect.width / 2);
-      const dy = event.clientY - (rect.top + rect.height / 2);
-      const insertAfter = Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
-      this.greetingDropIndex = nearest + (insertAfter ? 1 : 0);
-    },
-    endGreetingDrag() {
-      this.greetingDragIndex = null;
-      this.greetingDropIndex = null;
-      this.greetingDragging = false;
-    },
-    onGreetingDrop() {
-      if (this.greetingDragIndex === null || this.greetingDropIndex === null || !this.greetingDragWouldMove) {
-        this.endGreetingDrag();
-        return;
-      }
-      this.moveGreeting(this.greetingDragIndex, this.greetingDropIndex);
-      this.endGreetingDrag();
     },
     moveGreeting(fromIndex, toIndex) {
       const greetings = [...this.characterGreetingList];
@@ -4440,6 +4275,7 @@ window.tavern = extensionApi;
 app.component('editable-picker', EditablePicker);
 app.component('slider-input', SliderInput);
 app.component('extension-anchor', ExtensionAnchor);
+app.component('reorderable-list', ReorderableList);
 app.component('imagegen-profiles', ImagegenProfiles);
 app.component('imagegen-connections', ImagegenConnections);
 

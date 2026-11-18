@@ -531,17 +531,25 @@
                     </label>
                   </div>
                   <div v-show="characterEditTab === 'greetings'" class="form-grid">
-                    <div class="greeting-grid" @dragover.prevent="onGreetingDragOver" @drop.prevent="onGreetingDrop">
-                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), dragging: greetingDragWouldMove && greetingDragIndex === index, 'drop-before': greetingDropMarker && greetingDropMarker.index === index && greetingDropMarker.side === 'before', 'drop-after': greetingDropMarker && greetingDropMarker.index === index && greetingDropMarker.side === 'after' }">
-                        <span class="greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startGreetingDrag(index, $event)" @dragend="endGreetingDrag">⋮⋮</span>
-                        <button type="button" class="greeting-select" @click="selectGreeting(index)">
-                          <span class="greeting-number">#{{ index + 1 }}:</span>
-                          <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
-                        </button>
-                        <button type="button" class="greeting-delete" title="Delete greeting" aria-label="Delete greeting" @click="deleteGreeting(index)">&times;</button>
-                      </div>
-                      <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
-                    </div>
+                    <reorderable-list
+                      :items="characterGreetingList"
+                      item-selector=".greeting-card"
+                      layout="grid"
+                      class="greeting-grid"
+                      @reorder="moveGreeting($event.from, $event.to)"
+                    >
+                      <template #default="{ draggingIndex, dropMarker, wouldMove, start, end }">
+                        <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), dragging: wouldMove && draggingIndex === index, 'drop-before': dropMarker && dropMarker.index === index && dropMarker.side === 'before', 'drop-after': dropMarker && dropMarker.index === index && dropMarker.side === 'after' }">
+                          <span class="greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                          <button type="button" class="greeting-select" @click="selectGreeting(index)">
+                            <span class="greeting-number">#{{ index + 1 }}:</span>
+                            <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
+                          </button>
+                          <button type="button" class="greeting-delete" title="Delete greeting" aria-label="Delete greeting" @click="deleteGreeting(index)">&times;</button>
+                        </div>
+                        <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
+                      </template>
+                    </reorderable-list>
                     <label :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
                       <div class="field-head">
                         <span>Greeting</span>
@@ -910,10 +918,16 @@
 
               <template v-if="contextDoc">
                 <h3 class="context-section-title">Context Layout</h3>
-                <div class="context-block-list" @dragover.prevent="onContextBlockDragOver" @drop.prevent="onContextBlockDrop">
-                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: contextDragWouldMove && contextDragIndex === index, fixed: isFixedContextBlock(block) }">
+                <reorderable-list
+                  :items="contextDoc.blocks"
+                  item-selector=".context-block"
+                  class="context-block-list"
+                  @reorder="reorderContextBlocks"
+                >
+                  <template #default="{ draggingIndex, wouldMove, start, end }">
+                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block) }">
                     <div class="context-handle" :class="{ 'has-toggle': block.kind === 'text' || block.kind === 'field' }">
-                      <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startContextBlockDrag(index, $event)" @dragend="endContextBlockDrag">⋮⋮</span>
+                      <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                       <button v-if="block.kind === 'text' || block.kind === 'field'" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
                     </div>
 
@@ -945,8 +959,8 @@
                     <button type="button" class="context-add-block" @click="addContextBlock('field')">+ Field</button>
                   </div>
 
-                  <div v-if="contextDragging && contextDragWouldMove" class="context-drop-indicator" :style="{ top: contextDropIndicatorTop + 'px' }" aria-hidden="true"></div>
-                </div>
+                  </template>
+                </reorderable-list>
 
                 <h3 class="context-section-title">Prompt Overrides</h3>
                 <div class="context-prompt-list">
@@ -1067,9 +1081,15 @@
                         <span>Message Buttons</span>
                       </span>
                       <small>Drag the buttons to change their order. Choose where each button appears, or hide it.</small>
-                      <div class="action-button-list" @dragover.prevent="onActionButtonDragOver" @drop.prevent="onActionButtonDrop">
-                        <div v-for="(item, index) in actionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: actionButtonDragWouldMove && actionButtonDragIndex === index }">
-                          <span class="action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startActionButtonDrag(index, $event)" @dragend="endActionButtonDrag">⋮⋮</span>
+                      <reorderable-list
+                        :items="actionButtonCatalog"
+                        item-selector=".action-button-row"
+                        class="action-button-list"
+                        @reorder="reorderActionButtons"
+                      >
+                        <template #default="{ draggingIndex, wouldMove, start, end }">
+                        <div v-for="(item, index) in actionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: wouldMove && draggingIndex === index }">
+                          <span class="action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
                           <div v-if="item.kind !== 'dropdown'" class="action-button-placement" role="group" :aria-label="`${item.label} placement`">
@@ -1079,8 +1099,8 @@
                             </button>
                           </div>
                         </div>
-                        <div v-if="actionButtonDragging && actionButtonDragWouldMove" class="action-button-drop-indicator" :style="{ top: actionButtonDropIndicatorTop + 'px' }" aria-hidden="true"></div>
-                      </div>
+                        </template>
+                      </reorderable-list>
                     </div>
                   </div>
                   <div v-else-if="settingsCategory === 'characters'" class="settings-options">

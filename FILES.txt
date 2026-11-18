@@ -41,6 +41,7 @@ public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
+public/components/reorderable-list.js: reusable drag and drop list wrapper with list and grid insertion behavior
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/style.css: application styling

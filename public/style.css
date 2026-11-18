@@ -1865,7 +1865,11 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--accent-strong);
 }
 
-.action-button-drop-indicator {
+.reorderable-list {
+  position: relative;
+}
+
+.reorder-drop-indicator {
   position: absolute;
   left: 0.35rem;
   right: 0.35rem;
@@ -1878,7 +1882,7 @@ input[type="color"]::-webkit-color-swatch {
   box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
 }
 
-.action-button-drop-indicator::before {
+.reorder-drop-indicator::before {
   content: "";
   position: absolute;
   top: -3px;
@@ -3764,30 +3768,6 @@ small {
   font-size: 0.78rem;
   line-height: 1.45;
   resize: none;
-}
-
-.context-drop-indicator {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--accent);
-  border-radius: 2px;
-  pointer-events: none;
-  z-index: 5;
-  transform: translateY(-50%);
-  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
-}
-
-.context-drop-indicator::before {
-  content: "";
-  position: absolute;
-  left: -2px;
-  top: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .context-add-row {
