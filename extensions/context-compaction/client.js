@@ -147,7 +147,8 @@ async function modelVisibleText(api, messages) {
   try {
     const context = await api.context.forMessage(messages.length - 1, {
       includeTarget: true,
-      mode: 'current'
+      mode: 'current',
+      skipStored: true
     });
     for (const segment of context.segments || []) {
       if (segment.category === 'reasoning') continue;
@@ -410,7 +411,8 @@ async function generateCompaction(api, plan, messages, chat) {
 
   const summaryContext = await api.context.forMessage(lastIndex, {
     includeTarget: true,
-    mode: 'summary'
+    mode: 'summary',
+    skipStored: true
   });
   const instruction = summaryInstruction(plan.hasPreviousSummary);
   const promptMessages = [
