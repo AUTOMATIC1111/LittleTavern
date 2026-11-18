@@ -222,7 +222,10 @@ export async function setup(api, extension) {
           }
           const nextText = state.partDrafts[partIndex];
           const text = typeof nextText === 'string' ? nextText : (part.text || '');
-          if (text !== (part.text || '')) textChanged = true;
+          if (text !== (part.text || '')) {
+            textChanged = true;
+            partsChanged = true;
+          }
           nextParts.push({ ...part, text });
           return;
         }
