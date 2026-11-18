@@ -642,6 +642,9 @@ const app = createApp({
       messageActionDropIndex: null,
       messageActionDragging: false,
       messageActionDropIndicatorLeft: 0,
+      greetingDragIndex: null,
+      greetingDropIndex: null,
+      greetingDragging: false,
       contextFields: FIELD_DEFINITIONS,
       contextMergeOptions: MERGE_OPTIONS,
       contextRoleOptions: ROLE_OPTIONS,
@@ -850,6 +853,16 @@ const app = createApp({
     contextDragWouldMove() {
       if (this.contextDragIndex === null || this.contextDropIndex === null) return false;
       return this.contextDropIndex !== this.contextDragIndex && this.contextDropIndex !== this.contextDragIndex + 1;
+    },
+    greetingDragWouldMove() {
+      if (this.greetingDragIndex === null || this.greetingDropIndex === null) return false;
+      return this.greetingDropIndex !== this.greetingDragIndex && this.greetingDropIndex !== this.greetingDragIndex + 1;
+    },
+    greetingDropMarker() {
+      if (!this.greetingDragWouldMove) return null;
+      const count = this.characterGreetingList.length;
+      if (this.greetingDropIndex >= count) return { index: count - 1, side: 'after' };
+      return { index: this.greetingDropIndex, side: 'before' };
     },
     messageActionItems() {
       const registered = anchorItems.filter(item => item.anchor === 'message.actions');
@@ -1402,6 +1415,70 @@ const app = createApp({
       const [block] = this.contextDoc.blocks.splice(this.contextDragIndex, 1);
       this.contextDoc.blocks.splice(target, 0, block);
       this.endContextBlockDrag();
+    },
+    startGreetingDrag(index, event) {
+      if (index < 0 || index >= this.characterGreetingList.length) return;
+      this.greetingDragIndex = index;
+      this.greetingDropIndex = null;
+      this.greetingDragging = true;
+      if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(index));
+      }
+    },
+    onGreetingDragOver(event) {
+      if (!this.greetingDragging) return;
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const rects = [...event.currentTarget.querySelectorAll('.greeting-card')].map(card => card.getBoundingClientRect());
+      if (!rects.length) return;
+      let nearest = 0;
+      let nearestDistance = Infinity;
+      rects.forEach((rect, index) => {
+        const dx = event.clientX - (rect.left + rect.width / 2);
+        const dy = event.clientY - (rect.top + rect.height / 2);
+        const distance = dx * dx + dy * dy;
+        if (distance < nearestDistance) {
+          nearest = index;
+          nearestDistance = distance;
+        }
+      });
+      const rect = rects[nearest];
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const dy = event.clientY - (rect.top + rect.height / 2);
+      const insertAfter = Math.abs(dx) >= Math.abs(dy) ? dx > 0 : dy > 0;
+      this.greetingDropIndex = nearest + (insertAfter ? 1 : 0);
+    },
+    endGreetingDrag() {
+      this.greetingDragIndex = null;
+      this.greetingDropIndex = null;
+      this.greetingDragging = false;
+    },
+    onGreetingDrop() {
+      if (this.greetingDragIndex === null || this.greetingDropIndex === null || !this.greetingDragWouldMove) {
+        this.endGreetingDrag();
+        return;
+      }
+      this.moveGreeting(this.greetingDragIndex, this.greetingDropIndex);
+      this.endGreetingDrag();
+    },
+    moveGreeting(fromIndex, toIndex) {
+      const greetings = [...this.characterGreetingList];
+      if (fromIndex < 0 || fromIndex >= greetings.length) return;
+      let target = toIndex;
+      if (target > fromIndex) target -= 1;
+      target = Math.max(0, Math.min(target, greetings.length - 1));
+      const selected = this.characterGreetingIndex;
+      const [moved] = greetings.splice(fromIndex, 1);
+      greetings.splice(target, 0, moved);
+      this.characterEditForm.first_mes = greetings[0] ?? '';
+      this.characterEditForm.alternate_greetings = greetings.slice(1);
+      if (selected === fromIndex) {
+        this.characterGreetingIndex = target;
+      } else if (fromIndex < selected && selected < toIndex) {
+        this.characterGreetingIndex = selected - 1;
+      } else if (toIndex <= selected && selected < fromIndex) {
+        this.characterGreetingIndex = selected + 1;
+      }
     },
     resetLifecyclePrompt(key) {
       const definition = this.contextPromptDefinitions[key];

@@ -492,8 +492,9 @@
                     </label>
                   </div>
                   <div v-show="characterEditTab === 'greetings'" class="form-grid">
-                    <div class="greeting-grid">
-                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index) }">
+                    <div class="greeting-grid" @dragover.prevent="onGreetingDragOver" @drop.prevent="onGreetingDrop">
+                      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), dragging: greetingDragWouldMove && greetingDragIndex === index, 'drop-before': greetingDropMarker && greetingDropMarker.index === index && greetingDropMarker.side === 'before', 'drop-after': greetingDropMarker && greetingDropMarker.index === index && greetingDropMarker.side === 'after' }">
+                        <span class="greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startGreetingDrag(index, $event)" @dragend="endGreetingDrag">⋮⋮</span>
                         <button type="button" class="greeting-select" @click="selectGreeting(index)">
                           <span class="greeting-number">#{{ index + 1 }}:</span>
                           <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>

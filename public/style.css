@@ -2508,6 +2508,54 @@ input[type="color"]::-webkit-color-swatch {
   border-color: rgba(122, 162, 247, 0.4);
 }
 
+.greeting-card.dragging {
+  opacity: 0.35;
+}
+
+.greeting-card.drop-before::before,
+.greeting-card.drop-after::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 4;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
+}
+
+.greeting-card.drop-before::before {
+  left: -0.35rem;
+}
+
+.greeting-card.drop-after::after {
+  right: -0.35rem;
+}
+
+.greeting-drag-handle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0 0.15rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1;
+  letter-spacing: -0.15em;
+  user-select: none;
+  cursor: grab;
+}
+
+.greeting-drag-handle:hover {
+  color: var(--text);
+}
+
+.greeting-drag-handle:active {
+  cursor: grabbing;
+}
+
 .greeting-card.changed-field {
   border-color: rgba(224, 175, 104, 0.45);
   background: rgba(224, 175, 104, 0.08);
