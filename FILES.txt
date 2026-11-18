@@ -68,7 +68,7 @@ extensions/stats/manifest.json: stats tool extension manifest
 extensions/stats/client.js: message-derived stat registry with per-message stat rows
 extensions/stats/style.css: per-message stat row styles
 extensions/tool-roll/manifest.json: dice roller tool extension manifest
-extensions/tool-roll/client.js: dice roller tool definition, dice expression evaluator, and roll card renderer
+extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
 extensions/tool-roll/style.css: roll card and dice styles
 extensions/tool-js/manifest.json: JavaScript tool extension manifest
 extensions/tool-js/client.js: JavaScript tool definition and async code runner
@@ -114,6 +114,7 @@ tests/imagegen.test.js: image generation provider discovery, connection and prof
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests
+tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

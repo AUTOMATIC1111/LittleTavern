@@ -1641,7 +1641,7 @@ const app = createApp({
       return this.messageBodyRenderer(message, index)?.component || null;
     },
     resolveToolBody(part) {
-      if (!part || part.hidden || part.error || !isPlainObjectValue(part.data)) return null;
+      if (!part || part.hidden || part.error) return null;
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },

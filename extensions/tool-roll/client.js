@@ -1,12 +1,11 @@
 const MAX_DICE = 100;
 const MAX_SIDES = 1000;
 
-function evaluate(source) {
+function parseExpressionTerms(source) {
   const expression = String(source || '').trim().toLowerCase().replace(/\s+/g, '');
   if (!expression) throw new Error('A dice expression is required');
 
   const terms = [];
-  let total = 0;
   const pattern = /([+-]?)(?:(\d*)d(\d+)|(\d+))/g;
   let match;
   let index = 0;
@@ -25,52 +24,140 @@ function evaluate(source) {
       if (!Number.isInteger(sides) || sides < 2 || sides > MAX_SIDES) {
         throw new Error(`Die sides must be between 2 and ${MAX_SIDES}`);
       }
-      const rolls = [];
-      for (let rollIndex = 0; rollIndex < count; rollIndex += 1) {
-        rolls.push(Math.floor(Math.random() * sides) + 1);
-      }
-      const subtotal = rolls.reduce((sum, value) => sum + value, 0);
-      total += sign * subtotal;
-      terms.push({ type: 'dice', sign, count, sides, rolls, subtotal });
+      terms.push({ type: 'dice', sign, count, sides });
       continue;
     }
 
     const value = Number(match[4]);
     if (!Number.isSafeInteger(value)) throw new Error('Modifier is too large');
-    total += sign * value;
     terms.push({ type: 'modifier', sign, value });
   }
 
   if (index !== expression.length) throw new Error(`Unexpected text in dice expression: ${expression.slice(index)}`);
   if (terms.length === 0) throw new Error('A dice expression is required');
+  return { expression, terms };
+}
+
+export function evaluate(source, random = Math.random) {
+  const { expression, terms } = parseExpressionTerms(source);
+  let total = 0;
+
+  for (const term of terms) {
+    if (term.type === 'dice') {
+      term.rolls = [];
+      for (let rollIndex = 0; rollIndex < term.count; rollIndex += 1) {
+        term.rolls.push(Math.floor(random() * term.sides) + 1);
+      }
+      term.subtotal = term.rolls.reduce((sum, value) => sum + value, 0);
+      total += term.sign * term.subtotal;
+      continue;
+    }
+    total += term.sign * term.value;
+  }
+
   return { expression, total, terms };
 }
 
-function roll(args) {
-  const { expression, total, terms } = evaluate(args?.roll);
-  const reason = String(args?.reason ?? '').trim();
-  const dice = [];
+function signedValueText(value, index) {
+  const amount = Math.abs(value);
+  if (index === 0) return value < 0 ? `-${amount}` : String(amount);
+  return value < 0 ? `- ${amount}` : `+ ${amount}`;
+}
+
+export function formatRollResult(terms, total) {
   const values = [];
-  let modifier = 0;
   for (const term of terms) {
     if (term.type === 'dice') {
-      for (const value of term.rolls) {
-        dice.push({ sides: term.sides, value });
-        values.push(term.sign * value);
-      }
+      for (const value of term.rolls) values.push(term.sign * value);
     } else {
-      const value = term.sign * term.value;
-      modifier += value;
-      values.push(value);
+      values.push(term.sign * term.value);
     }
   }
-  const pieces = values.map((value, index) => {
-    const amount = Math.abs(value);
-    if (index === 0) return value < 0 ? `-${amount}` : String(amount);
-    return value < 0 ? `- ${amount}` : `+ ${amount}`;
-  });
-  const result = pieces.length === 1 ? String(total) : `${pieces.join(' ')} = ${total}`;
-  return { content: result, display: result, data: { expression, intent: reason || 'Roll', total, dice, modifier } };
+  const result = values.map(signedValueText).join(' ');
+  return values.length > 1 ? `${result} = ${total}` : result;
+}
+
+const TOTAL_TOKEN = /^([+-]?)\s*(\d+)/;
+const VALUE_TOKEN = /^([+-]?)\s*(\d+)/;
+
+function parseValues(text) {
+  const values = [];
+  let index = 0;
+  while (index < text.length) {
+    while (/\s/.test(text[index])) index += 1;
+    if (index >= text.length) break;
+    const match = VALUE_TOKEN.exec(text.slice(index));
+    if (!match) return null;
+    const value = Number(match[2]);
+    if (!Number.isSafeInteger(value)) return null;
+    values.push(match[1] === '-' ? -value : value);
+    index += match[0].length;
+  }
+  return values;
+}
+
+export function parseRollResult(source, expressionSource) {
+  let text = String(source ?? '').trim().replace(/[\u2212\u2013]/g, '-');
+  if (!text) return null;
+
+  let total = null;
+  const equalsIndex = text.lastIndexOf('=');
+  if (equalsIndex !== -1) {
+    const totalMatch = TOTAL_TOKEN.exec(text.slice(equalsIndex + 1).trim());
+    if (!totalMatch) return null;
+    total = Number(`${totalMatch[1]}${totalMatch[2]}`);
+    if (!Number.isSafeInteger(total)) return null;
+    text = text.slice(0, equalsIndex).trim();
+  }
+
+  const values = parseValues(text);
+  if (!values || values.length === 0) return null;
+
+  let expression;
+  let terms;
+  try {
+    ({ expression, terms } = parseExpressionTerms(expressionSource));
+  } catch {
+    return null;
+  }
+  if (!terms.some(term => term.type === 'dice')) return null;
+
+  const expected = terms.reduce((sum, term) => sum + (term.type === 'dice' ? term.count : 1), 0);
+  if (values.length !== expected) return null;
+
+  const dice = [];
+  let modifier = 0;
+  let computedTotal = 0;
+  let cursor = 0;
+
+  for (const term of terms) {
+    if (term.type === 'dice') {
+      for (let dieIndex = 0; dieIndex < term.count; dieIndex += 1) {
+        const value = Math.abs(values[cursor]);
+        cursor += 1;
+        if (value < 1 || value > term.sides) return null;
+        dice.push({ sides: term.sides, value });
+        computedTotal += term.sign * value;
+      }
+      continue;
+    }
+    modifier += values[cursor];
+    computedTotal += values[cursor];
+    cursor += 1;
+  }
+
+  return {
+    expression,
+    total: total ?? computedTotal,
+    dice,
+    modifier
+  };
+}
+
+function roll(args) {
+  const { total, terms } = evaluate(args?.roll);
+  const result = formatRollResult(terms, total);
+  return { content: result, display: result };
 }
 
 function hashText(value) {
@@ -87,22 +174,38 @@ function weirdShapeIndex(callId, messageNumber, dieIndex) {
   return hash % 7;
 }
 
-function parseRollPart(part) {
-  return part && part.data && typeof part.data === 'object' ? part.data : null;
+function rollArguments(part) {
+  const raw = typeof part?.arguments === 'string' ? part.arguments.trim() : '';
+  if (!raw) return { roll: '', reason: 'Roll' };
+  try {
+    const args = JSON.parse(raw);
+    return {
+      roll: typeof args?.roll === 'string' ? args.roll : '',
+      reason: String(args?.reason ?? '').trim() || 'Roll'
+    };
+  } catch {
+    return { roll: '', reason: 'Roll' };
+  }
 }
 
 export const RollCard = {
   props: ['part', 'messageNumber'],
   computed: {
+    callArguments() {
+      return rollArguments(this.part);
+    },
+    resultText() {
+      return String(this.part?.result || this.part?.display || '').trim();
+    },
     roll() {
-      return parseRollPart(this.part);
+      return parseRollResult(this.resultText, this.callArguments.roll);
     },
     intent() {
-      const value = String(this.roll?.intent || 'Roll').trim();
+      const value = this.callArguments.reason.trim();
       return value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Roll';
     },
     spec() {
-      return String(this.roll?.expression || '').replace(/([+-])/g, ' $1 ');
+      return String(this.roll?.expression || '').replace(/([+-])/g, ' $1 ').replace(/\s+/g, ' ').trim();
     },
     dice() {
       const list = Array.isArray(this.roll?.dice) ? this.roll.dice : [];
@@ -166,6 +269,11 @@ export const RollCard = {
         </template>
         <span class="roll-separator" aria-hidden="true"></span>
         <span class="roll-intent">{{ intent }}</span>
+      </div>
+    </div>
+    <div v-else-if="resultText" class="roll-card" :title="intent">
+      <div class="roll-body">
+        <span class="roll-intent">{{ resultText }}</span>
       </div>
     </div>
   `
