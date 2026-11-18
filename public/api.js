@@ -473,7 +473,7 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, chat.messages.after, composer.actions,
+     * Anchors: chat.header.actions, chat.messages.after, composer.actions, context.prompts.after,
      * message.header.before, message.name.after, message.time.after, message.actions,
      * message.body.before, message.body.after.
      * @param {AnchorAction} action

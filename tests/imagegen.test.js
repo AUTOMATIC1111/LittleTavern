@@ -19,9 +19,9 @@ after(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
-function profileInput(overrides = {}) {
+function connectionInput(overrides = {}) {
   return {
-    name: 'Soft portrait',
+    name: 'Local A1111',
     provider: 'a1111',
     config: {
       baseUrl: 'http://a1111.test:8050',
@@ -29,6 +29,16 @@ function profileInput(overrides = {}) {
       password: 'pass',
       timeoutMs: 30000
     },
+    ...overrides
+  };
+}
+
+function profileInput(connection = 'Local A1111', overrides = {}) {
+  return {
+    name: 'Soft portrait',
+    connection,
+    promptPrefix: 'masterpiece, best quality,',
+    promptSuffix: ', highly detailed',
     params: {
       model: '',
       negativePrompt: 'blurry',
@@ -57,70 +67,106 @@ test('lists the image generation provider extension', async () => {
   assert.ok(provider.parameters.some(field => field.name === 'negativePrompt' && field.type === 'textarea'));
 });
 
-test('creates, masks, updates, and deletes profiles', async () => {
-  const created = await imagegen.createImagegenProfile(user, profileInput());
-  assert.equal(created.name, 'Soft portrait');
+test('creates, masks, renames, and deletes connections', async () => {
+  const created = await imagegen.createImagegenConnection(user, connectionInput());
+  assert.equal(created.name, 'Local A1111');
   assert.equal(created.available, true);
   assert.equal(created.config.baseUrl, 'http://a1111.test:8050');
   assert.equal(created.config.username, 'user');
   assert.equal(created.config.password, undefined);
   assert.deepEqual(created.secrets, ['password']);
-  assert.equal(created.params.steps, 28);
-
-  const listed = await imagegen.listImagegenProfiles(user);
-  assert.equal(listed.length, 1);
-  assert.equal(listed[0].config.password, undefined);
-  assert.deepEqual(listed[0].secrets, ['password']);
-
-  await imagegen.updateImagegenProfile(user, 'Soft portrait', {
-    config: { baseUrl: 'http://a1111.test:8050', username: 'user', timeoutMs: 30000 },
-    params: { steps: 30 }
-  });
-  let stored = await settings.loadSettings(user);
-  assert.equal(stored.imagegen.profiles['Soft portrait'].config.password, 'pass');
-  assert.equal(stored.imagegen.profiles['Soft portrait'].params.steps, 30);
-
-  const renamed = await imagegen.updateImagegenProfile(user, 'Soft portrait', {
-    name: 'Painting',
-    config: { password: null }
-  });
-  assert.equal(renamed.name, 'Painting');
-  stored = await settings.loadSettings(user);
-  assert.equal(stored.imagegen.profiles['Soft portrait'], undefined);
-  assert.equal(stored.imagegen.profiles.Painting.config.password, '');
-
-  const removed = await imagegen.deleteImagegenProfile(user, 'Painting');
-  assert.deepEqual(removed, { deleted: 'Painting' });
-  assert.equal((await imagegen.listImagegenProfiles(user)).length, 0);
-});
-
-test('validates profile input and profile names', async () => {
-  await assert.rejects(
-    imagegen.createImagegenProfile(user, { ...profileInput(), provider: 'missing' }),
-    imagegen.ImagegenInputError
-  );
-  await assert.rejects(
-    imagegen.createImagegenProfile(user, profileInput({ config: { baseUrl: 'ftp://a1111.test' } })),
-    imagegen.ImagegenInputError
-  );
-  await assert.rejects(
-    imagegen.createImagegenProfile(user, profileInput({ params: { steps: 999 } })),
-    imagegen.ImagegenInputError
-  );
-  await assert.rejects(
-    imagegen.createImagegenProfile(user, profileInput({ name: '__proto__' })),
-    imagegen.ImagegenInputError
-  );
 
   await imagegen.createImagegenProfile(user, profileInput());
+  await imagegen.updateImagegenConnection(user, 'Local A1111', {
+    config: { baseUrl: 'http://a1111.test:8050', username: 'user', timeoutMs: 30000 }
+  });
+  let stored = await settings.loadSettings(user);
+  assert.equal(stored.imagegen.connections['Local A1111'].config.password, 'pass');
+
+  const renamed = await imagegen.updateImagegenConnection(user, 'Local A1111', {
+    name: 'Remote A1111',
+    config: { password: null }
+  });
+  assert.equal(renamed.name, 'Remote A1111');
+  stored = await settings.loadSettings(user);
+  assert.equal(stored.imagegen.connections['Local A1111'], undefined);
+  assert.equal(stored.imagegen.connections['Remote A1111'].config.password, '');
+  assert.equal(stored.imagegen.profiles['Soft portrait'].connection, 'Remote A1111');
+
   await assert.rejects(
-    imagegen.createImagegenProfile(user, profileInput()),
+    imagegen.deleteImagegenConnection(user, 'Remote A1111'),
     imagegen.ImagegenInputError
   );
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  assert.deepEqual(
+    await imagegen.deleteImagegenConnection(user, 'Remote A1111'),
+    { deleted: 'Remote A1111' }
+  );
+  assert.equal((await imagegen.listImagegenConnections(user)).length, 0);
 });
 
-test('generates images through a profile and the a1111 provider', async () => {
+test('creates, updates, and deletes profiles selecting a connection', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
+  const created = await imagegen.createImagegenProfile(user, profileInput());
+  assert.equal(created.name, 'Soft portrait');
+  assert.equal(created.connection, 'Local A1111');
+  assert.equal(created.provider, 'a1111');
+  assert.equal(created.available, true);
+  assert.equal(created.promptPrefix, 'masterpiece, best quality,');
+  assert.equal(created.promptSuffix, ', highly detailed');
+  assert.equal(created.params.steps, 28);
+
+  await imagegen.updateImagegenProfile(user, 'Soft portrait', { params: { steps: 30 } });
+  let stored = await settings.loadSettings(user);
+  assert.equal(stored.imagegen.profiles['Soft portrait'].params.steps, 30);
+  assert.equal(stored.imagegen.profiles['Soft portrait'].promptPrefix, 'masterpiece, best quality,');
+  assert.equal(stored.imagegen.profiles['Soft portrait'].promptSuffix, ', highly detailed');
+  assert.equal(stored.imagegen.profiles['Soft portrait'].connection, 'Local A1111');
+  assert.equal(stored.imagegen.profiles['Soft portrait'].config, undefined);
+
+  const renamed = await imagegen.updateImagegenProfile(user, 'Soft portrait', { name: 'Painting' });
+  assert.equal(renamed.name, 'Painting');
+  stored = await settings.loadSettings(user);
+  assert.equal(stored.imagegen.profiles['Soft portrait'], undefined);
+  assert.equal(stored.imagegen.profiles.Painting.connection, 'Local A1111');
+
+  await imagegen.deleteImagegenProfile(user, 'Painting');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('validates connection and profile input', async () => {
+  await assert.rejects(
+    imagegen.createImagegenConnection(user, connectionInput({ provider: 'missing' })),
+    imagegen.ImagegenInputError
+  );
+  await assert.rejects(
+    imagegen.createImagegenConnection(user, connectionInput({ config: { baseUrl: 'ftp://a1111.test' } })),
+    imagegen.ImagegenInputError
+  );
+  await assert.rejects(
+    imagegen.createImagegenConnection(user, connectionInput({ name: '__proto__' })),
+    imagegen.ImagegenInputError
+  );
+
+  await imagegen.createImagegenConnection(user, connectionInput());
+  await assert.rejects(
+    imagegen.createImagegenConnection(user, connectionInput()),
+    imagegen.ImagegenInputError
+  );
+  await assert.rejects(
+    imagegen.createImagegenProfile(user, profileInput('Missing')),
+    imagegen.ImagegenInputError
+  );
+  await assert.rejects(
+    imagegen.createImagegenProfile(user, profileInput('Local A1111', { params: { steps: 999 } })),
+    imagegen.ImagegenInputError
+  );
+
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('generates images through a profile connection and the a1111 provider', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
   await imagegen.createImagegenProfile(user, profileInput());
 
   const calls = [];
@@ -145,7 +191,7 @@ test('generates images through a profile and the a1111 provider', async () => {
   assert.equal(calls[0].url, 'http://a1111.test:8050/sdapi/v1/txt2img');
   assert.equal(calls[0].options.headers.Authorization, `Basic ${Buffer.from('user:pass').toString('base64')}`);
   const body = JSON.parse(calls[0].options.body);
-  assert.equal(body.prompt, 'a forest spirit');
+  assert.equal(body.prompt, 'masterpiece, best quality, a forest spirit, highly detailed');
   assert.equal(body.negative_prompt, 'blurry');
   assert.equal(body.width, 832);
   assert.equal(body.height, 1216);
@@ -163,6 +209,59 @@ test('generates images through a profile and the a1111 provider', async () => {
   assert.equal(result.images[0].seed, 42);
 
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('migrates legacy self-contained profiles into connections', async () => {
+  await settings.saveSettings(user, {
+    imagegen: {
+      profiles: {
+        Anime: {
+          provider: 'a1111',
+          config: {
+            baseUrl: 'http://legacy.test:8050',
+            username: 'legacy',
+            password: 'secret',
+            timeoutMs: 30000
+          },
+          params: { steps: 12 }
+        }
+      }
+    }
+  });
+
+  const connections = await imagegen.listImagegenConnections(user);
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].name, 'Anime');
+  assert.equal(connections[0].config.baseUrl, 'http://legacy.test:8050');
+  assert.equal(connections[0].config.password, undefined);
+
+  const profiles = await imagegen.listImagegenProfiles(user);
+  assert.equal(profiles.length, 1);
+  assert.equal(profiles[0].connection, 'Anime');
+  assert.equal(profiles[0].params.steps, 12);
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(JSON.stringify({
+      images: [png.toString('base64')],
+      info: JSON.stringify({ width: 64, height: 64, seed: 1 })
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await imagegen.generateImage(
+    user,
+    { profile: 'Anime', prompt: 'legacy prompt' },
+    { fetch: fakeFetch }
+  );
+  assert.equal(calls[0].url, 'http://legacy.test:8050/sdapi/v1/txt2img');
+  assert.equal(calls[0].options.headers.Authorization, `Basic ${Buffer.from('legacy:secret').toString('base64')}`);
+  assert.equal(result.images.length, 1);
+
+  await settings.saveSettings(user, {});
 });
 
 test('rejects generation for missing profiles and prompts', async () => {
@@ -170,21 +269,27 @@ test('rejects generation for missing profiles and prompts', async () => {
     imagegen.generateImage(user, { profile: 'Missing', prompt: 'x' }),
     imagegen.ImagegenNotFoundError
   );
+  await imagegen.createImagegenConnection(user, connectionInput());
   await imagegen.createImagegenProfile(user, profileInput());
   await assert.rejects(
     imagegen.generateImage(user, { profile: 'Soft portrait', prompt: '   ' }),
     imagegen.ImagegenInputError
   );
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
 });
 
-test('hides disabled providers and keeps their profiles visible as unavailable', async () => {
+test('hides disabled providers and keeps connections and profiles visible as unavailable', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
   await imagegen.createImagegenProfile(user, profileInput());
   const disabled = await settings.loadSettings(user);
   disabled.extensions = { 'imagegen-a1111': false };
   await settings.saveSettings(user, disabled);
 
   assert.deepEqual(await imagegen.listImagegenProviders(user), []);
+  const connections = await imagegen.listImagegenConnections(user);
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].available, false);
   const profiles = await imagegen.listImagegenProfiles(user);
   assert.equal(profiles.length, 1);
   assert.equal(profiles[0].available, false);
@@ -197,4 +302,5 @@ test('hides disabled providers and keeps their profiles visible as unavailable',
   enabled.extensions = {};
   await settings.saveSettings(user, enabled);
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
 });

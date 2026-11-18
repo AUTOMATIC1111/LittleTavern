@@ -51,11 +51,15 @@ import {
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
 import {
+  createImagegenConnection,
   createImagegenProfile,
+  deleteImagegenConnection,
   deleteImagegenProfile,
   generateImage,
+  listImagegenConnections,
   listImagegenProfiles,
   listImagegenProviders,
+  updateImagegenConnection,
   updateImagegenProfile
 } from './lib/imagegen.js';
 
@@ -577,6 +581,32 @@ async function handleImagegenRoutes(request, response, pathname) {
     return true;
   }
 
+  if (pathname === '/api/imagegen/connections') {
+    const user = await requireUser(request, response);
+    if (!user) return true;
+    if (request.method === 'GET') {
+      sendJson(response, 200, { connections: await listImagegenConnections(user) });
+      return true;
+    }
+    if (request.method === 'POST') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return true;
+      }
+      try {
+        sendJson(response, 201, { connection: await createImagegenConnection(user, body) });
+      } catch (error) {
+        sendImagegenError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
   if (pathname === '/api/imagegen/profiles') {
     const user = await requireUser(request, response);
     if (!user) return true;
@@ -632,17 +662,48 @@ async function handleImagegenRoutes(request, response, pathname) {
     return true;
   }
 
+  const connectionMatch = pathname.match(/^\/api\/imagegen\/connections\/([^/]+)$/);
   const profileMatch = pathname.match(/^\/api\/imagegen\/profiles\/([^/]+)$/);
-  if (!profileMatch) return false;
+  if (!connectionMatch && !profileMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
+  const entityName = connectionMatch ? 'connection' : 'profile';
+  const rawName = (connectionMatch || profileMatch)[1];
   let name;
   try {
-    name = decodeURIComponent(profileMatch[1]);
+    name = decodeURIComponent(rawName);
   } catch {
-    sendJson(response, 400, { error: 'Invalid profile name' });
+    sendJson(response, 400, { error: `Invalid ${entityName} name` });
+    return true;
+  }
+
+  if (connectionMatch) {
+    if (request.method === 'PUT') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return true;
+      }
+      try {
+        sendJson(response, 200, { connection: await updateImagegenConnection(user, name, body) });
+      } catch (error) {
+        sendImagegenError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await deleteImagegenConnection(user, name));
+      } catch (error) {
+        sendImagegenError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }
 

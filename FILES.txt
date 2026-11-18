@@ -16,7 +16,7 @@ lib/characters.js: character card discovery, cached metadata index, paging, crea
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
-lib/imagegen.js: extension image generation providers, named profiles, config validation, and generation requests
+lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
@@ -38,7 +38,8 @@ public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
-public/components/imagegen-profiles.js: Image Generation settings profile list and provider-driven editor
+public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
+public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
@@ -74,6 +75,9 @@ extensions/backend-opencode-go/manifest.json: OpenCode Go backend extension mani
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting, and session headers
 extensions/imagegen-a1111/manifest.json: AUTOMATIC1111 image generation provider manifest
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
+extensions/imagegen-chat/manifest.json: chat image generation extension manifest
+extensions/imagegen-chat/client.js: Generate Image composer button, IMG temporary tab with streaming reasoning and prompt, image gallery, profile setting, and Context Builder prompt override item
+extensions/imagegen-chat/style.css: chat image button, IMG tab, and gallery styles
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
@@ -97,7 +101,7 @@ tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
 tests/context.test.js: context builder normalization, storage, and template tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
-tests/imagegen.test.js: image generation provider discovery, profile storage, masking, validation, and generation tests
+tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests

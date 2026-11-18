@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tool-js', 'tool-roll']);
+  assert.deepEqual(ids, ['backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tool-js', 'tool-roll']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -52,6 +52,7 @@ test('applies multiple extension changes in one write', async () => {
     'backend-vllm': false,
     'backgrounds': false,
     'imagegen-a1111': false,
+    'imagegen-chat': false,
     'context-compaction': false,
     'local-history': false,
     'logprobs': false,
@@ -69,6 +70,7 @@ test('applies multiple extension changes in one write', async () => {
   const stored = await settings.loadSettings(user);
   assert.equal(stored.extensions['backgrounds'], false);
   assert.equal(stored.extensions['imagegen-a1111'], false);
+  assert.equal(stored.extensions['imagegen-chat'], false);
   assert.equal(stored.extensions['local-history'], false);
   assert.equal(stored.extensions['logprobs'], false);
   assert.equal(stored.extensions['message-context'], false);
@@ -83,6 +85,7 @@ test('applies multiple extension changes in one write', async () => {
     'backend-vllm': true,
     'backgrounds': true,
     'imagegen-a1111': true,
+    'imagegen-chat': true,
     'context-compaction': true,
     'local-history': true,
     'logprobs': true,
@@ -116,7 +119,7 @@ test('stores extension data per user', async () => {
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tool-roll']);
+  assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'imagegen-chat', 'local-history', 'logprobs', 'message-context', 'message-continue', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

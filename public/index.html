@@ -915,6 +915,7 @@
                       <textarea v-autosize v-model="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label"></textarea>
                     </div>
                   </article>
+                  <extension-anchor name="context.prompts.after"></extension-anchor>
                 </div>
               </template>
             </div>
@@ -1044,6 +1045,9 @@
                     </label>
                     <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
+                  </div>
+                  <div v-else-if="settingsCategory === 'imagegen-connections'" class="settings-options">
+                    <imagegen-connections></imagegen-connections>
                   </div>
                   <div v-else-if="settingsCategory === 'imagegen'" class="settings-options">
                     <imagegen-profiles></imagegen-profiles>

@@ -23,7 +23,7 @@ function fieldDefaults(fields) {
   return values;
 }
 
-const ImagegenField = {
+export const ImagegenField = {
   name: 'ImagegenField',
   props: {
     field: {
@@ -128,13 +128,12 @@ export default {
   setup() {
     const state = reactive({
       providers: [],
+      connections: [],
       profiles: [],
       selectedName: '',
       originalName: '',
       draftName: '',
       draft: null,
-      configuredSecrets: {},
-      clearedSecrets: {},
       loading: true,
       saving: false,
       deleting: false,
@@ -143,10 +142,15 @@ export default {
     });
 
     const providerMap = computed(() => new Map(state.providers.map(provider => [provider.id, provider])));
-    const currentProvider = computed(() => (
-      state.draft ? providerMap.value.get(state.draft.provider) || null : null
+    const connectionMap = computed(() => new Map(state.connections.map(connection => [connection.name, connection])));
+    const availableConnections = computed(() => state.connections.filter(connection => connection.available !== false));
+    const currentConnection = computed(() => (
+      state.draft ? connectionMap.value.get(state.draft.connection) || null : null
     ));
-    const configFields = computed(() => currentProvider.value?.configFields || []);
+    const currentProvider = computed(() => {
+      if (!currentConnection.value) return null;
+      return providerMap.value.get(currentConnection.value.provider) || null;
+    });
     const parameterGroups = computed(() => {
       const groups = [];
       const byName = new Map();
@@ -162,21 +166,18 @@ export default {
       return groups;
     });
 
-    function draftFor(provider, source) {
-      const config = fieldDefaults(provider.configFields);
-      const params = fieldDefaults(provider.parameters);
+    function draftFor(connection, source) {
+      const provider = providerMap.value.get(connection.provider);
+      const params = fieldDefaults(provider?.parameters || []);
       if (source) {
-        for (const field of provider.configFields) {
-          if (hasOwn(source.config, field.name)) config[field.name] = clone(source.config[field.name]);
-          if (field.secret) config[field.name] = '';
-        }
-        for (const field of provider.parameters) {
+        for (const field of provider?.parameters || []) {
           if (hasOwn(source.params, field.name)) params[field.name] = clone(source.params[field.name]);
         }
       }
       return {
-        provider: provider.id,
-        config,
+        connection: connection.name,
+        promptPrefix: source && typeof source.promptPrefix === 'string' ? source.promptPrefix : '',
+        promptSuffix: source && typeof source.promptSuffix === 'string' ? source.promptSuffix : '',
         params
       };
     }
@@ -192,30 +193,26 @@ export default {
     function selectProfile(name) {
       const profile = state.profiles.find(item => item.name === name);
       if (!profile) return;
-      const provider = providerMap.value.get(profile.provider);
-      if (!provider) {
-        state.error = 'The provider for this profile is not available.';
+      const connection = connectionMap.value.get(profile.connection);
+      if (!connection || connection.available === false || !providerMap.value.get(connection.provider)) {
+        state.error = 'The connection for this profile is not available.';
         return;
       }
       state.originalName = name;
       state.selectedName = name;
       state.draftName = name;
-      state.draft = draftFor(provider, profile);
-      state.configuredSecrets = Object.fromEntries((profile.secrets || []).map(key => [key, true]));
-      state.clearedSecrets = {};
+      state.draft = draftFor(connection, profile);
       state.error = '';
       state.message = '';
     }
 
     function newProfile() {
-      const provider = state.providers[0];
-      if (!provider) return;
+      const connection = availableConnections.value[0];
+      if (!connection) return;
       state.originalName = '';
       state.selectedName = '';
       state.draftName = uniqueName('New profile');
-      state.draft = draftFor(provider, null);
-      state.configuredSecrets = {};
-      state.clearedSecrets = {};
+      state.draft = draftFor(connection, null);
       state.error = '';
       state.message = '';
     }
@@ -229,48 +226,17 @@ export default {
       selectProfile(name);
     }
 
-    function changeProvider(event) {
-      const provider = providerMap.value.get(event.target.value);
-      if (!provider || !state.draft) return;
-      state.draft.provider = provider.id;
-      state.draft.config = fieldDefaults(provider.configFields);
-      state.draft.params = fieldDefaults(provider.parameters);
-      state.configuredSecrets = {};
-      state.clearedSecrets = {};
+    function changeConnection(event) {
+      const connection = connectionMap.value.get(event.target.value);
+      if (!connection || !state.draft) return;
+      state.draft = draftFor(connection, null);
       state.error = '';
       state.message = '';
     }
 
-    function secretPlaceholder(field) {
-      if (field.secret && state.configuredSecrets[field.name] && !state.clearedSecrets[field.name]) {
-        return 'Configured, leave blank to keep';
-      }
-      return '';
-    }
-
-    function clearSecret(field) {
-      state.draft.config[field.name] = '';
-      state.configuredSecrets[field.name] = false;
-      state.clearedSecrets[field.name] = true;
-    }
-
-    function configPayload() {
-      const config = {};
-      for (const field of configFields.value) {
-        const value = state.draft.config[field.name];
-        if (field.secret) {
-          if (state.clearedSecrets[field.name]) config[field.name] = null;
-          else if (typeof value === 'string' && value) config[field.name] = value;
-          continue;
-        }
-        config[field.name] = value;
-      }
-      return config;
-    }
-
     function paramsPayload() {
       const params = {};
-      for (const field of currentProvider.value.parameters) {
+      for (const field of currentProvider.value?.parameters || []) {
         let value = state.draft.params[field.name];
         if (field.type === 'number' || field.type === 'integer') {
           if (value === '' || value === null || value === undefined) {
@@ -298,6 +264,11 @@ export default {
       state.providers = Array.isArray(data?.providers) ? data.providers : [];
     }
 
+    async function loadConnections() {
+      const data = await httpApi.imagegenConnections();
+      state.connections = Array.isArray(data?.connections) ? data.connections : [];
+    }
+
     async function loadProfiles() {
       const data = await httpApi.imagegenProfiles();
       state.profiles = Array.isArray(data?.profiles) ? data.profiles : [];
@@ -307,12 +278,9 @@ export default {
       state.loading = true;
       state.error = '';
       try {
-        await Promise.all([loadProviders(), loadProfiles()]);
-        if (state.profiles.length > 0) {
-          selectProfile(state.profiles[0].name);
-        } else if (state.providers.length > 0) {
-          newProfile();
-        }
+        await Promise.all([loadProviders(), loadConnections(), loadProfiles()]);
+        if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
+        else if (availableConnections.value.length > 0) newProfile();
       } catch (error) {
         state.error = error.message;
       } finally {
@@ -333,8 +301,9 @@ export default {
       try {
         const payload = {
           name,
-          provider: state.draft.provider,
-          config: configPayload(),
+          connection: state.draft.connection,
+          promptPrefix: state.draft.promptPrefix,
+          promptSuffix: state.draft.promptSuffix,
           params: paramsPayload()
         };
         const data = state.originalName
@@ -373,21 +342,20 @@ export default {
 
     return {
       state,
-      configFields,
       parameterGroups,
+      availableConnections,
       onSelect,
       newProfile,
-      changeProvider,
-      secretPlaceholder,
-      clearSecret,
+      changeConnection,
       save,
       remove
     };
   },
   template: `
     <div class="imagegen-profiles">
-      <p v-if="state.loading" class="muted">Loading image generation settings...</p>
+      <p v-if="state.loading" class="muted">Loading image generation profiles...</p>
       <p v-else-if="!state.providers.length" class="muted">No image generation provider extensions are enabled. Enable one in the Extensions tab first.</p>
+      <p v-else-if="!state.connections.length" class="muted">No image generation connections. Create one in Image gen - connections first.</p>
       <template v-else>
         <div class="imagegen-profile-toolbar">
           <select :value="state.selectedName" aria-label="Image generation profile" @change="onSelect">
@@ -405,28 +373,26 @@ export default {
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Profile name">
             </label>
             <label class="imagegen-field">
-              <span class="settings-field-head"><span>Provider</span></span>
-              <select :value="state.draft.provider" aria-label="Provider" @change="changeProvider">
-                <option v-for="provider in state.providers" :key="provider.id" :value="provider.id">{{ provider.name }}</option>
+              <span class="settings-field-head"><span>Connection</span></span>
+              <select :value="state.draft.connection" aria-label="Connection" @change="changeConnection">
+                <option v-for="connection in availableConnections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
               </select>
             </label>
           </div>
 
-          <template v-if="configFields.length">
-            <h3 class="imagegen-section-title">Connection</h3>
-            <div class="imagegen-grid">
-              <imagegen-field
-                v-for="field in configFields"
-                :key="field.name"
-                v-model="state.draft.config[field.name]"
-                :field="field"
-                :secret-configured="Boolean(state.configuredSecrets[field.name])"
-                :secret-cleared="Boolean(state.clearedSecrets[field.name])"
-                :secret-hint="secretPlaceholder(field)"
-                @clear="clearSecret(field)"
-              ></imagegen-field>
-            </div>
-          </template>
+          <h3 class="imagegen-section-title">Prompt</h3>
+          <div class="imagegen-grid">
+            <label class="imagegen-field">
+              <span class="settings-field-head"><span>Prompt prefix</span></span>
+              <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
+              <small>Added before the generated image prompt.</small>
+            </label>
+            <label class="imagegen-field">
+              <span class="settings-field-head"><span>Prompt suffix</span></span>
+              <textarea v-model="state.draft.promptSuffix" rows="3" placeholder="Text appended to every prompt" aria-label="Prompt suffix"></textarea>
+              <small>Added after the generated image prompt.</small>
+            </label>
+          </div>
 
           <template v-for="group in parameterGroups" :key="group.name">
             <h3 class="imagegen-section-title">{{ group.name }}</h3>
