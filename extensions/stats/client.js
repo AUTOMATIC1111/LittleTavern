@@ -1,7 +1,16 @@
-const MAX_ID_LENGTH = 32;
-const MAX_VALUE_LENGTH = 120;
-const MAX_DESCRIPTION_LENGTH = 240;
-const MAX_SVG_LENGTH = 20000;
+import { reactive } from 'vue';
+import {
+  chatKey,
+  deriveStats,
+  isPlainObject,
+  mapFromSnapshot,
+  nextOrder,
+  normalizeDescription,
+  normalizeId,
+  normalizeSvg,
+  normalizeValue,
+  svgUrl
+} from './history.js';
 
 let active = null;
 
@@ -10,113 +19,6 @@ const STATS_GROUP = {
   name: 'Stats',
   description: 'Register, read, and update historical stats. Enabled as one group.'
 };
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function chatKey(chat) {
-  if (!chat) return '';
-  const character = typeof chat.characterId === 'string' && chat.characterId
-    ? chat.characterId
-    : String(chat.characterName || '');
-  const name = String(chat.name || '');
-  if (!character && !name) return '';
-  return `${character}::${name}`;
-}
-
-function normalizeId(emoji) {
-  const id = String(emoji ?? '').trim();
-  if (!id) throw new Error('Stat emoji id is required');
-  if (id.length > MAX_ID_LENGTH) throw new Error('Stat emoji id is too long');
-  if (/[\u0000-\u001f]/.test(id)) throw new Error('Stat emoji id contains control characters');
-  return id;
-}
-
-function normalizeValue(value) {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) throw new Error('Stat value must be a finite number');
-    return String(value);
-  }
-  const text = String(value ?? '').trim();
-  if (!text) throw new Error('Stat value is required');
-  return text.slice(0, MAX_VALUE_LENGTH);
-}
-
-function normalizeDescription(description) {
-  return String(description ?? '').trim().slice(0, MAX_DESCRIPTION_LENGTH);
-}
-
-function normalizeSvg(svg) {
-  if (svg === undefined || svg === null) return '';
-  const text = String(svg).trim();
-  if (!text) return '';
-  if (text.length > MAX_SVG_LENGTH) throw new Error('Stat SVG is too large');
-  const opening = text.match(/^<svg\b[^>]*>/i);
-  if (!opening) throw new Error('Stat SVG must start with an <svg> element');
-  if (!/\bxmlns\s*=/.test(opening[0])) {
-    return text.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-  return text;
-}
-
-function svgUrl(svg) {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-function statFrom(value) {
-  if (!isPlainObject(value) || typeof value.emoji !== 'string' || !value.emoji) return null;
-  return {
-    emoji: value.emoji,
-    value: typeof value.value === 'string' ? value.value : String(value.value ?? ''),
-    description: typeof value.description === 'string' ? value.description : '',
-    svg: typeof value.svg === 'string' ? value.svg : '',
-    order: Number(value.order) || 0
-  };
-}
-
-function readSnapshot(value) {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map(statFrom)
-    .filter(Boolean)
-    .sort((a, b) => a.order - b.order);
-}
-
-function mapFromSnapshot(snapshot) {
-  const map = {};
-  for (const stat of snapshot) map[stat.emoji] = { ...stat };
-  return map;
-}
-
-function latestSnapshot(messages) {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const snapshot = readSnapshot(messages[index]?.extra?.stats);
-    if (snapshot.length) return snapshot;
-  }
-  return [];
-}
-
-function snapshotFromMap(map) {
-  return Object.values(map)
-    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
-    .map(stat => ({
-      emoji: stat.emoji,
-      value: String(stat.value ?? ''),
-      description: stat.description || '',
-      svg: stat.svg || '',
-      order: Number(stat.order) || 0
-    }));
-}
-
-function nextOrder(map) {
-  let order = 0;
-  for (const stat of Object.values(map)) {
-    const value = Number(stat?.order);
-    if (Number.isFinite(value) && value >= order) order = value + 1;
-  }
-  return order;
-}
 
 function requireGeneration(context) {
   const key = chatKey(context?.chat);
@@ -143,15 +45,41 @@ function formatStats(map, ids) {
   return lines.join('\n');
 }
 
-function publish(target) {
-  const snapshot = snapshotFromMap(target.map);
-  if (snapshot.length) target.extra.stats = snapshot;
-  else delete target.extra.stats;
-}
-
 export function setup(api) {
+  const history = reactive({
+    key: null,
+    rows: [],
+    changes: {}
+  });
+  const streamingChanges = reactive({});
+
+  function applyHistory(key, messages) {
+    const derived = deriveStats(messages);
+    history.key = key;
+    history.rows = derived.rows;
+    history.changes = derived.changes;
+    for (const callId of Object.keys(streamingChanges)) delete streamingChanges[callId];
+  }
+
+  function resetHistory() {
+    history.key = null;
+    history.rows = [];
+    history.changes = {};
+    for (const callId of Object.keys(streamingChanges)) delete streamingChanges[callId];
+  }
+
+  function ensureHistory() {
+    const key = chatKey(api.chat.get());
+    if (!key) {
+      if (history.key !== null) resetHistory();
+      return history;
+    }
+    if (history.key !== key) applyHistory(key, api.messages.get());
+    return history;
+  }
+
   const StatsRow = {
-    props: ['message'],
+    props: ['message', 'index'],
     template: `
       <div v-if="visible && stats.length" class="stats-row" role="status" aria-label="Stats">
         <div v-for="stat in stats" :key="stat.emoji" class="stat-chip" :title="stat.description || stat.emoji">
@@ -162,11 +90,15 @@ export function setup(api) {
       </div>
     `,
     computed: {
+      entry() {
+        const cache = ensureHistory();
+        return cache.rows[this.index] || null;
+      },
       visible() {
-        return this.message?.extra?.statsVisible === true;
+        return this.entry?.visible === true;
       },
       stats() {
-        return readSnapshot(this.message?.extra?.stats);
+        return this.entry?.stats || [];
       }
     },
     methods: {
@@ -191,8 +123,15 @@ export function setup(api) {
     `,
     computed: {
       changes() {
-        const changes = this.part?.data?.changes;
-        return Array.isArray(changes) ? changes : [];
+        const callId = this.part?.callId;
+        if (!callId) return [];
+        if (Object.prototype.hasOwnProperty.call(streamingChanges, callId)) {
+          const changes = streamingChanges[callId];
+          return Array.isArray(changes) ? changes : [];
+        }
+        const cache = ensureHistory();
+        const change = cache.changes[callId];
+        return change ? [change] : [];
       }
     },
     methods: {
@@ -250,8 +189,6 @@ export function setup(api) {
       const description = normalizeDescription(args?.description);
       const svg = normalizeSvg(args?.svg);
       target.map[emoji] = { emoji, value, description, svg, order: nextOrder(target.map) };
-      publish(target);
-      target.extra.statsVisible = true;
       return {
         content: `${emoji} ${value} registered`,
         display: ''
@@ -289,24 +226,19 @@ export function setup(api) {
       if (!isPlainObject(stat)) {
         throw new Error(`Unknown stat ${emoji}. Register it once with register_stat.`);
       }
-      const changes = [];
-      if (stat.value !== value) {
-        const previousValue = stat.value;
-        stat.value = value;
-        publish(target);
-        target.extra.statsVisible = true;
-        changes.push({
-          emoji,
-          previousValue,
-          value,
-          description: stat.description || '',
-          svg: stat.svg || ''
-        });
-      }
+      const previousValue = stat.value;
+      const changes = previousValue === value ? [] : [{
+        emoji,
+        previousValue,
+        value,
+        description: stat.description || '',
+        svg: stat.svg || ''
+      }];
+      stat.value = value;
+      if (context?.callId) streamingChanges[context.callId] = changes;
       return {
         content: `${emoji} ${value}`,
-        display: '',
-        data: { changes }
+        display: ''
       };
     }
   });
@@ -345,9 +277,8 @@ export function setup(api) {
       const extra = context?.generationExtra;
       const key = chatKey(context?.chat);
       if (!isPlainObject(extra) || !key) return messages;
-      const snapshot = latestSnapshot(Array.isArray(messages) ? messages : []);
-      active = { key, extra, map: mapFromSnapshot(snapshot) };
-      extra.stats = snapshot;
+      const derived = deriveStats(Array.isArray(messages) ? messages : []);
+      active = { key, extra, map: mapFromSnapshot(derived.snapshot) };
       return messages;
     }
   });
@@ -359,13 +290,22 @@ export function setup(api) {
       component: StatsRow,
       order: 10
     }),
-    api.messages.registerSwipeExtraKey('stats'),
-    api.messages.registerSwipeExtraKey('statsVisible'),
-    api.events.on('chatOpened', () => {
+    api.events.on('chatOpened', event => {
       active = null;
+      applyHistory(chatKey(event?.chat || api.chat.get()), event?.messages || api.messages.get());
     }),
     api.events.on('chatClosed', () => {
       active = null;
+      resetHistory();
+    }),
+    api.events.on('messagesChanged', event => {
+      active = null;
+      const key = chatKey(event?.chat || api.chat.get());
+      if (!key) {
+        resetHistory();
+        return;
+      }
+      applyHistory(key, event?.messages || api.messages.get());
     }),
     api.events.on('generationFinished', () => {
       active = null;

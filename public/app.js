@@ -213,6 +213,9 @@ function reasoningOf(message) {
 const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
 const MAX_TOOL_ROUNDS = 8;
 
+// Chat logs should not store duplicate copies of tool call data. Tool components must derive
+// visualization from the tool call arguments and result text, so editing a result updates the
+// display and storage stays limited to the actual call and result.
 function cleanParts(parts) {
   const result = [];
   for (const part of Array.isArray(parts) ? parts : []) {

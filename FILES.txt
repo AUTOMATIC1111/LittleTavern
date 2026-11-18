@@ -65,7 +65,8 @@ extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
 extensions/stats/manifest.json: stats tool extension manifest
-extensions/stats/client.js: message-derived stat registry with per-message stat rows
+extensions/stats/client.js: stat tools, in-memory history cache, and per-message stat rows
+extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/stats/style.css: per-message stat row styles
 extensions/tool-roll/manifest.json: dice roller tool extension manifest
 extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
@@ -115,6 +116,7 @@ tests/character-images.test.js: per-character image storage, serving, restore, d
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
+tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules
