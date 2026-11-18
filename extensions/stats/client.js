@@ -17,7 +17,7 @@ let active = null;
 const STATS_GROUP = {
   id: 'stats',
   name: 'Stats',
-  description: 'Register, read, and update historical stats. Enabled as one group.'
+  description: 'Register, read, update, and unregister historical stats. Enabled as one group.'
 };
 
 function requireGeneration(context) {
@@ -160,6 +160,16 @@ export function setup(api) {
     if (!text.slice(emoji.length).trim()) throw new Error('Result must include the new stat value');
   }
 
+  function validateUnregisterResult(result, args) {
+    const emoji = String(args?.emoji ?? '').trim();
+    const text = String(result ?? '').trim();
+    if (!emoji || !text.startsWith(emoji)) throw new Error('Result must start with the stat emoji');
+    const status = text.slice(emoji.length).trim().toLowerCase();
+    if (status !== 'unregistered' && status !== 'not registered') {
+      throw new Error('Result must end with unregistered or not registered');
+    }
+  }
+
   const registerTool = api.tools.register({
     id: 'register-stat',
     name: 'register_stat',
@@ -260,6 +270,42 @@ export function setup(api) {
     }
   });
 
+  const unregisterTool = api.tools.register({
+    id: 'unregister-stat',
+    name: 'unregister_stat',
+    description: 'Remove a stat previously registered with register_stat. Use this when a stat no longer applies to the story. The stat stops being shown to the user from this point on. Use set_stat to change a value instead of unregistering, and register_stat to add the stat again if it becomes relevant later.',
+    summary: 'Remove a registered stat and stop showing it to the user.',
+    parameters: {
+      type: 'object',
+      properties: {
+        emoji: {
+          type: 'string',
+          description: 'Emoji id of the stat to remove.'
+        }
+      },
+      required: ['emoji'],
+      additionalProperties: false
+    },
+    group: STATS_GROUP,
+    hidden: true,
+    validateResult: validateUnregisterResult,
+    execute(args, context) {
+      const target = requireGeneration(context);
+      const emoji = normalizeId(args?.emoji);
+      if (!isPlainObject(target.map[emoji])) {
+        return {
+          content: `${emoji} not registered`,
+          display: ''
+        };
+      }
+      delete target.map[emoji];
+      return {
+        content: `${emoji} unregistered`,
+        display: ''
+      };
+    }
+  });
+
   const getTool = api.tools.register({
     id: 'get-stats',
     name: 'get_stats',
@@ -337,6 +383,7 @@ export function setup(api) {
     snapshotTransform,
     registerTool,
     setTool,
+    unregisterTool,
     getTool
   ];
 

@@ -135,6 +135,20 @@ function registration(part) {
   };
 }
 
+function unregistration(part) {
+  const text = resultText(part);
+  if (!/unregistered$/i.test(text)) return null;
+
+  let emoji;
+  try {
+    emoji = normalizeId(toolArguments(part).emoji);
+  } catch {
+    return null;
+  }
+
+  return { emoji };
+}
+
 function statChange(part) {
   const args = toolArguments(part);
   let emoji;
@@ -179,6 +193,15 @@ export function deriveStats(messages) {
           svg: entry.svg,
           order: nextOrder(map)
         };
+        visible = true;
+        continue;
+      }
+
+      if (part.name === 'unregister_stat') {
+        const entry = unregistration(part);
+        if (!entry) continue;
+        if (!isPlainObject(map[entry.emoji])) continue;
+        delete map[entry.emoji];
         visible = true;
         continue;
       }

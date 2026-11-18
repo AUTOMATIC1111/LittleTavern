@@ -66,7 +66,7 @@ extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
 extensions/stats/manifest.json: stats tool extension manifest
-extensions/stats/client.js: stat tools, in-memory history cache, and per-message stat rows
+extensions/stats/client.js: stat register, set, unregister, and read tools, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/stats/style.css: per-message stat row styles
 extensions/tool-roll/manifest.json: dice roller tool extension manifest

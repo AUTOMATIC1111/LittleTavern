@@ -87,3 +87,45 @@ test('uses result text for stat values and arguments for descriptions', () => {
     svg: derived.snapshot[0].svg
   });
 });
+
+test('unregisters stats from later snapshots', () => {
+  const messages = [
+    {
+      extra: {
+        parts: [
+          tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP' }, '❤️ 5/5 registered', { callId: 'reg-hp' }),
+          tool('register_stat', { emoji: '⭐', value: '2', description: 'Level' }, '⭐ 2 registered', { callId: 'reg-level' })
+        ]
+      }
+    },
+    {
+      extra: {
+        parts: [
+          tool('unregister_stat', { emoji: '⭐' }, '⭐ unregistered', { callId: 'unreg-level' })
+        ]
+      }
+    },
+    {
+      extra: {
+        parts: [
+          tool('unregister_stat', { emoji: '❤️' }, '❤️ not registered', { callId: 'unreg-hp-failed' })
+        ]
+      }
+    },
+    {
+      extra: {
+        parts: [
+          tool('register_stat', { emoji: '⭐', value: '3', description: 'Level' }, '⭐ 3 registered', { callId: 'reg-level-again' })
+        ]
+      }
+    }
+  ];
+
+  const derived = deriveStats(messages);
+  assert.deepEqual(derived.rows[0].stats.map(stat => stat.emoji), ['❤️', '⭐']);
+  assert.equal(derived.rows[1].visible, true);
+  assert.deepEqual(derived.rows[1].stats.map(stat => stat.emoji), ['❤️']);
+  assert.equal(derived.rows[2].visible, false);
+  assert.deepEqual(derived.rows[2].stats.map(stat => stat.emoji), ['❤️']);
+  assert.deepEqual(derived.rows[3].stats.map(stat => [stat.emoji, stat.value]), [['❤️', '5/5'], ['⭐', '3']]);
+});
