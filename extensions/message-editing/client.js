@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { validateToolPart } from './tool-validation.js';
 
 function reasoningOf(message) {
   const extra = message?.extra;
@@ -23,14 +24,24 @@ function sizeEditor(element) {
   element.style.height = `${element.scrollHeight}px`;
 }
 
-export function setup(api) {
+export async function setup(api, extension) {
   const state = reactive({
     index: null,
     draft: '',
     partDrafts: {},
+    toolDrafts: {},
+    toolErrors: {},
     reasoningDraft: '',
+    toolEditing: false,
     saving: false
   });
+
+  try {
+    const stored = await api.storage.get(extension.id);
+    state.toolEditing = stored.toolEditing === true;
+  } catch (error) {
+    console.error('Failed to load message editing settings', error);
+  }
 
   let savePromise = null;
   let restoreBottomOnMount = false;
@@ -62,9 +73,17 @@ export function setup(api) {
     state.index = index;
     state.draft = message.mes || '';
     state.partDrafts = {};
+    state.toolDrafts = {};
+    state.toolErrors = {};
     if (Array.isArray(message.extra?.parts)) {
       message.extra.parts.forEach((part, partIndex) => {
         if (part?.type === 'text') state.partDrafts[partIndex] = typeof part.text === 'string' ? part.text : '';
+        if (part?.type === 'tool' && state.toolEditing) {
+          state.toolDrafts[partIndex] = {
+            arguments: typeof part.arguments === 'string' ? part.arguments : '',
+            result: typeof part.result === 'string' ? part.result : ''
+          };
+        }
       });
     }
     state.reasoningDraft = reasoningOf(message);
@@ -78,6 +97,8 @@ export function setup(api) {
     state.index = null;
     state.draft = '';
     state.partDrafts = {};
+    state.toolDrafts = {};
+    state.toolErrors = {};
     state.reasoningDraft = '';
     state.saving = false;
     restoreBottomOnMount = false;
@@ -108,17 +129,57 @@ export function setup(api) {
 
     const originalReasoning = reasoningOf(message);
     const originalParts = Array.isArray(message.extra?.parts) ? message.extra.parts : null;
+    const tools = api.tools.list();
     let updatedParts = null;
     let nextMes = message.mes || '';
     let textChanged = false;
+    let partsChanged = false;
+    let toolInvalid = false;
+    const toolErrors = {};
 
     if (originalParts) {
       updatedParts = originalParts.map((part, partIndex) => {
-        if (part?.type !== 'text') return part;
-        const nextText = state.partDrafts[partIndex];
-        const text = typeof nextText === 'string' ? nextText : (part.text || '');
-        if (text !== (part.text || '')) textChanged = true;
-        return { ...part, text };
+        if (part?.type === 'text') {
+          const nextText = state.partDrafts[partIndex];
+          const text = typeof nextText === 'string' ? nextText : (part.text || '');
+          if (text !== (part.text || '')) textChanged = true;
+          return { ...part, text };
+        }
+
+        if (part?.type === 'tool' && state.toolEditing) {
+          const draft = state.toolDrafts[partIndex];
+          if (!draft) return part;
+          const nextArguments = typeof draft.arguments === 'string' ? draft.arguments : (part.arguments || '');
+          const nextResult = typeof draft.result === 'string' ? draft.result : (part.result || '');
+          const argumentsChanged = nextArguments !== (part.arguments || '');
+          const resultChanged = nextResult !== (part.result || '');
+          if (!argumentsChanged && !resultChanged) return part;
+
+          const tool = tools.find(item => item.name === part.name);
+          const validation = validateToolPart(tool, nextArguments, nextResult, {
+            checkArguments: argumentsChanged,
+            checkResult: resultChanged
+          });
+          if (validation.argumentsError || validation.resultError) {
+            toolErrors[partIndex] = {
+              arguments: validation.argumentsError,
+              result: validation.resultError
+            };
+            toolInvalid = true;
+            return part;
+          }
+
+          partsChanged = true;
+          return {
+            ...part,
+            arguments: nextArguments,
+            result: nextResult,
+            display: nextResult,
+            error: ''
+          };
+        }
+
+        return part;
       });
       if (textChanged) nextMes = updatedParts.filter(part => part.type === 'text').map(part => part.text || '').join('');
     } else {
@@ -126,8 +187,11 @@ export function setup(api) {
       nextMes = state.draft;
     }
 
+    state.toolErrors = toolErrors;
+    if (toolInvalid) return false;
+
     const reasoningChanged = state.reasoningDraft !== originalReasoning;
-    if (!textChanged && !reasoningChanged) {
+    if (!textChanged && !reasoningChanged && !partsChanged) {
       cancelEditing();
       return true;
     }
@@ -158,7 +222,7 @@ export function setup(api) {
       }
     }
 
-    if (textChanged && updatedParts) {
+    if (partsChanged && updatedParts) {
       updated.extra = { ...(updated.extra || message.extra || {}), parts: updatedParts };
       const target = swipeInfo();
       if (target) {
@@ -311,6 +375,141 @@ export function setup(api) {
     }
   };
 
+  const ToolEditor = {
+    props: ['message', 'index', 'part', 'partIndex'],
+    template: `
+      <div class="message-tool-editor" :class="{ 'tool-error': part.error }">
+        <div class="message-tool-editor-head">
+          <span class="message-tool-name">{{ part.name }}</span>
+          <span class="message-tool-call-id">{{ part.callId }}</span>
+        </div>
+        <label class="tool-edit-field">
+          <span class="tool-edit-label">Request JSON</span>
+          <textarea class="tool-edit-input tool-edit-json" :value="request" :disabled="saving" spellcheck="false" aria-label="Tool request JSON" @input="setRequest"></textarea>
+          <span v-if="errors.arguments" class="tool-edit-error-row">
+            <small class="tool-edit-error">{{ errors.arguments }}</small>
+            <button type="button" class="tool-edit-undo" :disabled="saving" @click="undo">Undo</button>
+          </span>
+        </label>
+        <label class="tool-edit-field">
+          <span class="tool-edit-label">Result</span>
+          <textarea class="tool-edit-input tool-edit-result" :value="result" :disabled="saving" aria-label="Tool result" @input="setResult"></textarea>
+          <span v-if="errors.result" class="tool-edit-error-row">
+            <small class="tool-edit-error">{{ errors.result }}</small>
+            <button type="button" class="tool-edit-undo" :disabled="saving" @click="undo">Undo</button>
+          </span>
+        </label>
+        <small v-if="part.error" class="tool-edit-error">Original error: {{ part.error }}</small>
+      </div>
+    `,
+    computed: {
+      draft() {
+        const current = state.toolDrafts[this.partIndex];
+        if (current) return current;
+        return {
+          arguments: typeof this.part?.arguments === 'string' ? this.part.arguments : '',
+          result: typeof this.part?.result === 'string' ? this.part.result : ''
+        };
+      },
+      request() {
+        return this.draft.arguments || '';
+      },
+      result() {
+        return this.draft.result || '';
+      },
+      errors() {
+        return state.toolErrors[this.partIndex] || {};
+      },
+      saving() {
+        return state.saving;
+      }
+    },
+    mounted() {
+      this.$nextTick(() => this.resize());
+    },
+    updated() {
+      this.$nextTick(() => this.resize());
+    },
+    methods: {
+      setRequest(event) {
+        this.updateDraft('arguments', event.target.value);
+      },
+      setResult(event) {
+        this.updateDraft('result', event.target.value);
+      },
+      updateDraft(key, value) {
+        const current = state.toolDrafts[this.partIndex] || {
+          arguments: typeof this.part?.arguments === 'string' ? this.part.arguments : '',
+          result: typeof this.part?.result === 'string' ? this.part.result : ''
+        };
+        state.toolDrafts[this.partIndex] = { ...current, [key]: value };
+        if (state.toolErrors[this.partIndex]) {
+          const next = { ...state.toolErrors };
+          delete next[this.partIndex];
+          state.toolErrors = next;
+        }
+      },
+      undo() {
+        const drafts = { ...state.toolDrafts };
+        delete drafts[this.partIndex];
+        state.toolDrafts = drafts;
+        if (state.toolErrors[this.partIndex]) {
+          const errors = { ...state.toolErrors };
+          delete errors[this.partIndex];
+          state.toolErrors = errors;
+        }
+      },
+      resize() {
+        this.$el.querySelectorAll('textarea').forEach(sizeEditor);
+      }
+    }
+  };
+
+  const MessageEditingSettings = {
+    template: `
+      <div class="message-editing-settings">
+        <label class="settings-option">
+          <input type="checkbox" :checked="toolEditing" :disabled="saving" aria-label="Edit tool calls" @change="setToolEditing">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Edit tool calls and results</span>
+            <span class="settings-option-description">Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected.</span>
+          </span>
+        </label>
+      </div>
+    `,
+    computed: {
+      toolEditing() {
+        return state.toolEditing;
+      }
+    },
+    data() {
+      return { saving: false };
+    },
+    methods: {
+      async setToolEditing(event) {
+        const next = event.target.checked === true;
+        const previous = state.toolEditing;
+        if (next === previous || this.saving) return;
+        state.toolEditing = next;
+        if (!next) {
+          state.toolDrafts = {};
+          state.toolErrors = {};
+        }
+        this.saving = true;
+        try {
+          const stored = await api.storage.get(extension.id);
+          await api.storage.set(extension.id, { ...stored, toolEditing: next });
+        } catch (error) {
+          state.toolEditing = previous;
+          event.target.checked = previous;
+          api.ui.notify(error.message);
+        } finally {
+          this.saving = false;
+        }
+      }
+    }
+  };
+
   const ReasoningEditor = {
     props: ['message', 'index'],
     template: `<textarea class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
@@ -345,7 +544,14 @@ export function setup(api) {
     api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.edit', component: MessageEditActions, order: 10 }),
     api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-editing.delete', component: MessageDeleteAction, order: 11 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
+    api.ui.registerToolBody({
+      id: 'message-editing.tool',
+      when: (message, index, part) => isEditing(index) && state.toolEditing && part?.type === 'tool',
+      component: ToolEditor,
+      order: 10
+    }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
+    api.ui.registerSettingsPanel({ extension, component: MessageEditingSettings, order: 15 }),
     api.events.on('chatOpened', () => cancelEditing()),
     api.events.on('chatClosed', () => cancelEditing())
   ];

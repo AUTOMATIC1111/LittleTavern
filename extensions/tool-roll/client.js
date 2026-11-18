@@ -149,6 +149,7 @@ export function parseRollResult(source, expressionSource) {
   return {
     expression,
     total: total ?? computedTotal,
+    computedTotal,
     dice,
     modifier
   };
@@ -301,6 +302,11 @@ export function setup(api) {
       additionalProperties: false
     },
     component: RollCard,
+    validateResult(result, args) {
+      const parsed = parseRollResult(result, args?.roll);
+      if (!parsed) throw new Error('Result must list rolled values that match the roll expression');
+      if (parsed.total !== parsed.computedTotal) throw new Error('Result total does not match the rolled values');
+    },
     execute(args) {
       return roll(args);
     }

@@ -33,6 +33,7 @@ import {
   registerSettingsPanel,
   registerSidebarTab,
   registerSwipeExtraKey,
+  registerToolBody,
   registerUiTab
 } from './extension-core/registry.js';
 
@@ -105,6 +106,9 @@ import {
  *   Runs the tool. Return a string, or an object with content (sent to the model),
  *   display (fallback chat text), optional data (structured result for component),
  *   and optional error.
+ * @property {(result: string, args: Object) => void|boolean|string} [validateResult]
+ *   Optional check for edited tool results. Throw or return a message to reject a result.
+ *   It may be used when tool calls are edited in chat.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
  * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
@@ -553,6 +557,16 @@ export const api = Object.freeze({
      */
     registerMessageBody(renderer) {
       return registerMessageBody(validateBodyRenderer(renderer));
+    },
+
+    /**
+     * Render a component instead of the normal tool part when when() matches.
+     * The component receives the tool part, its message, message index, and part index.
+     * @param {BodyRenderer} renderer
+     * @returns {() => void} Unregister function.
+     */
+    registerToolBody(renderer) {
+      return registerToolBody(validateBodyRenderer(renderer));
     },
 
     /**

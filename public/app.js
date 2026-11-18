@@ -15,7 +15,7 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { anchorItems, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, uiTabs } from './extension-core/registry.js';
+import { anchorItems, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, toolBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { loadExtensions } from './extension-core/loader.js';
 import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
@@ -801,6 +801,9 @@ const app = createApp({
     },
     extensionMessageBodyRenderers() {
       return [...messageBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+    extensionToolBodyRenderers() {
+      return [...toolBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
     extensionReasoningBodyRenderers() {
       return [...reasoningBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -1643,8 +1646,11 @@ const app = createApp({
     resolveMessageBody(message, index) {
       return this.messageBodyRenderer(message, index)?.component || null;
     },
-    resolveToolBody(part) {
-      if (!part || part.hidden || part.error) return null;
+    resolveToolBody(part, message, index) {
+      if (!part || part.hidden) return null;
+      const renderer = this.extensionToolBodyRenderers.find(item => item.when(message, index, part));
+      if (renderer) return renderer.component;
+      if (part.error) return null;
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },

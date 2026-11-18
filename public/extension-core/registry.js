@@ -3,6 +3,7 @@ import { reactive } from 'vue';
 export const anchorItems = reactive([]);
 export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
+export const toolBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
@@ -77,6 +78,10 @@ export function registerSettingsPanel(item) {
 
 export function registerMessageBody(item) {
   return register(messageBodyRenderers, item);
+}
+
+export function registerToolBody(item) {
+  return register(toolBodyRenderers, item);
 }
 
 export function registerReasoningBody(item) {

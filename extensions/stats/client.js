@@ -145,6 +145,20 @@ export function setup(api) {
     }
   };
 
+  function validateRegisterResult(result, args) {
+    const emoji = String(args?.emoji ?? '').trim();
+    const text = String(result ?? '').trim();
+    if (!emoji || !text.startsWith(emoji)) throw new Error('Result must start with the stat emoji');
+    if (!/registered$/i.test(text)) throw new Error('Result must end with registered');
+  }
+
+  function validateSetResult(result, args) {
+    const emoji = String(args?.emoji ?? '').trim();
+    const text = String(result ?? '').trim();
+    if (!emoji || !text.startsWith(emoji)) throw new Error('Result must start with the stat emoji');
+    if (!text.slice(emoji.length).trim()) throw new Error('Result must include the new stat value');
+  }
+
   const registerTool = api.tools.register({
     id: 'register-stat',
     name: 'register_stat',
@@ -175,6 +189,7 @@ export function setup(api) {
     },
     group: STATS_GROUP,
     hidden: true,
+    validateResult: validateRegisterResult,
     execute(args, context) {
       const target = requireGeneration(context);
       const emoji = normalizeId(args?.emoji);
@@ -218,6 +233,7 @@ export function setup(api) {
     },
     group: STATS_GROUP,
     component: ChangeRow,
+    validateResult: validateSetResult,
     execute(args, context) {
       const target = requireGeneration(context);
       const emoji = normalizeId(args?.emoji);

@@ -48,6 +48,7 @@ public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight f
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: per-part message and reasoning editing extension client
+extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
 extensions/message-continue/client.js: message continue extension client and streaming UI
@@ -117,6 +118,7 @@ tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping
 tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
+tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

@@ -40,3 +40,101 @@
 .reasoning-edit-input:focus-visible {
   outline: 0;
 }
+
+.message-tool-editor {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.3rem 0 0.8rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--tavern-tool-color);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 0 8px 8px 0;
+}
+
+.message-tool-editor.tool-error {
+  border-left-color: #d9534f;
+}
+
+.message-tool-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.message-tool-call-id {
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.tool-edit-field {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.tool-edit-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tool-edit-input {
+  width: 100%;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid rgba(230, 233, 239, 0.14);
+  border-radius: 6px;
+  background: rgba(20, 24, 30, 0.35);
+  color: inherit;
+  font-family: monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+
+.tool-edit-input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+.tool-edit-error {
+  color: #e0857f;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tool-edit-error-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.tool-edit-undo {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.tool-edit-undo:hover {
+  text-decoration: underline;
+}
+
+.tool-edit-undo:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
