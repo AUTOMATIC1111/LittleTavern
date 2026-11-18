@@ -699,6 +699,7 @@ export const api = Object.freeze({
      * - chatClosed: {}
      * - messagesChanged: { source: string, messages: MessageLike[], chat: ChatInfo }
      * - streamDelta: { text: string }
+     * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }
      * @param {string} name
      * @param {(payload: any) => void} handler

@@ -3357,6 +3357,11 @@ const app = createApp({
       this.swipeTargetIndex = swipeIndex;
       this.generationStartedAt = null;
       this.error = '';
+      emitExtensionEvent('generationStarted', {
+        chat: this.chatInfo(),
+        targetIndex: swipeIndex,
+        continuation
+      });
       const controller = new AbortController();
       this.generationController = controller;
       const generationExtra = {};

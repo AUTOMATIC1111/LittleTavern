@@ -52,6 +52,7 @@ export function setup(api) {
     changes: {}
   });
   const streamingChanges = reactive({});
+  const generation = reactive({ targetIndex: null });
 
   function applyHistory(key, messages) {
     const derived = deriveStats(messages);
@@ -95,7 +96,7 @@ export function setup(api) {
         return cache.rows[this.index] || null;
       },
       visible() {
-        return this.entry?.visible === true;
+        return this.entry?.visible === true && generation.targetIndex !== this.index;
       },
       stats() {
         return this.entry?.stats || [];
@@ -162,7 +163,7 @@ export function setup(api) {
   const registerTool = api.tools.register({
     id: 'register-stat',
     name: 'register_stat',
-    description: 'Register a new stat for this chat. Call this once for each stat, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this tool over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this tool. All registered stats are automatically shown to user by the app. If stats are registered using this tool and also outputted as text, they will be shown twice and annoy the user.',
+    description: 'Register a new stat for this chat. This is intended to replace text stat tracking that roleplay cards usually suggest - not to just add stats in a normal roleplay scenario. Call this once for each stat, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this tool over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this tool. All registered stats are automatically shown to user by the app. If stats are registered using this tool and also outputted as text, they will be shown twice and annoy the user.',
     summary: 'Add a new stat with an emoji id, starting value, description, and optional custom icon.',
     parameters: {
       type: 'object',
@@ -308,14 +309,17 @@ export function setup(api) {
     }),
     api.events.on('chatOpened', event => {
       active = null;
+      generation.targetIndex = null;
       applyHistory(chatKey(event?.chat || api.chat.get()), event?.messages || api.messages.get());
     }),
     api.events.on('chatClosed', () => {
       active = null;
+      generation.targetIndex = null;
       resetHistory();
     }),
     api.events.on('messagesChanged', event => {
       active = null;
+      generation.targetIndex = null;
       const key = chatKey(event?.chat || api.chat.get());
       if (!key) {
         resetHistory();
@@ -323,8 +327,12 @@ export function setup(api) {
       }
       applyHistory(key, event?.messages || api.messages.get());
     }),
+    api.events.on('generationStarted', event => {
+      generation.targetIndex = Number.isInteger(event?.targetIndex) ? event.targetIndex : null;
+    }),
     api.events.on('generationFinished', () => {
       active = null;
+      generation.targetIndex = null;
     }),
     snapshotTransform,
     registerTool,
