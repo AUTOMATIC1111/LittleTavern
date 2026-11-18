@@ -1600,6 +1600,13 @@ const app = createApp({
       if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '';
       return `${((end - start) / 1000).toFixed(1)}s`;
     },
+    messageModel(message) {
+      const direct = typeof message?.extra?.model === 'string' ? message.extra.model : '';
+      if (direct) return direct;
+      const swipeIndex = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
+      const info = Array.isArray(message?.swipe_info) ? message.swipe_info[swipeIndex] : null;
+      return typeof info?.extra?.model === 'string' ? info.extra.model : '';
+    },
     isReasoningOpen(index) {
       return Boolean(this.openReasoning[index]);
     },

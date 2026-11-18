@@ -221,7 +221,7 @@
                   </div>
                 </div>
                 <div class="message-main">
-                  <header class="message-header">
+                  <header class="message-header" :title="messageModel(message) || null">
                     <extension-anchor name="message.header.before" :message="message" :index="index"></extension-anchor>
                     <span class="message-name">{{ messageName(message) }}</span>
                     <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
