@@ -124,7 +124,7 @@
                   <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
                     <button type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                       <span class="item-title">{{ chat.name }}</span>
-                      <span class="chat-preview">{{ chat.lastMessage || 'No messages yet' }}</span>
+                      <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
                       <span class="chat-meta">
                         {{ chat.messageCount }} messages
                         <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
@@ -246,7 +246,7 @@
                     <template v-if="streamingParts.length">
                       <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
                         <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                          <div class="reasoning-body" v-html="renderMarkdown(part.text)"></div>
+                          <div class="reasoning-body" v-html="renderPartText(part)"></div>
                         </div>
                         <div v-else-if="part.type === 'text'" class="message-body">
                           <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
@@ -300,9 +300,9 @@
                   <template v-else-if="messageParts(message)">
                     <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
                       <div v-if="part.type === 'reasoning' && isReasoningOpen(index)" class="reasoning-block">
-                        <div class="reasoning-body" v-html="renderMarkdown(part.text)"></div>
+                        <div class="reasoning-body" v-html="renderPartText(part)"></div>
                       </div>
-                      <div v-else-if="part.type === 'text'" class="message-body" v-html="renderMarkdown(part.text)"></div>
+                      <div v-else-if="part.type === 'text'" class="message-body" v-html="renderPartText(part)"></div>
                       <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
                       <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                         <div class="message-tool-head">
@@ -354,7 +354,7 @@
                   <template v-if="streamingParts.length">
                     <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
                       <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                        <div class="reasoning-body" v-html="renderMarkdown(part.text)"></div>
+                        <div class="reasoning-body" v-html="renderPartText(part)"></div>
                       </div>
                       <div v-else-if="part.type === 'text'" class="message-body">
                         <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>

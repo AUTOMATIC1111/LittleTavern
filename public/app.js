@@ -9,7 +9,8 @@ import {
   ROLE_OPTIONS,
   createDefaultContext,
   parseContextTemplate,
-  serializeContextTemplate
+  serializeContextTemplate,
+  substitute
 } from './context.js';
 import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
@@ -745,7 +746,8 @@ const app = createApp({
       }
     },
     greetingPreviewHtml() {
-      return this.renderMarkdown(this.selectedGreetingText ?? '');
+      const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
+      return this.renderMarkdown(substitute(this.selectedGreetingText ?? '', name, this.activeUserName));
     },
     creatorNotesHtml() {
       const notes = String(this.characterEditForm.creator_notes ?? '');
@@ -1009,7 +1011,8 @@ const app = createApp({
       this.characterGreetingIndex = index;
     },
     greetingSnippet(text) {
-      const value = String(text ?? '').replace(/\s+/g, ' ').trim();
+      const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
+      const value = substitute(text, name, this.activeUserName).replace(/\s+/g, ' ').trim();
       return value || 'empty';
     },
     lorebookEntryTitle(entry, index) {
@@ -1579,11 +1582,17 @@ const app = createApp({
     renderMarkdown(text) {
       return parseMarkdown(text, { images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
     },
+    substituteNames(text) {
+      return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName);
+    },
     renderMessage(message) {
-      return this.renderMarkdown(message?.mes ?? '');
+      return this.renderMarkdown(this.substituteNames(message?.mes ?? ''));
+    },
+    renderPartText(part) {
+      return this.renderMarkdown(this.substituteNames(part?.text ?? ''));
     },
     renderReasoning(message) {
-      return this.renderMarkdown(this.messageReasoning(message));
+      return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
     },
     messageReasoning(message) {
       const stored = reasoningOf(message);
@@ -1700,6 +1709,9 @@ const app = createApp({
     messageAvatar(message) {
       if (!this.isCharacterMessage(message)) return null;
       return this.openChatAvatarUrl;
+    },
+    chatPreview(chat) {
+      return substitute(chat?.lastMessage ?? '', this.selectedCharacter?.name || 'Character', this.activeUserName);
     },
     formatDate(value) {
       if (!value) return '';
