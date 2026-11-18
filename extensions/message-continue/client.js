@@ -23,7 +23,18 @@ function createContinuationSwipe(message, text, reasoning, meta) {
     };
   }
 
-  const extra = {};
+  const extra = isPlainObject(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
+  delete extra.reasoning;
+  delete extra.reasoning_content;
+  delete extra.model;
+  delete extra.finish_reason;
+  delete extra.usage;
+  delete extra.timings;
+  delete extra.continuation;
+  delete extra.promptContext;
+  delete extra.rawResponse;
+  delete extra.logprobs;
+
   if (reasoning) extra.reasoning = reasoning;
   if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
   if (isPlainObject(meta.usage)) extra.usage = JSON.parse(JSON.stringify(meta.usage));
@@ -36,15 +47,23 @@ function createContinuationSwipe(message, text, reasoning, meta) {
     const tokens = JSON.parse(JSON.stringify(meta.logprobs));
     extra.logprobs = prefix ? [{ token: prefix, prefix: true }, ...tokens] : tokens;
   }
+  if (Array.isArray(extra.parts) && extra.parts.length > 0) {
+    if (reasoning) extra.parts.push({ type: 'reasoning', text: reasoning });
+    if (text) extra.parts.push({ type: 'text', text });
+  } else {
+    delete extra.parts;
+  }
 
   const newText = `${swipes[current] ?? ''}${text}`;
   const newIndex = current + 1;
   swipes.splice(newIndex, 0, newText);
+  const infoExtra = JSON.parse(JSON.stringify(extra));
+  delete infoExtra.images;
   swipeInfo.splice(newIndex, 0, {
     send_date: meta.finishedAt,
     gen_started: meta.startedAt,
     gen_finished: meta.finishedAt,
-    extra: JSON.parse(JSON.stringify(extra))
+    extra: infoExtra
   });
 
   return {
