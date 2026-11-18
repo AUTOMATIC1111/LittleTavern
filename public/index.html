@@ -100,6 +100,10 @@
           </div>
         </div>
         <div class="topbar-side topbar-side-right">
+          <button type="button" class="tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
+            <span class="icon tab-icon icon-toasts" aria-hidden="true"></span>
+            <span class="tab-label">{{ shortTabLabel('Toasts') }}</span>
+          </button>
           <button type="button" class="tab" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Characters" aria-label="Toggle character list" @click="toggleCharacters">
             <span class="icon tab-icon icon-characters" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Characters') }}</span>
@@ -111,7 +115,7 @@
         </div>
       </header>
 
-      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen }">
+      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen, 'hide-toasts': !toastPanelOpen }">
         <div class="chat-column">
           <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
             <div class="panel-body">
@@ -1058,6 +1062,28 @@
                       </span>
                     </label>
                   </div>
+                  <div v-else-if="settingsCategory === 'toast'" class="settings-options">
+                    <div class="toast-demo-actions">
+                      <button type="button" class="ghost" @click="showErrorToast">Show error toast</button>
+                      <button type="button" class="ghost" @click="showInfoToast">Show info toast</button>
+                    </div>
+                    <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Toast Duration (s)</span>
+                        <span class="muted">{{ uiSettings.toastDuration }}</span>
+                      </span>
+                      <slider-input :model-value="uiSettings.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration" @change="saveUiSettings"></slider-input>
+                      <small>How long a toast stays on screen before it leaves.</small>
+                    </label>
+                    <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Animation Speed (ms)</span>
+                        <span class="muted">{{ uiSettings.toastAnimation }}</span>
+                      </span>
+                      <slider-input :model-value="uiSettings.toastAnimation" :min="40" :max="600" :step="10" input-label="Toast animation speed" @update:model-value="setToastAnimation" @change="saveUiSettings"></slider-input>
+                      <small>How long the entrance and exit animations take.</small>
+                    </label>
+                  </div>
                   <div v-else-if="settingsCategory === 'context'" class="settings-options">
                     <label v-if="contextDoc" class="settings-field">
                       <span class="settings-field-head">
@@ -1179,6 +1205,37 @@
             </div>
           </div>
         </aside>
+
+        <aside v-show="toastPanelOpen" class="character-sidebar toast-sidebar">
+          <div class="panel-body">
+            <div v-if="toastHistory.length" class="toast-history-list">
+              <div v-for="toast in toastHistory" :key="toast.id" class="toast-history-entry">
+                <div class="toast-item" :class="toastClass(toast)">
+                  <div class="toast-body">
+                    <div class="toast-title">{{ toast.title }}</div>
+                    <div class="toast-msg">{{ toast.message }}</div>
+                  </div>
+                </div>
+                <small class="toast-history-time">{{ formatToastTime(toast.timestamp) }}</small>
+              </div>
+            </div>
+            <div v-else class="empty">
+              <p>Toasts you see will be kept here.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="toast-overlay" :style="{ '--toast-anim': uiSettings.toastAnimation + 'ms' }" aria-live="polite">
+        <div v-for="toast in activeToasts" :key="toast.id" class="toast-item" :class="[toastClass(toast), { 'toast-leaving': toast.leaving }]">
+          <div class="toast-body">
+            <div class="toast-title">{{ toast.title }}</div>
+            <div class="toast-msg">{{ toast.message }}</div>
+          </div>
+          <button type="button" class="toast-close" title="Dismiss" aria-label="Dismiss toast" @click="dismissToast(toast)">
+            <span class="icon icon-close" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
 
       <div v-if="characterModalOpen" class="modal-backdrop" @click.self="closeCharacterModal">

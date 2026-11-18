@@ -33,7 +33,9 @@ test('saves, merges, and reloads UI settings', async () => {
     personaId: 'Vale',
     quoteColor: '#ABCDEF',
     italicColor: '#123456',
-    messageActionOrder: ['message-context.button', 'core.regenerate', 'message-editing.edit']
+    messageActionOrder: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
+    toastDuration: 6,
+    toastAnimation: 240
   });
 
   assert.equal(saved.blur, false);
@@ -48,6 +50,8 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.quoteColor, '#abcdef');
   assert.equal(saved.italicColor, '#123456');
   assert.deepEqual(saved.messageActionOrder, ['message-context.button', 'core.regenerate', 'message-editing.edit']);
+  assert.equal(saved.toastDuration, 6);
+  assert.equal(saved.toastAnimation, 240);
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.stored, true);
@@ -64,7 +68,7 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { blurStrength: 90, fontScale: 3, characterPageSize: 500, customCss: 42 }
+    ui: { blurStrength: 90, fontScale: 3, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -72,6 +76,8 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.characterPageSize, 200);
   assert.equal(loaded.settings.customCss, '');
+  assert.equal(loaded.settings.toastDuration, 30);
+  assert.equal(loaded.settings.toastAnimation, 40);
 });
 
 test('normalizes stored message action order', async () => {
@@ -87,6 +93,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { blur: 'yes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { blurStrength: 50 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { toastDuration: 0 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { toastAnimation: 39 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));

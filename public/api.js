@@ -9,6 +9,7 @@ import {
   replaceMessages,
   removeMessage,
   notify,
+  showToast,
   openTemporaryTab as openTemporaryTabService,
   attachMessageImage,
   removeMessageImage,
@@ -232,6 +233,12 @@ function validateSettingsPanel(panel) {
 function validateEvent(name, handler) {
   if (typeof name !== 'string' || !name) throw new Error('Event name is required');
   if (typeof handler !== 'function') throw new Error('Event handler must be a function');
+}
+
+function showToastNotification(type, message, title) {
+  if (typeof message !== 'string' || !message.trim()) throw new Error('Toast message is required');
+  if (title !== undefined && typeof title !== 'string') throw new Error('Toast title must be a string');
+  showToast({ type, title: title || '', message });
 }
 
 function validatePromptTransform(transform) {
@@ -659,12 +666,29 @@ export const api = Object.freeze({
     },
 
     /**
-     * Show an error message in the app banner.
+     * Show an error toast.
      * @param {string} message
      */
     notify(message) {
       notify(String(message));
-    }
+    },
+
+    /**
+     * Show a toast notification.
+     * @param {string} message
+     * @param {string} [title] Defaults to Info or Error.
+     * @example
+     * api.ui.toast.info('Saved');
+     * api.ui.toast.error('The roll failed.', 'Warning');
+     */
+    toast: Object.freeze({
+      info(message, title = 'Info') {
+        showToastNotification('info', message, title);
+      },
+      error(message, title = 'Error') {
+        showToastNotification('error', message, title);
+      }
+    })
   }),
 
   storage: Object.freeze({

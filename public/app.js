@@ -521,6 +521,7 @@ const app = createApp({
     return {
       loading: true,
       error: '',
+      lastErrorMessage: '',
       user: null,
       users: [],
       newUserName: '',
@@ -573,6 +574,7 @@ const app = createApp({
       sidebarTab: 'chats',
       characterPanelOpen: wide,
       personaPanelOpen: false,
+      toastPanelOpen: false,
       portraitOpen: true,
       portraitTarget: 'character',
       wasSmall: !wide,
@@ -639,6 +641,7 @@ const app = createApp({
         { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag html render' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
+        { id: 'toast', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', label: 'Image gen - connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', label: 'Image gen - profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
       ],
@@ -656,8 +659,13 @@ const app = createApp({
         personaId: '',
         quoteColor: '#e18a24',
         italicColor: '#a6a6a6',
-        messageActionOrder: []
+        messageActionOrder: [],
+        toastDuration: 3.5,
+        toastAnimation: 120
       },
+      activeToasts: [],
+      toastHistory: [],
+      toastSeq: 0,
       uiSettingsError: '',
       uiSettingsSaveTimer: null,
       contextDoc: null,
@@ -1058,10 +1066,11 @@ const app = createApp({
         this.chatPanelOpen = false;
         this.characterPanelOpen = false;
         this.personaPanelOpen = false;
+        this.toastPanelOpen = false;
         return;
       }
       this.chatPanelOpen = true;
-      if (!this.characterPanelOpen && !this.personaPanelOpen) this.characterPanelOpen = true;
+      if (!this.characterPanelOpen && !this.personaPanelOpen && !this.toastPanelOpen) this.characterPanelOpen = true;
     },
     panelStorageKey() {
       return this.user ? `little-tavern:panels:${this.user.id}` : '';
@@ -1080,12 +1089,18 @@ const app = createApp({
       if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) this.sidebarTab = saved.sidebarTab;
       if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
       if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
+      if (typeof saved.toasts === 'boolean') this.toastPanelOpen = saved.toasts;
       if (this.characterPanelOpen && this.personaPanelOpen) this.personaPanelOpen = false;
+      if (this.toastPanelOpen) {
+        this.characterPanelOpen = false;
+        this.personaPanelOpen = false;
+      }
       if (typeof saved.portrait === 'boolean') this.portraitOpen = saved.portrait;
       if (saved.portraitTarget === 'persona' || saved.portraitTarget === 'character') this.portraitTarget = saved.portraitTarget;
       if (this.isSmallScreen() && this.chatPanelOpen) {
         this.characterPanelOpen = false;
         this.personaPanelOpen = false;
+        this.toastPanelOpen = false;
       }
     },
     savePanelState() {
@@ -1097,6 +1112,7 @@ const app = createApp({
           sidebarTab: this.sidebarTab,
           characters: this.characterPanelOpen,
           personas: this.personaPanelOpen,
+          toasts: this.toastPanelOpen,
           portrait: this.portraitOpen,
           portraitTarget: this.portraitTarget
         }));
@@ -1239,12 +1255,14 @@ const app = createApp({
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
           italicColor: this.uiSettings.italicColor,
-          messageActionOrder: this.uiSettings.messageActionOrder || []
+          messageActionOrder: this.uiSettings.messageActionOrder || [],
+          toastDuration: this.uiSettings.toastDuration,
+          toastAnimation: this.uiSettings.toastAnimation
         });
         this.uiSettings = { ...this.uiSettings, ...data.settings };
         return true;
       } catch (error) {
-        this.uiSettingsError = error.message;
+        this.showError(error.message, 'Settings not saved');
         return false;
       }
     },
@@ -1265,6 +1283,18 @@ const app = createApp({
       if (!Number.isFinite(number)) return;
       this.uiSettings = { ...this.uiSettings, fontScale: Math.min(1.4, Math.max(0.8, number)) };
       this.applyUiSettings();
+    },
+    setToastDuration(value) {
+      if (value === '' || value === null || value === undefined) return;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return;
+      this.uiSettings = { ...this.uiSettings, toastDuration: Math.min(30, Math.max(1, number)) };
+    },
+    setToastAnimation(value) {
+      if (value === '' || value === null || value === undefined) return;
+      const number = Number(value);
+      if (!Number.isFinite(number)) return;
+      this.uiSettings = { ...this.uiSettings, toastAnimation: Math.min(1000, Math.max(40, number)) };
     },
     scheduleUiSettingsSave() {
       if (this.uiSettingsSaveTimer) clearTimeout(this.uiSettingsSaveTimer);
@@ -1299,7 +1329,7 @@ const app = createApp({
         this.contextDoc = data.context;
         return true;
       } catch (error) {
-        this.contextError = error.message;
+        this.showError(error.message, 'Context not saved');
         return false;
       } finally {
         this.contextSaving = false;
@@ -1543,7 +1573,7 @@ const app = createApp({
         this.contextDoc = parseContextTemplate(text);
         await this.saveContext();
       } catch (error) {
-        this.contextError = error.message;
+        this.showError(error.message, 'Import failed');
       }
     },
     exportContext() {
@@ -1722,6 +1752,19 @@ const app = createApp({
     greetingPreviewDate() {
       return this.formatDate(new Date());
     },
+    formatToastTime(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString([], {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    },
     toggleChats() {
       this.toggleSidebarTab('chats');
     },
@@ -1731,7 +1774,10 @@ const app = createApp({
       } else {
         this.chatPanelOpen = true;
         this.sidebarTab = id;
-        if (this.isSmallScreen()) this.characterPanelOpen = false;
+        if (this.isSmallScreen()) {
+          this.characterPanelOpen = false;
+          this.toastPanelOpen = false;
+        }
       }
       this.savePanelState();
     },
@@ -1739,6 +1785,7 @@ const app = createApp({
       this.characterPanelOpen = !this.characterPanelOpen;
       if (this.characterPanelOpen) {
         this.personaPanelOpen = false;
+        this.toastPanelOpen = false;
         if (this.isSmallScreen()) this.chatPanelOpen = false;
       }
       this.savePanelState();
@@ -1747,9 +1794,67 @@ const app = createApp({
       this.personaPanelOpen = !this.personaPanelOpen;
       if (this.personaPanelOpen) {
         this.characterPanelOpen = false;
+        this.toastPanelOpen = false;
         if (this.isSmallScreen()) this.chatPanelOpen = false;
       }
       this.savePanelState();
+    },
+    toggleToasts() {
+      this.toastPanelOpen = !this.toastPanelOpen;
+      if (this.toastPanelOpen) {
+        this.characterPanelOpen = false;
+        this.personaPanelOpen = false;
+        if (this.isSmallScreen()) this.chatPanelOpen = false;
+      }
+      this.savePanelState();
+    },
+    showToast({ type = 'info', title = '', message = '' } = {}) {
+      const toastType = type === 'error' ? 'error' : 'info';
+      const toast = {
+        id: ++this.toastSeq,
+        type: toastType,
+        title: String(title || (toastType === 'error' ? 'Error' : 'Info')),
+        message: String(message || ''),
+        timestamp: Date.now(),
+        leaving: false,
+        timer: null
+      };
+      this.activeToasts.push(toast);
+      this.toastHistory.unshift({
+        id: toast.id,
+        type: toast.type,
+        title: toast.title,
+        message: toast.message,
+        timestamp: toast.timestamp
+      });
+      if (this.toastHistory.length > 20) this.toastHistory.length = 20;
+      const duration = Math.max(1, Number(this.uiSettings.toastDuration) || 3.5) * 1000;
+      toast.timer = setTimeout(() => this.dismissToast(toast), duration);
+    },
+    dismissToast(toast) {
+      if (!toast || toast.leaving) return;
+      if (toast.timer) {
+        clearTimeout(toast.timer);
+        toast.timer = null;
+      }
+      toast.leaving = true;
+      const removeAfter = Math.max(60, Number(this.uiSettings.toastAnimation) || 120);
+      setTimeout(() => {
+        const index = this.activeToasts.indexOf(toast);
+        if (index !== -1) this.activeToasts.splice(index, 1);
+      }, removeAfter);
+    },
+    showErrorToast() {
+      this.showToast({ type: 'error', title: 'Error', message: 'Something went wrong. Please try again.' });
+    },
+    showInfoToast() {
+      this.showToast({ type: 'info', title: 'Info', message: 'Everything is up to date.' });
+    },
+    showError(message, title = 'Error') {
+      this.showToast({ type: 'error', title, message: String(message || '') });
+    },
+    toastClass(toast) {
+      return toast.type === 'error' ? 'toast-error' : 'toast-info';
     },
     togglePersona(persona) {
       if (this.extensionBusy) return;
@@ -2097,7 +2202,7 @@ const app = createApp({
         await this.loadCharacters();
         if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       } finally {
         this.characterEditSaving = false;
       }
@@ -2250,7 +2355,7 @@ const app = createApp({
       this.characterLoadTimer = setTimeout(() => {
         this.characterLoadTimer = null;
         this.loadCharacters().catch(error => {
-          this.error = error.message;
+          this.showError(error.message);
         });
       }, 200);
     },
@@ -2269,7 +2374,7 @@ const app = createApp({
       try {
         await this.loadCharacters();
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
     },
     setCharacterPageSize() {
@@ -2280,7 +2385,7 @@ const app = createApp({
       if (size === previous) return;
       this.characterPage = 1;
       this.loadCharacters().catch(error => {
-        this.error = error.message;
+        this.showError(error.message);
       });
     },
     async reloadCharacters() {
@@ -2310,7 +2415,7 @@ const app = createApp({
           await this.startNewChat();
         }
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
     },
     async selectCharacter(character, openFirst = false, options = {}) {
@@ -2376,7 +2481,7 @@ const app = createApp({
           if (!keepEmpty) await this.startNewChat();
         }
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
         this.selectedChat = null;
         this.chatHeader = null;
         this.chatRevision = null;
@@ -2407,7 +2512,7 @@ const app = createApp({
         }
         await this.loadChats(this.selectedCharacter);
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
     },
     async deleteChat(chat) {
@@ -2431,7 +2536,7 @@ const app = createApp({
           await this.startNewChat();
         }
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
     },
     downloadChat(chat) {
@@ -2479,15 +2584,17 @@ const app = createApp({
         this.scrollMessagesToLastMessage();
         this.$nextTick(() => this.$refs.composerInput?.focus());
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       } finally {
         this.chatLoading = false;
       }
     },
     async openChat(chat) {
       if (this.extensionBusy) return false;
+      this.lastErrorMessage = '';
       if (chat.error) {
-        this.error = chat.error;
+        this.lastErrorMessage = chat.error;
+        this.showError(chat.error);
         return false;
       }
       if (!this.selectedCharacter) return false;
@@ -2527,7 +2634,8 @@ const app = createApp({
         this.$nextTick(() => this.$refs.composerInput?.focus());
         return true;
       } catch (error) {
-        this.error = error.message;
+        this.lastErrorMessage = error.message;
+        this.showError(error.message);
         return false;
       } finally {
         this.chatLoading = false;
@@ -2707,7 +2815,7 @@ const app = createApp({
         try {
           await this.loadChats(this.selectedCharacter);
         } catch (error) {
-          this.error = error.message;
+          this.showError(error.message);
         }
         this.refreshChatSummary(messages);
         await this.reconcileChatImages(messages);
@@ -2775,10 +2883,10 @@ const app = createApp({
       try {
         await this.loadChats(this.selectedCharacter);
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
       if (!(await this.openChat({ name: data.chat.name }))) {
-        throw new Error(this.error || 'Failed to open the new chat');
+        throw new Error(this.lastErrorMessage || 'Failed to open the new chat');
       }
       return this.chatInfo();
     },
@@ -2788,7 +2896,7 @@ const app = createApp({
       if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
       if (this.extensionBusy) throw new Error('Another extension action is running');
       if (!(await this.openChat({ name: name.trim() }))) {
-        throw new Error(this.error || 'Failed to open the chat');
+        throw new Error(this.lastErrorMessage || 'Failed to open the chat');
       }
       return this.chatInfo();
     },
@@ -2996,7 +3104,7 @@ const app = createApp({
       try {
         await this.extensionRemoveImage(index, imageId, { source: 'image-remove' });
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message);
       }
     },
     async extensionReplaceMessages(messages, options = {}) {
@@ -3057,7 +3165,10 @@ const app = createApp({
       return chat;
     },
     extensionNotify(message) {
-      this.error = String(message);
+      this.showError(String(message));
+    },
+    extensionShowToast(toast) {
+      this.showToast(toast);
     },
     async extensionBuildMessageContext(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');
@@ -3161,8 +3272,8 @@ const app = createApp({
         if (error.status !== 409) {
           this.messages = previousMessages;
           this.refreshChatSummary();
+          this.showError(error.message, 'Save failed');
         }
-        this.error = error.message;
         return;
       }
       emitExtensionEvent('messagesChanged', {
@@ -3195,8 +3306,8 @@ const app = createApp({
         if (error.status !== 409) {
           this.messages = previousMessages;
           this.refreshChatSummary();
+          this.showError(error.message, 'Save failed');
         }
-        this.error = error.message;
         return;
       }
       emitExtensionEvent('messagesChanged', {
@@ -3240,7 +3351,7 @@ const app = createApp({
           await this.generateReply();
         }
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message, 'Save failed');
         this.chatConflict = pending;
       } finally {
         this.conflictSaving = false;
@@ -3340,13 +3451,10 @@ const app = createApp({
             chat: this.chatInfo()
           });
         } catch (error) {
-          if (error.status === 409) {
-            this.error = error.message;
-            return;
-          }
+          if (error.status === 409) return;
           this.messages.pop();
           this.draftMessage = text;
-          this.error = error.message;
+          this.showError(error.message, 'Save failed');
           return;
         }
       } finally {
@@ -3492,7 +3600,7 @@ const app = createApp({
 
           rounds += 1;
           if (rounds > MAX_TOOL_ROUNDS) {
-            this.error = 'Tool call limit reached';
+            this.showError('Tool call limit reached', 'Generation stopped');
             break;
           }
 
@@ -3599,10 +3707,10 @@ const app = createApp({
               chat: this.chatInfo()
             });
           } catch (persistError) {
-            this.error = persistError.message;
+            this.showError(persistError.message, 'Save failed');
           }
         }
-        if (!aborted) this.error = error.message;
+        if (!aborted) this.showError(error.message, 'Backend error');
         if (this.selectedCharacter) {
           try {
             await this.loadChats(this.selectedCharacter);
@@ -3634,7 +3742,7 @@ const app = createApp({
         const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
         if (created) await this.selectCharacter(created, true);
       } catch (error) {
-        this.error = error.message;
+        this.showError(error.message, 'Import failed');
       } finally {
         this.cardImporting = false;
       }
@@ -3711,7 +3819,7 @@ const app = createApp({
           this.startNewProvider();
         }
       } catch (error) {
-        this.providerError = error.message;
+        this.showError(error.message, 'Connections unavailable');
       }
     },
     async loadBackends() {
@@ -4027,7 +4135,7 @@ const app = createApp({
         const saved = this.providers.find(provider => provider.id === data.provider.id);
         if (saved) this.editProvider(saved);
       } catch (error) {
-        this.providerError = error.message;
+        this.showError(error.message, 'Connection not saved');
       } finally {
         this.providerSaving = false;
       }
@@ -4045,7 +4153,7 @@ const app = createApp({
         await httpApi.saveProvider(this.providerOriginalId, { makeDefault: true });
         await this.loadProviders();
       } catch (error) {
-        this.providerError = error.message;
+        this.showError(error.message, 'Connection not activated');
       } finally {
         this.providerSaving = false;
       }
@@ -4066,7 +4174,7 @@ const app = createApp({
           this.startNewProvider();
         }
       } catch (error) {
-        this.providerError = error.message;
+        this.showError(error.message, 'Connection not deleted');
       } finally {
         this.providerSaving = false;
       }

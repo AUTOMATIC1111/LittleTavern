@@ -49,6 +49,10 @@ export function notify(message) {
   requireApp().extensionNotify(message);
 }
 
+export function showToast(toast) {
+  requireApp().extensionShowToast(toast);
+}
+
 export function openTemporaryTab(tab) {
   return requireApp().extensionOpenTemporaryTab(tab);
 }
