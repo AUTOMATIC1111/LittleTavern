@@ -17,6 +17,18 @@ export function getChat() {
   return requireApp().extensionGetChat();
 }
 
+export function getChatHeader() {
+  return requireApp().extensionGetChatHeader();
+}
+
+export function createChat(options) {
+  return requireApp().extensionCreateChat(options);
+}
+
+export function openChat(name) {
+  return requireApp().extensionOpenChat(name);
+}
+
 export function replaceMessages(messages, options) {
   return requireApp().extensionReplaceMessages(messages, options);
 }

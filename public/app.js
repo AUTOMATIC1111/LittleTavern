@@ -2444,12 +2444,12 @@ const app = createApp({
       }
     },
     async openChat(chat) {
-      if (this.extensionBusy) return;
+      if (this.extensionBusy) return false;
       if (chat.error) {
         this.error = chat.error;
-        return;
+        return false;
       }
-      if (!this.selectedCharacter) return;
+      if (!this.selectedCharacter) return false;
       this.closeTemporaryTab();
       this.chatLoading = true;
       this.error = '';
@@ -2477,20 +2477,17 @@ const app = createApp({
           if (migrated) this.messages = migrated;
         } catch {}
         emitExtensionEvent('chatOpened', {
-          chat: {
-            name: chat.name,
-            characterId: this.selectedCharacter.id,
-            characterName: this.selectedCharacter.name,
-            revision: this.chatRevision
-          },
+          chat: this.chatInfo(),
           messages: cloneMessages(this.messages)
         });
         if (this.isSmallScreen()) this.chatPanelOpen = false;
         this.rememberLastChat();
         this.scrollMessagesToLastMessage();
         this.$nextTick(() => this.$refs.composerInput?.focus());
+        return true;
       } catch (error) {
         this.error = error.message;
+        return false;
       } finally {
         this.chatLoading = false;
       }
@@ -2689,13 +2686,52 @@ const app = createApp({
         name: this.selectedChat.name,
         characterId: this.selectedCharacter.id,
         characterName: this.selectedCharacter.name,
-        revision: this.chatRevision
+        revision: this.chatRevision,
+        draft: Boolean(this.selectedChat.draft)
       };
     },
     extensionGetMessages() {
       return cloneMessages(this.messages);
     },
     extensionGetChat() {
+      return this.chatInfo();
+    },
+    extensionGetChatHeader() {
+      if (this.chatHeader === null || this.chatHeader === undefined) return null;
+      return cloneMessages(this.chatHeader);
+    },
+    async extensionCreateChat(options = {}) {
+      if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+      if (!isPlainObjectValue(options)) throw new Error('options must be an object');
+      if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+      if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+      if (this.extensionBusy) throw new Error('Another extension action is running');
+      const name = typeof options.name === 'string' ? options.name.trim() : '';
+      const header = isPlainObjectValue(options.header) ? cloneMessages(options.header) : null;
+      const messages = Array.isArray(options.messages) ? cloneMessages(options.messages) : null;
+      const data = await httpApi.createChat(this.selectedCharacter.id, {
+        ...(name ? { name } : {}),
+        ...(header ? { header } : {}),
+        ...(messages ? { messages } : {})
+      });
+      try {
+        await this.loadChats(this.selectedCharacter);
+      } catch (error) {
+        this.error = error.message;
+      }
+      if (!(await this.openChat({ name: data.chat.name }))) {
+        throw new Error(this.error || 'Failed to open the new chat');
+      }
+      return this.chatInfo();
+    },
+    async extensionOpenChat(name) {
+      if (typeof name !== 'string' || !name.trim()) throw new Error('Chat name is required');
+      if (!this.selectedCharacter) throw new Error('No character is selected');
+      if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+      if (this.extensionBusy) throw new Error('Another extension action is running');
+      if (!(await this.openChat({ name: name.trim() }))) {
+        throw new Error(this.error || 'Failed to open the chat');
+      }
       return this.chatInfo();
     },
     extensionGetComposerDraft() {

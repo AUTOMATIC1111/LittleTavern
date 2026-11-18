@@ -52,6 +52,9 @@ extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
 extensions/message-continue/client.js: message continue extension client and streaming UI
 extensions/message-continue/style.css: message continue extension styles
+extensions/message-branch/manifest.json: message branch extension manifest
+extensions/message-branch/client.js: per-message branch creation and parent chat return
+extensions/message-branch/style.css: message branch extension styles
 extensions/message-impersonate/manifest.json: message impersonate extension manifest
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output
 extensions/message-impersonate/style.css: message impersonate extension styles

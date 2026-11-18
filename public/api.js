@@ -3,6 +3,9 @@ import { begin, end, isBusy, busy, registerCancel } from './extension-core/activ
 import {
   getMessages,
   getChat,
+  getChatHeader,
+  createChat,
+  openChat,
   replaceMessages,
   removeMessage,
   notify,
@@ -116,6 +119,7 @@ import {
  * @property {string} characterId
  * @property {string} characterName
  * @property {string|null} revision
+ * @property {boolean} draft Whether the chat has not been saved to disk yet.
  */
 
 /**
@@ -325,6 +329,36 @@ export const api = Object.freeze({
      */
     get() {
       return getChat();
+    },
+
+    /**
+     * Return a copy of the open chat header, including chat_metadata.
+     * @returns {Object|null}
+     */
+    header() {
+      return getChatHeader();
+    },
+
+    /**
+     * Create a chat for the selected character and open it.
+     * @param {{name?: string, header?: Object, messages?: MessageLike[]}} [options]
+     * @returns {Promise<ChatInfo>}
+     */
+    create(options = {}) {
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      return createChat(options);
+    },
+
+    /**
+     * Open a chat by name for the selected character.
+     * @param {string} name
+     * @returns {Promise<ChatInfo>}
+     */
+    open(name) {
+      if (typeof name !== 'string' || !name.trim()) throw new Error('Chat name is required');
+      return openChat(name);
     }
   }),
 
