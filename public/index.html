@@ -196,7 +196,7 @@
                     <img v-if="messageAvatar(message)" :src="messageAvatar(message)" alt="">
                     <template v-else>{{ initial(messageName(message)) }}</template>
                   </button>
-                  <button v-else-if="isUserMessage(message) && selectedPersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
+                  <button v-else-if="isUserMessage(message) && activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
                     <img v-if="userMessageAvatar(message)" :src="userMessageAvatar(message)" alt="">
                     <template v-else>{{ initial(messageName(message)) }}</template>
                   </button>

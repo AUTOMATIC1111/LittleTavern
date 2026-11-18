@@ -703,9 +703,6 @@ const app = createApp({
       if (!id) return null;
       return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null };
     },
-    selectedPersona() {
-      return this.personas.find(persona => persona.id === this.uiSettings.personaId) || null;
-    },
     effectivePersonaId() {
       const override = this.selectedCharacter?.personaOverride;
       if (override && this.personas.some(persona => persona.id === override)) return override;
@@ -719,7 +716,7 @@ const app = createApp({
       return this.activePersona?.name || this.user?.name || 'User';
     },
     portraitEntity() {
-      if (this.portraitTarget === 'persona' && this.selectedPersona) return this.selectedPersona;
+      if (this.portraitTarget === 'persona' && this.activePersona) return this.activePersona;
       return this.selectedCharacter;
     },
     openChatHasAvatar() {
@@ -1698,7 +1695,7 @@ const app = createApp({
     },
     userMessageAvatar(message) {
       if (!this.isUserMessage(message)) return null;
-      return this.selectedPersona?.avatarUrl || null;
+      return this.activePersona?.avatarUrl || null;
     },
     messageAvatar(message) {
       if (!this.isCharacterMessage(message)) return null;
@@ -1750,7 +1747,7 @@ const app = createApp({
       this.saveUiSettings();
     },
     togglePortrait(target) {
-      const entity = target === 'persona' ? this.selectedPersona : this.selectedCharacter;
+      const entity = target === 'persona' ? this.activePersona : this.selectedCharacter;
       if (!entity) return;
       if (this.portraitOpen && this.portraitTarget === target) {
         this.portraitOpen = false;
