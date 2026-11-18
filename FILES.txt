@@ -55,6 +55,9 @@ extensions/message-continue/style.css: message continue extension styles
 extensions/message-branch/manifest.json: message branch extension manifest
 extensions/message-branch/client.js: per-message branch creation and parent chat return
 extensions/message-branch/style.css: message branch extension styles
+extensions/message-copy/manifest.json: message copy extension manifest
+extensions/message-copy/client.js: message copying with markdown and plain text settings
+extensions/message-copy/style.css: message copy extension styles
 extensions/message-impersonate/manifest.json: message impersonate extension manifest
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output
 extensions/message-impersonate/style.css: message impersonate extension styles
