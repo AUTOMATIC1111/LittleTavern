@@ -1,0 +1,1298 @@
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/extensions/tarot/fonts/cinzel-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/extensions/tarot/fonts/cormorant-garamond-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/extensions/tarot/fonts/cormorant-garamond-italic-latin.woff2") format("woff2");
+}
+
+/* ===== Unified card shell ===== */
+.tcard{
+  position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;
+  container-type:inline-size;isolation:isolate;
+  background:#0e1016;border-radius:6px;
+  box-shadow:0 14px 34px rgba(0,0,0,.45);
+  --accent:#e8c97a;--card-radius:10px;
+  --serif:Georgia,"Times New Roman",serif;
+  --garamond:"Cormorant Garamond",Georgia,serif;
+  --sans:"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,Consolas,"Liberation Mono",monospace;
+  --paper:#1a1a22;--tint:#d9b66b;--ink:#f3ead7;
+  --fit:1;--tail-fit:1;--tile-ratio:3/4;
+}
+.tcard .art-wrap{position:absolute;inset:0;overflow:hidden}
+.tcard .art{
+  position:absolute;inset:0;display:block;
+  background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;
+  background-color:#151821;
+}
+.tcard .wash{position:absolute;inset:0;pointer-events:none}
+.tcard .frame{position:absolute;inset:0;pointer-events:none}
+.tcard .content{position:absolute;inset:0;pointer-events:none}
+.tcard .num,.tcard .name{position:absolute;pointer-events:none}
+.tcard .kicker{display:none}
+.tcard .prefix{display:none}
+.tcard .ornament{position:absolute;z-index:3;pointer-events:none}
+.tcard .corner-ornaments{display:none;position:absolute;inset:2.2cqi;pointer-events:none}
+.tcard .corner-ornaments svg{display:block;width:100%;height:100%}
+.tcard .tcanvas{display:none}
+.show-kicker .kicker{display:inline-block}
+
+/* ===== family-specific structural fixes ===== */
+.tarot-sheet[data-src="gptluna"] .card-art{display:block}
+.tarot-sheet[data-src="gem1"] .corner-ornaments{display:none}
+.tarot-sheet[data-src="gem1"] .design-1 .corner-ornaments,
+.tarot-sheet[data-src="gem1"] .design-10 .corner-ornaments,
+.tarot-sheet[data-src="gem1"] .design-18 .corner-ornaments{display:block}
+.tarot-sheet[data-src="deepseek-html"] .num,
+.tarot-sheet[data-src="deepseek-html"] .name{position:static}
+
+/* deepseek-flash injects its own inner markup */
+.tarot-sheet[data-src="dsflash"] .frame,
+.tarot-sheet[data-src="dsflash"] .wash,
+.tarot-sheet[data-src="dsflash"] .content>.num,
+.tarot-sheet[data-src="dsflash"] .content>.name,
+.tarot-sheet[data-src="dsflash"] .content>.ornament,
+.tarot-sheet[data-src="dsflash"] .content>.corner-ornaments{display:none!important}
+
+/* gpt-6.1 sol-max is canvas-rendered over the art */
+.tarot-sheet[data-src="solmax"] .frame,
+.tarot-sheet[data-src="solmax"] .wash,
+.tarot-sheet[data-src="solmax"] .content{display:none}
+.tarot-sheet[data-src="solmax"] .tcanvas{
+  display:block;position:absolute;inset:0;width:100%;height:100%;z-index:4;
+}
+
+/* Hover lift is opt-in; the default is a completely static grid. */
+body.no-lift .tcard,
+body.no-lift .tcard:hover,
+body.no-lift .tcard .art,
+body.no-lift .tcard:hover .art,
+body.no-lift .tcard .art-wrap,
+body.no-lift .tcard:hover .art-wrap{
+  transform:none!important;
+  transition:none!important;
+}
+
+@media (max-width:980px){
+  .app-shell{display:block}
+  .side{width:auto;height:auto;position:relative;flex:none;border-right:0;border-bottom:1px solid var(--line)}
+  .side-list{max-height:40vh}
+  .main-head{position:relative;padding:20px 20px 16px}
+  .grid-wrap{padding:20px 18px 52px}
+  .head-tools{justify-content:flex-start}
+}
+@media (max-width:620px){
+  :root{--card-min:152px}
+  .side-head{padding:18px 16px 13px}
+  .grid-wrap{padding:16px 12px 44px}
+  .cards{gap:20px 11px}
+  .main-head{flex-direction:column;align-items:flex-start}
+  .main-head h2{font-size:27px}
+}
+
+/* ===== Claude Haiku 5.5 ===== */
+.tarot-sheet[data-src="claude"] .card{position: relative;  overflow: hidden;
+    container-type: inline-size; background: #15151d; border-radius: 6px; isolation: isolate;}.tarot-sheet[data-src="claude"] .card > *{position: absolute; margin: 0; pointer-events: none;}.tarot-sheet[data-src="claude"] .card .art{inset: 0;
+    background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+    background-repeat: no-repeat;
+    transition: transform .6s ease;}.tarot-sheet[data-src="claude"] .card:hover .art{transform: scale(1.04);}.tarot-sheet[data-src="claude"] .card .shade{inset: 0; background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,.8));}.tarot-sheet[data-src="claude"] .card .deco{display: none; inset: 0;}.tarot-sheet[data-src="claude"] .card .num{left: 0; right: 0; top: 4cqw; text-align: center;
+    font-family: "Cinzel", serif; font-weight: 700; font-size: 9cqw; line-height: 1;
+    color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.7); white-space: nowrap;}.tarot-sheet[data-src="claude"] .card .name{left: 4cqw; right: 4cqw; bottom: 5cqw; text-align: center;
+    font-family: "Cinzel", serif; font-weight: 700; font-size: 7cqw; line-height: 1.05;
+    text-transform: uppercase; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.7);}.tarot-sheet[data-src="claude"] .d1{background: #140e06; border-radius: 4px;}.tarot-sheet[data-src="claude"] .d1 .art{inset: 5cqw;}.tarot-sheet[data-src="claude"] .d1 .shade{background: linear-gradient(transparent 45%, rgba(14,8,0,.9));}.tarot-sheet[data-src="claude"] .d1 .deco{display: block; inset: 2cqw; border: .35cqw solid #d4af37; outline: .3cqw solid rgba(212,175,55,.45); outline-offset: 1cqw;}.tarot-sheet[data-src="claude"] .d1 .num{top: 8cqw; color: #f1d27a; font-size: 8cqw; letter-spacing: .1em;}.tarot-sheet[data-src="claude"] .d1 .name{bottom: 9cqw; color: #f6e7b8; font-size: 6.2cqw;}.tarot-sheet[data-src="claude"] .d2{background: #0a0a0a; border-radius: 0;}.tarot-sheet[data-src="claude"] .d2 .shade{background: linear-gradient(transparent 60%, rgba(0,0,0,.85));}.tarot-sheet[data-src="claude"] .d2 .deco{display: block; inset: 0; border: 1.6cqw solid #0a0a0a; box-shadow: inset 0 0 0 .35cqw #d6a84a;}.tarot-sheet[data-src="claude"] .d2 .num{left: 7cqw; right: auto; top: 7cqw; text-align: left; font-family: serif; font-size: 12cqw; color: #f1c75b; text-shadow: none;}.tarot-sheet[data-src="claude"] .d2 .name{left: 7cqw; right: 7cqw; bottom: 7cqw; text-align: left; font-family: sans-serif; font-weight: 700; font-size: 6.2cqw; letter-spacing: .22em; border-top: .4cqw solid #d6a84a; padding-top: 3cqw;}.tarot-sheet[data-src="claude"] .d3{background: #000;}.tarot-sheet[data-src="claude"] .d3 .shade{background: linear-gradient(transparent 70%, rgba(0,0,0,.25));}.tarot-sheet[data-src="claude"] .d3 .num{left: 5cqw; right: auto; top: 5cqw; width: 17cqw; height: 17cqw; border-radius: 50%; background: var(--accent); color: #0d0d0d; display: grid; place-items: center; font-family: serif; font-size: 5cqw; line-height: 1; text-shadow: none; box-shadow: 0 0 0 .8cqw rgba(0,0,0,.35);}.tarot-sheet[data-src="claude"] .d3 .name{left: 0; right: 0; bottom: 0; padding: 4cqw 4cqw 5cqw; background: var(--accent); color: #0d0d0d; font-family: sans-serif; font-weight: 700; font-size: 6.5cqw; text-transform: uppercase; letter-spacing: .05em; text-align: center; text-shadow: none;}.tarot-sheet[data-src="claude"] .d4{background: #0c0c0c;}.tarot-sheet[data-src="claude"] .d4 .shade{background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 55%);}.tarot-sheet[data-src="claude"] .d4 .num{left: 2cqw; right: auto; top: -6cqw; text-align: left; font-family: sans-serif; font-size: 46cqw; line-height: 1; color: transparent; -webkit-text-stroke: .6cqw rgba(255,255,255,.9); text-shadow: none; letter-spacing: -.01em;}.tarot-sheet[data-src="claude"] .d4 .name{top: auto; bottom: 6cqw; left: auto; right: 6cqw; writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; font-family: sans-serif; font-weight: 700; font-size: 7cqw; letter-spacing: .18em; color: #fff; text-transform: uppercase; white-space: nowrap;}.tarot-sheet[data-src="claude"] .d5{background: #05040b; border-radius: 10px;}.tarot-sheet[data-src="claude"] .d5 .shade{background: linear-gradient(transparent 50%, rgba(5,4,11,.85));}.tarot-sheet[data-src="claude"] .d5 .deco{display: block; inset: 3cqw; border: .4cqw solid #fff; border-radius: 4cqw; box-shadow: 0 0 2.5cqw var(--accent), inset 0 0 2.5cqw var(--accent);}.tarot-sheet[data-src="claude"] .d5 .num{top: 7cqw; font-family: sans-serif; font-weight: 600; font-size: 7cqw; letter-spacing: .35em; padding-left: .35em; color: #fff; text-shadow: 0 0 1.5cqw var(--accent), 0 0 4cqw var(--accent);}.tarot-sheet[data-src="claude"] .d5 .name{bottom: 8cqw; font-family: sans-serif; font-weight: 700; font-size: 8cqw; line-height: 1; text-transform: uppercase; color: #fff; text-shadow: 0 0 1cqw #fff, 0 0 3cqw var(--accent), 0 0 6cqw var(--accent);}.tarot-sheet[data-src="claude"] .d6{background: #efe3c4; border-radius: 2px;}.tarot-sheet[data-src="claude"] .d6 .shade{display: none;}.tarot-sheet[data-src="claude"] .d6 .deco{display: block; inset: 0; border: 3.5cqw solid #efe3c4; box-shadow: inset 0 0 0 .3cqw rgba(70,45,20,.6), inset 0 0 3cqw rgba(70,45,20,.35);}.tarot-sheet[data-src="claude"] .d6 .num{top: 0; left: 50%; right: auto; transform: translateX(-50%); padding: 1.2cqw 4cqw 1.6cqw; background: #efe3c4; color: #3b2615; font-family: "Cinzel", serif; font-size: 5.2cqw; border-radius: 0 0 2.5cqw 2.5cqw; text-shadow: none; box-shadow: 0 .4cqw 1cqw rgba(0,0,0,.2);}.tarot-sheet[data-src="claude"] .d6 .name{left: 3.5cqw; right: 3.5cqw; bottom: 3.5cqw; padding: 3cqw 2cqw 3.6cqw; background: #efe3c4; color: #3b2615; font-family: serif; font-style: italic; font-weight: 700; font-size: 7cqw; letter-spacing: 0; text-transform: none; line-height: 1.1; text-shadow: none; border-top: .25cqw solid rgba(59,38,21,.5);}.tarot-sheet[data-src="claude"] .d7{background: #15110d; border-radius: 0;}.tarot-sheet[data-src="claude"] .d7 .art{inset: 2.6cqw;}.tarot-sheet[data-src="claude"] .d7 .shade{inset: 2.6cqw; background: linear-gradient(transparent 55%, rgba(0,0,0,.8));}.tarot-sheet[data-src="claude"] .d7 .deco{display: block; inset: 0; border: 2.6cqw solid #15110d; box-shadow: inset 0 0 0 .5cqw #e0b04a;}.tarot-sheet[data-src="claude"] .d7 .num{left: 50%; right: auto; top: 5cqw; width: 19cqw; height: 19cqw; transform: translateX(-50%); display: grid; place-items: center; background: var(--accent); color: #15110d; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); font-family: "Cinzel", serif; font-weight: 900; font-size: 5.5cqw; text-shadow: none; white-space: nowrap;}.tarot-sheet[data-src="claude"] .d7 .name{left: 9cqw; right: 9cqw; bottom: 7cqw; padding: 2.5cqw 2cqw; background: #15110d; border: .5cqw solid #e0b04a; color: #f4d27a; font-family: "Cinzel", serif; font-weight: 700; font-size: 5.6cqw; text-align: center; text-shadow: none; letter-spacing: .06em; text-transform: uppercase; line-height: 1.15;}.tarot-sheet[data-src="claude"] .d8{background: #000;}.tarot-sheet[data-src="claude"] .d8 .shade{background: linear-gradient(transparent 40%, rgba(0,0,0,.6));}.tarot-sheet[data-src="claude"] .d8 .num{left: auto; right: 5cqw; top: 4cqw; text-align: right; font-family: sans-serif; font-size: 17cqw; line-height: .9; color: #fff; text-shadow: 0 .6cqw 2cqw rgba(0,0,0,.6);}.tarot-sheet[data-src="claude"] .d8 .name{left: -8cqw; right: -8cqw; bottom: 14cqw; transform: rotate(-7deg); padding: 3cqw 0; background: var(--accent); color: #0d0d0d; font-family: sans-serif; font-size: 10cqw; letter-spacing: .06em; text-align: center; text-transform: uppercase; line-height: 1; box-shadow: 0 1.2cqw 3cqw rgba(0,0,0,.5); text-shadow: none; white-space: nowrap;}.tarot-sheet[data-src="claude"] .d9{background: #0d0b14;}.tarot-sheet[data-src="claude"] .d9 .shade{background: linear-gradient(transparent 60%, rgba(0,0,0,.7));}.tarot-sheet[data-src="claude"] .d9 .num{left: 50%; right: auto; top: 5cqw; transform: translateX(-50%); width: 22cqw; height: 22cqw; border-radius: 50%; border: .6cqw solid #f5d37a; background: rgba(10,8,18,.55); backdrop-filter: blur(1.5cqw); display: grid; place-items: center; font-family: "Cinzel", serif; font-weight: 700; font-size: 6cqw; color: #f5d37a; text-shadow: none; white-space: nowrap; box-shadow: 0 0 0 1cqw rgba(10,8,18,.3);}.tarot-sheet[data-src="claude"] .d9 .name{left: 50%; right: auto; bottom: 6cqw; transform: translateX(-50%); width: max-content; max-width: 88cqw; padding: 2.2cqw 4.5cqw; border-radius: 99px; background: rgba(10,8,18,.72); border: .3cqw solid rgba(245,211,122,.6); color: #fff; font-family: "Cinzel", serif; font-weight: 700; font-size: 5.4cqw; text-align: center; letter-spacing: .08em; text-transform: uppercase; line-height: 1.15; text-shadow: none;}.tarot-sheet[data-src="claude"] .d10{background: #0c080e;}.tarot-sheet[data-src="claude"] .d10 .shade{background: linear-gradient(transparent 60%, rgba(12,8,14,.85));}.tarot-sheet[data-src="claude"] .d10 .deco{display: block; inset: 4.5cqw 6cqw 22cqw; border: .5cqw solid #d9c9a3; border-radius: 50% 50% 0 0 / 22% 22% 0 0; box-shadow: 0 0 0 200cqw rgba(12,8,14,.75);}.tarot-sheet[data-src="claude"] .d10 .num{top: 8cqw; font-family: cursive; font-weight: 400; font-size: 13cqw; color: #f5e6c4; text-shadow: 0 0 3cqw rgba(0,0,0,.5);}.tarot-sheet[data-src="claude"] .d10 .name{bottom: 7cqw; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 700; font-size: 8.5cqw; line-height: 1; text-transform: none; letter-spacing: .01em; color: #f5e6c4; text-shadow: none;}.tarot-sheet[data-src="claude"] .d11{background: #fff; border-radius: 0;}.tarot-sheet[data-src="claude"] .d11 .shade{background: linear-gradient(transparent 60%, rgba(0,0,0,.35));}.tarot-sheet[data-src="claude"] .d11 .num{left: 4.5cqw; right: auto; top: 4cqw; text-align: left; font-family: sans-serif; font-weight: 700; font-size: 15cqw; letter-spacing: -.04em; color: #fff; text-shadow: none;}.tarot-sheet[data-src="claude"] .d11 .name{left: 0; right: 0; bottom: 0; padding: 4cqw 4.5cqw 4.5cqw; background: #fff; color: #111; font-family: sans-serif; font-weight: 700; font-size: 6.2cqw; line-height: 1.05; text-transform: uppercase; letter-spacing: -.01em; text-align: left; text-shadow: none; border-top: 1.2cqw solid var(--accent);}.tarot-sheet[data-src="claude"] .d12{background: #111;}.tarot-sheet[data-src="claude"] .d12 .shade{background: linear-gradient(rgba(0,0,0,.65), transparent 42%, transparent 60%, rgba(0,0,0,.85));}.tarot-sheet[data-src="claude"] .d12 .num{left: 4cqw; right: auto; top: 4cqw; text-align: left; font-family: sans-serif; font-weight: 700; font-size: 5.5cqw; letter-spacing: .12em; color: #111; background: var(--accent); padding: 1.2cqw 2.5cqw; text-shadow: none;}.tarot-sheet[data-src="claude"] .d12 .name{top: 13cqw; bottom: auto; left: 4cqw; right: 4cqw; text-align: left; font-family: sans-serif; font-weight: 400; font-size: 17cqw; line-height: .92; color: #fff; text-transform: uppercase; letter-spacing: .005em; text-shadow: 0 .6cqw 2.5cqw rgba(0,0,0,.45);}.tarot-sheet[data-src="claude"] .d13{background: #070b1c;}.tarot-sheet[data-src="claude"] .d13 .shade{background: linear-gradient(rgba(7,11,28,.5), transparent 30%, transparent 55%, rgba(7,11,28,.9));}.tarot-sheet[data-src="claude"] .d13 .deco{display: block; inset: 3.5cqw; border: .25cqw dotted rgba(255,236,190,.85);}.tarot-sheet[data-src="claude"] .d13 .num{top: 7cqw; font-family: "Cormorant Garamond", serif; font-weight: 700; font-size: 9cqw; color: #ffefc8; letter-spacing: .12em; text-shadow: 0 0 2cqw rgba(255,230,160,.7);}.tarot-sheet[data-src="claude"] .d13 .num::before, .tarot-sheet[data-src="claude"] .d13 .num::after{content: "✦"; font-size: .45em; vertical-align: middle; margin: 0 .6em; color: var(--accent);}.tarot-sheet[data-src="claude"] .d13 .name{bottom: 8cqw; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500; font-size: 9cqw; line-height: 1.05; text-transform: none; letter-spacing: .01em; color: #fff7e0; text-shadow: 0 0 3cqw rgba(0,0,0,.6);}.tarot-sheet[data-src="claude"] .d14{background: #1b130b;}.tarot-sheet[data-src="claude"] .d14 .shade{background: linear-gradient(transparent 40%, rgba(10,6,2,.7));}.tarot-sheet[data-src="claude"] .d14 .num{top: 5cqw; left: 50%; right: auto; width: 20cqw; height: 20cqw; transform: translateX(-50%); display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(20,12,4,.9) 60%, rgba(20,12,4,.2) 100%); color: #f4e2b2; font-family: "Cinzel", serif; font-weight: 900; font-size: 6cqw; text-shadow: none; white-space: nowrap;}.tarot-sheet[data-src="claude"] .d14 .name{left: -1cqw; right: -1cqw; bottom: 6cqw; padding: 3.5cqw 7cqw; background: linear-gradient(180deg, #f6e6bb, #d7b679); color: #3a220c; border-top: .7cqw solid #6b4420; border-bottom: .7cqw solid #6b4420; font-family: "Cinzel", serif; font-weight: 700; font-size: 5.6cqw; line-height: 1.1; text-align: center; letter-spacing: .06em; text-transform: uppercase; text-shadow: none; box-shadow: 0 1.5cqw 3cqw rgba(0,0,0,.55);}.tarot-sheet[data-src="claude"] .d14 .name::before, .tarot-sheet[data-src="claude"] .d14 .name::after{content: ""; position: absolute; top: -.7cqw; bottom: -.7cqw; width: 2.5cqw; background: #8a5a2a;}.tarot-sheet[data-src="claude"] .d14 .name::before{left: -2.5cqw; border-radius: 1cqw 0 0 1cqw;}.tarot-sheet[data-src="claude"] .d14 .name::after{right: -2.5cqw; border-radius: 0 1cqw 1cqw 0;}.tarot-sheet[data-src="claude"] .d15{background: #101018;}.tarot-sheet[data-src="claude"] .d15 .shade{background: linear-gradient(transparent 60%, rgba(0,0,0,.4));}.tarot-sheet[data-src="claude"] .d15 .num{left: auto; right: 4.5cqw; top: 4.5cqw; padding: 1.6cqw 3.5cqw; border-radius: 99px; background: rgba(255,255,255,.18); backdrop-filter: blur(2cqw); -webkit-backdrop-filter: blur(2cqw); border: .25cqw solid rgba(255,255,255,.45); font-family: sans-serif; font-weight: 700; font-size: 5.5cqw; color: #fff; letter-spacing: .08em; text-shadow: none;}.tarot-sheet[data-src="claude"] .d15 .name{left: 4.5cqw; right: 4.5cqw; bottom: 4.5cqw; padding: 4cqw 3cqw; border-radius: 5cqw; background: rgba(255,255,255,.16); backdrop-filter: blur(3cqw) saturate(1.5); -webkit-backdrop-filter: blur(3cqw) saturate(1.5); border: .25cqw solid rgba(255,255,255,.5); font-family: sans-serif; font-weight: 700; font-size: 6cqw; line-height: 1.15; letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3cqw rgba(0,0,0,.3);}.tarot-sheet[data-src="claude"] .d16{background: #111;}.tarot-sheet[data-src="claude"] .d16 .shade{background: linear-gradient(to right, transparent 40%, rgba(0,0,0,.35));}.tarot-sheet[data-src="claude"] .d16 .deco{display: block; top: 0; bottom: 0; left: 0; right: auto; width: 17cqw; background: var(--accent); box-shadow: inset -.4cqw 0 0 rgba(0,0,0,.25);}.tarot-sheet[data-src="claude"] .d16 .num{left: 0; right: auto; top: 4cqw; width: 17cqw; text-align: center; font-family: sans-serif; font-size: 14cqw; line-height: 1; color: #111; text-shadow: none;}.tarot-sheet[data-src="claude"] .d16 .name{left: 0; right: auto; top: auto; bottom: 5cqw; width: 17cqw; writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; font-family: sans-serif; font-weight: 700; font-size: 6.2cqw; letter-spacing: .14em; text-transform: uppercase; color: #111; white-space: nowrap; text-shadow: none;}.tarot-sheet[data-src="claude"] .d17{background: #0b0b0b; border-radius: 0;}.tarot-sheet[data-src="claude"] .d17 .art{inset: 2.6cqw;}.tarot-sheet[data-src="claude"] .d17 .shade{inset: 2.6cqw; background: linear-gradient(transparent 55%, rgba(0,0,0,.85));}.tarot-sheet[data-src="claude"] .d17 .deco{display: block; inset: 0; border: 2.6cqw solid #b71c1c; box-shadow: inset 0 0 0 .35cqw #0b0b0b, 0 0 0 .35cqw #0b0b0b;}.tarot-sheet[data-src="claude"] .d17 .num{top: 0; left: 50%; right: auto; transform: translateX(-50%); background: #b71c1c; color: #fff; padding: 1.5cqw 5cqw 3cqw; border-radius: 0 0 2cqw 2cqw; font-family: "Cinzel", serif; font-weight: 900; font-size: 7cqw; line-height: 1; text-shadow: none; box-shadow: 0 0 0 .35cqw #0b0b0b;}.tarot-sheet[data-src="claude"] .d17 .name{left: 6cqw; right: 6cqw; bottom: 6cqw; padding: 2.8cqw 2cqw; background: #0b0b0b; border: .35cqw solid #b71c1c; color: #fff; font-family: "Cinzel", serif; font-weight: 700; font-size: 5.8cqw; letter-spacing: .07em; text-align: center; text-transform: uppercase; line-height: 1.1; text-shadow: none;}.tarot-sheet[data-src="claude"] .d18{background: #0c0a08;}.tarot-sheet[data-src="claude"] .d18 .shade{background: linear-gradient(transparent 50%, rgba(0,0,0,.8));}.tarot-sheet[data-src="claude"] .d18 .deco{display: block; inset: 0; background:
+    linear-gradient(#f0d28a, #f0d28a) left 3.5cqw top 3.5cqw / 11cqw .45cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) left 3.5cqw top 3.5cqw / .45cqw 11cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) right 3.5cqw top 3.5cqw / 11cqw .45cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) right 3.5cqw top 3.5cqw / .45cqw 11cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) left 3.5cqw bottom 3.5cqw / 11cqw .45cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) left 3.5cqw bottom 3.5cqw / .45cqw 11cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) right 3.5cqw bottom 3.5cqw / 11cqw .45cqw no-repeat,
+    linear-gradient(#f0d28a, #f0d28a) right 3.5cqw bottom 3.5cqw / .45cqw 11cqw no-repeat;}.tarot-sheet[data-src="claude"] .d18 .num{top: 8cqw; font-family: "Cinzel", serif; font-weight: 700; font-size: 9cqw; color: #f0d28a; text-shadow: 0 0 3cqw rgba(0,0,0,.6);}.tarot-sheet[data-src="claude"] .d18 .name{bottom: 8cqw; font-family: "Cinzel", serif; font-weight: 700; font-size: 6.6cqw; color: #fff8e6; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 2cqw rgba(0,0,0,.8);}.tarot-sheet[data-src="claude"] .d19{background: #000; border-radius: 0;}.tarot-sheet[data-src="claude"] .d19 .art{inset: 0;}.tarot-sheet[data-src="claude"] .d19 .shade{display: none;}.tarot-sheet[data-src="claude"] .d19 .deco{display: block; inset: 0; border: 3cqw solid #000;}.tarot-sheet[data-src="claude"] .d19 .num{left: 6cqw; right: auto; top: 6cqw; background: #ffd400; color: #000; border: .8cqw solid #000; padding: 1cqw 3cqw .5cqw; font-family: sans-serif; font-weight: 400; font-size: 11cqw; line-height: 1.05; text-shadow: none; box-shadow: 1.6cqw 1.6cqw 0 #000;}.tarot-sheet[data-src="claude"] .d19 .name{left: 3cqw; right: 3cqw; bottom: 3cqw; background: #fff; color: #000; border-top: .8cqw solid #000; padding: 3.5cqw 4cqw 4cqw; font-family: sans-serif; font-weight: 400; font-size: 9cqw; line-height: 1; text-transform: uppercase; letter-spacing: .01em; text-align: left; text-shadow: none; box-shadow: inset 0 -1.2cqw 0 var(--accent);}.tarot-sheet[data-src="claude"] .d20{background: #100a1e;}.tarot-sheet[data-src="claude"] .d20 .shade{background: linear-gradient(transparent 50%, rgba(10,0,30,.85));}.tarot-sheet[data-src="claude"] .d20 .deco{display: block; inset: 0; border: 1.8cqw solid transparent; border-image: linear-gradient(135deg, #ff9ad5, #9af0ff, #fff59a, #c59bff, #ff9ad5) 1;}.tarot-sheet[data-src="claude"] .d20 .num{top: 6cqw; font-family: serif; font-style: italic; font-weight: 900; font-size: 11cqw; background: linear-gradient(90deg, #ff9ad5, #9af0ff, #fff59a, #c59bff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 1.5cqw rgba(255,255,255,.35));}.tarot-sheet[data-src="claude"] .d20 .name{bottom: 7cqw; font-family: serif; font-weight: 900; font-size: 8cqw; line-height: 1.05; text-transform: uppercase; letter-spacing: .04em; background: linear-gradient(90deg, #ffd6f0, #c9f6ff, #fff6b3, #e2ccff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 .5cqw 1.5cqw rgba(0,0,0,.6));}
+
+/* ===== DeepSeek · 22 studies ===== */
+.tarot-sheet[data-src="deepseek-html"] .card{position: relative;
+            
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            container-type: inline-size;
+            background: #000;}.tarot-sheet[data-src="deepseek-html"] .card:hover{transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+            z-index: 10;}.tarot-sheet[data-src="deepseek-html"] .card-img{position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            background-size: 600% 400%;
+            background-position: 0 0;
+            transition: background-image 0.5s ease;}.tarot-sheet[data-src="deepseek-html"] .card-overlay{position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5cqi;
+            z-index: 2;
+            pointer-events: none;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.6);}.tarot-sheet[data-src="deepseek-html"] .card-number{align-self: center;
+            font-size: 4.5cqi;
+            font-weight: bold;
+            line-height: 1;}.tarot-sheet[data-src="deepseek-html"] .card-name{align-self: center;
+            font-size: 5.5cqi;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            line-height: 1.2;}.tarot-sheet[data-src="deepseek-html"] .design-1::after{content: ""; position: absolute; inset: 3cqi; border: 2px solid #d4af37; box-shadow: inset 0 0 15px rgba(212, 175, 55, 0.3); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-1 .card-overlay{color: #d4af37; font-family: "Cinzel", serif;}.tarot-sheet[data-src="deepseek-html"] .design-1 .card-name{background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); width: 100%; padding-bottom: 3cqi; padding-top: 2cqi;}.tarot-sheet[data-src="deepseek-html"] .design-2::after{content: ""; position: absolute; inset: 2cqi; border: 3px double #e0e0e0; border-radius: 4px; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-2 .card-overlay{color: #fff; font-family: cursive; text-shadow: 0 0 5px black;}.tarot-sheet[data-src="deepseek-html"] .design-2 .card-number{background: #e0e0e0; color: #111; padding: 1cqi 3cqi; border-radius: 2px; text-shadow: none;}.tarot-sheet[data-src="deepseek-html"] .design-3::after{content: ""; position: absolute; inset: 2cqi; border: 2px solid #0ff; box-shadow: 0 0 15px #0ff, inset 0 0 15px #0ff; border-radius: 10px; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-3 .card-overlay{color: #fff; font-family: "Cinzel", serif; text-shadow: 0 0 8px #0ff, 0 0 15px #0ff;}.tarot-sheet[data-src="deepseek-html"] .design-4 .card-overlay{justify-content: flex-end; padding-bottom: 8cqi;}.tarot-sheet[data-src="deepseek-html"] .design-4 .card-number{position: absolute; top: 4cqi; left: 4cqi; color: #f4e4c1; font-family: cursive; text-shadow: 0 2px 4px black;}.tarot-sheet[data-src="deepseek-html"] .design-4 .card-name{background: #8b4513; color: #f4e4c1; font-family: cursive; padding: 2cqi 4cqi; border-radius: 2px; box-shadow: 0 4px 10px rgba(0,0,0,0.8); transform: rotate(-3deg); border: 1px solid #a0522d;}.tarot-sheet[data-src="deepseek-html"] .design-5 .card-overlay{background: linear-gradient(to top, rgba(0,0,0,0.8), transparent 40%);}.tarot-sheet[data-src="deepseek-html"] .design-5 .card-name{background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.3); color: white; font-family: sans-serif; padding: 2.5cqi 4cqi; border-radius: 12px; margin-bottom: 2cqi; text-transform: capitalize;}.tarot-sheet[data-src="deepseek-html"] .design-5 .card-number{color: white; font-family: sans-serif; text-shadow: 0 2px 5px black;}.tarot-sheet[data-src="deepseek-html"] .design-6::after{content: "🍃"; position: absolute; top: 3cqi; left: 3cqi; font-size: 5cqi; text-shadow: 0 0 10px black;}.tarot-sheet[data-src="deepseek-html"] .design-6::before{content: "🍃"; position: absolute; bottom: 3cqi; right: 3cqi; font-size: 5cqi; text-shadow: 0 0 10px black;}.tarot-sheet[data-src="deepseek-html"] .design-6 .card-overlay{color: #e0f2e9; font-family: serif; text-shadow: 0 2px 5px #000;}.tarot-sheet[data-src="deepseek-html"] .design-7::after{content: ""; position: absolute; inset: 0; border: 5px solid #111; box-shadow: inset 0 0 30px rgba(0,0,0,0.9); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-7 .card-overlay{color: #dcdcdc; font-family: cursive; text-shadow: 0 2px 4px black;}.tarot-sheet[data-src="deepseek-html"] .design-7 .card-name{font-size: 7cqi;}.tarot-sheet[data-src="deepseek-html"] .design-8 .card-overlay{background: linear-gradient(to bottom, rgba(20, 20, 60, 0.6), transparent 30%, transparent 70%, rgba(20, 20, 60, 0.8));}.tarot-sheet[data-src="deepseek-html"] .design-8 .card-name{color: #fff; font-family: cursive; text-shadow: 0 0 10px #fff, 0 0 20px #9b59b6;}.tarot-sheet[data-src="deepseek-html"] .design-8 .card-number{color: #fff; font-family: cursive; text-shadow: 0 0 10px #9b59b6;}.tarot-sheet[data-src="deepseek-html"] .design-9 .card-overlay{color: #fff; font-family: "Helvetica Neue", sans-serif; font-weight: 300; letter-spacing: 2px;}.tarot-sheet[data-src="deepseek-html"] .design-9 .card-name{border-top: 1px solid rgba(255,255,255,0.8); padding-top: 2cqi; width: 60%; font-weight: 400;}.tarot-sheet[data-src="deepseek-html"] .design-9 .card-number{margin-top: 4cqi; font-weight: 400;}.tarot-sheet[data-src="deepseek-html"] .design-10::after{content: ""; position: absolute; inset: 0; border: 5px solid #ffd700; box-shadow: inset 0 0 40px rgba(75, 0, 130, 0.8); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-10 .card-overlay{color: #ffd700; font-family: serif; text-shadow: 0 2px 4px black;}.tarot-sheet[data-src="deepseek-html"] .design-11::after{content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255, 255, 0, 0.05) 10px, rgba(255, 255, 0, 0.05) 20px); border: 2px solid #f0f; box-shadow: inset 0 0 20px #f0f; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-11 .card-overlay{color: #0ff; font-family: monospace; text-shadow: 0 0 8px #0ff;}.tarot-sheet[data-src="deepseek-html"] .design-11 .card-name{background: rgba(0,0,0,0.5); padding: 1cqi; width: 100%;}.tarot-sheet[data-src="deepseek-html"] .design-12::after{content: ""; position: absolute; inset: 0; border: 8px solid #000; box-shadow: inset 0 0 20px rgba(255, 0, 0, 0.6), inset 0 0 40px rgba(0, 0, 255, 0.6); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-12 .card-overlay{color: #fff; font-family: "Cinzel", serif; text-shadow: 0 0 8px #000, 0 0 15px #000;}.tarot-sheet[data-src="deepseek-html"] .design-13::after{content: ""; position: absolute; inset: 2cqi; border: 3px solid; border-image: linear-gradient(to bottom right, #ff0000, #ff8c00, #ffd700) 1; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-13 .card-overlay{color: #ffebcd; font-family: serif; text-shadow: 0 0 15px #ff4500, 0 2px 5px black;}.tarot-sheet[data-src="deepseek-html"] .design-14::after, .tarot-sheet[data-src="deepseek-html"] .design-14::before{content: ""; position: absolute; width: 15cqi; height: 15cqi; border: 3px solid #0f0; pointer-events: none; filter: drop-shadow(0 0 5px #0f0);}.tarot-sheet[data-src="deepseek-html"] .design-14::after{top: 2cqi; left: 2cqi; border-right: none; border-bottom: none;}.tarot-sheet[data-src="deepseek-html"] .design-14::before{bottom: 2cqi; right: 2cqi; border-left: none; border-top: none;}.tarot-sheet[data-src="deepseek-html"] .design-14 .card-overlay{color: #0f0; font-family: sans-serif; text-shadow: 0 0 8px #0f0;}.tarot-sheet[data-src="deepseek-html"] .design-15::after{content: ""; position: absolute; inset: 3cqi; border: 2px solid #d4af37; border-radius: 30px 30px 30px 30px / 60px 60px 60px 60px; box-shadow: 0 0 15px rgba(212, 175, 55, 0.4); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-15 .card-overlay{color: #fff; font-family: cursive; font-size: 1.2em; text-shadow: 0 2px 5px black;}.tarot-sheet[data-src="deepseek-html"] .design-15 .card-name{font-size: 8cqi; text-transform: capitalize;}.tarot-sheet[data-src="deepseek-html"] .design-16 .card-overlay{padding: 0; justify-content: flex-end; text-shadow: none;}.tarot-sheet[data-src="deepseek-html"] .design-16 .card-name{background: #000; color: #fff; font-family: "Impact", sans-serif; padding: 2cqi; width: 100%; text-align: left; margin-bottom: 0; letter-spacing: 1px;}.tarot-sheet[data-src="deepseek-html"] .design-16 .card-number{position: absolute; top: 2cqi; left: 2cqi; background: #000; color: #fff; padding: 1cqi 3cqi; font-family: "Impact", sans-serif; font-size: 6cqi;}.tarot-sheet[data-src="deepseek-html"] .design-17::after{content: ""; position: absolute; inset: 3cqi; border: 3px solid; border-image: linear-gradient(45deg, #ff9a9e, #fad0c4, #a18cd1, #fbc2eb) 1; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-17 .card-overlay{color: #fff; font-family: sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.9);}.tarot-sheet[data-src="deepseek-html"] .design-18::after{content: ""; position: absolute; inset: 0; border: 8px solid #fff; pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-18 .card-overlay{color: #000; font-family: "Cinzel", serif; text-shadow: none;}.tarot-sheet[data-src="deepseek-html"] .design-18 .card-name{background: #fff; padding: 2cqi; width: 100%; margin-bottom: -6cqi;}.tarot-sheet[data-src="deepseek-html"] .design-18 .card-number{background: #fff; padding: 1cqi 3cqi; margin-top: -6cqi;}.tarot-sheet[data-src="deepseek-html"] .design-19::after{content: ""; position: absolute; inset: 3cqi; border: 4px solid; border-image: linear-gradient(to right, #ff00cc, #333399, #00ffcc, #ffcc00) 1; box-shadow: 0 0 20px rgba(255,255,255,0.4); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-19 .card-overlay{color: #fff; font-family: sans-serif; text-shadow: 0 0 10px rgba(255,255,255,0.9), 0 2px 5px black;}.tarot-sheet[data-src="deepseek-html"] .design-20 .card-overlay{background: radial-gradient(circle at center, transparent 30%, rgba(10, 5, 30, 0.9) 100%);}.tarot-sheet[data-src="deepseek-html"] .design-20 .card-name{color: #fff; font-family: "Cinzel", serif; text-shadow: 0 0 15px #8a2be2;}.tarot-sheet[data-src="deepseek-html"] .design-20 .card-number{color: #8a2be2; font-family: "Cinzel", serif; text-shadow: 0 0 10px #8a2be2;}.tarot-sheet[data-src="deepseek-html"] .design-21::after{content: "ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ ᚺ ᚾ ᛁ ᛃ ᛇ ᛈ ᛉ ᛊ ᛏ ᛒ ᛖ ᛗ ᛚ ᛜ ᛞ ᛟ"; position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: space-between; justify-content: space-between; padding: 4cqi; font-size: 3cqi; color: rgba(255,255,255,0.3); pointer-events: none;}.tarot-sheet[data-src="deepseek-html"] .design-21 .card-overlay{color: #d3d3d3; font-family: "Cinzel", serif; text-shadow: 0 3px 6px black;}.tarot-sheet[data-src="deepseek-html"] .design-22::after{content: "🌸"; position: absolute; top: 3cqi; right: 3cqi; font-size: 5cqi; text-shadow: 0 0 10px black;}.tarot-sheet[data-src="deepseek-html"] .design-22::before{content: "🌸"; position: absolute; bottom: 3cqi; left: 3cqi; font-size: 5cqi; text-shadow: 0 0 10px black;}.tarot-sheet[data-src="deepseek-html"] .design-22 .card-overlay{color: #ffb6c1; font-family: serif; text-shadow: 0 2px 5px black;}
+
+/* ===== Gemini 4 Hydrogen 1 ===== */
+.tarot-sheet[data-src="gem1"] .tarot-card-wrap{width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;}.tarot-sheet[data-src="gem1"] .tarot-card{position: relative;
+    width: 100%;
+    
+    border-radius: var(--card-radius);
+    overflow: hidden;
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+    cursor: pointer;
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+    user-select: none;
+    container-type: inline-size;}.tarot-sheet[data-src="gem1"] .tarot-card:hover{transform: translateY(-6px) scale(1.015);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.88), 0 0 22px rgba(236, 195, 113, 0.22);}.tarot-sheet[data-src="gem1"] .tarot-card *{pointer-events: none;}.tarot-sheet[data-src="gem1"] .corner-ornaments{position: absolute;
+    inset: 2.2cqi;
+    pointer-events: none;}.tarot-sheet[data-src="gem1"] .design-1 .shade{position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at center, transparent 50%, rgba(0,0,0,0.78) 100%),
+      linear-gradient(180deg, rgba(0,0,0,0.48) 0%, transparent 20%, transparent 74%, rgba(0,0,0,0.82) 100%);}.tarot-sheet[data-src="gem1"] .design-1 .frame{position: absolute; inset: 3cqi;
+    border: 0.45cqi solid rgba(255, 216, 133, 0.78);
+    box-shadow: inset 0 0 0 0.9cqi rgba(255, 216, 133, 0.2);}.tarot-sheet[data-src="gem1"] .design-1 .frame::before{content: ""; position: absolute; inset: -1.1cqi;
+    border: 1.3cqi solid transparent;
+    border-image: linear-gradient(135deg, #ffe094 14%, transparent 14%, transparent 86%, #ffe094 86%) 1;}.tarot-sheet[data-src="gem1"] .design-1 .frame::after{content: ""; position: absolute; inset: 1cqi;
+    border: 0.9cqi solid transparent;
+    border-image: linear-gradient(45deg, #ffe094 11%, transparent 11%, transparent 89%, #ffe094 89%) 1;}.tarot-sheet[data-src="gem1"] .design-1 .num{position: absolute; top: 5.5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 700;
+    font-size: 7.2cqi;
+    color: #ffe39f;
+    letter-spacing: 0.16em;
+    text-shadow: 0 0.6cqi 2cqi #000, 0 0 1.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-1 .num span::before, .tarot-sheet[data-src="gem1"] .design-1 .num span::after{content: "✦"; font-size: 3.6cqi; vertical-align: middle; margin: 0 1.6cqi; opacity: 0.85;}.tarot-sheet[data-src="gem1"] .design-1 .title{position: absolute; bottom: 6cqi; left: 5cqi; right: 5cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.7cqi;
+    color: #fff5dc;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqi 2.5cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-2 .frame{position: absolute; inset: 0;
+    border: 1.5cqi solid #741010;
+    box-shadow: inset 0 0 0 0.6cqi #f5ca70, inset 0 0 2.5cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem1"] .design-2 .num{position: absolute; top: 4.6cqi; left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11.2cqi; height: 11.2cqi;
+    background: radial-gradient(circle, #8f1616 0%, #560909 100%);
+    border: 0.55cqi solid #f5ca70;
+    outline: 0.3cqi solid rgba(245, 202, 112, 0.4);
+    outline-offset: 0.6cqi;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1.2cqi 3cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-2 .num span{transform: rotate(-45deg);
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.5cqi;
+    color: #ffe3a3;}.tarot-sheet[data-src="gem1"] .design-2 .title{position: absolute; bottom: 5.8cqi; left: 0; right: 0;
+    background: linear-gradient(90deg, transparent 2%, rgba(92,10,10,0.95) 15%, #8b1414 50%, rgba(92,10,10,0.95) 85%, transparent 98%);
+    border-top: 0.5cqi solid #f5ca70;
+    border-bottom: 0.5cqi solid #f5ca70;
+    padding: 2.1cqi 4cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.9cqi;
+    color: #fff3d6;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 1.8cqi #000;
+    box-shadow: 0 1.2cqi 3.5cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem1"] .design-3 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 22%, transparent 70%, rgba(0,0,0,0.88) 100%);}.tarot-sheet[data-src="gem1"] .design-3 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.55cqi solid #f0cb7e;
+    clip-path: polygon(0 4.2cqi, 4.2cqi 0, calc(100% - 4.2cqi) 0, 100% 4.2cqi, 100% calc(100% - 4.2cqi), calc(100% - 4.2cqi) 100%, 4.2cqi 100%, 0 calc(100% - 4.2cqi));}.tarot-sheet[data-src="gem1"] .design-3 .frame::after{content: ""; position: absolute; inset: 1.1cqi;
+    border: 0.3cqi solid rgba(240, 203, 126, 0.65);}.tarot-sheet[data-src="gem1"] .design-3 .num{position: absolute; top: 5.2cqi; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, #f9dc97 0%, #bf8b32 100%);
+    color: #110e09;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 4.8cqi;
+    padding: 1.2cqi 4.8cqi 0.9cqi;
+    clip-path: polygon(15% 0, 85% 0, 100% 50%, 85% 100%, 15% 100%, 0 50%);
+    letter-spacing: 0.16em;
+    box-shadow: 0 1cqi 2.5cqi rgba(0,0,0,0.75);}.tarot-sheet[data-src="gem1"] .design-3 .title{position: absolute; bottom: 6cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 6cqi;
+    color: #fce4ae;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 2.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-3 .title::before{content: "◆";
+    display: block;
+    font-size: 3cqi;
+    color: #f0cb7e;
+    margin-bottom: 1.2cqi;
+    text-shadow: -5cqi 0 0 #f0cb7e, 5cqi 0 0 #f0cb7e;}.tarot-sheet[data-src="gem1"] .design-4 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.52) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.84) 100%);}.tarot-sheet[data-src="gem1"] .design-4 .frame{position: absolute; inset: 3.2cqi;
+    border: 0.55cqi solid rgba(255, 219, 145, 0.88);
+    border-radius: 46cqi 46cqi 2.2cqi 2.2cqi;
+    box-shadow: inset 0 0 0 1cqi rgba(255, 219, 145, 0.24);}.tarot-sheet[data-src="gem1"] .design-4 .num{position: absolute; top: 5.6cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.2cqi;
+    color: #ffe29e;
+    letter-spacing: 0.14em;
+    text-shadow: 0 0.6cqi 2.5cqi rgba(0,0,0,0.95);}.tarot-sheet[data-src="gem1"] .design-4 .title{position: absolute; bottom: 6.2cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 6.5cqi;
+    color: #fff6e0;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 3cqi #000, 0 0 1.5cqi rgba(0,0,0,0.9);}.tarot-sheet[data-src="gem1"] .design-4 .title::before{content: "✦ ─── ✦";
+    display: block;
+    font-size: 3.2cqi;
+    color: #e5b869;
+    margin-bottom: 1.2cqi;
+    letter-spacing: 0.3em;}.tarot-sheet[data-src="gem1"] .design-5 .frame{position: absolute; inset: 2.2cqi;
+    border: 0.35cqi solid rgba(255,255,255,0.48);
+    border-radius: 3cqi;}.tarot-sheet[data-src="gem1"] .design-5 .num{position: absolute; top: 4.8cqi; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px);
+    border: 0.35cqi solid rgba(255, 255, 255, 0.55);
+    padding: 1.2cqi 4.6cqi;
+    border-radius: 99cqi;
+    font-family: sans-serif;
+    font-weight: 700;
+    font-size: 4.5cqi;
+    color: #fff;
+    letter-spacing: 0.2em;
+    box-shadow: 0 1cqi 3cqi rgba(0,0,0,0.4);}.tarot-sheet[data-src="gem1"] .design-5 .title{position: absolute; bottom: 5.2cqi; left: 5.5cqi; right: 5.5cqi;
+    background: rgba(14, 14, 20, 0.58);
+    backdrop-filter: blur(12px);
+    border: 0.35cqi solid rgba(255, 255, 255, 0.45);
+    padding: 2.5cqi 4cqi;
+    border-radius: 99cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 5.4cqi;
+    color: #fff;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.65);}.tarot-sheet[data-src="gem1"] .design-6 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.52) 0%, transparent 22%, transparent 72%, rgba(0,0,0,0.78) 100%);}.tarot-sheet[data-src="gem1"] .design-6 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.45cqi solid rgba(255, 236, 194, 0.72);
+    border-radius: 1.5cqi;}.tarot-sheet[data-src="gem1"] .design-6 .num{position: absolute; top: 5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.8cqi;
+    color: #fff3d1;
+    letter-spacing: 0.25em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem1"] .design-6 .title{position: absolute; bottom: 6.2cqi; left: 50%;
+    transform: translateX(-50%);
+    width: 85%;
+    background: linear-gradient(90deg, #e5cfa4 0%, #fbf0d9 50%, #e5cfa4 100%);
+    color: #1a140b;
+    padding: 2.2cqi 3cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.5cqi;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.88);}.tarot-sheet[data-src="gem1"] .design-7 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.65) 0%, transparent 26%, transparent 68%, rgba(0,0,0,0.92) 100%);}.tarot-sheet[data-src="gem1"] .design-7 .frame{position: absolute; inset: 2.2cqi;
+    border: 0.85cqi double rgba(226, 190, 118, 0.88);}.tarot-sheet[data-src="gem1"] .design-7 .num{position: absolute; top: 5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.8cqi;
+    color: #f0ca80;
+    text-shadow: 0 0.8cqi 2.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-7 .title{position: absolute; bottom: 5.6cqi; left: 4.5cqi; right: 4.5cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.4cqi;
+    color: #faecc8;
+    letter-spacing: 0.06em;
+    text-shadow: 0 0.8cqi 2.5cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-8 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 24%, transparent 68%, rgba(16, 11, 6, 0.9) 100%);}.tarot-sheet[data-src="gem1"] .design-8 .frame{position: absolute; inset: 2.5cqi;
+    border: 0.6cqi solid #e4bc71;
+    border-radius: 50cqi 50cqi 12cqi 12cqi / 22cqi 22cqi 8cqi 8cqi;
+    box-shadow: inset 0 0 0 0.8cqi rgba(228, 188, 113, 0.22);}.tarot-sheet[data-src="gem1"] .design-8 .num{position: absolute; top: 5.2cqi; left: 50%;
+    transform: translateX(-50%);
+    width: 11cqi; height: 11cqi;
+    border-radius: 50%;
+    background: rgba(20, 15, 10, 0.88);
+    border: 0.5cqi solid #e4bc71;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 700;
+    font-size: 5.2cqi;
+    color: #ffe4a8;
+    box-shadow: 0 0.8cqi 2cqi rgba(0,0,0,0.75);}.tarot-sheet[data-src="gem1"] .design-8 .title{position: absolute; bottom: 5.8cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 8.5cqi;
+    line-height: 1;
+    color: #ffedc4;
+    text-shadow: 0 0.6cqi 2.5cqi #000, 0 0 1.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-9 .shade{position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at center, transparent 52%, rgba(0,0,0,0.82) 100%),
+      linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 20%, transparent 74%, rgba(0,0,0,0.84) 100%);}.tarot-sheet[data-src="gem1"] .design-9 .frame{position: absolute; inset: 3cqi;
+    border: 0.4cqi solid rgba(245, 206, 128, 0.8);}.tarot-sheet[data-src="gem1"] .design-9 .frame::before{content: "✦";
+    position: absolute; top: -2.1cqi; left: 50%;
+    transform: translateX(-50%);
+    font-size: 3.4cqi; color: #f5ce80;
+    text-shadow: 0 0.4cqi 1.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-9 .frame::after{content: "✦";
+    position: absolute; bottom: -2.1cqi; left: 50%;
+    transform: translateX(-50%);
+    font-size: 3.4cqi; color: #f5ce80;
+    text-shadow: 0 0.4cqi 1.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-9 .num{position: absolute; top: 5.8cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 5.8cqi;
+    color: #fae0a0;
+    letter-spacing: 0.28em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem1"] .design-9 .title{position: absolute; bottom: 6.2cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.4cqi;
+    color: #fff6e0;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 2.5cqi #000, 0 0 1.4cqi #000;}.tarot-sheet[data-src="gem1"] .design-10 .shade{position: absolute; inset: 0;
+    background: radial-gradient(circle at center, transparent 54%, rgba(0,0,0,0.75) 100%);}.tarot-sheet[data-src="gem1"] .design-10 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.45cqi solid #f5cb73;
+    box-shadow: 0 0 0 2.6cqi rgba(88, 10, 10, 0.72);}.tarot-sheet[data-src="gem1"] .design-10 .frame::before{content: ""; position: absolute; inset: -1cqi;
+    border: 1.3cqi solid transparent;
+    border-image: linear-gradient(135deg, #ffe094 15%, transparent 15%, transparent 85%, #ffe094 85%) 1;}.tarot-sheet[data-src="gem1"] .design-10 .frame::after{content: ""; position: absolute; inset: 0.9cqi;
+    border: 0.9cqi solid transparent;
+    border-image: linear-gradient(45deg, #ffe094 12%, transparent 12%, transparent 88%, #ffe094 88%) 1;}.tarot-sheet[data-src="gem1"] .design-10 .num{position: absolute; top: 4.8cqi; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #8b1313, #520808);
+    border: 0.5cqi solid #f5cb73;
+    padding: 1cqi 4.2cqi;
+    border-radius: 1cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.8cqi;
+    color: #ffe3a3;
+    letter-spacing: 0.15em;
+    box-shadow: 0 1cqi 2.5cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-10 .title{position: absolute; bottom: 5.5cqi; left: 4.5cqi; right: 4.5cqi;
+    background: linear-gradient(90deg, rgba(75,8,8,0.92) 0%, rgba(128,18,18,0.96) 50%, rgba(75,8,8,0.92) 100%);
+    border: 0.5cqi solid #f5cb73;
+    outline: 0.3cqi solid rgba(245, 203, 115, 0.4);
+    outline-offset: -1.1cqi;
+    padding: 2.2cqi 3cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 5.9cqi;
+    color: #fff4d8;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    box-shadow: 0 1.4cqi 3.5cqi rgba(0,0,0,0.9);}.tarot-sheet[data-src="gem1"] .design-11 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 22%, transparent 70%, rgba(0,0,0,0.88) 100%);}.tarot-sheet[data-src="gem1"] .design-11 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.5cqi solid #f2ca78;
+    outline: 0.3cqi solid rgba(242, 202, 120, 0.5);
+    outline-offset: -1.2cqi;}.tarot-sheet[data-src="gem1"] .design-11 .frame::before{content: ""; position: absolute; inset: -0.5cqi;
+    border: 1.6cqi solid transparent;
+    border-image: linear-gradient(135deg, #f2ca78 13%, transparent 13%, transparent 87%, #f2ca78 87%) 1;}.tarot-sheet[data-src="gem1"] .design-11 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: #12100e;
+    border: 0.45cqi solid #f2ca78;
+    padding: 1.1cqi 4.8cqi 0.9cqi;
+    clip-path: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%);
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 4.8cqi;
+    color: #ffe2a2;
+    letter-spacing: 0.18em;}.tarot-sheet[data-src="gem1"] .design-11 .title{position: absolute; bottom: 5.8cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 6.3cqi;
+    color: #fff2d1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 0.7cqi 2.5cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-11 .title::before{content: "◇ ── ◆ ── ◇";
+    display: block;
+    font-size: 3cqi;
+    color: #f2ca78;
+    margin-bottom: 1cqi;
+    letter-spacing: 0.2em;}.tarot-sheet[data-src="gem1"] .design-12 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(50,5,5,0.45) 0%, transparent 22%, transparent 72%, rgba(25,3,3,0.88) 100%);}.tarot-sheet[data-src="gem1"] .design-12 .frame{position: absolute; inset: 2.8cqi;
+    border: 0.6cqi solid #f5ca70;
+    border-radius: 46cqi 46cqi 2cqi 2cqi;
+    box-shadow: 0 0 0 3cqi rgba(95, 11, 11, 0.75), inset 0 0 0 1cqi rgba(245, 202, 112, 0.3);}.tarot-sheet[data-src="gem1"] .design-12 .num{position: absolute; top: 5.5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-weight: 900;
+    font-size: 6cqi;
+    color: #ffe3a1;
+    text-shadow: 0 0.6cqi 2cqi #000;}.tarot-sheet[data-src="gem1"] .design-12 .title{position: absolute; bottom: 5.5cqi; left: 5cqi; right: 5cqi;
+    background: linear-gradient(90deg, transparent 0%, #780f0f 18%, #9b1717 50%, #780f0f 82%, transparent 100%);
+    border-top: 0.45cqi solid #f5ca70;
+    border-bottom: 0.45cqi solid #f5ca70;
+    padding: 1.8cqi 3cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.8cqi;
+    color: #fff4da;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 1.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-13 .frame{position: absolute; inset: 0;
+    border: 1.5cqi solid #0f2347;
+    box-shadow: inset 0 0 0 0.6cqi #f3c871, inset 0 0 2.5cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-13 .num{position: absolute; top: 4.6cqi; left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11.2cqi; height: 11.2cqi;
+    background: radial-gradient(circle, #1b3b73 0%, #0b1933 100%);
+    border: 0.55cqi solid #f3c871;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1.2cqi 3cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-13 .num span{transform: rotate(-45deg);
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.5cqi;
+    color: #ffe4a6;}.tarot-sheet[data-src="gem1"] .design-13 .title{position: absolute; bottom: 5.8cqi; left: 0; right: 0;
+    background: linear-gradient(90deg, transparent 2%, rgba(12,28,58,0.95) 15%, #1a3a70 50%, rgba(12,28,58,0.95) 85%, transparent 98%);
+    border-top: 0.5cqi solid #f3c871;
+    border-bottom: 0.5cqi solid #f3c871;
+    padding: 2.1cqi 4cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.9cqi;
+    color: #fff4da;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 1.8cqi #000;}.tarot-sheet[data-src="gem1"] .design-14 .frame{position: absolute; inset: 0;
+    border: 1.4cqi solid #0c3b28;
+    box-shadow: inset 0 0 0 0.55cqi #f0c56d;}.tarot-sheet[data-src="gem1"] .design-14 .num{position: absolute; top: 4.6cqi; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, #14593d 0%, #08291b 100%);
+    border: 0.5cqi solid #f0c56d;
+    padding: 1.2cqi 4.6cqi;
+    clip-path: polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%);
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.8cqi;
+    color: #ffe4a8;
+    letter-spacing: 0.14em;}.tarot-sheet[data-src="gem1"] .design-14 .title{position: absolute; bottom: 5.6cqi; left: 4.5cqi; right: 4.5cqi;
+    background: linear-gradient(90deg, rgba(8,41,27,0.94) 0%, rgba(20,89,61,0.96) 50%, rgba(8,41,27,0.94) 100%);
+    border: 0.5cqi solid #f0c56d;
+    padding: 2cqi 3.5cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.8cqi;
+    color: #fff4d9;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    box-shadow: 0 1.4cqi 3.5cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-15 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 22%, transparent 68%, rgba(0,0,0,0.9) 100%);}.tarot-sheet[data-src="gem1"] .design-15 .frame{position: absolute; inset: 2.4cqi;
+    border: 0.55cqi solid #f3cb78;}.tarot-sheet[data-src="gem1"] .design-15 .frame::before{content: ""; position: absolute; inset: 1cqi;
+    border: 0.3cqi solid rgba(243, 203, 120, 0.65);
+    clip-path: polygon(0 3.5cqi, 3.5cqi 0, calc(100% - 3.5cqi) 0, 100% 3.5cqi, 100% calc(100% - 3.5cqi), calc(100% - 3.5cqi) 100%, 3.5cqi 100%, 0 calc(100% - 3.5cqi));}.tarot-sheet[data-src="gem1"] .design-15 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: #14110d;
+    border: 0.5cqi solid #f3cb78;
+    padding: 1cqi 4.2cqi;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 4.8cqi;
+    color: #ffe2a0;
+    letter-spacing: 0.2em;
+    box-shadow: 0 0.8cqi 2.2cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem1"] .design-15 .title{position: absolute; bottom: 5.2cqi; left: 5cqi; right: 5cqi;
+    background: rgba(16, 13, 9, 0.88);
+    border-top: 0.55cqi solid #f3cb78;
+    border-bottom: 0.55cqi solid #f3cb78;
+    padding: 2.2cqi 3cqi 1.9cqi;
+    text-align: center;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 5.8cqi;
+    color: #ffe5ab;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;}.tarot-sheet[data-src="gem1"] .design-16 .frame{position: absolute; inset: 2.4cqi;
+    border: 0.45cqi solid rgba(255, 218, 138, 0.78);
+    border-radius: 3.2cqi;
+    box-shadow: inset 0 0 0 0.9cqi rgba(255, 218, 138, 0.2);}.tarot-sheet[data-src="gem1"] .design-16 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 16, 10, 0.55);
+    backdrop-filter: blur(12px);
+    border: 0.45cqi solid #f3cb78;
+    padding: 1.2cqi 5cqi;
+    border-radius: 99cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.8cqi;
+    color: #ffe4a6;
+    letter-spacing: 0.18em;
+    box-shadow: 0 1cqi 3cqi rgba(0,0,0,0.6);}.tarot-sheet[data-src="gem1"] .design-16 .title{position: absolute; bottom: 5.4cqi; left: 5.5cqi; right: 5.5cqi;
+    background: rgba(18, 14, 10, 0.68);
+    backdrop-filter: blur(14px);
+    border: 0.45cqi solid #f3cb78;
+    padding: 2.4cqi 4cqi;
+    border-radius: 99cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.5cqi;
+    color: #fff2d4;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.75);}.tarot-sheet[data-src="gem1"] .design-17 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.8) 100%);}.tarot-sheet[data-src="gem1"] .design-17 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.45cqi solid #f5ca70;}.tarot-sheet[data-src="gem1"] .design-17 .frame::before{content: ""; position: absolute; inset: -0.9cqi;
+    border: 1.2cqi solid transparent;
+    border-image: linear-gradient(135deg, #f5ca70 13%, transparent 13%, transparent 87%, #f5ca70 87%) 1;}.tarot-sheet[data-src="gem1"] .design-17 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #680c0c, #961616, #680c0c);
+    border-top: 0.4cqi solid #f5ca70;
+    border-bottom: 0.4cqi solid #f5ca70;
+    padding: 1cqi 5.5cqi;
+    clip-path: polygon(0 0, 100% 0, 90% 50%, 100% 100%, 0 100%, 10% 50%);
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.8cqi;
+    color: #ffe3a3;
+    letter-spacing: 0.16em;
+    box-shadow: 0 1cqi 2.5cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem1"] .design-17 .title{position: absolute; bottom: 6cqi; left: 50%;
+    transform: translateX(-50%);
+    width: 86%;
+    background: linear-gradient(90deg, #630b0b 0%, #991717 50%, #630b0b 100%);
+    border-top: 0.5cqi solid #f5ca70;
+    border-bottom: 0.5cqi solid #f5ca70;
+    padding: 2.2cqi 3cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.5cqi;
+    color: #fff3d6;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.9);}.tarot-sheet[data-src="gem1"] .design-18 .shade{position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at center, transparent 50%, rgba(0,0,0,0.82) 100%),
+      linear-gradient(180deg, rgba(0,0,0,0.48) 0%, transparent 22%, transparent 72%, rgba(0,0,0,0.88) 100%);}.tarot-sheet[data-src="gem1"] .design-18 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.5cqi solid #f6ce76;
+    box-shadow: inset 0 0 0 1.2cqi rgba(246, 206, 118, 0.25);}.tarot-sheet[data-src="gem1"] .design-18 .num{position: absolute; top: 5.4cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-weight: 900;
+    font-size: 6.4cqi;
+    color: #ffe39e;
+    text-shadow: 0 0.6cqi 2.2cqi #000, 0 0 1.2cqi #000;}.tarot-sheet[data-src="gem1"] .design-18 .title{position: absolute; bottom: 5.8cqi; left: 5.5cqi; right: 5.5cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.6cqi;
+    color: #fff5de;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqi 2.6cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem1"] .design-18 .title::before{content: "❦ ─── ❦";
+    display: block;
+    font-size: 3.6cqi;
+    color: #f6ce76;
+    margin-bottom: 0.8cqi;
+    letter-spacing: 0.22em;}.tarot-sheet[data-src="gem1"] .design-19 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 24%, transparent 68%, rgba(14, 10, 6, 0.9) 100%);}.tarot-sheet[data-src="gem1"] .design-19 .frame{position: absolute; inset: 2.5cqi;
+    border: 0.55cqi solid #ecc474;
+    border-radius: 48cqi 48cqi 18cqi 18cqi / 30cqi 30cqi 10cqi 10cqi;
+    outline: 0.3cqi solid rgba(236, 196, 116, 0.45);
+    outline-offset: -1.2cqi;}.tarot-sheet[data-src="gem1"] .design-19 .num{position: absolute; top: 5.2cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 7.4cqi;
+    color: #ffe5a8;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem1"] .design-19 .title{position: absolute; bottom: 5.6cqi; left: 6cqi; right: 6cqi;
+    background: rgba(18, 13, 8, 0.78);
+    border: 0.45cqi solid #ecc474;
+    border-radius: 99cqi;
+    padding: 1.8cqi 3.5cqi;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 7.4cqi;
+    line-height: 1;
+    color: #ffefc9;
+    box-shadow: 0 1.2cqi 3cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-20 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.58) 0%, transparent 25%, transparent 68%, rgba(0,0,0,0.92) 100%);}.tarot-sheet[data-src="gem1"] .design-20 .frame{position: absolute; inset: 2.2cqi;
+    border: 0.8cqi double #f0c670;
+    border-radius: 26cqi 26cqi 2cqi 2cqi;}.tarot-sheet[data-src="gem1"] .design-20 .num{position: absolute; top: 4.8cqi; left: 50%;
+    transform: translateX(-50%);
+    background: #14100c;
+    border: 0.45cqi solid #f0c670;
+    padding: 0.9cqi 4cqi;
+    border-radius: 99cqi;
+    font-family: serif;
+    font-weight: 900;
+    font-size: 5cqi;
+    color: #ffe3a1;
+    box-shadow: 0 0.8cqi 2.2cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem1"] .design-20 .title{position: absolute; bottom: 5.2cqi; left: 5cqi; right: 5cqi;
+    background: linear-gradient(180deg, #1b1510 0%, #0d0a07 100%);
+    border: 0.5cqi solid #f0c670;
+    outline: 0.3cqi solid rgba(240, 198, 112, 0.4);
+    outline-offset: -1cqi;
+    padding: 2.2cqi 3cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.8cqi;
+    color: #fff2d2;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    box-shadow: 0 1.4cqi 3.5cqi rgba(0,0,0,0.9);}
+
+/* ===== Gemini 4 Hydrogen 2 ===== */
+.tarot-sheet[data-src="gem2"] .tarot-card-wrap{width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;}.tarot-sheet[data-src="gem2"] .tarot-card{position: relative;
+    width: 100%;
+    
+    border-radius: var(--card-radius);
+    overflow: hidden;
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+    cursor: pointer;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease;
+    user-select: none;
+    container-type: inline-size;}.tarot-sheet[data-src="gem2"] .tarot-card:hover{transform: translateY(-6px) scale(1.015);
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.85), 0 0 20px rgba(229, 184, 105, 0.18);}.tarot-sheet[data-src="gem2"] .tarot-card *{pointer-events: none;}.tarot-sheet[data-src="gem2"] .design-1 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.52) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.82) 100%);}.tarot-sheet[data-src="gem2"] .design-1 .frame{position: absolute; inset: 3.5cqi;
+    border: 0.55cqi solid rgba(255, 219, 145, 0.85);
+    border-radius: 45cqi 45cqi 2cqi 2cqi;
+    box-shadow: inset 0 0 0 1cqi rgba(255, 219, 145, 0.22);}.tarot-sheet[data-src="gem2"] .design-1 .num{position: absolute; top: 5.8cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.2cqi;
+    color: #ffe29e;
+    letter-spacing: 0.14em;
+    text-shadow: 0 0.6cqi 2.5cqi rgba(0,0,0,0.95);}.tarot-sheet[data-src="gem2"] .design-1 .title{position: absolute; bottom: 6.5cqi; left: 6cqi; right: 6cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 6.6cqi;
+    color: #fff6e0;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 3cqi #000, 0 0 1.5cqi rgba(0,0,0,0.9);}.tarot-sheet[data-src="gem2"] .design-1 .title::before{content: "✦ ─── ✦";
+    display: block;
+    font-size: 3.2cqi;
+    color: #e5b869;
+    margin-bottom: 1.2cqi;
+    letter-spacing: 0.3em;}.tarot-sheet[data-src="gem2"] .design-2 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 26%, transparent 68%, rgba(0,0,0,0.85) 100%);}.tarot-sheet[data-src="gem2"] .design-2 .num{position: absolute; top: 3.5cqi; left: 5cqi;
+    font-family: serif;
+    font-style: italic;
+    font-weight: 900;
+    font-size: 16cqi;
+    line-height: 0.9;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 1cqi 4cqi rgba(0,0,0,0.75);}.tarot-sheet[data-src="gem2"] .design-2 .title{position: absolute; bottom: 5cqi; left: 5cqi; right: 5cqi;
+    font-family: sans-serif;
+    font-weight: 800;
+    font-size: 8.2cqi;
+    line-height: 0.95;
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: -0.03em;
+    border-top: 0.8cqi solid #fff;
+    padding-top: 2.5cqi;
+    text-shadow: 0 1cqi 3cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem2"] .design-3 .frame{position: absolute; inset: 0;
+    border: 2.2cqi solid #120e0a;
+    box-shadow: inset 0 0 0 0.7cqi #d4a24c;}.tarot-sheet[data-src="gem2"] .design-3 .num{position: absolute; top: 2.2cqi; left: 50%;
+    transform: translateX(-50%);
+    background: #120e0a;
+    border: 0.6cqi solid #d4a24c;
+    border-top: none;
+    padding: 1.5cqi 5cqi 1.8cqi;
+    border-radius: 0 0 4cqi 4cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.5cqi;
+    color: #f5d186;
+    letter-spacing: 0.12em;
+    box-shadow: 0 1cqi 3cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem2"] .design-3 .title{position: absolute; bottom: 5.5cqi; left: 5.5cqi; right: 5.5cqi;
+    background: rgba(14, 11, 8, 0.88);
+    border: 0.6cqi solid #d4a24c;
+    outline: 0.6cqi solid rgba(14, 11, 8, 0.88);
+    padding: 2.4cqi 3cqi;
+    text-align: center;
+    font-family: serif;
+    font-weight: 700;
+    font-size: 5.5cqi;
+    color: #ffdf9a;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    box-shadow: 0 1.5cqi 4cqi rgba(0,0,0,0.9);}.tarot-sheet[data-src="gem2"] .design-4 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 20%, transparent 72%, rgba(0,0,0,0.88) 100%);}.tarot-sheet[data-src="gem2"] .design-4 .frame{position: absolute; inset: 2.8cqi;
+    border: 0.5cqi solid #ecc77b;
+    clip-path: polygon(0 4cqi, 4cqi 0, calc(100% - 4cqi) 0, 100% 4cqi, 100% calc(100% - 4cqi), calc(100% - 4cqi) 100%, 4cqi 100%, 0 calc(100% - 4cqi));}.tarot-sheet[data-src="gem2"] .design-4 .frame::after{content: ""; position: absolute; inset: 1.2cqi;
+    border: 0.3cqi solid rgba(236, 199, 123, 0.6);}.tarot-sheet[data-src="gem2"] .design-4 .num{position: absolute; top: 5.5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, #f3d289, #b98732);
+    color: #111;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 4.8cqi;
+    padding: 1.2cqi 4.5cqi 0.8cqi;
+    clip-path: polygon(15% 0, 85% 0, 100% 50%, 85% 100%, 15% 100%, 0 50%);
+    letter-spacing: 0.15em;}.tarot-sheet[data-src="gem2"] .design-4 .title{position: absolute; bottom: 6.2cqi; left: 6cqi; right: 6cqi;
+    text-align: center;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 6cqi;
+    color: #fae1a9;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-4 .title::before{content: ""; display: block;
+    width: 36%; height: 0.45cqi;
+    background: #ecc77b;
+    margin: 0 auto 2cqi;
+    box-shadow: 0 -1.2cqi 0 #ecc77b;}.tarot-sheet[data-src="gem2"] .design-5 .frame{position: absolute; inset: 2.5cqi;
+    border: 0.6cqi solid rgba(255,255,255,0.9);}.tarot-sheet[data-src="gem2"] .design-5 .num{position: absolute; top: 2.5cqi; left: 2.5cqi;
+    background: rgba(255,255,255,0.92);
+    color: #000;
+    font-family: sans-serif;
+    font-weight: 900;
+    font-size: 6.5cqi;
+    padding: 1.8cqi 3.2cqi;
+    letter-spacing: 0.05em;}.tarot-sheet[data-src="gem2"] .design-5 .title{position: absolute; bottom: 2.5cqi; left: 2.5cqi; right: 2.5cqi;
+    background: rgba(10, 10, 12, 0.82);
+    backdrop-filter: blur(6px);
+    border-top: 0.6cqi solid rgba(255,255,255,0.9);
+    padding: 2.6cqi 3.2cqi;
+    font-family: sans-serif;
+    font-weight: 900;
+    font-size: 5.8cqi;
+    color: #fff;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-align: justify;
+    text-align-last: justify;}.tarot-sheet[data-src="gem2"] .design-6 .shade{position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(0,0,0,0.72) 0%, transparent 34%, transparent 100%);}.tarot-sheet[data-src="gem2"] .design-6 .frame{position: absolute; top: 0; bottom: 0; left: 5.5cqi;
+    width: 14cqi;
+    border-left: 0.45cqi solid rgba(255, 224, 158, 0.75);
+    border-right: 0.45cqi solid rgba(255, 224, 158, 0.75);
+    background: linear-gradient(180deg, rgba(12,12,16,0.78) 0%, rgba(12,12,16,0.45) 50%, rgba(12,12,16,0.85) 100%);
+    backdrop-filter: blur(3px);}.tarot-sheet[data-src="gem2"] .design-6 .num{position: absolute; top: 6cqi; left: 5.5cqi; width: 14cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.2cqi;
+    color: #f8cb6c;
+    border-bottom: 0.4cqi solid rgba(248, 203, 108, 0.5);
+    padding-bottom: 3cqi;}.tarot-sheet[data-src="gem2"] .design-6 .title{position: absolute; bottom: 7cqi; left: 5.5cqi; width: 14cqi;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    display: flex; align-items: center;
+    font-family: serif;
+    font-size: 6cqi;
+    color: #fff;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-7 .frame{position: absolute; inset: 2.2cqi;
+    border: 0.35cqi solid rgba(255,255,255,0.45);
+    border-radius: 3cqi;}.tarot-sheet[data-src="gem2"] .design-7 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px);
+    border: 0.35cqi solid rgba(255, 255, 255, 0.5);
+    padding: 1.2cqi 4.5cqi;
+    border-radius: 99cqi;
+    font-family: sans-serif;
+    font-weight: 700;
+    font-size: 4.5cqi;
+    color: #fff;
+    letter-spacing: 0.2em;
+    box-shadow: 0 1cqi 3cqi rgba(0,0,0,0.35);}.tarot-sheet[data-src="gem2"] .design-7 .title{position: absolute; bottom: 5.5cqi; left: 6cqi; right: 6cqi;
+    background: rgba(15, 15, 20, 0.55);
+    backdrop-filter: blur(12px);
+    border: 0.35cqi solid rgba(255, 255, 255, 0.4);
+    padding: 2.6cqi 4cqi;
+    border-radius: 99cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 5.4cqi;
+    color: #fff;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.6);}.tarot-sheet[data-src="gem2"] .design-8 .shade{position: absolute; inset: 0;
+    background: radial-gradient(circle at center, transparent 52%, rgba(0,0,0,0.75) 100%);}.tarot-sheet[data-src="gem2"] .design-8 .frame{position: absolute; inset: 3cqi;
+    border: 0.4cqi solid rgba(255, 215, 128, 0.7);}.tarot-sheet[data-src="gem2"] .design-8 .frame::before, .tarot-sheet[data-src="gem2"] .design-8 .frame::after{content: ""; position: absolute; inset: -1cqi;
+    border: 1.2cqi solid transparent;
+    border-image: linear-gradient(135deg, #ffd780 12%, transparent 12%, transparent 88%, #ffd780 88%) 1;}.tarot-sheet[data-src="gem2"] .design-8 .num{position: absolute; top: 5.8cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 700;
+    font-size: 7cqi;
+    color: #ffdf96;
+    letter-spacing: 0.18em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-8 .num::before, .tarot-sheet[data-src="gem2"] .design-8 .num::after{content: "—"; margin: 0 1.5cqi; opacity: 0.7;}.tarot-sheet[data-src="gem2"] .design-8 .title{position: absolute; bottom: 6.2cqi; left: 5cqi; right: 5cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 6.8cqi;
+    color: #fff3d6;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqi 2.5cqi #000, 0 0 1.2cqi #000;}.tarot-sheet[data-src="gem2"] .design-9 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, transparent 35%, transparent 60%, rgba(0,0,0,0.9) 100%);}.tarot-sheet[data-src="gem2"] .design-9 .num{position: absolute; top: 1cqi; right: 3cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 24cqi;
+    line-height: 0.85;
+    color: transparent;
+    -webkit-text-stroke: 0.55cqi rgba(255, 255, 255, 0.75);
+    filter: drop-shadow(0 1cqi 2.5cqi rgba(0,0,0,0.7));}.tarot-sheet[data-src="gem2"] .design-9 .title{position: absolute; bottom: 6cqi; left: 5.5cqi; right: 5.5cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 7.4cqi;
+    line-height: 1.05;
+    color: #ffffff;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqi 3cqi #000;}.tarot-sheet[data-src="gem2"] .design-9 .title::after{content: ""; display: block;
+    width: 24cqi; height: 1cqi;
+    background: #f5b942;
+    margin-top: 2cqi;}.tarot-sheet[data-src="gem2"] .design-10 .frame{position: absolute; inset: 0;
+    border: 1.5cqi solid #7c1313;
+    box-shadow: inset 0 0 0 0.6cqi #f3c66b;}.tarot-sheet[data-src="gem2"] .design-10 .num{position: absolute; top: 5cqi; left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11cqi; height: 11cqi;
+    background: #680d0d;
+    border: 0.55cqi solid #f3c66b;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1cqi 3cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem2"] .design-10 .num span{transform: rotate(-45deg);
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.4cqi;
+    color: #ffdf9a;}.tarot-sheet[data-src="gem2"] .design-10 .title{position: absolute; bottom: 6cqi; left: 0; right: 0;
+    background: linear-gradient(90deg, transparent 2%, #680d0d 18%, #881313 50%, #680d0d 82%, transparent 98%);
+    border-top: 0.5cqi solid #f3c66b;
+    border-bottom: 0.5cqi solid #f3c66b;
+    padding: 2cqi 4cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 6cqi;
+    color: #fff2d2;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 1.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-11 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 22%, transparent 72%, rgba(0,0,0,0.75) 100%);}.tarot-sheet[data-src="gem2"] .design-11 .frame{position: absolute; inset: 2.6cqi;
+    border: 0.4cqi solid rgba(255, 236, 194, 0.65);
+    border-radius: 1.5cqi;}.tarot-sheet[data-src="gem2"] .design-11 .num{position: absolute; top: 5.2cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.8cqi;
+    color: #fff3d1;
+    letter-spacing: 0.25em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-11 .title{position: absolute; bottom: 6.5cqi; left: 50%;
+    transform: translateX(-50%);
+    width: 84%;
+    background: #f5e6c8;
+    color: #18140e;
+    padding: 2.2cqi 3cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.5cqi;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem2"] .design-12 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 20%, transparent 75%, rgba(0,0,0,0.82) 100%);}.tarot-sheet[data-src="gem2"] .design-12 .frame{position: absolute; top: 6cqi; bottom: 6cqi; left: 4.5cqi; right: 4.5cqi;
+    border-left: 0.25cqi solid rgba(255,255,255,0.6);
+    border-right: 0.25cqi solid rgba(255,255,255,0.6);}.tarot-sheet[data-src="gem2"] .design-12 .num{position: absolute; top: 5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.5cqi;
+    color: #fff;
+    letter-spacing: 0.3em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-12 .title{position: absolute; bottom: 5.2cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 7.4cqi;
+    color: #fff;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 2.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-13 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.65) 0%, transparent 28%, transparent 66%, rgba(0,0,0,0.92) 100%);}.tarot-sheet[data-src="gem2"] .design-13 .frame{position: absolute; inset: 2cqi;
+    border: 0.8cqi double rgba(214, 180, 112, 0.85);}.tarot-sheet[data-src="gem2"] .design-13 .num{position: absolute; top: 5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.8cqi;
+    color: #e9c37a;
+    text-shadow: 0 0.8cqi 2.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-13 .title{position: absolute; bottom: 5.8cqi; left: 4.5cqi; right: 4.5cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.4cqi;
+    color: #f7e2b8;
+    letter-spacing: 0.06em;
+    text-shadow: 0 0.8cqi 2.5cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-14 .frame{position: absolute; inset: 3cqi;
+    border: 0.45cqi solid rgba(255, 255, 255, 0.85);}.tarot-sheet[data-src="gem2"] .design-14 .num{position: absolute; bottom: 13.8cqi; left: 6cqi;
+    background: #f5b942;
+    color: #0d0d11;
+    font-family: sans-serif;
+    font-weight: 900;
+    font-size: 4.4cqi;
+    padding: 1cqi 3cqi;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    box-shadow: 0 0.8cqi 2cqi rgba(0,0,0,0.6);}.tarot-sheet[data-src="gem2"] .design-14 .title{position: absolute; bottom: 5.5cqi; left: 6cqi; right: 6cqi;
+    background: rgba(12, 12, 16, 0.9);
+    border-left: 1.4cqi solid #f5b942;
+    padding: 2cqi 3.5cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.6cqi;
+    color: #fff;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0 1.2cqi 3cqi rgba(0,0,0,0.85);}.tarot-sheet[data-src="gem2"] .design-15 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 24%, transparent 68%, rgba(16, 11, 6, 0.9) 100%);}.tarot-sheet[data-src="gem2"] .design-15 .frame{position: absolute; inset: 2.5cqi;
+    border: 0.6cqi solid #dfb76c;
+    border-radius: 50cqi 50cqi 12cqi 12cqi / 22cqi 22cqi 8cqi 8cqi;}.tarot-sheet[data-src="gem2"] .design-15 .num{position: absolute; top: 5.5cqi; left: 50%;
+    transform: translateX(-50%);
+    width: 11cqi; height: 11cqi;
+    border-radius: 50%;
+    background: rgba(20, 15, 10, 0.85);
+    border: 0.5cqi solid #dfb76c;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 700;
+    font-size: 5.2cqi;
+    color: #ffe2a6;}.tarot-sheet[data-src="gem2"] .design-15 .title{position: absolute; bottom: 6cqi; left: 6cqi; right: 6cqi;
+    text-align: center;
+    font-family: "Cormorant Garamond", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 8.4cqi;
+    line-height: 1;
+    color: #ffebc2;
+    text-shadow: 0 0.6cqi 2.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-16 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.92) 100%);}.tarot-sheet[data-src="gem2"] .design-16 .num{position: absolute; bottom: 13.5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: sans-serif;
+    font-weight: 300;
+    font-size: 3.8cqi;
+    color: #f3c76b;
+    letter-spacing: 0.55em;
+    text-transform: uppercase;
+    text-shadow: 0 0.5cqi 1.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-16 .num::before{content: "ARCANA ";}.tarot-sheet[data-src="gem2"] .design-16 .title{position: absolute; bottom: 5.2cqi; left: 4cqi; right: 4cqi;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 7.2cqi;
+    color: #fff;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-shadow: 0 1cqi 3.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-17 .shade{position: absolute; inset: 0;
+    background: radial-gradient(circle at center, transparent 48%, rgba(0,0,0,0.82) 100%);}.tarot-sheet[data-src="gem2"] .design-17 .frame{position: absolute; inset: 3cqi;
+    border: 0.35cqi solid rgba(240, 200, 120, 0.75);}.tarot-sheet[data-src="gem2"] .design-17 .frame::before{content: ""; position: absolute;
+    top: -1.5cqi; bottom: -1.5cqi; left: 50%;
+    width: 0.3cqi; background: linear-gradient(180deg, #f0c878 8%, transparent 15%, transparent 85%, #f0c878 92%);}.tarot-sheet[data-src="gem2"] .design-17 .num{position: absolute; top: 6.2cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 5.6cqi;
+    color: #f8d794;
+    letter-spacing: 0.3em;
+    text-shadow: 0 0.5cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-17 .title{position: absolute; bottom: 6.5cqi; left: 6cqi; right: 6cqi;
+    text-align: center;
+    font-family: serif;
+    font-size: 6.4cqi;
+    color: #fff5df;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-shadow: 0 0.6cqi 2.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-18 .frame{position: absolute; inset: 0;
+    border: 1.4cqi solid #ffffff;}.tarot-sheet[data-src="gem2"] .design-18 .num{position: absolute; top: 0; right: 0;
+    background: #ffffff;
+    color: #0c0c10;
+    font-family: sans-serif;
+    font-weight: 800;
+    font-size: 6cqi;
+    padding: 2cqi 4cqi 2.5cqi 4.5cqi;
+    border-bottom-left-radius: 4cqi;
+    box-shadow: -0.8cqi 0.8cqi 2.5cqi rgba(0,0,0,0.5);}.tarot-sheet[data-src="gem2"] .design-18 .title{position: absolute; bottom: 0; left: 0;
+    max-width: 88%;
+    background: #ffffff;
+    color: #0c0c10;
+    font-family: sans-serif;
+    font-weight: 800;
+    font-size: 5.8cqi;
+    padding: 2.5cqi 5cqi 2cqi 3.5cqi;
+    border-top-right-radius: 4cqi;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    box-shadow: 0.8cqi -0.8cqi 2.5cqi rgba(0,0,0,0.5);}.tarot-sheet[data-src="gem2"] .design-19 .shade{position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, transparent 24%, transparent 70%, rgba(0,0,0,0.88) 100%);}.tarot-sheet[data-src="gem2"] .design-19 .frame{position: absolute; inset: 2.2cqi;
+    border: 0.4cqi solid rgba(255, 214, 138, 0.8);
+    outline: 0.3cqi dashed rgba(255, 214, 138, 0.55);
+    outline-offset: -1.4cqi;}.tarot-sheet[data-src="gem2"] .design-19 .num{position: absolute; top: 5.5cqi; left: 0; right: 0;
+    text-align: center;
+    font-family: serif;
+    font-weight: 900;
+    font-size: 6.2cqi;
+    color: #ffe09e;
+    text-shadow: 0 0.6cqi 2cqi #000;}.tarot-sheet[data-src="gem2"] .design-19 .num::before{content: "☼ "; font-size: 4.5cqi; vertical-align: middle;}.tarot-sheet[data-src="gem2"] .design-19 .num::after{content: " ☼"; font-size: 4.5cqi; vertical-align: middle;}.tarot-sheet[data-src="gem2"] .design-19 .title{position: absolute; bottom: 5.8cqi; left: 5cqi; right: 5cqi;
+    text-align: center;
+    font-family: serif;
+    font-weight: 700;
+    font-size: 6cqi;
+    color: #fff4db;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-shadow: 0 0.8cqi 3cqi #000, 0 0 1.5cqi #000;}.tarot-sheet[data-src="gem2"] .design-20 .frame{position: absolute; inset: 0;
+    box-shadow: inset 0 0 0 1.2cqi #0e0e12, inset 0 0 0 1.7cqi #d8a84e;}.tarot-sheet[data-src="gem2"] .design-20 .num{position: absolute; top: 4.2cqi; left: 4.2cqi;
+    background: #0e0e12;
+    border: 0.45cqi solid #d8a84e;
+    padding: 1.2cqi 3cqi;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 4.8cqi;
+    color: #f3ca78;
+    letter-spacing: 0.12em;
+    box-shadow: 0 1cqi 2.5cqi rgba(0,0,0,0.8);}.tarot-sheet[data-src="gem2"] .design-20 .title{position: absolute; bottom: 4.2cqi; left: 4.2cqi; right: 4.2cqi;
+    background: linear-gradient(135deg, #14141b 0%, #09090d 100%);
+    border: 0.45cqi solid #d8a84e;
+    padding: 2.5cqi 3.5cqi;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Cinzel", serif;
+    font-weight: 900;
+    font-size: 5.8cqi;
+    color: #f7d691;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.9);}
+
+/* ===== GPT-6.2 Sol Max ===== */
+.tarot-sheet[data-src="gpt62sol"] .tarot{position: relative; isolation: isolate; display: block; container-type: inline-size; width: 100%;
+       overflow: hidden; background: var(--paper); color: var(--ink, var(--tint));
+      box-shadow: 0 0 0 1px #ffffff13;
+      --shade: linear-gradient(0deg, #0b0813d9, #0b081359 16%, transparent 32%), linear-gradient(180deg, #0b081377, transparent 20%);}.tarot-sheet[data-src="gpt62sol"] .artwork, .tarot-sheet[data-src="gpt62sol"] .proof-ground{position: absolute; inset: 0;}.tarot-sheet[data-src="gpt62sol"] .artwork{background: var(--artwork, none) center / 100% 100% no-repeat;}.tarot-sheet[data-src="gpt62sol"] .artwork::after{content: ""; position: absolute; inset: 0; background: var(--shade);}.tarot-sheet[data-src="gpt62sol"] .proof-ground{background: radial-gradient(ellipse at 48% 38%, color-mix(in srgb, var(--tint) 14%, var(--paper)), var(--paper) 78%);}.tarot-sheet[data-src="gpt62sol"] .proof-ground::after{content: ""; position: absolute; inset: 0; opacity: .22; background: radial-gradient(#fff6 .55px, transparent .75px) 0 0 / 5px 5px;}.tarot-sheet[data-src="gpt62sol"] .proof-mark, .tarot-sheet[data-src="gpt62sol"] .proof-number{position: absolute; top: 46%; left: 50%; transform: translate(-50%, -50%);}.tarot-sheet[data-src="gpt62sol"] .proof-mark{width: 54%; aspect-ratio: 1; border: 1px solid; border-radius: 50%; color: var(--tint); opacity: .48;}.tarot-sheet[data-src="gpt62sol"] .proof-mark::before{content: ""; position: absolute; inset: 9%; border: 1px solid; border-radius: inherit; opacity: .54;}.tarot-sheet[data-src="gpt62sol"] .proof-mark::after{content: ""; position: absolute; inset: 50% auto auto 50%; width: 33%; aspect-ratio: 1; transform: translate(-50%, -50%);
+      background: currentColor; clip-path: polygon(50% 0, 57% 42%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 42%);}.tarot-sheet[data-src="gpt62sol"] .proof-number{display: none; font: 400 32cqw/.9 var(--serif); color: transparent; -webkit-text-stroke: 1px var(--tint); opacity: .5;}.tarot-sheet[data-src="gpt62sol"] .trim{position: absolute; color: var(--tint); pointer-events: none; filter: drop-shadow(0 1px 1px #0006);}.tarot-sheet[data-src="gpt62sol"] .trim::before, .tarot-sheet[data-src="gpt62sol"] .trim::after{position: absolute;}.tarot-sheet[data-src="gpt62sol"] .tarot-name, .tarot-sheet[data-src="gpt62sol"] .tarot-number{position: absolute; display: block; text-align: center;}.tarot-sheet[data-src="gpt62sol"] .tarot-name{left: 7%; right: 7%; bottom: 7%; font-family: var(--face-font, var(--serif)); font-weight: var(--weight, 500);
+      font-size: calc(var(--name-size, 11.4cqw) * var(--fit)); line-height: .99; text-wrap: balance;}.tarot-sheet[data-src="gpt62sol"] .tarot-number{left: 0; right: 0; top: 6%; font: 600 5.6cqw/1 var(--mono); letter-spacing: .13em;}.tarot-sheet[data-src="gpt62sol"] .tarot.is-loaded .tarot-name, .tarot-sheet[data-src="gpt62sol"] .tarot.is-loaded .tarot-number{text-shadow: 0 1px 2px #000d, 0 2px 8px #000b;}.tarot-sheet[data-src="gpt62sol"] .gilded{--paper: #2a2017; --tint: #dfb975; --ink: #f8e0ac; --name-size: 11.4cqw;}.tarot-sheet[data-src="gpt62sol"] .gilded .trim{inset: 4.6%; border: 1px solid #dfb975d9; border-radius: 48% 48% 0 0 / 22% 22% 0 0;}.tarot-sheet[data-src="gpt62sol"] .gilded .trim::before{content: ""; inset: 2%; border: 1px solid #dfb97565; border-radius: inherit;}.tarot-sheet[data-src="gpt62sol"] .gilded .trim::after{content: ""; width: 4%; aspect-ratio: 1; border: 1px solid; left: 48%; bottom: 3.5%; transform: rotate(45deg);}.tarot-sheet[data-src="gpt62sol"] .gilded .tarot-number{top: 13%; font-family: var(--serif);}.tarot-sheet[data-src="gpt62sol"] .gilded .tarot-name{bottom: 12%; text-transform: uppercase; letter-spacing: .075em;}.tarot-sheet[data-src="gpt62sol"] .gilded .proof-mark{width: 38%; border-radius: 0; transform: translate(-50%, -50%) rotate(45deg);}.tarot-sheet[data-src="gpt62sol"] .gilded .proof-mark::after{transform: translate(-50%, -50%) rotate(-45deg); width: 65%;}.tarot-sheet[data-src="gpt62sol"] .velvet{--paper: #2e1b42; --tint: #cda1eb; --ink: #f2d9ff; --name-size: 16cqw;}.tarot-sheet[data-src="gpt62sol"] .velvet .trim{inset: 4.5%; border: 1px solid #cda1eb85; border-radius: 12% 12% 12% 12% / 9% 9% 9% 9%;}.tarot-sheet[data-src="gpt62sol"] .velvet .trim::after{content: ""; bottom: 3%; right: 4%; width: 8%; aspect-ratio: 1; border: 1px solid; border-width: 0 1px 1px 0; border-radius: 0 0 100% 0;}.tarot-sheet[data-src="gpt62sol"] .velvet .tarot-number{top: 8%; left: 9%; right: auto; width: 17cqw; height: 17cqw; display: grid; place-items: center; border: 1px solid #cda1eb9e; border-radius: 50%; background: #2516327d; font-size: 5cqw; letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .velvet .tarot-name{left: 10%; bottom: 9%; font-style: italic; letter-spacing: -.065em; text-align: left; text-wrap: wrap;}.tarot-sheet[data-src="gpt62sol"] .velvet .proof-mark{width: 45%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%) rotate(-30deg);}.tarot-sheet[data-src="gpt62sol"] .velvet .proof-mark::before{inset: -3%; transform: rotate(60deg);}.tarot-sheet[data-src="gpt62sol"] .velvet .proof-mark::after{transform: translate(-50%, -50%) rotate(30deg); width: 46%;}.tarot-sheet[data-src="gpt62sol"] .signal{--paper: #582920; --tint: #f89b73; --ink: #fff0db; --face-font: var(--sans); --weight: 900;}.tarot-sheet[data-src="gpt62sol"] .signal .trim{inset: 6% 7%; border-bottom: 1px solid #f89b73ae;}.tarot-sheet[data-src="gpt62sol"] .signal .trim::before{content: ""; width: 7%; top: 0; left: 0; border-top: 2px solid;}.tarot-sheet[data-src="gpt62sol"] .signal .tarot-number{top: 8.5%; left: 7%; right: auto; color: var(--tint); font: 800 16cqw/.92 var(--sans); letter-spacing: -.08em;}.tarot-sheet[data-src="gpt62sol"] .signal .tarot-name{left: 7%; bottom: 8%; text-align: left; text-transform: uppercase; font-size: calc(19cqw * var(--tail-fit)); letter-spacing: -.085em; line-height: .81; text-wrap: wrap;}.tarot-sheet[data-src="gpt62sol"] .signal .prefix{display: block; font: 700 5.3cqw/1.25 var(--mono); letter-spacing: .22em; margin-bottom: 2%; color: var(--tint);}.tarot-sheet[data-src="gpt62sol"] .signal .proof-mark{top: 46%; left: 66%; width: 62%; height: 37%; border: 0; border-radius: 0; transform: translate(-50%, -50%) rotate(-38deg); background: repeating-linear-gradient(90deg, transparent 0 10%, currentColor 10% 10.8%, transparent 11% 20%); mask-image: linear-gradient(transparent, #000 35% 65%, transparent);}.tarot-sheet[data-src="gpt62sol"] .signal .proof-mark::before, .tarot-sheet[data-src="gpt62sol"] .signal .proof-mark::after{content: none;}.tarot-sheet[data-src="gpt62sol"] .celestial{--paper: #142e30; --tint: #a4ddd0; --ink: #d8f6eb; --face-font: var(--sans); --name-size: 8.2cqw; --weight: 650;}.tarot-sheet[data-src="gpt62sol"] .celestial .trim{inset: 5%; border: 1px solid #a4ddd075;}.tarot-sheet[data-src="gpt62sol"] .celestial .trim::before, .tarot-sheet[data-src="gpt62sol"] .celestial .trim::after{content: ""; top: 48%; width: 5%; aspect-ratio: 1; border: 1px solid currentColor; transform: rotate(45deg);}.tarot-sheet[data-src="gpt62sol"] .celestial .trim::before{left: 2.5%;}.tarot-sheet[data-src="gpt62sol"] .celestial .trim::after{right: 2.5%;}.tarot-sheet[data-src="gpt62sol"] .celestial .tarot-number{top: 9%; color: var(--tint);}.tarot-sheet[data-src="gpt62sol"] .celestial .tarot-name{bottom: 9%; letter-spacing: .21em; text-transform: uppercase;}.tarot-sheet[data-src="gpt62sol"] .celestial .tarot-name::before{content: ""; display: block; width: 12%; margin: 0 auto 5%; border-top: 1px solid var(--tint);}.tarot-sheet[data-src="gpt62sol"] .celestial .proof-mark{width: 64%; background: linear-gradient(90deg, transparent calc(50% - .5px), #a4ddd048 50%, transparent calc(50% + .5px)), linear-gradient(0deg, transparent calc(50% - .5px), #a4ddd048 50%, transparent calc(50% + .5px));}.tarot-sheet[data-src="gpt62sol"] .ivory{--paper: #2e2a2d; --tint: #d5c4b0; --ink: #28212a; --name-size: 10.1cqw; --shade: none;}.tarot-sheet[data-src="gpt62sol"] .ivory .trim{inset: auto 0 0; height: 14%; background: #e9decce5; border-top: 1px solid #fff9; filter: none;}.tarot-sheet[data-src="gpt62sol"] .ivory .trim::after{content: ""; inset: 22% 22% 22% auto; border-left: 1px solid #281e304d;}.tarot-sheet[data-src="gpt62sol"] .ivory .tarot-name{bottom: 7%; transform: translateY(50%); left: 5%; right: 25%; text-align: left; font-weight: 600; letter-spacing: -.055em;}.tarot-sheet[data-src="gpt62sol"] .ivory .tarot-number{inset: auto 0 7% 78%; transform: translateY(50%); letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .ivory.is-loaded .tarot-name, .tarot-sheet[data-src="gpt62sol"] .ivory.is-loaded .tarot-number{text-shadow: none;}.tarot-sheet[data-src="gpt62sol"] .ivory .proof-mark{width: 76%; aspect-ratio: 4 / 3; border-radius: 0; opacity: .22;}.tarot-sheet[data-src="gpt62sol"] .ivory .proof-mark::before, .tarot-sheet[data-src="gpt62sol"] .ivory .proof-mark::after{content: none;}.tarot-sheet[data-src="gpt62sol"] .ivory .proof-number{display: block;}.tarot-sheet[data-src="gpt62sol"] .obsidian{--paper: #24242a; --tint: #d4d0d6; --ink: #f9f7fa; --face-font: var(--sans); --name-size: 9cqw; --shade: linear-gradient(270deg,#0c0b12ad,transparent 24%), linear-gradient(0deg,#0c0b12c9,transparent 29%);}.tarot-sheet[data-src="gpt62sol"] .obsidian .trim{inset: 5% 5% 5% auto; border-right: 1px solid #e4d9e689;}.tarot-sheet[data-src="gpt62sol"] .obsidian .tarot-name{inset: 9% 7% 9% auto; writing-mode: vertical-rl; transform: rotate(180deg); text-align: start; text-transform: uppercase; letter-spacing: .12em;}.tarot-sheet[data-src="gpt62sol"] .obsidian .tarot-number{top: auto; right: auto; left: 7%; bottom: 6%; font: 400 19cqw/.8 var(--serif); letter-spacing: -.07em;}.tarot-sheet[data-src="gpt62sol"] .obsidian .proof-mark{left: 44%; border-radius: 0; transform: translate(-50%, -50%) rotate(45deg);}.tarot-sheet[data-src="gpt62sol"] .halo{--paper: #23214a; --tint: #c0b8ff; --ink: #e8e0ff; --name-size: 15.7cqw;}.tarot-sheet[data-src="gpt62sol"] .halo .trim{width: 24%; aspect-ratio: 1; right: 5%; top: 4%; border: 1px solid #c0b8ffac; border-radius: 50%;}.tarot-sheet[data-src="gpt62sol"] .halo .trim::after{content: ""; inset: 10%; border: 1px dotted; border-radius: 50%; opacity: .72;}.tarot-sheet[data-src="gpt62sol"] .halo .tarot-number{inset: 4% 5% auto auto; width: 24cqw; height: 24cqw; display: grid; place-items: center; letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .halo .tarot-name{bottom: 6%; text-align: right; font-style: italic; letter-spacing: -.07em;}.tarot-sheet[data-src="gpt62sol"] .halo .proof-mark{border-style: dotted; width: 63%;}.tarot-sheet[data-src="gpt62sol"] .wax{--paper: #421c2b; --tint: #ef989e; --ink: #ffe0d9; --name-size: 10.2cqw;}.tarot-sheet[data-src="gpt62sol"] .wax .trim{inset: 5%; border-block: 1px solid #ef989e9a;}.tarot-sheet[data-src="gpt62sol"] .wax .tarot-number{inset: auto auto 17% 50%; transform: translateX(-50%) rotate(-7deg); width: 16cqw; height: 16cqw; display: grid; place-items: center; border: 1px solid #ffaaba8c; border-radius: 47% 52% 45% 55%; background: #8a303c; font-family: var(--serif); letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .wax .tarot-name{bottom: 8.5%; text-transform: uppercase; letter-spacing: .065em;}.tarot-sheet[data-src="gpt62sol"] .wax .proof-mark{border-radius: 48% 53% 49% 45%; width: 48%;}.tarot-sheet[data-src="gpt62sol"] .electric{--paper: #232e1e; --tint: #d9f897; --ink: #edffc9; --face-font: var(--mono); --name-size: 8.8cqw; --weight: 700;}.tarot-sheet[data-src="gpt62sol"] .electric .trim{inset: 4% 6%; border-block: 1px solid #d9f897a0;}.tarot-sheet[data-src="gpt62sol"] .electric .trim::after{content: ""; width: 9%; right: 0; bottom: 0; border-bottom: 3px solid;}.tarot-sheet[data-src="gpt62sol"] .electric .tarot-number{inset: auto 7% 8% auto; font: 750 15cqw/.8 var(--mono); letter-spacing: -.08em;}.tarot-sheet[data-src="gpt62sol"] .electric .tarot-name{top: 8%; bottom: auto; text-align: left; text-transform: uppercase; letter-spacing: .025em;}.tarot-sheet[data-src="gpt62sol"] .electric .proof-mark{border-radius: 0; border-style: dashed;}.tarot-sheet[data-src="gpt62sol"] .deco{--paper: #40252e; --tint: #f0b998; --ink: #ffe5cc; --face-font: var(--sans); --name-size: 8.2cqw; --weight: 700;}.tarot-sheet[data-src="gpt62sol"] .deco .trim{inset: 3.5%; border: 1px solid #f0b998c7;}.tarot-sheet[data-src="gpt62sol"] .deco .trim::before{content: ""; inset: 2.8%; border: 1px solid #f0b9989e;}.tarot-sheet[data-src="gpt62sol"] .deco .trim::after{content: ""; inset: 6%; border-top: 1px solid #f0b9987d; border-bottom: 1px solid #f0b9987d;}.tarot-sheet[data-src="gpt62sol"] .deco .tarot-number{top: 13%;}.tarot-sheet[data-src="gpt62sol"] .deco .tarot-name{bottom: 11%; letter-spacing: .16em; text-transform: uppercase;}.tarot-sheet[data-src="gpt62sol"] .deco .proof-mark{border-radius: 0; transform: translate(-50%, -50%) rotate(45deg) scale(.81); outline: 1px solid #f0b99870; outline-offset: 6px;}.tarot-sheet[data-src="gpt62sol"] .split{--paper: #202a43; --tint: #b7cfef; --ink: #e1efff; --face-font: var(--sans); --name-size: 9.3cqw; --weight: 750;}.tarot-sheet[data-src="gpt62sol"] .split .trim{inset: auto 5% 5%; height: 12%; border-top: 1px solid #b7cfefb0;}.tarot-sheet[data-src="gpt62sol"] .split .trim::after{content: ""; top: 15%; bottom: 0; left: 26%; border-left: 1px solid #b7cfef8f;}.tarot-sheet[data-src="gpt62sol"] .split .tarot-number{inset: auto 71% 9% 5%; letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .split .tarot-name{left: 32%; right: 6%; bottom: 9%; text-align: right; letter-spacing: -.045em;}.tarot-sheet[data-src="gpt62sol"] .split .proof-mark{width: 54%; border-radius: 0; transform: translate(-50%,-50%) rotate(-18deg);}.tarot-sheet[data-src="gpt62sol"] .split .proof-mark::before{inset: 0 50% 0 0; border: 0; background: currentColor; opacity: .16;}.tarot-sheet[data-src="gpt62sol"] .copper{--paper: #3b271d; --tint: #e9a777; --ink: #ffdfbf; --name-size: 14cqw;}.tarot-sheet[data-src="gpt62sol"] .copper .trim{inset: 4% 7%; border-block: 1px solid #e9a777bb;}.tarot-sheet[data-src="gpt62sol"] .copper .tarot-name{bottom: 13%; font-style: italic; letter-spacing: -.064em;}.tarot-sheet[data-src="gpt62sol"] .copper .tarot-number{top: auto; bottom: 6.5%; color: var(--tint); font-size: 4.8cqw;}.tarot-sheet[data-src="gpt62sol"] .copper .tarot-number::before, .tarot-sheet[data-src="gpt62sol"] .copper .tarot-number::after{content: ""; display: inline-block; width: 11%; margin: 0 3% .3em; border-top: 1px solid #e9a7779e;}.tarot-sheet[data-src="gpt62sol"] .copper .proof-mark{width: 52%; border-style: double; border-width: 3px;}.tarot-sheet[data-src="gpt62sol"] .lunar{--paper: #2d263c; --tint: #cdbedd; --ink: #fbf3ff; --name-size: 17.1cqw;}.tarot-sheet[data-src="gpt62sol"] .lunar .trim{top: 6%; left: 8%; width: 12%; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 1.65cqw -.85cqw 0 0 var(--tint); transform: rotate(-18deg);}.tarot-sheet[data-src="gpt62sol"] .lunar .tarot-number{inset: 7% 8% auto auto; font-family: var(--serif);}.tarot-sheet[data-src="gpt62sol"] .lunar .tarot-name{bottom: 8%; font-style: italic; letter-spacing: -.07em;}.tarot-sheet[data-src="gpt62sol"] .lunar .proof-mark{width: 57%; border-color: #cdbedd58; box-shadow: inset -1.65cqw .8cqw 0 0 var(--tint);}.tarot-sheet[data-src="gpt62sol"] .letterbox{--paper: #2d2529; --tint: #e7d7d1; --ink: #fff7f2; --face-font: var(--sans); --name-size: 12cqw; --weight: 850; --shade: linear-gradient(180deg,#110e18a8,transparent 21%);}.tarot-sheet[data-src="gpt62sol"] .letterbox .trim{inset: auto 0 4%; height: 15%; border-block: 1px solid #fff4; background: #120e17b8; filter: none;}.tarot-sheet[data-src="gpt62sol"] .letterbox .tarot-number{inset: 5% 5% auto auto; padding: 1.5cqw 2cqw; border: 1px solid #e7d7d1a8; background: #17121b59; letter-spacing: 0;}.tarot-sheet[data-src="gpt62sol"] .letterbox .tarot-name{bottom: 11.5%; transform: translateY(50%); text-transform: uppercase; letter-spacing: -.035em;}.tarot-sheet[data-src="gpt62sol"] .letterbox .proof-mark{width: 62%; border-radius: 0; aspect-ratio: 2 / 1; opacity: .24;}.tarot-sheet[data-src="gpt62sol"] .emerald{--paper: #1c3329; --tint: #a8dfb9; --ink: #e5f6e6; --name-size: 10.9cqw;}.tarot-sheet[data-src="gpt62sol"] .emerald .trim{inset: 4%; border: 1px solid; clip-path: polygon(0 0, 16% 0, 16% 15%, 84% 15%, 84% 0, 100% 0, 100% 16%, 84% 16%, 84% 84%, 100% 84%, 100% 100%, 84% 100%, 84% 85%, 16% 85%, 16% 100%, 0 100%, 0 84%, 16% 84%, 16% 16%, 0 16%);}.tarot-sheet[data-src="gpt62sol"] .emerald .tarot-number{inset: auto auto 8% 7%; letter-spacing: 0; color: var(--tint);}.tarot-sheet[data-src="gpt62sol"] .emerald .tarot-name{left: 26%; right: 7%; bottom: 8%; text-align: right; letter-spacing: -.045em;}.tarot-sheet[data-src="gpt62sol"] .emerald .proof-mark{border-radius: 0; transform: translate(-50%, -50%) rotate(45deg) scale(.78);}.tarot-sheet[data-src="gpt62sol"] .foundry{--paper: #3a321c; --tint: #f4d481; --ink: #ffeab3; --name-size: 12.2cqw; --weight: 800;}.tarot-sheet[data-src="gpt62sol"] .foundry .trim{inset: auto 5% 5%; border-top: 2px solid #f4d481be;}.tarot-sheet[data-src="gpt62sol"] .foundry .tarot-number{inset: 4% 6% auto auto; font: 750 22cqw/.83 var(--serif); letter-spacing: -.085em; color: transparent; -webkit-text-stroke: 1px var(--tint);}.tarot-sheet[data-src="gpt62sol"] .foundry.is-loaded .tarot-number{text-shadow: none; filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 4px #0008);}.tarot-sheet[data-src="gpt62sol"] .foundry .tarot-name{bottom: 8%; text-align: left; text-transform: uppercase; letter-spacing: -.035em;}.tarot-sheet[data-src="gpt62sol"] .foundry .proof-mark{width: 62%; border-radius: 0; border-width: 1px 0; aspect-ratio: 2 / 1;}.tarot-sheet[data-src="gpt62sol"] .keyline{--paper: #1c2c40; --tint: #adc7e7; --ink: #edf4ff; --face-font: var(--sans); --name-size: 8.3cqw; --weight: 600;}.tarot-sheet[data-src="gpt62sol"] .keyline .trim{inset: 2.8%; border: 1px solid #adc7e7c4;}.tarot-sheet[data-src="gpt62sol"] .keyline .tarot-number{inset: 6% 6% auto auto;}.tarot-sheet[data-src="gpt62sol"] .keyline .tarot-name{bottom: 6%; text-align: left; text-transform: uppercase; letter-spacing: .16em;}.tarot-sheet[data-src="gpt62sol"] .keyline .proof-mark{width: 52%; border-style: dashed;}.tarot-sheet[data-src="gpt62sol"] .saffron{--paper: #463216; --tint: #f2bf68; --ink: #2d2119; --face-font: var(--sans); --name-size: 9.6cqw; --weight: 750; --shade: linear-gradient(180deg,#110e18a8,transparent 21%);}.tarot-sheet[data-src="gpt62sol"] .saffron .trim{inset: auto 0 5% 11%; height: 13%; background: #f4c77ae8; clip-path: polygon(7% 0, 100% 0, 100% 100%, 0 100%); filter: none;}.tarot-sheet[data-src="gpt62sol"] .saffron .tarot-number{top: 7%; color: #ffe0a6;}.tarot-sheet[data-src="gpt62sol"] .saffron .tarot-name{inset: auto 5% 11.5% 18%; text-align: right; transform: translateY(50%); letter-spacing: -.035em;}.tarot-sheet[data-src="gpt62sol"] .saffron.is-loaded .tarot-name{text-shadow: none;}.tarot-sheet[data-src="gpt62sol"] .saffron .proof-mark{width: 48%; border-radius: 0; transform: translate(-50%, -50%) rotate(45deg);}.tarot-sheet[data-src="gpt62sol"] .ghost{--paper: #2b2734; --tint: #ddd5f0; --ink: #f3edff; --face-font: var(--sans); --name-size: 8.5cqw; --weight: 650;}.tarot-sheet[data-src="gpt62sol"] .ghost .trim{inset: 4% 7% auto; border-top: 1px solid #ddd5f078;}.tarot-sheet[data-src="gpt62sol"] .ghost .tarot-name{top: 8%; bottom: auto; text-transform: uppercase; letter-spacing: .15em;}.tarot-sheet[data-src="gpt62sol"] .ghost .tarot-number{inset: auto 6% 5% auto; font: 400 21cqw/.82 var(--sans); letter-spacing: -.095em; color: transparent; -webkit-text-stroke: 1px var(--tint);}.tarot-sheet[data-src="gpt62sol"] .ghost.is-loaded .tarot-number{text-shadow: none; filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 4px #0008);}.tarot-sheet[data-src="gpt62sol"] .ghost .proof-mark{width: 61%; border-color: #ddd5f06f; opacity: .3;}.tarot-sheet[data-src="gpt62sol"] .colophon{--paper: #3a2539; --tint: #e0afcc; --ink: #ffe2ee; --name-size: 11.4cqw;}.tarot-sheet[data-src="gpt62sol"] .colophon .trim{inset: auto 6% 5%; height: 18%; border-inline: 1px solid #e0afccb0; background: linear-gradient(0deg, #e0afcc 1px, transparent 1px), linear-gradient(90deg, #e0afccad 24%, transparent 24% 76%, #e0afccad 76%) 0 0 / 100% 1px no-repeat;}.tarot-sheet[data-src="gpt62sol"] .colophon .tarot-number{top: auto; bottom: 20%; color: var(--tint); font-family: var(--serif); font-size: 5.3cqw;}.tarot-sheet[data-src="gpt62sol"] .colophon .tarot-name{bottom: 9%; font-style: italic; letter-spacing: -.035em;}.tarot-sheet[data-src="gpt62sol"] .colophon .proof-mark{width: 48%; border-radius: 45% 45% 4% 4%; aspect-ratio: 4 / 5;}
+
+/* ===== GPT-6 Luna Max ===== */
+.tarot-sheet[data-src="gptluna"] .preview-card{position: relative;
+      isolation: isolate;
+      width: 100%;
+      
+      overflow: hidden;
+      background: #25222a;
+      color: #f7f0e3;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25);
+      transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 260ms ease;
+      --accent: #d8bd83;
+      --placeholder-glow: rgba(202, 160, 85, 0.32);}.tarot-sheet[data-src="gptluna"] .artwork-layer, .tarot-sheet[data-src="gptluna"] .card-art, .tarot-sheet[data-src="gptluna"] .artwork-placeholder, .tarot-sheet[data-src="gptluna"] .card-wash, .tarot-sheet[data-src="gptluna"] .frame-treatment{position: absolute;
+      inset: 0;}.tarot-sheet[data-src="gptluna"] .artwork-layer{z-index: 0; overflow: hidden; background: #1b1920;}.tarot-sheet[data-src="gptluna"] .card-art{display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      user-select: none;}.tarot-sheet[data-src="gptluna"] #app.has-art .card-art{display: block;}.tarot-sheet[data-src="gptluna"] .card-wash{z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(11, 10, 14, 0.1), transparent 42%, rgba(10, 9, 13, 0.5));}.tarot-sheet[data-src="gptluna"] .card-number, .tarot-sheet[data-src="gptluna"] .card-title{position: absolute;
+      z-index: 2;
+      pointer-events: none;}.tarot-sheet[data-src="gptluna"] .card-number{top: 13px;
+      left: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      color: var(--accent);
+      font: 17px/1 var(--serif);
+      text-shadow: 0 1px 9px rgba(0, 0, 0, 0.55);}.tarot-sheet[data-src="gptluna"] .card-title{right: 13px;
+      bottom: 15px;
+      left: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #fff8eb;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);}.tarot-sheet[data-src="gptluna"] .title-kicker{color: var(--accent);
+      font-size: 6px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      line-height: 1.2;}.tarot-sheet[data-src="gptluna"] .title-name{font: 700 12px/1.1 var(--sans);
+      letter-spacing: 0.105em;
+      text-transform: uppercase;}.tarot-sheet[data-src="gptluna"] .frame-treatment{z-index: 3;
+      border: 0 solid transparent;
+      pointer-events: none;}.tarot-sheet[data-src="gptluna"] .design-accent{position: absolute; z-index: 3; pointer-events: none;}.tarot-sheet[data-src="gptluna"] [data-style="aureate"]{--accent: #efcf88; --placeholder-glow: rgba(190, 145, 69, 0.32);}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .card-wash{background: linear-gradient(180deg, rgba(10, 9, 12, 0.05) 30%, transparent 53%, rgba(12, 8, 9, 0.88));}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .frame-treatment{inset: 7px; border: 1px solid rgba(239, 207, 136, 0.93); box-shadow: inset 0 0 0 3px rgba(15, 11, 13, 0.43);}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .frame-treatment::before{position: absolute; inset: 4px; border: 1px solid rgba(239, 207, 136, 0.3); content: "";}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .card-number{top: 15px; left: 15px;}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .card-title{bottom: 17px; left: 17px;}.tarot-sheet[data-src="gptluna"] [data-style="aureate"] .title-name{font: 700 12px/1.1 var(--serif); letter-spacing: 0.14em;}.tarot-sheet[data-src="gptluna"] [data-style="solstice"]{--accent: #f7d36a; --placeholder-glow: rgba(237, 175, 41, 0.39);}.tarot-sheet[data-src="gptluna"] [data-style="solstice"] .card-wash{background: linear-gradient(180deg, rgba(15, 12, 8, 0.22), transparent 49%);}.tarot-sheet[data-src="gptluna"] [data-style="solstice"] .card-number{top: 13px; left: 50%; width: 31px; height: 31px; border: 1px solid rgba(255, 228, 147, 0.95); border-radius: 50%; color: #fff0b6; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="solstice"] .card-title{right: 0; bottom: 0; left: 0; min-height: 18%; justify-content: center; padding: 8px 10px; background: #efb941; color: #28190d; text-align: center; text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="solstice"] .title-kicker{display: none;}.tarot-sheet[data-src="gptluna"] [data-style="solstice"] .title-name{font: 700 10px/1.15 var(--sans); letter-spacing: 0.16em;}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"]{--accent: #ddc8ff; --placeholder-glow: rgba(124, 91, 175, 0.42);}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .card-wash{background: linear-gradient(180deg, rgba(14, 10, 29, 0.04) 24%, rgba(22, 12, 39, 0.03) 47%, rgba(13, 9, 28, 0.87));}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .card-number{top: 15px; right: 14px; left: auto; color: #e8d9ff; font-size: 14px;}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .card-title{right: 17px; bottom: 17px; left: auto; align-items: flex-end; max-width: 82%; text-align: right;}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .title-kicker{color: #c3a9e8;}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .title-name{font: italic 18px/1.02 var(--serif); letter-spacing: 0.005em; text-transform: none;}.tarot-sheet[data-src="gptluna"] [data-style="nocturne"] .frame-treatment{inset: 0; border-right: 2px solid rgba(205, 177, 240, 0.72);}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"]{--accent: #ffdbb6; --placeholder-glow: rgba(184, 62, 50, 0.42);}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .card-wash{background: linear-gradient(180deg, rgba(16, 10, 10, 0.13), transparent 46%, rgba(17, 8, 8, 0.18));}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .card-number{top: 12px; left: 12px; width: 27px; height: 27px; background: #d94837; color: #fff0d3; font-size: 13px;}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .card-title{right: 0; bottom: 0; left: 0; min-height: 20%; justify-content: center; padding: 8px 10px; background: #d74739; text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .title-kicker{color: #f4c69d;}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .title-name{font: 700 11px/1.1 var(--serif); letter-spacing: 0.13em;}.tarot-sheet[data-src="gptluna"] [data-style="vermilion"] .frame-treatment{inset: 6px; border: 1px solid rgba(255, 228, 200, 0.62);}.tarot-sheet[data-src="gptluna"] [data-style="archive"]{--accent: #6f4b2d; --placeholder-glow: rgba(200, 157, 92, 0.39);}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .card-wash{background: linear-gradient(180deg, rgba(16, 12, 9, 0.12), transparent 55%);}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .card-number{top: 12px; left: 50%; min-width: 30px; height: 29px; padding: 0 7px; background: #eee2c8; color: #60452c; font-size: 14px; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .card-title{right: 0; bottom: 0; left: 0; min-height: 19%; justify-content: center; padding: 9px 10px; background: #eee2c8; color: #33271d; text-align: center; text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .title-kicker{color: #90704c;}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .title-name{font: 700 11px/1.1 var(--serif); letter-spacing: 0.1em;}.tarot-sheet[data-src="gptluna"] [data-style="archive"] .frame-treatment{inset: 7px; border: 1px solid rgba(245, 226, 185, 0.84);}.tarot-sheet[data-src="gptluna"] [data-style="spine"]{--accent: #e9d7a3; --placeholder-glow: rgba(99, 108, 122, 0.43);}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .card-wash{background: linear-gradient(90deg, rgba(8, 11, 17, 0.4), transparent 42%, rgba(8, 11, 17, 0.08));}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .card-number{top: 13px; right: 13px; left: auto; color: #f2e7c9; font-size: 15px;}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .card-title{top: 50%; right: auto; bottom: auto; left: 8px; align-items: center; width: 28px; padding: 10px 6px; background: rgba(10, 13, 19, 0.73); transform: translateY(-50%); writing-mode: vertical-rl;}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .title-kicker{display: none;}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .title-name{font-size: 8px; letter-spacing: 0.15em;}.tarot-sheet[data-src="gptluna"] [data-style="spine"] .frame-treatment{inset: 6px; border: 1px solid rgba(226, 215, 184, 0.54);}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"]{--accent: #a8e6ed; --placeholder-glow: rgba(60, 137, 166, 0.5);}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"] .card-wash{background: linear-gradient(180deg, rgba(8, 20, 32, 0.2), transparent 48%, rgba(8, 20, 32, 0.74));}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"] .card-number{top: 14px; left: 50%; color: #b4f2f3; font-size: 15px; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"] .card-title{right: 12px; bottom: 15px; left: 12px; align-items: center; padding-top: 9px; border-top: 1px solid rgba(171, 231, 238, 0.65); text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"] .title-name{font-size: 10px; letter-spacing: 0.19em;}.tarot-sheet[data-src="gptluna"] [data-style="blue-hour"] .frame-treatment{inset: 6px; border: 1px solid rgba(157, 220, 234, 0.6);}.tarot-sheet[data-src="gptluna"] [data-style="signal"]{--accent: #1b1b11; --placeholder-glow: rgba(202, 222, 65, 0.4);}.tarot-sheet[data-src="gptluna"] [data-style="signal"] .card-wash{background: linear-gradient(180deg, rgba(12, 13, 9, 0.32), transparent 55%);}.tarot-sheet[data-src="gptluna"] [data-style="signal"] .card-number{top: 11px; right: 11px; left: auto; width: 30px; height: 30px; background: #dff13c; color: #222414; font: 700 13px/1 var(--sans);}.tarot-sheet[data-src="gptluna"] [data-style="signal"] .card-title{right: 0; bottom: 0; left: 0; width: 78%; min-height: 18%; justify-content: center; padding: 7px 8px 7px 11px; background: #dff13c; clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%); color: #202112; text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="signal"] .title-kicker{color: #5c6420;}.tarot-sheet[data-src="gptluna"] [data-style="signal"] .title-name{font-size: 10px; letter-spacing: 0.08em;}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"]{--accent: #eee1ca; --placeholder-glow: rgba(107, 92, 91, 0.45);}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .card-wash{background: linear-gradient(180deg, rgba(8, 8, 10, 0.56), transparent 47%, rgba(10, 9, 12, 0.82));}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .card-number{top: 13px; left: 14px; color: rgba(255, 245, 223, 0.91); font-size: 38px;}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .card-title{right: 14px; bottom: 14px; left: 14px; padding-top: 8px; border-top: 1px solid rgba(230, 216, 189, 0.65);}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .title-kicker{color: #d2b98b;}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .title-name{font-size: 10px; letter-spacing: 0.18em;}.tarot-sheet[data-src="gptluna"] [data-style="obsidian"] .frame-treatment{inset: auto 0 0; height: 0; border-bottom: 1px solid rgba(230, 216, 189, 0.82);}.tarot-sheet[data-src="gptluna"] [data-style="laurel"]{--accent: #e5ca86; --placeholder-glow: rgba(149, 120, 64, 0.39);}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .card-wash{background: linear-gradient(180deg, rgba(12, 10, 8, 0.19), transparent 45%, rgba(13, 10, 9, 0.74));}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .card-number{top: 11px; left: 50%; width: 32px; height: 32px; border: 1px solid rgba(229, 202, 134, 0.94); border-radius: 50%; color: #f0d99f; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .card-title{right: 14px; bottom: 16px; left: 14px; align-items: center; text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .title-name{font: 700 10px/1.1 var(--serif); letter-spacing: 0.16em;}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .frame-treatment{inset: 9px; border: 1px solid rgba(229, 202, 134, 0.76);}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .frame-treatment::before{position: absolute; inset: 4px; border: 1px solid rgba(229, 202, 134, 0.33); content: "";}.tarot-sheet[data-src="gptluna"] [data-style="laurel"] .design-accent{top: 42px; left: 50%; width: 1px; height: 21px; background: rgba(229, 202, 134, 0.72);}.tarot-sheet[data-src="gptluna"] [data-style="undertow"]{--accent: #a8e8db; --placeholder-glow: rgba(38, 126, 119, 0.47);}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .card-wash{background: linear-gradient(180deg, rgba(4, 25, 28, 0.2), rgba(5, 26, 31, 0.04) 40%, rgba(4, 25, 29, 0.94));}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .card-number{top: 13px; left: 13px; width: 25px; height: 25px; border: 1px solid rgba(162, 227, 216, 0.75); color: #b6f1df; font: 14px var(--serif);}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .card-title{bottom: 17px; left: 17px;}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .title-kicker{color: #91d3c9;}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .title-name{font: 700 13px/1.1 var(--serif); letter-spacing: 0.06em;}.tarot-sheet[data-src="gptluna"] [data-style="undertow"] .frame-treatment{inset: 8px 9px; border-right: 1px solid rgba(158, 224, 211, 0.47); border-left: 1px solid rgba(158, 224, 211, 0.47);}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"]{--accent: #f4b4a5; --placeholder-glow: rgba(163, 51, 65, 0.46);}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .card-wash{background: linear-gradient(180deg, rgba(16, 8, 12, 0.15), transparent 49%, rgba(17, 6, 10, 0.8));}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .card-number{top: 12px; right: 12px; left: auto; width: 29px; height: 29px; border: 1px solid #e97e67; border-radius: 50%; color: #ffb59c;}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .card-title{right: 15px; bottom: 16px; left: 15px; align-items: center; text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .title-kicker{color: #ef8c76;}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .title-name{font: 700 11px/1.1 var(--serif); letter-spacing: 0.14em;}.tarot-sheet[data-src="gptluna"] [data-style="blood-moon"] .frame-treatment{inset: 7px; border: 2px solid rgba(208, 72, 69, 0.85);}.tarot-sheet[data-src="gptluna"] [data-style="starfield"]{--accent: #bed8ff; --placeholder-glow: rgba(77, 105, 166, 0.47);}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .card-wash{background: linear-gradient(180deg, rgba(9, 17, 41, 0.24), transparent 48%, rgba(9, 15, 34, 0.82));}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .card-number{top: 14px; left: 50%; color: #d0e2ff; font-size: 15px; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .card-title{right: 12px; bottom: 16px; left: 12px; align-items: center; text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .title-kicker{color: #a6c6ff;}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .title-name{font: 700 10px/1.1 var(--serif); letter-spacing: 0.16em;}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .frame-treatment{inset: 7px; border: 1px dotted rgba(193, 218, 255, 0.8);}.tarot-sheet[data-src="gptluna"] [data-style="starfield"] .frame-treatment::before{position: absolute; inset: 4px; border: 1px solid rgba(193, 218, 255, 0.19); content: "";}.tarot-sheet[data-src="gptluna"] [data-style="saffron"]{--accent: #261913; --placeholder-glow: rgba(225, 116, 49, 0.45);}.tarot-sheet[data-src="gptluna"] [data-style="saffron"] .card-wash{background: linear-gradient(180deg, rgba(19, 12, 7, 0.08), transparent 50%);}.tarot-sheet[data-src="gptluna"] [data-style="saffron"] .card-number{top: 11px; left: 11px; width: 29px; height: 29px; background: #263c8b; color: #fff0c3; font: 14px var(--serif);}.tarot-sheet[data-src="gptluna"] [data-style="saffron"] .card-title{right: 0; bottom: 0; left: auto; align-items: flex-end; width: 78%; min-height: 19%; justify-content: center; padding: 8px 11px; background: #e88542; color: #261a12; text-align: right; text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="saffron"] .title-kicker{color: #714222;}.tarot-sheet[data-src="gptluna"] [data-style="saffron"] .title-name{font: 700 10px/1.1 var(--serif); letter-spacing: 0.11em;}.tarot-sheet[data-src="gptluna"] [data-style="crowned"]{--accent: #f0dfb7; --placeholder-glow: rgba(161, 135, 82, 0.38);}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .card-wash{background: linear-gradient(180deg, rgba(10, 9, 8, 0.14), transparent 46%, rgba(13, 10, 11, 0.65));}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .card-number{top: 16px; left: 50%; color: #f7e9c8; font: 22px/1 var(--serif); transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .card-title{right: 0; bottom: 0; left: 0; align-items: center; min-height: 17%; justify-content: center; padding: 7px; background: rgba(20, 16, 16, 0.91); text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .title-kicker{color: #cfb776;}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .title-name{font: 700 10px/1.1 var(--serif); letter-spacing: 0.16em;}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .frame-treatment{inset: 6px; border: 1px solid rgba(241, 224, 188, 0.85); box-shadow: inset 0 0 0 3px rgba(20, 15, 14, 0.28);}.tarot-sheet[data-src="gptluna"] [data-style="crowned"] .frame-treatment::before{position: absolute; inset: 4px; border: 1px solid rgba(241, 224, 188, 0.3); content: "";}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"]{--accent: #2c2521; --placeholder-glow: rgba(166, 143, 108, 0.4);}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .card-wash{background: linear-gradient(90deg, transparent 65%, rgba(7, 7, 8, 0.22));}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .card-number{top: 10px; right: 8px; left: auto; width: 22%; height: 26px; background: #e8dcc4; color: #302721; font: 13px var(--serif);}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .card-title{top: 42px; right: 0; bottom: 0; left: auto; align-items: center; justify-content: center; width: 22%; padding: 8px 5px; background: #e8dcc4; color: #302721; text-align: center; text-shadow: none; writing-mode: vertical-rl;}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .title-kicker{display: none;}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .title-name{font: 700 8px/1.15 var(--sans); letter-spacing: 0.13em;}.tarot-sheet[data-src="gptluna"] [data-style="sidecar"] .frame-treatment{inset: 0 22% 0 0; border-right: 1px solid rgba(255, 246, 223, 0.8);}.tarot-sheet[data-src="gptluna"] [data-style="construct"]{--accent: #f4dfb4; --placeholder-glow: rgba(62, 86, 159, 0.42);}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .card-wash{background: linear-gradient(180deg, transparent 50%, rgba(12, 12, 17, 0.2));}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .card-number{top: 0; left: 0; width: 36px; height: 36px; background: #314c9c; color: #f5e6c3; font: 15px var(--serif);}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .card-title{right: 0; bottom: 0; left: 0; min-height: 19%; justify-content: center; padding: 8px 11px; background: #efe2c8; color: #261f1d; text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .title-kicker{color: #a04435;}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .title-name{font: 700 10px/1.1 var(--sans); letter-spacing: 0.1em;}.tarot-sheet[data-src="gptluna"] [data-style="construct"] .design-accent{top: 0; right: 0; width: 12px; height: 36px; background: #c64b3a;}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"]{--accent: #f0d28d; --placeholder-glow: rgba(112, 96, 68, 0.42);}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .card-wash{background: linear-gradient(180deg, rgba(10, 9, 12, 0.15), transparent 43%, rgba(11, 9, 13, 0.75));}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .card-number{top: 13px; left: 50%; width: 35px; height: 35px; border: 1px solid rgba(240, 210, 141, 0.9); border-radius: 50%; color: #f3dda7; font-size: 14px; transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .card-title{right: 12px; bottom: 17px; left: 12px; align-items: center; text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .title-name{font: italic 17px/1.05 var(--serif); letter-spacing: 0.015em; text-transform: none;}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .frame-treatment{inset: 8px; border: 1px solid rgba(240, 210, 141, 0.65);}.tarot-sheet[data-src="gptluna"] [data-style="eclipse"] .frame-treatment::before{position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(240, 210, 141, 0.25); content: "";}.tarot-sheet[data-src="gptluna"] [data-style="ember"]{--accent: #ffb36e; --placeholder-glow: rgba(206, 77, 36, 0.5);}.tarot-sheet[data-src="gptluna"] [data-style="ember"] .card-wash{background: linear-gradient(180deg, rgba(20, 9, 9, 0.1), transparent 44%, rgba(15, 8, 12, 0.75));}.tarot-sheet[data-src="gptluna"] [data-style="ember"] .card-number{top: 24%; left: 50%; color: rgba(255, 161, 89, 0.85); font: 60px/1 var(--serif); transform: translateX(-50%);}.tarot-sheet[data-src="gptluna"] [data-style="ember"] .card-title{right: 13px; bottom: 15px; left: 13px; padding-left: 9px; border-left: 2px solid #f0784c;}.tarot-sheet[data-src="gptluna"] [data-style="ember"] .title-kicker{color: #ffb36e;}.tarot-sheet[data-src="gptluna"] [data-style="ember"] .title-name{font: 700 11px/1.1 var(--sans); letter-spacing: 0.14em;}.tarot-sheet[data-src="gptluna"] [data-style="monument"]{--accent: #f0e9df; --placeholder-glow: rgba(125, 117, 106, 0.38);}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .card-wash{background: linear-gradient(180deg, rgba(10, 9, 11, 0.3), transparent 48%, rgba(9, 8, 10, 0.82));}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .card-number{top: 32%; left: 0; justify-content: center; width: 100%; color: transparent; font: 400 82px/1 var(--serif); -webkit-text-stroke: 1px rgba(245, 238, 226, 0.84); text-shadow: none;}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .card-title{right: 0; bottom: 0; left: 0; min-height: 18%; justify-content: center; padding: 8px; background: rgba(14, 13, 15, 0.91); text-align: center;}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .title-kicker{color: #cbb47f;}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .title-name{font: 700 10px/1.1 var(--sans); letter-spacing: 0.2em;}.tarot-sheet[data-src="gptluna"] [data-style="monument"] .frame-treatment{inset: 0; border-top: 1px solid rgba(238, 229, 213, 0.78); border-bottom: 1px solid rgba(238, 229, 213, 0.78);}
+
+/* ===== Unknown source ===== */
+.tarot-sheet[data-src="unknown"] .style-tile{background:linear-gradient(155deg,#151e2a,#101620);border:1px solid rgba(205,185,145,.13);border-radius:10px;padding:10px;text-align:left;min-width:0;transition:transform .18s,border-color .18s,box-shadow .18s;display:flex;flex-direction:column;gap:10px}.tarot-sheet[data-src="unknown"] .style-tile:hover{transform:translateY(-3px);border-color:rgba(222,191,126,.48)}.tarot-sheet[data-src="unknown"] .style-tile.active{border-color:#d6b86f;box-shadow:0 0 0 1px rgba(214,184,111,.33),0 10px 28px rgba(0,0,0,.24)}.tarot-sheet[data-src="unknown"] .tarot-card{position:relative;width:100%;overflow:hidden;background:#171b22;container-type:inline-size;isolation:isolate;box-shadow:0 12px 28px rgba(0,0,0,.32);--accent:#e6cb8b;--light:#fff2d2;--dark:#10141d}.tarot-sheet[data-src="unknown"] .tarot-card .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:-2}.tarot-sheet[data-src="unknown"] .tarot-card .frame{position:absolute;inset:3.3%;pointer-events:none;z-index:1}.tarot-sheet[data-src="unknown"] .tarot-card .number{position:absolute;z-index:3;font:600 4.8cqw/1 Georgia,serif;letter-spacing:.04em;color:var(--light);text-shadow:0 2px 8px #000,0 0 5px #000;white-space:nowrap}.tarot-sheet[data-src="unknown"] .tarot-card .name{position:absolute;z-index:3;left:5%;right:5%;bottom:5%;font:600 6.1cqw/1.05 Georgia,"Times New Roman",serif;letter-spacing:.13em;text-align:center;color:var(--light);text-shadow:0 2px 8px rgba(0,0,0,.95);white-space:nowrap;overflow:hidden;text-overflow:clip}.tarot-sheet[data-src="unknown"] .tarot-card .ornament{position:absolute;z-index:2;pointer-events:none;color:var(--accent);text-shadow:0 1px 8px #000;font-size:7cqw;line-height:1}.tarot-sheet[data-src="unknown"] .style-gilded{--accent:#dfbe72;--light:#ffeac0}.tarot-sheet[data-src="unknown"] .style-gilded .frame{inset:2.3%;border:1px solid #e4c779;box-shadow:inset 0 0 0 2px rgba(15,13,9,.55),0 0 0 1px rgba(255,230,163,.55)}.tarot-sheet[data-src="unknown"] .style-gilded .frame:before{content:"✦";position:absolute;top:-2.7%;left:50%;transform:translateX(-50%);font-size:7cqw;color:#f0d48e;text-shadow:0 1px 6px #20170b}.tarot-sheet[data-src="unknown"] .style-gilded .number{top:4%;left:7%;font-size:5.3cqw}.tarot-sheet[data-src="unknown"] .style-gilded .name{bottom:3.4%;left:7%;right:7%;padding:3.5% 1% 2.6%;background:linear-gradient(90deg,transparent,rgba(13,12,12,.82) 15%,rgba(13,12,12,.82) 85%,transparent);border-top:1px solid rgba(236,207,138,.7);font-size:5.6cqw;letter-spacing:.15em}.tarot-sheet[data-src="unknown"] .style-nocturne{--accent:#bd9edc;--light:#f1e6ff}.tarot-sheet[data-src="unknown"] .style-nocturne:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,11,30,.13),transparent 40%,rgba(11,10,28,.78));z-index:-1}.tarot-sheet[data-src="unknown"] .style-nocturne .frame{inset:4%;border:1px solid rgba(222,198,255,.82);box-shadow:0 0 0 4px rgba(28,19,48,.42),inset 0 0 25px rgba(4,4,18,.2)}.tarot-sheet[data-src="unknown"] .style-nocturne .number{top:7%;left:8%;padding:2.2% 3%;background:rgba(16,13,35,.7);border:1px solid rgba(219,190,255,.72);font-size:4.2cqw}.tarot-sheet[data-src="unknown"] .style-nocturne .name{left:8%;right:8%;bottom:8%;text-align:left;font-style:italic;font-weight:500;letter-spacing:.09em;font-size:6.3cqw}.tarot-sheet[data-src="unknown"] .style-solar{--accent:#ffc44f;--light:#fff0b8}.tarot-sheet[data-src="unknown"] .style-solar .frame{inset:3%;border:2px solid rgba(255,203,81,.9);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}.tarot-sheet[data-src="unknown"] .style-solar .frame:before{content:"";position:absolute;width:36%;aspect-ratio:1;border:1px solid rgba(255,213,103,.9);border-radius:50%;left:32%;top:-12%;box-shadow:0 0 0 5px rgba(255,192,68,.12),0 0 20px rgba(255,168,38,.45)}.tarot-sheet[data-src="unknown"] .style-solar .number{top:4.5%;left:50%;transform:translateX(-50%);font-size:6cqw;color:#fff7d4}.tarot-sheet[data-src="unknown"] .style-solar .name{bottom:3%;background:linear-gradient(90deg,transparent,rgba(37,23,10,.84) 13%,rgba(37,23,10,.84) 87%,transparent);padding:3.5% 0;border-bottom:1px solid #ffc44f;border-top:1px solid #ffc44f;font-size:5.9cqw}.tarot-sheet[data-src="unknown"] .style-vermilion{--accent:#f1b76e;--light:#fff0d8}.tarot-sheet[data-src="unknown"] .style-vermilion:before{content:"";position:absolute;left:0;top:0;bottom:0;width:12%;background:linear-gradient(90deg,#741d21,#b63b2c 70%,rgba(83,17,21,.7));z-index:1;border-right:1px solid #e7b16e}.tarot-sheet[data-src="unknown"] .style-vermilion .frame{inset:2.5% 3% 2.5% 15%;border:1px solid rgba(245,197,126,.9)}.tarot-sheet[data-src="unknown"] .style-vermilion .number{left:2.7%;top:7%;width:6.5%;text-align:center;font-size:5.2cqw;writing-mode:vertical-rl}.tarot-sheet[data-src="unknown"] .style-vermilion .name{left:17%;right:4%;bottom:4%;text-align:left;font-size:6.3cqw;letter-spacing:.11em}.tarot-sheet[data-src="unknown"] .style-deco{--accent:#efd398;--light:#fff1d2}.tarot-sheet[data-src="unknown"] .style-deco .frame{inset:3%;border:1px solid #e9cd92;outline:1px solid rgba(233,205,146,.42);outline-offset:-7px}.tarot-sheet[data-src="unknown"] .style-deco .frame:before, .tarot-sheet[data-src="unknown"] .style-deco .frame:after{content:"";position:absolute;left:50%;width:22%;height:12%;transform:translateX(-50%);border:1px solid #e9cd92}.tarot-sheet[data-src="unknown"] .style-deco .frame:before{top:-1px;border-bottom:0;clip-path:polygon(50% 0,100% 100%,0 100%)}.tarot-sheet[data-src="unknown"] .style-deco .frame:after{bottom:-1px;border-top:0;clip-path:polygon(0 0,100% 0,50% 100%)}.tarot-sheet[data-src="unknown"] .style-deco .number{top:5.5%;left:50%;transform:translateX(-50%);font-size:5.5cqw}.tarot-sheet[data-src="unknown"] .style-deco .name{bottom:4.2%;left:10%;right:10%;font-size:5.5cqw;letter-spacing:.2em}.tarot-sheet[data-src="unknown"] .style-constellation{--accent:#9fc8f8;--light:#eff7ff}.tarot-sheet[data-src="unknown"] .style-constellation .frame{inset:4%;border:1px solid rgba(170,208,255,.9);box-shadow:inset 0 0 35px rgba(24,47,108,.2),0 0 0 1px rgba(88,128,200,.3)}.tarot-sheet[data-src="unknown"] .style-constellation .frame:before{content:"✧  ·      ✦      ·  ✧";position:absolute;top:3%;left:4%;right:4%;text-align:center;font-size:5.2cqw;letter-spacing:.12em;color:#d4e5ff;text-shadow:0 0 10px #82aaff}.tarot-sheet[data-src="unknown"] .style-constellation .number{top:11%;right:8%;font:500 5cqw Georgia,serif}.tarot-sheet[data-src="unknown"] .style-constellation .name{bottom:5%;font-style:italic;letter-spacing:.08em;font-size:6.2cqw}.tarot-sheet[data-src="unknown"] .style-botanical{--accent:#c7d29a;--light:#f3f2d4}.tarot-sheet[data-src="unknown"] .style-botanical:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,32,23,.15),transparent 48%,rgba(12,27,20,.68));z-index:-1}.tarot-sheet[data-src="unknown"] .style-botanical .frame{inset:3.5%;border:1px solid rgba(210,214,161,.82);border-radius:2.8cqw 0 2.8cqw 0}.tarot-sheet[data-src="unknown"] .style-botanical .frame:before{content:"❧";position:absolute;top:1%;left:50%;transform:translateX(-50%);font:italic 12cqw Georgia,serif;color:#e0d8a6}.tarot-sheet[data-src="unknown"] .style-botanical .number{top:5%;left:7%;font-size:4.5cqw}.tarot-sheet[data-src="unknown"] .style-botanical .name{bottom:3.7%;left:8%;right:8%;padding:3% 0;background:rgba(13,28,20,.55);border-top:1px solid rgba(210,214,161,.75);border-bottom:1px solid rgba(210,214,161,.75);font-style:italic;font-size:5.8cqw;letter-spacing:.1em}.tarot-sheet[data-src="unknown"] .style-cathedral{--accent:#c9e7e8;--light:#f5ffff}.tarot-sheet[data-src="unknown"] .style-cathedral .frame{inset:5% 7% 4%;border:1px solid rgba(220,248,240,.88);border-radius:50% 50% 1% 1% / 24% 24% 1% 1%;box-shadow:inset 0 0 0 5px rgba(21,42,49,.22),0 0 0 1px rgba(110,179,182,.28)}.tarot-sheet[data-src="unknown"] .style-cathedral .number{top:8%;left:50%;transform:translateX(-50%);font-size:4.7cqw}.tarot-sheet[data-src="unknown"] .style-cathedral .name{bottom:5%;font-size:5.4cqw;letter-spacing:.08em}.tarot-sheet[data-src="unknown"] .style-brutalist{--accent:#f4e146;--light:#111315}.tarot-sheet[data-src="unknown"] .style-brutalist:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.04) 55%,rgba(0,0,0,.42));z-index:-1}.tarot-sheet[data-src="unknown"] .style-brutalist .frame{inset:2.5%;border:4px solid #f4e146;mix-blend-mode:screen}.tarot-sheet[data-src="unknown"] .style-brutalist .number{top:4%;right:5%;font:900 10cqw/1 ui-sans-serif,sans-serif;color:#f4e146;text-shadow:2px 3px 0 #141414,-2px -2px 0 #141414}.tarot-sheet[data-src="unknown"] .style-brutalist .name{left:0;right:0;bottom:0;padding:4% 3%;text-align:left;background:#f4e146;color:#101113;text-shadow:none;font:900 5.8cqw/1 ui-sans-serif,sans-serif;letter-spacing:.07em}.tarot-sheet[data-src="unknown"] .style-neon{--accent:#5ff6e7;--light:#e7ffff}.tarot-sheet[data-src="unknown"] .style-neon .frame{inset:3%;border:1px solid #54f4e7;box-shadow:inset 0 0 14px rgba(58,251,237,.35),0 0 12px rgba(55,242,234,.5)}.tarot-sheet[data-src="unknown"] .style-neon .frame:before{content:"";position:absolute;inset:3%;border:1px solid rgba(238,94,224,.8);transform:translate(2px,2px)}.tarot-sheet[data-src="unknown"] .style-neon .number{top:5%;left:50%;transform:translateX(-50%);font:700 5cqw ui-sans-serif,sans-serif;color:#85fff5;text-shadow:0 0 5px #23eadf,0 0 16px #23eadf}.tarot-sheet[data-src="unknown"] .style-neon .name{bottom:5%;font:700 5.3cqw ui-sans-serif,sans-serif;letter-spacing:.17em;color:white;text-shadow:0 0 5px #2ff5ea,0 0 14px #2ff5ea}.tarot-sheet[data-src="unknown"] .style-marble{--accent:#dbc99f;--light:#211d17}.tarot-sheet[data-src="unknown"] .style-marble .frame{inset:2.7%;border:1px solid rgba(247,235,207,.95);box-shadow:inset 0 0 0 3px rgba(38,31,21,.25)}.tarot-sheet[data-src="unknown"] .style-marble .number{top:5%;left:6%;color:#fff4db;background:rgba(26,24,20,.68);padding:2.2% 3%;font:600 4.4cqw Georgia,serif}.tarot-sheet[data-src="unknown"] .style-marble .name{bottom:3%;left:4%;right:4%;padding:4% 1% 3%;background:linear-gradient(90deg,rgba(234,222,188,.94),rgba(245,237,212,.9),rgba(234,222,188,.94));color:#262018;text-shadow:none;border-top:1px solid #fff8e4;border-bottom:1px solid #7d6841;font-size:5.4cqw;letter-spacing:.11em}.tarot-sheet[data-src="unknown"] .style-royal{--accent:#f0d087;--light:#fff0c4}.tarot-sheet[data-src="unknown"] .style-royal .frame{inset:3%;border:2px solid rgba(222,183,98,.9);box-shadow:inset 0 0 0 4px rgba(55,29,16,.45)}.tarot-sheet[data-src="unknown"] .style-royal .frame:before{content:"";position:absolute;left:50%;top:-2%;transform:translateX(-50%);width:19%;aspect-ratio:1;border-radius:50%;border:1px solid #f0d087;box-shadow:0 0 0 4px rgba(20,15,11,.6),0 0 0 5px #d5ad5e;background:rgba(50,27,17,.4)}.tarot-sheet[data-src="unknown"] .style-royal .number{top:2.3%;left:50%;transform:translateX(-50%);font-size:4.5cqw}.tarot-sheet[data-src="unknown"] .style-royal .name{bottom:3%;left:8%;right:8%;padding:3.2% 0;background:rgba(43,23,17,.83);border-top:1px solid #e1bd70;border-bottom:1px solid #e1bd70;font-size:5.5cqw;letter-spacing:.13em}.tarot-sheet[data-src="unknown"] .style-ember{--accent:#ff9c49;--light:#fff0d5}.tarot-sheet[data-src="unknown"] .style-ember .frame{inset:2.5%;border:2px solid rgba(255,119,48,.95);box-shadow:inset 0 0 0 4px rgba(30,10,4,.5),0 0 0 1px rgba(255,195,90,.5)}.tarot-sheet[data-src="unknown"] .style-ember .frame:before, .tarot-sheet[data-src="unknown"] .style-ember .frame:after{content:"";position:absolute;width:15%;height:15%;border-color:#ffc16e;border-style:solid}.tarot-sheet[data-src="unknown"] .style-ember .frame:before{top:-2px;left:-2px;border-width:3px 0 0 3px}.tarot-sheet[data-src="unknown"] .style-ember .frame:after{bottom:-2px;right:-2px;border-width:0 3px 3px 0}.tarot-sheet[data-src="unknown"] .style-ember .number{top:6%;right:7%;font-size:5.7cqw;color:#ffe0a5}.tarot-sheet[data-src="unknown"] .style-ember .name{bottom:4%;left:7%;right:7%;text-align:left;font-size:5.8cqw;letter-spacing:.1em}.tarot-sheet[data-src="unknown"] .style-aurora{--accent:#a6f2e9;--light:#f1ffff}.tarot-sheet[data-src="unknown"] .style-aurora:after{content:"";position:absolute;inset:0;background:linear-gradient(155deg,rgba(15,64,82,.08),transparent 35%,rgba(15,78,94,.33) 68%,rgba(11,21,49,.6));z-index:-1}.tarot-sheet[data-src="unknown"] .style-aurora .frame{inset:4%;border:1px solid rgba(194,249,237,.77);box-shadow:0 0 24px rgba(107,236,226,.22),inset 0 0 24px rgba(97,219,224,.16)}.tarot-sheet[data-src="unknown"] .style-aurora .number{top:6%;left:50%;transform:translateX(-50%);font:500 5.2cqw Georgia,serif}.tarot-sheet[data-src="unknown"] .style-aurora .name{bottom:5%;font:500 6.1cqw Georgia,serif;letter-spacing:.08em}.tarot-sheet[data-src="unknown"] .style-ink{--accent:#e7e1cf;--light:#fff8e9}.tarot-sheet[data-src="unknown"] .style-ink .art{filter:saturate(.68) contrast(1.08)}.tarot-sheet[data-src="unknown"] .style-ink .frame{inset:3%;border:1px solid rgba(255,249,229,.95);box-shadow:inset 0 0 0 4px rgba(18,20,20,.35)}.tarot-sheet[data-src="unknown"] .style-ink .number{top:5%;left:6%;font:600 4.5cqw Georgia,serif}.tarot-sheet[data-src="unknown"] .style-ink .name{bottom:3.5%;left:5%;right:5%;background:rgba(13,17,17,.76);border-top:1px solid #f1ead8;border-bottom:1px solid #f1ead8;padding:3.2% 0;font:500 5.5cqw Georgia,serif;letter-spacing:.12em}.tarot-sheet[data-src="unknown"] .style-compass{--accent:#f4dba5;--light:#fff5dc}.tarot-sheet[data-src="unknown"] .style-compass .frame{inset:4%;background:linear-gradient(var(--accent),var(--accent)) left top/16% 1px no-repeat,linear-gradient(var(--accent),var(--accent)) left top/1px 13% no-repeat,linear-gradient(var(--accent),var(--accent)) right top/16% 1px no-repeat,linear-gradient(var(--accent),var(--accent)) right top/1px 13% no-repeat,linear-gradient(var(--accent),var(--accent)) left bottom/16% 1px no-repeat,linear-gradient(var(--accent),var(--accent)) left bottom/1px 13% no-repeat,linear-gradient(var(--accent),var(--accent)) right bottom/16% 1px no-repeat,linear-gradient(var(--accent),var(--accent)) right bottom/1px 13% no-repeat}.tarot-sheet[data-src="unknown"] .style-compass .frame:before{content:"✧";position:absolute;left:50%;top:-4%;transform:translateX(-50%);font-size:7cqw;color:#f9df9b}.tarot-sheet[data-src="unknown"] .style-compass .number{top:6%;right:7%;font-size:4.7cqw}.tarot-sheet[data-src="unknown"] .style-compass .name{bottom:6%;font-size:5.5cqw;letter-spacing:.17em}.tarot-sheet[data-src="unknown"] .style-templar{--accent:#e0c080;--light:#fff0d0}.tarot-sheet[data-src="unknown"] .style-templar:before, .tarot-sheet[data-src="unknown"] .style-templar:after{content:"";position:absolute;top:0;bottom:0;width:4%;background:linear-gradient(90deg,#671c24,#a63837,#6e2025);z-index:1;border-left:1px solid #d7b56d;border-right:1px solid #d7b56d}.tarot-sheet[data-src="unknown"] .style-templar:before{left:0}.tarot-sheet[data-src="unknown"] .style-templar:after{right:0}.tarot-sheet[data-src="unknown"] .style-templar .frame{inset:3% 6%;border-top:1px solid #e0c080;border-bottom:1px solid #e0c080}.tarot-sheet[data-src="unknown"] .style-templar .number{top:5%;left:50%;transform:translateX(-50%);font:600 5cqw Georgia,serif}.tarot-sheet[data-src="unknown"] .style-templar .name{bottom:4%;left:7%;right:7%;padding:3% 0;background:rgba(55,19,24,.78);border-top:1px solid #d8b56f;border-bottom:1px solid #d8b56f;font-size:5.2cqw;letter-spacing:.16em}.tarot-sheet[data-src="unknown"] .style-moon{--accent:#d5e7f2;--light:#f2f7ff}.tarot-sheet[data-src="unknown"] .style-moon .frame{inset:4% 5%;border:1px solid rgba(219,239,255,.84);border-radius:48% 48% 1% 1% / 18% 18% 1% 1%;box-shadow:inset 0 0 0 4px rgba(21,28,53,.18)}.tarot-sheet[data-src="unknown"] .style-moon .frame:before{content:"☾";position:absolute;top:1%;left:50%;transform:translateX(-50%);font:400 13cqw Georgia,serif;color:#eff6ff;text-shadow:0 0 13px #b8d5f5}.tarot-sheet[data-src="unknown"] .style-moon .number{top:9%;left:7%;font-size:4.2cqw}.tarot-sheet[data-src="unknown"] .style-moon .name{bottom:4%;font:500 5.5cqw Georgia,serif;letter-spacing:.09em}.tarot-sheet[data-src="unknown"] .style-verdigris{--accent:#b3d0b7;--light:#f0f0d5}.tarot-sheet[data-src="unknown"] .style-verdigris .frame{inset:2.5%;border:4px double rgba(173,208,181,.84);box-shadow:inset 0 0 0 2px rgba(18,41,36,.4)}.tarot-sheet[data-src="unknown"] .style-verdigris .number{top:5%;left:7%;font:600 5cqw Georgia,serif;color:#f4f2d8}.tarot-sheet[data-src="unknown"] .style-verdigris .name{bottom:2.5%;left:6%;right:6%;padding:3.5% 0;background:linear-gradient(90deg,rgba(17,44,39,.9),rgba(29,67,58,.9),rgba(17,44,39,.9));border:1px solid #9dbfa8;font-size:5.3cqw;letter-spacing:.1em}.tarot-sheet[data-src="unknown"] .style-iconic{--accent:#fff;--light:#fff}.tarot-sheet[data-src="unknown"] .style-iconic .frame{inset:0;border:0;background:linear-gradient(180deg,rgba(0,0,0,.28),transparent 24%,transparent 62%,rgba(0,0,0,.62))}.tarot-sheet[data-src="unknown"] .style-iconic .number{top:4%;left:5%;font:900 14cqw/1 ui-sans-serif,sans-serif;letter-spacing:-.07em;color:rgba(255,255,255,.94);text-shadow:0 3px 18px rgba(0,0,0,.65)}.tarot-sheet[data-src="unknown"] .style-iconic .name{bottom:5%;left:5%;right:5%;text-align:left;font:800 6.2cqw/1 ui-sans-serif,sans-serif;letter-spacing:.04em;text-shadow:0 2px 12px #000}@media (max-width:760px){.tarot-sheet[data-src="unknown"] .style-tile{padding:7px}}
+
+/* ===== DeepSeek V4.1 Flash Max ===== */
+.tarot-sheet[data-src="dsflash"] .tarot-card{container-type:inline-size;
+  position:relative;isolation:isolate;overflow:hidden;
+  background:#252b27;border-radius:1px;box-shadow:0 1px 1px rgba(19,25,21,.14),0 8px 18px -11px rgba(19,25,21,.72);
+  outline:1px solid rgba(255,255,255,.2);outline-offset:-1px;
+  transition:transform .22s ease,box-shadow .22s ease;}.tarot-sheet[data-src="dsflash"] .deck-grid .tarot-card{cursor:pointer}@media (hover:hover){.tarot-sheet[data-src="dsflash"] .deck-grid .tarot-card:hover{transform:translateY(-3px);box-shadow:0 2px 2px rgba(19,25,21,.15),0 16px 25px -13px rgba(19,25,21,.8)}}.tarot-sheet[data-src="dsflash"] .tarot-card:focus-visible{outline:2px solid var(--clay);outline-offset:3px}.tarot-sheet[data-src="dsflash"] .card-art{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat;z-index:0}.tarot-sheet[data-src="dsflash"] .card-art::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(0,0,0,.06),transparent 40%,rgba(255,255,255,.035));pointer-events:none}.tarot-sheet[data-src="dsflash"] .has-art .card-art{background-image:var(--art)!important;background-size:calc(var(--cols) * 100%) calc(var(--rows) * 100%);background-position:calc(var(--x) * 100%) calc(var(--y) * 100%)}.tarot-sheet[data-src="dsflash"] .card-design{position:absolute;inset:0;z-index:3;pointer-events:none}.tarot-sheet[data-src="dsflash"] .card-design span, .tarot-sheet[data-src="dsflash"] .card-design strong, .tarot-sheet[data-src="dsflash"] .card-design h3, .tarot-sheet[data-src="dsflash"] .card-design em{overflow-wrap:anywhere}.tarot-sheet[data-src="dsflash"] .card-design .mono{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-weight:400}.tarot-sheet[data-src="dsflash"] .s1{color:#f8efd9}.tarot-sheet[data-src="dsflash"] .s1 .s1-frame{position:absolute;inset:3.7%;border:1px solid rgba(218,192,147,.8);box-shadow:inset 0 0 0 1px rgba(15,30,24,.14),inset 0 0 0 4px rgba(218,192,147,.26);z-index:1}.tarot-sheet[data-src="dsflash"] .s1 .s1-frame::before, .tarot-sheet[data-src="dsflash"] .s1 .s1-frame::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:1px;height:4.2cqw;background:rgba(218,192,147,.7)}.tarot-sheet[data-src="dsflash"] .s1 .s1-frame::before{top:-.5px}.tarot-sheet[data-src="dsflash"] .s1 .s1-frame::after{bottom:-.5px}.tarot-sheet[data-src="dsflash"] .s1 .s1-num{position:absolute;top:5.4%;left:50%;transform:translateX(-50%);z-index:2;min-width:10.5cqw;height:10.5cqw;padding:1cqw;border:1px solid rgba(218,192,147,.8);border-radius:50%;display:grid;place-items:center;background:rgba(17,32,26,.53);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);box-shadow:0 0 0 2px rgba(17,32,26,.18);font-family:var(--serif);font-size:4.7cqw;line-height:1;letter-spacing:.02em;color:#f1e2c5}.tarot-sheet[data-src="dsflash"] .s1 .s1-plate{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);z-index:2;width:max-content;max-width:82%;text-align:center;padding:2.3cqw 3.5cqw 2.5cqw;background:linear-gradient(135deg,rgba(11,26,21,.94),rgba(22,40,33,.86));border:1px solid rgba(218,192,147,.78);box-shadow:0 0 0 2px rgba(214,185,133,.16),0 2px 7px rgba(7,16,12,.3)}.tarot-sheet[data-src="dsflash"] .s1 .s1-plate::before{content:"✦";display:block;font-size:2.7cqw;line-height:1;color:#d5b77f;margin-bottom:.9cqw}.tarot-sheet[data-src="dsflash"] .s1 .s1-kicker{display:block;font-family:var(--mono);font-size:2.35cqw;line-height:1.4;letter-spacing:.19em;text-transform:uppercase;color:#c6b99f}.tarot-sheet[data-src="dsflash"] .s1 .s1-name{display:block;margin-top:.55cqw;font-family:var(--garamond);font-weight:500;font-size:7.2cqw;line-height:.95;letter-spacing:.015em;text-transform:uppercase;color:#fbf1dd}.tarot-sheet[data-src="dsflash"] .s2{color:#f6f0e2}.tarot-sheet[data-src="dsflash"] .s2 .s2-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,17,14,.97) 0%,rgba(8,17,14,.83) 21%,rgba(8,17,14,.1) 61%,transparent 77%)}.tarot-sheet[data-src="dsflash"] .s2 .s2-top{position:absolute;top:4.3%;left:4.4%;right:4.4%;display:flex;align-items:center;justify-content:space-between;gap:2cqw;z-index:2;font-family:var(--mono);font-size:2.55cqw;text-transform:uppercase;letter-spacing:.13em;color:#e9ddc8}.tarot-sheet[data-src="dsflash"] .s2 .s2-top>span:first-child{max-width:55%;line-height:1.35}.tarot-sheet[data-src="dsflash"] .s2 .s2-badge{flex:0 0 auto;display:grid;place-items:center;min-width:9cqw;height:9cqw;padding:0 1.2cqw;border:1px solid #d5ee55;color:#e4f768;font-family:var(--serif);font-size:4.3cqw;line-height:1;letter-spacing:0;background:rgba(9,20,16,.44);backdrop-filter:blur(2px)}.tarot-sheet[data-src="dsflash"] .s2 .s2-bottom{position:absolute;left:5%;right:5%;bottom:4.6%;z-index:2}.tarot-sheet[data-src="dsflash"] .s2 .s2-kicker{display:flex;align-items:center;gap:1.3cqw;margin-bottom:1.5cqw;font-family:var(--mono);font-size:2.35cqw;line-height:1.3;letter-spacing:.11em;text-transform:uppercase;color:#d7ec6a}.tarot-sheet[data-src="dsflash"] .s2 .s2-kicker::before{content:"";width:3.4cqw;height:1px;background:#d7ec6a;flex:0 0 auto}.tarot-sheet[data-src="dsflash"] .s2 .s2-title{font-family:var(--sans);font-size:12.1cqw;line-height:.83;letter-spacing:-.065em;font-weight:800;text-transform:uppercase;color:#f7f1e3;text-shadow:0 1px 18px rgba(0,0,0,.4)}.tarot-sheet[data-src="dsflash"] .s3{color:#f6edde}.tarot-sheet[data-src="dsflash"] .s3 .s3-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(14,25,21,.88) 0%,rgba(14,25,21,.28) 38%,transparent 64%)}.tarot-sheet[data-src="dsflash"] .s3 .s3-meta{position:absolute;left:6.4%;right:6.4%;top:5.3%;display:flex;justify-content:space-between;align-items:center;z-index:2}.tarot-sheet[data-src="dsflash"] .s3 .s3-meta-label{font-family:var(--mono);font-size:2.25cqw;letter-spacing:.16em;line-height:1.6;text-transform:uppercase;color:#eee4d2;opacity:.82}.tarot-sheet[data-src="dsflash"] .s3 .s3-num{font-family:var(--serif);font-size:4.8cqw;line-height:1;letter-spacing:.02em;color:#f3e8d7;border-bottom:1px solid rgba(240,226,201,.56);padding:0 0 1cqw}.tarot-sheet[data-src="dsflash"] .s3 .s3-bottom{position:absolute;bottom:6%;left:6.4%;right:6.4%;z-index:2}.tarot-sheet[data-src="dsflash"] .s3 .s3-kicker{display:block;margin-bottom:1cqw;font-family:var(--mono);font-size:2.3cqw;text-transform:uppercase;letter-spacing:.15em;color:#d5ba87}.tarot-sheet[data-src="dsflash"] .s3 .s3-name{display:block;font-family:var(--garamond);font-style:italic;font-weight:500;font-size:12.2cqw;line-height:.82;letter-spacing:-.035em;color:#fbf3e7;text-shadow:0 1px 12px rgba(0,0,0,.3)}.tarot-sheet[data-src="dsflash"] .s3 .s3-line{display:block;width:13cqw;height:1px;background:#d5ba87;margin-top:2.2cqw}.tarot-sheet[data-src="dsflash"] .s4{color:#f4e8d1}.tarot-sheet[data-src="dsflash"] .s4 .s4-edge{position:absolute;inset:4%;border:1px solid rgba(218,190,144,.45);z-index:1}.tarot-sheet[data-src="dsflash"] .s4 .s4-seal{position:absolute;top:5%;left:50%;transform:translateX(-50%);z-index:3;width:13.3cqw;height:13.3cqw;border-radius:50%;border:1px solid #e2bf83;background:radial-gradient(circle at 34% 28%,#a94b42,#6e2125 70%);box-shadow:0 0 0 2px rgba(113,31,34,.55),0 3px 12px rgba(15,23,19,.4),inset 0 1px 3px rgba(255,222,176,.33);display:grid;place-items:center;font-family:var(--serif);font-size:5.2cqw;line-height:1;color:#f7dfb3}.tarot-sheet[data-src="dsflash"] .s4 .s4-seal::before{content:"";position:absolute;inset:1.2cqw;border:1px dashed rgba(245,214,165,.5);border-radius:50%}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon{position:absolute;left:50%;bottom:6.5%;transform:translateX(-50%);z-index:3;width:79%;min-height:16.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5cqw;padding:2.7cqw 7.5cqw;background:linear-gradient(110deg,#7b2327,#5e171d 56%,#81282b);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);box-shadow:0 4px 10px rgba(12,17,14,.3);text-align:center}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon::before, .tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(238,205,151,.33)}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon::before{left:9%}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon::after{right:9%}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon small{font-family:var(--mono);font-size:2.15cqw;letter-spacing:.15em;text-transform:uppercase;line-height:1.4;color:#d5b68b}.tarot-sheet[data-src="dsflash"] .s4 .s4-ribbon strong{font-family:var(--garamond);font-size:7.7cqw;font-weight:500;line-height:.92;letter-spacing:.02em;text-transform:uppercase;color:#f9eed9}.tarot-sheet[data-src="dsflash"] .s5{color:#2e3a30}.tarot-sheet[data-src="dsflash"] .s5 .s5-frame{position:absolute;inset:3.5%;border:1px solid rgba(217,190,144,.82);box-shadow:inset 0 0 0 1.5px rgba(12,29,23,.4),inset 0 0 0 3px rgba(217,190,144,.4);z-index:1;pointer-events:none}.tarot-sheet[data-src="dsflash"] .s5 .s5-frame::before, .tarot-sheet[data-src="dsflash"] .s5 .s5-frame::after{content:"";position:absolute;left:11%;right:11%;height:2.3cqw;border-top:1px solid rgba(217,190,144,.7);border-bottom:1px solid rgba(217,190,144,.7);opacity:.65}.tarot-sheet[data-src="dsflash"] .s5 .s5-frame::before{top:2.1cqw}.tarot-sheet[data-src="dsflash"] .s5 .s5-frame::after{bottom:2.1cqw}.tarot-sheet[data-src="dsflash"] .s5 .s5-num{position:absolute;top:4.9%;left:50%;transform:translateX(-50%) rotate(45deg);z-index:3;width:10.3cqw;height:10.3cqw;border:1px solid #d7bb87;background:rgba(21,47,38,.94);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(21,47,38,.4),0 2px 8px rgba(8,18,13,.4)}.tarot-sheet[data-src="dsflash"] .s5 .s5-num span{transform:rotate(-45deg);font-family:var(--serif);font-size:4.2cqw;line-height:1;letter-spacing:.01em;color:#f1deb9}.tarot-sheet[data-src="dsflash"] .s5 .s5-plate{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);z-index:3;width:78%;padding:2.5cqw 2.2cqw 2.4cqw;background:linear-gradient(150deg,#f2e4c9,#e8d5b3);border:1px solid #937745;box-shadow:0 0 0 3px rgba(236,216,181,.27),0 3px 9px rgba(8,18,13,.38);text-align:center;color:#26372e}.tarot-sheet[data-src="dsflash"] .s5 .s5-plate::before{content:"◆";display:block;font-size:2cqw;line-height:1;color:#9a7b45;margin-bottom:.7cqw}.tarot-sheet[data-src="dsflash"] .s5 .s5-plate span{display:block;font-family:var(--mono);font-size:2.05cqw;letter-spacing:.13em;text-transform:uppercase;color:#6f603f;margin-bottom:.6cqw;line-height:1.3}.tarot-sheet[data-src="dsflash"] .s5 .s5-plate strong{display:block;font-family:var(--serif);font-weight:600;font-size:5.3cqw;line-height:.98;letter-spacing:.01em;text-transform:uppercase}.tarot-sheet[data-src="dsflash"] .s6{color:#f3ead9}.tarot-sheet[data-src="dsflash"] .s6 .s6-bar{position:absolute;left:0;right:0;z-index:3;background:rgba(11,19,16,.97);display:flex;align-items:center;padding:0 5.1%}.tarot-sheet[data-src="dsflash"] .s6 .s6-top{top:0;height:14.5%;justify-content:space-between;border-bottom:1px solid rgba(216,190,148,.45)}.tarot-sheet[data-src="dsflash"] .s6 .s6-bottom{bottom:0;min-height:16.5%;justify-content:center;border-top:1px solid rgba(216,190,148,.45);padding-top:1.7cqw;padding-bottom:1.7cqw}.tarot-sheet[data-src="dsflash"] .s6 .s6-no{font-family:var(--serif);font-size:4.2cqw;line-height:1;color:#e1c28e}.tarot-sheet[data-src="dsflash"] .s6 .s6-label{font-family:var(--mono);font-size:2.1cqw;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;color:#cbbda6;text-align:right}.tarot-sheet[data-src="dsflash"] .s6 .s6-title{font-family:var(--mono);font-size:4.6cqw;font-weight:500;line-height:1.3;letter-spacing:.1em;text-transform:uppercase;text-align:center;color:#f5eddd}.tarot-sheet[data-src="dsflash"] .s7{color:#f8eddc}.tarot-sheet[data-src="dsflash"] .s7 .s7-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(12,23,19,.92) 0%,rgba(12,23,19,.51) 24%,transparent 58%)}.tarot-sheet[data-src="dsflash"] .s7 .s7-number{position:absolute;top:5.3%;left:5.5%;z-index:2;width:9.7cqw;height:9.7cqw;display:grid;place-items:center;color:#1d3028;background:#f3ead8;border:1px solid rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(11,23,19,.28),1.2cqw 1.2cqw 0 rgba(11,23,19,.23);font-family:var(--serif);font-size:4.4cqw;line-height:1}.tarot-sheet[data-src="dsflash"] .s7 .s7-bottom{position:absolute;left:6%;right:6%;bottom:5.6%;z-index:2}.tarot-sheet[data-src="dsflash"] .s7 .s7-kicker{display:flex;align-items:center;gap:1.6cqw;margin-bottom:1.2cqw;font-family:var(--mono);font-size:2.2cqw;text-transform:uppercase;letter-spacing:.14em;color:#d9c6a5;line-height:1.4}.tarot-sheet[data-src="dsflash"] .s7 .s7-kicker::before{content:"";width:4.5cqw;height:1px;background:#d9c6a5}.tarot-sheet[data-src="dsflash"] .s7 .s7-name{display:block;font-family:var(--garamond);font-weight:500;font-style:italic;font-size:12cqw;line-height:.8;letter-spacing:-.045em;color:#fbf2e4;text-shadow:0 1px 15px rgba(0,0,0,.32)}.tarot-sheet[data-src="dsflash"] .s8{color:#f4ead8}.tarot-sheet[data-src="dsflash"] .s8 .s8-frame{position:absolute;inset:3.8%;border:1px solid rgba(232,217,190,.42);z-index:1}.tarot-sheet[data-src="dsflash"] .s8 .s8-rail{position:absolute;right:0;top:0;bottom:0;width:22.5%;background:rgba(10,28,23,.88);border-left:1px solid rgba(218,195,155,.62);box-shadow:-2px 0 12px rgba(0,0,0,.1);z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;padding:14cqw 1.2cqw 11cqw}.tarot-sheet[data-src="dsflash"] .s8 .s8-arc{font-family:var(--mono);font-size:1.95cqw;line-height:1.4;text-transform:uppercase;letter-spacing:.12em;color:#cdbfa5;text-align:center}.tarot-sheet[data-src="dsflash"] .s8 .s8-name{writing-mode:vertical-rl;transform:rotate(180deg);max-height:70%;overflow:hidden;font-family:var(--serif);font-size:3.2cqw;font-weight:500;line-height:1;letter-spacing:.035em;text-transform:uppercase;color:#f6ebd7;text-align:center}.tarot-sheet[data-src="dsflash"] .s8 .s8-num{position:absolute;top:5.2%;left:5.3%;z-index:4;width:10.7cqw;height:10.7cqw;border-radius:50%;display:grid;place-items:center;color:#17352c;background:#f3e8d4;border:1px solid rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(12,31,25,.31),0 2px 7px rgba(5,15,11,.3);font-family:var(--serif);font-size:4.5cqw;line-height:1}.tarot-sheet[data-src="dsflash"] .s8 .s8-foot{position:absolute;left:5.5%;bottom:5.4%;z-index:4;color:#f0e5d3;font-family:var(--mono);font-size:2.1cqw;text-transform:uppercase;letter-spacing:.11em;line-height:1.5;max-width:58%;text-shadow:0 1px 4px rgba(0,0,0,.5)}.tarot-sheet[data-src="dsflash"] .s8 .s8-foot::after{content:"";display:block;width:7cqw;height:1px;background:#d4b780;margin-top:1.4cqw}.tarot-sheet[data-src="dsflash"] .s9{color:#1d2a24}.tarot-sheet[data-src="dsflash"] .s9 .s9-number{position:absolute;top:3.4%;left:5%;z-index:2;width:8.2cqw;height:8.2cqw;display:grid;place-items:center;background:#f0e7d6;color:#6b2823;border:1px solid rgba(249,244,234,.9);box-shadow:0 0 0 1px rgba(20,35,28,.22),1.2cqw 1.2cqw 0 rgba(27,49,40,.22);font-family:var(--serif);font-size:3.9cqw;line-height:1}.tarot-sheet[data-src="dsflash"] .s9 .s9-bottom{position:absolute;left:0;right:0;bottom:0;z-index:3;min-height:23%;display:flex;align-items:center;gap:3.4cqw;padding:3.3cqw 5.2cqw 3.5cqw;background:#f1e8d7;border-top:2px solid #b59057;box-shadow:0 -7px 19px rgba(9,22,17,.18)}.tarot-sheet[data-src="dsflash"] .s9 .s9-bottom::before{content:"";position:absolute;left:0;right:0;top:2.1cqw;height:1px;background:rgba(181,144,87,.42)}.tarot-sheet[data-src="dsflash"] .s9 .s9-no{flex:0 0 auto;font-family:var(--serif);font-weight:500;font-size:9.4cqw;line-height:.75;color:#8e2b25;letter-spacing:-.05em}.tarot-sheet[data-src="dsflash"] .s9 .s9-titles{min-width:0;border-left:1px solid #cbbba1;padding-left:3.2cqw}.tarot-sheet[data-src="dsflash"] .s9 .s9-titles span{display:block;font-family:var(--mono);font-size:2.05cqw;line-height:1.35;letter-spacing:.12em;text-transform:uppercase;color:#756a55;margin-bottom:.8cqw}.tarot-sheet[data-src="dsflash"] .s9 .s9-titles strong{display:block;font-family:var(--sans);font-weight:800;font-size:4.45cqw;line-height:1.02;letter-spacing:-.015em;text-transform:uppercase;color:#1d2a24}.tarot-sheet[data-src="dsflash"] .s10{color:#d9feff}.tarot-sheet[data-src="dsflash"] .s10 .s10-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(6,16,27,.95) 0%,rgba(7,19,28,.62) 30%,transparent 66%),linear-gradient(to right,rgba(0,13,23,.31),transparent 56%)}.tarot-sheet[data-src="dsflash"] .s10 .s10-stars{position:absolute;top:5.2%;right:5.2%;z-index:2;font-family:var(--serif);font-size:3.6cqw;line-height:1;letter-spacing:1.7cqw;color:#c7f9ff;text-shadow:0 0 9px #2bcce5}.tarot-sheet[data-src="dsflash"] .s10 .s10-stars i{font-style:normal;opacity:.58;font-size:.7em}.tarot-sheet[data-src="dsflash"] .s10 .s10-number{position:absolute;top:5.2%;left:5.2%;z-index:2;min-width:8.8cqw;padding:1.4cqw 1.3cqw 1.1cqw;border:1px solid rgba(132,242,255,.66);color:#b8f7ff;background:rgba(2,17,26,.39);box-shadow:inset 0 0 8px rgba(87,225,239,.18),0 0 10px rgba(85,226,240,.16);font-family:var(--mono);font-size:3.8cqw;line-height:1;letter-spacing:.05em;text-align:center;text-shadow:0 0 7px rgba(106,239,251,.8)}.tarot-sheet[data-src="dsflash"] .s10 .s10-title{position:absolute;left:5.2%;right:5.2%;bottom:5.4%;z-index:2}.tarot-sheet[data-src="dsflash"] .s10 .s10-kicker{display:flex;align-items:center;gap:1.4cqw;font-family:var(--mono);font-size:2.2cqw;line-height:1.4;text-transform:uppercase;letter-spacing:.18em;color:#a6edf5;margin-bottom:1.3cqw}.tarot-sheet[data-src="dsflash"] .s10 .s10-kicker::before{content:"";width:2.8cqw;height:1px;background:#7be9f5;box-shadow:0 0 5px #43ddec}.tarot-sheet[data-src="dsflash"] .s10 .s10-name{display:block;font-family:var(--sans);font-size:10.5cqw;font-weight:700;line-height:.86;letter-spacing:-.045em;text-transform:uppercase;color:#eeffff;text-shadow:0 0 18px rgba(46,217,239,.32),0 1px 8px rgba(0,0,0,.3)}.tarot-sheet[data-src="dsflash"] .s10 .s10-line{display:block;width:17cqw;height:1px;background:linear-gradient(to right,#a4f5fc,rgba(164,245,252,0));margin-top:2.3cqw;box-shadow:0 0 5px rgba(128,234,246,.45)}.tarot-sheet[data-src="dsflash"] .s10 .s10-title::after{content:"";position:absolute;right:0;bottom:1.2cqw;width:4.6cqw;height:4.6cqw;border:1px solid rgba(159,245,255,.65);border-radius:50%;box-shadow:0 0 7px rgba(100,231,245,.25)}.tarot-sheet[data-src="dsflash"] .s11{color:#f6eddd}.tarot-sheet[data-src="dsflash"] .s11 .s11-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(9,25,20,.56) 0%,rgba(9,25,20,.09) 52%,rgba(9,25,20,.27) 100%)}.tarot-sheet[data-src="dsflash"] .s11 .s11-num{position:absolute;bottom:-8%;left:50%;transform:translateX(-50%);z-index:1;font-family:var(--serif);font-size:49cqw;font-weight:500;line-height:.74;letter-spacing:-.13em;white-space:nowrap;color:transparent;-webkit-text-stroke:1px rgba(246,236,220,.75);opacity:.72;text-shadow:0 2px 30px rgba(0,0,0,.17)}.tarot-sheet[data-src="dsflash"] .s11 .s11-title{position:absolute;top:4.8%;left:5.5%;right:5.5%;z-index:3;text-align:center;padding:2.3cqw 1.4cqw 2.3cqw;background:rgba(13,31,25,.35);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border-top:1px solid rgba(243,231,211,.5);border-bottom:1px solid rgba(243,231,211,.5)}.tarot-sheet[data-src="dsflash"] .s11 .s11-kicker{display:block;font-family:var(--mono);font-size:2.15cqw;text-transform:uppercase;letter-spacing:.16em;color:#e6d1a9;line-height:1.5;margin-bottom:.8cqw}.tarot-sheet[data-src="dsflash"] .s11 .s11-name{display:block;font-family:var(--serif);font-weight:500;font-size:5.7cqw;line-height:1;letter-spacing:.02em;text-transform:uppercase;color:#fcf2e3}.tarot-sheet[data-src="dsflash"] .s12{color:#f7eddd}.tarot-sheet[data-src="dsflash"] .s12 .s12-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,20,16,.74) 0%,transparent 43%)}.tarot-sheet[data-src="dsflash"] .s12 .s12-corner{position:absolute;width:12.8cqw;height:12.8cqw;z-index:2;border-color:rgba(240,229,211,.83);border-style:solid;border-width:0}.tarot-sheet[data-src="dsflash"] .s12 .s12-corner.tl{top:5.2%;left:5.2%;border-top-width:1px;border-left-width:1px}.tarot-sheet[data-src="dsflash"] .s12 .s12-corner.tr{top:5.2%;right:5.2%;border-top-width:1px;border-right-width:1px}.tarot-sheet[data-src="dsflash"] .s12 .s12-corner.bl{bottom:5.2%;left:5.2%;border-bottom-width:1px;border-left-width:1px}.tarot-sheet[data-src="dsflash"] .s12 .s12-corner.br{bottom:5.2%;right:5.2%;border-bottom-width:1px;border-right-width:1px}.tarot-sheet[data-src="dsflash"] .s12 .s12-meta{position:absolute;top:5.2%;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:2.2cqw;font-family:var(--mono);font-size:2.15cqw;line-height:1.4;text-transform:uppercase;letter-spacing:.13em;color:#f0e4d2;text-shadow:0 1px 3px rgba(0,0,0,.45)}.tarot-sheet[data-src="dsflash"] .s12 .s12-meta b{display:grid;place-items:center;width:6.2cqw;height:6.2cqw;border:1px solid rgba(244,233,215,.75);border-radius:50%;font-family:var(--serif);font-weight:500;font-size:3.1cqw;letter-spacing:0;color:#f6ead8}.tarot-sheet[data-src="dsflash"] .s12 .s12-title{position:absolute;left:9%;right:9%;bottom:6.1%;z-index:3;text-align:center}.tarot-sheet[data-src="dsflash"] .s12 .s12-title small{display:block;margin-bottom:1.3cqw;font-family:var(--mono);font-size:2.05cqw;text-transform:uppercase;letter-spacing:.21em;color:#d8c6a9;line-height:1.4}.tarot-sheet[data-src="dsflash"] .s12 .s12-title strong{display:block;font-family:var(--garamond);font-weight:500;font-size:7.2cqw;line-height:.9;letter-spacing:.025em;text-transform:uppercase;color:#fcf3e5}.tarot-sheet[data-src="dsflash"] .s12 .s12-title::after{content:"";display:block;width:9.3cqw;height:1px;background:#d5ba8b;margin:2.1cqw auto 0}.tarot-sheet[data-src="dsflash"] .s13{color:#f6ead7}.tarot-sheet[data-src="dsflash"] .s13 .s13-frame{position:absolute;inset:3.7%;border:1px solid rgba(235,218,185,.44);z-index:1}.tarot-sheet[data-src="dsflash"] .s13 .s13-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(9,24,19,.9) 0%,rgba(9,24,19,.21) 39%,transparent 65%)}.tarot-sheet[data-src="dsflash"] .s13 .s13-crest{position:absolute;top:4.6%;left:50%;transform:translateX(-50%);z-index:3;width:16cqw;height:18.5cqw;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#e4c892,#a5814c);clip-path:polygon(50% 0,96% 15%,91% 71%,50% 100%,9% 71%,4% 15%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.34))}.tarot-sheet[data-src="dsflash"] .s13 .s13-crest::before{content:"";position:absolute;inset:1.2px;background:linear-gradient(160deg,#16382e,#0e2a23);clip-path:polygon(50% 0,96% 15%,91% 71%,50% 100%,9% 71%,4% 15%)}.tarot-sheet[data-src="dsflash"] .s13 .s13-crest span{position:relative;z-index:1;font-family:var(--serif);font-size:4.8cqw;line-height:1;color:#f1dcb7;letter-spacing:.02em}.tarot-sheet[data-src="dsflash"] .s13 .s13-title{position:absolute;left:6.3%;right:6.3%;bottom:7%;z-index:3;text-align:center}.tarot-sheet[data-src="dsflash"] .s13 .s13-kicker{display:block;font-family:var(--mono);font-size:2.15cqw;line-height:1.4;text-transform:uppercase;letter-spacing:.17em;color:#d6bd94;margin-bottom:1.2cqw}.tarot-sheet[data-src="dsflash"] .s13 .s13-name{display:block;font-family:var(--serif);font-weight:500;font-size:6.1cqw;line-height:.95;letter-spacing:.035em;text-transform:uppercase;color:#faf0e0}.tarot-sheet[data-src="dsflash"] .s13 .s13-title::before, .tarot-sheet[data-src="dsflash"] .s13 .s13-title::after{content:"✦";position:absolute;top:56%;line-height:1;color:#d5b67f;font-size:2.2cqw;opacity:.8}.tarot-sheet[data-src="dsflash"] .s13 .s13-title::before{left:1%}.tarot-sheet[data-src="dsflash"] .s13 .s13-title::after{right:1%}.tarot-sheet[data-src="dsflash"] .s14{color:#f5eadd}.tarot-sheet[data-src="dsflash"] .s14 .s14-frame{position:absolute;inset:4.2%;border:1px solid rgba(223,199,157,.56);z-index:1}.tarot-sheet[data-src="dsflash"] .s14 .s14-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(12,28,23,.87) 0%,rgba(12,28,23,.16) 36%,transparent 56%)}.tarot-sheet[data-src="dsflash"] .s14 .s14-sprig{position:absolute;width:23cqw;height:23cqw;color:rgba(226,196,145,.85);z-index:2}.tarot-sheet[data-src="dsflash"] .s14 .s14-sprig.tl{top:5.6%;left:5.6%}.tarot-sheet[data-src="dsflash"] .s14 .s14-sprig.br{bottom:19%;right:5.6%;transform:rotate(180deg);opacity:.62;width:17cqw;height:17cqw}.tarot-sheet[data-src="dsflash"] .s14 .s14-sprig svg{width:100%;height:100%;display:block;overflow:visible}.tarot-sheet[data-src="dsflash"] .s14 .s14-num{position:absolute;top:6.3%;left:50%;transform:translateX(-50%);z-index:3;min-width:8.8cqw;padding:.9cqw 1.3cqw;border-top:1px solid rgba(225,199,156,.75);border-bottom:1px solid rgba(225,199,156,.75);font-family:var(--serif);font-size:3.7cqw;line-height:1;text-align:center;color:#f0dbb7;letter-spacing:.04em}.tarot-sheet[data-src="dsflash"] .s14 .s14-title{position:absolute;left:8%;right:8%;bottom:6%;z-index:3;text-align:center}.tarot-sheet[data-src="dsflash"] .s14 .s14-kicker{display:block;font-family:var(--mono);font-size:2.05cqw;text-transform:uppercase;letter-spacing:.2em;line-height:1.4;color:#d8c3a2;margin-bottom:.9cqw}.tarot-sheet[data-src="dsflash"] .s14 .s14-name{display:block;font-family:var(--garamond);font-weight:500;font-style:italic;font-size:9.2cqw;line-height:.78;letter-spacing:-.025em;color:#fbf1df}.tarot-sheet[data-src="dsflash"] .s14 .s14-title::after{content:"✦";display:block;font-size:2.1cqw;line-height:1;color:#d7b883;margin-top:1.7cqw}.tarot-sheet[data-src="dsflash"] .s15{color:#17221d}.tarot-sheet[data-src="dsflash"] .s15 .s15-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,19,15,.56) 0%,transparent 44%)}.tarot-sheet[data-src="dsflash"] .s15 .s15-num{position:absolute;right:5.3%;top:5.3%;z-index:3;width:11.8cqw;height:11.8cqw;display:grid;place-items:center;background:#d9562b;color:#fff2df;border:1px solid rgba(255,247,232,.78);box-shadow:1.5cqw 1.5cqw 0 rgba(18,37,30,.3);font-family:var(--sans);font-size:4.4cqw;line-height:1;font-weight:800;letter-spacing:-.02em;transform:rotate(2deg)}.tarot-sheet[data-src="dsflash"] .s15 .s15-kicker{position:absolute;left:5.5%;top:6%;z-index:3;display:flex;align-items:center;gap:1.4cqw;color:#f7eddc;font-family:var(--mono);font-size:2.1cqw;text-transform:uppercase;letter-spacing:.14em;line-height:1.5;text-shadow:0 1px 5px rgba(0,0,0,.45)}.tarot-sheet[data-src="dsflash"] .s15 .s15-kicker::before{content:"";width:3.6cqw;height:2px;background:#f0dc50;flex:0 0 auto}.tarot-sheet[data-src="dsflash"] .s15 .s15-title{position:absolute;left:5.4%;bottom:6%;z-index:3;max-width:84%;padding:2.7cqw 3.1cqw 2.3cqw;background:#efe259;color:#19231d;border:1px solid #fbf4df;box-shadow:1.6cqw 1.6cqw 0 rgba(20,37,30,.34);transform:rotate(-1.1deg)}.tarot-sheet[data-src="dsflash"] .s15 .s15-title span{display:block;margin-bottom:.7cqw;font-family:var(--mono);font-size:2.05cqw;line-height:1.4;letter-spacing:.11em;text-transform:uppercase;color:#6c5723}.tarot-sheet[data-src="dsflash"] .s15 .s15-title strong{display:block;font-family:var(--sans);font-weight:800;font-size:7.2cqw;line-height:.9;letter-spacing:-.04em;text-transform:uppercase}.tarot-sheet[data-src="dsflash"] .s16{color:#f6e9d7}.tarot-sheet[data-src="dsflash"] .s16 .s16-veil{position:absolute;inset:0;background:linear-gradient(to top,rgba(35,6,24,.96) 0%,rgba(37,7,26,.84) 27%,rgba(24,12,29,.2) 63%,rgba(14,19,25,.15) 100%)}.tarot-sheet[data-src="dsflash"] .s16 .s16-top{position:absolute;top:5.5%;left:5.6%;right:5.6%;z-index:2;display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:2.1cqw;text-transform:uppercase;letter-spacing:.15em;line-height:1.5;color:#e4d5c2}.tarot-sheet[data-src="dsflash"] .s16 .s16-top i{display:inline-flex;align-items:center;justify-content:center;width:8.8cqw;height:8.8cqw;border:1px solid rgba(229,205,173,.67);border-radius:50%;font-family:var(--serif);font-style:normal;font-size:4.1cqw;letter-spacing:0;color:#ecd7ba;background:rgba(32,10,27,.27)}.tarot-sheet[data-src="dsflash"] .s16 .s16-foot{position:absolute;left:5.6%;right:5.6%;bottom:6.2%;z-index:2}.tarot-sheet[data-src="dsflash"] .s16 .s16-no{display:block;border-top:1px solid rgba(220,192,154,.6);padding-top:2cqw;margin-bottom:1.4cqw;font-family:var(--mono);font-size:2.15cqw;letter-spacing:.16em;text-transform:uppercase;color:#d5b995}.tarot-sheet[data-src="dsflash"] .s16 .s16-name{display:block;font-family:var(--garamond);font-weight:500;font-style:italic;font-size:12cqw;line-height:.75;letter-spacing:-.045em;color:#f9ecdd;text-shadow:0 2px 14px rgba(0,0,0,.3)}.tarot-sheet[data-src="dsflash"] .s16 .s16-name i{font-style:normal;font-family:var(--serif);font-size:.35em;vertical-align:top;color:#dcb98a;margin-left:1.2cqw}.tarot-sheet[data-src="dsflash"] .s17{color:#f8f0e1}.tarot-sheet[data-src="dsflash"] .s17 .s17-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,21,17,.97) 0%,rgba(8,21,17,.79) 28%,rgba(8,21,17,.12) 61%,transparent 77%)}.tarot-sheet[data-src="dsflash"] .s17 .s17-top{position:absolute;top:0;left:0;right:0;height:12.5%;display:flex;align-items:center;justify-content:space-between;padding:0 5.1%;background:#f0e8d9;color:#18342b;z-index:3;border-bottom:1px solid rgba(21,45,36,.35)}.tarot-sheet[data-src="dsflash"] .s17 .s17-top b{font-family:var(--serif);font-size:4.3cqw;font-weight:500;line-height:1}.tarot-sheet[data-src="dsflash"] .s17 .s17-top span{font-family:var(--mono);font-size:2.05cqw;letter-spacing:.15em;text-transform:uppercase;line-height:1.4}.tarot-sheet[data-src="dsflash"] .s17 .s17-bottom{position:absolute;left:5.4%;right:5.4%;bottom:5.6%;z-index:3}.tarot-sheet[data-src="dsflash"] .s17 .s17-kicker{display:block;font-family:var(--mono);font-size:2.1cqw;line-height:1.5;letter-spacing:.18em;text-transform:uppercase;color:#ddca9f;margin-bottom:1.4cqw}.tarot-sheet[data-src="dsflash"] .s17 .s17-name{display:block;font-family:var(--sans);font-size:10.4cqw;font-weight:800;line-height:.83;letter-spacing:-.055em;text-transform:uppercase;color:#faf2e5;text-shadow:0 1px 15px rgba(0,0,0,.25)}.tarot-sheet[data-src="dsflash"] .s17 .s17-bar{display:block;width:16cqw;height:2px;background:#ebdb58;margin-top:2.5cqw}.tarot-sheet[data-src="dsflash"] .s18{color:#1d2a24}.tarot-sheet[data-src="dsflash"] .s18 .s18-panel{position:absolute;left:0;top:0;bottom:0;width:34%;z-index:3;background:linear-gradient(160deg,#f3ecdf,#e9ddc8);padding:4.2cqw 3.2cqw 3.8cqw;display:flex;flex-direction:column;justify-content:space-between;box-shadow:3px 0 0 rgba(19,43,35,.23),6px 0 15px rgba(10,25,18,.14)}.tarot-sheet[data-src="dsflash"] .s18 .s18-panel::before{content:"";position:absolute;top:2.5cqw;bottom:2.5cqw;right:1.4cqw;width:1px;background:#b8a382}.tarot-sheet[data-src="dsflash"] .s18 .s18-top span{display:block;font-family:var(--mono);font-size:1.8cqw;line-height:1.4;letter-spacing:.1em;text-transform:uppercase;color:#7a6850;margin-bottom:1cqw}.tarot-sheet[data-src="dsflash"] .s18 .s18-top b{display:block;font-family:var(--serif);font-weight:500;font-size:12.2cqw;line-height:.72;letter-spacing:-.06em;color:#8c2b25}.tarot-sheet[data-src="dsflash"] .s18 .s18-name{font-family:var(--sans);font-weight:700;font-size:4.1cqw;line-height:1.1;letter-spacing:-.025em;text-transform:uppercase;color:#25352d;padding-bottom:2.1cqw;border-bottom:1px solid #b8a382}.tarot-sheet[data-src="dsflash"] .s18 .s18-foot{font-family:var(--mono);font-size:1.8cqw;line-height:1.45;letter-spacing:.05em;text-transform:uppercase;color:#7a6850;margin-top:1.5cqw}.tarot-sheet[data-src="dsflash"] .s18 .s18-panel::after{content:"✦";position:absolute;left:3.2cqw;bottom:10cqw;color:#a38862;font-size:3.4cqw;line-height:1}.tarot-sheet[data-src="dsflash"] .s19{color:#f6ecdc}.tarot-sheet[data-src="dsflash"] .s19 .s19-frame{position:absolute;inset:3.7%;border:1px solid rgba(237,222,197,.62);box-shadow:inset 0 0 0 2px rgba(18,39,31,.19),inset 0 0 0 3.4px rgba(237,222,197,.25);z-index:1}.tarot-sheet[data-src="dsflash"] .s19 .s19-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(13,31,25,.8) 0%,rgba(13,31,25,.1) 42%,transparent 63%)}.tarot-sheet[data-src="dsflash"] .s19 .s19-halo{position:absolute;top:5.3%;left:50%;transform:translateX(-50%);z-index:3;width:13.5cqw;height:13.5cqw;border:1px solid rgba(231,206,164,.86);border-radius:50%;background:rgba(13,34,27,.48);display:grid;place-items:center;box-shadow:0 0 0 2.3cqw rgba(14,35,27,.15),0 0 0 2.6cqw rgba(231,206,164,.38);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}.tarot-sheet[data-src="dsflash"] .s19 .s19-halo::before{content:"";position:absolute;inset:1.1cqw;border:1px dashed rgba(241,220,185,.35);border-radius:50%}.tarot-sheet[data-src="dsflash"] .s19 .s19-halo span{font-family:var(--serif);font-size:4.5cqw;line-height:1;color:#f5e3c7;position:relative;z-index:1}.tarot-sheet[data-src="dsflash"] .s19 .s19-title{position:absolute;left:50%;bottom:5.3%;transform:translateX(-50%);z-index:3;width:79%;background:rgba(245,237,222,.95);color:#1b2a23;border:1px solid #b99a67;padding:2.2cqw 2.2cqw 1.9cqw;text-align:center;box-shadow:0 0 0 3px rgba(13,31,25,.19),0 3px 8px rgba(9,20,15,.28)}.tarot-sheet[data-src="dsflash"] .s19 .s19-title::before{content:"✦";position:absolute;left:50%;top:-1.2cqw;transform:translateX(-50%);color:#8c744e;font-size:2.2cqw;line-height:1;background:#f2e8d7;padding:0 .8cqw}.tarot-sheet[data-src="dsflash"] .s19 .s19-kicker{display:block;font-family:var(--mono);font-size:1.95cqw;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:#806c50;margin-bottom:.55cqw}.tarot-sheet[data-src="dsflash"] .s19 .s19-name{display:block;font-family:var(--garamond);font-weight:600;font-size:6.3cqw;line-height:.96;letter-spacing:.015em;text-transform:uppercase;color:#213029}.tarot-sheet[data-src="dsflash"] .s20{color:#f5e9d5}.tarot-sheet[data-src="dsflash"] .s20 .s20-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 32%,transparent 0%,rgba(8,20,19,.12) 52%,rgba(5,15,14,.71) 100%),linear-gradient(to top,rgba(5,17,15,.94) 0%,rgba(5,17,15,.52) 26%,transparent 64%)}.tarot-sheet[data-src="dsflash"] .s20 .s20-sky{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.75;background-image:radial-gradient(circle at 13% 18%,rgba(236,214,169,.8) 0 1px,transparent 1.5px),radial-gradient(circle at 82% 12%,rgba(236,214,169,.65) 0 1px,transparent 1.5px),radial-gradient(circle at 72% 38%,rgba(236,214,169,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 24% 48%,rgba(236,214,169,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 88% 61%,rgba(236,214,169,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 9% 68%,rgba(236,214,169,.4) 0 1px,transparent 1.5px)}.tarot-sheet[data-src="dsflash"] .s20 .s20-orbit{position:absolute;left:50%;top:29%;transform:translate(-50%,-50%);width:35cqw;height:35cqw;border:1px solid rgba(227,202,160,.26);border-radius:50%;z-index:1}.tarot-sheet[data-src="dsflash"] .s20 .s20-orbit::before{content:"";position:absolute;left:50%;top:-2px;width:3px;height:3px;border-radius:50%;background:#d9bc88;box-shadow:0 0 5px rgba(235,213,175,.7)}.tarot-sheet[data-src="dsflash"] .s20 .s20-top{position:absolute;top:5.5%;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;justify-content:center;gap:2.2cqw;color:#e4c894;white-space:nowrap}.tarot-sheet[data-src="dsflash"] .s20 .s20-top i{font-style:normal;font-size:2.4cqw;line-height:1;opacity:.72}.tarot-sheet[data-src="dsflash"] .s20 .s20-num{font-family:var(--serif);font-weight:500;font-size:4.4cqw;line-height:1;letter-spacing:.02em;padding:0 1.6cqw}.tarot-sheet[data-src="dsflash"] .s20 .s20-title{position:absolute;left:7%;right:7%;bottom:6.1%;z-index:3;text-align:center}.tarot-sheet[data-src="dsflash"] .s20 .s20-kicker{display:block;font-family:var(--mono);font-size:2.05cqw;line-height:1.5;text-transform:uppercase;letter-spacing:.21em;color:#cbbb9f;margin-bottom:1.2cqw}.tarot-sheet[data-src="dsflash"] .s20 .s20-name{display:block;font-family:var(--serif);font-weight:500;font-size:6.1cqw;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:#f6ebd9;text-shadow:0 1px 10px rgba(4,13,11,.5)}.tarot-sheet[data-src="dsflash"] .s20 .s20-title::before{content:"";display:block;width:6.5cqw;height:1px;background:rgba(218,194,154,.6);margin:0 auto 2cqw}.tarot-sheet[data-src="dsflash"] .s20 .s20-name::after{content:"✦";display:block;margin:1.8cqw auto 0;font-size:2.4cqw;line-height:1;color:#d8bb86;letter-spacing:0}
+
+/* keep hidden option layers out of the hit area */
+.cards .corner-ornaments{pointer-events:none}
+/* GPT-6 Luna Max hides its art until the app marks itself loaded; we always have art. */
+.tarot-sheet[data-src="gptluna"] .card-art{display:block!important}
+/* Claude Holo Foil: gradient text must live on the text span, not the positioning box. */
+.tarot-sheet[data-src="claude"] .d20 .num,
+.tarot-sheet[data-src="claude"] .d20 .name{background:none;color:inherit}
+.tarot-sheet[data-src="claude"] .d20 .num-text{
+  background:linear-gradient(90deg,#ff9ad5,#9af0ff,#fff59a,#c59bff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.tarot-sheet[data-src="claude"] .d20 .name-text{
+  background:linear-gradient(90deg,#ffd6f0,#c9f6ff,#fff6b3,#e2ccff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+
+.tarot-sheet {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.tarot-sheet .tcard {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+}
+
+.tarot-sheet[data-src="gptluna"] .card-art {
+  display: block;
+}
+
+.tarot-draw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0.35rem 0 0.7rem;
+}
+
+.tarot-draw .tarot-sheet {
+  width: clamp(132px, 20vw, 196px);
+  flex: 0 0 auto;
+}
+
+.tarot-settings-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+}
+
+.tarot-settings-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tarot-settings-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.tarot-current {
+  color: var(--text) !important;
+}
+
+.tarot-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 18px;
+  width: 100%;
+  padding: 0.45rem 0 0.1rem;
+}
+
+.tarot-style-option {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.tarot-style-option.selected,
+.tarot-style-option:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #f0c85a;
+}
+
+.tarot-sheet[data-src="solmax"] .tcanvas {
+  pointer-events: none;
+}
+
+.tarot-sheet[data-src="dsflash"] .s14-sprig.tl {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23e2c491' stroke-width='1.05' stroke-linecap='round'%3E%3Cpath d='M11 89C29 65 46 45 81 14'/%3E%3Cpath d='M35 64C21 65 13 57 12 44c13 0 22 7 23 20Z'/%3E%3Cpath d='M46 49C39 35 43 25 53 18c6 12 3 22-6 31Z'/%3E%3Cpath d='M61 34c4-12 13-18 26-18 0 12-9 20-22 21'/%3E%3Cpath d='M26 76c-11 5-19 3-25-4 8-9 17-9 25 1'/%3E%3Ccircle cx='81' cy='14' r='2.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.85;
+}
+
+.tarot-sheet[data-src="dsflash"] .s14-sprig.br {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23e2c491' stroke-width='1.05' stroke-linecap='round'%3E%3Cpath d='M11 89C29 65 46 45 81 14'/%3E%3Cpath d='M35 64C21 65 13 57 12 44c13 0 22 7 23 20Z'/%3E%3Cpath d='M46 49C39 35 43 25 53 18c6 12 3 22-6 31Z'/%3E%3Cpath d='M61 34c4-12 13-18 26-18 0 12-9 20-22 21'/%3E%3Cpath d='M26 76c-11 5-19 3-25-4 8-9 17-9 25 1'/%3E%3Ccircle cx='81' cy='14' r='2.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.62;
+  transform: rotate(180deg);
+}
+
+.tarot-sheet .tcard,
+.tarot-sheet .tcard .art,
+.tarot-sheet .tcard .art-wrap,
+.tarot-sheet .tcard:hover,
+.tarot-sheet .tcard:hover .art,
+.tarot-sheet .tcard:hover .art-wrap {
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.tarot-sheet .tcard,
+.tarot-sheet .tcard:hover {
+  box-shadow: none !important;
+}
+

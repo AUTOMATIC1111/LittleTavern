@@ -69,6 +69,12 @@ extensions/stats/manifest.json: stats tool extension manifest
 extensions/stats/client.js: stat register, set, unregister, and read tools, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/stats/style.css: per-message stat row styles
+extensions/tarot/manifest.json: tarot deck tool extension manifest
+extensions/tarot/client.js: tarot draw and shuffle tools, per-chat deck state, card component, solmax canvas overlays, and style settings panel
+extensions/tarot/deck.js: major arcana card list and selectable card style definitions
+extensions/tarot/style.css: card style rules, deck layout, and tarot settings styles
+extensions/tarot/cards/: downscaled tarot card artwork with embedded generation prompts
+extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
 extensions/tool-roll/manifest.json: dice roller tool extension manifest
 extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
 extensions/tool-roll/style.css: roll card and dice styles
