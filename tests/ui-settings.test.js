@@ -33,7 +33,14 @@ test('saves, merges, and reloads UI settings', async () => {
     personaId: 'Vale',
     quoteColor: '#ABCDEF',
     italicColor: '#123456',
-    messageActionOrder: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
+    actionButtons: {
+      order: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
+      placements: {
+        'message-context.button': 'message',
+        'core.regenerate': 'messageMenu',
+        'message-editing.edit': 'hidden'
+      }
+    },
     toastDuration: 6,
     toastAnimation: 240
   });
@@ -49,7 +56,14 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.quoteColor, '#abcdef');
   assert.equal(saved.italicColor, '#123456');
-  assert.deepEqual(saved.messageActionOrder, ['message-context.button', 'core.regenerate', 'message-editing.edit']);
+  assert.deepEqual(saved.actionButtons, {
+    order: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
+    placements: {
+      'message-context.button': 'message',
+      'core.regenerate': 'messageMenu',
+      'message-editing.edit': 'hidden'
+    }
+  });
   assert.equal(saved.toastDuration, 6);
   assert.equal(saved.toastAnimation, 240);
 
@@ -80,13 +94,28 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastAnimation, 40);
 });
 
-test('normalizes stored message action order', async () => {
+test('normalizes stored action button layout', async () => {
   await settings.saveSettings(user, {
-    ui: { messageActionOrder: ['core.regenerate', 7, 'core.regenerate', 'message-context.button', 'bad id'] }
+    ui: {
+      actionButtons: {
+        order: ['core.regenerate', 'core.regenerate', 7, 'message-context.button'],
+        placements: {
+          'core.regenerate': 'chatbox',
+          'message-context.button': 'nowhere',
+          'message-copy.button': 'messageMenu'
+        }
+      }
+    }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
-  assert.deepEqual(loaded.settings.messageActionOrder, ['core.regenerate', 'message-context.button']);
+  assert.deepEqual(loaded.settings.actionButtons, {
+    order: ['core.regenerate', 'message-context.button'],
+    placements: {
+      'core.regenerate': 'chatbox',
+      'message-copy.button': 'messageMenu'
+    }
+  });
 });
 
 test('rejects invalid values', async () => {
@@ -105,8 +134,9 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { quoteColor: 'red' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { italicColor: '#fff' }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: 'core.regenerate' }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: [42] }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { messageActionOrder: ['bad id'] }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: 'core.regenerate' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: 'core.regenerate', placements: {} } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: ['bad id'], placements: {} } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: ['core.regenerate'], placements: { 'core.regenerate': 'nowhere' } } }));
   await assert.rejects(uiSettings.saveUiSettings(user, null));
 });

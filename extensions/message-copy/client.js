@@ -117,10 +117,13 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
-    api.ui.registerAnchor({
-      anchor: 'message.actions',
+    api.ui.registerActionButton({
       id: 'message-copy.button',
       component: CopyButton,
+      scope: 'message',
+      menu: false,
+      label: 'Copy',
+      icon: 'icon-copy',
       order: 12
     }),
     api.ui.registerSettingsPanel({

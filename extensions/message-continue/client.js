@@ -265,10 +265,13 @@ export function setup(api) {
   const disposers = [
     api.messages.registerSwipeExtraKey('promptContext'),
     api.messages.registerSwipeExtraKey('rawResponse'),
-    api.ui.registerAnchor({
-      anchor: 'message.actions',
+    api.ui.registerActionButton({
       id: 'message-continue.button',
       component: ContinueButton,
+      scope: 'last',
+      menu: false,
+      label: 'Continue',
+      icon: 'icon-continue',
       order: 15,
       when: context => state.available && context.index === state.lastIndex
     }),

@@ -25,6 +25,7 @@ import { readExtensionData, writeExtensionData } from './extension-core/storage.
 import { registerTool, registeredTools } from './extension-core/tools.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import {
+  registerActionButton,
   registerAnchor,
   registerMessageBody,
   collectGenerationOptions,
@@ -64,10 +65,22 @@ import {
 
 /**
  * @typedef {Object} AnchorAction
- * @property {string} anchor Anchor name, e.g. 'message.actions' or 'chat.header.actions'.
+ * @property {string} anchor Anchor name, e.g. 'chat.header.actions'.
  * @property {string} id Stable id, e.g. 'message-editing.edit'.
  * @property {Object|Function} component Vue component rendered at the anchor.
  * @property {(context: {anchor: string, message?: MessageLike, index?: number}) => boolean} [when]
+ * @property {number} [order]
+ */
+
+/**
+ * @typedef {Object} ActionButton
+ * @property {string} id Stable id, e.g. 'message-editing.edit'.
+ * @property {Object|Function} component Vue component rendering a single icon button.
+ * @property {'message'|'last'} scope Whether the button belongs to all messages or the last message.
+ * @property {string} label Name shown in the action button configuration.
+ * @property {string} icon CSS icon class shown in the action button configuration.
+ * @property {boolean} [menu] Default to the dropdown placement.
+ * @property {(context: {message?: MessageLike, index?: number, area: 'message'|'chatbox'}) => boolean} [when]
  * @property {number} [order]
  */
 
@@ -176,6 +189,28 @@ function validateAnchor(action) {
     throw new Error('Anchor is required');
   }
   return { ...action, anchor: action.anchor.trim() };
+}
+
+function validateActionButton(action) {
+  validateAction(action);
+  if (action.scope !== 'message' && action.scope !== 'last') {
+    throw new Error('Action button scope must be message or last');
+  }
+  if (typeof action.label !== 'string' || !action.label.trim()) {
+    throw new Error('Action button label is required');
+  }
+  if (typeof action.icon !== 'string' || !action.icon.trim()) {
+    throw new Error('Action button icon is required');
+  }
+  if (action.menu !== undefined && typeof action.menu !== 'boolean') {
+    throw new Error('Action button menu must be a boolean');
+  }
+  return {
+    ...action,
+    label: action.label.trim(),
+    icon: action.icon.trim(),
+    menu: action.menu === true
+  };
 }
 
 function validateBodyRenderer(renderer) {
@@ -549,14 +584,23 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, chat.messages.after, composer.actions, context.prompts.after,
-     * message.header.before, message.name.after, message.time.after, message.actions,
+     * Anchors: chat.header.actions, chat.messages.after, context.prompts.after,
+     * message.header.before, message.name.after, message.time.after,
      * message.body.before, message.body.after.
      * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */
     registerAnchor(action) {
       return registerAnchor(validateAnchor(action));
+    },
+
+    /**
+     * Register an action button that the user can place in message or chatbox slots.
+     * @param {ActionButton} button
+     * @returns {() => void} Unregister function.
+     */
+    registerActionButton(button) {
+      return registerActionButton(validateActionButton(button));
     },
 
     /**

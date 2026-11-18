@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 
 export const anchorItems = reactive([]);
+export const actionButtons = reactive([]);
 export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
 export const toolBodyRenderers = reactive([]);
@@ -41,6 +42,10 @@ function register(list, item) {
     const index = list.indexOf(item);
     if (index !== -1) list.splice(index, 1);
   };
+}
+
+export function registerActionButton(item) {
+  return register(actionButtons, item);
 }
 
 export function registerAnchor(item) {

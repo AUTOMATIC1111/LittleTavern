@@ -236,11 +236,25 @@
                       <span>Reasoning</span>
                     </button>
                     <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
-                      <template v-for="item in messageActionItems" :key="item.id">
-                        <button v-if="item.core && messageActionItemVisible(item, message, index)" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
+                      <template v-for="item in messageActionEntries(message, index)" :key="item.id">
+                        <div v-if="item.kind === 'dropdown'" class="action-dropdown">
+                          <button type="button" class="message-action action-dropdown-toggle" :class="{ open: messageMenuIndex === index }" :aria-expanded="messageMenuIndex === index" title="More actions" aria-label="More actions" @click.stop="toggleMessageMenu(index)">
+                            <span class="icon icon-actions-dropdown" aria-hidden="true"></span>
+                          </button>
+                          <div v-if="messageMenuIndex === index" class="action-dropdown-menu" @click.stop>
+                            <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
+                              <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index); closeActionMenus()">
+                                <span class="icon icon-regenerate" aria-hidden="true"></span>
+                              </button>
+                              <component v-else :is="child.component" :message="message" :index="index" @click="closeActionMenus"></component>
+                              <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <button v-else-if="item.core" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
                           <span class="icon icon-regenerate" aria-hidden="true"></span>
                         </button>
-                        <component v-else-if="item.component && messageActionItemVisible(item, message, index)" :is="item.component" :message="message" :index="index"></component>
+                        <component v-else :is="item.component" :message="message" :index="index"></component>
                       </template>
                     </div>
                   </header>
@@ -386,7 +400,7 @@
             <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
 
             <div class="composer-dock">
-              <form class="composer" @submit.prevent="submitComposer">
+              <form class="composer" :style="{ '--composer-actions-count': composerActionEntries.length }" @submit.prevent="submitComposer">
                 <textarea
                   ref="composerInput"
                   v-model="draftMessage"
@@ -397,7 +411,28 @@
                   :disabled="extensionBusy || chatLoading || chatConflict"
                   @keydown.enter.exact.prevent="sendMessage"
                 ></textarea>
-                <extension-anchor name="composer.actions"></extension-anchor>
+                <div v-if="composerActionEntries.length" class="composer-actions">
+                  <template v-for="item in composerActionEntries" :key="item.id">
+                    <div v-if="item.kind === 'dropdown'" class="action-dropdown">
+                      <button type="button" class="composer-action-button action-dropdown-toggle" :class="{ open: chatboxMenuOpen }" :aria-expanded="chatboxMenuOpen" title="More actions" aria-label="More actions" @click.stop="toggleChatboxMenu">
+                        <span class="icon icon-actions-dropdown" aria-hidden="true"></span>
+                      </button>
+                      <div v-if="chatboxMenuOpen" class="action-dropdown-menu" @click.stop>
+                        <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
+                          <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(composerActionContext.index); closeActionMenus()">
+                            <span class="icon icon-regenerate" aria-hidden="true"></span>
+                          </button>
+                          <component v-else :is="child.component" :message="composerActionContext.message" :index="composerActionContext.index" @click="closeActionMenus"></component>
+                          <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button v-else-if="item.core" type="button" class="composer-action-button" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(composerActionContext.index)">
+                      <span class="icon icon-regenerate" aria-hidden="true"></span>
+                    </button>
+                    <component v-else :is="item.component" :message="composerActionContext.message" :index="composerActionContext.index"></component>
+                  </template>
+                </div>
                 <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
                   <span v-if="!isGenerating && !extensionCanCancel" class="icon icon-send composer-icon" aria-hidden="true"></span>
                   <span v-else class="icon icon-stop" aria-hidden="true"></span>
@@ -1029,19 +1064,22 @@
                     </label>
                     <div class="settings-field">
                       <span class="settings-field-head">
-                        <span>Message Button Order</span>
+                        <span>Message Buttons</span>
                       </span>
-                      <small>Drag the buttons to change the order in the top right corner of messages.</small>
-                      <div class="message-action-order" @dragover.prevent="onMessageActionDragOver" @drop.prevent="onMessageActionDrop">
-                        <div v-for="(item, index) in messageActionItems" :key="item.id" class="message-action-order-item" :class="{ dragging: messageActionDragWouldMove && messageActionDragIndex === index }">
-                          <div class="message-action-order-preview" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startMessageActionDrag(index, $event)" @dragend="endMessageActionDrag" @click.capture.prevent.stop>
-                            <button v-if="item.core" type="button" class="message-action" tabindex="-1">
-                              <span class="icon icon-regenerate" aria-hidden="true"></span>
+                      <small>Drag the buttons to change their order. Choose where each button appears, or hide it.</small>
+                      <div class="action-button-list" @dragover.prevent="onActionButtonDragOver" @drop.prevent="onActionButtonDrop">
+                        <div v-for="(item, index) in actionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: actionButtonDragWouldMove && actionButtonDragIndex === index }">
+                          <span class="action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="startActionButtonDrag(index, $event)" @dragend="endActionButtonDrag">⋮⋮</span>
+                          <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
+                          <span class="action-button-name" :title="item.label">{{ item.label }}</span>
+                          <div v-if="item.kind !== 'dropdown'" class="action-button-placement" role="group" :aria-label="`${item.label} placement`">
+                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="action-placement-button" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
+                              <span v-if="option.label">{{ option.label }}</span>
+                              <span v-if="option.icon" class="icon action-placement-icon" :class="option.icon" aria-hidden="true"></span>
                             </button>
-                            <component v-else :is="item.component"></component>
                           </div>
                         </div>
-                        <div v-if="messageActionDragging && messageActionDragWouldMove" class="message-action-drop-indicator" :style="{ left: messageActionDropIndicatorLeft + 'px' }" aria-hidden="true"></div>
+                        <div v-if="actionButtonDragging && actionButtonDragWouldMove" class="action-button-drop-indicator" :style="{ top: actionButtonDropIndicatorTop + 'px' }" aria-hidden="true"></div>
                       </div>
                     </div>
                   </div>

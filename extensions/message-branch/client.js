@@ -131,7 +131,7 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerAnchor({ anchor: 'message.actions', id: 'message-branch.button', component: BranchButton, order: 30 }),
+    api.ui.registerActionButton({ id: 'message-branch.button', component: BranchButton, scope: 'message', menu: false, label: 'Branch', icon: 'icon-branch', order: 30 }),
     api.ui.registerAnchor({ anchor: 'chat.header.actions', id: 'message-branch.parent', component: ParentButton, order: 20 }),
     api.events.on('chatOpened', () => syncParent()),
     api.events.on('chatClosed', () => {

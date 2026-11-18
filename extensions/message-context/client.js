@@ -822,10 +822,13 @@ ${text}`;
   };
 
   const disposers = [
-    api.ui.registerAnchor({
-      anchor: 'message.actions',
+    api.ui.registerActionButton({
       id: 'message-context.button',
       component: ContextButton,
+      scope: 'message',
+      menu: false,
+      label: 'Context',
+      icon: 'icon-context',
       order: 20
     }),
     api.ui.registerSettingsPanel({

@@ -27,7 +27,8 @@ public/app.js: Vue application state, session flow, tool calling loop, settings 
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, settings panel, tab, and body registries
+public/extension-core/registry.js: extension anchor, action button, settings panel, tab, and body registries
+public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/storage.js: per-user extension data client
@@ -120,7 +121,8 @@ tests/context.test.js: context builder normalization, storage, and template test
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
-tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
+tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
+tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests

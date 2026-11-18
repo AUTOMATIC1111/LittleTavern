@@ -633,7 +633,7 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
-    api.ui.registerAnchor({ anchor: 'composer.actions', id: 'imagegen-chat.button', component: GenerateImageButton, order: 10 }),
+    api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-imagegen-chat-tab', order: 10 }),
     api.ui.registerAnchor({ anchor: 'context.prompts.after', id: 'imagegen-chat.prompt', component: PromptSection, order: 10 }),
     api.ui.registerSettingsPanel({ extension, component: ProfileSettingsPanel, order: 30 }),
     registerImageTool(),

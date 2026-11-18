@@ -16,7 +16,8 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { anchorItems, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, toolBodyRenderers, uiTabs } from './extension-core/registry.js';
+import { actionButtons as registeredActionButtons, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, toolBodyRenderers, uiTabs } from './extension-core/registry.js';
+import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { loadExtensions } from './extension-core/loader.js';
 import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
@@ -48,7 +49,6 @@ function shortTabLabel(label) {
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
 }
 
-const REGENERATE_ACTION_ID = 'core.regenerate';
 const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 const CHARACTER_EDIT_FIELDS = [
   'name',
@@ -638,7 +638,7 @@ const app = createApp({
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag html render' },
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag placement chatbox messagebox dropdown hidden html render' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
         { id: 'toast', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
@@ -659,7 +659,7 @@ const app = createApp({
         personaId: '',
         quoteColor: '#e18a24',
         italicColor: '#a6a6a6',
-        messageActionOrder: [],
+        actionButtons: { order: [], placements: {} },
         toastDuration: 3.5,
         toastAnimation: 120
       },
@@ -675,10 +675,12 @@ const app = createApp({
       contextDropIndex: null,
       contextDragging: false,
       contextDropIndicatorTop: 0,
-      messageActionDragIndex: null,
-      messageActionDropIndex: null,
-      messageActionDragging: false,
-      messageActionDropIndicatorLeft: 0,
+      actionButtonDragIndex: null,
+      actionButtonDropIndex: null,
+      actionButtonDragging: false,
+      actionButtonDropIndicatorTop: 0,
+      chatboxMenuOpen: false,
+      messageMenuIndex: null,
       greetingDragIndex: null,
       greetingDropIndex: null,
       greetingDragging: false,
@@ -907,23 +909,21 @@ const app = createApp({
       if (this.greetingDropIndex >= count) return { index: count - 1, side: 'after' };
       return { index: this.greetingDropIndex, side: 'before' };
     },
-    messageActionItems() {
-      const registered = anchorItems.filter(item => item.anchor === 'message.actions');
-      const order = Array.isArray(this.uiSettings.messageActionOrder) ? this.uiSettings.messageActionOrder : [];
-      const rank = new Map(order.map((id, index) => [id, index]));
-      const items = [{ id: REGENERATE_ACTION_ID, order: -1, core: true }, ...registered];
-      return items.slice().sort((a, b) => {
-        const aRank = rank.has(a.id) ? rank.get(a.id) : Infinity;
-        const bRank = rank.has(b.id) ? rank.get(b.id) : Infinity;
-        if (aRank !== bRank) return aRank - bRank;
-        const aOrder = Number.isFinite(a.order) ? a.order : 0;
-        const bOrder = Number.isFinite(b.order) ? b.order : 0;
-        return aOrder - bOrder;
-      });
+    actionButtonCatalog() {
+      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], this.uiSettings.actionButtons);
     },
-    messageActionDragWouldMove() {
-      if (this.messageActionDragIndex === null || this.messageActionDropIndex === null) return false;
-      return this.messageActionDropIndex !== this.messageActionDragIndex && this.messageActionDropIndex !== this.messageActionDragIndex + 1;
+    composerActionContext() {
+      const index = this.messages.length - 1;
+      return { index, message: index >= 0 ? this.messages[index] : null };
+    },
+    composerActionEntries() {
+      const context = this.composerActionContext;
+      const visible = item => this.actionButtonItemVisible(item, context.message, context.index, 'chatbox');
+      return resolveActionButtonEntries(this.actionButtonCatalog, 'chatbox', 'chatboxMenu', visible);
+    },
+    actionButtonDragWouldMove() {
+      if (this.actionButtonDragIndex === null || this.actionButtonDropIndex === null) return false;
+      return this.actionButtonDropIndex !== this.actionButtonDragIndex && this.actionButtonDropIndex !== this.actionButtonDragIndex + 1;
     },
     activeSettingsCategory() {
       return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;
@@ -987,11 +987,13 @@ const app = createApp({
     bindApp(this);
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('click', this.handleDocumentClick);
     await this.refreshSession();
   },
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('click', this.handleDocumentClick);
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();
     this.flushUiSettingsSave();
@@ -1255,7 +1257,7 @@ const app = createApp({
           personaId: this.uiSettings.personaId,
           quoteColor: this.uiSettings.quoteColor,
           italicColor: this.uiSettings.italicColor,
-          messageActionOrder: this.uiSettings.messageActionOrder || [],
+          actionButtons: this.uiSettings.actionButtons || { order: [], placements: {} },
           toastDuration: this.uiSettings.toastDuration,
           toastAnimation: this.uiSettings.toastAnimation
         });
@@ -1361,76 +1363,106 @@ const app = createApp({
       if (index === -1) return;
       this.contextDoc.blocks.splice(index, 1);
     },
-    messageActionItemVisible(item, message, index) {
-      if (item.core) return index === this.lastCharacterMessageIndex;
+    actionButtonItemVisible(item, message, index, area) {
+      if (item.core) return index >= 0 && index === this.lastCharacterMessageIndex;
       if (!item.when) return true;
       try {
-        return Boolean(item.when({ message, index, anchor: 'message.actions' }));
+        return Boolean(item.when({ message, index, area }));
       } catch (error) {
-        console.error(`Message action check failed for ${item.id}`, error);
+        console.error(`Action button check failed for ${item.id}`, error);
         return false;
       }
     },
-    startMessageActionDrag(index, event) {
-      this.messageActionDragIndex = index;
-      this.messageActionDropIndex = null;
-      this.messageActionDragging = true;
+    messageActionEntries(message, index) {
+      const visible = item => this.actionButtonItemVisible(item, message, index, 'message');
+      return resolveActionButtonEntries(this.actionButtonCatalog, 'message', 'messageMenu', visible);
+    },
+    actionButtonPlacementOptions(item) {
+      return getActionButtonPlacementOptions(item);
+    },
+    setActionButtonPlacement(item, placement) {
+      if (item.kind === 'dropdown' || !ACTION_PLACEMENTS.has(placement)) return;
+      const rows = this.actionButtonCatalog.map(row => ({
+        ...row,
+        placement: row.id === item.id ? placement : row.placement
+      }));
+      this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
+      this.saveUiSettings();
+    },
+    startActionButtonDrag(index, event) {
+      this.actionButtonDragIndex = index;
+      this.actionButtonDropIndex = null;
+      this.actionButtonDragging = true;
       if (event?.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', String(index));
       }
     },
-    onMessageActionDragOver(event) {
-      if (!this.messageActionDragging) return;
+    onActionButtonDragOver(event) {
+      if (!this.actionButtonDragging) return;
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      const items = [...event.currentTarget.querySelectorAll('.message-action-order-item')];
-      const rects = items.map(item => item.getBoundingClientRect());
+      const rows = [...event.currentTarget.querySelectorAll('.action-button-row')];
+      const rects = rows.map(row => row.getBoundingClientRect());
       const listRect = event.currentTarget.getBoundingClientRect();
-      const scrollLeft = event.currentTarget.scrollLeft || 0;
+      const scrollTop = event.currentTarget.scrollTop || 0;
       let index = rects.length;
-      for (let itemIndex = 0; itemIndex < rects.length; itemIndex += 1) {
-        if (event.clientX < rects[itemIndex].left + rects[itemIndex].width / 2) {
-          index = itemIndex;
+      for (let rowIndex = 0; rowIndex < rects.length; rowIndex += 1) {
+        if (event.clientY < rects[rowIndex].top + rects[rowIndex].height / 2) {
+          index = rowIndex;
           break;
         }
       }
-      let left = 0;
+      let top = 0;
       if (rects.length === 0) {
-        left = 0;
+        top = 0;
       } else if (index === 0) {
-        left = rects[0].left - listRect.left + scrollLeft;
+        top = rects[0].top - listRect.top + scrollTop;
       } else if (index >= rects.length) {
-        left = rects[rects.length - 1].right - listRect.left + scrollLeft;
+        top = rects[rects.length - 1].bottom - listRect.top + scrollTop;
       } else {
-        left = ((rects[index - 1].right + rects[index].left) / 2) - listRect.left + scrollLeft;
+        top = ((rects[index - 1].bottom + rects[index].top) / 2) - listRect.top + scrollTop;
       }
-      this.messageActionDropIndex = index;
-      this.messageActionDropIndicatorLeft = left;
+      this.actionButtonDropIndex = index;
+      this.actionButtonDropIndicatorTop = top;
     },
-    endMessageActionDrag() {
-      this.messageActionDragIndex = null;
-      this.messageActionDropIndex = null;
-      this.messageActionDragging = false;
-      this.messageActionDropIndicatorLeft = 0;
+    endActionButtonDrag() {
+      this.actionButtonDragIndex = null;
+      this.actionButtonDropIndex = null;
+      this.actionButtonDragging = false;
+      this.actionButtonDropIndicatorTop = 0;
     },
-    onMessageActionDrop() {
-      if (this.messageActionDragIndex === null || this.messageActionDropIndex === null || !this.messageActionDragWouldMove) {
-        this.endMessageActionDrag();
+    onActionButtonDrop() {
+      if (this.actionButtonDragIndex === null || this.actionButtonDropIndex === null || !this.actionButtonDragWouldMove) {
+        this.endActionButtonDrag();
         return;
       }
-      const items = [...this.messageActionItems];
-      let target = this.messageActionDropIndex;
-      if (target > this.messageActionDragIndex) target -= 1;
-      const [item] = items.splice(this.messageActionDragIndex, 1);
-      items.splice(target, 0, item);
-      const order = items.map(entry => entry.id);
-      const known = new Set(order);
-      for (const id of this.uiSettings.messageActionOrder || []) {
-        if (!known.has(id)) order.push(id);
-      }
-      this.uiSettings = { ...this.uiSettings, messageActionOrder: order };
-      this.endMessageActionDrag();
+      const rows = [...this.actionButtonCatalog];
+      let target = this.actionButtonDropIndex;
+      if (target > this.actionButtonDragIndex) target -= 1;
+      const [row] = rows.splice(this.actionButtonDragIndex, 1);
+      rows.splice(target, 0, row);
+      this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
+      this.endActionButtonDrag();
       this.saveUiSettings();
+    },
+    toggleChatboxMenu() {
+      this.chatboxMenuOpen = !this.chatboxMenuOpen;
+      this.messageMenuIndex = null;
+    },
+    toggleMessageMenu(index) {
+      this.messageMenuIndex = this.messageMenuIndex === index ? null : index;
+      this.chatboxMenuOpen = false;
+    },
+    closeActionMenus() {
+      this.chatboxMenuOpen = false;
+      this.messageMenuIndex = null;
+    },
+    triggerDropdownAction(event) {
+      const button = event.currentTarget?.parentElement?.querySelector('button');
+      if (button && !button.disabled) button.click();
+    },
+    handleDocumentClick(event) {
+      if (!event.target?.closest?.('.action-dropdown')) this.closeActionMenus();
     },
     startContextBlockDrag(index, event) {
       if (!this.contextDoc) return;

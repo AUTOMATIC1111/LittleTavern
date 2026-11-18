@@ -107,7 +107,7 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerAnchor({ anchor: 'composer.actions', id: 'message-impersonate.button', component: ImpersonateButton, order: 20 }),
+    api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', icon: 'icon-impersonate', order: 20 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;

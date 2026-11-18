@@ -24,10 +24,6 @@
   height: 24px;
 }
 
-form.composer:has(.imagegen-chat-button) textarea {
-  padding-right: 9.4rem;
-}
-
 .imagegen-chat-button:hover:not(:disabled) {
   background: rgba(122, 162, 247, 0.12);
   color: var(--accent-strong);
