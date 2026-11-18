@@ -172,8 +172,6 @@ function fallbackSegments(messages) {
   return segments;
 }
 
-const ESTIMATE_TOKENS_PER_WORD = 1.35;
-
 function enrichGroup(counted, known) {
   const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
   if (counted.length === 0) {
@@ -224,35 +222,14 @@ function enrichGroup(counted, known) {
   };
 }
 
-function convertGroup(group, unit) {
-  if (group.unit === unit) return group;
-  if (unit === 'tok') {
-    return {
-      ...group,
-      segments: group.segments.map(segment => ({
-        ...segment,
-        count: segment.count * ESTIMATE_TOKENS_PER_WORD,
-        approx: true
-      })),
-      total: group.total * ESTIMATE_TOKENS_PER_WORD,
-      unit: 'tok'
-    };
-  }
-  return group;
-}
-
-function buildContextMap(context, exactCounts = {}, countReasoning = false, extraSegments = []) {
+function buildContextMap(context, exactCounts = {}, countReasoning = false) {
   const base = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
   const promptSource = countReasoning ? base : base.filter(segment => segment.category !== 'reasoning');
-  const outputSource = countReasoning ? extraSegments : extraSegments.filter(segment => segment.category !== 'reasoning');
   const usage = context?.extra?.usage;
   const timings = context?.extra?.timings;
   const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
     ? usage.prompt_tokens
     : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
-  const knownOutputTokens = Number.isFinite(usage?.completion_tokens)
-    ? usage.completion_tokens
-    : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
   const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
     ? usage.prompt_tokens_details.cached_tokens
     : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
@@ -275,36 +252,17 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
     });
   });
 
-  const outputCounted = [];
-  outputSource.forEach((segment, index) => {
-    const text = String(segment.text ?? '');
-    const words = countWords(text);
-    const exact = Number.isFinite(segment.exact) ? segment.exact : null;
-    if (words === 0 && exact === null) return;
-    outputCounted.push({
-      index: promptSource.length + index,
-      group: 'output',
-      category: segment.category || 'other',
-      text,
-      words,
-      exact
-    });
-  });
-
-  if (promptCounted.length === 0 && outputCounted.length === 0) {
+  if (promptCounted.length === 0) {
     return { matrix: [], legend: [], cache: null, total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
   }
 
   const promptGroup = enrichGroup(promptCounted, knownPromptTokens);
-  const outputGroup = enrichGroup(outputCounted, knownOutputTokens);
-  const unit = promptGroup.unit === 'tok' || outputGroup.unit === 'tok' ? 'tok' : 'words';
-  const promptConverted = convertGroup(promptGroup, unit);
-  const outputConverted = convertGroup(outputGroup, unit);
-  const enriched = [...promptConverted.segments, ...outputConverted.segments];
-  const total = promptConverted.total + outputConverted.total;
+  const unit = promptGroup.unit;
+  const enriched = promptGroup.segments;
+  const total = promptGroup.total;
   const cachedPrompt = cachedTokens === null || unit !== 'tok'
     ? null
-    : Math.min(Math.max(cachedTokens, 0), promptConverted.total);
+    : Math.min(Math.max(cachedTokens, 0), promptGroup.total);
 
   const legendCounter = new Map();
   for (const segment of enriched) {
@@ -341,8 +299,8 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
     const cellStart = cellIndex * CELL_TOKENS;
     const cellEnd = cellStart + capacity;
     let cache = null;
-    if (cachedPrompt !== null && cellStart < promptConverted.total) {
-      const promptEnd = Math.min(cellEnd, promptConverted.total);
+    if (cachedPrompt !== null && cellStart < promptGroup.total) {
+      const promptEnd = Math.min(cellEnd, promptGroup.total);
       cache = promptEnd > cachedPrompt ? 'uncached' : 'cached';
     }
 
@@ -402,15 +360,15 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false, extr
     cache: cachedPrompt === null ? null : {
       color: CACHE_COLOR,
       cached: cachedPrompt,
-      uncached: Math.max(0, promptConverted.total - cachedPrompt),
+      uncached: Math.max(0, promptGroup.total - cachedPrompt),
       cachedLabel: `${formatCount(cachedPrompt)} ${unit}`,
-      uncachedLabel: `${formatCount(Math.max(0, promptConverted.total - cachedPrompt))} ${unit}`
+      uncachedLabel: `${formatCount(Math.max(0, promptGroup.total - cachedPrompt))} ${unit}`
     },
     total,
     unit,
     approx: enriched.some(segment => segment.approx),
-    known: promptConverted.known || outputConverted.known,
-    exactApplied: promptConverted.exactApplied || outputConverted.exactApplied,
+    known: promptGroup.known,
+    exactApplied: promptGroup.exactApplied,
     cellTokens: CELL_TOKENS
   };
 }
@@ -606,38 +564,8 @@ export async function setup(api, extension) {
       countReasoning() {
         return settings.countReasoning;
       },
-      outputSegments() {
-        const parts = this.context?.extra?.parts;
-        if (!Array.isArray(parts)) return [];
-        const segments = [];
-        parts.forEach((part, index) => {
-          if (part.type === 'reasoning') {
-            if (String(part.text ?? '').trim()) {
-              segments.push({ category: 'reasoning', text: part.text, exact: this.outputCounts[`${index}:text`] });
-            }
-            return;
-          }
-          if (part.type === 'text') {
-            if (String(part.text ?? '').trim()) {
-              segments.push({ category: 'response', text: part.text, exact: this.outputCounts[`${index}:text`] });
-            }
-            return;
-          }
-          if (part.type === 'tool') {
-            const callText = `${part.name || ''} ${part.arguments || ''}`.trim();
-            if (callText) {
-              segments.push({ category: 'tool-call', text: callText, exact: this.outputCounts[`${index}:call`] });
-            }
-            const resultText = part.result || part.display || part.error || '';
-            if (String(resultText).trim()) {
-              segments.push({ category: 'tool', text: resultText, exact: this.outputCounts[`${index}:result`] });
-            }
-          }
-        });
-        return segments;
-      },
       contextMap() {
-        return buildContextMap(this.context, this.exactCounts, this.countReasoning, this.outputSegments);
+        return buildContextMap(this.context, this.exactCounts, this.countReasoning);
       },
       outputParts() {
         const parts = this.context?.extra?.parts;
