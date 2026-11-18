@@ -50,6 +50,14 @@ import {
   testProviderConnection
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
+import {
+  createImagegenProfile,
+  deleteImagegenProfile,
+  generateImage,
+  listImagegenProfiles,
+  listImagegenProviders,
+  updateImagegenProfile
+} from './lib/imagegen.js';
 
 const PORT = Number(process.env.PORT || 9123);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -551,6 +559,122 @@ async function handleCharacterRoutes(request, response, pathname) {
   return true;
 }
 
+function sendImagegenError(response, error) {
+  const status = Number.isInteger(error?.status) ? error.status : 500;
+  if (status >= 500) console.error(error);
+  sendJson(response, status, { error: error?.message || 'Image generation request failed' });
+}
+
+async function handleImagegenRoutes(request, response, pathname) {
+  if (pathname === '/api/imagegen/providers') {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const user = await requireUser(request, response);
+    if (!user) return true;
+    sendJson(response, 200, { providers: await listImagegenProviders(user) });
+    return true;
+  }
+
+  if (pathname === '/api/imagegen/profiles') {
+    const user = await requireUser(request, response);
+    if (!user) return true;
+    if (request.method === 'GET') {
+      sendJson(response, 200, { profiles: await listImagegenProfiles(user) });
+      return true;
+    }
+    if (request.method === 'POST') {
+      let body;
+      try {
+        body = await readJson(request);
+      } catch {
+        sendJson(response, 400, { error: 'Invalid JSON body' });
+        return true;
+      }
+      try {
+        sendJson(response, 201, { profile: await createImagegenProfile(user, body) });
+      } catch (error) {
+        sendImagegenError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
+  if (pathname === '/api/imagegen/generate') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const user = await requireUser(request, response);
+    if (!user) return true;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!response.writableEnded) controller.abort();
+    };
+    response.on('close', onClose);
+    try {
+      sendJson(response, 200, await generateImage(user, body, { signal: controller.signal }));
+    } catch (error) {
+      sendImagegenError(response, error);
+    } finally {
+      response.off('close', onClose);
+    }
+    return true;
+  }
+
+  const profileMatch = pathname.match(/^\/api\/imagegen\/profiles\/([^/]+)$/);
+  if (!profileMatch) return false;
+
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  let name;
+  try {
+    name = decodeURIComponent(profileMatch[1]);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid profile name' });
+    return true;
+  }
+
+  if (request.method === 'PUT') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Invalid JSON body' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, { profile: await updateImagegenProfile(user, name, body) });
+    } catch (error) {
+      sendImagegenError(response, error);
+    }
+    return true;
+  }
+
+  if (request.method === 'DELETE') {
+    try {
+      sendJson(response, 200, await deleteImagegenProfile(user, name));
+    } catch (error) {
+      sendImagegenError(response, error);
+    }
+    return true;
+  }
+
+  sendJson(response, 405, { error: 'Method not allowed' });
+  return true;
+}
+
 async function handleProviderRoutes(request, response, pathname) {
   const match = pathname.match(/^\/api\/providers\/([^/]+)(?:\/(models|test))?$/);
   if (!match) return false;
@@ -871,6 +995,11 @@ async function handleApi(request, response, pathname) {
     }
     sendJson(response, 405, { error: 'Method not allowed' });
     return;
+  }
+
+  if (pathname.startsWith('/api/imagegen/')) {
+    const handled = await handleImagegenRoutes(request, response, pathname);
+    if (handled) return;
   }
 
   if (request.method === 'GET' && pathname === '/api/extensions') {

@@ -1045,6 +1045,9 @@
                     <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
                   </div>
+                  <div v-else-if="settingsCategory === 'imagegen'" class="settings-options">
+                    <imagegen-profiles></imagegen-profiles>
+                  </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>
                   </div>

@@ -78,6 +78,17 @@ export const api = {
   providerModels: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}/models`, 'POST', provider),
   testProvider: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}/test`, 'POST', provider),
   countTokens: payload => jsonRequest('/api/token-count', 'POST', payload),
+  imagegenProviders: () => request('/api/imagegen/providers'),
+  imagegenProfiles: () => request('/api/imagegen/profiles'),
+  createImagegenProfile: profile => jsonRequest('/api/imagegen/profiles', 'POST', profile),
+  updateImagegenProfile: (name, profile) => jsonRequest(`/api/imagegen/profiles/${encodeURIComponent(name)}`, 'PUT', profile),
+  deleteImagegenProfile: name => jsonRequest(`/api/imagegen/profiles/${encodeURIComponent(name)}`, 'DELETE'),
+  imagegenGenerate: (payload, options = {}) => request('/api/imagegen/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: options.signal
+  }),
   tools: () => request('/api/tools'),
   saveTools: tools => jsonRequest('/api/tools', 'PUT', { tools }),
   extensions: () => request('/api/extensions'),

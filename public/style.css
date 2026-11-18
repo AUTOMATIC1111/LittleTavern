@@ -3530,3 +3530,90 @@ small {
   cursor: default;
 }
 
+
+.imagegen-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.imagegen-profile-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.imagegen-profile-toolbar select {
+  flex: 1;
+  min-width: 200px;
+}
+
+.imagegen-profile-row,
+.imagegen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.imagegen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.8rem;
+  background: rgba(35, 42, 52, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.imagegen-field textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+
+.imagegen-field small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.imagegen-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.imagegen-checkbox input {
+  width: auto;
+}
+
+.imagegen-clear-secret {
+  align-self: flex-start;
+  padding: 0.3rem 0.55rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.imagegen-clear-secret:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.imagegen-section-title {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.imagegen-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

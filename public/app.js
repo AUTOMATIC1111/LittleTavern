@@ -21,6 +21,7 @@ import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
 import ExtensionAnchor from './components/extension-anchor.js';
+import ImagegenProfiles from './components/imagegen-profiles.js';
 
 let streamParser = null;
 
@@ -540,7 +541,8 @@ const app = createApp({
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
         { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page' },
-        { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' }
+        { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
+        { id: 'imagegen', label: 'Image Generation', keywords: 'image generation imagegen images profiles provider checkpoint sampler diffusion' }
       ],
       uiSettings: {
         blur: true,
@@ -3715,6 +3717,7 @@ window.tavern = extensionApi;
 app.component('editable-picker', EditablePicker);
 app.component('slider-input', SliderInput);
 app.component('extension-anchor', ExtensionAnchor);
+app.component('imagegen-profiles', ImagegenProfiles);
 
 loadExtensions(extensionApi)
   .catch(error => console.error('Failed to load extensions', error))

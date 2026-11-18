@@ -10,20 +10,21 @@ lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/context.js: per-user context builder layout, lifecycle prompt overrides, and template persistence
 lib/tools.js: per-user enabled tool state
-lib/extensions.js: extension manifests, client/backend/server module discovery, enablement, and style aggregation
+lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, and avatar storage
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
+lib/imagegen.js: extension image generation providers, named profiles, config validation, and generation requests
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat, settings, and extension views
-public/app.js: Vue application state, session flow, and tool calling loop
-public/http.js: client HTTP helpers
-public/api.js: public extension API facade including prompt transforms, raw generation, and provider metadata
+public/index.html: Vue shell and profile picker, tabbed chat, settings including image generation profiles, and extension views
+public/app.js: Vue application state, session flow, tool calling loop, and settings categories
+public/http.js: client HTTP helpers including image generation profile and generation requests
+public/api.js: public extension API facade including prompt transforms, raw generation, image generation, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, settings panel, tab, and body registries
 public/extension-core/activity.js: shared busy state for extensions
@@ -37,6 +38,7 @@ public/prompt.js: prompt assembly for generation
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
+public/components/imagegen-profiles.js: Image Generation settings profile list and provider-driven editor
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
@@ -70,6 +72,8 @@ extensions/backend-vllm/manifest.json: vLLM backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/manifest.json: OpenCode Go backend extension manifest
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting, and session headers
+extensions/imagegen-a1111/manifest.json: AUTOMATIC1111 image generation provider manifest
+extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
 extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
@@ -93,6 +97,7 @@ tests/parser.test.js: markdown escaping and rendering tests
 tests/prompt.test.js: prompt assembly tests
 tests/context.test.js: context builder normalization, storage, and template tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
+tests/imagegen.test.js: image generation provider discovery, profile storage, masking, validation, and generation tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, and clamping tests
 tests/tools.test.js: enabled tool state tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests

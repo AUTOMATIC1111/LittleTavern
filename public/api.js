@@ -382,6 +382,33 @@ export const api = Object.freeze({
     }
   }),
 
+  imagegen: Object.freeze({
+    /**
+     * Generate images through a named image generation profile.
+     * @param {{profile: string, prompt: string}} request
+     * @param {{signal?: AbortSignal}} [options]
+     * @returns {Promise<{images: Object[]}>}
+     */
+    generate(request, options = {}) {
+      if (!request || typeof request !== 'object' || Array.isArray(request)) {
+        throw new Error('Image generation request must be an object');
+      }
+      if (typeof request.profile !== 'string' || !request.profile.trim()) {
+        throw new Error('Image generation profile is required');
+      }
+      if (typeof request.prompt !== 'string' || !request.prompt.trim()) {
+        throw new Error('Image generation prompt is required');
+      }
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('Image generation options must be an object');
+      }
+      return httpApi.imagegenGenerate(
+        { profile: request.profile, prompt: request.prompt },
+        { signal: options.signal }
+      );
+    }
+  }),
+
   tools: Object.freeze({
     /**
      * Register a tool the model can call. Tools are disabled until the user

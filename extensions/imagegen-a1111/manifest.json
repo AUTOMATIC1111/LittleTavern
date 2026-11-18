@@ -1,0 +1,5 @@
+{
+  "name": "AUTOMATIC1111 Image Generation",
+  "version": "1.0.0",
+  "description": "Image generation provider for the Stable Diffusion WebUI API."
+}
