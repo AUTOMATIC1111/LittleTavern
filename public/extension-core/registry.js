@@ -11,9 +11,11 @@ export const swipeExtraKeys = new Set();
 export const uiTabs = reactive([]);
 export const sidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
+export const contextPrompts = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
+const CONTEXT_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
 
 function register(list, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -155,6 +157,48 @@ export function registerGenerationOption(provider) {
   return () => {
     const index = generationOptions.indexOf(provider);
     if (index !== -1) generationOptions.splice(index, 1);
+  };
+}
+
+export function registerContextPrompt(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Context prompt must be an object');
+  }
+  if (typeof item.id !== 'string' || !CONTEXT_PROMPT_ID.test(item.id)) {
+    throw new Error('Context prompt id must use an extension.prompt format');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Context prompt label is required');
+  }
+  if (item.role !== 'system' && item.role !== 'user' && item.role !== 'assistant') {
+    throw new Error('Context prompt role is invalid');
+  }
+  if (typeof item.text !== 'string') {
+    throw new Error('Context prompt text is required');
+  }
+  if (item.description !== undefined && typeof item.description !== 'string') {
+    throw new Error('Context prompt description must be a string');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Context prompt order must be a number');
+  }
+  if (contextPrompts.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate context prompt id: ${item.id}`);
+  }
+
+  const prompt = {
+    id: item.id,
+    label: item.label.trim(),
+    description: item.description || '',
+    role: item.role,
+    text: item.text,
+    order: Number.isFinite(item.order) ? item.order : 0
+  };
+  contextPrompts.push(prompt);
+
+  return () => {
+    const index = contextPrompts.indexOf(prompt);
+    if (index !== -1) contextPrompts.splice(index, 1);
   };
 }
 

@@ -1,5 +1,6 @@
 import { computed, onMounted, reactive } from 'vue';
 import { api as httpApi } from '../http.js';
+import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -279,6 +280,7 @@ export default {
       state.error = '';
       try {
         await Promise.all([loadProviders(), loadConnections(), loadProfiles()]);
+        refreshImagegenStatus().catch(() => {});
         if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
         else if (availableConnections.value.length > 0) newProfile();
       } catch (error) {
@@ -310,8 +312,8 @@ export default {
           ? await httpApi.updateImagegenProfile(state.originalName, payload)
           : await httpApi.createImagegenProfile(payload);
         await loadProfiles();
+        refreshImagegenStatus().catch(() => {});
         if (data?.profile?.name) selectProfile(data.profile.name);
-        state.message = 'Profile saved.';
       } catch (error) {
         state.error = error.message;
       } finally {
@@ -328,6 +330,7 @@ export default {
       try {
         await httpApi.deleteImagegenProfile(state.originalName);
         await loadProfiles();
+        refreshImagegenStatus().catch(() => {});
         if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
         else newProfile();
         state.message = 'Profile deleted.';

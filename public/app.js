@@ -16,9 +16,10 @@ import { api as extensionApi } from './api.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { bindApp } from './extension-core/services.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, cancellable as activityCancellable, end as endActivity, busy as activityBusy } from './extension-core/activity.js';
-import { actionButtons as registeredActionButtons, collectGenerationOptions, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, toolBodyRenderers, uiTabs } from './extension-core/registry.js';
+import { actionButtons as registeredActionButtons, collectGenerationOptions, contextPrompts as registeredContextPrompts, messageBodyRenderers, promptTransforms, reasoningBodyRenderers, settingsPanels, sidebarTabs, swipeExtraKeys, toolBodyRenderers, uiTabs } from './extension-core/registry.js';
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { loadExtensions } from './extension-core/loader.js';
+import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { registeredTools } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -880,7 +881,18 @@ const app = createApp({
       return this.allSettingsCategories.filter(category => `${category.label} ${category.keywords || ''}`.toLowerCase().includes(query));
     },
     contextPromptEntries() {
-      return Object.entries(this.contextPromptDefinitions).map(([key, definition]) => ({ key, ...definition }));
+      const entries = Object.entries(this.contextPromptDefinitions).map(([key, definition]) => ({ key, ...definition }));
+      const extensionPrompts = registeredContextPrompts.slice().sort((left, right) => left.order - right.order);
+      for (const prompt of extensionPrompts) {
+        entries.push({
+          key: prompt.id,
+          label: prompt.label,
+          description: prompt.description,
+          role: prompt.role,
+          text: prompt.text
+        });
+      }
+      return entries;
     },
     contextMergeDescription() {
       return this.contextMergeOptions.find(option => option.id === this.contextDoc?.merge)?.description || '';
@@ -960,6 +972,7 @@ const app = createApp({
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('click', this.handleDocumentClick);
+    refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
   },
   beforeUnmount() {
@@ -1293,6 +1306,19 @@ const app = createApp({
         this.contextDoc = createDefaultContext();
         this.contextError = error.message;
       }
+      this.ensureContextPrompts();
+    },
+    ensureContextPrompts() {
+      if (!this.contextDoc) return;
+      if (!this.contextDoc.prompts || typeof this.contextDoc.prompts !== 'object') {
+        this.contextDoc.prompts = {};
+      }
+      for (const entry of this.contextPromptEntries) {
+        const current = this.contextDoc.prompts[entry.key];
+        if (!current || typeof current !== 'object') {
+          this.contextDoc.prompts[entry.key] = { role: entry.role, text: entry.text };
+        }
+      }
     },
     async saveContext() {
       if (!this.contextDoc || this.contextSaving) return false;
@@ -1416,7 +1442,7 @@ const app = createApp({
       }
     },
     resetLifecyclePrompt(key) {
-      const definition = this.contextPromptDefinitions[key];
+      const definition = this.contextPromptEntries.find(entry => entry.key === key);
       if (!definition || !this.contextDoc) return;
       this.contextDoc.prompts[key] = { role: definition.role, text: definition.text };
     },
@@ -1424,6 +1450,7 @@ const app = createApp({
       if (!this.contextDoc) return;
       if (!window.confirm('Reset the context builder to defaults?')) return;
       this.contextDoc = createDefaultContext();
+      this.ensureContextPrompts();
       await this.saveContext();
     },
     triggerContextImport() {
@@ -1438,6 +1465,7 @@ const app = createApp({
       try {
         const text = await file.text();
         this.contextDoc = parseContextTemplate(text);
+        this.ensureContextPrompts();
         await this.saveContext();
       } catch (error) {
         this.showError(error.message, 'Import failed');
@@ -1457,7 +1485,7 @@ const app = createApp({
       setTimeout(() => URL.revokeObjectURL(url), 0);
     },
     resolveLifecyclePrompt(key) {
-      const definition = this.contextPromptDefinitions[key];
+      const definition = this.contextPromptEntries.find(entry => entry.key === key);
       if (!definition) throw new Error(`Unknown lifecycle prompt: ${key}`);
       const entry = this.contextDoc?.prompts?.[key];
       const role = entry && this.contextRoleOptions.some(option => option.id === entry.role)

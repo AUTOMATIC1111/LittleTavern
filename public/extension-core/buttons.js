@@ -51,8 +51,13 @@ export function normalizeActionButtonLayout(value) {
 }
 
 export function actionButtonDefaultPlacement(item) {
-  if (item.scope === 'last') return item.menu ? 'chatboxMenu' : 'chatbox';
-  return item.menu ? 'messageMenu' : 'message';
+  const fallback = item.scope === 'last'
+    ? (item.menu ? 'chatboxMenu' : 'chatbox')
+    : (item.menu ? 'messageMenu' : 'message');
+  if (ACTION_PLACEMENTS.has(item.defaultPlacement) && actionButtonAllowedPlacements(item).has(item.defaultPlacement)) {
+    return item.defaultPlacement;
+  }
+  return fallback;
 }
 
 function actionButtonAllowedPlacements(item) {
@@ -80,7 +85,7 @@ function normalizeButton(item) {
     menu,
     label: item.label || item.id,
     icon: item.icon || 'icon-actions-default',
-    defaultPlacement: actionButtonDefaultPlacement({ scope, menu }),
+    defaultPlacement: actionButtonDefaultPlacement({ scope, menu, defaultPlacement: item.defaultPlacement }),
     order: Number.isFinite(item.order) ? item.order : 0
   };
 }

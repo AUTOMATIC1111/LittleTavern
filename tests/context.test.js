@@ -64,6 +64,24 @@ test('saves and reloads a normalized context', async () => {
   assert.deepEqual(loaded, saved);
 });
 
+test('preserves extension prompt overrides through export and import', () => {
+  const normalized = shared.normalizeContextDocument({
+    prompts: {
+      'imagegen-chat.prompt': { role: 'assistant', text: 'Scene prompt.' },
+      'backgrounds.prompt': { role: 'user', text: 'Background prompt.' },
+      unknown: { role: 'user', text: 'drop me' }
+    }
+  });
+  assert.equal(normalized.prompts['imagegen-chat.prompt'].role, 'assistant');
+  assert.equal(normalized.prompts['imagegen-chat.prompt'].text, 'Scene prompt.');
+  assert.equal(normalized.prompts['backgrounds.prompt'].role, 'user');
+  assert.equal(normalized.prompts.unknown, undefined);
+
+  const template = shared.serializeContextTemplate(normalized);
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.equal(imported.prompts['backgrounds.prompt'].text, 'Background prompt.');
+});
+
 test('writes the LittleTavern format near the top of the stored template', async () => {
   const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
   const parsed = JSON.parse(raw);

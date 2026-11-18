@@ -89,6 +89,8 @@ const FIELD_IDS = new Set(FIELD_DEFINITIONS.map(field => field.id));
 const KIND_IDS = new Set(BLOCK_KINDS);
 const ROLE_IDS = new Set(BLOCK_ROLES);
 const MERGE_IDS = new Set(MERGE_MODES);
+const EXTENSION_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
+const MAX_EXTENSION_PROMPTS = 32;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -247,6 +249,18 @@ export function normalizeContextDocument(input) {
       role: ROLE_IDS.has(entry.role) ? entry.role : definition.role,
       text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : definition.text
     };
+  }
+
+  let extensionPrompts = 0;
+  for (const [key, entry] of Object.entries(sourcePrompts)) {
+    if (Object.prototype.hasOwnProperty.call(prompts, key)) continue;
+    if (!EXTENSION_PROMPT_ID.test(key) || extensionPrompts >= MAX_EXTENSION_PROMPTS) continue;
+    if (!isPlainObject(entry)) continue;
+    prompts[key] = {
+      role: ROLE_IDS.has(entry.role) ? entry.role : 'system',
+      text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : ''
+    };
+    extensionPrompts += 1;
   }
 
   return {

@@ -31,6 +31,13 @@ test('builds default placements from scope and menu flags', () => {
   assert.equal(placements[MESSAGE_DROPDOWN_ID], 'messageMenu');
 });
 
+test('honors an explicit default placement', () => {
+  const catalog = buildActionButtonCatalog([
+    { id: 'backgrounds.generate', label: 'Generate background', icon: 'icon-image', scope: 'last', menu: false, defaultPlacement: 'hidden' }
+  ], { order: [], placements: {} });
+  assert.equal(catalog.find(item => item.id === 'backgrounds.generate').placement, 'hidden');
+});
+
 test('keeps stored order and applies allowed placements', () => {
   const catalog = buildActionButtonCatalog(allButtons, {
     order: ['imagegen-chat.button', 'message-editing.edit', 'message-continue.button'],

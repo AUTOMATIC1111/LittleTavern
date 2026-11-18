@@ -1,5 +1,7 @@
 import { reactive } from 'vue';
 
+const DEFAULT_PROMPT = 'Describe a background scene as a concise image generation prompt. Focus on the setting, architecture, landscape, lighting, weather, time of day, colors, and mood. Avoid characters, text, dialogue, and close-up subjects. Use comma-separated visual phrases. Do not include explanations, markdown, or quotation marks.';
+
 function labelFor(file) {
   return file
     .replace(/\.[^.]+$/, '')
@@ -24,6 +26,12 @@ export async function setup(api, extension) {
     loading: true,
     uploading: false,
     deleting: '',
+    error: '',
+    profile: ''
+  });
+  const profiles = reactive([]);
+  const profileState = reactive({
+    loading: false,
     error: ''
   });
   const root = document.documentElement;
@@ -38,9 +46,43 @@ export async function setup(api, extension) {
     state.selectedKey = image ? keyOf(image) : '';
   }
 
-  async function saveSelection(image) {
+  async function saveStorage(partial) {
     const data = await api.storage.get(extension.id);
-    await api.storage.set(extension.id, { ...data, background: storedSelection(image) });
+    await api.storage.set(extension.id, { ...data, ...partial });
+  }
+
+  async function saveSelection(image) {
+    await saveStorage({ background: storedSelection(image) });
+  }
+
+  async function setProfile(name) {
+    const previous = state.profile;
+    state.profile = name;
+    try {
+      await saveStorage({ profile: name });
+    } catch (error) {
+      state.profile = previous;
+      api.ui.notify(error.message);
+    }
+  }
+
+  async function loadProfiles() {
+    if (profileState.loading) return;
+    profileState.loading = true;
+    profileState.error = '';
+    try {
+      const response = await fetch('/api/imagegen/profiles', { cache: 'no-store' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'Failed to load image profiles');
+      const available = (Array.isArray(data?.profiles) ? data.profiles : [])
+        .filter(profile => profile.available !== false)
+        .map(profile => ({ name: profile.name }));
+      profiles.splice(0, profiles.length, ...available);
+    } catch (error) {
+      profileState.error = error.message;
+    } finally {
+      profileState.loading = false;
+    }
   }
 
   async function choose(image) {
@@ -140,7 +182,7 @@ export async function setup(api, extension) {
   }
 
   function cardStyle(background) {
-    return { backgroundImage: `url("${background.url}")` };
+    return { '--background-card-image': `url("${background.url}")` };
   }
 
   function isSelected(background) {
@@ -202,6 +244,71 @@ export async function setup(api, extension) {
     }
   };
 
+  const BackgroundsSettings = {
+    template: `
+      <div class="backgrounds-settings">
+        <label class="settings-field">
+          <span class="settings-field-head"><span>Profile</span></span>
+          <select :value="state.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
+            <option value="">Select a profile</option>
+            <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
+          </select>
+          <small>Used by the Generate background button in the chat composer.</small>
+        </label>
+        <p v-if="profileState.error" class="error">{{ profileState.error }}</p>
+        <p v-else-if="!profileState.loading && !profiles.length" class="muted">No image generation profiles. Create one in Image gen - profiles.</p>
+      </div>
+    `,
+    computed: {
+      state() {
+        return state;
+      },
+      profiles() {
+        return profiles;
+      },
+      profileState() {
+        return profileState;
+      }
+    },
+    methods: {
+      chooseProfile(event) {
+        setProfile(event.target.value);
+      }
+    },
+    mounted() {
+      loadProfiles();
+    }
+  };
+
+
+  const GenerateBackgroundButton = {
+    template: `
+      <button type="button" class="message-action backgrounds-generate" :disabled="disabled" title="Generate background" aria-label="Generate background" @click="run">
+        <span class="icon icon-backgrounds-generate" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      disabled() {
+        return api.activity.busy.value;
+      }
+    },
+    methods: {
+      run() {
+        const instruction = api.context.prompt('backgrounds.prompt');
+        api.ui.openImageTab({
+          label: 'BCGR',
+          icon: 'icon-backgrounds-generate',
+          profile: state.profile,
+          instruction: instruction.text,
+          instructionRole: instruction.role,
+          settingsLabel: 'Backgrounds',
+          promptHint: 'Set the prompt in the Context Builder tab.',
+          addToChat: true
+        });
+      }
+    }
+  };
+
   const disposeTab = api.ui.registerTab({
     id: 'backgrounds',
     label: 'Backgrounds',
@@ -209,17 +316,52 @@ export async function setup(api, extension) {
     component: BackgroundsPanel,
     order: 10
   });
+  const disposeGenerateButton = api.ui.registerActionButton({
+    id: 'backgrounds.generate',
+    component: GenerateBackgroundButton,
+    scope: 'last',
+    menu: false,
+    label: 'Generate background',
+    icon: 'icon-backgrounds-generate',
+    defaultPlacement: 'hidden',
+    order: 11,
+    when: () => api.imagegen.available.value
+  });
+  const disposeSettings = api.ui.registerSettingsPanel({
+    extension,
+    component: BackgroundsSettings,
+    order: 31
+  });
+  const disposePrompt = api.context.registerPrompt({
+    id: 'backgrounds.prompt',
+    label: 'Prompt for generating background',
+    description: 'Prompt used to turn the recent chat into a background image prompt before generating.',
+    role: 'system',
+    text: DEFAULT_PROMPT,
+    order: 20
+  });
+  const offBackgroundsChanged = api.events.on('backgroundsChanged', () => {
+    loadImages();
+  });
 
   await loadImages();
   try {
     const data = await api.storage.get(extension.id);
+    if (typeof data.profile === 'string') state.profile = data.profile;
     apply(findSelection(data.background));
   } catch (error) {
     console.error('Failed to load selected background', error);
   }
+  try {
+    await api.imagegen.refresh();
+  } catch {}
 
   return () => {
     disposeTab();
+    disposeGenerateButton();
+    disposeSettings();
+    disposePrompt();
+    offBackgroundsChanged();
     root.style.removeProperty('--tavern-background-image');
   };
 }

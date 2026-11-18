@@ -23,10 +23,14 @@ import {
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
+import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
+import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
+import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerActionButton,
   registerAnchor,
+  registerContextPrompt,
   registerMessageBody,
   collectGenerationOptions,
   registerGenerationOption,
@@ -80,6 +84,7 @@ import {
  * @property {string} label Name shown in the action button configuration.
  * @property {string} icon CSS icon class shown in the action button configuration.
  * @property {boolean} [menu] Default to the dropdown placement.
+ * @property {'chatbox'|'chatboxMenu'|'message'|'messageMenu'|'hidden'} [defaultPlacement] Initial placement.
  * @property {(context: {message?: MessageLike, index?: number, area: 'message'|'chatbox'}) => boolean} [when]
  * @property {number} [order]
  */
@@ -204,6 +209,9 @@ function validateActionButton(action) {
   }
   if (action.menu !== undefined && typeof action.menu !== 'boolean') {
     throw new Error('Action button menu must be a boolean');
+  }
+  if (action.defaultPlacement !== undefined && !ACTION_PLACEMENTS.has(action.defaultPlacement)) {
+    throw new Error('Action button default placement is invalid');
   }
   return {
     ...action,
@@ -427,14 +435,25 @@ export const api = Object.freeze({
     },
 
     /**
-     * Resolve a lifecycle prompt from the Context Builder.
-     * Disabled overrides return the built-in default text.
-     * @param {'impersonate'|'impersonate_draft'|'continue_character'|'continue_user'|'continue_empty'} key
+     * Resolve a prompt override from the Context Builder.
+     * Accepts lifecycle keys and ids registered through registerPrompt().
+     * @param {string} key
      * @returns {{role: string, text: string}}
      */
     prompt(key) {
       if (typeof key !== 'string' || !key) throw new Error('prompt key is required');
       return getLifecyclePrompt(key);
+    },
+
+    /**
+     * Register a prompt override that appears in the Context Builder and is
+     * stored in the exported context template. Its id must use the
+     * extension.prompt format, for example imagegen-chat.prompt.
+     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number}} prompt
+     * @returns {() => void} Unregister function.
+     */
+    registerPrompt(prompt) {
+      return registerContextPrompt(prompt);
     }
   }),
 
@@ -517,6 +536,37 @@ export const api = Object.freeze({
         { profile: request.profile, prompt: request.prompt },
         { signal: options.signal }
       );
+    },
+
+    /**
+     * Re-read image generation connections and profiles.
+     * @returns {Promise<void>}
+     */
+    refresh() {
+      return refreshImagegenStatus();
+    },
+
+    /**
+     * Whether at least one available image generation connection exists.
+     * Reactive, for Vue components and action button visibility.
+     * @type {import('vue').ComputedRef<boolean>}
+     */
+    available: imagegenAvailable,
+
+    /**
+     * Cached connections from the last refresh.
+     * @returns {Object[]}
+     */
+    connections() {
+      return imagegenStatus.connections.map(connection => ({ ...connection }));
+    },
+
+    /**
+     * Cached profiles from the last refresh.
+     * @returns {Object[]}
+     */
+    profiles() {
+      return imagegenStatus.profiles.map(profile => ({ ...profile }));
     }
   }),
 
@@ -671,6 +721,18 @@ export const api = Object.freeze({
     },
 
     /**
+     * Open the shared image generation temporary tab.
+     * It turns the current chat into an image prompt with the supplied
+     * instruction, generates an image, and offers to add it to chat or save it
+     * as a background.
+     * @param {{profile: string, instruction: string, instructionRole?: string, settingsLabel?: string, promptHint?: string, addToChat?: boolean, label?: string, icon?: string}} options
+     * @returns {{close: () => void}}
+     */
+    openImageTab(options) {
+      return openImageTabService(options);
+    },
+
+    /**
      * Close the active temporary tab and return to chat.
      */
     closeTemporaryTab() {
@@ -769,6 +831,7 @@ export const api = Object.freeze({
      * - streamDelta: { text: string }
      * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }
+     * - backgroundsChanged: { image: Object|null }
      * @param {string} name
      * @param {(payload: any) => void} handler
      * @returns {() => void} Unsubscribe function.

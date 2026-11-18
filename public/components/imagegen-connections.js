@@ -1,5 +1,6 @@
 import { computed, onMounted, reactive } from 'vue';
 import { api as httpApi } from '../http.js';
+import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 import { ImagegenField } from './imagegen-profiles.js';
 
 function clone(value) {
@@ -167,6 +168,7 @@ export default {
       state.error = '';
       try {
         await Promise.all([loadProviders(), loadConnections()]);
+        refreshImagegenStatus().catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else if (state.providers.length > 0) newConnection();
       } catch (error) {
@@ -196,6 +198,7 @@ export default {
           ? await httpApi.updateImagegenConnection(state.originalName, payload)
           : await httpApi.createImagegenConnection(payload);
         await loadConnections();
+        refreshImagegenStatus().catch(() => {});
         if (data?.connection?.name) selectConnection(data.connection.name);
         state.message = 'Connection saved.';
       } catch (error) {
@@ -214,6 +217,7 @@ export default {
       try {
         await httpApi.deleteImagegenConnection(state.originalName);
         await loadConnections();
+        refreshImagegenStatus().catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else newConnection();
         state.message = 'Connection deleted.';
