@@ -82,6 +82,24 @@ test('preserves extension prompt overrides through export and import', () => {
   assert.equal(imported.prompts['backgrounds.prompt'].text, 'Background prompt.');
 });
 
+test('defaults the system message wrappers and preserves overrides', () => {
+  const context = shared.createDefaultContext();
+  assert.deepEqual(context.systemMessage, { before: '<System>', after: '</System>' });
+
+  const normalized = shared.normalizeContextDocument({
+    systemMessage: { before: '[SYSTEM]', after: '[/SYSTEM]' }
+  });
+  assert.deepEqual(normalized.systemMessage, { before: '[SYSTEM]', after: '[/SYSTEM]' });
+
+  const blank = shared.normalizeContextDocument({ systemMessage: { before: '', after: '' } });
+  assert.deepEqual(blank.systemMessage, { before: '', after: '' });
+
+  const template = shared.serializeContextTemplate(normalized);
+  assert.deepEqual(template.systemMessage, { before: '[SYSTEM]', after: '[/SYSTEM]' });
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.deepEqual(imported.systemMessage, { before: '[SYSTEM]', after: '[/SYSTEM]' });
+});
+
 test('writes the LittleTavern format near the top of the stored template', async () => {
   const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
   const parsed = JSON.parse(raw);

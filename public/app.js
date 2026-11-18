@@ -1,9 +1,10 @@
 import { createApp } from 'vue';
 import { api as httpApi, streamGenerate } from './http.js';
 import { MarkdownStreamParser, parseMarkdown } from './parser.js';
-import { buildPrompt, buildPromptWithSegments } from './prompt.js';
+import { buildPromptWithSegments } from './prompt.js';
 import {
   DEFAULT_LIFECYCLE_PROMPTS,
+  DEFAULT_SYSTEM_MESSAGE,
   FIELD_DEFINITIONS,
   MERGE_OPTIONS,
   ROLE_OPTIONS,
@@ -20,7 +21,7 @@ import { actionButtons as registeredActionButtons, collectGenerationOptions, con
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { loadExtensions } from './extension-core/loader.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
-import { registeredTools } from './extension-core/tools.js';
+import { registeredTools, toolDefinitionViews } from './extension-core/tools.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
 import ExtensionAnchor from './components/extension-anchor.js';
@@ -859,6 +860,12 @@ const app = createApp({
         enabled: group.tools.some(tool => this.toolsDraft[tool.id] === true)
       }));
     },
+    enabledToolDefinitionViews() {
+      return toolDefinitionViews(this.enabledToolDefinitions());
+    },
+    enabledToolDefinitionJson() {
+      return JSON.stringify(this.enabledToolDefinitions(), null, 2);
+    },
     extensionSidebarTabs() {
       return [...sidebarTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
     },
@@ -965,6 +972,9 @@ const app = createApp({
         this.sidebarTab = 'chats';
         this.savePanelState();
       }
+    },
+    contextPromptEntries() {
+      this.ensureContextPrompts();
     }
   },
   async mounted() {
@@ -1310,6 +1320,9 @@ const app = createApp({
     },
     ensureContextPrompts() {
       if (!this.contextDoc) return;
+      if (!this.contextDoc.systemMessage || typeof this.contextDoc.systemMessage !== 'object') {
+        this.contextDoc.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
+      }
       if (!this.contextDoc.prompts || typeof this.contextDoc.prompts !== 'object') {
         this.contextDoc.prompts = {};
       }
@@ -1327,6 +1340,7 @@ const app = createApp({
       try {
         const data = await httpApi.saveContext(this.contextDoc);
         this.contextDoc = data.context;
+        this.ensureContextPrompts();
         return true;
       } catch (error) {
         this.showError(error.message, 'Context not saved');
@@ -1445,6 +1459,10 @@ const app = createApp({
       const definition = this.contextPromptEntries.find(entry => entry.key === key);
       if (!definition || !this.contextDoc) return;
       this.contextDoc.prompts[key] = { role: definition.role, text: definition.text };
+    },
+    resetSystemMessage() {
+      if (!this.contextDoc) return;
+      this.contextDoc.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
     },
     async resetContext() {
       if (!this.contextDoc) return;
@@ -3065,6 +3083,54 @@ const app = createApp({
     extensionShowToast(toast) {
       this.showToast(toast);
     },
+    async assemblePrompt(options = {}) {
+      const end = Number.isInteger(options.end) ? options.end : this.messages.length;
+      const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
+      const targetMessage = options.targetMessage ?? null;
+      const continuation = options.continuation === true;
+      const history = this.messages.slice(0, end);
+      const card = await this.ensureCharacterCard();
+      const persona = await this.resolvePersona();
+      const promptMessages = applyPromptTransforms(history, {
+        chat: this.chatInfo(),
+        characterName: this.selectedCharacter.name,
+        userName: this.activeUserName,
+        mode,
+        targetIndex: options.targetIndex,
+        targetMessage,
+        allMessages: this.messages,
+        end,
+        generationExtra: options.generationExtra
+      });
+      let inputIndex = -1;
+      if (options.inputIndexMode === 'last-user') {
+        const last = promptMessages[promptMessages.length - 1];
+        if (last?.is_user && !last.is_system) inputIndex = promptMessages.length - 1;
+      } else if (options.inputIndexMode === 'target-user') {
+        if (targetMessage?.is_user && mode !== 'impersonate' && mode !== 'continue' && promptMessages.length > 0) {
+          inputIndex = promptMessages.length - 1;
+        }
+      }
+      const append = [];
+      if (typeof options.appendPrompt === 'string' && options.appendPrompt.trim()) {
+        append.push({
+          role: options.appendRole || 'user',
+          text: options.appendPrompt,
+          category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
+        });
+      }
+      if (continuation && this.contextDoc) {
+        const lifecycle = this.resolveLifecyclePrompt('continue_empty');
+        if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
+      }
+      const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
+        layout: this.contextDoc,
+        inputIndex,
+        append,
+        continuation: this.contextDoc ? false : continuation
+      });
+      return built;
+    },
     async extensionBuildMessageContext(index, options = {}) {
       if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');
       if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
@@ -3089,8 +3155,6 @@ const app = createApp({
         };
       }
 
-      const card = await this.ensureCharacterCard();
-      const persona = await this.resolvePersona();
       const includeTarget = options.includeTarget === true;
       const end = includeTarget ? index + 1 : (message.is_user ? index + 1 : index);
       const previous = index > 0 ? this.messages[index - 1] : null;
@@ -3105,32 +3169,16 @@ const app = createApp({
           !previous.is_system
         )));
       const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
-      const history = applyPromptTransforms(this.messages.slice(0, end), {
-        chat: this.chatInfo(),
-        characterName: this.selectedCharacter.name,
-        userName: this.activeUserName,
+      const built = await this.assemblePrompt({
+        end,
         mode,
         targetIndex: index,
         targetMessage: message,
-        allMessages: this.messages,
-        end
-      });
-      const inputIndex = message.is_user && mode !== 'impersonate' && mode !== 'continue' && history.length > 0
-        ? history.length - 1
-        : -1;
-      const append = [];
-      if (typeof options.appendPrompt === 'string' && options.appendPrompt.trim()) {
-        append.push({
-          role: options.appendRole || 'user',
-          text: options.appendPrompt,
-          category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
-        });
-      }
-      const built = buildPromptWithSegments(card, this.activeUserName, history, persona, {
-        layout: this.contextDoc,
-        inputIndex,
-        append,
-        continuation: this.contextDoc ? false : continuation
+        continuation,
+        inputIndexMode: 'target-user',
+        appendPrompt: options.appendPrompt,
+        appendRole: options.appendRole,
+        appendCategory: options.appendCategory
       });
       let tools = [];
       try {
@@ -3399,36 +3447,17 @@ const app = createApp({
         await this.ensureToolsLoaded();
         const toolDefinitions = this.enabledToolDefinitions();
         const toolMap = this.enabledToolMap();
-        const card = await this.ensureCharacterCard();
-        const persona = await this.resolvePersona();
-        const history = swipeIndex === null ? this.messages : this.messages.slice(0, swipeIndex);
-        const promptMessages = applyPromptTransforms(history, {
-          chat: this.chatInfo(),
-          characterName: this.selectedCharacter.name,
-          userName: this.activeUserName,
+        const end = swipeIndex === null ? this.messages.length : swipeIndex;
+        const built = await this.assemblePrompt({
+          end,
           mode: swipeIndex === null ? 'generation' : 'swipe',
           targetIndex: swipeIndex,
           targetMessage: swipeIndex === null ? null : this.messages[swipeIndex],
-          allMessages: this.messages,
-          end: history.length,
-          generationExtra
+          continuation,
+          generationExtra,
+          inputIndexMode: swipeIndex === null ? 'last-user' : 'none'
         });
-        let inputIndex = -1;
-        if (swipeIndex === null && promptMessages.length > 0) {
-          const last = promptMessages[promptMessages.length - 1];
-          if (last?.is_user && !last.is_system) inputIndex = promptMessages.length - 1;
-        }
-        const append = [];
-        if (continuation && this.contextDoc) {
-          const lifecycle = this.resolveLifecyclePrompt('continue_empty');
-          if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
-        }
-        const prompt = buildPrompt(card, this.activeUserName, promptMessages, persona, {
-          layout: this.contextDoc,
-          inputIndex,
-          append,
-          continuation: this.contextDoc ? false : continuation
-        });
+        const prompt = built.messages;
         const requestOptions = collectGenerationOptions({
           chat: this.chatInfo(),
           mode: swipeIndex === null ? 'generation' : 'swipe',

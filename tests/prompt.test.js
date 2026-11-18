@@ -346,6 +346,52 @@ test('appends lifecycle messages through the layout merge', () => {
   assert.deepEqual(built.segments.slice(-1), [{ category: 'continuation', text: 'Continue.' }]);
 });
 
+test('wraps system sections that appear after the start of the context', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    systemMessage: { before: '<System>', after: '</System>' },
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'text', enabled: true, role: 'system', text: 'Late rules.' },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Hi.' }
+  ], null, { layout, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'assistant', content: 'Hi.' },
+    { role: 'user', content: '<System>Late rules.</System>' }
+  ]);
+});
+
+test('keeps leading system sections as system when nothing comes before them', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    systemMessage: { before: '<System>', after: '</System>' },
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'First.' },
+      { kind: 'text', enabled: true, role: 'system', text: 'Second.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Hi.' }
+  ], null, { layout, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'First.' },
+    { role: 'system', content: 'Second.' },
+    { role: 'assistant', content: 'Hi.' }
+  ]);
+});
+
 test('renders persona fields with character block order and wrappers', () => {
   const layout = normalizeContextDocument({
     merge: 'off',

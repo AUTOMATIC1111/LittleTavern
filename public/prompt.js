@@ -144,7 +144,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
 
   appendMessagesToRendered(rendered, segments, options.append);
 
-  return { messages: mergeRendered(rendered, layout.merge), segments };
+  return { messages: wrapLooseSystemMessages(mergeRendered(rendered, layout.merge), layout.systemMessage), segments };
 }
 
 function renderPersonaContent(layout, character, userName, persona) {
@@ -281,6 +281,24 @@ function canMerge(left, right) {
   if (typeof left.message.content !== 'string' || typeof right.message.content !== 'string') return false;
   if (left.message.reasoning_content || right.message.reasoning_content) return false;
   return true;
+}
+
+function wrapLooseSystemMessages(messages, systemMessage) {
+  const before = String(systemMessage?.before ?? '');
+  const after = String(systemMessage?.after ?? '');
+  let seenNonSystem = false;
+  return messages.map(message => {
+    if (message?.role !== 'system') {
+      seenNonSystem = true;
+      return message;
+    }
+    if (!seenNonSystem) return message;
+    return {
+      ...message,
+      role: 'user',
+      content: `${before}${message.content ?? ''}${after}`
+    };
+  });
 }
 
 function toolResultText(part) {

@@ -10,6 +10,62 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function schemaType(schema) {
+  if (!isPlainObject(schema)) return '';
+  if (typeof schema.type === 'string') {
+    if (schema.type === 'array' && isPlainObject(schema.items) && typeof schema.items.type === 'string') {
+      return `array<${schema.items.type}>`;
+    }
+    return schema.type;
+  }
+  if (Array.isArray(schema.type)) return schema.type.join(' | ');
+  return '';
+}
+
+function schemaValues(schema) {
+  return Array.isArray(schema?.enum)
+    ? schema.enum.map(value => (typeof value === 'string' ? value : JSON.stringify(value)))
+    : [];
+}
+
+function schemaDefault(schema) {
+  return schema?.default === undefined ? '' : JSON.stringify(schema.default);
+}
+
+function toolParameterRows(schema, prefix = '', depth = 0, rows = []) {
+  if (!isPlainObject(schema) || !isPlainObject(schema.properties)) return rows;
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  for (const [key, value] of Object.entries(schema.properties)) {
+    if (!isPlainObject(value)) continue;
+    const name = prefix ? `${prefix}.${key}` : key;
+    rows.push({
+      key: `${name}:${depth}`,
+      name,
+      depth,
+      type: schemaType(value),
+      required: required.has(key),
+      description: typeof value.description === 'string' ? value.description : '',
+      values: schemaValues(value),
+      fallback: schemaDefault(value)
+    });
+    toolParameterRows(value, name, depth + 1, rows);
+    if (isPlainObject(value.items)) toolParameterRows(value.items, `${name}[]`, depth + 1, rows);
+  }
+  return rows;
+}
+
+export function toolDefinitionViews(tools) {
+  return (Array.isArray(tools) ? tools : []).map(tool => {
+    const fn = isPlainObject(tool?.function) ? tool.function : {};
+    return {
+      name: typeof fn.name === 'string' ? fn.name : '',
+      type: typeof tool?.type === 'string' ? tool.type : '',
+      description: typeof fn.description === 'string' ? fn.description : '',
+      parameters: toolParameterRows(fn.parameters)
+    };
+  });
+}
+
 export function registerTool(tool) {
   if (!isPlainObject(tool)) throw new Error('Tool must be an object');
 

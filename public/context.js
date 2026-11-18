@@ -52,6 +52,11 @@ export const PERSONA_FIELD_LABELS = {
 
 export const EMPTY_CONTINUATION_PROMPT = '[The user did not write anything. Continue the scene by writing more as an additional response.]';
 
+export const DEFAULT_SYSTEM_MESSAGE = Object.freeze({
+  before: '<System>',
+  after: '</System>'
+});
+
 export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
   impersonate: {
     label: 'Impersonate',
@@ -119,6 +124,14 @@ function defaultPromptEntry(key) {
 
 const DEFAULT_IDENTITY_TEXT = 'You are {{char}}. Stay in character.';
 
+function normalizeSystemMessage(input) {
+  const source = isPlainObject(input) ? input : {};
+  return {
+    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_SYSTEM_MESSAGE.before,
+    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_SYSTEM_MESSAGE.after
+  };
+}
+
 export function createDefaultContext() {
   const prompts = {};
   for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
@@ -126,6 +139,7 @@ export function createDefaultContext() {
     format: CONTEXT_FORMAT,
     version: CONTEXT_VERSION,
     merge: 'adjacent',
+    systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
       { id: 'description', kind: 'field', enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' },
@@ -267,6 +281,7 @@ export function normalizeContextDocument(input) {
     format: CONTEXT_FORMAT,
     version: CONTEXT_VERSION,
     merge,
+    systemMessage: normalizeSystemMessage(source.systemMessage),
     blocks,
     prompts
   };
@@ -279,6 +294,7 @@ export function serializeContextTemplate(context) {
     application: 'LittleTavern',
     version: CONTEXT_VERSION,
     merge: normalized.merge,
+    systemMessage: normalized.systemMessage,
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };

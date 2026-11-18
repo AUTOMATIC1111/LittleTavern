@@ -896,6 +896,37 @@
               </div>
               <p v-else class="empty">No tools are available. Enable an extension that provides tools.</p>
               <p v-if="toolsError" class="error">{{ toolsError }}</p>
+              <div v-if="enabledToolDefinitionViews.length" class="tool-definition-block">
+                <details class="tool-definitions">
+                  <summary>Tool definitions <span class="tool-definitions-count">{{ enabledToolDefinitionViews.length }}</span></summary>
+                  <div class="tool-definitions-list">
+                    <article v-for="tool in enabledToolDefinitionViews" :key="tool.name" class="tool-definition">
+                      <header class="tool-definition-head">
+                        <span class="tool-definition-name">{{ tool.name }}</span>
+                        <span v-if="tool.type" class="tool-definition-type">{{ tool.type }}</span>
+                      </header>
+                      <p v-if="tool.description" class="tool-definition-description">{{ tool.description }}</p>
+                      <div v-if="tool.parameters.length" class="tool-definition-params">
+                        <div v-for="param in tool.parameters" :key="param.key" class="tool-definition-param" :style="{ paddingLeft: (0.45 + param.depth * 0.9) + 'rem' }">
+                          <div class="tool-definition-param-head">
+                            <code class="tool-definition-param-name">{{ param.name }}</code>
+                            <span v-if="param.type" class="tool-definition-param-type">{{ param.type }}</span>
+                            <span v-if="param.required" class="tool-definition-param-required">required</span>
+                          </div>
+                          <p v-if="param.description" class="tool-definition-param-description">{{ param.description }}</p>
+                          <p v-if="param.values.length" class="tool-definition-param-meta">values: {{ param.values.join(', ') }}</p>
+                          <p v-if="param.fallback" class="tool-definition-param-meta">default: {{ param.fallback }}</p>
+                        </div>
+                      </div>
+                      <p v-else class="tool-definition-empty">No parameters.</p>
+                    </article>
+                  </div>
+                </details>
+                <details class="tool-definitions">
+                  <summary>Tool definitions JSON</summary>
+                  <pre class="tool-definitions-json">{{ enabledToolDefinitionJson }}</pre>
+                </details>
+              </div>
             </div>
           </section>
 
@@ -964,7 +995,8 @@
 
                 <h3 class="context-section-title">Prompt Overrides</h3>
                 <div class="context-prompt-list">
-                  <article v-for="entry in contextPromptEntries" :key="entry.key" class="context-prompt">
+                  <template v-for="entry in contextPromptEntries" :key="entry.key">
+                  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt">
                     <div class="context-handle" aria-hidden="true"></div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
@@ -978,6 +1010,22 @@
                         </button>
                       </div>
                       <textarea v-autosize v-model="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label"></textarea>
+                    </div>
+                  </article>
+                  </template>
+                  <article v-if="contextDoc.systemMessage" class="context-prompt">
+                    <div class="context-handle" aria-hidden="true"></div>
+                    <div class="context-prompt-main">
+                      <div class="context-prompt-head">
+                        <span class="context-prompt-title" title="Wraps system messages that appear after the start of the context, so they can be sent with the user role.">System Message</span>
+                        <span class="spacer"></span>
+                        <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetSystemMessage">
+                          <span class="icon icon-delete" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <textarea v-autosize v-model="contextDoc.systemMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
+                      <div class="context-system-message-label">System message text</div>
+                      <textarea v-autosize v-model="contextDoc.systemMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                     </div>
                   </article>
                   <extension-anchor name="context.prompts.after"></extension-anchor>
