@@ -488,6 +488,14 @@
                     <span class="character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
                     <button v-if="characterEditDirty" type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
                     <button v-if="characterEditDirty" type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
+                    <button type="button" class="secondary-button character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
+                      PNG
+                      <span class="icon icon-character-export" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="secondary-button character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
+                      JSON
+                      <span class="icon icon-character-export" aria-hidden="true"></span>
+                    </button>
                     <button type="button" class="icon-button character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
                       <span class="icon icon-delete" aria-hidden="true"></span>
                     </button>

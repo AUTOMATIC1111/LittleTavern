@@ -104,7 +104,7 @@ test('keeps the new swipe on conflict and reverts on other save errors', async (
     assert.equal(app.messages[0].mes, 'First.');
     const toast = app.activeToasts.find(item => item.type === 'error');
     assert.equal(toast.title, 'Save failed');
-    assert.equal(toast.message, 'disk full');
+    assert.equal(toast.message, 'PUT /api/characters/iris/chats/tavern failed: disk full');
   } finally {
     await failingHarness.dispose();
   }

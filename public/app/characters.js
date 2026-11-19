@@ -1,4 +1,5 @@
 import { api as httpApi } from '../http.js';
+import { characterCardName, characterCardPng, characterFileName, downloadBlob } from '../card-export.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
@@ -297,6 +298,26 @@ export const charactersMethods = {
       return (await httpApi.character(id)).character;
     } catch {
       return null;
+    }
+  },
+  async exportCharacter(format) {
+    if (!this.selectedCharacter || this.characterExporting) return;
+    this.characterExporting = true;
+    try {
+      const data = await httpApi.characterExport(this.selectedCharacter.id);
+      const card = data.card;
+      const name = characterCardName(card);
+      if (format === 'json') {
+        const blob = new Blob([`${JSON.stringify(card, null, 2)}\n`], { type: 'application/json' });
+        downloadBlob(blob, characterFileName(name, 'json'));
+      } else {
+        const blob = await characterCardPng(card, this.selectedCharacter.avatarUrl);
+        downloadBlob(blob, characterFileName(name, 'png'));
+      }
+    } catch (error) {
+      this.showError(error.message, 'Export failed');
+    } finally {
+      this.characterExporting = false;
     }
   },
   async deleteSelectedCharacter() {

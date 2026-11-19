@@ -1,11 +1,22 @@
+function requestFailure(method, path, message, status) {
+  const error = new Error(`${method} ${path} failed: ${message}`);
+  if (status) error.status = status;
+  return error;
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(path, options);
+  const method = String(options.method || 'GET').toUpperCase();
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw requestFailure(method, path, error?.message || 'Network request failed');
+  }
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await response.json() : null;
   if (!response.ok) {
-    const error = new Error(data?.error || response.statusText || 'Request failed');
-    error.status = response.status;
-    throw error;
+    throw requestFailure(method, path, data?.error || response.statusText || 'Request failed', response.status);
   }
   return data;
 }
@@ -47,6 +58,7 @@ export const api = {
   },
   characterMeta: characterId => request(characterPath(characterId, '/meta')),
   character: characterId => request(characterPath(characterId)),
+  characterExport: characterId => request(characterPath(characterId, '/export')),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
   importCharacter: file => request('/api/characters/import', {
     method: 'POST',
@@ -115,19 +127,26 @@ export const api = {
 };
 
 export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {
-  const response = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, ...requestOptions }),
-    signal
-  });
+  const path = '/api/generate';
+  let response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, ...requestOptions }),
+      signal
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw requestFailure('POST', path, error?.message || 'Network request failed');
+  }
 
   if (!response.ok) {
     const contentType = response.headers.get('content-type') || '';
     const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
-    throw new Error(data?.error || response.statusText || 'Generation failed');
+    throw requestFailure('POST', path, data?.error || response.statusText || 'Generation failed', response.status);
   }
-  if (!response.body) throw new Error('Generation stream is not available');
+  if (!response.body) throw requestFailure('POST', path, 'Generation stream is not available');
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

@@ -128,6 +128,7 @@ export const appOptions = {
       characterEditError: '',
       characterEditSaving: false,
       characterEditLoading: false,
+      characterExporting: false,
       characterEditTab: 'main',
       characterGreetingIndex: 0,
       characterTokenCounts: {},

@@ -400,6 +400,19 @@ test('returns full character card fields', async () => {
   assert.deepEqual(card.personaFields, ['description']);
 });
 
+test('exports the stored card unchanged', async () => {
+  const source = {
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: { name: 'Exported', custom_field: 'kept' },
+    custom_root: { kept: true }
+  };
+  await writeFile('characters/Exported.json', JSON.stringify(source));
+
+  assert.deepEqual(await characters.exportCharacterCard(user, 'Exported'), source);
+  await assert.rejects(characters.exportCharacterCard(user, 'Missing'), error => error.status === 404);
+});
+
 test('stores a persona override on the character card', async () => {
   const created = await characters.createCharacter(user, {
     name: 'Override Holder',

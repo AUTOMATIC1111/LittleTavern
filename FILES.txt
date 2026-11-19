@@ -21,7 +21,7 @@ lib/context.js: per-user context builder collection read and write, names, activ
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, avatar storage, and card asset cleanup
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, avatar storage, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
@@ -54,9 +54,10 @@ public/session-prefs.js: per-user panel, character list, last chat, and legacy U
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
+public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
-public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
+public/http.js: client HTTP helpers including image generation, character export, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, and body registries
@@ -149,7 +150,7 @@ extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/storage.test.js: storage format, revision, backup, and path tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
-tests/library.test.js: character, chat, card import, and avatar tests
+tests/library.test.js: character, chat, card import, export, and avatar tests
 tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests

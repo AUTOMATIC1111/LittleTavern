@@ -9,6 +9,7 @@ import {
   createCharacter,
   createChat,
   deleteCharacter,
+  exportCharacterCard,
   getCharacterCard,
   getCharacterMeta,
   importCharacterCard,
@@ -279,22 +280,36 @@ async function handleGenerate(request, response) {
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
+  const exportMatch = pathname.match(/^\/api\/characters\/([^/]+)\/export$/);
   const imagesMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images$/);
   const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((avatarMatch || metaMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || metaMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
+    return true;
+  }
+
+  if (exportMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, { card: await exportCharacterCard(user, characterId) });
+    } catch (error) {
+      sendError(response, error);
+    }
     return true;
   }
 
