@@ -72,6 +72,9 @@ export function createAppHarness(options = {}) {
       if (state.characterLoadTimer) clearTimeout(state.characterLoadTimer);
       if (state.characterTokenTimer) clearTimeout(state.characterTokenTimer);
       if (state.uiSettingsSaveTimer) clearTimeout(state.uiSettingsSaveTimer);
+      for (const toast of state.activeToasts || []) {
+        if (toast.timer) clearTimeout(toast.timer);
+      }
       bindApp(null);
       environment.restore();
     }

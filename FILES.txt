@@ -25,6 +25,8 @@ lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token c
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
 public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, HTML rendering settings, in-memory image recovery, exported app options, and browser mount
+public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
+public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
@@ -133,8 +135,12 @@ tests/stats-history.test.js: stat state derivation from chat tool call history t
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/app-session.test.js: headless app session and streamed generation tests
+tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
+tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
+tests/generation-runner.test.js: streamed round metadata, tool execution, unknown tools, limits, and errors tests
 tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
 tests/support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
+tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

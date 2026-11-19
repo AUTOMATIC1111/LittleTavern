@@ -2,6 +2,22 @@ import { createApp } from 'vue';
 import { api as httpApi, streamGenerate } from './http.js';
 import { MarkdownStreamParser, parseMarkdown } from './parser.js';
 import { buildPromptWithSegments } from './prompt.js';
+import { runGenerationRounds } from './generation-runner.js';
+import {
+  GENERATION_EXTRA_KEYS,
+  addMessageImage,
+  buildGenerationExtra,
+  cleanParts,
+  cloneMessages,
+  collectMessageImages,
+  createDraftGreetingMessage,
+  isPlainObjectValue,
+  messageImageRecords,
+  needsStoredParts,
+  removeMessageImageRecord,
+  withGreetingSwipes,
+  withSwipeMessage
+} from './chat-messages.js';
 import {
   DEFAULT_LIFECYCLE_PROMPTS,
   DEFAULT_SYSTEM_MESSAGE,
@@ -126,46 +142,8 @@ function emptyProviderForm() {
   };
 }
 
-function cloneMessages(messages) {
-  return JSON.parse(JSON.stringify(messages));
-}
-
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
-
-function imageRecordsFromExtra(extra) {
-  if (!extra || !Array.isArray(extra.images)) return [];
-  return extra.images.filter(image => (
-    image && typeof image.id === 'string' && typeof image.url === 'string'
-  ));
-}
-
-function messageImageRecords(message) {
-  return imageRecordsFromExtra(message?.extra);
-}
-
-function collectMessageImages(messages) {
-  const records = new Map();
-  for (const message of Array.isArray(messages) ? messages : []) {
-    for (const image of imageRecordsFromExtra(message?.extra)) records.set(image.id, image);
-  }
-  return records;
-}
-
-function addMessageImage(message, image) {
-  if (!message || !image) return;
-  message.extra = isPlainObjectValue(message.extra) ? message.extra : {};
-  message.extra.images = [...imageRecordsFromExtra(message.extra), image];
-}
-
-function removeMessageImageRecord(message, imageId) {
-  if (!message) return;
-  const extra = message.extra;
-  if (!extra || !Array.isArray(extra.images)) return;
-  const images = extra.images.filter(image => !image || image.id !== imageId);
-  if (images.length > 0) extra.images = images;
-  else delete extra.images;
-}
 
 function base64ToBlob(base64, mime) {
   const binary = atob(String(base64 ?? ''));
@@ -214,207 +192,6 @@ function reasoningOf(message) {
   return '';
 }
 
-const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
-const MAX_TOOL_ROUNDS = 8;
-
-// Chat logs should not store duplicate copies of tool call data. Tool components must derive
-// visualization from the tool call arguments and result text, so editing a result updates the
-// display and storage stays limited to the actual call and result.
-function cleanParts(parts) {
-  const result = [];
-  for (const part of Array.isArray(parts) ? parts : []) {
-    if (!part || typeof part !== 'object') continue;
-    if (part.type === 'reasoning' || part.type === 'text') {
-      const text = typeof part.text === 'string' ? part.text : '';
-      if (text) result.push({ type: part.type, text });
-      continue;
-    }
-    if (part.type === 'tool') {
-      const item = {
-        type: 'tool',
-        callId: typeof part.callId === 'string' ? part.callId : '',
-        name: typeof part.name === 'string' ? part.name : '',
-        arguments: typeof part.arguments === 'string' ? part.arguments : '',
-        result: typeof part.result === 'string' ? part.result : '',
-        display: typeof part.display === 'string' ? part.display : '',
-        error: typeof part.error === 'string' ? part.error : ''
-      };
-      if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
-      if (part.hidden === true) item.hidden = true;
-      result.push(item);
-    }
-  }
-  return result;
-}
-
-function needsStoredParts(parts) {
-  let seenText = false;
-  let reasoningCount = 0;
-  let textCount = 0;
-  for (const part of parts) {
-    if (part.type === 'tool') return true;
-    if (part.type === 'text') {
-      seenText = true;
-      textCount += 1;
-      continue;
-    }
-    if (part.type === 'reasoning') {
-      reasoningCount += 1;
-      if (seenText) return true;
-    }
-  }
-  return reasoningCount > 1 || textCount > 1;
-}
-
-function mergeNumericObjects(current, next) {
-  if (!isPlainObjectValue(next)) return current;
-  const result = isPlainObjectValue(current) ? { ...current } : {};
-  for (const [key, value] of Object.entries(next)) {
-    if (Number.isFinite(value)) {
-      result[key] = Number.isFinite(result[key]) ? result[key] + value : value;
-    } else if (isPlainObjectValue(value)) {
-      result[key] = mergeNumericObjects(isPlainObjectValue(result[key]) ? result[key] : {}, value);
-    } else if (result[key] === undefined) {
-      result[key] = value;
-    }
-  }
-  return result;
-}
-
-const TIMING_SUM_KEYS = ['prompt_n', 'predicted_n', 'prompt_ms', 'predicted_ms', 'cache_n', 'total_n'];
-
-function mergeTimings(current, next) {
-  if (!isPlainObjectValue(next)) return current;
-  const result = isPlainObjectValue(current) ? { ...current } : {};
-  for (const key of TIMING_SUM_KEYS) {
-    if (Number.isFinite(next[key])) {
-      result[key] = Number.isFinite(result[key]) ? result[key] + next[key] : next[key];
-    }
-  }
-  for (const [key, value] of Object.entries(next)) {
-    if (TIMING_SUM_KEYS.includes(key)) continue;
-    if (result[key] === undefined) result[key] = value;
-  }
-  if (Number.isFinite(result.prompt_n) && Number.isFinite(result.prompt_ms) && result.prompt_ms > 0) {
-    result.prompt_per_second = result.prompt_n / (result.prompt_ms / 1000);
-  }
-  if (Number.isFinite(result.predicted_n) && Number.isFinite(result.predicted_ms) && result.predicted_ms > 0) {
-    result.predicted_per_second = result.predicted_n / (result.predicted_ms / 1000);
-  }
-  return result;
-}
-
-function normalizeToolImages(value) {
-  if (!Array.isArray(value)) return [];
-  const images = [];
-  for (const image of value) {
-    if (!isPlainObjectValue(image)) continue;
-    if (typeof image.base64 !== 'string' || !image.base64) continue;
-    images.push({
-      base64: image.base64,
-      mime: typeof image.mime === 'string' && image.mime ? image.mime : 'image/png',
-      width: Number.isInteger(image.width) ? image.width : null,
-      height: Number.isInteger(image.height) ? image.height : null
-    });
-  }
-  return images;
-}
-
-function normalizeToolOutput(output) {
-  if (typeof output === 'string') {
-    return { content: output, display: output, error: '', data: null, images: [] };
-  }
-  if (!isPlainObjectValue(output)) {
-    const text = output === undefined || output === null ? '' : String(output);
-    return { content: text, display: text, error: '', data: null, images: [] };
-  }
-  const content = typeof output.content === 'string'
-    ? output.content
-    : (output.content === undefined || output.content === null ? '' : JSON.stringify(output.content));
-  const display = typeof output.display === 'string' ? output.display : content;
-  const error = typeof output.error === 'string' ? output.error : '';
-  const data = isPlainObjectValue(output.data) ? JSON.parse(JSON.stringify(output.data)) : null;
-  const images = normalizeToolImages(output.images);
-  return {
-    content: content || (error ? `Error: ${error}` : ''),
-    display: display || content || error,
-    error,
-    data,
-    images
-  };
-}
-
-function isPlainObjectValue(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function applyGenerationMetadata(extra, meta) {
-  for (const key of GENERATION_EXTRA_KEYS) delete extra[key];
-  if (!meta) return extra;
-  if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
-  if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
-  if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
-  if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
-  if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
-  if (meta.continuation) extra.continuation = true;
-  return extra;
-}
-
-function applyGenerationExtra(extra, generationExtra) {
-  if (!isPlainObjectValue(generationExtra)) return extra;
-  for (const [key, value] of Object.entries(generationExtra)) {
-    if (value === undefined) delete extra[key];
-    else extra[key] = value;
-  }
-  return extra;
-}
-
-function buildGenerationExtra(reasoning, meta, generationExtra) {
-  const extra = {};
-  if (reasoning) extra.reasoning = reasoning;
-  applyGenerationMetadata(extra, meta);
-  return applyGenerationExtra(extra, generationExtra);
-}
-
-function withSwipeMessage(message, snapshot, meta, generationExtra) {
-  const { text, reasoning, startedAt, finishedAt } = snapshot;
-  const swipes = Array.isArray(message.swipes) && message.swipes.length
-    ? [...message.swipes]
-    : [typeof message.mes === 'string' ? message.mes : ''];
-  const swipeInfo = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
-  const index = swipes.length;
-  swipes.push(text);
-
-  const extra = { ...(message.extra || {}) };
-  if (reasoning) extra.reasoning = reasoning;
-  else delete extra.reasoning;
-  applyGenerationMetadata(extra, meta);
-  applyGenerationExtra(extra, generationExtra);
-  if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
-  else delete extra.parts;
-  const infoExtra = { ...extra };
-  delete infoExtra.images;
-
-  swipeInfo.push({
-    send_date: finishedAt,
-    gen_started: startedAt,
-    gen_finished: finishedAt,
-    extra: infoExtra
-  });
-
-  return {
-    ...message,
-    send_date: finishedAt,
-    mes: text,
-    extra,
-    gen_started: startedAt,
-    gen_finished: finishedAt,
-    swipes,
-    swipe_id: index,
-    swipe_info: swipeInfo
-  };
-}
-
 function withSwipeIndex(message, index) {
   const swipes = Array.isArray(message.swipes) ? message.swipes : [];
   if (!swipes.length) return message;
@@ -452,60 +229,6 @@ function withSwipeIndex(message, index) {
   updated.extra = extra;
 
   return updated;
-}
-
-function withGreetingSwipes(messages, card) {
-  if (messages.length !== 1) return null;
-  const message = messages[0];
-  if (!message || message.is_user || message.is_system || message.gen_started) return null;
-
-  const greetings = [String(card?.first_mes ?? '')];
-  if (Array.isArray(card?.alternate_greetings)) {
-    greetings.push(...card.alternate_greetings.map(greeting => String(greeting ?? '')));
-  }
-  const available = greetings.filter(greeting => greeting.trim());
-  if (!available.length) return null;
-
-  const swipes = Array.isArray(message.swipes) && message.swipes.length
-    ? [...message.swipes]
-    : [String(message.mes ?? '')];
-  let added = false;
-  for (const greeting of available) {
-    if (swipes.includes(greeting)) continue;
-    swipes.push(greeting);
-    added = true;
-  }
-  if (!added) return null;
-
-  const info = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
-  while (info.length < swipes.length) info.push({ extra: {} });
-
-  const current = typeof message.swipe_id === 'number' && Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
-    ? message.swipe_id
-    : 0;
-
-  return [{
-    ...message,
-    mes: swipes[current],
-    swipes,
-    swipe_id: current,
-    swipe_info: info
-  }];
-}
-
-function createDraftGreetingMessage(characterName, greetings) {
-  const sendDate = new Date().toISOString();
-  return {
-    name: characterName,
-    is_user: false,
-    is_system: false,
-    send_date: sendDate,
-    mes: greetings[0],
-    extra: {},
-    swipes: [...greetings],
-    swipe_id: 0,
-    swipe_info: greetings.map(() => ({ send_date: sendDate, extra: {} }))
-  };
 }
 
 function preloadImage(url) {
@@ -3425,20 +3148,21 @@ export const appOptions = {
       const controller = new AbortController();
       this.generationController = controller;
       const generationExtra = {};
-      const generationImages = [];
+      const generationState = {
+        model: null,
+        usage: null,
+        timings: null,
+        finishReason: null,
+        logprobs: [],
+        images: []
+      };
       let finalized = false;
-      let generationModel = null;
-      let generationUsage = null;
-      let generationTimings = null;
-      let generationFinishReason = null;
-      let generationLogprobs = [];
-      let toolCallCounter = 0;
       const generationMeta = () => ({
-        model: generationModel,
-        usage: generationUsage,
-        timings: generationTimings,
-        finishReason: generationFinishReason,
-        logprobs: generationLogprobs,
+        model: generationState.model,
+        usage: generationState.usage,
+        timings: generationState.timings,
+        finishReason: generationState.finishReason,
+        logprobs: generationState.logprobs,
         continuation
       });
       if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
@@ -3467,144 +3191,34 @@ export const appOptions = {
         this.generationStartedAt = new Date().toISOString();
 
         const conversation = [...prompt];
-        let rounds = 0;
-
-        while (true) {
-          const pendingCalls = new Map();
-          let roundText = '';
-          let roundReasoning = '';
-          let roundUsage = null;
-          let roundTimings = null;
-
-          await streamGenerate(conversation, controller.signal, event => {
-            if (event.type === 'delta') {
-              roundText += event.text;
-              this.appendStreamingText(event.text);
-              emitExtensionEvent('streamDelta', { text: event.text });
-              this.scrollMessagesToBottom();
-            } else if (event.type === 'reasoning') {
-              roundReasoning += event.text;
-              this.appendStreamingReasoning(event.text);
-              this.scrollMessagesToBottom();
-            } else if (event.type === 'tool_call') {
-              const index = Number.isInteger(event.index) ? event.index : 0;
-              let call = pendingCalls.get(index);
-              if (!call) {
-                call = { index, id: '', name: '', arguments: '' };
-                pendingCalls.set(index, call);
-              }
-              if (typeof event.id === 'string' && event.id) call.id = event.id;
-              if (typeof event.name === 'string' && event.name) call.name = event.name;
-              if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
-            } else if (event.type === 'start') {
-              if (typeof event.model === 'string' && event.model) generationModel = event.model;
-            } else if (event.type === 'usage') {
-              if (isPlainObjectValue(event.usage)) roundUsage = event.usage;
-              if (isPlainObjectValue(event.timings)) roundTimings = event.timings;
-            } else if (event.type === 'done') {
-              if (typeof event.model === 'string' && event.model) generationModel = event.model;
-              if (isPlainObjectValue(event.usage)) roundUsage = event.usage;
-              if (isPlainObjectValue(event.timings)) roundTimings = event.timings;
-              if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
-            } else if (event.type === 'logprobs') {
-              if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
-            } else if (event.type === 'error') {
-              controller.abort();
-              throw new Error(event.error || 'Generation failed');
-            }
-          }, requestOptions);
-
-          if (roundUsage) generationUsage = mergeNumericObjects(generationUsage, roundUsage);
-          if (roundTimings) generationTimings = mergeTimings(generationTimings, roundTimings);
-
-          const calls = [...pendingCalls.values()]
-            .filter(call => call.name)
-            .sort((a, b) => a.index - b.index);
-          if (calls.length === 0) break;
-
-          rounds += 1;
-          if (rounds > MAX_TOOL_ROUNDS) {
-            this.showError('Tool call limit reached', 'Generation stopped');
-            break;
-          }
-
-          for (const call of calls) {
-            if (!call.id) call.id = `call-${Date.now()}-${++toolCallCounter}`;
-          }
-
-          const assistantMessage = {
-            role: 'assistant',
-            content: roundText || null,
-            tool_calls: calls.map(call => ({
-              id: call.id,
-              type: 'function',
-              function: { name: call.name, arguments: call.arguments || '{}' }
-            }))
-          };
-          if (roundReasoning.trim()) assistantMessage.reasoning_content = roundReasoning;
-          conversation.push(assistantMessage);
-
-          for (const call of calls) {
-            const tool = toolMap.get(call.name);
-            let result = '';
-            let display = '';
-            let error = '';
-            let data = null;
-            const pendingLabel = typeof tool?.pendingLabel === 'string' ? tool.pendingLabel.trim() : '';
-            if (pendingLabel) {
-              this.pushStreamingTool({
-                callId: call.id,
-                name: call.name,
-                arguments: call.arguments,
-                pending: true,
-                pendingLabel
-              });
-            }
-            if (!tool) {
-              error = `Unknown tool: ${call.name}`;
-              result = `Error: ${error}`;
-              display = result;
-            } else {
-              try {
-                const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
-                const output = await tool.execute(args, {
-                  chat: this.chatInfo(),
-                  callId: call.id,
-                  name: call.name
-                });
-                const normalized = normalizeToolOutput(output);
-                result = normalized.content;
-                display = normalized.display;
-                error = normalized.error;
-                data = normalized.data;
-                if (normalized.images.length > 0) generationImages.push(...normalized.images);
-              } catch (toolError) {
-                error = toolError?.message || 'Tool failed';
-                result = `Error: ${error}`;
-                display = result;
-              }
-            }
-            conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
-            const part = {
-              callId: call.id,
-              name: call.name,
-              arguments: call.arguments,
-              result,
-              display,
-              error,
-              data,
-              hidden: Boolean(tool?.hidden)
-            };
-            if (pendingLabel) this.replaceStreamingTool(call.id, part);
-            else this.pushStreamingTool(part);
-          }
-        }
+        await runGenerationRounds({
+          conversation,
+          requestOptions,
+          signal: controller.signal,
+          stream: streamGenerate,
+          getTool: name => toolMap.get(name),
+          chat: this.chatInfo(),
+          state: generationState,
+          onText: text => {
+            this.appendStreamingText(text);
+            emitExtensionEvent('streamDelta', { text });
+            this.scrollMessagesToBottom();
+          },
+          onReasoning: text => {
+            this.appendStreamingReasoning(text);
+            this.scrollMessagesToBottom();
+          },
+          onToolPending: part => this.pushStreamingTool(part),
+          onToolPart: part => this.replaceStreamingTool(part.callId, part),
+          onToolLimit: () => this.showError('Tool call limit reached', 'Generation stopped'),
+          onAbort: () => controller.abort()
+        });
 
         const snapshot = this.generationSnapshot();
         const meta = generationMeta();
         const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
         finalized = true;
-        if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationImages);
+        if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
         await this.persistChat();
         if (added) {
           emitExtensionEvent('messagesChanged', {
@@ -3622,7 +3236,7 @@ export const appOptions = {
           ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
           : false;
         if (added) {
-          await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationImages);
+          await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
           try {
             await this.persistChat();
             emitExtensionEvent('messagesChanged', {

@@ -36,5 +36,10 @@ export function cancel() {
   }
 }
 
+export function reset() {
+  for (const key of Object.keys(reasons)) delete reasons[key];
+  cancelHandlers.clear();
+}
+
 export const busy = computed(() => Object.keys(reasons).length > 0);
 export const cancellable = computed(() => cancelHandlers.size > 0);

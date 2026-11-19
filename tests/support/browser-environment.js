@@ -249,6 +249,7 @@ export function createBrowserEnvironment(options = {}) {
       method,
       headers,
       body: init.body,
+      signal: init.signal || input?.signal || null,
       json: null
     };
     if (typeof init.body === 'string') {

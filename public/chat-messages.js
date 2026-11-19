@@ -1,0 +1,288 @@
+export function cloneMessages(messages) {
+  return JSON.parse(JSON.stringify(messages));
+}
+
+function imageRecordsFromExtra(extra) {
+  if (!extra || !Array.isArray(extra.images)) return [];
+  return extra.images.filter(image => (
+    image && typeof image.id === 'string' && typeof image.url === 'string'
+  ));
+}
+
+export function messageImageRecords(message) {
+  return imageRecordsFromExtra(message?.extra);
+}
+
+export function collectMessageImages(messages) {
+  const records = new Map();
+  for (const message of Array.isArray(messages) ? messages : []) {
+    for (const image of imageRecordsFromExtra(message?.extra)) records.set(image.id, image);
+  }
+  return records;
+}
+
+export function addMessageImage(message, image) {
+  if (!message || !image) return;
+  message.extra = isPlainObjectValue(message.extra) ? message.extra : {};
+  message.extra.images = [...imageRecordsFromExtra(message.extra), image];
+}
+
+export function removeMessageImageRecord(message, imageId) {
+  if (!message) return;
+  const extra = message.extra;
+  if (!extra || !Array.isArray(extra.images)) return;
+  const images = extra.images.filter(image => !image || image.id !== imageId);
+  if (images.length > 0) extra.images = images;
+  else delete extra.images;
+}
+
+export function isPlainObjectValue(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function cleanParts(parts) {
+  const result = [];
+  for (const part of Array.isArray(parts) ? parts : []) {
+    if (!part || typeof part !== 'object') continue;
+    if (part.type === 'reasoning' || part.type === 'text') {
+      const text = typeof part.text === 'string' ? part.text : '';
+      if (text) result.push({ type: part.type, text });
+      continue;
+    }
+    if (part.type === 'tool') {
+      const item = {
+        type: 'tool',
+        callId: typeof part.callId === 'string' ? part.callId : '',
+        name: typeof part.name === 'string' ? part.name : '',
+        arguments: typeof part.arguments === 'string' ? part.arguments : '',
+        result: typeof part.result === 'string' ? part.result : '',
+        display: typeof part.display === 'string' ? part.display : '',
+        error: typeof part.error === 'string' ? part.error : ''
+      };
+      if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+      if (part.hidden === true) item.hidden = true;
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+export function needsStoredParts(parts) {
+  let seenText = false;
+  let reasoningCount = 0;
+  let textCount = 0;
+  for (const part of parts) {
+    if (part.type === 'tool') return true;
+    if (part.type === 'text') {
+      seenText = true;
+      textCount += 1;
+      continue;
+    }
+    if (part.type === 'reasoning') {
+      reasoningCount += 1;
+      if (seenText) return true;
+    }
+  }
+  return reasoningCount > 1 || textCount > 1;
+}
+
+export function mergeNumericObjects(current, next) {
+  if (!isPlainObjectValue(next)) return current;
+  const result = isPlainObjectValue(current) ? { ...current } : {};
+  for (const [key, value] of Object.entries(next)) {
+    if (Number.isFinite(value)) {
+      result[key] = Number.isFinite(result[key]) ? result[key] + value : value;
+    } else if (isPlainObjectValue(value)) {
+      result[key] = mergeNumericObjects(isPlainObjectValue(result[key]) ? result[key] : {}, value);
+    } else if (result[key] === undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+const TIMING_SUM_KEYS = ['prompt_n', 'predicted_n', 'prompt_ms', 'predicted_ms', 'cache_n', 'total_n'];
+
+export function mergeTimings(current, next) {
+  if (!isPlainObjectValue(next)) return current;
+  const result = isPlainObjectValue(current) ? { ...current } : {};
+  for (const key of TIMING_SUM_KEYS) {
+    if (Number.isFinite(next[key])) {
+      result[key] = Number.isFinite(result[key]) ? result[key] + next[key] : next[key];
+    }
+  }
+  for (const [key, value] of Object.entries(next)) {
+    if (TIMING_SUM_KEYS.includes(key)) continue;
+    if (result[key] === undefined) result[key] = value;
+  }
+  if (Number.isFinite(result.prompt_n) && Number.isFinite(result.prompt_ms) && result.prompt_ms > 0) {
+    result.prompt_per_second = result.prompt_n / (result.prompt_ms / 1000);
+  }
+  if (Number.isFinite(result.predicted_n) && Number.isFinite(result.predicted_ms) && result.predicted_ms > 0) {
+    result.predicted_per_second = result.predicted_n / (result.predicted_ms / 1000);
+  }
+  return result;
+}
+
+function normalizeToolImages(value) {
+  if (!Array.isArray(value)) return [];
+  const images = [];
+  for (const image of value) {
+    if (!isPlainObjectValue(image)) continue;
+    if (typeof image.base64 !== 'string' || !image.base64) continue;
+    images.push({
+      base64: image.base64,
+      mime: typeof image.mime === 'string' && image.mime ? image.mime : 'image/png',
+      width: Number.isInteger(image.width) ? image.width : null,
+      height: Number.isInteger(image.height) ? image.height : null
+    });
+  }
+  return images;
+}
+
+export function normalizeToolOutput(output) {
+  if (typeof output === 'string') {
+    return { content: output, display: output, error: '', data: null, images: [] };
+  }
+  if (!isPlainObjectValue(output)) {
+    const text = output === undefined || output === null ? '' : String(output);
+    return { content: text, display: text, error: '', data: null, images: [] };
+  }
+  const content = typeof output.content === 'string'
+    ? output.content
+    : (output.content === undefined || output.content === null ? '' : JSON.stringify(output.content));
+  const display = typeof output.display === 'string' ? output.display : content;
+  const error = typeof output.error === 'string' ? output.error : '';
+  const data = isPlainObjectValue(output.data) ? JSON.parse(JSON.stringify(output.data)) : null;
+  const images = normalizeToolImages(output.images);
+  return {
+    content: content || (error ? `Error: ${error}` : ''),
+    display: display || content || error,
+    error,
+    data,
+    images
+  };
+}
+
+export const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
+
+export function applyGenerationMetadata(extra, meta) {
+  for (const key of GENERATION_EXTRA_KEYS) delete extra[key];
+  if (!meta) return extra;
+  if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
+  if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
+  if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
+  if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
+  if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
+  if (meta.continuation) extra.continuation = true;
+  return extra;
+}
+
+export function applyGenerationExtra(extra, generationExtra) {
+  if (!isPlainObjectValue(generationExtra)) return extra;
+  for (const [key, value] of Object.entries(generationExtra)) {
+    if (value === undefined) delete extra[key];
+    else extra[key] = value;
+  }
+  return extra;
+}
+
+export function buildGenerationExtra(reasoning, meta, generationExtra) {
+  const extra = {};
+  if (reasoning) extra.reasoning = reasoning;
+  applyGenerationMetadata(extra, meta);
+  return applyGenerationExtra(extra, generationExtra);
+}
+
+export function withSwipeMessage(message, snapshot, meta, generationExtra) {
+  const { text, reasoning, startedAt, finishedAt } = snapshot;
+  const swipes = Array.isArray(message.swipes) && message.swipes.length
+    ? [...message.swipes]
+    : [typeof message.mes === 'string' ? message.mes : ''];
+  const swipeInfo = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
+  const index = swipes.length;
+  swipes.push(text);
+
+  const extra = { ...(message.extra || {}) };
+  if (reasoning) extra.reasoning = reasoning;
+  else delete extra.reasoning;
+  applyGenerationMetadata(extra, meta);
+  applyGenerationExtra(extra, generationExtra);
+  if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
+  else delete extra.parts;
+  const infoExtra = { ...extra };
+  delete infoExtra.images;
+
+  swipeInfo.push({
+    send_date: finishedAt,
+    gen_started: startedAt,
+    gen_finished: finishedAt,
+    extra: infoExtra
+  });
+
+  return {
+    ...message,
+    send_date: finishedAt,
+    mes: text,
+    extra,
+    gen_started: startedAt,
+    gen_finished: finishedAt,
+    swipes,
+    swipe_id: index,
+    swipe_info: swipeInfo
+  };
+}
+
+export function withGreetingSwipes(messages, card) {
+  if (messages.length !== 1) return null;
+  const message = messages[0];
+  if (!message || message.is_user || message.is_system || message.gen_started) return null;
+
+  const greetings = [String(card?.first_mes ?? '')];
+  if (Array.isArray(card?.alternate_greetings)) {
+    greetings.push(...card.alternate_greetings.map(greeting => String(greeting ?? '')));
+  }
+  const available = greetings.filter(greeting => greeting.trim());
+  if (!available.length) return null;
+
+  const swipes = Array.isArray(message.swipes) && message.swipes.length
+    ? [...message.swipes]
+    : [String(message.mes ?? '')];
+  let added = false;
+  for (const greeting of available) {
+    if (swipes.includes(greeting)) continue;
+    swipes.push(greeting);
+    added = true;
+  }
+  if (!added) return null;
+
+  const info = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
+  while (info.length < swipes.length) info.push({ extra: {} });
+
+  const current = typeof message.swipe_id === 'number' && Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
+    ? message.swipe_id
+    : 0;
+
+  return [{
+    ...message,
+    mes: swipes[current],
+    swipes,
+    swipe_id: current,
+    swipe_info: info
+  }];
+}
+
+export function createDraftGreetingMessage(characterName, greetings) {
+  const sendDate = new Date().toISOString();
+  return {
+    name: characterName,
+    is_user: false,
+    is_system: false,
+    send_date: sendDate,
+    mes: greetings[0],
+    extra: {},
+    swipes: [...greetings],
+    swipe_id: 0,
+    swipe_info: greetings.map(() => ({ send_date: sendDate, extra: {} }))
+  };
+}

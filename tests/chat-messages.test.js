@@ -1,0 +1,231 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addMessageImage,
+  buildGenerationExtra,
+  cleanParts,
+  cloneMessages,
+  collectMessageImages,
+  createDraftGreetingMessage,
+  mergeNumericObjects,
+  mergeTimings,
+  needsStoredParts,
+  normalizeToolOutput,
+  removeMessageImageRecord,
+  withGreetingSwipes,
+  withSwipeMessage
+} from '../public/chat-messages.js';
+
+test('clones nested message data without sharing references', () => {
+  const messages = [{ mes: 'Hi', extra: { parts: [{ type: 'text', text: 'Hi' }] } }];
+  const cloned = cloneMessages(messages);
+  assert.deepEqual(cloned, messages);
+  assert.notEqual(cloned, messages);
+  assert.notEqual(cloned[0].extra, messages[0].extra);
+  assert.notEqual(cloned[0].extra.parts, messages[0].extra.parts);
+});
+
+test('collects, adds, and removes message images', () => {
+  const message = { extra: { images: [{ id: 'a', url: '/a.png' }] } };
+  const image = { id: 'b', url: '/b.png', mime: 'image/png' };
+  addMessageImage(message, image);
+  assert.deepEqual([...collectMessageImages([message]).keys()], ['a', 'b']);
+
+  removeMessageImageRecord(message, 'a');
+  assert.deepEqual(message.extra.images, [image]);
+
+  removeMessageImageRecord(message, 'b');
+  assert.equal(message.extra.images, undefined);
+});
+
+test('cleans streaming parts and keeps only storable data', () => {
+  const data = { query: 'ivy' };
+  const parts = cleanParts([
+    { type: 'reasoning', text: 'Think.', pending: true, blocks: ['ignored'] },
+    { type: 'text', text: '' },
+    { type: 'unknown', text: 'Ignored.' },
+    {
+      type: 'tool',
+      callId: 'call_1',
+      name: 'lookup',
+      arguments: '{"query":"ivy"}',
+      result: 'ok',
+      display: 'found',
+      error: '',
+      data,
+      hidden: true,
+      pending: true
+    }
+  ]);
+
+  assert.deepEqual(parts, [
+    { type: 'reasoning', text: 'Think.' },
+    {
+      type: 'tool',
+      callId: 'call_1',
+      name: 'lookup',
+      arguments: '{"query":"ivy"}',
+      result: 'ok',
+      display: 'found',
+      error: '',
+      data: { query: 'ivy' },
+      hidden: true
+    }
+  ]);
+  assert.notEqual(parts[1].data, data);
+});
+
+test('decides when parts must be stored separately', () => {
+  assert.equal(needsStoredParts([{ type: 'text', text: 'One.' }]), false);
+  assert.equal(needsStoredParts([
+    { type: 'reasoning', text: 'One.' },
+    { type: 'reasoning', text: 'Two.' }
+  ]), true);
+  assert.equal(needsStoredParts([
+    { type: 'text', text: 'One.' },
+    { type: 'text', text: 'Two.' }
+  ]), true);
+  assert.equal(needsStoredParts([
+    { type: 'reasoning', text: 'One.' },
+    { type: 'text', text: 'Two.' }
+  ]), false);
+  assert.equal(needsStoredParts([
+    { type: 'text', text: 'One.', pending: true }
+  ]), false);
+  assert.equal(needsStoredParts([
+    { type: 'tool', callId: 'call_1' }
+  ]), true);
+});
+
+test('merges numeric usage and timing objects', () => {
+  assert.deepEqual(
+    mergeNumericObjects({ prompt: 2, nested: { a: 1 } }, { prompt: 3, nested: { a: 2, b: 1 }, model: 'x' }),
+    { prompt: 5, nested: { a: 3, b: 1 }, model: 'x' }
+  );
+
+  assert.deepEqual(
+    mergeTimings(
+      { prompt_n: 10, prompt_ms: 500, predicted_n: 5, predicted_ms: 250, cache_n: 2 },
+      { prompt_n: 10, prompt_ms: 500, predicted_n: 5, predicted_ms: 250, cache_n: 3, total_n: 30 }
+    ),
+    {
+      prompt_n: 20,
+      prompt_ms: 1000,
+      predicted_n: 10,
+      predicted_ms: 500,
+      cache_n: 5,
+      total_n: 30,
+      prompt_per_second: 20,
+      predicted_per_second: 20
+    }
+  );
+});
+
+test('normalizes tool output shapes', () => {
+  assert.deepEqual(normalizeToolOutput('ok'), {
+    content: 'ok',
+    display: 'ok',
+    error: '',
+    data: null,
+    images: []
+  });
+
+  assert.deepEqual(normalizeToolOutput({
+    content: { value: 1 },
+    data: { rows: 2 },
+    error: '',
+    images: [
+      { base64: 'abc', mime: 'image/jpeg', width: 4, height: 5 },
+      { base64: '' },
+      { mime: 'image/png' }
+    ]
+  }), {
+    content: '{"value":1}',
+    display: '{"value":1}',
+    error: '',
+    data: { rows: 2 },
+    images: [{ base64: 'abc', mime: 'image/jpeg', width: 4, height: 5 }]
+  });
+
+  assert.deepEqual(normalizeToolOutput({ error: 'Nope' }), {
+    content: 'Error: Nope',
+    display: 'Nope',
+    error: 'Nope',
+    data: null,
+    images: []
+  });
+});
+
+test('builds generation extras and lets generation options override metadata', () => {
+  const extra = buildGenerationExtra('Think.', {
+    model: 'test-model',
+    finishReason: 'stop',
+    usage: { total_tokens: 10 },
+    timings: { total_n: 10 },
+    logprobs: [{ token: 'a' }],
+    continuation: true
+  }, { custom: 1, logprobs: undefined });
+
+  assert.equal(extra.reasoning, 'Think.');
+  assert.equal(extra.model, 'test-model');
+  assert.equal(extra.finish_reason, 'stop');
+  assert.deepEqual(extra.usage, { total_tokens: 10 });
+  assert.equal(extra.continuation, true);
+  assert.equal(extra.custom, 1);
+  assert.equal('logprobs' in extra, false);
+});
+
+test('appends a generated swipe without copying chat images into swipe info', () => {
+  const message = {
+    mes: 'First.',
+    extra: { images: [{ id: 'a', url: '/a.png' }] },
+    swipes: ['First.'],
+    swipe_id: 0,
+    swipe_info: [{ extra: { send_date: 'one' } }]
+  };
+  const snapshot = {
+    text: 'Second.',
+    reasoning: 'Think.',
+    parts: [{ type: 'text', text: 'Second.' }],
+    startedAt: 'start',
+    finishedAt: 'finish'
+  };
+
+  const next = withSwipeMessage(message, snapshot, { model: 'test-model' }, { custom: true });
+
+  assert.deepEqual(next.swipes, ['First.', 'Second.']);
+  assert.equal(next.swipe_id, 1);
+  assert.equal(next.mes, 'Second.');
+  assert.equal(next.gen_started, 'start');
+  assert.equal(next.gen_finished, 'finish');
+  assert.equal(next.extra.reasoning, 'Think.');
+  assert.equal(next.extra.model, 'test-model');
+  assert.equal(next.extra.custom, true);
+  assert.deepEqual(next.extra.parts, snapshot.parts);
+  assert.deepEqual(next.extra.images, message.extra.images);
+  assert.equal(next.swipe_info.length, 2);
+  assert.equal(next.swipe_info[1].extra.reasoning, 'Think.');
+  assert.equal('images' in next.swipe_info[1].extra, false);
+});
+
+test('moves greeting variants into swipes', () => {
+  const message = { is_user: false, is_system: false, mes: 'First.', swipes: ['First.'], swipe_id: 0, swipe_info: [] };
+  const migrated = withGreetingSwipes([message], { first_mes: 'First.', alternate_greetings: ['Second.', 'First.'] });
+
+  assert.deepEqual(migrated[0].swipes, ['First.', 'Second.']);
+  assert.equal(migrated[0].swipe_id, 0);
+  assert.equal(migrated[0].swipe_info.length, 2);
+  assert.equal(withGreetingSwipes([message, message], { first_mes: 'First.' }), null);
+  assert.equal(withGreetingSwipes([{ ...message, is_user: true }], { first_mes: 'First.' }), null);
+  assert.equal(withGreetingSwipes([message], { first_mes: 'First.' }), null);
+});
+
+test('creates a draft greeting message with swipe metadata', () => {
+  const message = createDraftGreetingMessage('Iris', ['Hello.', 'Again.']);
+  assert.equal(message.name, 'Iris');
+  assert.equal(message.mes, 'Hello.');
+  assert.deepEqual(message.swipes, ['Hello.', 'Again.']);
+  assert.equal(message.swipe_id, 0);
+  assert.equal(message.swipe_info.length, 2);
+  assert.equal(message.swipe_info[0].send_date, message.send_date);
+});

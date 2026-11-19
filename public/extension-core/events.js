@@ -15,6 +15,10 @@ export function off(name, handler) {
   if (handlers.size === 0) listeners.delete(name);
 }
 
+export function clear() {
+  listeners.clear();
+}
+
 export function emit(name, payload) {
   const handlers = listeners.get(name);
   if (!handlers) return;

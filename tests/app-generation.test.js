@@ -1,0 +1,195 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserEnvironment, jsonResponse, streamResponse } from './support/browser-environment.js';
+import { createAppHarness } from './support/app-harness.js';
+import { registerTool } from '../public/extension-core/tools.js';
+
+function prepareChat(harness) {
+  const app = harness.app;
+  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+  app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'tavern' };
+  app.chatRevision = 'r1';
+  app.chatHeader = { name: 'Iris' };
+  app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
+  app.toolsLoaded = true;
+  app.toolsDraft = {};
+  app.messages = [];
+  app.draftMessage = '';
+  return app;
+}
+
+function chatRoutes(env, options = {}) {
+  let revision = 1;
+  env.route('PUT', '/api/characters/iris/chats/tavern', () => (
+    options.conflict
+      ? jsonResponse({ error: 'Revision conflict' }, { status: 409 })
+      : { revision: `r${++revision}` }
+  ));
+  env.route('GET', '/api/characters/iris/chats', () => ({ chats: [] }));
+}
+
+test('runs a tool call and feeds the result back into the model', async () => {
+  const executions = [];
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+      additionalProperties: false
+    },
+    execute(args) {
+      executions.push(args);
+      return { content: `ok:${args.query}`, display: `found ${args.query}`, data: { query: args.query } };
+    }
+  });
+
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'start', model: 'test-model' },
+        { type: 'reasoning', text: 'Searching the index.' },
+        { type: 'delta', text: 'Looking. ' },
+        { type: 'tool_call', index: 0, id: 'call_1', name: 'lookup', argumentsDelta: '{"query":' },
+        { type: 'tool_call', index: 0, argumentsDelta: '"ivy"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'I found Ivy.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { lookup: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Find Ivy.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.deepEqual(executions, [{ query: 'ivy' }]);
+    assert.equal(app.error, '');
+    assert.equal(app.isGenerating, false);
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[1].mes, 'Looking. I found Ivy.');
+
+    const parts = app.messages[1].extra.parts;
+    assert.deepEqual(parts.map(part => part.type), ['reasoning', 'text', 'tool', 'text']);
+    assert.equal(parts[2].name, 'lookup');
+    assert.equal(parts[2].arguments, '{"query":"ivy"}');
+    assert.equal(parts[2].result, 'ok:ivy');
+    assert.equal(parts[2].display, 'found ivy');
+    assert.deepEqual(parts[2].data, { query: 'ivy' });
+
+    const generations = harness.requests('POST', '/api/generate');
+    assert.equal(generations.length, 2);
+    const followUp = generations[1].json.messages;
+    assert.deepEqual(followUp.at(-2).tool_calls, [{
+      id: 'call_1',
+      type: 'function',
+      function: { name: 'lookup', arguments: '{"query":"ivy"}' }
+    }]);
+    assert.deepEqual(followUp.at(-1), { role: 'tool', tool_call_id: 'call_1', content: 'ok:ivy' });
+    assert.deepEqual(generations[0].json.tools.map(tool => tool.function.name), ['lookup']);
+  } finally {
+    await harness.dispose();
+    unregister();
+  }
+});
+
+test('keeps partial text when generation is stopped', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let started;
+  const streaming = new Promise(resolve => { started = resolve; });
+  env.route('POST', '/api/generate', request => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(`${JSON.stringify({ type: 'delta', text: 'Partial reply' })}\n`));
+        request.signal?.addEventListener('abort', () => {
+          controller.error(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
+        });
+        started();
+      }
+    });
+    return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } });
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+
+    const generation = app.generateReply();
+    await streaming;
+    while (!app.streamingText) await new Promise(resolve => setTimeout(resolve, 0));
+    app.stopGeneration();
+    await generation;
+
+    assert.equal(app.isGenerating, false);
+    assert.equal(app.error, '');
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[1].mes, 'Partial reply');
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps partial text when the stream reports an error', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Partial reply' },
+    { type: 'error', error: 'backend exploded' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.isGenerating, false);
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[1].mes, 'Partial reply');
+    const toast = app.activeToasts.find(item => item.type === 'error');
+    assert.equal(toast.title, 'Backend error');
+    assert.equal(toast.message, 'backend exploded');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('stops before generation when the user message save conflicts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env, { conflict: true });
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Static.', extra: {} }];
+    app.draftMessage = 'Hello.';
+
+    await app.sendMessage();
+    await harness.settle();
+
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+    assert.equal(app.chatConflict.source, 'user-message');
+    assert.deepEqual(app.chatConflict.messages.map(message => message.mes), ['Static.', 'Hello.']);
+    assert.equal(app.messages.length, 2);
+  } finally {
+    await harness.dispose();
+  }
+});
