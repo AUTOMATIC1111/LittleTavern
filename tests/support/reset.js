@@ -3,6 +3,7 @@ import {
   anchorItems,
   contextPrompts,
   generationOptions,
+  imageTabActions,
   messageBodyRenderers,
   promptTransforms,
   reasoningBodyRenderers,
@@ -32,6 +33,7 @@ const lists = [
   sidebarTabs,
   generationOptions,
   contextPrompts,
+  imageTabActions,
   registeredTools,
   importHandlers
 ];

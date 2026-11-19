@@ -19,6 +19,37 @@ function storedSelection(image) {
   return image ? { source: image.source, file: image.name } : null;
 }
 
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
+const MIME_EXTENSIONS = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['image/gif', '.gif'],
+  ['image/avif', '.avif']
+]);
+
+function imageExtension(mime) {
+  return MIME_EXTENSIONS.get(mime) || '.png';
+}
+
+function backgroundFileName(value, mime) {
+  const name = String(value ?? '').trim().replace(/[\\/]/g, '');
+  const extension = imageExtension(mime);
+  for (const candidate of IMAGE_EXTENSIONS) {
+    if (name.toLowerCase().endsWith(candidate)) {
+      return `${name.slice(0, -candidate.length)}${extension}`;
+    }
+  }
+  return `${name}${extension}`;
+}
+
+function base64ToBlob(base64, mime) {
+  const binary = atob(String(base64 ?? ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: mime || 'image/png' });
+}
+
 export async function setup(api, extension) {
   const state = reactive({
     images: [],
@@ -36,6 +67,31 @@ export async function setup(api, extension) {
   });
   const root = document.documentElement;
   const apiBase = `/api/extensions/${encodeURIComponent(extension.id)}/images`;
+
+  const disposeImageTabAction = api.ui.registerImageTabAction({
+    id: 'backgrounds.save',
+    label: 'Save as background',
+    busyLabel: 'Saving...',
+    order: 10,
+    when: ({ image }) => Boolean(image),
+    async run({ image, suggestedName }) {
+      const value = window.prompt('Background name', suggestedName);
+      if (value === null) return;
+      const trimmed = value.trim();
+      if (!trimmed) throw new Error('Background name is required.');
+      const name = backgroundFileName(trimmed, image.mime);
+      const response = await fetch(`${apiBase}?name=${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': image.mime },
+        body: base64ToBlob(image.base64, image.mime)
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'Failed to save background.');
+      api.events.emit('backgroundsChanged', { image: data?.image ?? null });
+      const savedName = typeof data?.image?.name === 'string' && data.image.name ? data.image.name : name;
+      api.ui.toast.info(`Saved "${savedName}" as a background.`, 'Background');
+    }
+  });
 
   function apply(image) {
     if (image) {
@@ -355,6 +411,7 @@ export async function setup(api, extension) {
   return () => {
     disposeTab();
     disposeGenerateButton();
+    disposeImageTabAction();
     disposeSettings();
     disposePrompt();
     offBackgroundsChanged();

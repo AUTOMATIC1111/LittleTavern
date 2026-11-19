@@ -162,12 +162,7 @@ export async function setup(api, extension) {
   const GenerateImageButton = {
     template: `
       <button type="button" class="imagegen-chat-button" :disabled="disabled" title="Generate image" aria-label="Generate image" @click="run">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M19.6 2.8c.9-.6 2 .2 1.6 1.2l-5.8 9.2-3.6-3.6L19.6 2.8Z"></path>
-          <path d="M10.8 10.6l3.6 3.6c-.4 2.2-1.8 4-4 4.8-2.4.8-5.2.3-7-1.4 1.6-.4 2.6-1.4 3-3 .5-2 2.2-3.6 4.4-4Z"></path>
-          <path d="M6.5 3l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"></path>
-          <path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"></path>
-        </svg>
+        <span class="icon icon-tab-imagegen" aria-hidden="true"></span>
       </button>
     `,
     computed: {

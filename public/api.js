@@ -36,6 +36,7 @@ import {
   registerMessageBody,
   collectGenerationOptions,
   registerGenerationOption,
+  registerImageTabAction,
   registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
@@ -158,6 +159,16 @@ import {
  */
 
 /**
+ * @typedef {Object} ImageTabAction
+ * @property {string} id
+ * @property {string} label
+ * @property {string} [busyLabel]
+ * @property {number} [order]
+ * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageLike[]}) => boolean} [when]
+ * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageLike[]}) => Promise<void>|void} run
+ */
+
+/**
  * @typedef {Object} FileImportHandler
  * @property {string} id Stable id, e.g. 'characters.card'.
  * @property {(file: File) => boolean|Promise<boolean>} [accept] Cheap check by name or type.
@@ -232,6 +243,31 @@ function validateActionButton(action) {
     icon: action.icon.trim(),
     menu: action.menu === true
   };
+}
+
+function validateImageTabAction(action) {
+  if (!action || typeof action !== 'object' || Array.isArray(action)) {
+    throw new Error('Image tab action must be an object');
+  }
+  if (typeof action.id !== 'string' || !action.id) {
+    throw new Error('Image tab action id is required');
+  }
+  if (typeof action.label !== 'string' || !action.label.trim()) {
+    throw new Error('Image tab action label is required');
+  }
+  if (typeof action.run !== 'function') {
+    throw new Error('Image tab action run must be a function');
+  }
+  if (action.when !== undefined && typeof action.when !== 'function') {
+    throw new Error('Image tab action when must be a function');
+  }
+  if (action.order !== undefined && !Number.isFinite(action.order)) {
+    throw new Error('Image tab action order must be a number');
+  }
+  if (action.busyLabel !== undefined && typeof action.busyLabel !== 'string') {
+    throw new Error('Image tab action busyLabel must be a string');
+  }
+  return action;
 }
 
 function validateBodyRenderer(renderer) {
@@ -686,6 +722,16 @@ export const api = Object.freeze({
      */
     registerActionButton(button) {
       return registerActionButton(validateActionButton(button));
+    },
+
+    /**
+     * Register an action button shown in the shared image generation tab.
+     * Actions only appear while an image is available.
+     * @param {ImageTabAction} action
+     * @returns {() => void} Unregister function.
+     */
+    registerImageTabAction(action) {
+      return registerImageTabAction(validateImageTabAction(action));
     },
 
     /**

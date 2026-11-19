@@ -26,16 +26,11 @@ import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolStates } from './lib/tools.js';
 import {
-  ChatNotFoundError,
-  CorruptChatError,
   deleteChat,
-  InvalidChatError,
   listChats,
   loadChat,
   readChatFile,
   renameChat,
-  RevisionConflictError,
-  RevisionRequiredError,
   saveChat
 } from './lib/storage.js';
 import {
@@ -101,6 +96,12 @@ async function readJsonOrSend(request, response) {
     });
     return { ok: false };
   }
+}
+
+function sendError(response, error, fallbackStatus = 500) {
+  const status = Number.isInteger(error?.status) ? error.status : fallbackStatus;
+  if (status >= 500) console.error(error);
+  sendJson(response, status, { error: error?.message || 'Request failed' });
 }
 
 function isInside(root, target) {
@@ -178,7 +179,7 @@ async function handleImportCharacter(request, response) {
     sendJson(response, 201, { character });
   } catch (error) {
     if (error instanceof CardImportError || !error.code) {
-      sendJson(response, 400, { error: error.message });
+      sendError(response, error, 400);
       return;
     }
     throw error;
@@ -351,7 +352,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         sendJson(response, 200, await saveAvatar(user, characterId, body));
       } catch (error) {
-        sendJson(response, 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -359,7 +360,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         sendJson(response, 200, await removeAvatar(user, characterId));
       } catch (error) {
-        sendJson(response, 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -386,7 +387,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       const image = await saveCharacterImage(user, characterId, body, request.headers['x-image-id']);
       sendJson(response, 201, { image });
     } catch (error) {
-      sendJson(response, error.message === 'Character not found' ? 404 : 400, { error: error.message });
+      sendError(response, error);
     }
     return true;
   }
@@ -417,7 +418,7 @@ async function handleCharacterRoutes(request, response, pathname) {
         });
         response.end(request.method === 'HEAD' ? undefined : image.data);
       } catch (error) {
-        sendJson(response, error.message === 'Image not found' ? 404 : 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -426,7 +427,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         sendJson(response, 200, await deleteCharacterImage(user, characterId, fileName));
       } catch (error) {
-        sendJson(response, error.message === 'Character not found' ? 404 : 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -448,7 +449,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
       } catch (error) {
-        sendJson(response, 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -456,7 +457,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         sendJson(response, 200, await deleteCharacter(user, characterId));
       } catch (error) {
-        sendJson(response, 400, { error: error.message });
+        sendError(response, error);
       }
       return true;
     }
@@ -483,11 +484,8 @@ async function handleCharacterRoutes(request, response, pathname) {
     try {
       content = await readChatFile(user, characterId, chatName);
     } catch (error) {
-      if (error instanceof ChatNotFoundError) {
-        sendJson(response, 404, { error: error.message });
-        return true;
-      }
-      throw error;
+      sendError(response, error);
+      return true;
     }
     const body = Buffer.from(content, 'utf8');
     response.writeHead(200, {
@@ -513,15 +511,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     try {
       sendJson(response, 200, { chat: await renameChat(user, characterId, chatName, body.name) });
     } catch (error) {
-      if (error instanceof ChatNotFoundError) {
-        sendJson(response, 404, { error: error.message });
-        return true;
-      }
-      if (error instanceof InvalidChatError || (!error.code && error.message)) {
-        sendJson(response, 400, { error: error.message });
-        return true;
-      }
-      throw error;
+      sendError(response, error);
     }
     return true;
   }
@@ -530,11 +520,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     try {
       sendJson(response, 200, await deleteChat(user, characterId, chatName));
     } catch (error) {
-      if (error instanceof ChatNotFoundError) {
-        sendJson(response, 404, { error: error.message });
-        return true;
-      }
-      throw error;
+      sendError(response, error);
     }
     return true;
   }
@@ -551,7 +537,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     try {
       sendJson(response, 201, { chat: await createChat(user, characterId, body) });
     } catch (error) {
-      sendJson(response, 400, { error: error.message });
+      sendError(response, error);
     }
     return true;
   }
@@ -572,19 +558,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       }, { expectedRevision: body.expectedRevision, force: body.force === true });
       sendJson(response, 200, { revision: saved.revision, warnings: saved.warnings });
     } catch (error) {
-      if (error instanceof RevisionConflictError || error instanceof RevisionRequiredError) {
-        sendJson(response, 409, { error: error.message });
-        return true;
-      }
-      if (error instanceof InvalidChatError) {
-        sendJson(response, 400, { error: error.message });
-        return true;
-      }
-      if (error instanceof CorruptChatError) {
-        sendJson(response, 422, { error: error.message });
-        return true;
-      }
-      throw error;
+      sendError(response, error);
     }
     return true;
   }
@@ -609,15 +583,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     }
     sendJson(response, 200, { ...chat, imageMetadata });
   } catch (error) {
-    if (error instanceof ChatNotFoundError) {
-      sendJson(response, 404, { error: error.message });
-      return true;
-    }
-    if (error instanceof CorruptChatError) {
-      sendJson(response, 422, { error: error.message });
-      return true;
-    }
-    throw error;
+    sendError(response, error);
   }
   return true;
 }
@@ -1216,7 +1182,7 @@ async function handleApi(request, response, pathname) {
     try {
       sendJson(response, 201, { character: await createCharacter(user, body) });
     } catch (error) {
-      sendJson(response, 400, { error: error.message });
+      sendError(response, error);
     }
     return;
   }

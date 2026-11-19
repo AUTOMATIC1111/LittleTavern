@@ -15,7 +15,7 @@
   transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
-.imagegen-chat-button svg {
+.imagegen-chat-button .icon {
   width: 24px;
   height: 24px;
 }

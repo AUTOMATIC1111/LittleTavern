@@ -13,8 +13,9 @@ lib/paths.js: storage root, user handle validation, user and character directory
 lib/http.js: shared request body reading and JSON response helpers
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
+lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
-lib/settings.js: per-user settings read and write
+lib/settings.js: per-user settings read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state
@@ -58,7 +59,7 @@ public/generation-runner.js: streamed generation rounds, tool call execution, us
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, action button, context prompt, settings panel, tab, and body registries
+public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, and body registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
@@ -78,7 +79,7 @@ public/components/reorderable-list.js: reusable drag and drop list wrapper with 
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
-public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and save-as-background actions
+public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and extension-provided image actions
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
@@ -160,6 +161,8 @@ tests/imagegen.test.js: image generation provider discovery, connection and prof
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
+tests/settings-lock.test.js: serialized settings update tests
+tests/image-tab-actions.test.js: image tab action registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests

@@ -130,6 +130,41 @@ test('isolates users, settings, and characters by cookie', async () => {
   });
 });
 
+test('maps domain errors to HTTP status codes', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Errors' } });
+    assert.equal(user.status, 201);
+
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Error Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+
+    const deleted = await api(server, `/api/characters/${characterId}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(deleted.status, 200);
+
+    const missing = await api(server, `/api/characters/${characterId}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(missing.status, 404);
+
+    const image = await api(server, '/api/characters/missing-character/images', {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+      headers: { 'content-type': 'image/png' }
+    });
+    assert.equal(image.status, 404);
+  });
+});
+
 test('rejects malformed JSON and oversized bodies', async () => {
   await withServer(async server => {
     const malformed = await api(server, '/api/users', {

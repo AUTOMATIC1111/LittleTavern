@@ -1,10 +1,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi, streamGenerate } from '../http.js';
-import { base64ToBlob } from '../chat-messages.js';
 import { begin, end } from '../extension-core/activity.js';
-import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { imagegenStatus, refreshImagegenStatus } from '../extension-core/imagegen-status.js';
-import { collectGenerationOptions } from '../extension-core/registry.js';
+import { collectGenerationOptions, imageTabActions } from '../extension-core/registry.js';
 import {
   attachMessageImage,
   buildMessageContext,
@@ -16,15 +14,6 @@ import {
 } from '../extension-core/services.js';
 
 const ROLES = new Set(['system', 'user', 'assistant']);
-const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif']);
-const MIME_EXTENSIONS = new Map([
-  ['image/jpeg', '.jpg'],
-  ['image/png', '.png'],
-  ['image/webp', '.webp'],
-  ['image/gif', '.gif'],
-  ['image/avif', '.avif']
-]);
-const BACKGROUND_ENDPOINT = '/api/extensions/backgrounds/images';
 
 function cleanPrompt(value) {
   let text = String(value ?? '').trim();
@@ -36,10 +25,6 @@ function cleanPrompt(value) {
 
 function promptRole(value) {
   return ROLES.has(value) ? value : 'system';
-}
-
-function imageExtension(mime) {
-  return MIME_EXTENSIONS.get(mime) || '.png';
 }
 
 const CLAUSE_PUNCTUATION = new Set([',', '.', ';', ':', '!', '?', '…']);
@@ -78,17 +63,6 @@ export function suggestBackgroundName(prompt) {
   return words.slice(0, base + 1).join(' ');
 }
 
-function backgroundFileName(value, mime) {
-  const name = String(value ?? '').trim().replace(/[\\/]/g, '');
-  const extension = imageExtension(mime);
-  for (const candidate of IMAGE_EXTENSIONS) {
-    if (name.toLowerCase().endsWith(candidate)) {
-      return `${name.slice(0, -candidate.length)}${extension}`;
-    }
-  }
-  return `${name}${extension}`;
-}
-
 export function openImageTab(options = {}) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     throw new Error('Image tab options must be an object');
@@ -125,7 +99,6 @@ export function openImageTab(options = {}) {
         textEditable: false,
         imageGenerating: false,
         attaching: false,
-        savingBackground: false,
         images: [],
         imageIndex: 0,
         expectedWidth: 0,
@@ -138,6 +111,7 @@ export function openImageTab(options = {}) {
       let disposed = false;
       let stopRequested = false;
       let activityActive = false;
+      const actionBusy = reactive({});
 
       const currentImage = computed(() => view.images[view.imageIndex] || null);
       const renderedReasoning = computed(() => renderMarkdown(view.reasoningText));
@@ -145,7 +119,6 @@ export function openImageTab(options = {}) {
       const canAttach = computed(() => (
         Boolean(currentImage.value) && props.settings.addToChat && hasConnections.value
       ));
-      const canSave = computed(() => Boolean(currentImage.value) && hasConnections.value);
       const canvasStyle = computed(() => {
         if (!view.expectedWidth || !view.expectedHeight) return { width: '100%', minHeight: '280px' };
         return {
@@ -156,9 +129,45 @@ export function openImageTab(options = {}) {
       const canGoPrevious = computed(() => (
         view.imageIndex > 0 && !view.imageGenerating && !view.textGenerating
       ));
+      const availableActions = computed(() => [...imageTabActions]
+        .sort((left, right) => left.order - right.order)
+        .filter(action => {
+          try {
+            return Boolean(action.when?.(imageActionContext()) ?? true);
+          } catch {
+            return false;
+          }
+        }));
       const canGoNext = computed(() => (
         !view.imageGenerating && !view.textGenerating && Boolean(view.promptText.trim())
       ));
+
+      function imageActionContext() {
+        return {
+          image: currentImage.value,
+          prompt: view.promptText,
+          suggestedName: suggestBackgroundName(view.promptText),
+          get chat() {
+            return getChat();
+          },
+          get messages() {
+            return getMessages();
+          }
+        };
+      }
+
+      async function runAction(action) {
+        if (actionBusy[action.id] || !currentImage.value) return;
+        actionBusy[action.id] = true;
+        view.error = '';
+        try {
+          await action.run(imageActionContext());
+        } catch (error) {
+          if (!disposed) view.error = error.message || `Failed to ${action.label.toLowerCase()}.`;
+        } finally {
+          actionBusy[action.id] = false;
+        }
+      }
 
       function beginWork() {
         if (activityActive) return;
@@ -339,40 +348,6 @@ export function openImageTab(options = {}) {
         }
       }
 
-      async function saveAsBackground() {
-        if (view.savingBackground || !currentImage.value) return;
-        const value = window.prompt('Background name', suggestBackgroundName(view.promptText));
-        if (value === null) return;
-        const trimmed = value.trim();
-        if (!trimmed) {
-          view.error = 'Background name is required.';
-          return;
-        }
-        const name = backgroundFileName(trimmed, currentImage.value.mime);
-        view.savingBackground = true;
-        view.error = '';
-        try {
-          const response = await fetch(`${BACKGROUND_ENDPOINT}?name=${encodeURIComponent(name)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': currentImage.value.mime },
-            body: base64ToBlob(currentImage.value.base64, currentImage.value.mime)
-          });
-          const data = await response.json().catch(() => null);
-          if (!response.ok) throw new Error(data?.error || 'Failed to save background.');
-          emitExtensionEvent('backgroundsChanged', { image: data?.image ?? null });
-          const savedName = typeof data?.image?.name === 'string' && data.image.name ? data.image.name : name;
-          showToast({
-            type: 'info',
-            title: 'Background',
-            message: `Saved "${savedName}" as a background.`
-          });
-        } catch (error) {
-          view.error = error.message || 'Failed to save background.';
-        } finally {
-          view.savingBackground = false;
-        }
-      }
-
       function onPromptInput(event) {
         view.promptText = event.target.value;
       }
@@ -412,10 +387,11 @@ export function openImageTab(options = {}) {
         canGoPrevious,
         canGoNext,
         canAttach,
-        canSave,
+        availableActions,
+        actionBusy,
         toggleReasoning,
         attachCurrentImage,
-        saveAsBackground,
+        runAction,
         onPromptInput,
         previous,
         nextOrGenerate,
@@ -468,9 +444,9 @@ export function openImageTab(options = {}) {
               @input="onPromptInput"
             ></textarea>
           </div>
-          <div v-if="canAttach || canSave" class="image-tab-actions">
+          <div v-if="canAttach || availableActions.length" class="image-tab-actions">
             <button v-if="canAttach" type="button" class="image-tab-action" :disabled="view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
-            <button v-if="canSave" type="button" class="image-tab-action secondary" :disabled="view.savingBackground" @click="saveAsBackground">{{ view.savingBackground ? 'Saving...' : 'Save as background' }}</button>
+            <button v-for="action in availableActions" :key="action.id" type="button" class="image-tab-action secondary" :disabled="actionBusy[action.id]" @click="runAction(action)">{{ actionBusy[action.id] ? (action.busyLabel || action.label) : action.label }}</button>
           </div>
           <p v-if="view.error" class="error">{{ view.error }}</p>
         </section>

@@ -54,13 +54,20 @@ test('stores, serves, restores, and deletes images under the character directory
 test('rejects images for missing characters and unsupported data', async () => {
   const character = await characters.createCharacter(user, { name: 'Image card two' });
   await assert.rejects(
-    images.saveCharacterImage(user, 'missing-character', png)
+    images.saveCharacterImage(user, 'missing-character', png),
+    error => error.status === 404 && error.message === 'Character not found'
   );
   await assert.rejects(
-    images.saveCharacterImage(user, character.id, Buffer.from('not an image'))
+    images.saveCharacterImage(user, character.id, Buffer.from('not an image')),
+    error => error.status === 400
   );
   await assert.rejects(
-    images.saveCharacterImage(user, character.id, png, '../unsafe')
+    images.saveCharacterImage(user, character.id, png, '../unsafe'),
+    error => error.status === 400
   );
   await characters.deleteCharacter(user, character.id);
+  await assert.rejects(
+    characters.deleteCharacter(user, character.id),
+    error => error.status === 404 && error.message === 'Character not found'
+  );
 });

@@ -12,6 +12,7 @@ export const uiTabs = reactive([]);
 export const sidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
 export const contextPrompts = reactive([]);
+export const imageTabActions = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -48,6 +49,46 @@ function register(list, item) {
 
 export function registerActionButton(item) {
   return register(actionButtons, item);
+}
+
+export function registerImageTabAction(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Image tab action must be an object');
+  }
+  if (typeof item.id !== 'string' || !item.id) {
+    throw new Error('Image tab action id is required');
+  }
+  if (imageTabActions.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate image tab action id: ${item.id}`);
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Image tab action label is required');
+  }
+  if (typeof item.run !== 'function') {
+    throw new Error('Image tab action run must be a function');
+  }
+  if (item.when !== undefined && typeof item.when !== 'function') {
+    throw new Error('Image tab action when must be a function');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Image tab action order must be a number');
+  }
+  if (item.busyLabel !== undefined && typeof item.busyLabel !== 'string') {
+    throw new Error('Image tab action busyLabel must be a string');
+  }
+
+  const action = {
+    ...item,
+    label: item.label.trim(),
+    busyLabel: typeof item.busyLabel === 'string' && item.busyLabel.trim() ? item.busyLabel.trim() : '',
+    order: Number.isFinite(item.order) ? item.order : 0
+  };
+  imageTabActions.push(action);
+
+  return () => {
+    const index = imageTabActions.indexOf(action);
+    if (index !== -1) imageTabActions.splice(index, 1);
+  };
 }
 
 export function registerAnchor(item) {
