@@ -138,8 +138,7 @@ export default {
       loading: true,
       saving: false,
       deleting: false,
-      error: '',
-      message: ''
+      error: ''
     });
 
     const providerMap = computed(() => new Map(state.providers.map(provider => [provider.id, provider])));
@@ -204,7 +203,6 @@ export default {
       state.draftName = name;
       state.draft = draftFor(connection, profile);
       state.error = '';
-      state.message = '';
     }
 
     function newProfile() {
@@ -215,7 +213,6 @@ export default {
       state.draftName = uniqueName('New profile');
       state.draft = draftFor(connection, null);
       state.error = '';
-      state.message = '';
     }
 
     function onSelect(event) {
@@ -232,7 +229,6 @@ export default {
       if (!connection || !state.draft) return;
       state.draft = draftFor(connection, null);
       state.error = '';
-      state.message = '';
     }
 
     function paramsPayload() {
@@ -299,7 +295,6 @@ export default {
       }
       state.saving = true;
       state.error = '';
-      state.message = '';
       try {
         const payload = {
           name,
@@ -326,14 +321,12 @@ export default {
       if (!window.confirm(`Delete profile "${state.originalName}"?`)) return;
       state.deleting = true;
       state.error = '';
-      state.message = '';
       try {
         await httpApi.deleteImagegenProfile(state.originalName);
         await loadProfiles();
         refreshImagegenStatus().catch(() => {});
         if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
         else newProfile();
-        state.message = 'Profile deleted.';
       } catch (error) {
         state.error = error.message;
       } finally {
@@ -368,7 +361,6 @@ export default {
           <button type="button" class="secondary-button" @click="newProfile">New</button>
         </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
-        <p v-if="state.message" class="muted">{{ state.message }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
             <label class="imagegen-field">

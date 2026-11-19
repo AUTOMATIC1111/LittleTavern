@@ -43,8 +43,7 @@ export default {
       loading: true,
       saving: false,
       deleting: false,
-      error: '',
-      message: ''
+      error: ''
     });
 
     const providerMap = computed(() => new Map(state.providers.map(provider => [provider.id, provider])));
@@ -90,7 +89,6 @@ export default {
       state.configuredSecrets = Object.fromEntries((connection.secrets || []).map(key => [key, true]));
       state.clearedSecrets = {};
       state.error = '';
-      state.message = '';
     }
 
     function newConnection() {
@@ -103,7 +101,6 @@ export default {
       state.configuredSecrets = {};
       state.clearedSecrets = {};
       state.error = '';
-      state.message = '';
     }
 
     function onSelect(event) {
@@ -123,7 +120,6 @@ export default {
       state.configuredSecrets = {};
       state.clearedSecrets = {};
       state.error = '';
-      state.message = '';
     }
 
     function secretPlaceholder(field) {
@@ -187,7 +183,6 @@ export default {
       }
       state.saving = true;
       state.error = '';
-      state.message = '';
       try {
         const payload = {
           name,
@@ -200,7 +195,6 @@ export default {
         await loadConnections();
         refreshImagegenStatus().catch(() => {});
         if (data?.connection?.name) selectConnection(data.connection.name);
-        state.message = 'Connection saved.';
       } catch (error) {
         state.error = error.message;
       } finally {
@@ -213,14 +207,12 @@ export default {
       if (!window.confirm(`Delete connection "${state.originalName}"?`)) return;
       state.deleting = true;
       state.error = '';
-      state.message = '';
       try {
         await httpApi.deleteImagegenConnection(state.originalName);
         await loadConnections();
         refreshImagegenStatus().catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else newConnection();
-        state.message = 'Connection deleted.';
       } catch (error) {
         state.error = error.message;
       } finally {
@@ -255,7 +247,6 @@ export default {
           <button type="button" class="secondary-button" @click="newConnection">New</button>
         </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
-        <p v-if="state.message" class="muted">{{ state.message }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
             <label class="imagegen-field">

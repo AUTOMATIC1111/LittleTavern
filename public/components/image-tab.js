@@ -102,7 +102,6 @@ export function openImageTab(options = {}) {
         imageIndex: 0,
         expectedWidth: 0,
         expectedHeight: 0,
-        notice: '',
         error: ''
       });
 
@@ -154,7 +153,6 @@ export function openImageTab(options = {}) {
         if (disposed || view.imageGenerating) return;
         beginWork();
         view.imageGenerating = true;
-        view.notice = '';
         view.error = '';
         stopRequested = false;
         const controller = new AbortController();
@@ -179,9 +177,7 @@ export function openImageTab(options = {}) {
           view.imageIndex = view.images.length - 1;
         } catch (error) {
           if (disposed) return;
-          if (stopRequested || error?.name === 'AbortError') {
-            view.notice = 'Image generation stopped.';
-          } else {
+          if (!(stopRequested || error?.name === 'AbortError')) {
             view.error = error.message || 'Image generation failed.';
           }
         } finally {
@@ -225,7 +221,6 @@ export function openImageTab(options = {}) {
         beginWork();
         view.textGenerating = true;
         view.textEditable = false;
-        view.notice = '';
         view.error = '';
         view.reasoningText = '';
         view.reasoningOpen = false;
@@ -278,9 +273,7 @@ export function openImageTab(options = {}) {
         } catch (error) {
           if (disposed) return;
           view.textEditable = true;
-          if (error?.name === 'AbortError') {
-            view.notice = 'Prompt generation cancelled.';
-          } else {
+          if (error?.name !== 'AbortError') {
             view.error = error.message || 'Prompt generation failed.';
           }
         } finally {
@@ -302,7 +295,6 @@ export function openImageTab(options = {}) {
           return;
         }
         view.attaching = true;
-        view.notice = '';
         view.error = '';
         try {
           await attachMessageImage(messages.length - 1, {
@@ -311,7 +303,7 @@ export function openImageTab(options = {}) {
             width: currentImage.value.width,
             height: currentImage.value.height
           });
-          view.notice = 'Image added to chat.';
+          showToast({ type: 'info', title: 'Image', message: 'Added to chat.' });
         } catch (error) {
           view.error = error.message || 'Failed to add image to chat.';
         } finally {
@@ -330,7 +322,6 @@ export function openImageTab(options = {}) {
         }
         const name = backgroundFileName(trimmed, currentImage.value.mime);
         view.savingBackground = true;
-        view.notice = '';
         view.error = '';
         try {
           const response = await fetch(`${BACKGROUND_ENDPOINT}?name=${encodeURIComponent(name)}`, {
@@ -375,7 +366,6 @@ export function openImageTab(options = {}) {
       function stopImage() {
         if (!view.imageGenerating) return;
         stopRequested = true;
-        view.notice = 'Stopping image generation...';
         if (imageController) imageController.abort();
       }
 
@@ -454,7 +444,6 @@ export function openImageTab(options = {}) {
             <button v-if="canAttach" type="button" class="image-tab-action" :disabled="view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
             <button v-if="canSave" type="button" class="image-tab-action secondary" :disabled="view.savingBackground" @click="saveAsBackground">{{ view.savingBackground ? 'Saving...' : 'Save as background' }}</button>
           </div>
-          <p v-if="view.notice" class="muted">{{ view.notice }}</p>
           <p v-if="view.error" class="error">{{ view.error }}</p>
         </section>
       </div>
