@@ -1139,6 +1139,13 @@
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
                     </label>
+                    <label class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Chat Width (%)</span>
+                        <span class="muted">{{ uiSettings.chatWidth }}%</span>
+                      </span>
+                      <slider-input :model-value="uiSettings.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth" @change="saveUiSettings"></slider-input>
+                    </label>
                     <div class="settings-field">
                       <span class="settings-field-head">
                         <span>Show reasoning</span>

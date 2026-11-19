@@ -187,6 +187,7 @@ export const appOptions = {
       ],
       uiSettings: {
         fontScale: 1,
+        chatWidth: 56,
         autoLoadLastChat: true,
         allowImages: true,
         renderChatHtml: true,

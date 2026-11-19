@@ -23,6 +23,7 @@ test('returns defaults when nothing is stored', async () => {
 test('saves, merges, and reloads UI settings', async () => {
   const saved = await uiSettings.saveUiSettings(user, {
     fontScale: 1.2,
+    chatWidth: 62,
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
@@ -45,6 +46,7 @@ test('saves, merges, and reloads UI settings', async () => {
   });
 
   assert.equal(saved.fontScale, 1.2);
+  assert.equal(saved.chatWidth, 62);
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
@@ -72,16 +74,18 @@ test('saves, merges, and reloads UI settings', async () => {
   const partial = await uiSettings.saveUiSettings(user, { hideMessageButtons: true });
   assert.equal(partial.hideMessageButtons, true);
   assert.equal(partial.fontScale, 1.2);
+  assert.equal(partial.chatWidth, 62);
   assert.equal(partial.reasoningMode, 'always');
 });
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.fontScale, 1.4);
+  assert.equal(loaded.settings.chatWidth, 80);
   assert.equal(loaded.settings.characterPageSize, 200);
   assert.equal(loaded.settings.customCss, '');
   assert.equal(loaded.settings.toastDuration, 30);
@@ -114,6 +118,9 @@ test('normalizes stored action button layout', async () => {
 
 test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 20 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 81 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 55.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastDuration: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastAnimation: 39 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));

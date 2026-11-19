@@ -96,6 +96,7 @@ export const settingsMethods = {
   applyUiSettings() {
     const root = document.documentElement;
     root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
+    root.style.setProperty('--tavern-chat-width', `${this.uiSettings.chatWidth}%`);
     root.style.setProperty('--tavern-quote-color', this.uiSettings.quoteColor);
     root.style.setProperty('--tavern-italic-color', this.uiSettings.italicColor);
     this.applyCustomCss();
@@ -115,6 +116,7 @@ export const settingsMethods = {
     try {
       const data = await httpApi.saveUiSettings({
         fontScale: this.uiSettings.fontScale,
+        chatWidth: this.uiSettings.chatWidth,
         autoLoadLastChat: this.uiSettings.autoLoadLastChat,
         allowImages: this.uiSettings.allowImages,
         renderChatHtml: this.uiSettings.renderChatHtml,
@@ -148,10 +150,13 @@ export const settingsMethods = {
     const clamped = clampNumericUiSetting(key, Number(value));
     if (clamped === undefined) return;
     this.uiSettings = { ...this.uiSettings, [key]: clamped };
-    if (key === 'fontScale') this.applyUiSettings();
+    if (key === 'fontScale' || key === 'chatWidth') this.applyUiSettings();
   },
   setFontScale(value) {
     this.setNumericUiSetting('fontScale', value);
+  },
+  setChatWidth(value) {
+    this.setNumericUiSetting('chatWidth', Math.round(Number(value)));
   },
   setToastDuration(value) {
     this.setNumericUiSetting('toastDuration', value);

@@ -564,7 +564,7 @@ button[type="submit"]:disabled {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 22% minmax(0, 56%) 22%;
+  grid-template-columns: minmax(0, 1fr) var(--tavern-chat-width, 56%) minmax(0, 1fr);
 }
 
 .chat-sidebar,
