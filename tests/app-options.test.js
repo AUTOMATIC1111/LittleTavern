@@ -58,3 +58,17 @@ test('spreads every grouped watch handler without collisions', () => {
     }
   }
 });
+
+test('reasoning blocks follow the default open setting until toggled', () => {
+  const state = { openReasoning: [], uiSettings: { reasoningOpenByDefault: true } };
+  state.isReasoningOpen = index => appOptions.methods.isReasoningOpen.call(state, index);
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), true);
+  appOptions.methods.toggleReasoning.call(state, 0);
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), false);
+  appOptions.methods.toggleReasoning.call(state, 0);
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), true);
+
+  state.uiSettings.reasoningOpenByDefault = false;
+  state.openReasoning = [];
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), false);
+});

@@ -123,6 +123,7 @@ export const settingsMethods = {
         renderChatHtml: this.uiSettings.renderChatHtml,
         renderNotesHtml: this.uiSettings.renderNotesHtml,
         hideMessageButtons: this.uiSettings.hideMessageButtons,
+        reasoningOpenByDefault: this.uiSettings.reasoningOpenByDefault,
         characterPageSize: this.uiSettings.characterPageSize,
         customCss: this.uiSettings.customCss,
         personaId: this.uiSettings.personaId,

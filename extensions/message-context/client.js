@@ -315,6 +315,7 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false) {
 
 export async function setup(api, extension) {
   const settings = reactive({ countReasoning: false });
+  const impersonation = reactive({ context: null });
   try {
     const stored = await api.storage.get(extension.id);
     settings.countReasoning = stored.countReasoning === true;
@@ -490,7 +491,7 @@ export async function setup(api, extension) {
       rawResponse() {
         const value = this.context?.extra?.rawResponse;
         if (typeof value === 'string') return value;
-        if (this.context?.targetIsUser) return null;
+        if (this.context?.mode === 'impersonate' || this.context?.targetIsUser) return null;
         let message = null;
         try {
           message = api.messages.get()[this.context?.targetIndex];
@@ -636,6 +637,15 @@ ${text}`;
     }
   };
 
+  function openContext(context) {
+    api.ui.openTemporaryTab({
+      label: 'Context',
+      icon: 'icon-context',
+      component: ContextTab,
+      props: { context }
+    });
+  }
+
   const ContextButton = {
     props: ['message', 'index'],
     template: `
@@ -661,17 +671,31 @@ ${text}`;
         api.activity.begin('message-context');
         try {
           const context = await api.context.forMessage(this.index);
-          api.ui.openTemporaryTab({
-            label: 'Context',
-            icon: 'icon-context',
-            component: ContextTab,
-            props: { context }
-          });
+          openContext(context);
         } catch (error) {
           api.ui.notify(error.message);
         } finally {
           api.activity.end('message-context');
         }
+      }
+    }
+  };
+
+  const ImpersonationContextButton = {
+    template: `
+      <button
+        type="button"
+        class="message-action"
+        title="Show impersonation context"
+        aria-label="Show impersonation context"
+        @click="show"
+      >
+        <span class="icon icon-context" aria-hidden="true"></span>
+      </button>
+    `,
+    methods: {
+      show() {
+        if (impersonation.context) openContext(impersonation.context);
       }
     }
   };
@@ -734,10 +758,19 @@ ${text}`;
       icon: 'icon-context',
       order: 20
     }),
+    api.ui.registerAnchor({
+      id: 'message-context.impersonation',
+      anchor: 'chat.composer.reasoning.actions',
+      component: ImpersonationContextButton,
+      when: () => Boolean(impersonation.context)
+    }),
     api.ui.registerSettingsPanel({
       extension,
       component: ContextSettings,
       order: 20
+    }),
+    api.events.on('impersonateContext', payload => {
+      impersonation.context = payload?.context && typeof payload.context === 'object' ? payload.context : null;
     })
   ];
 

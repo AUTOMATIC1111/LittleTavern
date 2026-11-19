@@ -1255,6 +1255,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .composer-dock {
+  position: relative;
   background-color: var(--bg);
   background-image: var(--tavern-background-image);
   background-position: center;

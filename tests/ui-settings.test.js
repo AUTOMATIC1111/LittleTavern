@@ -28,6 +28,7 @@ test('saves, merges, and reloads UI settings', async () => {
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
+    reasoningOpenByDefault: false,
     characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
@@ -51,6 +52,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
+  assert.equal(saved.reasoningOpenByDefault, false);
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
@@ -78,6 +80,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.blur, true);
   assert.equal(partial.blurStrength, 6);
   assert.equal(partial.fontScale, 1.2);
+  assert.equal(partial.reasoningOpenByDefault, false);
 });
 
 test('clamps stored values while reading', async () => {

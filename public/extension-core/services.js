@@ -85,3 +85,7 @@ export function setComposerDraft(text) {
   requireApp().extensionSetComposerDraft(String(text ?? ''));
 }
 
+export function getUiSettings() {
+  return { ...requireApp().uiSettings };
+}
+

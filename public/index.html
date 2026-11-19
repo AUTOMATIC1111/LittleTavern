@@ -403,6 +403,7 @@
             <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
 
             <div class="composer-dock">
+              <extension-anchor name="chat.composer.before"></extension-anchor>
               <form class="composer" :style="{ '--composer-actions-count': composerActionEntries.length }" @submit.prevent="submitComposer">
                 <textarea
                   ref="composerInput"
@@ -1137,6 +1138,13 @@
                       <span class="settings-option-text">
                         <span class="settings-option-title">Hide Message Buttons</span>
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
+                      </span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" v-model="uiSettings.reasoningOpenByDefault" aria-label="Open Reasoning by Default" @change="saveUiSettings">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Open Reasoning by Default</span>
+                        <span class="settings-option-description">Show reasoning blocks expanded when they appear in chat and while impersonating.</span>
                       </span>
                     </label>
                     <div class="settings-field">

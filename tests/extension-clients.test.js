@@ -157,3 +157,44 @@ test('sets up stats tools and executes them against an active generation', async
   assert.equal(anchorItems.length, 0);
   await harness.dispose();
 });
+
+test('sets up message impersonate reasoning anchor', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
+
+  try {
+    assert.deepEqual(actionButtons.map(item => item.id), ['message-impersonate.button']);
+    assert.deepEqual(anchorItems.map(item => item.id), ['message-impersonate.reasoning']);
+    assert.equal(anchorItems[0].anchor, 'chat.composer.before');
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(actionButtons.length, 0);
+  assert.equal(anchorItems.length, 0);
+  await harness.dispose();
+});
+
+test('sets up message context impersonation action and opens it on request', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-context', { name: 'Message Context' });
+
+  try {
+    assert.deepEqual(anchorItems.map(item => item.id), ['message-context.impersonation']);
+    assert.equal(anchorItems[0].anchor, 'chat.composer.reasoning.actions');
+    assert.equal(anchorItems[0].when(), false);
+
+    handle.api.events.emit('impersonateContext', { context: { messages: [] } });
+    assert.equal(anchorItems[0].when(), true);
+
+    handle.api.events.emit('impersonateContext', { context: null });
+    assert.equal(anchorItems[0].when(), false);
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(anchorItems.length, 0);
+  await harness.dispose();
+});

@@ -1,4 +1,4 @@
-import { on, off } from './extension-core/events.js';
+import { on, off, emit as emitEvent } from './extension-core/events.js';
 import { begin, end, isBusy, busy, registerCancel } from './extension-core/activity.js';
 import {
   getMessages,
@@ -19,7 +19,8 @@ import {
   renderMarkdown,
   scrollToBottom,
   getComposerDraft,
-  setComposerDraft
+  setComposerDraft,
+  getUiSettings as readUiSettings
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
@@ -667,7 +668,8 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, chat.messages.after, context.prompts.after,
+     * Anchors: chat.header.actions, chat.messages.after, chat.composer.before,
+     * chat.composer.reasoning.actions, context.prompts.after,
      * message.header.before, message.name.after, message.time.after,
      * message.body.before, message.body.after.
      * @param {AnchorAction} action
@@ -782,6 +784,14 @@ export const api = Object.freeze({
     },
 
     /**
+     * Read the current UI settings as a plain object.
+     * @returns {Object}
+     */
+    getUiSettings() {
+      return readUiSettings();
+    },
+
+    /**
      * Scroll the chat to the bottom when the user is following the end.
      */
     scrollToBottom() {
@@ -882,6 +892,17 @@ export const api = Object.freeze({
     off(name, handler) {
       validateEvent(name, handler);
       return off(name, handler);
+    },
+
+    /**
+     * Emit an extension event. Extensions can use this to share data with
+     * other extensions through the same event bus.
+     * @param {string} name
+     * @param {any} payload
+     */
+    emit(name, payload) {
+      if (typeof name !== 'string' || !name) throw new Error('Event name is required');
+      emitEvent(name, payload);
     }
   }),
 

@@ -90,7 +90,7 @@ extensions/message-copy/manifest.json: message copy extension manifest
 extensions/message-copy/client.js: message copying with markdown and plain text settings
 extensions/message-copy/style.css: message copy extension styles
 extensions/message-impersonate/manifest.json: message impersonate extension manifest
-extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output
+extensions/message-impersonate/client.js: message impersonate extension client, streaming composer output, and reasoning panel
 extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
@@ -128,7 +128,7 @@ extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
-extensions/message-context/client.js: message context button and temporary context tab
+extensions/message-context/client.js: message context button, temporary context tab, and impersonation context action
 extensions/message-context/style.css: message context extension styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
 extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI

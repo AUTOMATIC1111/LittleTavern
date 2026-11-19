@@ -40,7 +40,7 @@ export const generationMethods = {
     if (!part || part.type !== 'reasoning') {
       part = { type: 'reasoning', text: '' };
       this.streamingParts.push(part);
-      this.draftReasoningOpen = true;
+      this.draftReasoningOpen = Boolean(this.uiSettings.reasoningOpenByDefault);
     }
     part.text += text;
     this.streamingReasoning += text;
