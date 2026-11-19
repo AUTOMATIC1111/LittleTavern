@@ -13,6 +13,7 @@ export const sidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
 export const contextPrompts = reactive([]);
 export const imageTabActions = reactive([]);
+export const continuationRunners = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -241,6 +242,27 @@ export function registerContextPrompt(item) {
     const index = contextPrompts.indexOf(prompt);
     if (index !== -1) contextPrompts.splice(index, 1);
   };
+}
+
+export function registerContinuation(runner) {
+  if (typeof runner !== 'function') {
+    throw new Error('Continuation runner must be a function');
+  }
+  continuationRunners.push(runner);
+  return () => {
+    const index = continuationRunners.indexOf(runner);
+    if (index !== -1) continuationRunners.splice(index, 1);
+  };
+}
+
+export function hasContinuation() {
+  return continuationRunners.length > 0;
+}
+
+export async function runContinuation(options) {
+  const runner = continuationRunners[continuationRunners.length - 1];
+  if (!runner) throw new Error('No continuation handler is available');
+  return runner(options);
 }
 
 export function collectGenerationOptions(context) {

@@ -8,6 +8,7 @@ import {
   openChat,
   replaceMessages,
   removeMessage,
+  selectSwipe,
   notify,
   showToast,
   openTemporaryTab as openTemporaryTabService,
@@ -43,7 +44,10 @@ import {
   registerSidebarTab,
   registerSwipeExtraKey,
   registerToolBody,
-  registerUiTab
+  registerUiTab,
+  registerContinuation,
+  hasContinuation,
+  runContinuation
 } from './extension-core/registry.js';
 
 /**
@@ -390,6 +394,18 @@ export const api = Object.freeze({
     },
 
     /**
+     * Switch a message to one of its stored swipes and persist the chat.
+     * @param {number} index Message index.
+     * @param {number} swipeIndex Swipe index within the message.
+     * @returns {Promise<ChatInfo>}
+     */
+    async selectSwipe(index, swipeIndex) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      if (!Number.isInteger(swipeIndex) || swipeIndex < 0) throw new Error('swipeIndex must be a non-negative integer');
+      return selectSwipe(index, swipeIndex);
+    },
+
+    /**
      * Upload an image and attach it to a message.
      * @param {number} index Message index.
      * @param {{base64: string, mime?: string, width?: number, height?: number}} image
@@ -579,6 +595,38 @@ export const api = Object.freeze({
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
       }, requestOptions);
+    }
+  }),
+
+  continuation: Object.freeze({
+    /**
+     * Register the handler that continues the last message. The latest
+     * registered handler receives run() options.
+     * @param {(options: Object) => Promise<void>} runner
+     * @returns {() => void} Unregister function.
+     */
+    register(runner) {
+      return registerContinuation(runner);
+    },
+
+    /**
+     * Whether a continuation handler is registered.
+     * @returns {boolean}
+     */
+    available() {
+      return hasContinuation();
+    },
+
+    /**
+     * Continue the last message through the registered handler.
+     * @param {Object} [options]
+     * @returns {Promise<void>}
+     */
+    run(options = {}) {
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('Continuation options must be an object');
+      }
+      return runContinuation(options);
     }
   }),
 

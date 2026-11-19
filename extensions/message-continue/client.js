@@ -239,7 +239,7 @@ export function setup(api) {
     },
     methods: {
       run() {
-        runContinue();
+        api.continuation.run().catch(error => api.ui.notify(error.message));
       }
     }
   };
@@ -261,6 +261,8 @@ export function setup(api) {
       }
     }
   };
+
+  const removeContinuation = api.continuation.register(runContinue);
 
   const disposers = [
     api.messages.registerSwipeExtraKey('promptContext'),
@@ -296,6 +298,7 @@ export function setup(api) {
 
   return () => {
     if (state.running) cancelForChatChange();
+    removeContinuation();
     for (const dispose of disposers) dispose();
   };
 }

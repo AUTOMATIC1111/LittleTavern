@@ -506,6 +506,30 @@ export const chatMethods = {
       if (error.status !== 409) this.showError(error.message, 'Save failed');
     }
   },
+  async extensionSelectSwipe(index, swipeIndex) {
+    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    if (this.extensionBusy) throw new Error('Another extension action is running');
+    const message = this.messages[index];
+    if (!message) throw new Error('Message not found');
+    if (!Array.isArray(message.swipes) || message.swipes.length === 0) throw new Error('Message has no swipes');
+    if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
+      throw new Error('Swipe not found');
+    }
+    const messages = this.messages.map((item, itemIndex) => (
+      itemIndex === index ? withSwipeIndex(item, swipeIndex, swipeExtraKeys) : item
+    ));
+    this.error = '';
+    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
+    return this.commitChatMessages(messages, {
+      source: 'swipe',
+      resetReasoning: true,
+      persist: !draft,
+      emit: !draft,
+      scroll: !draft
+    });
+  },
   async deleteSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     const message = this.messages[index];

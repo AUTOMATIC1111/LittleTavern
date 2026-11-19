@@ -58,9 +58,9 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
 public/http.js: client HTTP helpers including image generation, character export, character image upload, and image deletion requests
-public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
+public/api.js: public extension API facade including prompt transforms, raw generation, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, and body registries
+public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, body, and continuation runner registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
@@ -90,7 +90,7 @@ extensions/message-editing/client.js: per-part message, reasoning, and tool call
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
-extensions/message-continue/client.js: message continue extension client and streaming UI
+extensions/message-continue/client.js: message continue extension client, continuation API runner, and streaming UI
 extensions/message-continue/style.css: message continue extension styles
 extensions/message-branch/manifest.json: message branch extension manifest
 extensions/message-branch/client.js: per-message branch creation and parent chat return
@@ -120,7 +120,7 @@ extensions/tool-roll/style.css: roll card and dice styles
 extensions/tool-js/manifest.json: JavaScript tool extension manifest
 extensions/tool-js/client.js: JavaScript tool definition and async code runner
 extensions/logprobs/manifest.json: logprobs extension manifest
-extensions/logprobs/client.js: logprobs request options, sidebar token view, and settings
+extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
 extensions/logprobs/style.css: logprobs extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
@@ -186,7 +186,7 @@ tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, mapping, and change detection tests
 tests/session-prefs.test.js: per-user preference key, read, write, clear, and legacy UI settings tests
 tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
-tests/extension-clients.test.js: message editing, context compaction, and stats setup, registration, transform, tool, and teardown tests
+tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, and teardown tests
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
 tests/generation-runner.test.js: streamed round metadata, tool execution, unknown tools, limits, and errors tests

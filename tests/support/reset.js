@@ -2,6 +2,7 @@ import {
   actionButtons,
   anchorItems,
   contextPrompts,
+  continuationRunners,
   generationOptions,
   imageTabActions,
   messageBodyRenderers,
@@ -33,6 +34,7 @@ const lists = [
   sidebarTabs,
   generationOptions,
   contextPrompts,
+  continuationRunners,
   imageTabActions,
   registeredTools,
   importHandlers
