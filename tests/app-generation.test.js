@@ -1,32 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserEnvironment, jsonResponse, streamResponse } from './support/browser-environment.js';
+import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
+import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { registerTool } from '../public/extension-core/tools.js';
-
-function prepareChat(harness) {
-  const app = harness.app;
-  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
-  app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'tavern' };
-  app.chatRevision = 'r1';
-  app.chatHeader = { name: 'Iris' };
-  app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
-  app.toolsLoaded = true;
-  app.toolsDraft = {};
-  app.messages = [];
-  app.draftMessage = '';
-  return app;
-}
-
-function chatRoutes(env, options = {}) {
-  let revision = 1;
-  env.route('PUT', '/api/characters/iris/chats/tavern', () => (
-    options.conflict
-      ? jsonResponse({ error: 'Revision conflict' }, { status: 409 })
-      : { revision: `r${++revision}` }
-  ));
-  env.route('GET', '/api/characters/iris/chats', () => ({ chats: [] }));
-}
 
 test('runs a tool call and feeds the result back into the model', async () => {
   const executions = [];

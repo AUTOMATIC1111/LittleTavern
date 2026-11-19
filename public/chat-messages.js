@@ -233,6 +233,45 @@ export function withSwipeMessage(message, snapshot, meta, generationExtra) {
   };
 }
 
+export function withSwipeIndex(message, index, extraKeys = []) {
+  const swipes = Array.isArray(message.swipes) ? message.swipes : [];
+  if (!swipes.length) return message;
+  const next = Math.min(Math.max(index, 0), swipes.length - 1);
+  const updated = { ...message, mes: swipes[next], swipe_id: next };
+  const info = Array.isArray(message.swipe_info) ? message.swipe_info[next] : null;
+
+  if (info && typeof info === 'object') {
+    if (typeof info.send_date === 'string') updated.send_date = info.send_date;
+    if (typeof info.gen_started === 'string') updated.gen_started = info.gen_started;
+    if (typeof info.gen_finished === 'string') updated.gen_finished = info.gen_finished;
+  }
+
+  const infoExtra = isPlainObjectValue(info?.extra) ? info.extra : null;
+  const extra = { ...(message.extra || {}) };
+  const reasoning = typeof infoExtra?.reasoning === 'string'
+    ? infoExtra.reasoning
+    : (typeof infoExtra?.reasoning_content === 'string' ? infoExtra.reasoning_content : '');
+  if (reasoning) extra.reasoning = reasoning;
+  else delete extra.reasoning;
+
+  for (const key of GENERATION_EXTRA_KEYS) {
+    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
+    else delete extra[key];
+  }
+  for (const key of extraKeys) {
+    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
+    else delete extra[key];
+  }
+  if (infoExtra && Array.isArray(infoExtra.parts) && infoExtra.parts.length > 0) {
+    extra.parts = JSON.parse(JSON.stringify(infoExtra.parts));
+  } else {
+    delete extra.parts;
+  }
+  updated.extra = extra;
+
+  return updated;
+}
+
 export function withGreetingSwipes(messages, card) {
   if (messages.length !== 1) return null;
   const message = messages[0];

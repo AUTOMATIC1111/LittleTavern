@@ -13,6 +13,7 @@ import {
   normalizeToolOutput,
   removeMessageImageRecord,
   withGreetingSwipes,
+  withSwipeIndex,
   withSwipeMessage
 } from '../public/chat-messages.js';
 
@@ -206,6 +207,57 @@ test('appends a generated swipe without copying chat images into swipe info', ()
   assert.equal(next.swipe_info.length, 2);
   assert.equal(next.swipe_info[1].extra.reasoning, 'Think.');
   assert.equal('images' in next.swipe_info[1].extra, false);
+});
+
+test('switches swipe index and restores per-swipe extras', () => {
+  const message = {
+    mes: 'First.',
+    send_date: 's0',
+    gen_started: 'old-start',
+    gen_finished: 'old-finish',
+    extra: { reasoning: 'Old.', model: 'old-model', images: [{ id: 'a', url: '/a.png' }], custom: 'old' },
+    swipes: ['First.', 'Second.'],
+    swipe_id: 0,
+    swipe_info: [
+      { extra: { reasoning: 'First reason.', model: 'first-model' } },
+      {
+        send_date: 's2',
+        gen_started: 'start-2',
+        gen_finished: 'finish-2',
+        extra: {
+          reasoning_content: 'Second reason.',
+          model: 'second-model',
+          usage: { total_tokens: 4 },
+          parts: [{ type: 'text', text: 'Second.' }],
+          custom: 'new'
+        }
+      }
+    ]
+  };
+
+  const next = withSwipeIndex(message, 1, ['custom']);
+  assert.equal(next.mes, 'Second.');
+  assert.equal(next.swipe_id, 1);
+  assert.equal(next.send_date, 's2');
+  assert.equal(next.gen_started, 'start-2');
+  assert.equal(next.gen_finished, 'finish-2');
+  assert.equal(next.extra.reasoning, 'Second reason.');
+  assert.equal(next.extra.model, 'second-model');
+  assert.deepEqual(next.extra.usage, { total_tokens: 4 });
+  assert.deepEqual(next.extra.parts, [{ type: 'text', text: 'Second.' }]);
+  assert.equal(next.extra.custom, 'new');
+  assert.deepEqual(next.extra.images, message.extra.images);
+
+  assert.equal(withSwipeIndex(message, 9).swipe_id, 1);
+  assert.equal(withSwipeIndex(message, -5).swipe_id, 0);
+  assert.equal(withSwipeIndex({ mes: 'Only.' }, 0).mes, 'Only.');
+
+  const cleared = withSwipeIndex(message, 0, ['custom']);
+  assert.equal(cleared.extra.reasoning, 'First reason.');
+  assert.equal(cleared.extra.model, 'first-model');
+  assert.equal('usage' in cleared.extra, false);
+  assert.equal('parts' in cleared.extra, false);
+  assert.equal('custom' in cleared.extra, false);
 });
 
 test('moves greeting variants into swipes', () => {

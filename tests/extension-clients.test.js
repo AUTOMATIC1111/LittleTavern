@@ -1,0 +1,159 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createAppHarness } from './support/app-harness.js';
+import { prepareChat } from './support/chat-fixture.js';
+import { setupExtension } from './support/extension-harness.js';
+import {
+  actionButtons,
+  anchorItems,
+  messageBodyRenderers,
+  promptTransforms,
+  reasoningBodyRenderers,
+  settingsPanels,
+  swipeExtraKeys,
+  toolBodyRenderers
+} from '../public/extension-core/registry.js';
+import { registeredTools } from '../public/extension-core/tools.js';
+
+test('sets up and tears down message editing registrations', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-editing', {
+    name: 'Message Editing',
+    storage: { toolEditing: true }
+  });
+
+  try {
+    assert.deepEqual(actionButtons.map(item => item.id), ['message-editing.edit', 'message-editing.delete']);
+    assert.deepEqual(messageBodyRenderers.map(item => item.id), ['message-editing.body']);
+    assert.deepEqual(toolBodyRenderers.map(item => item.id), ['message-editing.tool']);
+    assert.deepEqual(reasoningBodyRenderers.map(item => item.id), ['message-editing.reasoning']);
+    assert.equal(settingsPanels.length, 1);
+    assert.equal(settingsPanels[0].id, 'extension:message-editing');
+    assert.equal(settingsPanels[0].label, 'Message Editing');
+    assert.equal(messageBodyRenderers[0].when(null, 0), false);
+    assert.equal(toolBodyRenderers[0].when(null, 0, { type: 'tool' }), false);
+    assert.ok(harness.request('GET', '/api/extensions/message-editing/data'));
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(actionButtons.length, 0);
+  assert.equal(messageBodyRenderers.length, 0);
+  assert.equal(toolBodyRenderers.length, 0);
+  assert.equal(reasoningBodyRenderers.length, 0);
+  assert.equal(settingsPanels.length, 0);
+  await harness.dispose();
+});
+
+test('sets up context compaction and rewrites prompt summaries', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: { automatic: false, triggerMode: 'tokens', tokenThreshold: 1000 }
+  });
+
+  try {
+    assert.deepEqual(messageBodyRenderers.map(item => item.id), ['context-compaction.body']);
+    assert.deepEqual(anchorItems.map(item => item.id), ['context-compaction.stream']);
+    assert.equal(anchorItems[0].anchor, 'chat.messages.after');
+    assert.equal(settingsPanels[0].id, 'extension:context-compaction');
+    assert.deepEqual(promptTransforms.map(item => item.id), ['context-compaction.prompt']);
+    assert.equal(swipeExtraKeys.has('contextCompaction'), true);
+    assert.ok(harness.request('GET', '/api/extensions/context-compaction/data'));
+
+    const transform = promptTransforms[0];
+    const summary = {
+      mes: 'Earlier events.',
+      send_date: 's0',
+      extra: { contextCompaction: { summary: true, id: 'summary-1' } }
+    };
+    const messages = [summary, { is_user: true, mes: 'Next.', send_date: 's1', extra: {} }];
+
+    const inspected = transform.apply(messages, { allMessages: messages, mode: 'inspect' });
+    assert.deepEqual(inspected.map(message => message.mes), ['Next.']);
+
+    const generationExtra = {};
+    const generated = transform.apply(messages, {
+      allMessages: messages,
+      mode: 'generation',
+      generationExtra
+    });
+    assert.equal(generated.length, 2);
+    assert.equal(generated[0].name, 'Context Summary');
+    assert.match(generated[0].mes, /Earlier events\./);
+    assert.match(generated[0].mes, /condensed into the summary/);
+    assert.equal(generated[0].extra.contextCompaction.summary, true);
+    assert.equal(generated[1].mes, 'Next.');
+    assert.deepEqual(generationExtra.contextCompaction, { summaryIds: ['summary-1'] });
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(messageBodyRenderers.length, 0);
+  assert.equal(anchorItems.length, 0);
+  assert.equal(settingsPanels.length, 0);
+  assert.equal(promptTransforms.length, 0);
+  assert.equal(swipeExtraKeys.has('contextCompaction'), false);
+  await harness.dispose();
+});
+
+test('sets up stats tools and executes them against an active generation', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [];
+  const handle = await setupExtension(harness, 'stats', { name: 'Stats' });
+
+  try {
+    assert.deepEqual(
+      registeredTools.map(tool => tool.name).sort(),
+      ['get_stats', 'register_stat', 'set_stat', 'unregister_stat']
+    );
+    assert.equal(registeredTools.every(tool => tool.group?.id === 'stats'), true);
+    assert.deepEqual(promptTransforms.map(item => item.id), ['stats.snapshot']);
+    assert.deepEqual(anchorItems.map(item => item.id), ['stats.row']);
+    assert.equal(anchorItems[0].anchor, 'message.body.after');
+
+    const chat = app.chatInfo();
+    const generationExtra = {};
+    promptTransforms[0].apply([], { chat, generationExtra });
+    assert.deepEqual(generationExtra, {});
+
+    const tool = name => registeredTools.find(item => item.name === name);
+    const context = { chat, callId: 'call_1', name: 'register_stat' };
+
+    assert.equal(
+      tool('register_stat').execute({ emoji: '❤️', value: '5/5', description: 'HP' }, context).content,
+      '❤️ 5/5 registered'
+    );
+    assert.equal(
+      tool('register_stat').execute({ emoji: '⭐', value: '2', description: 'Level' }, context).content,
+      '⭐ 2 registered'
+    );
+    assert.equal(
+      tool('set_stat').execute({ emoji: '❤️', value: '4/5' }, { ...context, callId: 'call_2' }).content,
+      '❤️ 4/5'
+    );
+    assert.doesNotThrow(() => tool('set_stat').validateResult('❤️ 4/5', { emoji: '❤️', value: '4/5' }));
+    assert.throws(() => tool('set_stat').validateResult('⭐⭐⭐', { emoji: '❤️', value: '4/5' }), /emoji/);
+    assert.equal(
+      tool('get_stats').execute({ stats: ['❤️', '⭐', '💀'] }, context).content,
+      '❤️ 4/5\n⭐ 2\n💀 missing'
+    );
+    assert.equal(
+      tool('unregister_stat').execute({ emoji: '⭐' }, context).content,
+      '⭐ unregistered'
+    );
+    assert.equal(tool('get_stats').execute({}, context).content, '❤️ 4/5');
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(registeredTools.length, 0);
+  assert.equal(promptTransforms.length, 0);
+  assert.equal(anchorItems.length, 0);
+  await harness.dispose();
+});

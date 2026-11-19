@@ -1,5 +1,5 @@
 import { computed, nextTick, reactive, toRaw, watch } from 'vue';
-import { appOptions } from '../../public/app.js';
+import { appOptions } from '../../public/app-options.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { createBrowserEnvironment } from './browser-environment.js';
 
