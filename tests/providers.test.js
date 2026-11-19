@@ -52,6 +52,7 @@ test('saves providers with masked keys and preserves them on update', async () =
     baseUrl: 'http://127.0.0.1:8000/v1',
     defaultModel: 'test-model',
     defaultParams: { temperature: 0.4 },
+    options: {},
     timeoutMs: 300000,
     hasApiKey: true
   });
@@ -175,6 +176,68 @@ test('rejects invalid logprobs counts', async () => {
       logprobs: 21
     }, { fetch: async () => sseResponse([]) })),
     /logprobs/
+  );
+});
+
+test('drops logprobs from llama.cpp requests that also use tools', async () => {
+  const user = { handle: 'llama-tools-logprobs-user' };
+  await providers.saveProvider(user, 'llama', {
+    type: 'llamacpp',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const tools = [{
+    type: 'function',
+    function: {
+      name: 'roll',
+      description: 'Roll dice.',
+      parameters: { type: 'object', properties: {} }
+    }
+  }];
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const request = {
+    messages: [{ role: 'user', content: 'Roll' }],
+    tools,
+    logprobs: 3
+  };
+
+  await collect(providers.streamGenerate(user, request, { fetch: fakeFetch }));
+  assert.equal(captured.logprobs, undefined);
+  assert.equal(captured.top_logprobs, undefined);
+  assert.deepEqual(captured.tools, tools);
+
+  const saved = await providers.saveProvider(user, 'llama', {
+    options: { allowToolsLogprobs: true }
+  });
+  assert.equal(saved.options.allowToolsLogprobs, true);
+
+  await collect(providers.streamGenerate(user, request, { fetch: fakeFetch }));
+  assert.equal(captured.logprobs, true);
+  assert.equal(captured.top_logprobs, 3);
+  assert.deepEqual(captured.tools, tools);
+});
+
+test('rejects non-boolean connection options', async () => {
+  const user = { handle: 'bad-options-user' };
+  await assert.rejects(
+    providers.saveProvider(user, 'llama', {
+      type: 'llamacpp',
+      baseUrl: 'http://provider.test/v1',
+      options: { allowToolsLogprobs: 'yes' }
+    }),
+    /must be a boolean/
   );
 });
 

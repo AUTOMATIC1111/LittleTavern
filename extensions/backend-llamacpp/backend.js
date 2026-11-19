@@ -142,6 +142,27 @@ const requestParameters = [
   { name: 'lora', label: 'LoRA adapters', type: 'json', group: 'Advanced', description: 'Array of LoRA adapter objects with id and scale.' }
 ];
 
+const connectionOptions = [
+  {
+    name: 'allowToolsLogprobs',
+    label: 'Allow tools and logprobs together',
+    type: 'boolean',
+    default: false,
+    description: 'llama.cpp rejects requests that combine tools with logprobs. Enable only if your server supports it.'
+  }
+];
+
+function prepareRequest({ config, body }) {
+  if (config.options?.allowToolsLogprobs === true) return;
+
+  const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
+  const hasLogprobs = body.logprobs !== undefined || body.top_logprobs !== undefined;
+  if (!hasTools || !hasLogprobs) return;
+
+  delete body.logprobs;
+  delete body.top_logprobs;
+}
+
 export default {
   id: 'llamacpp',
   name: 'llama.cpp',
@@ -153,9 +174,11 @@ export default {
   supportsModelListing: true,
   supportsLogprobs: true,
   requestParameters,
+  connectionOptions,
   listModels,
   logprobsRequest: openAiLogprobsRequest,
   normalizeLogprobs: normalizeOpenAiLogprobs,
+  prepareRequest,
 
   async countTokens({ config, text, messages, addSpecial, fetchImpl, signal }) {
     const root = serverRoot(config.baseUrl);

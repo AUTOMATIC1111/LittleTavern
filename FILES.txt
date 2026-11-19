@@ -24,7 +24,7 @@ lib/extension-server.js: server-side extension request dispatch and handler load
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
-lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
+lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/imagegen/chats, serving, deletion, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
@@ -123,7 +123,7 @@ extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, and settings
 extensions/logprobs/style.css: logprobs extension styles
 extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
-extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, and request parameter schema
+extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
 extensions/backend-vllm/manifest.json: vLLM backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/manifest.json: OpenCode Go backend extension manifest
@@ -137,7 +137,7 @@ extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
-extensions/message-context/client.js: message context button, temporary context tab, and impersonation context action
+extensions/message-context/client.js: message context button, temporary context tab with token map including tool definitions, and impersonation context action
 extensions/message-context/style.css: message context extension styles
 extensions/lorebooks/manifest.json: lorebooks extension manifest
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, position and depth controls, key logic, case sensitivity, and reordering
@@ -172,6 +172,7 @@ tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
+tests/message-context.test.js: context map tools inclusion, exact counts, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
 tests/app-session.test.js: headless app session and streamed generation tests

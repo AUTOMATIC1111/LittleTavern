@@ -53,6 +53,7 @@ export const providersMethods = {
       apiKey: '',
       defaultModel: provider.defaultModel,
       defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
+      options: { ...(provider.options || {}) },
       clearApiKey: false
     };
     this.providerApiKeyDirty = false;
@@ -68,6 +69,7 @@ export const providersMethods = {
     this.parameterDialogOpen = false;
     this.providerTestResult = null;
     this.providerTestError = '';
+    this.providerForm.options = {};
     if (!backend) return;
     if (!this.providerForm.baseUrl.trim() && backend.defaultBaseUrl) {
       this.providerForm.baseUrl = backend.defaultBaseUrl;
@@ -263,6 +265,11 @@ export const providersMethods = {
       defaultModel: this.providerForm.defaultModel.trim(),
       defaultParams
     };
+    const options = {};
+    for (const option of this.providerConnectionOptions) {
+      options[option.name] = this.providerForm.options?.[option.name] === true;
+    }
+    if (this.providerConnectionOptions.length > 0) payload.options = options;
     const apiKey = this.providerForm.apiKey.trim();
     if (apiKey) payload.apiKey = apiKey;
     else if (this.providerForm.clearApiKey) payload.clearApiKey = true;
@@ -413,6 +420,11 @@ export const providersComputed = {
       ? this.selectedBackend.requestParameters
       : [];
   },
+  providerConnectionOptions() {
+    return this.selectedBackend && Array.isArray(this.selectedBackend.connectionOptions)
+      ? this.selectedBackend.connectionOptions
+      : [];
+  },
   providerParameterGroups() {
     const groups = [];
     for (const field of this.providerParameterFields) {
@@ -432,7 +444,8 @@ export const providersComputed = {
       baseUrl: false,
       apiKey: false,
       defaultModel: false,
-      defaultParams: false
+      defaultParams: false,
+      options: false
     };
     if (this.providerOriginalId === null) return changes;
 
@@ -445,6 +458,14 @@ export const providersComputed = {
     changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
     changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
     changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
+
+    const formOptions = {};
+    const storedOptions = {};
+    for (const option of this.providerConnectionOptions) {
+      formOptions[option.name] = form.options?.[option.name] === true;
+      storedOptions[option.name] = stored.options?.[option.name] === true;
+    }
+    changes.options = JSON.stringify(formOptions) !== JSON.stringify(storedOptions);
     return changes;
   },
   providerHasChanges() {

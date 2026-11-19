@@ -55,6 +55,7 @@ test('creates a blank provider form', () => {
     apiKey: '',
     defaultModel: '',
     defaultParams: '',
+    options: {},
     clearApiKey: false
   });
 });

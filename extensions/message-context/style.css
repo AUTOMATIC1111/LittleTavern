@@ -207,6 +207,19 @@
   color: #89ddff;
 }
 
+.context-message.tools {
+  border-color: rgba(255, 158, 100, 0.4);
+}
+
+.context-message.tools .context-role {
+  color: #ff9e64;
+}
+
+.context-tool-names {
+  margin: 0.15rem 0 0;
+  padding-left: 1.1rem;
+}
+
 .context-message.reasoning {
   border-color: rgba(247, 118, 142, 0.3);
 }

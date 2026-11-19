@@ -10,6 +10,8 @@ const CATEGORIES = {
   reasoning: { label: 'Reasoning', color: '#f7768e' },
   'tool-call': { label: 'Tool call', color: '#89ddff' },
   tool: { label: 'Tool result', color: '#2ac3de' },
+  tools: { label: 'Tools', color: '#ff9e64' },
+  overhead: { label: 'Prompt overhead', color: '#565f89' },
   continuation: { label: 'Continuation prompt', color: '#f5c2a0' }
 };
 
@@ -112,6 +114,26 @@ function fallbackSegments(messages) {
   return segments;
 }
 
+function toolsText(tools) {
+  if (!Array.isArray(tools)) return '';
+  return tools
+    .map(tool => {
+      try {
+        return JSON.stringify(tool);
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+function contextSegments(context) {
+  const segments = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
+  const tools = toolsText(context?.tools);
+  return tools ? [{ category: 'tools', text: tools }, ...segments] : segments;
+}
+
 function enrichGroup(counted, known) {
   const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
   if (counted.length === 0) {
@@ -122,9 +144,24 @@ function enrichGroup(counted, known) {
   const exactSum = counted.reduce((sum, segment) => sum + (segment.exact ?? 0), 0);
 
   if (exactCount === counted.length) {
+    const segments = counted.map(segment => ({ ...segment, count: segment.exact, approx: false }));
+    let total = exactSum;
+    if (Number.isFinite(known) && known > exactSum) {
+      segments.unshift({
+        index: -1,
+        group: 'prompt',
+        category: 'overhead',
+        text: '',
+        words: 0,
+        exact: null,
+        count: known - exactSum,
+        approx: false
+      });
+      total = known;
+    }
     return {
-      segments: counted.map(segment => ({ ...segment, count: segment.exact, approx: false })),
-      total: exactSum,
+      segments,
+      total,
       unit: 'tok',
       known: true,
       exactApplied: true
@@ -162,9 +199,8 @@ function enrichGroup(counted, known) {
   };
 }
 
-function buildContextMap(context, exactCounts = {}, countReasoning = false) {
-  const base = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
-  const promptSource = countReasoning ? base : base.filter(segment => segment.category !== 'reasoning');
+export function buildContextMap(context, exactCounts = {}, countReasoning = false) {
+  const base = contextSegments(context);
   const usage = context?.extra?.usage;
   const timings = context?.extra?.timings;
   const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
@@ -175,13 +211,15 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false) {
     : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
 
   const promptCounted = [];
-  promptSource.forEach((segment, index) => {
+  for (let index = 0; index < base.length; index += 1) {
+    const segment = base[index];
+    if (!countReasoning && segment.category === 'reasoning') continue;
     const text = String(segment.text ?? '');
     const words = countWords(text);
     const exact = Number.isFinite(exactCounts[index])
       ? exactCounts[index]
       : (Number.isFinite(segment.exact) ? segment.exact : null);
-    if (words === 0 && exact === null) return;
+    if (words === 0 && exact === null) continue;
     promptCounted.push({
       index,
       group: 'prompt',
@@ -190,7 +228,7 @@ function buildContextMap(context, exactCounts = {}, countReasoning = false) {
       words,
       exact
     });
-  });
+  }
 
   if (promptCounted.length === 0) {
     return { matrix: [], legend: [], cache: null, total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
@@ -382,6 +420,12 @@ export async function setup(api, extension) {
         <details class="context-raw">
           <summary>Request</summary>
           <div class="context-messages">
+            <article v-if="toolNames.length" class="context-message tools">
+              <span class="context-role">Tools</span>
+              <ul class="context-tool-names">
+                <li v-for="name in toolNames" :key="name">{{ name }}</li>
+              </ul>
+            </article>
             <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
               <span class="context-role">{{ entry.role }}</span>
               <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
@@ -509,6 +553,12 @@ export async function setup(api, extension) {
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
+      },
+      toolNames() {
+        const tools = Array.isArray(this.context.tools) ? this.context.tools : [];
+        return tools
+          .map(tool => (typeof tool?.function?.name === 'string' ? tool.function.name.trim() : ''))
+          .filter(Boolean);
       }
     },
     methods: {
@@ -590,9 +640,12 @@ ${text}`;
           return;
         }
 
-        const targets = (this.context.segments || [])
+        const targets = contextSegments(this.context)
           .map((segment, index) => ({ segment, index }))
-          .filter(({ segment }) => (segment.category === 'card' || segment.category === 'system') && String(segment.text ?? '').trim());
+          .filter(({ segment }) => {
+            if (!String(segment.text ?? '').trim()) return false;
+            return segment.category !== 'reasoning' || this.countReasoning;
+          });
 
         if (targets.length === 0) {
           this.exactStatus = 'unavailable';

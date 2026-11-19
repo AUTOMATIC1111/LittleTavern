@@ -794,6 +794,21 @@
                   ></editable-picker>
                 </label>
 
+                <div v-if="providerConnectionOptions.length" class="settings-options">
+                  <label
+                    v-for="option in providerConnectionOptions"
+                    :key="option.name"
+                    class="settings-option"
+                    :class="{ 'changed-field': providerFieldChanges.options }"
+                  >
+                    <input v-model="providerForm.options[option.name]" type="checkbox" :aria-label="option.label">
+                    <span class="settings-option-text">
+                      <span class="settings-option-title">{{ option.label }}</span>
+                      <span v-if="option.description" class="settings-option-description">{{ option.description }}</span>
+                    </span>
+                  </label>
+                </div>
+
                 <label :class="{ 'changed-field': providerFieldChanges.defaultParams }">
                   <div class="field-head">
                     <span>Request parameters</span>

@@ -50,6 +50,11 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(mirostat.type, 'enum');
   assert.deepEqual(mirostat.options.map(option => option.value), [0, 1, 2]);
 
+  const allowToolsLogprobs = llamacpp.connectionOptions.find(option => option.name === 'allowToolsLogprobs');
+  assert.equal(allowToolsLogprobs.type, 'boolean');
+  assert.equal(allowToolsLogprobs.label, 'Allow tools and logprobs together');
+  assert.equal(allowToolsLogprobs.default, false);
+
   const vllm = list.find(backend => backend.id === 'vllm');
   assert.equal(vllm.reasoningField, 'reasoning');
   assert.equal(vllm.supportsTokenCounting, false);

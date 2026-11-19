@@ -69,6 +69,7 @@ export function emptyProviderForm() {
     apiKey: '',
     defaultModel: '',
     defaultParams: '',
+    options: {},
     clearApiKey: false
   };
 }
