@@ -1,0 +1,108 @@
+export const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
+
+export const CHARACTER_EDIT_FIELDS = [
+  'name',
+  'creator',
+  'character_version',
+  'description',
+  'personality',
+  'scenario',
+  'first_mes',
+  'mes_example',
+  'alternate_greetings',
+  'system_prompt',
+  'post_history_instructions',
+  'creator_notes',
+  'tags',
+  'persona',
+  'persona_fields',
+  'persona_override'
+];
+
+export function emptyCharacterForm() {
+  return {
+    name: '',
+    creator: '',
+    character_version: '',
+    description: '',
+    personality: '',
+    scenario: '',
+    first_mes: '',
+    mes_example: '',
+    alternate_greetings: [],
+    system_prompt: '',
+    post_history_instructions: '',
+    creator_notes: '',
+    tags: '',
+    persona: false,
+    persona_fields: ['description'],
+    persona_override: ''
+  };
+}
+
+export function characterFormFromCard(card) {
+  return {
+    name: card?.name ?? '',
+    creator: card?.creator ?? '',
+    character_version: card?.character_version ?? '',
+    description: card?.description ?? '',
+    personality: card?.personality ?? '',
+    scenario: card?.scenario ?? '',
+    first_mes: card?.first_mes ?? '',
+    mes_example: card?.mes_example ?? '',
+    alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(greeting => String(greeting)) : [],
+    system_prompt: card?.system_prompt ?? '',
+    post_history_instructions: card?.post_history_instructions ?? '',
+    creator_notes: card?.creator_notes ?? '',
+    tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
+    persona: Boolean(card?.persona),
+    persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],
+    persona_override: card?.personaOverride ?? ''
+  };
+}
+
+export function emptyProviderForm() {
+  return {
+    id: 'local',
+    type: 'generic',
+    baseUrl: '',
+    apiKey: '',
+    defaultModel: '',
+    defaultParams: '',
+    clearApiKey: false
+  };
+}
+
+export function providerParamsChanged(raw, stored) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw || '{}');
+  } catch {
+    return true;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
+  return JSON.stringify(parsed) !== JSON.stringify(stored || {});
+}
+
+export function characterFieldChanged(form, original, field) {
+  if (!original) return false;
+  const current = form?.[field];
+  const previous = original[field];
+  if (Array.isArray(current) || Array.isArray(previous)) {
+    const left = Array.isArray(current) ? current : [];
+    const right = Array.isArray(previous) ? previous : [];
+    if (field === 'persona_fields') {
+      return [...left].sort().join('\n') !== [...right].sort().join('\n');
+    }
+    return left.length !== right.length || left.some((value, index) => value !== right[index]);
+  }
+  return current !== previous;
+}
+
+export function greetingChanged(greetings, original, index) {
+  if (!original) return false;
+  if (index >= greetings.length) return false;
+  const originalGreetings = [original.first_mes, ...(Array.isArray(original.alternate_greetings) ? original.alternate_greetings : [])];
+  if (index >= originalGreetings.length) return true;
+  return greetings[index] !== originalGreetings[index];
+}

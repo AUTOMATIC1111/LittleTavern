@@ -122,6 +122,18 @@ async function readJson(request) {
   return JSON.parse(body.toString('utf8'));
 }
 
+async function readJsonOrSend(request, response) {
+  try {
+    return { ok: true, body: await readJson(request) };
+  } catch (error) {
+    const tooLarge = error.status === 413;
+    sendJson(response, tooLarge ? 413 : 400, {
+      error: tooLarge ? 'Request body is too large' : 'Invalid JSON body'
+    });
+    return { ok: false };
+  }
+}
+
 function isInside(root, target) {
   const relative = path.relative(root, target);
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
@@ -236,12 +248,9 @@ async function handleGenerate(request, response) {
   if (!user) return;
 
   let body;
-  try {
-    body = await readJson(request);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid JSON body' });
-    return;
-  }
+  const parsed = await readJsonOrSend(request, response);
+  if (!parsed.ok) return;
+  body = parsed.body;
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     sendJson(response, 400, { error: 'Request body must be an object' });
@@ -464,12 +473,9 @@ async function handleCharacterRoutes(request, response, pathname) {
     }
     if (request.method === 'PUT') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return true;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      body = parsed.body;
       try {
         sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
       } catch (error) {
@@ -528,12 +534,9 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (chatMatch && request.method === 'PATCH') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.name !== 'string') {
       sendJson(response, 400, { error: 'Invalid chat name' });
       return true;
@@ -569,12 +572,9 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (listMatch && request.method === 'POST') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
@@ -589,12 +589,9 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (chatMatch && request.method === 'PUT') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.messages)) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
@@ -676,12 +673,9 @@ async function handleImagegenRoutes(request, response, pathname) {
     }
     if (request.method === 'POST') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return true;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      body = parsed.body;
       try {
         sendJson(response, 201, { connection: await createImagegenConnection(user, body) });
       } catch (error) {
@@ -702,12 +696,9 @@ async function handleImagegenRoutes(request, response, pathname) {
     }
     if (request.method === 'POST') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return true;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      body = parsed.body;
       try {
         sendJson(response, 201, { profile: await createImagegenProfile(user, body) });
       } catch (error) {
@@ -727,12 +718,9 @@ async function handleImagegenRoutes(request, response, pathname) {
     const user = await requireUser(request, response);
     if (!user) return true;
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await generateImage(user, body, { signal: controller.signal }));
@@ -764,12 +752,9 @@ async function handleImagegenRoutes(request, response, pathname) {
   if (connectionMatch) {
     if (request.method === 'PUT') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return true;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      body = parsed.body;
       try {
         sendJson(response, 200, { connection: await updateImagegenConnection(user, name, body) });
       } catch (error) {
@@ -791,12 +776,9 @@ async function handleImagegenRoutes(request, response, pathname) {
 
   if (request.method === 'PUT') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     try {
       sendJson(response, 200, { profile: await updateImagegenProfile(user, name, body) });
     } catch (error) {
@@ -841,12 +823,9 @@ async function handleProviderRoutes(request, response, pathname) {
       return true;
     }
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     try {
       if (action === 'models') {
         sendJson(response, 200, await listProviderModels(user, id, body));
@@ -861,12 +840,9 @@ async function handleProviderRoutes(request, response, pathname) {
 
   if (request.method === 'PUT') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return true;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    body = parsed.body;
     try {
       sendJson(response, 200, { provider: await saveProvider(user, id, body) });
     } catch (error) {
@@ -1030,12 +1006,9 @@ async function handleApi(request, response, pathname) {
 
   if (request.method === 'POST' && pathname === '/api/users') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    body = parsed.body;
     try {
       const user = await createUser(body.name);
       setUserCookie(response, user.id, SECURE_COOKIES);
@@ -1048,12 +1021,9 @@ async function handleApi(request, response, pathname) {
 
   if (request.method === 'POST' && pathname === '/api/users/select') {
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    body = parsed.body;
     const user = await findUser(body.userId);
     if (!user) {
       sendJson(response, 404, { error: 'Unknown user' });
@@ -1086,12 +1056,9 @@ async function handleApi(request, response, pathname) {
     }
     if (request.method === 'PUT') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return;
+      body = parsed.body;
       try {
         sendJson(response, 200, { settings: await saveUiSettings(user, body) });
       } catch (error) {
@@ -1112,12 +1079,9 @@ async function handleApi(request, response, pathname) {
     }
     if (request.method === 'PUT') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return;
+      body = parsed.body;
       try {
         sendJson(response, 200, { context: await saveContext(user, body) });
       } catch (error) {
@@ -1138,12 +1102,9 @@ async function handleApi(request, response, pathname) {
     }
     if (request.method === 'PUT') {
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return;
+      body = parsed.body;
       try {
         sendJson(response, 200, await saveToolStates(user, body.tools));
       } catch (error) {
@@ -1171,12 +1132,9 @@ async function handleApi(request, response, pathname) {
     const user = await requireUser(request, response);
     if (!user) return;
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    body = parsed.body;
     try {
       const extensions = await setExtensionsEnabled(user, body.extensions);
       sendJson(response, 200, { extensions });
@@ -1201,12 +1159,9 @@ async function handleApi(request, response, pathname) {
       }
       if (request.method === 'PUT') {
         let body;
-        try {
-          body = await readJson(request);
-        } catch {
-          sendJson(response, 400, { error: 'Invalid JSON body' });
-          return;
-        }
+        const parsed = await readJsonOrSend(request, response);
+        if (!parsed.ok) return;
+        body = parsed.body;
         try {
           sendJson(response, 200, { data: await saveExtensionData(user, dataMatch[1], body) });
         } catch (error) {
@@ -1227,12 +1182,9 @@ async function handleApi(request, response, pathname) {
       const user = await requireUser(request, response);
       if (!user) return;
       let body;
-      try {
-        body = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: 'Invalid JSON body' });
-        return;
-      }
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return;
+      body = parsed.body;
       try {
         const extensions = await setExtensionEnabled(user, match[1], body.enabled);
         sendJson(response, 200, { extensions });
@@ -1287,12 +1239,9 @@ async function handleApi(request, response, pathname) {
     const user = await requireUser(request, response);
     if (!user) return;
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    body = parsed.body;
     try {
       sendJson(response, 201, { character: await createCharacter(user, body) });
     } catch (error) {
@@ -1317,12 +1266,9 @@ async function handleApi(request, response, pathname) {
     const user = await requireUser(request, response);
     if (!user) return;
     let body;
-    try {
-      body = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid JSON body' });
-      return;
-    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    body = parsed.body;
     const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await countTokens(user, body, { signal: controller.signal }));

@@ -1,3 +1,5 @@
+import { isPlainObject } from './primitives.js';
+
 export const CONTEXT_FORMAT = 'littletavern.context';
 export const CONTEXT_VERSION = 1;
 export const MAX_BLOCK_TEXT = 200000;
@@ -96,10 +98,6 @@ const ROLE_IDS = new Set(BLOCK_ROLES);
 const MERGE_IDS = new Set(MERGE_MODES);
 const EXTENSION_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_EXTENSION_PROMPTS = 32;
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function textValue(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit) : '';

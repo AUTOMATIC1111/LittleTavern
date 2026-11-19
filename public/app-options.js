@@ -1,5 +1,6 @@
 import { api as httpApi, streamGenerate } from './http.js';
 import { MarkdownStreamParser, parseMarkdown } from './parser.js';
+import { reasoningOf } from './primitives.js';
 import { buildPromptWithSegments } from './prompt.js';
 import { runGenerationRounds } from './generation-runner.js';
 import {
@@ -35,6 +36,32 @@ import { actionButtons as registeredActionButtons, collectGenerationOptions, con
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { registeredTools, toolDefinitionViews } from './extension-core/tools.js';
+import {
+  CHARACTER_EDIT_FIELDS,
+  CHARACTER_SORTS,
+  characterFieldChanged as formFieldChanged,
+  characterFormFromCard,
+  emptyCharacterForm,
+  emptyProviderForm,
+  greetingChanged as greetingFieldChanged,
+  providerParamsChanged as paramsChanged
+} from './forms.js';
+import {
+  applyLegacyUiSettings,
+  characterListStorageKey as characterListKey,
+  clearLastChat,
+  clearLegacyUiSettings,
+  lastChatStorageKey as lastChatKey,
+  panelStorageKey as panelKey,
+  readCharacterListPrefs,
+  readLastChat as readLastChatPref,
+  readLegacyUiSettings,
+  readPanelState,
+  uiSettingsStorageKey as uiSettingsKey,
+  writeCharacterListPrefs,
+  writeLastChat,
+  writePanelState
+} from './session-prefs.js';
 
 let streamParser = null;
 
@@ -57,80 +84,6 @@ function shortTabLabel(label) {
   const value = String(label ?? '').trim();
   if (!value) return '';
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
-}
-
-const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
-const CHARACTER_EDIT_FIELDS = [
-  'name',
-  'creator',
-  'character_version',
-  'description',
-  'personality',
-  'scenario',
-  'first_mes',
-  'mes_example',
-  'alternate_greetings',
-  'system_prompt',
-  'post_history_instructions',
-  'creator_notes',
-  'tags',
-  'persona',
-  'persona_fields',
-  'persona_override'
-];
-
-function emptyCharacterForm() {
-  return {
-    name: '',
-    creator: '',
-    character_version: '',
-    description: '',
-    personality: '',
-    scenario: '',
-    first_mes: '',
-    mes_example: '',
-    alternate_greetings: [],
-    system_prompt: '',
-    post_history_instructions: '',
-    creator_notes: '',
-    tags: '',
-    persona: false,
-    persona_fields: ['description'],
-    persona_override: ''
-  };
-}
-
-function characterFormFromCard(card) {
-  return {
-    name: card?.name ?? '',
-    creator: card?.creator ?? '',
-    character_version: card?.character_version ?? '',
-    description: card?.description ?? '',
-    personality: card?.personality ?? '',
-    scenario: card?.scenario ?? '',
-    first_mes: card?.first_mes ?? '',
-    mes_example: card?.mes_example ?? '',
-    alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(greeting => String(greeting)) : [],
-    system_prompt: card?.system_prompt ?? '',
-    post_history_instructions: card?.post_history_instructions ?? '',
-    creator_notes: card?.creator_notes ?? '',
-    tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
-    persona: Boolean(card?.persona),
-    persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],
-    persona_override: card?.personaOverride ?? ''
-  };
-}
-
-function emptyProviderForm() {
-  return {
-    id: 'local',
-    type: 'generic',
-    baseUrl: '',
-    apiKey: '',
-    defaultModel: '',
-    defaultParams: '',
-    clearApiKey: false
-  };
 }
 
 const imageMemory = new Map();
@@ -173,14 +126,6 @@ function applyPromptTransforms(messages, context) {
     }
   }
   return result;
-}
-
-function reasoningOf(message) {
-  const extra = message?.extra;
-  if (!extra) return '';
-  if (typeof extra.reasoning === 'string') return extra.reasoning;
-  if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
-  return '';
 }
 
 function preloadImage(url) {
@@ -745,18 +690,11 @@ export const appOptions = {
       if (!this.characterPanelOpen && !this.personaPanelOpen && !this.toastPanelOpen) this.characterPanelOpen = true;
     },
     panelStorageKey() {
-      return this.user ? `little-tavern:panels:${this.user.id}` : '';
+      return panelKey(this.user);
     },
     restorePanelState() {
-      const key = this.panelStorageKey();
-      if (!key) return;
-      let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem(key) || 'null');
-      } catch {
-        return;
-      }
-      if (!saved || typeof saved !== 'object') return;
+      const saved = readPanelState(localStorage, this.user);
+      if (!saved) return;
       if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
       if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) this.sidebarTab = saved.sidebarTab;
       if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
@@ -776,69 +714,37 @@ export const appOptions = {
       }
     },
     savePanelState() {
-      const key = this.panelStorageKey();
-      if (!key) return;
-      try {
-        localStorage.setItem(key, JSON.stringify({
-          chat: this.chatPanelOpen,
-          sidebarTab: this.sidebarTab,
-          characters: this.characterPanelOpen,
-          personas: this.personaPanelOpen,
-          toasts: this.toastPanelOpen,
-          portrait: this.portraitOpen,
-          portraitTarget: this.portraitTarget
-        }));
-      } catch {}
+      writePanelState(localStorage, this.user, {
+        chat: this.chatPanelOpen,
+        sidebarTab: this.sidebarTab,
+        characters: this.characterPanelOpen,
+        personas: this.personaPanelOpen,
+        toasts: this.toastPanelOpen,
+        portrait: this.portraitOpen,
+        portraitTarget: this.portraitTarget
+      });
     },
     characterListStorageKey() {
-      return this.user ? `little-tavern:characters:${this.user.id}` : '';
+      return characterListKey(this.user);
     },
     restoreCharacterListPrefs() {
-      const key = this.characterListStorageKey();
-      if (!key) return;
-      let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem(key) || 'null');
-      } catch {
-        return;
-      }
-      if (!saved || typeof saved !== 'object') return;
+      const saved = readCharacterListPrefs(localStorage, this.user);
+      if (!saved) return;
       if (CHARACTER_SORTS.includes(saved.sort)) this.characterSort = saved.sort;
       if (this.characterSort === 'random') this.characterOrderSeed = Math.floor(Math.random() * 2147483646) + 1;
     },
     saveCharacterListPrefs() {
-      const key = this.characterListStorageKey();
-      if (!key) return;
-      try {
-        localStorage.setItem(key, JSON.stringify({ sort: this.characterSort }));
-      } catch {}
+      writeCharacterListPrefs(localStorage, this.user, this.characterSort);
     },
     lastChatStorageKey() {
-      return this.user ? `little-tavern:last-chat:${this.user.id}` : '';
+      return lastChatKey(this.user);
     },
     readLastChat() {
-      const key = this.lastChatStorageKey();
-      if (!key) return null;
-      let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem(key) || 'null');
-      } catch {
-        return null;
-      }
-      if (!saved || typeof saved !== 'object') return null;
-      if (typeof saved.characterId !== 'string' || !saved.characterId) return null;
-      if (typeof saved.name !== 'string' || !saved.name) return null;
-      return { characterId: saved.characterId, name: saved.name };
+      return readLastChatPref(localStorage, this.user);
     },
     rememberLastChat() {
-      const key = this.lastChatStorageKey();
-      if (!key || !this.selectedCharacter || !this.selectedChat || this.selectedChat.draft) return;
-      try {
-        localStorage.setItem(key, JSON.stringify({
-          characterId: this.selectedCharacter.id,
-          name: this.selectedChat.name
-        }));
-      } catch {}
+      if (!this.selectedCharacter || !this.selectedChat || this.selectedChat.draft) return;
+      writeLastChat(localStorage, this.user, this.selectedCharacter.id, this.selectedChat.name);
     },
     async restoreLastChat() {
       const saved = this.readLastChat();
@@ -849,7 +755,7 @@ export const appOptions = {
       return Boolean(this.selectedChat);
     },
     uiSettingsStorageKey() {
-      return this.user ? `little-tavern:ui:${this.user.id}` : '';
+      return uiSettingsKey(this.user);
     },
     async loadUiSettings() {
       this.uiSettingsError = '';
@@ -864,31 +770,12 @@ export const appOptions = {
       if (!applied) this.applyUiSettings();
     },
     async migrateUiSettings() {
-      const key = this.uiSettingsStorageKey();
-      if (!key) return false;
-      let legacy;
-      try {
-        legacy = JSON.parse(localStorage.getItem(key) || 'null');
-      } catch {
-        return false;
-      }
-      if (!legacy || typeof legacy !== 'object') return false;
-      if (typeof legacy.blur === 'boolean') this.uiSettings.blur = legacy.blur;
-      if (Number.isFinite(legacy.blurStrength)) this.uiSettings.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
-      if (Number.isFinite(legacy.fontScale)) this.uiSettings.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
-      if (typeof legacy.autoLoadLastChat === 'boolean') this.uiSettings.autoLoadLastChat = legacy.autoLoadLastChat;
-      if (typeof legacy.allowImages === 'boolean') this.uiSettings.allowImages = legacy.allowImages;
-      if (typeof legacy.hideMessageButtons === 'boolean') this.uiSettings.hideMessageButtons = legacy.hideMessageButtons;
-      if (typeof legacy.customCss === 'string') this.uiSettings.customCss = legacy.customCss;
-      if (typeof legacy.quoteColor === 'string') this.uiSettings.quoteColor = legacy.quoteColor;
-      if (typeof legacy.italicColor === 'string') this.uiSettings.italicColor = legacy.italicColor;
+      const legacy = readLegacyUiSettings(localStorage, this.user);
+      if (!legacy) return false;
+      this.uiSettings = applyLegacyUiSettings(this.uiSettings, legacy);
       this.applyUiSettings();
       const saved = await this.saveUiSettings();
-      if (saved) {
-        try {
-          localStorage.removeItem(key);
-        } catch {}
-      }
+      if (saved) clearLegacyUiSettings(localStorage, this.user);
       return saved;
     },
     applyUiSettings() {
@@ -1517,14 +1404,7 @@ export const appOptions = {
       if (hadTemporary && this.activeTab === 'temporary') this.activeTab = previous;
     },
     providerParamsChanged(raw, stored) {
-      let parsed;
-      try {
-        parsed = JSON.parse(raw || '{}');
-      } catch {
-        return true;
-      }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
-      return JSON.stringify(parsed) !== JSON.stringify(stored || {});
+      return paramsChanged(raw, stored);
     },
     scheduleCharacterTokenCounts(delay = 500) {
       if (this.characterTokenTimer) clearTimeout(this.characterTokenTimer);
@@ -1668,25 +1548,10 @@ export const appOptions = {
       }));
     },
     characterFieldChanged(field) {
-      if (!this.characterEditOriginal) return false;
-      const current = this.characterEditForm[field];
-      const original = this.characterEditOriginal[field];
-      if (Array.isArray(current) || Array.isArray(original)) {
-        const left = Array.isArray(current) ? current : [];
-        const right = Array.isArray(original) ? original : [];
-        if (field === 'persona_fields') {
-          return [...left].sort().join('\n') !== [...right].sort().join('\n');
-        }
-        return left.length !== right.length || left.some((value, index) => value !== right[index]);
-      }
-      return current !== original;
+      return formFieldChanged(this.characterEditForm, this.characterEditOriginal, field);
     },
     greetingChanged(index) {
-      if (!this.characterEditOriginal) return false;
-      if (index >= this.characterGreetingList.length) return false;
-      const originalGreetings = [this.characterEditOriginal.first_mes, ...this.characterEditOriginal.alternate_greetings];
-      if (index >= originalGreetings.length) return true;
-      return this.characterGreetingList[index] !== originalGreetings[index];
+      return greetingFieldChanged(this.characterGreetingList, this.characterEditOriginal, index);
     },
     personaFieldChanged(fieldId) {
       if (!this.characterEditOriginal) return false;
@@ -1781,11 +1646,7 @@ export const appOptions = {
       try {
         await httpApi.deleteCharacter(character.id);
         const saved = this.readLastChat();
-        if (saved?.characterId === character.id) {
-          try {
-            localStorage.removeItem(this.lastChatStorageKey());
-          } catch {}
-        }
+        if (saved?.characterId === character.id) clearLastChat(localStorage, this.user);
         this.clearSelection();
         await this.loadCharacters();
         if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
@@ -2112,9 +1973,7 @@ export const appOptions = {
         const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
         await this.loadChats(this.selectedCharacter);
         if (wasSelected) {
-          try {
-            localStorage.removeItem(this.lastChatStorageKey());
-          } catch {}
+          clearLastChat(localStorage, this.user);
           this.selectedChat = null;
           this.chatHeader = null;
           this.chatRevision = null;

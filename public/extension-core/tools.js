@@ -1,14 +1,11 @@
 import { reactive } from 'vue';
+import { isPlainObject } from '../primitives.js';
 
 export const registeredTools = reactive([]);
 
 const TOOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 const TOOL_GROUP_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function schemaType(schema) {
   if (!isPlainObject(schema)) return '';

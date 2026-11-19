@@ -24,7 +24,13 @@ npm run lint
 
 Use Node's built-in runner with `node:test` and `node:assert/strict`. Always run through `npm test` because it loads `tests/support/vue-loader.mjs`, which resolves `vue` to the vendored build.
 
-Add a new test by creating `tests/name.test.js`, adding it to the `test` script in `package.json`, and adding a line to `FILES.txt`.
+Add a new test by creating `tests/name.test.js` and adding a line to `FILES.txt`. The test runner discovers test files automatically.
+
+Run lint and tests together:
+
+```sh
+npm run check
+```
 
 Prefer direct module tests for pure logic. Use `tests/support/app-harness.js` for app flows, with `createBrowserEnvironment` for fake browser globals and HTTP routes. Use `streamResponse` for generation streams. Use `tests/support/extension-harness.js` to run extension `setup`, and `handle.close()` to clean up registries.
 

@@ -1,3 +1,5 @@
+import { isPlainObject } from './primitives.js';
+
 export function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
@@ -36,9 +38,7 @@ export function removeMessageImageRecord(message, imageId) {
   else delete extra.images;
 }
 
-export function isPlainObjectValue(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+export const isPlainObjectValue = isPlainObject;
 
 export function cleanParts(parts) {
   const result = [];

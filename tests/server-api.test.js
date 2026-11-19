@@ -141,6 +141,15 @@ test('rejects malformed JSON and oversized bodies', async () => {
     assert.equal(malformed.json.error, 'Invalid JSON body');
 
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Uploader' } });
+    const oversizedJson = await api(server, '/api/ui-settings', {
+      method: 'PUT',
+      cookie: user.cookie,
+      rawBody: 'x'.repeat(9 * 1024 * 1024),
+      headers: { 'content-type': 'application/json' }
+    });
+    assert.equal(oversizedJson.status, 413);
+    assert.equal(oversizedJson.json.error, 'Request body is too large');
+
     const oversized = await api(server, '/api/characters/import', {
       method: 'POST',
       cookie: user.cookie,
