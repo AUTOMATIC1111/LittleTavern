@@ -1,5 +1,4 @@
 export const NUMERIC_UI_SETTINGS = Object.freeze({
-  blurStrength: { min: 0, max: 30 },
   fontScale: { min: 0.8, max: 1.4 },
   toastDuration: { min: 1, max: 30 },
   toastAnimation: { min: 40, max: 1000 },

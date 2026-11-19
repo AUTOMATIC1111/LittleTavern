@@ -22,8 +22,6 @@ test('returns defaults when nothing is stored', async () => {
 
 test('saves, merges, and reloads UI settings', async () => {
   const saved = await uiSettings.saveUiSettings(user, {
-    blur: false,
-    blurStrength: 6,
     fontScale: 1.2,
     autoLoadLastChat: false,
     allowImages: false,
@@ -46,8 +44,6 @@ test('saves, merges, and reloads UI settings', async () => {
     toastAnimation: 240
   });
 
-  assert.equal(saved.blur, false);
-  assert.equal(saved.blurStrength, 6);
   assert.equal(saved.fontScale, 1.2);
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
@@ -73,23 +69,18 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(loaded.stored, true);
   assert.deepEqual(loaded.settings, saved);
 
-  const stored = await settings.loadSettings(user);
-  assert.equal(stored.ui.blurStrength, 6);
-
-  const partial = await uiSettings.saveUiSettings(user, { blur: true });
-  assert.equal(partial.blur, true);
-  assert.equal(partial.blurStrength, 6);
+  const partial = await uiSettings.saveUiSettings(user, { hideMessageButtons: true });
+  assert.equal(partial.hideMessageButtons, true);
   assert.equal(partial.fontScale, 1.2);
   assert.equal(partial.reasoningOpenByDefault, false);
 });
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { blurStrength: 90, fontScale: 3, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
+    ui: { fontScale: 3, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
-  assert.equal(loaded.settings.blurStrength, 30);
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.characterPageSize, 200);
   assert.equal(loaded.settings.customCss, '');
@@ -122,8 +113,6 @@ test('normalizes stored action button layout', async () => {
 });
 
 test('rejects invalid values', async () => {
-  await assert.rejects(uiSettings.saveUiSettings(user, { blur: 'yes' }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { blurStrength: 50 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontScale: 2 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastDuration: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastAnimation: 39 }));

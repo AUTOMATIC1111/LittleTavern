@@ -95,8 +95,6 @@ export const settingsMethods = {
   },
   applyUiSettings() {
     const root = document.documentElement;
-    root.classList.toggle('no-blur', !this.uiSettings.blur);
-    root.style.setProperty('--tavern-blur', `${this.uiSettings.blurStrength}px`);
     root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
     root.style.setProperty('--tavern-quote-color', this.uiSettings.quoteColor);
     root.style.setProperty('--tavern-italic-color', this.uiSettings.italicColor);
@@ -116,8 +114,6 @@ export const settingsMethods = {
     this.uiSettingsError = '';
     try {
       const data = await httpApi.saveUiSettings({
-        blur: this.uiSettings.blur,
-        blurStrength: this.uiSettings.blurStrength,
         fontScale: this.uiSettings.fontScale,
         autoLoadLastChat: this.uiSettings.autoLoadLastChat,
         allowImages: this.uiSettings.allowImages,
@@ -141,19 +137,12 @@ export const settingsMethods = {
       return false;
     }
   },
-  setBlur() {
-    this.applyUiSettings();
-    this.saveUiSettings();
-  },
   setNumericUiSetting(key, value) {
     if (value === '' || value === null || value === undefined) return;
     const clamped = clampNumericUiSetting(key, Number(value));
     if (clamped === undefined) return;
     this.uiSettings = { ...this.uiSettings, [key]: clamped };
-    if (key === 'blurStrength' || key === 'fontScale') this.applyUiSettings();
-  },
-  setBlurStrength(value) {
-    this.setNumericUiSetting('blurStrength', value);
+    if (key === 'fontScale') this.applyUiSettings();
   },
   setFontScale(value) {
     this.setNumericUiSetting('fontScale', value);

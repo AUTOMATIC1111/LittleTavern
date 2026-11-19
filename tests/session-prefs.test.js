@@ -80,8 +80,6 @@ test('reads, writes, and clears the last chat', () => {
 test('applies legacy UI settings with clamping', () => {
   const storage = new MemoryStorage();
   const legacy = {
-    blur: false,
-    blurStrength: 99,
     fontScale: 0.1,
     autoLoadLastChat: false,
     allowImages: false,
@@ -94,9 +92,7 @@ test('applies legacy UI settings with clamping', () => {
   storage.setItem('little-tavern:ui:u1', JSON.stringify(legacy));
   assert.deepEqual(readLegacyUiSettings(storage, user), legacy);
 
-  const applied = applyLegacyUiSettings({ blur: true, blurStrength: 12, fontScale: 1 }, legacy);
-  assert.equal(applied.blur, false);
-  assert.equal(applied.blurStrength, 30);
+  const applied = applyLegacyUiSettings({ fontScale: 1 }, legacy);
   assert.equal(applied.fontScale, 0.8);
   assert.equal(applied.autoLoadLastChat, false);
   assert.equal(applied.customCss, 'body {}');

@@ -65,8 +65,19 @@ export async function setup(api, extension) {
     loading: false,
     error: ''
   });
+  const blurState = reactive({
+    enabled: true,
+    strength: 12
+  });
   const root = document.documentElement;
   const apiBase = `/api/extensions/${encodeURIComponent(extension.id)}/images`;
+  const MAX_BLUR_CANVAS = 1600;
+  let selectedBackground = null;
+  let backgroundKey = '';
+  let backgroundRender = 0;
+  let backgroundUrl = '';
+  let bakedSourceUrl = '';
+  let backgroundTimer = 0;
 
   const disposeImageTabAction = api.ui.registerImageTabAction({
     id: 'backgrounds.save',
@@ -93,13 +104,193 @@ export async function setup(api, extension) {
     }
   });
 
-  function apply(image) {
-    if (image) {
-      root.style.setProperty('--tavern-background-image', `url("${image.url}")`);
+  function setBackgroundImage(url) {
+    if (url) {
+      root.style.setProperty('--tavern-background-image', `url("${url}")`);
     } else {
       root.style.removeProperty('--tavern-background-image');
     }
+  }
+
+  function setBlurredBackgroundImage(url) {
+    if (url) {
+      root.style.setProperty('--tavern-blurred-background-image', `url("${url}")`);
+    } else {
+      root.style.removeProperty('--tavern-blurred-background-image');
+    }
+  }
+
+  function releaseBackgroundUrl() {
+    if (!backgroundUrl) return;
+    URL.revokeObjectURL(backgroundUrl);
+    backgroundUrl = '';
+  }
+
+  function clearBakedBackground() {
+    releaseBackgroundUrl();
+    bakedSourceUrl = '';
+    setBlurredBackgroundImage('');
+    root.classList.remove('tavern-panes-baked');
+  }
+
+  function clampBlurStrength(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 12;
+    return Math.min(30, Math.max(0, number));
+  }
+
+  function readBlur() {
+    return { enabled: blurState.enabled && blurState.strength > 0, strength: blurState.strength };
+  }
+
+
+  function loadBackgroundImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Failed to load background image'));
+      image.src = url;
+    });
+  }
+
+  function canvasBlob(canvas) {
+    if (typeof canvas.toBlob !== 'function') return Promise.resolve(null);
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+  }
+
+  async function decodeUrl(url) {
+    const image = new Image();
+    image.decoding = 'async';
+    const loaded = new Promise((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Failed to decode blurred background'));
+    });
+    image.src = url;
+    if (typeof image.decode === 'function') {
+      try {
+        await image.decode();
+        return;
+      } catch {}
+    }
+    await loaded;
+  }
+
+  async function renderBlurredBackground(image, viewportWidth, viewportHeight, strength) {
+    const naturalWidth = image.naturalWidth;
+    const naturalHeight = image.naturalHeight;
+    if (!naturalWidth || !naturalHeight) return null;
+    const target = Math.min(MAX_BLUR_CANVAS, Math.max(viewportWidth, viewportHeight) * 1.25);
+    const canvasScale = Math.min(1, target / Math.max(naturalWidth, naturalHeight));
+    const width = Math.max(1, Math.round(naturalWidth * canvasScale));
+    const height = Math.max(1, Math.round(naturalHeight * canvasScale));
+    const displayScale = Math.max(viewportWidth / width, viewportHeight / height);
+    const radius = Math.max(0.5, strength / displayScale);
+    const pad = Math.max(1, Math.ceil(radius * 3));
+    const paddedWidth = width + pad * 2;
+    const paddedHeight = height + pad * 2;
+    const padded = document.createElement('canvas');
+    padded.width = paddedWidth;
+    padded.height = paddedHeight;
+    const paddedContext = typeof padded.getContext === 'function' ? padded.getContext('2d') : null;
+    if (!paddedContext) return null;
+    paddedContext.drawImage(image, 0, 0, naturalWidth, naturalHeight, pad, pad, width, height);
+    const lastX = Math.max(0, naturalWidth - 1);
+    const lastY = Math.max(0, naturalHeight - 1);
+    paddedContext.drawImage(image, 0, 0, 1, naturalHeight, 0, pad, pad, height);
+    paddedContext.drawImage(image, lastX, 0, 1, naturalHeight, pad + width, pad, pad, height);
+    paddedContext.drawImage(image, 0, 0, naturalWidth, 1, pad, 0, width, pad);
+    paddedContext.drawImage(image, 0, lastY, naturalWidth, 1, pad, pad + height, width, pad);
+    paddedContext.drawImage(image, 0, 0, 1, 1, 0, 0, pad, pad);
+    paddedContext.drawImage(image, lastX, 0, 1, 1, pad + width, 0, pad, pad);
+    paddedContext.drawImage(image, 0, lastY, 1, 1, 0, pad + height, pad, pad);
+    paddedContext.drawImage(image, lastX, lastY, 1, 1, pad + width, pad + height, pad, pad);
+    const blurredPadded = document.createElement('canvas');
+    blurredPadded.width = paddedWidth;
+    blurredPadded.height = paddedHeight;
+    const blurContext = typeof blurredPadded.getContext === 'function' ? blurredPadded.getContext('2d') : null;
+    if (!blurContext || typeof blurContext.filter !== 'string') return null;
+    blurContext.filter = `blur(${radius}px) saturate(1.2)`;
+    blurContext.drawImage(padded, 0, 0);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!context) return null;
+    context.drawImage(blurredPadded, pad, pad, width, height, 0, 0, width, height);
+    const blob = await canvasBlob(canvas);
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    try {
+      await decodeUrl(url);
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+    return url;
+  }
+
+  function scheduleBackgroundRefresh(delay = 250) {
+    if (backgroundTimer) clearTimeout(backgroundTimer);
+    backgroundTimer = setTimeout(() => {
+      backgroundTimer = 0;
+      refreshBackground();
+    }, delay);
+  }
+
+  function onWindowResize() {
+    scheduleBackgroundRefresh();
+  }
+
+  async function refreshBackground() {
+    const image = selectedBackground;
+    const blur = readBlur();
+    const width = Math.max(1, Math.round(window.innerWidth || 0));
+    const height = Math.max(1, Math.round(window.innerHeight || 0));
+    const key = image ? `${image.url}|${blur.enabled}|${blur.strength}|${width}x${height}` : '';
+    if (key === backgroundKey) return;
+    backgroundKey = key;
+    const token = ++backgroundRender;
+    if (!image) {
+      clearBakedBackground();
+      setBackgroundImage('');
+      return;
+    }
+    setBackgroundImage(image.url);
+    if (!blur.enabled) {
+      clearBakedBackground();
+      return;
+    }
+    const keepBaked = Boolean(backgroundUrl) && bakedSourceUrl === image.url;
+    if (!keepBaked) clearBakedBackground();
+    try {
+      const source = await loadBackgroundImage(image.url);
+      if (token !== backgroundRender || selectedBackground !== image) return;
+      const url = await renderBlurredBackground(source, width, height, blur.strength);
+      if (token !== backgroundRender || selectedBackground !== image) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+      }
+      if (!url) {
+        if (!keepBaked) clearBakedBackground();
+        return;
+      }
+      releaseBackgroundUrl();
+      backgroundUrl = url;
+      bakedSourceUrl = image.url;
+      setBlurredBackgroundImage(url);
+      root.classList.add('tavern-panes-baked');
+    } catch (error) {
+      if (token === backgroundRender && !keepBaked) clearBakedBackground();
+      console.error('Failed to render blurred background', error);
+    }
+  }
+
+  function apply(image) {
+    selectedBackground = image;
     state.selectedKey = image ? keyOf(image) : '';
+    root.classList.toggle('tavern-has-background', Boolean(image));
+    refreshBackground();
   }
 
   async function saveStorage(partial) {
@@ -109,6 +300,14 @@ export async function setup(api, extension) {
 
   async function saveSelection(image) {
     await saveStorage({ background: storedSelection(image) });
+  }
+
+  async function saveBlur(partial) {
+    try {
+      await saveStorage(partial);
+    } catch (error) {
+      api.ui.notify(error.message);
+    }
   }
 
   async function setProfile(name) {
@@ -301,8 +500,19 @@ export async function setup(api, extension) {
   const BackgroundsSettings = {
     template: `
       <div class="backgrounds-settings">
+        <label class="settings-option">
+          <input type="checkbox" :checked="blurState.enabled" aria-label="Enable Blur" @change="updateBlur">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Enable Blur</span>
+            <span class="settings-option-description">Apply a blurred background behind the chat and sidebars.</span>
+          </span>
+        </label>
         <label class="settings-field">
-          <span class="settings-field-head"><span>Profile</span></span>
+          <span class="settings-field-head"><span>Blur Strength (px)</span></span>
+          <slider-input :model-value="blurState.strength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength" @change="saveBlurStrength"></slider-input>
+        </label>
+        <label class="settings-field">
+          <span class="settings-field-head"><span>Image generation profile</span></span>
           <select :value="state.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
             <option value="">Select a profile</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
@@ -317,6 +527,9 @@ export async function setup(api, extension) {
       state() {
         return state;
       },
+      blurState() {
+        return blurState;
+      },
       profiles() {
         return profiles;
       },
@@ -325,6 +538,20 @@ export async function setup(api, extension) {
       }
     },
     methods: {
+      updateBlur(event) {
+        blurState.enabled = event.target.checked;
+        refreshBackground();
+        saveBlur({ blur: blurState.enabled });
+      },
+      previewBlurStrength(value) {
+        blurState.strength = clampBlurStrength(value);
+        scheduleBackgroundRefresh(150);
+      },
+      saveBlurStrength(value) {
+        blurState.strength = clampBlurStrength(value);
+        refreshBackground();
+        saveBlur({ blurStrength: blurState.strength });
+      },
       chooseProfile(event) {
         setProfile(event.target.value);
       }
@@ -395,11 +622,14 @@ export async function setup(api, extension) {
   const offBackgroundsChanged = api.events.on('backgroundsChanged', () => {
     loadImages();
   });
+  window.addEventListener('resize', onWindowResize);
 
   await loadImages();
   try {
     const data = await api.storage.get(extension.id);
     if (typeof data.profile === 'string') state.profile = data.profile;
+    if (typeof data.blur === 'boolean') blurState.enabled = data.blur;
+    blurState.strength = clampBlurStrength(data.blurStrength);
     apply(findSelection(data.background));
   } catch (error) {
     console.error('Failed to load selected background', error);
@@ -415,6 +645,11 @@ export async function setup(api, extension) {
     disposeSettings();
     disposePrompt();
     offBackgroundsChanged();
+    window.removeEventListener('resize', onWindowResize);
+    if (backgroundTimer) clearTimeout(backgroundTimer);
+    backgroundRender += 1;
+    clearBakedBackground();
+    root.classList.remove('tavern-has-background');
     root.style.removeProperty('--tavern-background-image');
   };
 }

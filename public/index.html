@@ -1080,19 +1080,6 @@
                 <template v-if="activeSettingsCategory && settingsCategoryVisible">
                   <h2>{{ activeSettingsCategory.label }}</h2>
                   <div v-if="settingsCategory === 'interface'" class="settings-options">
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.blur" aria-label="Enable Blur" @change="setBlur">
-                      <span class="settings-option-text">
-                        <span class="settings-option-title">Enable Blur</span>
-                        <span class="settings-option-description">Apply backdrop blur behind the chat and sidebars.</span>
-                      </span>
-                    </label>
-                    <label class="settings-field">
-                      <span class="settings-field-head">
-                        <span>Blur Strength (px)</span>
-                      </span>
-                      <slider-input :model-value="uiSettings.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="setBlurStrength" @change="saveUiSettings"></slider-input>
-                    </label>
                     <label class="settings-field">
                       <span class="settings-field-head">
                         <span>Font Scale (x)</span>

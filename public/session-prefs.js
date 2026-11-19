@@ -83,9 +83,6 @@ export function clearLegacyUiSettings(storage, user) {
 
 export function applyLegacyUiSettings(settings, legacy) {
   const next = { ...settings };
-  if (typeof legacy.blur === 'boolean') next.blur = legacy.blur;
-  const blurStrength = clampNumericUiSetting('blurStrength', legacy.blurStrength);
-  if (blurStrength !== undefined) next.blurStrength = blurStrength;
   const fontScale = clampNumericUiSetting('fontScale', legacy.fontScale);
   if (fontScale !== undefined) next.fontScale = fontScale;
   if (typeof legacy.autoLoadLastChat === 'boolean') next.autoLoadLastChat = legacy.autoLoadLastChat;

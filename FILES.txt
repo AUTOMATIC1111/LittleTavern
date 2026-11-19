@@ -143,7 +143,7 @@ extensions/context-compaction/manifest.json: context compaction extension manife
 extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
-extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, background generation button, profile settings, and Context Builder prompt registration
+extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, profile settings, and Context Builder prompt registration
 extensions/backgrounds/server.js: backgrounds image listing, upload, and per-user image serving
 extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern

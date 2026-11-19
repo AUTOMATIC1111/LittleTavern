@@ -96,17 +96,17 @@ test('isolates users, settings, and characters by cookie', async () => {
     const saved = await api(server, '/api/ui-settings', {
       method: 'PUT',
       cookie: first.cookie,
-      body: { blur: false, characterPageSize: 7 }
+      body: { hideMessageButtons: false, characterPageSize: 7 }
     });
     assert.equal(saved.status, 200);
-    assert.equal(saved.json.settings.blur, false);
+    assert.equal(saved.json.settings.hideMessageButtons, false);
 
     const firstSettings = await api(server, '/api/ui-settings', { cookie: first.cookie });
-    assert.equal(firstSettings.json.settings.blur, false);
+    assert.equal(firstSettings.json.settings.hideMessageButtons, false);
     assert.equal(firstSettings.json.settings.characterPageSize, 7);
 
     const secondSettings = await api(server, '/api/ui-settings', { cookie: second.cookie });
-    assert.equal(secondSettings.json.settings.blur, true);
+    assert.equal(secondSettings.json.settings.hideMessageButtons, true);
     assert.equal(secondSettings.json.settings.characterPageSize, 20);
 
     const created = await api(server, '/api/characters', {

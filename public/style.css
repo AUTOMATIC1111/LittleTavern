@@ -38,7 +38,7 @@
   --left-width: 280px;
   --right-width: 320px;
   --tavern-background-image: none;
-  --tavern-blur: 12px;
+  --tavern-blur: 6px;
   --tavern-font-scale: 1;
   --tavern-quote-color: #e18a24;
   --tavern-italic-color: #a6a6a6;
@@ -569,16 +569,25 @@ button[type="submit"]:disabled {
   min-width: 0;
   min-height: 0;
   background: rgba(26, 31, 39, 0.6);
-  backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
 }
 
-html.no-blur .main-pane,
-html.no-blur .chat-column,
-html.no-blur .chat-sidebar,
-html.no-blur .character-sidebar {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+html.tavern-panes-baked .main-pane {
+  background-color: rgba(15, 17, 21, 0.7);
+  background-image: linear-gradient(rgba(15, 17, 21, 0.7), rgba(15, 17, 21, 0.7)), var(--tavern-blurred-background-image);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+html.tavern-panes-baked .chat-sidebar,
+html.tavern-panes-baked .character-sidebar {
+  background-color: rgba(26, 31, 39, 0.6);
+  background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .chat-column {
@@ -1012,8 +1021,6 @@ html.no-blur .character-sidebar {
   min-width: 0;
   min-height: 0;
   background: rgba(15, 17, 21, 0.7);
-  backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
 }
 
 .tab-panel {
@@ -3546,50 +3553,58 @@ small {
 
   .chat-column,
   .character-sidebar {
+    --mobile-panel-width: min(86vw, 340px);
     position: fixed;
     top: var(--topbar-height);
     bottom: 0;
-    width: min(86vw, 340px);
+    width: var(--mobile-panel-width);
     z-index: 30;
     background: rgba(26, 31, 39, 0.6);
-    backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
-    -webkit-backdrop-filter: blur(var(--tavern-blur)) saturate(120%);
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
-    transition: transform 160ms ease;
+    transition: left 160ms ease, right 160ms ease;
   }
 
   .chat-column {
-    left: 0;
-    transform: translateX(-105%);
+    left: calc(-1 * (var(--mobile-panel-width) + 8px));
   }
 
   .workspace:not(.hide-chats) .chat-column {
-    transform: translateX(0);
+    left: 0;
   }
 
   .chat-sidebar {
     position: static;
     width: auto;
     background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     box-shadow: none;
     transition: none;
-    transform: none;
   }
 
   .character-sidebar {
-    right: 0;
-    transform: translateX(105%);
+    right: calc(-1 * (var(--mobile-panel-width) + 8px));
   }
 
   .workspace:not(.hide-characters) .character-sidebar {
-    transform: translateX(0);
+    right: 0;
   }
 
   .workspace:not(.hide-personas) .persona-sidebar {
-    transform: translateX(0);
+    right: 0;
   }
+
+  html.tavern-panes-baked .chat-column {
+    background-color: rgba(26, 31, 39, 0.6);
+    background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  html.tavern-panes-baked .chat-sidebar {
+    background: transparent;
+  }
+
 
   .main-pane {
     height: calc(100vh - var(--topbar-height));
@@ -4644,7 +4659,7 @@ small {
 
 @media (max-width: 900px) {
   .workspace:not(.hide-toasts) .toast-sidebar {
-    transform: translateX(0);
+    right: 0;
   }
 
   .toast-overlay {

@@ -175,7 +175,7 @@ export const appOptions = {
       settingsSearch: '',
       settingsCategory: 'interface',
       settingsCategories: [
-        { id: 'interface', label: 'User Interface', keywords: 'appearance ui blur strength font scale custom css window color quote italic' },
+        { id: 'interface', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic' },
         { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag placement chatbox messagebox dropdown hidden html render reasoning open default' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
@@ -184,8 +184,6 @@ export const appOptions = {
         { id: 'imagegen', label: 'Image gen - profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
       ],
       uiSettings: {
-        blur: true,
-        blurStrength: 12,
         fontScale: 1,
         autoLoadLastChat: true,
         allowImages: true,
