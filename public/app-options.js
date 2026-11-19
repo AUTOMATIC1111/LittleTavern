@@ -87,6 +87,7 @@ export const appOptions = {
       programmaticScrollTop: null,
       characterCard: null,
       characterLorebook: null,
+      characterLorebookOriginal: null,
       draftMessage: '',
       isGenerating: false,
       sendingMessage: false,

@@ -21,7 +21,7 @@ lib/context.js: per-user context builder collection read and write, names, activ
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, avatar storage, and card asset cleanup
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
@@ -37,7 +37,7 @@ public/index.html: Vue shell and profile picker, tabbed chat with message images
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
-public/app/characters.js: character list, selection, editor, paging, token counts, and import methods and computed state
+public/app/characters.js: character list, selection, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection, persistence, prompt assembly, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
@@ -139,6 +139,9 @@ extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
 extensions/message-context/client.js: message context button, temporary context tab, and impersonation context action
 extensions/message-context/style.css: message context extension styles
+extensions/lorebooks/manifest.json: lorebooks extension manifest
+extensions/lorebooks/client.js: lorebook editor component, book and entry editing, position and depth controls, key logic, case sensitivity, and reordering
+extensions/lorebooks/style.css: lorebook editor styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
 extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI
 extensions/context-compaction/style.css: context compaction summary and settings styles

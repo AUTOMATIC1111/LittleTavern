@@ -608,46 +608,17 @@
                     </label>
                   </div>
                   <div v-show="characterEditTab === 'lorebook'" class="form-grid">
-                    <template v-if="characterLorebook">
-                      <div class="lorebook-head">
-                        <div class="lorebook-heading">
-                          <strong>{{ characterLorebook.name || 'Lorebook' }}</strong>
-                          <span class="muted">{{ characterLorebook.entries.length }} {{ characterLorebook.entries.length === 1 ? 'entry' : 'entries' }}</span>
-                        </div>
-                        <p v-if="characterLorebook.description" class="muted lorebook-description">{{ characterLorebook.description }}</p>
-                        <div v-if="characterLorebook.scanDepth !== null || characterLorebook.tokenBudget !== null || characterLorebook.recursiveScanning" class="lorebook-meta">
-                          <span v-if="characterLorebook.scanDepth !== null">Scan depth: {{ characterLorebook.scanDepth }}</span>
-                          <span v-if="characterLorebook.tokenBudget !== null">Token budget: {{ characterLorebook.tokenBudget }}</span>
-                          <span v-if="characterLorebook.recursiveScanning">Recursive scanning</span>
-                        </div>
-                      </div>
-                      <p v-if="!characterLorebook.entries.length" class="muted">No lorebook entries.</p>
-                      <details v-for="(entry, index) in characterLorebook.entries" :key="entry.id ?? index" class="lorebook-entry" :class="{ 'lorebook-entry-disabled': !entry.enabled }">
-                        <summary class="lorebook-entry-summary">
-                          <span class="lorebook-entry-title">{{ lorebookEntryTitle(entry, index) }}</span>
-                          <span class="lorebook-entry-flags">
-                            <span v-if="entry.constant" class="lorebook-flag">Constant</span>
-                            <span v-if="!entry.enabled" class="lorebook-flag flag-disabled">Disabled</span>
-                          </span>
-                        </summary>
-                        <div class="lorebook-entry-body">
-                          <p v-if="entry.comment && entry.comment !== entry.name" class="muted lorebook-entry-comment">{{ entry.comment }}</p>
-                          <div v-if="entry.keys.length || entry.secondaryKeys.length" class="lorebook-keys">
-                            <span v-for="key in entry.keys" :key="`key-${key}`" class="lorebook-key">{{ key }}</span>
-                            <span v-for="key in entry.secondaryKeys" :key="`secondary-${key}`" class="lorebook-key secondary">{{ key }}</span>
-                          </div>
-                          <div v-if="lorebookPositionLabel(entry) || entry.insertionOrder !== null || entry.priority !== null" class="lorebook-meta">
-                            <span v-if="lorebookPositionLabel(entry)">{{ lorebookPositionLabel(entry) }}</span>
-                            <span v-if="entry.insertionOrder !== null">Order: {{ entry.insertionOrder }}</span>
-                            <span v-if="entry.priority !== null">Priority: {{ entry.priority }}</span>
-                          </div>
-                          <div v-if="entry.content.trim()" class="lorebook-content message-body" v-html="renderMarkdown(entry.content)"></div>
-                          <p v-else class="muted">No content.</p>
-                        </div>
-                      </details>
-                    </template>
-                    <p v-else-if="selectedCharacter.lorebookEntries" class="muted">{{ selectedCharacter.lorebookEntries }} lorebook entries stored.</p>
-                    <p v-else class="muted">No lorebook.</p>
+                    <p v-if="!lorebookExtensionAvailable" class="muted">
+                      <template v-if="selectedCharacter.lorebookEntries">Lorebook is embedded with {{ selectedCharacter.lorebookEntries }} {{ selectedCharacter.lorebookEntries === 1 ? 'entry' : 'entries' }}.</template>
+                      <template v-else>No lorebook is embedded.</template>
+                    </p>
+                    <extension-anchor
+                      v-else
+                      name="character.lorebook"
+                      :lorebook="characterLorebook"
+                      :original="characterLorebookOriginal"
+                      :set-lorebook="setCharacterLorebook"
+                    ></extension-anchor>
                   </div>
                   <div v-show="characterEditTab === 'metadata'" class="form-grid">
                     <label :class="{ 'changed-field': characterFieldChanged('tags') }">

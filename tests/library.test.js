@@ -579,10 +579,159 @@ test('exposes lorebook entries with content and metadata', async () => {
       constant: true,
       selective: true,
       insertionOrder: 25,
-      priority: 40,
-      position: 'before_char'
+      position: 'before_char',
+      depth: 4,
+      logic: 'and-any',
+      caseSensitive: null
     }]
   });
+});
+
+test('edits lorebook entries and preserves extension data', async () => {
+  await writeFile('characters/Editor.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Editor',
+      character_book: {
+        name: 'Old book',
+        description: 'Old description',
+        scan_depth: 2,
+        token_budget: 100,
+        recursive_scanning: true,
+        extensions: { custom: 'book' },
+        entries: [
+          {
+            id: 7,
+            name: 'Gate',
+            comment: 'Gate note',
+            keys: ['gate'],
+            secondary_keys: ['key'],
+            content: 'Old content',
+            enabled: true,
+            constant: true,
+            selective: true,
+            insertion_order: 10,
+            priority: 5,
+            position: 'before_char',
+            extensions: { depth: 4, custom: 'entry' }
+          },
+          {
+            id: 8,
+            name: 'Keep',
+            keys: ['keep'],
+            content: 'Keep content',
+            enabled: true
+          }
+        ]
+      }
+    }
+  }));
+
+  const updated = await characters.updateCharacter(user, 'Editor', {
+    name: 'Editor',
+    lorebook: {
+      name: 'New book',
+      description: 'New description',
+      scanDepth: 6,
+      tokenBudget: 256,
+      recursiveScanning: false,
+      entries: [
+        {
+          id: 7,
+          name: 'Gate',
+          comment: 'Gate note',
+          keys: ['gate', 'door'],
+          secondaryKeys: ['key', 'lock'],
+          content: 'New content',
+          enabled: false,
+          constant: false,
+          position: 'after_char',
+          caseSensitive: true
+        },
+        {
+          id: 8,
+          name: 'Keep',
+          keys: ['keep'],
+          content: 'Keep content',
+          enabled: true,
+          constant: false,
+          position: '',
+          caseSensitive: null
+        },
+        {
+          id: 9,
+          name: 'Added',
+          keys: ['add'],
+          content: 'Added content',
+          enabled: true,
+          constant: false,
+          position: 'depth:assistant',
+          depth: 6,
+          logic: 'not-all',
+          caseSensitive: null
+        }
+      ]
+    }
+  });
+
+  assert.equal(updated.lorebookEntries, 3);
+  assert.equal(updated.lorebook.name, 'New book');
+  assert.deepEqual(updated.lorebook.entries[0], {
+    id: 7,
+    name: 'Gate',
+    comment: 'Gate note',
+    keys: ['gate', 'door'],
+    secondaryKeys: ['key', 'lock'],
+    content: 'New content',
+    enabled: false,
+    constant: false,
+    selective: true,
+    insertionOrder: 0,
+    position: 'after_char',
+    depth: 4,
+    logic: 'and-any',
+    caseSensitive: true
+  });
+
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor.json'), 'utf8'));
+  const book = raw.data.character_book;
+  assert.equal(book.name, 'New book');
+  assert.equal(book.description, 'New description');
+  assert.equal(book.scan_depth, 6);
+  assert.equal(book.token_budget, 256);
+  assert.equal(book.recursive_scanning, undefined);
+  assert.equal(book.extensions.custom, 'book');
+  assert.equal(book.entries.length, 3);
+  assert.equal(book.entries[0].position, 'after_char');
+  assert.equal(book.entries[0].extensions.position, 1);
+  assert.equal(book.entries[0].extensions.depth, 4);
+  assert.equal(book.entries[0].extensions.custom, 'entry');
+  assert.equal(book.entries[0].case_sensitive, true);
+  assert.equal(book.entries[0].selective, true);
+  assert.equal(book.entries[0].priority, undefined);
+  assert.deepEqual(book.entries[0].secondary_keys, ['key', 'lock']);
+  assert.equal(book.entries[0].insertion_order, 0);
+  assert.equal(book.entries[0].extensions.display_index, 0);
+  assert.equal(book.entries[0].extensions.selectiveLogic, 0);
+  assert.equal(book.entries[1].insertion_order, 10);
+  assert.equal(book.entries[1].priority, undefined);
+  assert.equal(book.entries[1].position, 'before_char');
+  assert.equal(book.entries[2].id, 9);
+  assert.equal(book.entries[2].insertion_order, 20);
+  assert.equal(book.entries[2].position, 'after_char');
+  assert.equal(book.entries[2].extensions.position, 4);
+  assert.equal(book.entries[2].extensions.role, 2);
+  assert.equal(book.entries[2].extensions.depth, 6);
+  assert.equal(book.entries[2].extensions.selectiveLogic, 1);
+  assert.equal(updated.lorebook.entries[2].position, 'depth:assistant');
+  assert.equal(updated.lorebook.entries[2].depth, 6);
+  assert.equal(updated.lorebook.entries[2].logic, 'not-all');
+
+  const removed = await characters.updateCharacter(user, 'Editor', { name: 'Editor', lorebook: null });
+  assert.equal(removed.lorebook, null);
+  const rawRemoved = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor.json'), 'utf8'));
+  assert.equal(rawRemoved.data.character_book, null);
 });
 
 test('imports a JSON card file and keeps alternate greetings', async () => {

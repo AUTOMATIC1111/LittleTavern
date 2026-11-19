@@ -182,6 +182,7 @@ export const chatMethods = {
     this.closeImageDialog();
     this.characterCard = null;
     this.characterLorebook = null;
+    this.characterLorebookOriginal = null;
     this.characterEditId = null;
     this.characterEditForm = emptyCharacterForm();
     this.characterEditOriginal = null;

@@ -3,6 +3,7 @@ import { characterCardName, characterCardPng, characterFileName, downloadBlob } 
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { clearLastChat } from '../session-prefs.js';
 
@@ -14,6 +15,90 @@ function preloadImage(url) {
     image.onerror = () => resolve();
     image.src = url;
   });
+}
+
+function cloneLorebook(value) {
+  return value ? JSON.parse(JSON.stringify(value)) : null;
+}
+
+function splitLorebookKeys(value) {
+  return String(value ?? '').split(',').map(item => item.trim()).filter(Boolean);
+}
+
+function lorebookOrderValue(entry) {
+  const value = entry?.insertionOrder;
+  if (value === null || value === undefined) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function sortLorebookEntries(entries) {
+  const ordered = [];
+  const unordered = [];
+  entries.forEach((entry, index) => {
+    const order = lorebookOrderValue(entry);
+    if (order === null) unordered.push({ entry, index });
+    else ordered.push({ entry, index, order });
+  });
+  ordered.sort((left, right) => left.order - right.order || left.index - right.index);
+  return [...ordered.map(item => item.entry), ...unordered.map(item => item.entry)];
+}
+
+function lorebookEntryDraft(entry) {
+  const source = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {};
+  const secondaryKeys = source.selective === false || !Array.isArray(source.secondaryKeys) ? [] : source.secondaryKeys;
+  return {
+    id: source.id,
+    name: String(source.name ?? ''),
+    comment: String(source.comment ?? ''),
+    keysText: Array.isArray(source.keys) ? source.keys.join(', ') : '',
+    secondaryKeysText: secondaryKeys.join(', '),
+    content: String(source.content ?? ''),
+    enabled: source.enabled !== false,
+    constant: Boolean(source.constant),
+    position: source.position ?? 'before_char',
+    depth: source.depth ?? 4,
+    logic: source.logic ?? 'and-any',
+    caseSensitive: typeof source.caseSensitive === 'boolean' ? source.caseSensitive : null
+  };
+}
+
+function lorebookDraft(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Array.isArray(value.entries) ? sortLorebookEntries(value.entries) : [];
+  return {
+    name: String(value.name ?? ''),
+    description: String(value.description ?? ''),
+    scanDepth: value.scanDepth ?? null,
+    tokenBudget: value.tokenBudget ?? null,
+    recursiveScanning: Boolean(value.recursiveScanning),
+    entries: entries.map(lorebookEntryDraft)
+  };
+}
+
+function lorebookEntryPayload(entry) {
+  const payload = { ...entry };
+  delete payload.keysText;
+  delete payload.secondaryKeysText;
+  payload.keys = splitLorebookKeys(entry.keysText);
+  payload.secondaryKeys = splitLorebookKeys(entry.secondaryKeysText);
+  return payload;
+}
+
+function lorebookPayload(value) {
+  if (!value) return null;
+  return {
+    name: value.name ?? '',
+    description: value.description ?? '',
+    scanDepth: value.scanDepth ?? null,
+    tokenBudget: value.tokenBudget ?? null,
+    recursiveScanning: Boolean(value.recursiveScanning),
+    entries: Array.isArray(value.entries) ? value.entries.map(lorebookEntryPayload) : []
+  };
+}
+
+function lorebookSignature(value) {
+  return JSON.stringify(lorebookPayload(value));
 }
 
 export const charactersMethods = {
@@ -31,22 +116,8 @@ export const charactersMethods = {
     const value = substitute(text, name, this.activeUserName).replace(/\s+/g, ' ').trim();
     return value || 'empty';
   },
-  lorebookEntryTitle(entry, index) {
-    return entry?.name || entry?.comment || `Entry ${index + 1}`;
-  },
-  lorebookPositionLabel(entry) {
-    const labels = {
-      before_char: 'Before character',
-      after_char: 'After character',
-      0: 'Before character',
-      1: 'After character',
-      2: "Before author's note",
-      3: "After author's note",
-      4: 'At depth'
-    };
-    const position = entry?.position;
-    if (position === null || position === undefined || position === '') return '';
-    return labels[position] ?? `Position ${position}`;
+  setCharacterLorebook(value) {
+    this.characterLorebook = value;
   },
   addGreeting() {
     this.characterEditForm.alternate_greetings.push('');
@@ -228,6 +299,8 @@ export const charactersMethods = {
       this.characterEditId = null;
       this.characterEditForm = emptyCharacterForm();
       this.characterEditOriginal = null;
+      this.characterLorebook = null;
+      this.characterLorebookOriginal = null;
       this.characterEditError = '';
       return;
     }
@@ -241,6 +314,7 @@ export const charactersMethods = {
     } catch (error) {
       this.characterEditError = error.message;
       this.characterLorebook = null;
+      this.characterLorebookOriginal = null;
       if (this.characterEditId !== this.selectedCharacter?.id) {
         this.characterEditId = null;
         this.characterEditForm = emptyCharacterForm();
@@ -252,7 +326,9 @@ export const charactersMethods = {
   },
   applyCharacterEditor(card) {
     const form = characterFormFromCard(card);
-    this.characterLorebook = card?.lorebook ?? null;
+    const lorebook = lorebookDraft(card?.lorebook);
+    this.characterLorebook = lorebook;
+    this.characterLorebookOriginal = cloneLorebook(lorebook);
     this.characterTokenCounts = {};
     this.characterTokenPending = {};
     this.characterTokenProvider = null;
@@ -279,6 +355,7 @@ export const charactersMethods = {
       alternate_greetings: [...this.characterEditOriginal.alternate_greetings],
       persona_fields: [...this.characterEditOriginal.persona_fields]
     };
+    this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
@@ -355,6 +432,7 @@ export const charactersMethods = {
         ...this.characterEditForm,
         tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean)
       };
+      if (this.characterLorebookChanged) payload.lorebook = lorebookPayload(this.characterLorebook);
       const data = await httpApi.updateCharacter(this.selectedCharacter.id, payload);
       let character = data.character;
       if (this.avatarPendingFile) {
@@ -504,7 +582,10 @@ export const charactersMethods = {
       this.chats = [];
     }
     this.characterCard = null;
-    if (this.characterEditId !== character.id) this.characterLorebook = null;
+    if (this.characterEditId !== character.id) {
+      this.characterLorebook = null;
+      this.characterLorebookOriginal = null;
+    }
     if (shouldLoadEditor) this.characterEditLoading = true;
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
@@ -634,7 +715,14 @@ export const charactersComputed = {
   characterEditDirty() {
     if (!this.characterEditOriginal) return false;
     if (this.avatarPendingFile || this.avatarRemovePending) return true;
+    if (this.characterLorebookChanged) return true;
     return CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field));
+  },
+  characterLorebookChanged() {
+    return lorebookSignature(this.characterLorebook) !== lorebookSignature(this.characterLorebookOriginal);
+  },
+  lorebookExtensionAvailable() {
+    return anchorItems.some(item => item.anchor === 'character.lorebook');
   },
   personaOverrideInfo() {
     const id = this.characterEditForm.persona_override;
