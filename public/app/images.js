@@ -182,6 +182,32 @@ export const imagesMethods = {
     removeMessageImageRecord(messages[index], imageId);
     return this.commitChatMessages(messages, { source: options.source || 'image-remove' });
   },
+  async extensionSetImageFullsize(index, imageId, fullsize, options = {}) {
+    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
+    const messages = cloneMessages(this.messages);
+    const image = messageImageRecords(messages[index]).find(item => item.id === imageId);
+    if (!image) throw new Error('Image not found');
+    if (fullsize) image.fullsize = true;
+    else delete image.fullsize;
+    return this.commitChatMessages(messages, {
+      source: options.source || 'image-fullsize'
+    });
+  },
+  async toggleMessageImageFullsize(index, imageId) {
+    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
+    const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
+    try {
+      await this.extensionSetImageFullsize(index, imageId, !image?.fullsize, { source: 'image-fullsize' });
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
   messageImages(message) {
     return messageImageRecords(message);
   },

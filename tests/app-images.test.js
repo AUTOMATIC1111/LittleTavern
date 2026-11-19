@@ -192,6 +192,32 @@ test('caches and deletes an image removed from the chat, even if deletion fails'
   }
 });
 
+test('toggles the fullsize flag on a message image', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    const record = { id: 'img-size', url: '/api/characters/iris/images/img-size' };
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: 'Look.',
+      extra: { images: [record] }
+    }];
+
+    await app.extensionSetImageFullsize(0, record.id, true, { source: 'image-fullsize' });
+    assert.equal(app.messages[0].extra.images[0].fullsize, true);
+
+    await app.extensionSetImageFullsize(0, record.id, false, { source: 'image-fullsize' });
+    assert.equal(app.messages[0].extra.images[0].fullsize, undefined);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('rejects an image upload when the character is missing', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
