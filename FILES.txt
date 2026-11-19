@@ -31,7 +31,7 @@ lib/image-metadata.js: global remote image URL metadata index, chat image URL co
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
-lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
+lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
@@ -43,8 +43,8 @@ public/app/context.js: context builder collection, selection, drafts, diffing, a
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
-public/app/images.js: message image memory, attach, remove, reconcile, restore, and avatar image methods and computed state
-public/app/providers.js: provider connections, parameters, model listing, testing, and backend methods and computed state
+public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
+public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
 public/app/settings.js: UI settings, session preferences, toasts, tabs, and panel methods and computed state
 public/forms.js: character and provider form defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
@@ -72,7 +72,7 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation
+public/prompt.js: prompt assembly for generation with on-demand message image parts
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors

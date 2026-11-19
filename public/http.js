@@ -94,6 +94,7 @@ export const api = {
   deleteChat: (characterId, chatName) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'DELETE'),
   chatDownloadUrl: (characterId, chatName) => characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/download`),
   providers: () => request('/api/providers'),
+  visionSupport: () => request('/api/vision-support'),
   backends: () => request('/api/backends'),
   saveProvider: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'PUT', provider),
   deleteProvider: id => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'DELETE'),

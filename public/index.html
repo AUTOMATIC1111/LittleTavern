@@ -350,6 +350,9 @@
                       <button type="button" class="message-image-fullsize" :class="{ active: image.fullsize }" :title="image.fullsize ? 'Show smaller' : 'Show full size'" :aria-label="image.fullsize ? 'Show smaller' : 'Show full size'" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="toggleMessageImageFullsize(index, image.id)">
                         <span class="icon icon-expand" aria-hidden="true"></span>
                       </button>
+                      <button v-if="visionSupported" type="button" class="message-image-model" :class="{ active: image.modelVisible }" :title="image.modelVisible ? 'Hide from model' : 'Show to model'" :aria-label="image.modelVisible ? 'Hide from model' : 'Show to model'" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="toggleMessageImageModelVisible(index, image.id)">
+                        <span class="icon icon-eye" aria-hidden="true"></span>
+                      </button>
                       <button type="button" class="message-image-remove" title="Delete image" aria-label="Delete image" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="removeMessageImage(index, image.id)">
                         <span class="icon icon-delete" aria-hidden="true"></span>
                       </button>

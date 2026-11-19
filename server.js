@@ -37,6 +37,7 @@ import {
 import {
   deleteProvider,
   countTokens,
+  getProviderVisionSupport,
   listProviderModels,
   listProviders,
   ProviderConfigError,
@@ -1228,6 +1229,17 @@ async function handleApi(request, response, pathname) {
       sendProviderError(response, error);
     } finally {
       release();
+    }
+    return;
+  }
+
+  if (request.method === 'GET' && pathname === '/api/vision-support') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    try {
+      sendJson(response, 200, await getProviderVisionSupport(user, { timeoutMs: 10000 }));
+    } catch (error) {
+      sendProviderError(response, error);
     }
     return;
   }

@@ -192,7 +192,7 @@ test('caches and deletes an image removed from the chat, even if deletion fails'
   }
 });
 
-test('toggles the fullsize flag on a message image', async () => {
+test('toggles the fullsize and model visibility flags on a message image', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
 
@@ -213,6 +213,12 @@ test('toggles the fullsize flag on a message image', async () => {
 
     await app.extensionSetImageFullsize(0, record.id, false, { source: 'image-fullsize' });
     assert.equal(app.messages[0].extra.images[0].fullsize, undefined);
+
+    await app.extensionSetImageModelVisible(0, record.id, true, { source: 'image-model-visible' });
+    assert.equal(app.messages[0].extra.images[0].modelVisible, true);
+
+    await app.extensionSetImageModelVisible(0, record.id, false, { source: 'image-model-visible' });
+    assert.equal(app.messages[0].extra.images[0].modelVisible, undefined);
   } finally {
     await harness.dispose();
   }

@@ -12,6 +12,37 @@ export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
 const MERGE_ROLES = new Set(['system', 'user', 'assistant']);
 
+function messageImageUrls(message, imageUrls) {
+  if (!(imageUrls instanceof Map)) return [];
+  const images = Array.isArray(message?.extra?.images) ? message.extra.images : [];
+  const urls = [];
+  for (const image of images) {
+    if (!image || image.modelVisible !== true) continue;
+    const url = imageUrls.get(image.id);
+    if (typeof url === 'string' && url) urls.push(url);
+  }
+  return urls;
+}
+
+function imageParts(urls) {
+  return urls.map(url => ({ type: 'image_url', image_url: { url } }));
+}
+
+function promptContent(message, text, imageUrls) {
+  const urls = messageImageUrls(message, imageUrls);
+  if (urls.length === 0) return text;
+  const parts = [];
+  if (text) parts.push({ type: 'text', text });
+  parts.push(...imageParts(urls));
+  return parts;
+}
+
+function imageMessage(message, imageUrls) {
+  const urls = messageImageUrls(message, imageUrls);
+  if (urls.length === 0) return null;
+  return { role: 'user', content: imageParts(urls) };
+}
+
 export function buildPrompt(character, userName, messages, persona, options = {}) {
   return buildPromptWithSegments(character, userName, messages, persona, options).messages;
 }
@@ -62,13 +93,13 @@ function buildLegacyPrompt(character, userName, messages, persona, options) {
     if (typeof message?.mes !== 'string') continue;
     const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
     if (!message.is_user && parts.length > 0) {
-      expandPartsMessage(message, parts, name, userName, history, segments);
+      expandPartsMessage(message, parts, name, userName, history, segments, options.imageUrls);
       continue;
     }
     const content = substitute(message.mes, name, userName);
     const mapped = {
       role: message.is_user ? 'user' : 'assistant',
-      content
+      content: message.is_user ? promptContent(message, content, options.imageUrls) : content
     };
     const reasoning = message.extra?.reasoning;
     if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
@@ -78,6 +109,10 @@ function buildLegacyPrompt(character, userName, messages, persona, options) {
     }
     segments.push({ category: message.is_user ? 'user' : 'character', text: content });
     history.push(mapped);
+    if (!message.is_user) {
+      const images = imageMessage(message, options.imageUrls);
+      if (images) history.push(images);
+    }
   }
 
   const prompt = [
@@ -115,12 +150,12 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
     if (block.kind === 'comment') continue;
 
     if (block.kind === 'chat') {
-      appendHistory(list, inputIndex, name, userName, rendered, segments);
+      appendHistory(list, inputIndex, name, userName, rendered, segments, options.imageUrls);
       continue;
     }
 
     if (block.kind === 'input') {
-      appendInput(list, inputIndex, name, userName, rendered, segments);
+      appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls);
       continue;
     }
 
@@ -184,7 +219,7 @@ function appendMessagesToRendered(rendered, segments, append) {
   }
 }
 
-function appendHistory(messages, inputIndex, name, userName, rendered, segments) {
+function appendHistory(messages, inputIndex, name, userName, rendered, segments, imageUrls) {
   for (let index = 0; index < messages.length; index += 1) {
     if (index === inputIndex) continue;
     const message = messages[index];
@@ -194,7 +229,7 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments)
     const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
     if (!message.is_user && parts.length > 0) {
       const expanded = [];
-      expandPartsMessage(message, parts, name, userName, expanded, segments);
+      expandPartsMessage(message, parts, name, userName, expanded, segments, imageUrls);
       for (const entry of expanded) pushRendered(rendered, entry, false);
       continue;
     }
@@ -202,7 +237,7 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments)
     const content = substitute(message.mes, name, userName);
     const mapped = {
       role: message.is_user ? 'user' : 'assistant',
-      content
+      content: message.is_user ? promptContent(message, content, imageUrls) : content
     };
     const reasoning = message.extra?.reasoning;
     if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
@@ -212,17 +247,21 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments)
     }
     segments.push({ category: message.is_user ? 'user' : 'character', text: content });
     pushRendered(rendered, mapped, !mapped.reasoning_content);
+    if (!message.is_user) {
+      const images = imageMessage(message, imageUrls);
+      if (images) pushRendered(rendered, images, false);
+    }
   }
 }
 
-function appendInput(messages, inputIndex, name, userName, rendered, segments) {
+function appendInput(messages, inputIndex, name, userName, rendered, segments, imageUrls) {
   if (inputIndex < 0) return;
   const message = messages[inputIndex];
   if (!message || message.is_user !== true || message.is_system) return;
   if (typeof message.mes !== 'string' || !message.mes.trim()) return;
   const content = substitute(message.mes, name, userName);
   if (!content.trim()) return;
-  pushRendered(rendered, { role: 'user', content }, true);
+  pushRendered(rendered, { role: 'user', content: promptContent(message, content, imageUrls) }, true);
   segments.push({ category: 'user', text: content });
 }
 
@@ -265,6 +304,7 @@ function mergeAdjacent(items) {
 function mergeStrict(items) {
   const systems = items.filter(item => item.message.role === 'system');
   if (systems.length === 0) return mergeAdjacent(items);
+  if (systems.some(item => typeof item.message.content !== 'string')) return mergeAdjacent(items);
   if (systems.length === 1 && items[0]?.message.role === 'system') return items;
   const content = systems.map(item => item.message.content).join('\n\n');
   const rest = items.filter(item => item.message.role !== 'system');
@@ -293,10 +333,11 @@ function wrapLooseSystemMessages(messages, systemMessage) {
       return message;
     }
     if (!seenNonSystem) return message;
+    if (typeof message.content !== 'string') return message;
     return {
       ...message,
       role: 'user',
-      content: `${before}${message.content ?? ''}${after}`
+      content: `${before}${message.content}${after}`
     };
   });
 }
@@ -308,9 +349,10 @@ function toolResultText(part) {
   return '';
 }
 
-function expandPartsMessage(message, parts, name, userName, history, segments) {
+function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls) {
   let text = '';
   let reasoning = '';
+  let imagesPending = messageImageUrls(message, imageUrls).length > 0;
 
   const flush = (toolCalls = null) => {
     if (!text && !reasoning && !toolCalls) return;
@@ -361,4 +403,9 @@ function expandPartsMessage(message, parts, name, userName, history, segments) {
   }
 
   flush();
+
+  if (imagesPending) {
+    const images = imageMessage(message, imageUrls);
+    if (images) history.push(images);
+  }
 }

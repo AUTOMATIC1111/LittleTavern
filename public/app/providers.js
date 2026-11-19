@@ -34,6 +34,26 @@ export const providersMethods = {
       this.providersLoaded = true;
     }
   },
+  async ensureVisionSupport() {
+    if (this.visionSupportLoaded || this.visionSupportLoading) return this.visionSupported;
+    this.visionSupportLoading = true;
+    try {
+      const data = await httpApi.visionSupport();
+      this.visionSupported = data?.vision === true;
+    } catch {
+      this.visionSupported = false;
+    } finally {
+      this.visionSupportLoading = false;
+      this.visionSupportLoaded = true;
+    }
+    return this.visionSupported;
+  },
+  resetVisionSupport() {
+    this.visionSupported = false;
+    this.visionSupportLoaded = false;
+    this.visionSupportLoading = false;
+    if (this.persistedImages instanceof Map && this.persistedImages.size > 0) this.ensureVisionSupport();
+  },
   startNewProvider() {
     this.providerOriginalId = null;
     this.providerForm = emptyProviderForm();
@@ -334,6 +354,7 @@ export const providersMethods = {
     try {
       const data = await httpApi.saveProvider(built.id, built.payload);
       await this.loadProviders();
+      this.resetVisionSupport();
       const saved = this.providers.find(provider => provider.id === data.provider.id);
       if (saved) this.editProvider(saved);
     } catch (error) {
@@ -354,6 +375,7 @@ export const providersMethods = {
     try {
       await httpApi.saveProvider(this.providerOriginalId, { makeDefault: true });
       await this.loadProviders();
+      this.resetVisionSupport();
     } catch (error) {
       this.showError(error.message, 'Connection not activated');
     } finally {
@@ -369,6 +391,7 @@ export const providersMethods = {
       const data = await httpApi.deleteProvider(this.providerOriginalId);
       this.providers = data.providers;
       this.activeProviderId = data.defaultProvider;
+      this.resetVisionSupport();
       if (this.providers.length > 0) {
         const next = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
         this.editProvider(next);

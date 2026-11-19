@@ -226,6 +226,30 @@ test('lists models for the generic backend', async () => {
   assert.equal(result.models[0].parameters.ownedBy, 'test');
 });
 
+test('reports vision support for the default provider model', async () => {
+  const visionUser = { handle: 'vision-user' };
+  await providers.saveProvider(visionUser, 'generic', {
+    type: 'generic',
+    baseUrl: 'http://vision.test/v1',
+    defaultModel: 'vision-model',
+    makeDefault: true
+  });
+
+  const fakeFetch = async () => jsonResponse({
+    data: [
+      { id: 'text-model', architecture: { input_modalities: ['text'], output_modalities: ['text'] } },
+      { id: 'vision-model', architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] } }
+    ]
+  });
+
+  const support = await providers.getProviderVisionSupport(visionUser, { fetch: fakeFetch });
+  assert.deepEqual(support, { provider: 'generic', model: 'vision-model', vision: true });
+
+  await providers.saveProvider(visionUser, 'generic', { defaultModel: 'text-model' });
+  const noSupport = await providers.getProviderVisionSupport(visionUser, { fetch: fakeFetch });
+  assert.deepEqual(noSupport, { provider: 'generic', model: 'text-model', vision: false });
+});
+
 test('lists llama.cpp models with server capabilities and tests the connection', async () => {
   await providers.saveProvider(user, 'llama', {
     type: 'llamacpp',

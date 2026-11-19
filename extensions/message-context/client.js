@@ -37,6 +37,25 @@ function formatCount(value) {
   return String(Math.round(value));
 }
 
+function imageByteSize(url) {
+  if (typeof url !== 'string') return null;
+  if (!url.startsWith('data:')) return null;
+  const comma = url.indexOf(',');
+  if (comma === -1) return null;
+  const header = url.slice(0, comma);
+  const payload = url.slice(comma + 1);
+  if (!header.includes(';base64')) return payload.length;
+  const padding = payload.endsWith('==') ? 2 : (payload.endsWith('=') ? 1 : 0);
+  return Math.max(0, Math.floor(payload.length * 3 / 4) - padding);
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
 function statsFor(extra) {
   if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return [];
 
@@ -429,7 +448,13 @@ export async function setup(api, extension) {
             <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
               <span class="context-role">{{ entry.role }}</span>
               <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
-              <pre v-if="entry.content !== null && entry.content !== undefined && entry.content !== ''" class="context-content">{{ entry.content }}</pre>
+              <template v-if="Array.isArray(entry.content)">
+                <template v-for="(part, partIndex) in entry.content" :key="partIndex">
+                  <pre v-if="part && part.type === 'text' && part.text" class="context-content">{{ part.text }}</pre>
+                  <p v-else-if="part && part.type === 'image_url'" class="context-image-note">{{ imagePartLabel(part) }}</p>
+                </template>
+              </template>
+              <pre v-else-if="entry.content !== null && entry.content !== undefined && entry.content !== ''" class="context-content">{{ entry.content }}</pre>
               <div v-if="entry.tool_calls && entry.tool_calls.length" class="context-tool-calls">
                 <div v-for="(call, callIndex) in entry.tool_calls" :key="callIndex" class="context-tool-call">
                   <span class="context-role">tool call {{ call.function && call.function.name }}</span>
@@ -571,6 +596,10 @@ export async function setup(api, extension) {
       partCountLabel(partIndex, key) {
         const value = this.outputCounts[`${partIndex}:${key}`];
         return Number.isFinite(value) ? `${value} tok` : '';
+      },
+      imagePartLabel(part) {
+        const size = formatBytes(imageByteSize(part?.image_url?.url));
+        return size ? `Attached image, ${size}` : 'Attached image';
       },
       async countExact(text) {
         const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';

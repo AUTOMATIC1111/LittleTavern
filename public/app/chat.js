@@ -138,6 +138,7 @@ export const chatMethods = {
       this.messages = data.messages;
       this.persistedImages = collectMessageImages(this.messages);
       this.serverImages = new Set(this.persistedImages.keys());
+      if (this.persistedImages.size > 0) this.ensureVisionSupport();
       this.remoteImageMetadata = data.imageMetadata || {};
       this.chatWarnings = data.warnings || [];
       this.openReasoning = [];
@@ -355,6 +356,9 @@ export const chatMethods = {
       end,
       generationExtra: options.generationExtra
     });
+    const imageUrls = this.hasPromptImages(promptMessages) && await this.ensureVisionSupport()
+      ? await this.resolvePromptImages(promptMessages)
+      : new Map();
     let inputIndex = -1;
     if (options.inputIndexMode === 'last-user') {
       const last = promptMessages[promptMessages.length - 1];
@@ -380,7 +384,8 @@ export const chatMethods = {
       layout: this.contextDoc,
       inputIndex,
       append,
-      continuation: this.contextDoc ? false : continuation
+      continuation: this.contextDoc ? false : continuation,
+      imageUrls
     });
     return built;
   },

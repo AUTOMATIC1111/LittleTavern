@@ -127,6 +127,7 @@ export const imagesMethods = {
     const imageMime = upload.mime || mime;
     rememberImage(record.id, blob, `data:${imageMime};base64,${image.base64}`);
     this.serverImages.add(record.id);
+    this.ensureVisionSupport();
     return record;
   },
   async attachGeneratedImages(index, images) {
@@ -181,6 +182,69 @@ export const imagesMethods = {
     const messages = cloneMessages(this.messages);
     removeMessageImageRecord(messages[index], imageId);
     return this.commitChatMessages(messages, { source: options.source || 'image-remove' });
+  },
+  async resolveImageDataUrl(image) {
+    if (!image || typeof image !== 'object') return '';
+    const cached = imageMemory.get(image.id);
+    if (cached?.dataUrl) return cached.dataUrl;
+    if (typeof image.url !== 'string' || !image.url) return '';
+    try {
+      const response = await fetch(image.url, { cache: 'no-store' });
+      if (!response.ok) return '';
+      const blob = await response.blob();
+      const dataUrl = await blobToDataUrl(blob);
+      return dataUrl;
+    } catch {
+      return '';
+    }
+  },
+  hasPromptImages(messages) {
+    return (Array.isArray(messages) ? messages : []).some(message => (
+      messageImageRecords(message).some(image => image?.modelVisible === true)
+    ));
+  },
+  async resolvePromptImages(messages) {
+    const entries = [];
+    for (const message of Array.isArray(messages) ? messages : []) {
+      for (const image of messageImageRecords(message)) {
+        if (!image || image.modelVisible !== true) continue;
+        if (entries.some(entry => entry.id === image.id)) continue;
+        entries.push(image);
+      }
+    }
+    const urls = new Map();
+    await Promise.all(entries.map(async image => {
+      const dataUrl = await this.resolveImageDataUrl(image);
+      if (dataUrl) urls.set(image.id, dataUrl);
+    }));
+    return urls;
+  },
+  async extensionSetImageModelVisible(index, imageId, visible, options = {}) {
+    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
+    const messages = cloneMessages(this.messages);
+    const image = messageImageRecords(messages[index]).find(item => item.id === imageId);
+    if (!image) throw new Error('Image not found');
+    if (visible) image.modelVisible = true;
+    else delete image.modelVisible;
+    return this.commitChatMessages(messages, {
+      source: options.source || 'image-model-visible'
+    });
+  },
+  async toggleMessageImageModelVisible(index, imageId) {
+    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
+    if (!this.visionSupported) return;
+    const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
+    try {
+      await this.extensionSetImageModelVisible(index, imageId, !image?.modelVisible, { source: 'image-model-visible' });
+    } catch (error) {
+      this.showError(error.message);
+    }
   },
   async extensionSetImageFullsize(index, imageId, fullsize, options = {}) {
     if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');

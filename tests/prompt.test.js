@@ -422,3 +422,34 @@ test('renders persona fields with character block order and wrappers', () => {
     { role: 'assistant', content: 'Hi.' }
   ]);
 });
+
+test('adds images marked visible to the model as content parts', () => {
+  const imageUrls = new Map([['img-1', 'data:image/png;base64,AAE']]);
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    {
+      is_user: false,
+      mes: 'Look.',
+      extra: { images: [{ id: 'img-1', modelVisible: true }, { id: 'img-2' }] }
+    },
+    {
+      is_user: true,
+      mes: 'Now.',
+      extra: { images: [{ id: 'img-1', modelVisible: true }] }
+    }
+  ], null, { imageUrls });
+
+  assert.deepEqual(prompt.slice(1), [
+    { role: 'assistant', content: 'Look.' },
+    {
+      role: 'user',
+      content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAE' } }]
+    },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Now.' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,AAE' } }
+      ]
+    }
+  ]);
+});
