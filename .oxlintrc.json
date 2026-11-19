@@ -1,0 +1,17 @@
+{
+  "ignorePatterns": [
+    "node_modules/**",
+    "coverage/**",
+    "storage/**",
+    "public/vendor/**",
+    "tmp-tarot/**",
+    "cards-in/**"
+  ],
+  "rules": {
+    "no-control-regex": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "no-unused-vars": "error"
+  }
+}

@@ -1,9 +1,5 @@
 import { reactive } from 'vue';
 
-function chatKeyOf(chat) {
-  return chat ? `${chat.characterId}\n${chat.name}` : '';
-}
-
 function mergedDraft(prefix, output) {
   if (!prefix) return output;
   if (output.startsWith(prefix)) return output;
@@ -20,10 +16,6 @@ export function setup(api) {
   let controller = null;
   let discard = false;
 
-  function currentChatKey() {
-    return chatKeyOf(api.chat.get());
-  }
-
   function cancelForChatChange() {
     discard = true;
     if (controller) controller.abort();
@@ -36,7 +28,6 @@ export function setup(api) {
     if (!chat || messages.length === 0) return;
     const draft = api.ui.getComposerDraft();
     const prefix = draft.trim() ? draft : '';
-    const chatKey = chatKeyOf(chat);
     const prompt = api.context.prompt(prefix ? 'impersonate_draft' : 'impersonate');
     const instructionParts = [];
     if (prompt.text.trim()) instructionParts.push(prompt.text);

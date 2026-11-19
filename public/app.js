@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import { appOptions } from './app-options.js';
+import { installUiErrorHandlers } from './ui-errors.js';
 import { api as extensionApi } from './api.js';
 import { loadExtensions } from './extension-core/loader.js';
 import EditablePicker from './components/editable-picker.js';
@@ -10,6 +11,15 @@ import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
 
 const app = createApp(appOptions);
+
+installUiErrorHandlers({
+  app,
+  notify: message => {
+    try {
+      extensionApi.ui.notify(message);
+    } catch {}
+  }
+});
 
 const NOTES_PREVIEW_STYLES = `
 :host {

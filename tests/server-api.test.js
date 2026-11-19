@@ -1,0 +1,180 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnServerProcess, startServer } from './support/server-process.js';
+
+async function withServer(run) {
+  const server = await startServer();
+  try {
+    await run(server);
+  } finally {
+    await server.stop();
+  }
+}
+
+async function api(server, pathname, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.cookie) headers.cookie = options.cookie;
+  let body = options.rawBody;
+  if (options.body !== undefined) {
+    headers['content-type'] = 'application/json';
+    body = JSON.stringify(options.body);
+  }
+  const init = {
+    method: options.method || 'GET',
+    headers
+  };
+  if (body !== undefined) init.body = body;
+  const response = await fetch(`${server.url}${pathname}`, init);
+  const text = await response.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {}
+  const setCookie = response.headers.get('set-cookie') || '';
+  return {
+    status: response.status,
+    json,
+    text,
+    setCookie,
+    cookie: setCookie ? setCookie.split(';')[0] : ''
+  };
+}
+
+function rawGet(server, pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ host: '127.0.0.1', port: server.port, path: pathname }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, body }));
+    });
+    request.on('error', reject);
+  });
+}
+
+test('serves an unauthenticated health check', async () => {
+  await withServer(async server => {
+    const response = await api(server, '/api/health');
+    assert.equal(response.status, 200);
+    assert.equal(response.json.ok, true);
+    assert.equal(typeof response.json.uptime, 'number');
+  });
+});
+
+test('requires a user for protected routes', async () => {
+  await withServer(async server => {
+    const settings = await api(server, '/api/ui-settings');
+    assert.equal(settings.status, 401);
+    assert.equal(settings.json.error, 'Select a user first');
+
+    const me = await api(server, '/api/me');
+    assert.equal(me.status, 200);
+    assert.equal(me.json.user, null);
+
+    const stale = await api(server, '/api/me', { cookie: 'tavern_user=missing-user' });
+    assert.equal(stale.status, 200);
+    assert.equal(stale.json.user, null);
+    assert.match(stale.setCookie, /Max-Age=0/);
+  });
+});
+
+test('isolates users, settings, and characters by cookie', async () => {
+  await withServer(async server => {
+    const first = await api(server, '/api/users', { method: 'POST', body: { name: 'Alpha' } });
+    assert.equal(first.status, 201);
+    assert.ok(first.cookie);
+
+    const second = await api(server, '/api/users', { method: 'POST', body: { name: 'Beta' } });
+    assert.equal(second.status, 201);
+    assert.ok(second.cookie);
+    assert.notEqual(first.cookie, second.cookie);
+
+    const saved = await api(server, '/api/ui-settings', {
+      method: 'PUT',
+      cookie: first.cookie,
+      body: { blur: false, characterPageSize: 7 }
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.settings.blur, false);
+
+    const firstSettings = await api(server, '/api/ui-settings', { cookie: first.cookie });
+    assert.equal(firstSettings.json.settings.blur, false);
+    assert.equal(firstSettings.json.settings.characterPageSize, 7);
+
+    const secondSettings = await api(server, '/api/ui-settings', { cookie: second.cookie });
+    assert.equal(secondSettings.json.settings.blur, true);
+    assert.equal(secondSettings.json.settings.characterPageSize, 20);
+
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: first.cookie,
+      body: { name: 'Secret Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+
+    const ownMeta = await api(server, `/api/characters/${characterId}/meta`, { cookie: first.cookie });
+    assert.equal(ownMeta.status, 200);
+    assert.equal(ownMeta.json.character.name, 'Secret Character');
+
+    const otherMeta = await api(server, `/api/characters/${characterId}/meta`, { cookie: second.cookie });
+    assert.equal(otherMeta.status, 404);
+
+    const otherList = await api(server, '/api/characters', { cookie: second.cookie });
+    assert.equal(otherList.status, 200);
+    assert.equal(otherList.json.characters.some(character => character.id === characterId), false);
+  });
+});
+
+test('rejects malformed JSON and oversized bodies', async () => {
+  await withServer(async server => {
+    const malformed = await api(server, '/api/users', {
+      method: 'POST',
+      rawBody: '{"name":',
+      headers: { 'content-type': 'application/json' }
+    });
+    assert.equal(malformed.status, 400);
+    assert.equal(malformed.json.error, 'Invalid JSON body');
+
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Uploader' } });
+    const oversized = await api(server, '/api/characters/import', {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: 'x'.repeat(33 * 1024 * 1024),
+      headers: { 'content-type': 'application/octet-stream' }
+    });
+    assert.equal(oversized.status, 413);
+    assert.equal(oversized.json.error, 'Card file is too large');
+  });
+});
+
+test('blocks static and extension path traversal', async () => {
+  await withServer(async server => {
+    const staticTraversal = await rawGet(server, '/%2e%2e/package.json');
+    assert.equal(staticTraversal.status, 404);
+    assert.equal(staticTraversal.body.includes('"name": "little-tavern"'), false);
+
+    const extensionTraversal = await rawGet(server, '/extensions/%2e%2e/package.json');
+    assert.equal(extensionTraversal.status, 404);
+    assert.equal(extensionTraversal.body.includes('"name": "little-tavern"'), false);
+  });
+});
+
+test('refuses to start with an invalid users registry', async () => {
+  const storage = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-corrupt-'));
+  await fs.writeFile(path.join(storage, 'users.json'), '{"users":"not-an-array"}\n');
+  const processHandle = await spawnServerProcess({ storage });
+  try {
+    const result = await processHandle.exit;
+    assert.equal(result.code, 1);
+    assert.match(processHandle.output.stderr, /Failed to initialize storage/);
+    assert.match(processHandle.output.stderr, /Invalid storage\/users\.json/);
+  } finally {
+    await processHandle.stop();
+    await fs.rm(storage, { recursive: true, force: true });
+  }
+});

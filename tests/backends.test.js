@@ -229,7 +229,7 @@ test('lists llama.cpp models with server capabilities and tests the connection',
     makeDefault: true
   });
 
-  const fakeFetch = async (url, options) => {
+  const fakeFetch = async url => {
     if (url.endsWith('/v1/models')) {
       return jsonResponse({
         data: [

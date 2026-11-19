@@ -14,14 +14,6 @@ function selectedToolProfile() {
   return state.toolProfile || state.profile;
 }
 
-function cleanPrompt(value) {
-  let text = String(value ?? '').trim();
-  text = text.replace(/^```[a-z]*\s*/i, '').replace(/```$/i, '').trim();
-  text = text.replace(/^(?:image\s+)?prompt\s*:\s*/i, '').trim();
-  text = text.replace(/^["'“”`]+|["'“”`]+$/g, '').trim();
-  return text.replace(/\s+/g, ' ').slice(0, 2000);
-}
-
 export async function setup(api, extension) {
   const profiles = reactive([]);
 

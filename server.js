@@ -137,6 +137,24 @@ async function requireUser(request, response) {
   return user;
 }
 
+const activeControllers = new Set();
+
+function createRequestController(response) {
+  const controller = new AbortController();
+  activeControllers.add(controller);
+  const onClose = () => {
+    if (!response.writableEnded) controller.abort();
+  };
+  response.on('close', onClose);
+  return {
+    controller,
+    release() {
+      response.off('close', onClose);
+      activeControllers.delete(controller);
+    }
+  };
+}
+
 function headerText(value) {
   if (typeof value !== 'string') return '';
   try {
@@ -230,11 +248,7 @@ async function handleGenerate(request, response) {
     return;
   }
 
-  const controller = new AbortController();
-  const onClose = () => {
-    if (!response.writableEnded) controller.abort();
-  };
-  response.on('close', onClose);
+  const { controller, release } = createRequestController(response);
 
   const iterator = streamGenerate(user, body, { signal: controller.signal });
 
@@ -242,7 +256,7 @@ async function handleGenerate(request, response) {
   try {
     first = await iterator.next();
   } catch (error) {
-    response.off('close', onClose);
+    release();
     try {
       sendProviderError(response, error);
     } catch {
@@ -253,7 +267,7 @@ async function handleGenerate(request, response) {
   }
 
   if (first.done) {
-    response.off('close', onClose);
+    release();
     sendJson(response, 200, { ok: true });
     return;
   }
@@ -278,7 +292,7 @@ async function handleGenerate(request, response) {
       response.end();
     }
   } finally {
-    response.off('close', onClose);
+    release();
     await iterator.return().catch(() => {});
   }
 }
@@ -719,17 +733,13 @@ async function handleImagegenRoutes(request, response, pathname) {
       sendJson(response, 400, { error: 'Invalid JSON body' });
       return true;
     }
-    const controller = new AbortController();
-    const onClose = () => {
-      if (!response.writableEnded) controller.abort();
-    };
-    response.on('close', onClose);
+    const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await generateImage(user, body, { signal: controller.signal }));
     } catch (error) {
       sendImagegenError(response, error);
     } finally {
-      response.off('close', onClose);
+      release();
     }
     return true;
   }
@@ -998,6 +1008,21 @@ async function serveStatic(request, response, pathname) {
 }
 
 async function handleApi(request, response, pathname) {
+  if (request.method === 'GET' && pathname === '/api/health') {
+    try {
+      const users = await listUsers();
+      sendJson(response, 200, {
+        ok: true,
+        users: users.length,
+        uptime: Math.round(process.uptime())
+      });
+    } catch (error) {
+      console.error('Health check failed', error);
+      sendJson(response, 503, { ok: false, error: 'Storage unavailable' });
+    }
+    return;
+  }
+
   if (request.method === 'GET' && pathname === '/api/users') {
     sendJson(response, 200, { users: await listUsers() });
     return;
@@ -1298,17 +1323,13 @@ async function handleApi(request, response, pathname) {
       sendJson(response, 400, { error: 'Invalid JSON body' });
       return;
     }
-    const controller = new AbortController();
-    const onClose = () => {
-      if (!response.writableEnded) controller.abort();
-    };
-    response.on('close', onClose);
+    const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await countTokens(user, body, { signal: controller.signal }));
     } catch (error) {
       sendProviderError(response, error);
     } finally {
-      response.off('close', onClose);
+      release();
     }
     return;
   }
@@ -1366,8 +1387,37 @@ try {
   process.exit(1);
 }
 
+let shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}, shutting down`);
+  for (const controller of activeControllers) controller.abort();
+  server.closeIdleConnections?.();
+  const force = setTimeout(() => {
+    console.error('Shutdown timed out');
+    server.closeAllConnections?.();
+    process.exit(1);
+  }, 5000);
+  force.unref();
+  server.close(error => {
+    clearTimeout(force);
+    if (error) {
+      console.error('Shutdown failed', error);
+      process.exitCode = 1;
+    }
+    process.exit();
+  });
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
 server.listen(PORT, HOST, async () => {
-  console.log(`Little Tavern listening on http://${HOST}:${PORT}`);
+  const address = server.address();
+  const port = address && typeof address === 'object' ? address.port : PORT;
+  console.log(`Little Tavern listening on http://${HOST}:${port}`);
   try {
     await warmCharacterIndexes(await listUsers());
   } catch (error) {
