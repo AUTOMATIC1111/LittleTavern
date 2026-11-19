@@ -89,7 +89,5 @@ export function applyLegacyUiSettings(settings, legacy) {
   if (typeof legacy.allowImages === 'boolean') next.allowImages = legacy.allowImages;
   if (typeof legacy.hideMessageButtons === 'boolean') next.hideMessageButtons = legacy.hideMessageButtons;
   if (typeof legacy.customCss === 'string') next.customCss = legacy.customCss;
-  if (typeof legacy.quoteColor === 'string') next.quoteColor = legacy.quoteColor;
-  if (typeof legacy.italicColor === 'string') next.italicColor = legacy.italicColor;
   return next;
 }

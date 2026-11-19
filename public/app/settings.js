@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { clampNumericUiSetting } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, parseTextColor, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 
 export const settingsMethods = {
@@ -97,8 +97,19 @@ export const settingsMethods = {
     const root = document.documentElement;
     root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
     root.style.setProperty('--tavern-chat-width', `${this.uiSettings.chatWidth}%`);
-    root.style.setProperty('--tavern-quote-color', this.uiSettings.quoteColor);
-    root.style.setProperty('--tavern-italic-color', this.uiSettings.italicColor);
+    const monospace = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    const sans = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+    const plain = this.uiSettings.textStyles?.plain || {};
+    const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
+    const plainWeight = plain.bold ? '700' : '500';
+    for (const key of TEXT_STYLE_KEYS) {
+      const style = this.uiSettings.textStyles?.[key] || {};
+      root.style.setProperty(`--tavern-style-${key}-color`, isTextColor(style.color) ? style.color : plainColor);
+      root.style.setProperty(`--tavern-style-${key}-background`, isTextColor(style.background) ? style.background : 'transparent');
+      root.style.setProperty(`--tavern-style-${key}-family`, style.monospace ? monospace : sans);
+      root.style.setProperty(`--tavern-style-${key}-style`, style.italic ? 'italic' : 'normal');
+      root.style.setProperty(`--tavern-style-${key}-weight`, style.bold ? '700' : plainWeight);
+    }
     this.applyCustomCss();
   },
   applyCustomCss() {
@@ -123,11 +134,10 @@ export const settingsMethods = {
         renderNotesHtml: this.uiSettings.renderNotesHtml,
         hideMessageButtons: this.uiSettings.hideMessageButtons,
         reasoningMode: this.uiSettings.reasoningMode,
+        textStyles: this.uiSettings.textStyles,
         characterPageSize: this.uiSettings.characterPageSize,
         customCss: this.uiSettings.customCss,
         personaId: this.uiSettings.personaId,
-        quoteColor: this.uiSettings.quoteColor,
-        italicColor: this.uiSettings.italicColor,
         actionButtons: this.uiSettings.actionButtons || { order: [], placements: {} },
         toastDuration: this.uiSettings.toastDuration,
         toastAnimation: this.uiSettings.toastAnimation
@@ -143,6 +153,70 @@ export const settingsMethods = {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
     if (this.uiSettings.reasoningMode === mode) return;
     this.uiSettings = { ...this.uiSettings, reasoningMode: mode };
+    this.saveUiSettings();
+  },
+  setTextStyleField(key, field, value) {
+    const styles = this.uiSettings.textStyles;
+    const style = styles?.[key];
+    if (!style) return;
+    this.uiSettings = {
+      ...this.uiSettings,
+      textStyles: {
+        ...styles,
+        [key]: { ...style, [field]: value }
+      }
+    };
+    this.applyUiSettings();
+  },
+  setTextStyleColor(key, field, value) {
+    this.setTextStyleField(key, field, String(value ?? ''));
+  },
+  textStylePreviewColor(value) {
+    return isTextColor(value) ? value : 'transparent';
+  },
+  openTextStylePicker(key, field, label) {
+    const parsed = parseTextColor(this.uiSettings.textStyles?.[key]?.[field]);
+    const channel = value => value.toString(16).padStart(2, '0');
+    const color = parsed ? `#${channel(parsed.r)}${channel(parsed.g)}${channel(parsed.b)}` : '#000000';
+    this.textStylePicker = { key, field, label, color, alpha: parsed ? parsed.a : 1 };
+  },
+  closeTextStylePicker() {
+    if (!this.textStylePicker) return;
+    this.textStylePicker = null;
+    this.saveUiSettings();
+  },
+  textStylePickerPreviewColor() {
+    const picker = this.textStylePicker;
+    if (!picker) return 'transparent';
+    return textColorWithAlpha(picker.color, picker.alpha);
+  },
+  applyTextStylePicker() {
+    const picker = this.textStylePicker;
+    if (!picker) return;
+    this.setTextStyleColor(picker.key, picker.field, textColorWithAlpha(picker.color, picker.alpha));
+  },
+  setTextStylePickerColor(value) {
+    if (!this.textStylePicker) return;
+    this.textStylePicker.color = value;
+    this.applyTextStylePicker();
+  },
+  setTextStylePickerAlpha(value) {
+    if (!this.textStylePicker) return;
+    const alpha = Math.min(1, Math.max(0, Number(value)));
+    if (!Number.isFinite(alpha)) return;
+    this.textStylePicker.alpha = alpha;
+    this.applyTextStylePicker();
+  },
+  clearTextStylePickerColor() {
+    const picker = this.textStylePicker;
+    if (!picker) return;
+    this.setTextStyleColor(picker.key, picker.field, '');
+    this.closeTextStylePicker();
+  },
+  toggleTextStyle(key, field) {
+    const style = this.uiSettings.textStyles?.[key];
+    if (!style) return;
+    this.setTextStyleField(key, field, !style[field]);
     this.saveUiSettings();
   },
   setNumericUiSetting(key, value) {
@@ -322,13 +396,26 @@ export const settingsMethods = {
 
 export const settingsComputed = {
   allSettingsCategories() {
-    return [...this.settingsCategories, ...this.extensionSettingsCategories]
+    const extensions = this.extensionSettingsCategories.map(category => (
+      category.id === 'extension:imagegen-chat'
+        ? { ...category, group: 'imagegen', label: 'Generation' }
+        : { ...category, group: 'extensions' }
+    ));
+    return [...this.settingsCategories, ...extensions]
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }));
   },
   visibleSettingsCategories() {
     const query = this.settingsSearch.trim().toLowerCase();
     if (!query) return this.allSettingsCategories;
     return this.allSettingsCategories.filter(category => `${category.label} ${category.keywords || ''}`.toLowerCase().includes(query));
+  },
+  visibleSettingsGroups() {
+    return this.settingsGroups
+      .map(group => ({
+        ...group,
+        categories: this.visibleSettingsCategories.filter(category => category.group === group.id)
+      }))
+      .filter(group => group.categories.length > 0);
   },
   activeSettingsCategory() {
     return this.allSettingsCategories.find(category => category.id === this.settingsCategory) || null;

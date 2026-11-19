@@ -85,8 +85,6 @@ test('applies legacy UI settings with clamping', () => {
     allowImages: false,
     hideMessageButtons: false,
     customCss: 'body {}',
-    quoteColor: '#fff',
-    italicColor: '#000',
     ignored: true
   };
   storage.setItem('little-tavern:ui:u1', JSON.stringify(legacy));

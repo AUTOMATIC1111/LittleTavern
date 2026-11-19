@@ -14,9 +14,11 @@ Never delete or modify the real storage/ directory.
 
 We are in early development, so don't bother about backwards compatibility.
 
-I really don't like when elements move down in UI due to something appearing, especially if this is caused by an in teration with an element and as a result this element moves away from the mouse. For actions that are almost always successful and quick, there's no need to report to user about their success with text added somewhere.
+I really don't like when elements move down in UI due to something appearing, especially if this is caused by an interaction with an element and as a result this element moves away from the mouse. For actions that are almost always successful and quick, there's no need to report to user about their success with text added somewhere.
 
 All SVG belong in CSS, never in HTML or JS.
+
+To restart the server: kill in one command, then start with the simple nohup ... & echo $! command in a separate call, or else it hangs and waits forever.
 
 Do not report about following any of those rules above, just follow them.
 

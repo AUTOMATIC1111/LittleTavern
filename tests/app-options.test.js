@@ -85,3 +85,124 @@ test('toggling streaming reasoning overrides automatic open and close', () => {
   assert.equal(state.draftReasoningOpen, false);
   assert.equal(state.draftReasoningOverride, true);
 });
+
+test('groups settings categories in fixed order and sorts them inside groups', () => {
+  const state = {
+    settingsGroups: [
+      { id: 'main', label: 'Main App' },
+      { id: 'imagegen', label: 'Image generation' },
+      { id: 'extensions', label: 'Extensions' }
+    ],
+    settingsCategories: [
+      { id: 'toast', group: 'main', label: 'Toast' },
+      { id: 'chat', group: 'main', label: 'Chat' },
+      { id: 'buttons', group: 'main', label: 'Buttons' },
+      { id: 'interface', group: 'main', label: 'User Interface' },
+      { id: 'imagegen', group: 'imagegen', label: 'Profiles' }
+    ],
+    extensionSettingsCategories: [
+      { id: 'extension:message-copy', label: 'Message copy' },
+      { id: 'extension:imagegen-chat', label: 'Image gen - chat' },
+      { id: 'extension:backgrounds', label: 'Backgrounds' }
+    ],
+    settingsSearch: ''
+  };
+  state.allSettingsCategories = appOptions.computed.allSettingsCategories.call(state);
+  state.visibleSettingsCategories = appOptions.computed.visibleSettingsCategories.call(state);
+
+  const groups = appOptions.computed.visibleSettingsGroups.call(state);
+  assert.deepEqual(groups.map(group => group.label), ['Main App', 'Image generation', 'Extensions']);
+  assert.deepEqual(groups.map(group => group.categories.map(category => category.label)), [
+    ['Buttons', 'Chat', 'Toast', 'User Interface'],
+    ['Generation', 'Profiles'],
+    ['Backgrounds', 'Message copy']
+  ]);
+
+  state.settingsSearch = 'profiles';
+  state.visibleSettingsCategories = appOptions.computed.visibleSettingsCategories.call(state);
+  const filtered = appOptions.computed.visibleSettingsGroups.call(state);
+  assert.deepEqual(filtered.map(group => group.label), ['Image generation']);
+  assert.deepEqual(filtered[0].categories.map(category => category.label), ['Profiles']);
+});
+
+test('updates text style settings and applies them', () => {
+  const state = {
+    applied: 0,
+    saved: false,
+    uiSettings: {
+      textStyles: {
+        quoted: { color: '#e18a24', background: '', monospace: false, italic: false, bold: false }
+      }
+    },
+    applyUiSettings() {
+      this.applied += 1;
+    },
+    saveUiSettings() {
+      this.saved = true;
+    }
+  };
+  state.setTextStyleField = (...args) => appOptions.methods.setTextStyleField.call(state, ...args);
+
+  appOptions.methods.setTextStyleColor.call(state, 'quoted', 'color', '#ABCDEF');
+  assert.equal(state.uiSettings.textStyles.quoted.color, '#ABCDEF');
+  assert.equal(appOptions.methods.textStylePreviewColor.call(state, '#ABCDEF'), '#ABCDEF');
+  assert.equal(state.applied, 1);
+
+  appOptions.methods.setTextStyleColor.call(state, 'quoted', 'background', 'not-a-color');
+  assert.equal(state.uiSettings.textStyles.quoted.background, 'not-a-color');
+  assert.equal(appOptions.methods.textStylePreviewColor.call(state, 'not-a-color'), 'transparent');
+  assert.equal(state.applied, 2);
+
+  appOptions.methods.toggleTextStyle.call(state, 'quoted', 'bold');
+  assert.equal(state.uiSettings.textStyles.quoted.bold, true);
+  assert.equal(state.saved, true);
+  assert.equal(state.applied, 3);
+});
+
+test('applies text style settings to css variables', () => {
+  const previous = globalThis.document;
+  const properties = {};
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties[name] = value;
+        }
+      }
+    }
+  };
+  const state = {
+    uiSettings: {
+      fontScale: 1,
+      chatWidth: 56,
+      textStyles: {
+        plain: { color: '#e6e9ef', background: '', monospace: false, italic: false, bold: false },
+        quoted: { color: '#e18a24', background: '', monospace: false, italic: false, bold: false },
+        italic: { color: '#a6a6a6', background: '', monospace: false, italic: true, bold: false },
+        bold: { color: '', background: '', monospace: false, italic: false, bold: true },
+        code: { color: '', background: '#232a348c', monospace: true, italic: false, bold: false },
+        strikethrough: { color: '', background: '', monospace: false, italic: false, bold: false }
+      }
+    },
+    applyCustomCss() {}
+  };
+
+  try {
+    appOptions.methods.applyUiSettings.call(state);
+    assert.equal(properties['--tavern-style-plain-color'], '#e6e9ef');
+    assert.equal(properties['--tavern-style-plain-weight'], '500');
+    assert.equal(properties['--tavern-style-bold-color'], '#e6e9ef');
+    assert.equal(properties['--tavern-style-bold-weight'], '700');
+    assert.equal(properties['--tavern-style-code-background'], '#232a348c');
+    assert.equal(properties['--tavern-style-code-family'], 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace');
+    assert.equal(properties['--tavern-style-italic-style'], 'italic');
+
+    state.uiSettings.textStyles.bold.bold = false;
+    state.uiSettings.textStyles.code.monospace = false;
+    appOptions.methods.applyUiSettings.call(state);
+    assert.equal(properties['--tavern-style-bold-weight'], '500');
+    assert.equal(properties['--tavern-style-code-family'], "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif");
+  } finally {
+    globalThis.document = previous;
+  }
+});

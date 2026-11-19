@@ -6,6 +6,83 @@ export const NUMERIC_UI_SETTINGS = Object.freeze({
   characterPageSize: { min: 5, max: 200, integer: true }
 });
 
+
+const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+export const TEXT_STYLE_KEYS = Object.freeze(['plain', 'quoted', 'italic', 'bold', 'code', 'strikethrough']);
+
+export const DEFAULT_TEXT_STYLES = Object.freeze({
+  plain: { color: '#e6e9ef', background: '', monospace: false, italic: false, bold: false },
+  quoted: { color: '#e18a24', background: '', monospace: false, italic: false, bold: false },
+  italic: { color: '#a6a6a6', background: '', monospace: false, italic: true, bold: false },
+  bold: { color: '', background: '', monospace: false, italic: false, bold: true },
+  code: { color: '', background: '#232a348c', monospace: true, italic: false, bold: false },
+  strikethrough: { color: '', background: '', monospace: false, italic: false, bold: false }
+});
+
+function isRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function parseTextColor(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!COLOR.test(text)) return null;
+  let hex = text.slice(1);
+  if (hex.length === 3 || hex.length === 4) {
+    hex = [...hex].map(char => char + char).join('');
+  }
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+  return { r, g, b, a };
+}
+
+export function isTextColor(value) {
+  return Boolean(parseTextColor(value));
+}
+
+export function textColorWithAlpha(hex, alpha) {
+  const parsed = parseTextColor(hex);
+  if (!parsed) return '';
+  const channel = value => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0');
+  const base = `#${channel(parsed.r / 255)}${channel(parsed.g / 255)}${channel(parsed.b / 255)}`;
+  const opacity = Math.min(1, Math.max(0, Number(alpha)));
+  return opacity >= 1 ? base : `${base}${channel(opacity)}`;
+}
+
+export function isValidTextStyles(value) {
+  if (!isRecord(value)) return false;
+  for (const [key, style] of Object.entries(value)) {
+    if (!TEXT_STYLE_KEYS.includes(key)) return false;
+    if (!isRecord(style)) return false;
+    if (style.color !== undefined && (typeof style.color !== 'string' || style.color.length > 64)) return false;
+    if (style.background !== undefined && (typeof style.background !== 'string' || style.background.length > 64)) return false;
+    for (const prop of ['monospace', 'italic', 'bold']) {
+      if (style[prop] !== undefined && typeof style[prop] !== 'boolean') return false;
+    }
+  }
+  return true;
+}
+
+export function normalizeTextStyles(value) {
+  const source = isRecord(value) ? value : {};
+  const result = {};
+  for (const key of TEXT_STYLE_KEYS) {
+    const fallback = DEFAULT_TEXT_STYLES[key];
+    const style = isRecord(source[key]) ? source[key] : {};
+    result[key] = {
+      color: typeof style.color === 'string' ? style.color : fallback.color,
+      background: typeof style.background === 'string' ? style.background : fallback.background,
+      monospace: typeof style.monospace === 'boolean' ? style.monospace : fallback.monospace,
+      italic: typeof style.italic === 'boolean' ? style.italic : fallback.italic,
+      bold: typeof style.bold === 'boolean' ? style.bold : fallback.bold
+    };
+  }
+  return result;
+}
+
 export function isValidNumericUiSetting(key, value) {
   const bounds = NUMERIC_UI_SETTINGS[key];
   if (!bounds) return false;

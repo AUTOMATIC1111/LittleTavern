@@ -126,7 +126,7 @@ export async function setup(api, extension) {
       },
       async execute(args, context) {
         const profile = selectedToolProfile();
-        if (!profile) throw new Error('Select an image generation profile in Settings, Image gen - chat.');
+        if (!profile) throw new Error('Select an image generation profile in Settings > Image generation > Generation.');
         const prompt = String(args?.prompt ?? '').trim();
         if (!prompt) throw new Error('An image prompt is required.');
         const controller = new AbortController();
@@ -205,7 +205,7 @@ export async function setup(api, extension) {
           <small>Used by the generate_image tool. Leave empty to use the profile above.</small>
         </label>
         <p v-if="error" class="error">{{ error }}</p>
-        <p v-else-if="!loading && !profiles.length" class="muted">No image generation profiles. Create one in Image gen - profiles.</p>
+        <p v-else-if="!loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
       </div>
     `,
     computed: {

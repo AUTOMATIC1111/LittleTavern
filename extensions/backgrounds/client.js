@@ -520,7 +520,7 @@ export async function setup(api, extension) {
           <small>Used by the Generate background button in the chat composer.</small>
         </label>
         <p v-if="profileState.error" class="error">{{ profileState.error }}</p>
-        <p v-else-if="!profileState.loading && !profiles.length" class="muted">No image generation profiles. Create one in Image gen - profiles.</p>
+        <p v-else-if="!profileState.loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
       </div>
     `,
     computed: {

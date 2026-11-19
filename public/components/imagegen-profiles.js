@@ -316,7 +316,7 @@ export default {
     <div class="imagegen-profiles">
       <p v-if="state.loading" class="muted">Loading image generation profiles...</p>
       <p v-else-if="!state.providers.length" class="muted">No image generation provider extensions are enabled. Enable one in the Extensions tab first.</p>
-      <p v-else-if="!state.connections.length" class="muted">No image generation connections. Create one in Image gen - connections first.</p>
+      <p v-else-if="!state.connections.length" class="muted">No image generation connections. Create one in Settings > Image generation > Connections first.</p>
       <template v-else>
         <div class="imagegen-profile-toolbar">
           <select :value="state.selectedName" aria-label="Image generation profile" @change="onSelect">

@@ -1075,8 +1075,11 @@
               <aside class="settings-nav">
                 <input v-model="settingsSearch" type="search" class="settings-search" placeholder="Search settings" aria-label="Search settings">
                 <nav class="settings-categories">
-                  <button v-for="category in visibleSettingsCategories" :key="category.id" type="button" class="settings-category" :class="{ active: settingsCategory === category.id }" @click="settingsCategory = category.id">{{ category.label }}</button>
-                  <p v-if="!visibleSettingsCategories.length" class="empty">No settings found.</p>
+                  <div v-for="group in visibleSettingsGroups" :key="group.id" class="settings-category-group">
+                    <span class="settings-category-heading">{{ group.label }}</span>
+                    <button v-for="category in group.categories" :key="category.id" type="button" class="settings-category" :class="{ active: settingsCategory === category.id }" @click="settingsCategory = category.id">{{ category.label }}</button>
+                  </div>
+                  <p v-if="!visibleSettingsGroups.length" class="empty">No settings found.</p>
                 </nav>
               </aside>
               <div class="settings-body">
@@ -1089,20 +1092,6 @@
                         <span>Font Scale (x)</span>
                       </span>
                       <slider-input :model-value="uiSettings.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale" @change="saveUiSettings"></slider-input>
-                    </label>
-                    <label class="settings-field">
-                      <span class="settings-field-head">
-                        <span>Quoted Text Color</span>
-                        <span class="muted">{{ uiSettings.quoteColor }}</span>
-                      </span>
-                      <input type="color" v-model="uiSettings.quoteColor" aria-label="Quoted text color" @input="applyUiSettings" @change="saveUiSettings">
-                    </label>
-                    <label class="settings-field">
-                      <span class="settings-field-head">
-                        <span>Italic Text Color</span>
-                        <span class="muted">{{ uiSettings.italicColor }}</span>
-                      </span>
-                      <input type="color" v-model="uiSettings.italicColor" aria-label="Italic text color" @input="applyUiSettings" @change="saveUiSettings">
                     </label>
                     <label class="settings-field">
                       <span>Custom CSS</span>
@@ -1132,13 +1121,6 @@
                         <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
                       </span>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.hideMessageButtons" aria-label="Hide Message Buttons" @change="saveUiSettings">
-                      <span class="settings-option-text">
-                        <span class="settings-option-title">Hide Message Buttons</span>
-                        <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
-                      </span>
-                    </label>
                     <label class="settings-field">
                       <span class="settings-field-head">
                         <span>Chat Width (%)</span>
@@ -1156,6 +1138,89 @@
                         <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'always' }" :aria-pressed="uiSettings.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
                       </div>
                     </div>
+                    <div class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Text Styles</span>
+                      </span>
+                      <table class="text-style-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Format</th>
+                            <th scope="col">Foreground</th>
+                            <th scope="col">Background</th>
+                            <th scope="col">Style</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="row in textStyleRows" :key="row.key">
+                            <th scope="row">
+                              <div class="message-body text-style-sample">
+                                <span v-if="row.key === 'plain'">Plain</span>
+                                <span v-else-if="row.key === 'quoted'" class="quoted">"Quoted"</span>
+                                <template v-else-if="row.key === 'italic'"><span>*</span><em>Italic</em><span>*</span></template>
+                                <template v-else-if="row.key === 'bold'"><span>**</span><strong>Bold</strong><span>**</span></template>
+                                <template v-else-if="row.key === 'code'"><span>`</span><code>Backticked</code><span>`</span></template>
+                                <template v-else><span>~~</span><del>Strikethrough</del><span>~~</span></template>
+                              </div>
+                            </th>
+                            <td>
+                              <div class="text-style-color-field">
+                                <input type="text" class="text-style-color-input" :value="uiSettings.textStyles[row.key].color" placeholder="#aabbcc" maxlength="64" :aria-label="`${row.label} foreground color`" @input="setTextStyleColor(row.key, 'color', $event.target.value)" @change="saveUiSettings">
+                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} foreground color`" @click="openTextStylePicker(row.key, 'color', `${row.label} foreground`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(uiSettings.textStyles[row.key].color) }"></span></button>
+                              </div>
+                            </td>
+                            <td>
+                              <div class="text-style-color-field">
+                                <input type="text" class="text-style-color-input" :value="uiSettings.textStyles[row.key].background" placeholder="none" maxlength="64" :aria-label="`${row.label} background color`" @input="setTextStyleColor(row.key, 'background', $event.target.value)" @change="saveUiSettings">
+                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} background color`" @click="openTextStylePicker(row.key, 'background', `${row.label} background`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(uiSettings.textStyles[row.key].background) }"></span></button>
+                              </div>
+                            </td>
+                            <td>
+                              <div class="text-style-toggles">
+                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].monospace }" :aria-pressed="uiSettings.textStyles[row.key].monospace" :title="`Monospace for ${row.label}`" :aria-label="`Monospace for ${row.label}`" @click="toggleTextStyle(row.key, 'monospace')">
+                                  <span class="icon icon-style-monospace" aria-hidden="true"></span>
+                                </button>
+                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].italic }" :aria-pressed="uiSettings.textStyles[row.key].italic" :title="`Italic for ${row.label}`" :aria-label="`Italic for ${row.label}`" @click="toggleTextStyle(row.key, 'italic')">
+                                  <span class="icon icon-style-italic" aria-hidden="true"></span>
+                                </button>
+                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].bold }" :aria-pressed="uiSettings.textStyles[row.key].bold" :title="`Bold for ${row.label}`" :aria-label="`Bold for ${row.label}`" @click="toggleTextStyle(row.key, 'bold')">
+                                  <span class="icon icon-style-bold" aria-hidden="true"></span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <div v-if="textStylePicker" class="text-style-picker-backdrop" @click="closeTextStylePicker">
+                        <div class="text-style-picker" @click.stop>
+                          <span class="text-style-picker-title">{{ textStylePicker.label }}</span>
+                          <div class="text-style-swatches">
+                            <button v-for="swatch in textStyleSwatches" :key="swatch" type="button" class="text-style-swatch" :class="{ active: textStylePicker.color === swatch }" :style="{ backgroundColor: swatch }" :aria-label="swatch" @click="setTextStylePickerColor(swatch)"></button>
+                          </div>
+                          <div class="text-style-picker-row">
+                            <label class="text-style-picker-preview-wrap">
+                              <span class="text-style-color-preview text-style-picker-preview" aria-hidden="true"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePickerPreviewColor() }"></span></span>
+                              <input class="text-style-picker-native" type="color" :value="textStylePicker.color" aria-label="Choose color" @input="setTextStylePickerColor($event.target.value)">
+                            </label>
+                            <input class="text-style-alpha-slider" type="range" min="0" max="1" step="0.01" :value="textStylePicker.alpha" aria-label="Alpha" @input="setTextStylePickerAlpha($event.target.value)">
+                            <span class="text-style-alpha-label">Alpha</span>
+                          </div>
+                          <div class="text-style-picker-actions">
+                            <button type="button" class="secondary-button" @click="clearTextStylePickerColor">Clear</button>
+                            <button type="button" class="secondary-button" @click="closeTextStylePicker">Done</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else-if="settingsCategory === 'buttons'" class="settings-options">
+                    <label class="settings-option">
+                      <input type="checkbox" v-model="uiSettings.hideMessageButtons" aria-label="Hide Message Buttons Until Hover" @change="saveUiSettings">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Hide Message Buttons Until Hover</span>
+                        <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
+                      </span>
+                    </label>
                     <div class="settings-field">
                       <span class="settings-field-head">
                         <span>Message Buttons</span>

@@ -8,11 +8,20 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-ui-settings-
 process.env.TAVERN_STORAGE = root;
 const uiSettings = await import('../lib/ui-settings.js');
 const settings = await import('../lib/settings.js');
+const schema = await import('../public/ui-settings-schema.js');
 
 const user = { handle: 'reader' };
 
 after(async () => {
   await fs.rm(root, { recursive: true, force: true });
+});
+
+test('parses fractional text colors', () => {
+  assert.deepEqual(schema.parseTextColor('#ff000080'), { r: 255, g: 0, b: 0, a: 128 / 255 });
+  assert.equal(schema.textColorWithAlpha('#ff0000', 0.5), '#ff000080');
+  assert.equal(schema.textColorWithAlpha('#ff0000', 1), '#ff0000');
+  assert.equal(schema.isTextColor('#abc'), true);
+  assert.equal(schema.isTextColor('red'), false);
 });
 
 test('returns defaults when nothing is stored', async () => {
@@ -28,11 +37,13 @@ test('saves, merges, and reloads UI settings', async () => {
     allowImages: false,
     hideMessageButtons: false,
     reasoningMode: 'always',
+    textStyles: {
+      quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
+      italic: { color: '#111111', bold: false }
+    },
     characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
-    quoteColor: '#ABCDEF',
-    italicColor: '#123456',
     actionButtons: {
       order: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
       placements: {
@@ -54,8 +65,13 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
-  assert.equal(saved.quoteColor, '#abcdef');
-  assert.equal(saved.italicColor, '#123456');
+  assert.equal(saved.textStyles.quoted.color, '#ABCDEF');
+  assert.equal(saved.textStyles.quoted.background, '#123456');
+  assert.equal(saved.textStyles.quoted.monospace, true);
+  assert.equal(saved.textStyles.quoted.italic, false);
+  assert.equal(saved.textStyles.quoted.bold, true);
+  assert.equal(saved.textStyles.italic.color, '#111111');
+  assert.equal(saved.textStyles.plain.color, '#e6e9ef');
   assert.deepEqual(saved.actionButtons, {
     order: ['message-context.button', 'core.regenerate', 'message-editing.edit'],
     placements: {
@@ -133,8 +149,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { quoteColor: 'red' }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { italicColor: '#fff' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { textStyles: { quoted: { monospace: 'yes' } } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { textStyles: { unknown: { color: '#ffffff' } } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: 'core.regenerate' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: 'core.regenerate', placements: {} } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: ['bad id'], placements: {} } }));
