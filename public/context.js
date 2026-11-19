@@ -285,9 +285,9 @@ export function normalizeContextDocument(input) {
   };
 }
 
-export function serializeContextTemplate(context) {
+export function serializeContextTemplate(context, name = '') {
   const normalized = normalizeContextDocument(context);
-  return {
+  const template = {
     format: CONTEXT_FORMAT,
     application: 'LittleTavern',
     version: CONTEXT_VERSION,
@@ -296,6 +296,17 @@ export function serializeContextTemplate(context) {
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };
+  if (typeof name === 'string' && name.trim()) template.name = name.trim().slice(0, 64);
+  return template;
+}
+
+export function contextTemplateName(text) {
+  try {
+    const parsed = JSON.parse(String(text ?? ''));
+    return typeof parsed?.name === 'string' ? parsed.name.trim().slice(0, 64) : '';
+  } catch {
+    return '';
+  }
 }
 
 export function parseContextTemplate(text) {

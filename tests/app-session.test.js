@@ -11,7 +11,7 @@ function sessionEnvironment() {
     settings: { autoLoadLastChat: false, characterPageSize: 20 },
     stored: true
   }));
-  env.route('GET', '/api/context', () => ({ context: null }));
+  env.route('GET', '/api/context', () => ({ contexts: [{ name: 'default', context: null }], active: 'default' }));
   env.route('GET', '/api/tools', () => ({ tools: {} }));
   env.route('GET', '/api/characters', () => ({
     characters: [],

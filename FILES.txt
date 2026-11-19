@@ -14,7 +14,7 @@ lib/atomic.js: atomic text and binary file writes
 lib/objects.js: shared plain object type guard
 lib/settings.js: per-user settings read and write
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
-lib/context.js: per-user context builder layout, lifecycle prompt overrides, and template persistence
+lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
@@ -34,7 +34,7 @@ public/ui-errors.js: Vue, window error, and unhandled rejection reporting throug
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character list, selection, editor, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection, persistence, prompt assembly, swipes, conflicts, and chat extension bridge methods and computed state
-public/app/context.js: context builder loading, block editing, lifecycle prompts, and import and export methods and computed state
+public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
@@ -44,8 +44,9 @@ public/app/settings.js: UI settings, session preferences, toasts, tabs, and pane
 public/forms.js: character and provider form defaults, card mapping, and form change checks
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
+public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
-public/card-files.js: dropped file checks for PNG character card metadata and JSON character card shapes
+public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
@@ -145,7 +146,8 @@ tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 tests/prompt.test.js: prompt assembly tests
-tests/context.test.js: context builder normalization, storage, and template tests
+tests/context.test.js: context builder normalization, multi-builder storage, active selection, and template tests
+tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
@@ -166,6 +168,7 @@ tests/users-integrity.test.js: user registry validation tests
 tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, mapping, and change detection tests
 tests/session-prefs.test.js: per-user preference key, read, write, clear, and legacy UI settings tests
+tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 tests/extension-clients.test.js: message editing, context compaction, and stats setup, registration, transform, tool, and teardown tests
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests

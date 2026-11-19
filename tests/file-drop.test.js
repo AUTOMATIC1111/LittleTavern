@@ -2,7 +2,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
 import { installFileDrop } from '../public/file-drop.js';
-import { looksLikeCharacterCard } from '../public/card-files.js';
+import { looksLikeCharacterCard, looksLikeContextTemplate, looksLikeSillyTavernPreset } from '../public/card-files.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resetExtensionState } from './support/reset.js';
 
@@ -196,6 +196,30 @@ test('character card detection reads PNG metadata and JSON card shapes', async (
   assert.equal(await looksLikeCharacterCard(fileLike(pngWithText('ccv3', 'data'), 'card.png')), true);
   assert.equal(await looksLikeCharacterCard(fileLike(pngWithText('Comment', 'x'), 'image.png')), false);
   assert.equal(await looksLikeCharacterCard(fileLike('not a png', 'image.png')), false);
+});
+
+test('context template detection accepts only LittleTavern context files', async () => {
+  assert.equal(await looksLikeContextTemplate(fileLike(
+    JSON.stringify({ format: 'littletavern.context', version: 1, blocks: [] }),
+    'context.json'
+  )), true);
+  assert.equal(await looksLikeContextTemplate(fileLike(
+    JSON.stringify({ format: 'littletavern.context', version: 99 }),
+    'context.json'
+  )), false);
+  assert.equal(await looksLikeContextTemplate(fileLike(
+    JSON.stringify({ format: 'other', version: 1 }),
+    'context.json'
+  )), false);
+  assert.equal(await looksLikeContextTemplate(fileLike('{}', 'context.txt')), false);
+  assert.equal(await looksLikeContextTemplate(fileLike(
+    JSON.stringify({ temperature: 1, prompts: [{ identifier: 'main', content: 'x' }] }),
+    'preset.json'
+  )), false);
+  assert.equal(await looksLikeSillyTavernPreset(fileLike(
+    JSON.stringify({ temperature: 1, prompts: [{ identifier: 'main', content: 'x' }] }),
+    'preset.json'
+  )), true);
 });
 
 test('dropped files show the handler toast or an unsupported file toast', async () => {

@@ -109,8 +109,8 @@ export const api = {
   setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),
   uiSettings: () => request('/api/ui-settings'),
   saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings),
-  context: () => request('/api/context'),
-  saveContext: context => jsonRequest('/api/context', 'PUT', context)
+  contexts: () => request('/api/context'),
+  saveContexts: payload => jsonRequest('/api/context', 'PUT', payload)
 };
 
 export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {

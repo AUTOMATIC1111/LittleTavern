@@ -22,7 +22,7 @@ import {
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { handleExtensionRequest } from './lib/extension-server.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
-import { loadContext, saveContext } from './lib/context.js';
+import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolStates } from './lib/tools.js';
 import {
   ChatNotFoundError,
@@ -1074,16 +1074,14 @@ async function handleApi(request, response, pathname) {
     const user = await requireUser(request, response);
     if (!user) return;
     if (request.method === 'GET') {
-      sendJson(response, 200, { context: await loadContext(user) });
+      sendJson(response, 200, await loadContexts(user));
       return;
     }
     if (request.method === 'PUT') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return;
-      body = parsed.body;
       try {
-        sendJson(response, 200, { context: await saveContext(user, body) });
+        sendJson(response, 200, await saveContexts(user, parsed.body));
       } catch (error) {
         sendJson(response, 400, { error: error.message });
       }

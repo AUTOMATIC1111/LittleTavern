@@ -104,8 +104,46 @@ test('writes the LittleTavern format near the top of the stored template', async
   const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
   const parsed = JSON.parse(raw);
   assert.deepEqual(Object.keys(parsed).slice(0, 3), ['format', 'application', 'version']);
-  assert.equal(parsed.format, shared.CONTEXT_FORMAT);
+  assert.equal(parsed.format, contextStore.CONTEXTS_FORMAT);
   assert.equal(parsed.application, 'LittleTavern');
+  assert.equal(parsed.contexts.default.format, shared.CONTEXT_FORMAT);
+});
+
+test('creates a default context builder when none exist', async () => {
+  const stored = await contextStore.loadContexts({ handle: 'fresh' });
+  assert.equal(stored.active, 'default');
+  assert.deepEqual(stored.contexts.map(entry => entry.name), ['default']);
+  assert.equal(stored.contexts[0].context.format, shared.CONTEXT_FORMAT);
+});
+
+test('saves multiple named contexts and the active selection', async () => {
+  const saved = await contextStore.saveContexts(user, {
+    active: 'compact',
+    contexts: [
+      { name: 'default', context: { merge: 'adjacent' } },
+      { name: 'compact', context: { merge: 'off' } }
+    ]
+  });
+  assert.equal(saved.active, 'compact');
+  assert.deepEqual(saved.contexts.map(entry => entry.name), ['default', 'compact']);
+
+  const loaded = await contextStore.loadContexts(user);
+  assert.equal(loaded.active, 'compact');
+  assert.deepEqual(loaded.contexts.map(entry => entry.name), ['default', 'compact']);
+  assert.equal(loaded.contexts[1].context.merge, 'off');
+  assert.equal((await contextStore.loadContext(user)).merge, 'off');
+});
+
+test('rejects duplicate context names', async () => {
+  await assert.rejects(
+    () => contextStore.saveContexts(user, {
+      contexts: [
+        { name: 'Main', context: {} },
+        { name: 'main', context: {} }
+      ]
+    }),
+    /Duplicate context name/
+  );
 });
 
 test('imports only LittleTavern context templates', () => {

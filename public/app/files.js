@@ -1,6 +1,7 @@
 import { installFileDrop as installWindowFileDrop } from '../file-drop.js';
 import { registerImportHandler, resolveImportHandler } from '../extension-core/imports.js';
-import { looksLikeCharacterCard } from '../card-files.js';
+import { looksLikeCharacterCard, looksLikeImportableContext } from '../card-files.js';
+import { contextTemplateName } from '../context.js';
 
 export const filesMethods = {
   setupFileDrop() {
@@ -30,6 +31,30 @@ export const filesMethods = {
       inspect: file => looksLikeCharacterCard(file),
       handle: importCharacterCard
     });
+
+    const importContextTemplate = async file => {
+      const text = await file.text();
+      const baseName = contextTemplateName(text) || file.name.replace(/\.json$/i, '');
+      const name = await this.importContextTemplate(text, baseName);
+      if (!name) return undefined;
+      return {
+        type: 'info',
+        title: 'Context imported',
+        message: name
+      };
+    };
+
+    const removeContextHandler = registerImportHandler({
+      id: 'base.context-template',
+      order: 1,
+      inspect: file => looksLikeImportableContext(file),
+      handle: importContextTemplate
+    });
+    const removeCharacterHandler = this.importHandlerCleanup;
+    this.importHandlerCleanup = () => {
+      removeCharacterHandler();
+      removeContextHandler();
+    };
   },
   async handleDroppedFiles(files) {
     if (!this.user || this.fileImporting) return;

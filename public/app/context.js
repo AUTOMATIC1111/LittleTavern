@@ -1,50 +1,216 @@
 import { api as httpApi } from '../http.js';
-import { DEFAULT_SYSTEM_MESSAGE, createDefaultContext, parseContextTemplate, serializeContextTemplate } from '../context.js';
+import {
+  DEFAULT_SYSTEM_MESSAGE,
+  contextTemplateName,
+  createDefaultContext,
+  normalizeContextDocument,
+  parseContextTemplate,
+  serializeContextTemplate
+} from '../context.js';
+import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
 import { contextPrompts as registeredContextPrompts } from '../extension-core/registry.js';
+
+function cloneContext(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function uniqueContextName(base, contexts) {
+  const names = new Set(contexts.map(entry => entry.name.toLowerCase()));
+  const fallback = String(base || 'New context').trim().slice(0, 64) || 'New context';
+  if (!names.has(fallback.toLowerCase())) return fallback;
+  let index = 2;
+  while (names.has(`${fallback} ${index}`.toLowerCase())) index += 1;
+  return `${fallback} ${index}`;
+}
+
+function contextFileName(name) {
+  const safe = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 64);
+  return `${safe || 'littletavern-context'}.json`;
+}
 
 export const contextMethods = {
   async loadContext() {
+    this.contexts = [];
+    this.contextActive = '';
+    this.contextOriginalName = '';
+    this.contextNameDraft = '';
+    this.contextBaseline = null;
     this.contextDoc = null;
     this.contextError = '';
     try {
-      const data = await httpApi.context();
-      this.contextDoc = data.context;
+      const data = await httpApi.contexts();
+      const contexts = Array.isArray(data?.contexts) ? data.contexts : [];
+      this.contexts = contexts.map(entry => ({
+        name: String(entry?.name || '').trim() || 'default',
+        doc: normalizeContextDocument(entry?.context)
+      }));
+      if (typeof data?.active === 'string') this.contextActive = data.active;
     } catch (error) {
-      this.contextDoc = createDefaultContext();
       this.contextError = error.message;
     }
-    this.ensureContextPrompts();
-  },
-  ensureContextPrompts() {
-    if (!this.contextDoc) return;
-    if (!this.contextDoc.systemMessage || typeof this.contextDoc.systemMessage !== 'object') {
-      this.contextDoc.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
+    if (this.contexts.length === 0) {
+      this.contexts = [{ name: 'default', doc: createDefaultContext() }];
     }
-    if (!this.contextDoc.prompts || typeof this.contextDoc.prompts !== 'object') {
-      this.contextDoc.prompts = {};
+    const active = this.contexts.find(entry => entry.name === this.contextActive) || this.contexts[0];
+    this.contextActive = active.name;
+    this.selectContext(active.name);
+  },
+  selectContext(name) {
+    const entry = this.contexts.find(item => item.name === name);
+    if (!entry) return false;
+    this.contextOriginalName = entry.name;
+    this.contextActive = entry.name;
+    this.contextNameDraft = entry.name;
+    this.contextBaseline = cloneContext(entry.doc);
+    this.contextDoc = cloneContext(entry.doc);
+    this.ensureContextPrompts(this.contextBaseline);
+    this.ensureContextPrompts(this.contextDoc);
+    entry.doc = cloneContext(this.contextDoc);
+    this.contextError = '';
+    return true;
+  },
+  ensureContextPrompts(context = this.contextDoc) {
+    if (!context) return;
+    if (!context.systemMessage || typeof context.systemMessage !== 'object') {
+      context.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
+    }
+    if (!context.prompts || typeof context.prompts !== 'object') {
+      context.prompts = {};
     }
     for (const entry of this.contextPromptEntries) {
-      const current = this.contextDoc.prompts[entry.key];
+      const current = context.prompts[entry.key];
       if (!current || typeof current !== 'object') {
-        this.contextDoc.prompts[entry.key] = { role: entry.role, text: entry.text };
+        context.prompts[entry.key] = { role: entry.role, text: entry.text };
       }
     }
   },
-  async saveContext() {
-    if (!this.contextDoc || this.contextSaving) return false;
+  async persistContexts() {
+    if (this.contextSaving) return false;
     this.contextSaving = true;
     this.contextError = '';
     try {
-      const data = await httpApi.saveContext(this.contextDoc);
-      this.contextDoc = data.context;
-      this.ensureContextPrompts();
+      await httpApi.saveContexts({
+        active: this.contextActive,
+        contexts: this.contexts.map(entry => ({ name: entry.name, context: entry.doc }))
+      });
       return true;
     } catch (error) {
+      this.contextError = error.message;
       this.showError(error.message, 'Context not saved');
       return false;
     } finally {
       this.contextSaving = false;
     }
+  },
+  async applyContext() {
+    if (!this.contextDoc || this.contextSaving) return false;
+    const name = this.contextNameDraft.trim();
+    if (!name) {
+      this.contextError = 'Context name is required.';
+      return false;
+    }
+    const duplicate = this.contexts.find(entry => (
+      entry.name !== this.contextOriginalName && entry.name.toLowerCase() === name.toLowerCase()
+    ));
+    if (duplicate) {
+      this.contextError = 'A context builder with this name already exists.';
+      return false;
+    }
+
+    const doc = normalizeContextDocument(this.contextDoc);
+    this.ensureContextPrompts(doc);
+    const index = this.contexts.findIndex(entry => entry.name === this.contextOriginalName);
+    if (index === -1) return false;
+
+    this.contexts.splice(index, 1, { name, doc: cloneContext(doc) });
+    this.contextOriginalName = name;
+    this.contextActive = name;
+    this.contextNameDraft = name;
+    this.contextDoc = cloneContext(doc);
+    this.contextBaseline = cloneContext(doc);
+    this.contextError = '';
+    const saved = await this.persistContexts();
+    if (saved) this.$nextTick(() => this.resizeAutosizeTextareas());
+    return saved;
+  },
+  revertContext() {
+    if (!this.contextBaseline) return;
+    this.contextDoc = cloneContext(this.contextBaseline);
+    this.contextNameDraft = this.contextOriginalName;
+    this.contextError = '';
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
+  async changeContext(event) {
+    const name = event.target.value;
+    if (!name || name === this.contextOriginalName) return;
+    if (this.contextHasChanges && !window.confirm('Discard unsaved changes?')) {
+      event.target.value = this.contextOriginalName;
+      return;
+    }
+    if (!this.selectContext(name)) return;
+    await this.persistContexts();
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
+  async renameContext() {
+    if (!this.contextOriginalName || this.contextSaving) return false;
+    const current = this.contextOriginalName;
+    const value = window.prompt('Rename context builder', current);
+    if (value === null) return false;
+    const name = value.trim();
+    if (!name) {
+      this.contextError = 'Context name is required.';
+      return false;
+    }
+    if (name === current) return false;
+    if (name.length > 64) {
+      this.contextError = 'Context name must be at most 64 characters.';
+      return false;
+    }
+    if (this.contexts.some(entry => entry.name !== current && entry.name.toLowerCase() === name.toLowerCase())) {
+      this.contextError = 'A context builder with this name already exists.';
+      return false;
+    }
+    const entry = this.contexts.find(item => item.name === current);
+    if (!entry) return false;
+
+    entry.name = name;
+    this.contextOriginalName = name;
+    this.contextActive = name;
+    this.contextNameDraft = name;
+    this.contextError = '';
+    const saved = await this.persistContexts();
+    if (!saved) {
+      entry.name = current;
+      this.contextOriginalName = current;
+      this.contextActive = current;
+      this.contextNameDraft = current;
+    }
+    return saved;
+  },
+  async createContext() {
+    if (this.contextSaving) return;
+    if (this.contextHasChanges && !window.confirm('Discard unsaved changes?')) return;
+    const name = uniqueContextName('New context', this.contexts);
+    this.contexts.push({ name, doc: createDefaultContext() });
+    this.contextActive = name;
+    this.selectContext(name);
+    await this.persistContexts();
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
+  async deleteContext() {
+    if (!this.contextOriginalName || this.contextSaving) return;
+    if (!window.confirm(`Delete context builder "${this.contextOriginalName}"?`)) return;
+    const index = this.contexts.findIndex(entry => entry.name === this.contextOriginalName);
+    if (index === -1) return;
+    this.contexts.splice(index, 1);
+    if (this.contexts.length === 0) {
+      this.contexts.push({ name: 'default', doc: createDefaultContext() });
+    }
+    const next = this.contexts[Math.min(index, this.contexts.length - 1)];
+    this.contextActive = next.name;
+    this.selectContext(next.name);
+    await this.persistContexts();
+    this.$nextTick(() => this.resizeAutosizeTextareas());
   },
   isFixedContextBlock(block) {
     return block?.kind === 'chat' || block?.kind === 'input';
@@ -88,15 +254,56 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     this.contextDoc.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
   },
-  async resetContext() {
-    if (!this.contextDoc) return;
-    if (!window.confirm('Reset the context builder to defaults?')) return;
-    this.contextDoc = createDefaultContext();
-    this.ensureContextPrompts();
-    await this.saveContext();
+  contextBaselineBlock(block) {
+    return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
+  },
+  contextBlockChanged(block) {
+    if (this.contextReorderedBlockIds.has(block?.id)) return true;
+    const saved = this.contextBaselineBlock(block);
+    if (!saved) return true;
+    return saved.kind !== block.kind
+      || saved.enabled !== block.enabled
+      || saved.role !== block.role
+      || saved.field !== block.field
+      || saved.before !== block.before
+      || saved.after !== block.after
+      || saved.text !== block.text;
+  },
+  contextPromptChanged(key) {
+    const saved = this.contextBaseline?.prompts?.[key];
+    const current = this.contextDoc?.prompts?.[key];
+    if (!saved || !current) return true;
+    return saved.role !== current.role || saved.text !== current.text;
+  },
+  contextSystemMessageChanged() {
+    const saved = this.contextBaseline?.systemMessage;
+    const current = this.contextDoc?.systemMessage;
+    if (!saved || !current) return true;
+    return saved.before !== current.before || saved.after !== current.after;
   },
   triggerContextImport() {
     this.$refs.contextImportInput?.click();
+  },
+  async importContextTemplate(text, fallbackName = '') {
+    const source = String(text ?? '').replace(/^\uFEFF/, '');
+    let parsed = null;
+    try {
+      parsed = JSON.parse(source);
+    } catch {}
+    const sillyTavern = isSillyTavernPreset(parsed);
+    const doc = sillyTavern ? convertSillyTavernPreset(parsed) : parseContextTemplate(source);
+    const presetName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+    const base = sillyTavern
+      ? (presetName || fallbackName || 'Imported preset')
+      : (contextTemplateName(source) || fallbackName || 'Imported context');
+    if (this.contextHasChanges && !window.confirm('Discard unsaved changes?')) return false;
+    const name = uniqueContextName(base, this.contexts);
+    this.contexts.push({ name, doc: cloneContext(doc) });
+    this.contextActive = name;
+    this.selectContext(name);
+    const saved = await this.persistContexts();
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+    return saved ? name : false;
   },
   async importContextFile(event) {
     const input = event.target;
@@ -106,21 +313,19 @@ export const contextMethods = {
     this.contextError = '';
     try {
       const text = await file.text();
-      this.contextDoc = parseContextTemplate(text);
-      this.ensureContextPrompts();
-      await this.saveContext();
+      await this.importContextTemplate(text, file.name.replace(/\.json$/i, ''));
     } catch (error) {
       this.showError(error.message, 'Import failed');
     }
   },
   exportContext() {
     if (!this.contextDoc) return;
-    const template = serializeContextTemplate(this.contextDoc);
+    const template = serializeContextTemplate(this.contextDoc, this.contextNameDraft);
     const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'littletavern-context.json';
+    link.download = contextFileName(this.contextNameDraft);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -158,10 +363,30 @@ export const contextComputed = {
   contextMergeDescription() {
     return this.contextMergeOptions.find(option => option.id === this.contextDoc?.merge)?.description || '';
   },
+  contextNameChanged() {
+    return Boolean(this.contextBaseline) && this.contextNameDraft.trim() !== this.contextOriginalName;
+  },
+  contextReorderedBlockIds() {
+    const saved = this.contextBaseline?.blocks;
+    const current = this.contextDoc?.blocks;
+    if (!Array.isArray(saved) || !Array.isArray(current) || saved.length !== current.length) return new Set();
+    const savedIndex = new Map(saved.map((block, index) => [block.id, index]));
+    if (!current.every(block => savedIndex.has(block.id))) return new Set();
+    const changed = new Set();
+    current.forEach((block, index) => {
+      if (savedIndex.get(block.id) !== index) changed.add(block.id);
+    });
+    return changed;
+  },
+  contextHasChanges() {
+    if (!this.contextDoc || !this.contextBaseline) return false;
+    return this.contextNameChanged || JSON.stringify(this.contextDoc) !== JSON.stringify(this.contextBaseline);
+  },
 };
 
 export const contextWatch = {
   contextPromptEntries() {
-    this.ensureContextPrompts();
+    this.ensureContextPrompts(this.contextDoc);
+    this.ensureContextPrompts(this.contextBaseline);
   },
 };

@@ -936,14 +936,26 @@
           <section v-show="activeTab === 'context-builder'" class="tab-panel settings-tab">
             <div class="settings-scroll context-builder">
               <header class="context-builder-head">
-                <div>
-                  <h2>Context Builder</h2>
-                </div>
-                <div class="context-builder-actions">
-                  <button type="button" class="context-apply" :disabled="contextSaving" @click="saveContext">Apply</button>
-                  <button type="button" class="secondary-button" @click="triggerContextImport">Import</button>
-                  <button type="button" class="secondary-button" @click="exportContext">Export</button>
-                  <button type="button" class="ghost" :disabled="contextSaving" @click="resetContext">Reset</button>
+                <h2>Context Builder</h2>
+                <div class="context-toolbar">
+                  <div class="context-toolbar-left">
+                    <select class="context-select" :value="contextOriginalName" aria-label="Context builder" @change="changeContext">
+                      <option v-for="entry in contexts" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
+                    </select>
+                    <button type="button" class="context-icon-button" title="Add context builder" aria-label="Add context builder" :disabled="contextSaving" @click="createContext">+</button>
+                    <button type="button" class="context-icon-button" title="Rename context builder" aria-label="Rename context builder" :disabled="contextSaving || !contextOriginalName" @click="renameContext">
+                      <span class="icon icon-rename" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="context-icon-button" title="Delete context builder" aria-label="Delete context builder" :disabled="contextSaving || !contextOriginalName" @click="deleteContext">
+                      <span class="icon icon-delete" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="secondary-button" @click="triggerContextImport">Import</button>
+                    <button type="button" class="secondary-button" @click="exportContext">Export</button>
+                  </div>
+                  <div v-if="contextHasChanges" class="context-toolbar-right">
+                    <button type="button" class="context-apply" :disabled="contextSaving" @click="applyContext">Apply</button>
+                    <button type="button" class="secondary-button" :disabled="contextSaving" @click="revertContext">Revert</button>
+                  </div>
                 </div>
                 <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden-input" @change="importContextFile">
               </header>
@@ -959,7 +971,7 @@
                   @reorder="reorderContextBlocks"
                 >
                   <template #default="{ draggingIndex, wouldMove, start, end }">
-                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block) }">
+                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), changed: contextBlockChanged(block) }">
                     <div class="context-handle" :class="{ 'has-toggle': block.kind === 'text' || block.kind === 'field' }">
                       <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                       <button v-if="block.kind === 'text' || block.kind === 'field'" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
@@ -999,7 +1011,7 @@
                 <h3 class="context-section-title">Prompt Overrides</h3>
                 <div class="context-prompt-list">
                   <template v-for="entry in contextPromptEntries" :key="entry.key">
-                  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt">
+                  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ changed: contextPromptChanged(entry.key) }">
                     <div class="context-handle" aria-hidden="true"></div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
@@ -1016,7 +1028,7 @@
                     </div>
                   </article>
                   </template>
-                  <article v-if="contextDoc.systemMessage" class="context-prompt">
+                  <article v-if="contextDoc.systemMessage" class="context-prompt" :class="{ changed: contextSystemMessageChanged() }">
                     <div class="context-handle" aria-hidden="true"></div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
@@ -1199,10 +1211,11 @@
                         <span>Merge Mode</span>
                         <span class="muted">{{ contextMergeDescription }}</span>
                       </span>
-                      <select v-model="contextDoc.merge" aria-label="Merge mode" @change="saveContext">
+                      <select v-model="contextDoc.merge" class="context-merge-select" aria-label="Merge mode">
                         <option v-for="option in contextMergeOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
                       </select>
                       <small>Controls how consecutive roles are combined before the prompt is sent.</small>
+                      <small v-if="contextHasChanges" class="muted">Apply unsaved context changes in the Context Builder tab.</small>
                     </label>
                     <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>

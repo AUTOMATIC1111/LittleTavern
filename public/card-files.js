@@ -1,4 +1,6 @@
 import { isPlainObject } from './primitives.js';
+import { CONTEXT_FORMAT, CONTEXT_VERSION } from './context.js';
+import { isSillyTavernPreset } from './sillytavern-preset.js';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const TEXT_CHUNKS = new Set(['tEXt', 'zTXt', 'iTXt']);
@@ -80,4 +82,32 @@ export async function looksLikeCharacterCard(file) {
   }
 
   return false;
+}
+
+export async function contextFileKind(file) {
+  if (!file || !isJsonFile(file)) return '';
+  let parsed;
+  try {
+    parsed = JSON.parse(String(await file.text()).replace(/^\uFEFF/, ''));
+  } catch {
+    return '';
+  }
+  if (isPlainObject(parsed) && parsed.format === CONTEXT_FORMAT) {
+    const version = Number(parsed.version);
+    return Number.isInteger(version) && version >= 1 && version <= CONTEXT_VERSION ? 'littletavern' : '';
+  }
+  if (isSillyTavernPreset(parsed)) return 'sillytavern';
+  return '';
+}
+
+export async function looksLikeContextTemplate(file) {
+  return (await contextFileKind(file)) === 'littletavern';
+}
+
+export async function looksLikeSillyTavernPreset(file) {
+  return (await contextFileKind(file)) === 'sillytavern';
+}
+
+export async function looksLikeImportableContext(file) {
+  return Boolean(await contextFileKind(file));
 }
