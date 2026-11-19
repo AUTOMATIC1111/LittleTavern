@@ -41,6 +41,42 @@ function imageExtension(mime) {
   return MIME_EXTENSIONS.get(mime) || '.png';
 }
 
+const CLAUSE_PUNCTUATION = new Set([',', '.', ';', ':', '!', '?', '…']);
+const CLOSING_MARKS = new Set(['"', "'", '”', '’', ')', ']', '}', '»']);
+
+function endsClause(word) {
+  let index = word.length - 1;
+  while (index >= 0 && CLOSING_MARKS.has(word[index])) index -= 1;
+  return index >= 0 && CLAUSE_PUNCTUATION.has(word[index]);
+}
+
+function trimNameEnd(value) {
+  let end = value.length;
+  while (end > 0 && CLOSING_MARKS.has(value[end - 1])) end -= 1;
+  const closers = value.slice(end);
+  let punctuationEnd = end;
+  while (punctuationEnd > 0 && CLAUSE_PUNCTUATION.has(value[punctuationEnd - 1])) punctuationEnd -= 1;
+  return punctuationEnd === end ? value.trim() : `${value.slice(0, punctuationEnd)}${closers}`.trim();
+}
+
+export function suggestBackgroundName(prompt) {
+  const words = String(prompt ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'background';
+  const base = Math.min(6, words.length) - 1;
+  const checked = new Set();
+  for (let left = base; left >= 0; left -= 1) {
+    for (let offset = 0; offset <= 2; offset += 1) {
+      const index = left + offset;
+      if (index >= words.length || checked.has(index)) continue;
+      checked.add(index);
+      if (endsClause(words[index])) {
+        return trimNameEnd(words.slice(0, index + 1).join(' ')) || 'background';
+      }
+    }
+  }
+  return words.slice(0, base + 1).join(' ');
+}
+
 function backgroundFileName(value, mime) {
   const name = String(value ?? '').trim().replace(/[\\/]/g, '');
   const extension = imageExtension(mime);
@@ -67,7 +103,7 @@ export function openImageTab(options = {}) {
   }
   const settings = {
     label: typeof options.label === 'string' && options.label.trim() ? options.label.trim() : 'IMG',
-    icon: typeof options.icon === 'string' && options.icon.trim() ? options.icon.trim() : '',
+    icon: typeof options.icon === 'string' && options.icon.trim() ? options.icon.trim() : 'icon-tab-imagegen',
     profile: typeof options.profile === 'string' ? options.profile.trim() : '',
     instruction: typeof options.instruction === 'string' ? options.instruction : '',
     instructionRole: promptRole(options.instructionRole),
@@ -313,7 +349,7 @@ export function openImageTab(options = {}) {
 
       async function saveAsBackground() {
         if (view.savingBackground || !currentImage.value) return;
-        const value = window.prompt('Background name', 'background');
+        const value = window.prompt('Background name', suggestBackgroundName(view.promptText));
         if (value === null) return;
         const trimmed = value.trim();
         if (!trimmed) {

@@ -181,8 +181,6 @@ export async function setup(api, extension) {
       run() {
         const instruction = api.context.prompt('imagegen-chat.prompt');
         api.ui.openImageTab({
-          label: 'IMG',
-          icon: 'icon-imagegen-chat-tab',
           profile: state.profile,
           instruction: instruction.text,
           instructionRole: instruction.role,
@@ -246,7 +244,7 @@ export async function setup(api, extension) {
 
 
   const disposers = [
-    api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-imagegen-chat-tab', order: 10, when: () => state.available && api.imagegen.available.value }),
+    api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
     api.context.registerPrompt({
       id: 'imagegen-chat.prompt',
       label: 'Prompt for generating image in chat',

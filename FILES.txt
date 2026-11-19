@@ -158,6 +158,7 @@ tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
+tests/background-name.test.js: background name suggestion from image prompt tests
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests

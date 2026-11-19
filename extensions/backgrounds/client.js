@@ -296,8 +296,6 @@ export async function setup(api, extension) {
       run() {
         const instruction = api.context.prompt('backgrounds.prompt');
         api.ui.openImageTab({
-          label: 'BCGR',
-          icon: 'icon-backgrounds-generate',
           profile: state.profile,
           instruction: instruction.text,
           instructionRole: instruction.role,
