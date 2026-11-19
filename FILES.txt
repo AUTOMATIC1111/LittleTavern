@@ -1,7 +1,8 @@
 FILES.txt: this file, short code index for agents
 AGENTS.md: text that gets placed in agent's context by harness automatically
 INITIAL.md: architectural plan and decisions
-package.json: Node project metadata and start script
+package.json: Node project metadata, dependencies, start script, test script, and c8 coverage configuration
+package-lock.json: locked development dependency versions for c8 and its packages
 server.js: HTTP server, API routes, static file serving
 lib/users.js: user registry, handles, per-user directory setup
 lib/identity.js: cookie parsing and current-user resolution
@@ -23,7 +24,7 @@ lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
-public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, HTML rendering settings, and in-memory image recovery
+public/app.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, HTML rendering settings, in-memory image recovery, exported app options, and browser mount
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
@@ -131,5 +132,9 @@ tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
+tests/app-session.test.js: headless app session and streamed generation tests
+tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
+tests/support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
+tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage and node_modules

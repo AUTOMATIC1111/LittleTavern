@@ -5,6 +5,15 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/storage.test.js tests/providers.test.js tests/backends.test.js tests/library.test.js tests/card-import.test.js tests/parser.test.js tests/html.test.js tests/prompt.test.js tests/context.test.js tests/extensions.test.js tests/imagegen.test.js tests/character-images.test.js tests/ui-settings.test.js tests/action-buttons.test.js tests/tools.test.js tests/backgrounds.test.js tests/tool-roll.test.js tests/stats-history.test.js tests/message-editing-validation.test.js"
+    "test": "node --experimental-loader=./tests/support/vue-loader.mjs --test tests/storage.test.js tests/providers.test.js tests/backends.test.js tests/library.test.js tests/card-import.test.js tests/parser.test.js tests/html.test.js tests/prompt.test.js tests/context.test.js tests/extensions.test.js tests/imagegen.test.js tests/character-images.test.js tests/ui-settings.test.js tests/action-buttons.test.js tests/tools.test.js tests/backgrounds.test.js tests/tool-roll.test.js tests/stats-history.test.js tests/message-editing-validation.test.js tests/app-session.test.js",
+    "test:coverage": "c8 npm test"
+  },
+  "c8": {
+    "reporter": ["text", "html"],
+    "reports-dir": "coverage",
+    "exclude": ["tests/**", "public/vendor/**"]
+  },
+  "devDependencies": {
+    "c8": "^10.1.3"
   }
 }

@@ -518,7 +518,7 @@ function preloadImage(url) {
   });
 }
 
-const app = createApp({
+export const appOptions = {
   data() {
     const wide = window.innerWidth > 900;
     return {
@@ -4196,7 +4196,9 @@ const app = createApp({
       }
     }
   }
-});
+};
+
+const app = createApp(appOptions);
 
 const NOTES_PREVIEW_STYLES = `
 :host {
@@ -4327,15 +4329,18 @@ app.directive('autosize', {
   }
 });
 
-window.tavern = extensionApi;
+export function mountApp() {
+  window.tavern = extensionApi;
+  app.component('editable-picker', EditablePicker);
+  app.component('slider-input', SliderInput);
+  app.component('extension-anchor', ExtensionAnchor);
+  app.component('reorderable-list', ReorderableList);
+  app.component('imagegen-profiles', ImagegenProfiles);
+  app.component('imagegen-connections', ImagegenConnections);
 
-app.component('editable-picker', EditablePicker);
-app.component('slider-input', SliderInput);
-app.component('extension-anchor', ExtensionAnchor);
-app.component('reorderable-list', ReorderableList);
-app.component('imagegen-profiles', ImagegenProfiles);
-app.component('imagegen-connections', ImagegenConnections);
+  loadExtensions(extensionApi)
+    .catch(error => console.error('Failed to load extensions', error))
+    .finally(() => app.mount('#app'));
+}
 
-loadExtensions(extensionApi)
-  .catch(error => console.error('Failed to load extensions', error))
-  .finally(() => app.mount('#app'));
+if (typeof window !== 'undefined' && typeof document !== 'undefined') mountApp();

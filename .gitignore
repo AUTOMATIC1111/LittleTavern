@@ -1,4 +1,5 @@
 node_modules/
+coverage/
 storage/
 .openchamber/
 /extensions/backgrounds/backgrounds/*.jpg
