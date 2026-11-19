@@ -284,12 +284,36 @@ function renderAttributes(attributes) {
     .join('');
 }
 
+function imageMetadataKey(value) {
+  const url = String(value ?? '').trim();
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/\//.test(url)) return `https:${url}`;
+  return '';
+}
+
+function applyImageDimensions(tag, attributes, options) {
+  if (tag !== 'img' || !options.imageMetadata) return attributes;
+  const source = attributes.find(([name]) => name === 'src');
+  const key = imageMetadataKey(source?.[1]);
+  const metadata = key ? options.imageMetadata[key] : null;
+  if (!metadata) return attributes;
+  const width = metadata.width;
+  const height = metadata.height;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return attributes;
+  return [
+    ...attributes.filter(([name]) => name !== 'width' && name !== 'height'),
+    ['width', String(width)],
+    ['height', String(height)]
+  ];
+}
+
 function sanitizeTag(openTag, options) {
   const { tag, attributes, selfClosing } = openTag;
   if (DROP_TAGS.has(tag)) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
 
-  const rendered = renderAttributes(sanitizeAttributes(attributes, tag, options));
+  const sanitized = applyImageDimensions(tag, sanitizeAttributes(attributes, tag, options), options);
+  const rendered = renderAttributes(sanitized);
   if (selfClosing && !VOID_TAGS.has(tag)) return `<${tag}${rendered}></${tag}>`;
   return `<${tag}${rendered}>`;
 }
@@ -301,7 +325,10 @@ function closingTag(tag, options) {
 }
 
 export function sanitizeHtml(input, options = {}) {
-  const settings = { images: options.images !== false };
+  const settings = {
+    images: options.images !== false,
+    imageMetadata: options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : null
+  };
   const source = String(input ?? '');
   let output = '';
   let index = 0;

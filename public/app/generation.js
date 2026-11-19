@@ -23,7 +23,11 @@ export const generationMethods = {
     if (!part || part.type !== 'text') {
       part = { type: 'text', text: '', blocks: [], draft: '' };
       this.streamingParts.push(part);
-      streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
+      streamParser = new MarkdownStreamParser({
+        images: this.uiSettings.allowImages,
+        html: this.uiSettings.renderChatHtml,
+        imageMetadata: this.remoteImageMetadata
+      });
     }
     part.text += text;
     const result = streamParser.feed(text);

@@ -2037,6 +2037,11 @@ input[type="color"]::-webkit-color-swatch {
   color: inherit;
 }
 
+.message-body img,
+.message-image img {
+  border: 1px solid var(--border);
+}
+
 .markdown-image {
   display: block;
   max-width: 100%;

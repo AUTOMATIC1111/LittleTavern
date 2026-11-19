@@ -24,6 +24,7 @@ lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, and request parameter schema normalization
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/imagegen/chats, serving, deletion, and restore
+lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
@@ -151,6 +152,7 @@ tests/app-context.test.js: headless context builder selection, draft diff, apply
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
+tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state tests

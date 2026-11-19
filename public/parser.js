@@ -359,6 +359,29 @@ function parseImageToken(text, open) {
   return { alt: link.label, url, end: link.end };
 }
 
+function decodeImageUrl(url) {
+  return url.replace(/&(amp|lt|gt|quot|#039);/g, (match, entity) => {
+    if (entity === 'amp') return '&';
+    if (entity === 'lt') return '<';
+    if (entity === 'gt') return '>';
+    if (entity === 'quot') return '"';
+    return "'";
+  });
+}
+
+function imageMetadataKey(url) {
+  const decoded = decodeImageUrl(url);
+  return decoded.startsWith('//') ? `https:${decoded}` : decoded;
+}
+
+function imageSizeAttributes(url, imageMetadata) {
+  const metadata = imageMetadata && imageMetadata[imageMetadataKey(url)];
+  if (!metadata) return '';
+  const { width, height } = metadata;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return '';
+  return ` width="${width}" height="${height}"`;
+}
+
 function findLinkOpen(text, from) {
   let index = text.indexOf('[', from);
   while (index !== -1) {
@@ -397,7 +420,7 @@ function findClosingBackticks(text, from, length) {
   return -1;
 }
 
-function inlineFormatting(text, images, draft = false) {
+function inlineFormatting(text, images, draft = false, imageMetadata = null) {
   let html = '';
   let index = 0;
 
@@ -447,7 +470,7 @@ function inlineFormatting(text, images, draft = false) {
       }
 
       html += formatText(text.slice(index, open));
-      html += `<img class="markdown-image" src="${image.url}" alt="${image.alt}" loading="lazy" referrerpolicy="no-referrer">`;
+      html += `<img class="markdown-image" src="${image.url}" alt="${image.alt}"${imageSizeAttributes(image.url, imageMetadata)} loading="lazy" referrerpolicy="no-referrer">`;
       index = image.end + 1;
       continue;
     }
@@ -475,7 +498,7 @@ function inlineFormatting(text, images, draft = false) {
     }
 
     html += formatText(text.slice(index, open));
-    html += `<a class="markdown-link" href="${url}" title="${linkTitle(url)}" target="_blank" rel="noopener noreferrer">${inlineFormatting(link.label, images, draft)}</a>`;
+    html += `<a class="markdown-link" href="${url}" title="${linkTitle(url)}" target="_blank" rel="noopener noreferrer">${inlineFormatting(link.label, images, draft, imageMetadata)}</a>`;
     index = link.end + 1;
   }
 
@@ -586,22 +609,23 @@ export class MarkdownStreamParser {
     this.block = null;
     this.images = options.images !== false;
     this.html = options.html !== false;
+    this.imageMetadata = options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : {};
   }
 
   inlineText(text, draft = false) {
-    if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft);
+    if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft, this.imageMetadata);
     const protector = new HtmlProtector();
-    const protectedText = protectInlineHtml(text, { images: this.images }, protector);
-    return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft));
+    const protectedText = protectInlineHtml(text, { images: this.images, imageMetadata: this.imageMetadata }, protector);
+    return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft, this.imageMetadata));
   }
 
   inlineLines(lines, draft = false) {
-    if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft);
+    if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft, this.imageMetadata);
     const protector = new HtmlProtector();
     const body = lines
-      .map(line => escapeHtml(protectInlineHtml(line, { images: this.images }, protector)))
+      .map(line => escapeHtml(protectInlineHtml(line, { images: this.images, imageMetadata: this.imageMetadata }, protector)))
       .join('<br>');
-    return protector.restore(inlineFormatting(body, this.images, draft));
+    return protector.restore(inlineFormatting(body, this.images, draft, this.imageMetadata));
   }
 
   processLine(line, block) {
@@ -728,7 +752,7 @@ export class MarkdownStreamParser {
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
     if (type === 'html') {
-      return sanitizeHtml(content.join('\n'), { images: this.images });
+      return sanitizeHtml(content.join('\n'), { images: this.images, imageMetadata: this.imageMetadata });
     }
     if (type === 'list') {
       return renderList(block.items, this, draft);
@@ -752,7 +776,7 @@ export class MarkdownStreamParser {
       return html;
     }
     if (type === 'quote') {
-      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html });
+      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html, imageMetadata: this.imageMetadata });
       return `<blockquote>${inner}</blockquote>`;
     }
     if (type === 'paragraph') {

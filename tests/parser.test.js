@@ -23,6 +23,35 @@ test('renders markdown image links', () => {
   assert.ok(html.includes('<img class="markdown-image" src="https://example.com/image.png" alt=""'));
 });
 
+test('renders known image dimensions before the image loads', () => {
+  const html = parseMarkdown('![](https://example.com/image.png)', {
+    imageMetadata: { 'https://example.com/image.png': { width: 640, height: 480 } }
+  });
+  assert.ok(html.includes(' width="640" height="480"'));
+});
+
+test('applies known dimensions to HTML images', () => {
+  const html = parseMarkdown('<img src="https://example.com/html.png">', {
+    imageMetadata: { 'https://example.com/html.png': { width: 800, height: 600 } }
+  });
+  assert.ok(html.includes(' width="800" height="600"'));
+});
+
+test('matches metadata for images with query strings', () => {
+  const html = parseMarkdown('![](https://example.com/image.png?a=1&b=2)', {
+    imageMetadata: { 'https://example.com/image.png?a=1&b=2': { width: 128, height: 64 } }
+  });
+  assert.ok(html.includes(' width="128" height="64"'));
+});
+
+test('matches metadata for protocol-relative image links', () => {
+  const html = parseMarkdown('![](//example.com/image.png)', {
+    imageMetadata: { 'https://example.com/image.png': { width: 320, height: 200 } }
+  });
+  assert.ok(html.includes(' src="//example.com/image.png"'));
+  assert.ok(html.includes(' width="320" height="200"'));
+});
+
 test('can disable markdown image links', () => {
   const html = parseMarkdown('![](https://example.com/image.png)', { images: false });
   assert.equal(html.includes('<img'), false);

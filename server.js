@@ -50,6 +50,7 @@ import {
   testProviderConnection
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
+import { imageMetadataForChat, rememberImageMetadataBatch } from './lib/image-metadata.js';
 import { deleteCharacterImage, readCharacterImage, saveCharacterImage } from './lib/character-images.js';
 import {
   createImagegenConnection,
@@ -631,7 +632,14 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   try {
-    sendJson(response, 200, await loadChat(user, characterId, chatName));
+    const chat = await loadChat(user, characterId, chatName);
+    let imageMetadata = {};
+    try {
+      imageMetadata = await imageMetadataForChat(chat.messages);
+    } catch (error) {
+      console.error('Failed to load image metadata', error);
+    }
+    sendJson(response, 200, { ...chat, imageMetadata });
   } catch (error) {
     if (error instanceof ChatNotFoundError) {
       sendJson(response, 404, { error: error.message });
@@ -1111,6 +1119,25 @@ async function handleApi(request, response, pathname) {
       return;
     }
     sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  if (pathname === '/api/image-metadata') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    const entries = Array.isArray(parsed.body?.images) ? parsed.body.images : [parsed.body];
+    try {
+      sendJson(response, 200, { images: await rememberImageMetadataBatch(entries) });
+    } catch (error) {
+      console.error(error);
+      sendJson(response, 500, { error: 'Failed to save image metadata' });
+    }
     return;
   }
 

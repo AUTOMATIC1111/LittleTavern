@@ -143,6 +143,8 @@ export const appOptions = {
       imageDialogAlt: '',
       persistedImages: new Map(),
       serverImages: new Set(),
+      remoteImageMetadata: {},
+      remoteImageCleanup: null,
       backends: [],
       backendsLoaded: false,
       providers: [],
@@ -255,6 +257,7 @@ export const appOptions = {
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('click', this.handleDocumentClick);
     this.setupFileDrop();
+    this.remoteImageCleanup = this.trackRemoteImageMetadata();
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
   },
@@ -264,6 +267,7 @@ export const appOptions = {
     document.removeEventListener('click', this.handleDocumentClick);
     this.fileDropCleanup?.();
     this.importHandlerCleanup?.();
+    this.remoteImageCleanup?.();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();
     this.flushUiSettingsSave();
@@ -363,7 +367,11 @@ export const appOptions = {
       if (this.characterModalOpen) this.closeCharacterModal();
     },
     renderMarkdown(text) {
-      return parseMarkdown(text, { images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
+      return parseMarkdown(text, {
+        images: this.uiSettings.allowImages,
+        html: this.uiSettings.renderChatHtml,
+        imageMetadata: this.remoteImageMetadata
+      });
     },
     substituteNames(text) {
       return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName);

@@ -99,6 +99,7 @@ export const chatMethods = {
       this.messages = available.length > 0 ? [createDraftGreetingMessage(card.name, available)] : [];
       this.persistedImages = new Map();
       this.serverImages = new Set();
+      this.remoteImageMetadata = {};
       this.openReasoning = [];
       this.resetStreamState();
       this.chatConflict = null;
@@ -140,6 +141,7 @@ export const chatMethods = {
       this.messages = data.messages;
       this.persistedImages = collectMessageImages(this.messages);
       this.serverImages = new Set(this.persistedImages.keys());
+      this.remoteImageMetadata = data.imageMetadata || {};
       this.chatWarnings = data.warnings || [];
       this.openReasoning = [];
       this.resetStreamState();
@@ -179,6 +181,7 @@ export const chatMethods = {
     this.chatWarnings = [];
     this.persistedImages = new Map();
     this.serverImages = new Set();
+    this.remoteImageMetadata = {};
     this.closeImageDialog();
     this.characterCard = null;
     this.characterLorebook = null;

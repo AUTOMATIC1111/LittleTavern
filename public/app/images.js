@@ -4,6 +4,16 @@ import { emit as emitExtensionEvent } from '../extension-core/events.js';
 
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
+const reportedRemoteImageMetadata = new Set();
+
+function remoteImageKey(value) {
+  if (typeof value !== 'string') return '';
+  const url = value.trim();
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/\//.test(url)) return `https:${url}`;
+  return '';
+}
 
 function base64ToBlob(base64, mime) {
   const binary = atob(String(base64 ?? ''));
@@ -31,6 +41,26 @@ function rememberImage(id, blob, dataUrl) {
 }
 
 export const imagesMethods = {
+  trackRemoteImageMetadata() {
+    const handler = event => {
+      const target = event.target;
+      if (!target || target.tagName !== 'IMG') return;
+      if (!target.closest?.('.message-body, .message-tool-result, .reasoning-body, .notes-preview')) return;
+      const url = remoteImageKey(target.getAttribute?.('src') || target.currentSrc);
+      const width = target.naturalWidth;
+      const height = target.naturalHeight;
+      if (!url || !Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return;
+      if (this.remoteImageMetadata?.[url]) return;
+      const reportKey = `${url} ${width}x${height}`;
+      if (reportedRemoteImageMetadata.has(reportKey)) return;
+      reportedRemoteImageMetadata.add(reportKey);
+      httpApi.saveImageMetadata([{ url, width, height }]).catch(error => {
+        console.error('Failed to save image metadata', error);
+      });
+    };
+    document.addEventListener('load', handler, true);
+    return () => document.removeEventListener('load', handler, true);
+  },
   async cacheChatImage(record) {
     if (!record || imageMemory.has(record.id)) return;
     try {
