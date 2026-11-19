@@ -13,6 +13,7 @@ import {
   uiTabs
 } from '../../public/extension-core/registry.js';
 import { registeredTools } from '../../public/extension-core/tools.js';
+import { importHandlers } from '../../public/extension-core/imports.js';
 import { clear as clearEvents } from '../../public/extension-core/events.js';
 import { reset as resetActivity } from '../../public/extension-core/activity.js';
 import { imagegenStatus } from '../../public/extension-core/imagegen-status.js';
@@ -31,7 +32,8 @@ const lists = [
   sidebarTabs,
   generationOptions,
   contextPrompts,
-  registeredTools
+  registeredTools,
+  importHandlers
 ];
 
 export function resetExtensionState() {

@@ -549,6 +549,13 @@ export const charactersMethods = {
     if (this.extensionBusy || this.cardImporting) return;
     this.$refs.cardImportInput?.click();
   },
+  async importCharacterFile(file, options = {}) {
+    const data = await httpApi.importCharacter(file);
+    await this.loadCharacters();
+    const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
+    if (options.select !== false && created) await this.selectCharacter(created, true);
+    return created ?? data.character;
+  },
   async importCard(event) {
     const input = event.target;
     const file = input.files?.[0] ?? null;
@@ -557,10 +564,7 @@ export const charactersMethods = {
     this.cardImporting = true;
     this.error = '';
     try {
-      const data = await httpApi.importCharacter(file);
-      await this.loadCharacters();
-      const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
-      if (created) await this.selectCharacter(created, true);
+      await this.importCharacterFile(file);
     } catch (error) {
       this.showError(error.message, 'Import failed');
     } finally {

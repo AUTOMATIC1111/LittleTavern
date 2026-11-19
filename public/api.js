@@ -23,6 +23,7 @@ import {
 } from './extension-core/services.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
+import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
@@ -153,6 +154,17 @@ import {
  * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component shown in the middle pane.
  * @property {Object} [props] Props passed to the component.
+ */
+
+/**
+ * @typedef {Object} FileImportHandler
+ * @property {string} id Stable id, e.g. 'characters.card'.
+ * @property {(file: File) => boolean|Promise<boolean>} [accept] Cheap check by name or type.
+ * @property {(file: File) => boolean|Promise<boolean>} [inspect] Deep check; may read the file.
+ * @property {(file: File) => (void|string|Object|Promise<void|string|Object>)} handle
+ *   Performs the import. Return a string or a toast object with type, title, and message
+ *   to show it; return nothing to stay silent.
+ * @property {number} [order] Handlers run from the lowest order to the highest.
  */
 
 /**
@@ -454,6 +466,27 @@ export const api = Object.freeze({
      */
     registerPrompt(prompt) {
       return registerContextPrompt(prompt);
+    }
+  }),
+
+  imports: Object.freeze({
+    /**
+     * Register a handler for files dropped onto the app.
+     * Handlers are asked in order; the first one whose accept() and inspect()
+     * both pass receives the file. Base character card import uses this too.
+     * @param {FileImportHandler} handler
+     * @returns {() => void} Unregister function.
+     */
+    register(handler) {
+      return registerImportHandler(handler);
+    },
+
+    /**
+     * List registered import handlers.
+     * @returns {{id: string, order: number}[]}
+     */
+    list() {
+      return importHandlers.map(handler => ({ id: handler.id, order: handler.order }));
     }
   }),
 

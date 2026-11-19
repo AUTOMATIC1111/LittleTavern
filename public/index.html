@@ -40,6 +40,9 @@
     </div>
 
     <div v-else class="app-shell">
+      <div v-if="fileDragActive" class="file-drop-overlay" aria-hidden="true">
+        <div class="file-drop-message">Drop to import</div>
+      </div>
       <header class="topbar">
         <div class="topbar-side">
           <button type="button" class="tab" :class="{ active: chatPanelOpen && sidebarTab === 'chats' }" :aria-pressed="chatPanelOpen && sidebarTab === 'chats'" title="Chats" aria-label="Toggle chat list" @click="toggleChats">

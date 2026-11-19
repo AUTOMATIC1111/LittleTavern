@@ -4394,6 +4394,29 @@ small {
   pointer-events: none;
 }
 
+.file-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  background: rgba(15, 17, 21, 0.72);
+}
+
+.file-drop-message {
+  padding: 20px 34px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .toast-overlay .toast-item {
   pointer-events: auto;
 }

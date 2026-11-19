@@ -23,6 +23,7 @@ import { settingsMethods, settingsComputed } from './app/settings.js';
 import { charactersMethods, charactersComputed, charactersWatch } from './app/characters.js';
 import { chatMethods, chatComputed } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
+import { filesMethods } from './app/files.js';
 
 const TAB_SHORT_LABELS = {
   chat: 'CHAT',
@@ -112,6 +113,10 @@ export const appOptions = {
       characterSaving: false,
       characterError: '',
       cardImporting: false,
+      fileDragActive: false,
+      fileImporting: false,
+      fileDropCleanup: null,
+      importHandlerCleanup: null,
       avatarPendingFile: null,
       avatarPendingUrl: '',
       avatarRemovePending: false,
@@ -243,6 +248,7 @@ export const appOptions = {
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('click', this.handleDocumentClick);
+    this.setupFileDrop();
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
   },
@@ -250,6 +256,8 @@ export const appOptions = {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('click', this.handleDocumentClick);
+    this.fileDropCleanup?.();
+    this.importHandlerCleanup?.();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();
     this.flushUiSettingsSave();
@@ -263,6 +271,7 @@ export const appOptions = {
     ...charactersMethods,
     ...chatMethods,
     ...generationMethods,
+    ...filesMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },

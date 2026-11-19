@@ -37,6 +37,7 @@ public/app/chat.js: chat selection, persistence, prompt assembly, swipes, confli
 public/app/context.js: context builder loading, block editing, lifecycle prompts, and import and export methods and computed state
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
+public/app/files.js: dropped file handling and base character card import handler registration
 public/app/images.js: message image memory, attach, remove, reconcile, restore, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, and backend methods and computed state
 public/app/settings.js: UI settings, session preferences, toasts, tabs, and panel methods and computed state
@@ -44,6 +45,8 @@ public/forms.js: character and provider form defaults, card mapping, and form ch
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
+public/card-files.js: dropped file checks for PNG character card metadata and JSON character card shapes
+public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
 public/http.js: client HTTP helpers including image generation, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, image generation, message images, and provider metadata
@@ -53,6 +56,7 @@ public/extension-core/buttons.js: action button scopes, placement catalog, menu 
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state
+public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
 public/extension-core/storage.js: per-user extension data client
 public/extension-core/loader.js: enabled extension loader
 public/extension-core/tools.js: tool registry with optional groups, pending labels, and human-facing summaries
@@ -163,6 +167,7 @@ tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, mapping, and change detection tests
 tests/session-prefs.test.js: per-user preference key, read, write, clear, and legacy UI settings tests
 tests/extension-clients.test.js: message editing, context compaction, and stats setup, registration, transform, tool, and teardown tests
+tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
 tests/generation-runner.test.js: streamed round metadata, tool execution, unknown tools, limits, and errors tests
 tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
