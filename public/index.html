@@ -504,12 +504,30 @@
                 <p v-if="avatarError" class="error">{{ avatarError }}</p>
                 <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
                 <div class="edit-tabs" role="tablist" aria-label="Character edit sections">
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" @click="selectCharacterEditTab('main')">Main</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" @click="selectCharacterEditTab('greetings')">Greetings</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" @click="selectCharacterEditTab('overrides')">Overrides</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" @click="selectCharacterEditTab('lorebook')">Lorebook</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" @click="selectCharacterEditTab('metadata')">Metadata</button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" @click="selectCharacterEditTab('persona')">Persona</button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" @click="selectCharacterEditTab('main')">
+                    <span class="icon icon-char-main" aria-hidden="true"></span>
+                    Main
+                  </button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" @click="selectCharacterEditTab('greetings')">
+                    <span class="icon icon-char-greetings" aria-hidden="true"></span>
+                    Greetings
+                  </button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" @click="selectCharacterEditTab('overrides')">
+                    <span class="icon icon-char-overrides" aria-hidden="true"></span>
+                    Overrides
+                  </button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" @click="selectCharacterEditTab('lorebook')">
+                    <span class="icon icon-char-lorebook" aria-hidden="true"></span>
+                    Lorebook
+                  </button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" @click="selectCharacterEditTab('metadata')">
+                    <span class="icon icon-char-metadata" aria-hidden="true"></span>
+                    Metadata
+                  </button>
+                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" @click="selectCharacterEditTab('persona')">
+                    <span class="icon icon-persona" aria-hidden="true"></span>
+                    Persona
+                  </button>
                 </div>
                 <div class="edit-tab-content">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
