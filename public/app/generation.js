@@ -1,0 +1,324 @@
+import { streamGenerate } from '../http.js';
+import { MarkdownStreamParser } from '../parser.js';
+import { runGenerationRounds } from '../generation-runner.js';
+import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
+import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { begin as beginActivity, cancel as cancelExtensionActivity, end as endActivity } from '../extension-core/activity.js';
+import { collectGenerationOptions } from '../extension-core/registry.js';
+
+let streamParser = null;
+
+export const generationMethods = {
+  resetStreamState() {
+    this.streamingText = '';
+    this.streamingReasoning = '';
+    this.streamingParts = [];
+    this.streamingHasContent = false;
+    this.draftReasoningOpen = false;
+    this.swipeTargetIndex = null;
+    streamParser = null;
+  },
+  appendStreamingText(text) {
+    let part = this.streamingParts[this.streamingParts.length - 1];
+    if (!part || part.type !== 'text') {
+      part = { type: 'text', text: '', blocks: [], draft: '' };
+      this.streamingParts.push(part);
+      streamParser = new MarkdownStreamParser({ images: this.uiSettings.allowImages, html: this.uiSettings.renderChatHtml });
+    }
+    part.text += text;
+    const result = streamParser.feed(text);
+    if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
+    part.draft = result.currentLineHtml;
+    this.streamingText += text;
+    if (!this.streamingHasContent) {
+      this.streamingHasContent = true;
+      this.draftReasoningOpen = false;
+    }
+  },
+  appendStreamingReasoning(text) {
+    let part = this.streamingParts[this.streamingParts.length - 1];
+    if (!part || part.type !== 'reasoning') {
+      part = { type: 'reasoning', text: '' };
+      this.streamingParts.push(part);
+      this.draftReasoningOpen = true;
+    }
+    part.text += text;
+    this.streamingReasoning += text;
+  },
+  streamingToolPart(part) {
+    const item = {
+      type: 'tool',
+      callId: part.callId || '',
+      name: part.name || '',
+      arguments: part.arguments || '',
+      result: part.result || '',
+      display: part.display || '',
+      error: part.error || ''
+    };
+    if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+    if (part.hidden === true) item.hidden = true;
+    if (part.pending === true) {
+      item.pending = true;
+      if (typeof part.pendingLabel === 'string') item.pendingLabel = part.pendingLabel;
+    }
+    return item;
+  },
+  pushStreamingTool(part) {
+    this.streamingParts.push(this.streamingToolPart(part));
+    this.scrollMessagesToBottom();
+  },
+  replaceStreamingTool(callId, part) {
+    const item = this.streamingToolPart(part);
+    const index = this.streamingParts.findIndex(current => current.type === 'tool' && current.callId === callId);
+    if (index === -1) {
+      this.streamingParts.push(item);
+    } else {
+      this.streamingParts.splice(index, 1, item);
+    }
+    this.scrollMessagesToBottom();
+  },
+  generateSwipe(index) {
+    if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
+    this.generateReply({ swipeIndex: index });
+  },
+  finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
+    if (!snapshot) return false;
+    const { text, reasoning, startedAt, finishedAt } = snapshot;
+    const extra = buildGenerationExtra(reasoning, meta, generationExtra);
+    if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
+    else delete extra.parts;
+    const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
+    this.messages.push({
+      name: this.selectedCharacter.name,
+      is_user: false,
+      is_system: false,
+      send_date: finishedAt,
+      mes: text,
+      extra,
+      gen_started: startedAt,
+      gen_finished: finishedAt,
+      swipes: [text],
+      swipe_id: 0,
+      swipe_info: [info]
+    });
+    this.scrollMessagesToBottom();
+    return true;
+  },
+  finalizeSwipeMessage(index, snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
+    if (!snapshot) return false;
+    const message = this.messages[index];
+    if (!message) return false;
+    this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta, generationExtra));
+    this.scrollMessagesToBottom();
+    return true;
+  },
+  generationSnapshot() {
+    const parts = cleanParts(this.streamingParts);
+    const text = parts.filter(part => part.type === 'text').map(part => part.text).join('').trim();
+    const reasoning = parts.filter(part => part.type === 'reasoning').map(part => part.text).join('\n\n').trim();
+    const hasTool = parts.some(part => part.type === 'tool');
+    if ((!text && !reasoning && !hasTool) || !this.selectedCharacter) return null;
+    const finishedAt = new Date().toISOString();
+    return {
+      text,
+      reasoning,
+      parts: needsStoredParts(parts) ? parts : [],
+      startedAt: this.generationStartedAt || finishedAt,
+      finishedAt
+    };
+  },
+  stopGeneration() {
+    if (this.generationController) this.generationController.abort();
+  },
+  submitComposer() {
+    if (this.isGenerating) {
+      this.stopGeneration();
+      return;
+    }
+    if (this.extensionCanCancel) {
+      cancelExtensionActivity();
+      return;
+    }
+    this.sendMessage();
+  },
+  async sendMessage() {
+    if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+    if (!this.selectedChat || !this.selectedCharacter) return;
+    const text = this.draftMessage.trim();
+    this.error = '';
+    if (!text) {
+      this.draftMessage = '';
+      const last = this.messages[this.messages.length - 1];
+      const continuation = !last || !last.is_user;
+      await this.generateReply({ continuation });
+      return;
+    }
+    this.sendingMessage = true;
+    try {
+      this.draftMessage = '';
+      this.followChatEnd = true;
+      this.messages.push({
+        name: this.activeUserName,
+        is_user: true,
+        is_system: false,
+        send_date: new Date().toISOString(),
+        mes: text,
+        extra: {}
+      });
+      this.scrollMessagesToBottom();
+      this.$nextTick(() => this.$refs.composerInput?.focus());
+      try {
+        await this.persistChat(this.messages, { source: 'user-message' });
+        emitExtensionEvent('messagesChanged', {
+          source: 'user-message',
+          messages: cloneMessages(this.messages),
+          chat: this.chatInfo()
+        });
+      } catch (error) {
+        if (error.status === 409) return;
+        this.messages.pop();
+        this.draftMessage = text;
+        this.showError(error.message, 'Save failed');
+        return;
+      }
+    } finally {
+      this.sendingMessage = false;
+    }
+    await this.generateReply();
+  },
+  async generateReply(options = {}) {
+    if (!this.selectedCharacter || !this.selectedChat) return;
+    const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
+    const continuation = options.continuation === true && swipeIndex === null;
+    this.isGenerating = true;
+    if (swipeIndex === null) this.followChatEnd = true;
+    beginActivity('generating');
+    this.resetStreamState();
+    streamParser = null;
+    this.swipeTargetIndex = swipeIndex;
+    this.generationStartedAt = null;
+    this.error = '';
+    emitExtensionEvent('generationStarted', {
+      chat: this.chatInfo(),
+      targetIndex: swipeIndex,
+      continuation
+    });
+    const controller = new AbortController();
+    this.generationController = controller;
+    const generationExtra = {};
+    const generationState = {
+      model: null,
+      usage: null,
+      timings: null,
+      finishReason: null,
+      logprobs: [],
+      images: []
+    };
+    let finalized = false;
+    const generationMeta = () => ({
+      model: generationState.model,
+      usage: generationState.usage,
+      timings: generationState.timings,
+      finishReason: generationState.finishReason,
+      logprobs: generationState.logprobs,
+      continuation
+    });
+    if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
+
+    try {
+      await this.ensureToolsLoaded();
+      const toolDefinitions = this.enabledToolDefinitions();
+      const toolMap = this.enabledToolMap();
+      const end = swipeIndex === null ? this.messages.length : swipeIndex;
+      const built = await this.assemblePrompt({
+        end,
+        mode: swipeIndex === null ? 'generation' : 'swipe',
+        targetIndex: swipeIndex,
+        targetMessage: swipeIndex === null ? null : this.messages[swipeIndex],
+        continuation,
+        generationExtra,
+        inputIndexMode: swipeIndex === null ? 'last-user' : 'none'
+      });
+      const prompt = built.messages;
+      const requestOptions = collectGenerationOptions({
+        chat: this.chatInfo(),
+        mode: swipeIndex === null ? 'generation' : 'swipe',
+        targetIndex: swipeIndex
+      });
+      if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
+      this.generationStartedAt = new Date().toISOString();
+
+      const conversation = [...prompt];
+      await runGenerationRounds({
+        conversation,
+        requestOptions,
+        signal: controller.signal,
+        stream: streamGenerate,
+        getTool: name => toolMap.get(name),
+        chat: this.chatInfo(),
+        state: generationState,
+        onText: text => {
+          this.appendStreamingText(text);
+          emitExtensionEvent('streamDelta', { text });
+          this.scrollMessagesToBottom();
+        },
+        onReasoning: text => {
+          this.appendStreamingReasoning(text);
+          this.scrollMessagesToBottom();
+        },
+        onToolPending: part => this.pushStreamingTool(part),
+        onToolPart: part => this.replaceStreamingTool(part.callId, part),
+        onToolLimit: () => this.showError('Tool call limit reached', 'Generation stopped'),
+        onAbort: () => controller.abort()
+      });
+
+      const snapshot = this.generationSnapshot();
+      const meta = generationMeta();
+      const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
+      finalized = true;
+      if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
+      await this.persistChat();
+      if (added) {
+        emitExtensionEvent('messagesChanged', {
+          source: 'assistant-message',
+          messages: cloneMessages(this.messages),
+          chat: this.chatInfo()
+        });
+      }
+      await this.loadChats(this.selectedCharacter);
+    } catch (error) {
+      const aborted = error?.name === 'AbortError';
+      const snapshot = finalized ? null : this.generationSnapshot();
+      const meta = generationMeta();
+      const added = snapshot
+        ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
+        : false;
+      if (added) {
+        await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
+        try {
+          await this.persistChat();
+          emitExtensionEvent('messagesChanged', {
+            source: 'assistant-message',
+            messages: cloneMessages(this.messages),
+            chat: this.chatInfo()
+          });
+        } catch (persistError) {
+          this.showError(persistError.message, 'Save failed');
+        }
+      }
+      if (!aborted) this.showError(error.message, 'Backend error');
+      if (this.selectedCharacter) {
+        try {
+          await this.loadChats(this.selectedCharacter);
+        } catch {}
+      }
+    } finally {
+      this.isGenerating = false;
+      endActivity('generating');
+      this.generationController = null;
+      this.resetStreamState();
+      this.generationStartedAt = null;
+      emitExtensionEvent('generationFinished', { chat: this.chatInfo() });
+    }
+  },
+};

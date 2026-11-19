@@ -1,0 +1,263 @@
+import { api as httpApi } from '../http.js';
+import { addMessageImage, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
+import { emit as emitExtensionEvent } from '../extension-core/events.js';
+
+const imageMemory = new Map();
+const MAX_MEMORY_IMAGES = 50;
+
+function base64ToBlob(base64, mime) {
+  const binary = atob(String(base64 ?? ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: mime || 'image/png' });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function rememberImage(id, blob, dataUrl) {
+  if (!id) return;
+  imageMemory.delete(id);
+  imageMemory.set(id, { blob, dataUrl });
+  while (imageMemory.size > MAX_MEMORY_IMAGES) {
+    imageMemory.delete(imageMemory.keys().next().value);
+  }
+}
+
+export const imagesMethods = {
+  async cacheChatImage(record) {
+    if (!record || imageMemory.has(record.id)) return;
+    try {
+      const response = await fetch(record.url, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+      const blob = await response.blob();
+      const dataUrl = await blobToDataUrl(blob);
+      rememberImage(record.id, blob, dataUrl);
+    } catch (error) {
+      console.error('Failed to cache removed chat image', error);
+    }
+  },
+  async reconcileChatImages(messages) {
+    if (!this.selectedCharacter) return;
+    const characterId = this.selectedCharacter.id;
+    const next = collectMessageImages(messages);
+    const previous = this.persistedImages instanceof Map ? this.persistedImages : new Map();
+    const server = this.serverImages instanceof Set ? this.serverImages : new Set();
+
+    for (const [id, record] of previous) {
+      if (next.has(id)) continue;
+      await this.cacheChatImage(record);
+      if (!server.has(id)) continue;
+      try {
+        await httpApi.deleteCharacterImage(characterId, id);
+      } catch (error) {
+        console.error('Failed to delete chat image', error);
+      }
+      server.delete(id);
+    }
+
+    for (const [id] of next) {
+      if (previous.has(id)) continue;
+      if (server.has(id)) continue;
+      const cached = imageMemory.get(id);
+      if (!cached?.blob) {
+        server.add(id);
+        continue;
+      }
+      try {
+        await httpApi.uploadCharacterImage(characterId, cached.blob, { id });
+        server.add(id);
+      } catch (error) {
+        console.error('Failed to restore chat image', error);
+      }
+    }
+
+    this.persistedImages = next;
+    this.serverImages = server;
+  },
+  async uploadMessageImage(image) {
+    if (!this.selectedCharacter) throw new Error('No character is selected');
+    const mime = typeof image.mime === 'string' && image.mime ? image.mime : 'image/png';
+    const blob = base64ToBlob(image.base64, mime);
+    let upload;
+    try {
+      const data = await httpApi.uploadCharacterImage(this.selectedCharacter.id, blob);
+      upload = data?.image;
+      if (!upload?.id || !upload?.url) throw new Error('Image upload failed');
+    } catch (error) {
+      throw new Error(error.message || 'Image upload failed');
+    }
+
+    const record = {
+      id: upload.id,
+      url: upload.url,
+      mime: upload.mime || mime,
+      width: Number.isInteger(image.width) ? image.width : null,
+      height: Number.isInteger(image.height) ? image.height : null,
+      createdAt: new Date().toISOString()
+    };
+    const imageMime = upload.mime || mime;
+    rememberImage(record.id, blob, `data:${imageMime};base64,${image.base64}`);
+    this.serverImages.add(record.id);
+    return record;
+  },
+  async attachGeneratedImages(index, images) {
+    if (!Array.isArray(images) || images.length === 0) return;
+    const message = this.messages[index];
+    if (!message) return;
+    for (const image of images) {
+      try {
+        const record = await this.uploadMessageImage(image);
+        addMessageImage(message, record);
+      } catch (error) {
+        console.error('Failed to attach generated image', error);
+      }
+    }
+  },
+  async extensionAttachImage(index, image, options = {}) {
+    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (!image || typeof image !== 'object' || typeof image.base64 !== 'string' || !image.base64) {
+      throw new Error('Image data is required');
+    }
+
+    const record = await this.uploadMessageImage(image);
+    const previousMessages = this.messages;
+    const previousRevision = this.chatRevision;
+    const messages = cloneMessages(this.messages);
+    addMessageImage(messages[index], record);
+    this.messages = messages;
+    try {
+      await this.persistChat();
+    } catch (error) {
+      if (error.status !== 409) {
+        this.messages = previousMessages;
+        this.chatRevision = previousRevision;
+        this.refreshChatSummary();
+        this.serverImages.delete(record.id);
+        imageMemory.delete(record.id);
+        try {
+          await httpApi.deleteCharacterImage(this.selectedCharacter.id, record.id);
+        } catch (cleanupError) {
+          console.error('Failed to remove unused chat image', cleanupError);
+        }
+      }
+      throw error;
+    }
+
+    const chat = this.chatInfo();
+    this.scrollMessagesToBottom();
+    emitExtensionEvent('messagesChanged', {
+      source: options.source || 'image-add',
+      messages: cloneMessages(this.messages),
+      chat
+    });
+    return record;
+  },
+  async extensionRemoveImage(index, imageId, options = {}) {
+    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
+    const previousMessages = this.messages;
+    const previousRevision = this.chatRevision;
+    const messages = cloneMessages(this.messages);
+    removeMessageImageRecord(messages[index], imageId);
+    this.messages = messages;
+    try {
+      await this.persistChat();
+    } catch (error) {
+      if (error.status !== 409) {
+        this.messages = previousMessages;
+        this.chatRevision = previousRevision;
+        this.refreshChatSummary();
+      }
+      throw error;
+    }
+    const chat = this.chatInfo();
+    emitExtensionEvent('messagesChanged', {
+      source: options.source || 'image-remove',
+      messages: cloneMessages(this.messages),
+      chat
+    });
+    return chat;
+  },
+  messageImages(message) {
+    return messageImageRecords(message);
+  },
+  messageImageSrc(image) {
+    return imageMemory.get(image?.id)?.dataUrl || image?.url || '';
+  },
+  openImageDialog(image) {
+    const src = this.messageImageSrc(image);
+    if (!src) return;
+    this.imageDialogSrc = src;
+    this.imageDialogAlt = 'Attached image';
+    this.imageDialogOpen = true;
+  },
+  closeImageDialog() {
+    this.imageDialogOpen = false;
+    this.imageDialogSrc = '';
+    this.imageDialogAlt = '';
+  },
+  async removeMessageImage(index, imageId) {
+    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
+    try {
+      await this.extensionRemoveImage(index, imageId, { source: 'image-remove' });
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
+  triggerAvatarUpload() {
+    if (this.extensionBusy) return;
+    this.$refs.avatarInput?.click();
+  },
+  clearPendingAvatarUpload() {
+    if (this.avatarPendingUrl) URL.revokeObjectURL(this.avatarPendingUrl);
+    this.avatarPendingFile = null;
+    this.avatarPendingUrl = '';
+  },
+  uploadAvatar(event) {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file || !this.selectedCharacter) return;
+    this.clearPendingAvatarUpload();
+    this.avatarPendingFile = file;
+    this.avatarPendingUrl = URL.createObjectURL(file);
+    this.avatarRemovePending = false;
+    this.avatarError = '';
+  },
+  requestAvatarRemoval() {
+    if (this.extensionBusy) return;
+    if (!this.selectedCharacter?.hasAvatar && !this.avatarPendingUrl) return;
+    const hadPersistedAvatar = Boolean(this.selectedCharacter?.hasAvatar);
+    this.clearPendingAvatarUpload();
+    this.avatarRemovePending = hadPersistedAvatar;
+    this.avatarError = '';
+  },
+};
+
+export const imagesComputed = {
+  avatarPreviewUrl() {
+    if (this.avatarRemovePending) return '';
+    if (this.avatarPendingUrl) return this.avatarPendingUrl;
+    return this.selectedCharacter?.hasAvatar ? this.selectedCharacter.avatarUrl : '';
+  },
+  avatarCanRemove() {
+    return Boolean(this.avatarPreviewUrl);
+  },
+};

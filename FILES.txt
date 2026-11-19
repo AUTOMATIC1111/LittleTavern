@@ -31,7 +31,15 @@ lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
-public/app-options.js: Vue application state, session flow, tool calling loop, settings categories, message image attachments, HTML rendering settings, in-memory image recovery, and exported app options
+public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
+public/app/characters.js: character list, selection, editor, paging, token counts, and import methods and computed state
+public/app/chat.js: chat selection, persistence, prompt assembly, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/context.js: context builder loading, block editing, lifecycle prompts, and import and export methods and computed state
+public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
+public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
+public/app/images.js: message image memory, attach, remove, reconcile, restore, and avatar image methods and computed state
+public/app/providers.js: provider connections, parameters, model listing, testing, and backend methods and computed state
+public/app/settings.js: UI settings, session preferences, toasts, tabs, and panel methods and computed state
 public/forms.js: character and provider form defaults, card mapping, and form change checks
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
@@ -146,6 +154,7 @@ tests/message-editing-validation.test.js: tool call request and result validatio
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
+tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests
 tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, and corrupt registry startup tests

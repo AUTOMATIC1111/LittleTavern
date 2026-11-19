@@ -1,0 +1,469 @@
+import { api as httpApi } from '../http.js';
+import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
+
+export const providersMethods = {
+  providerParamsChanged(raw, stored) {
+    return paramsChanged(raw, stored);
+  },
+  async ensureBackendInfo() {
+    if (!this.backendsLoaded) {
+      try {
+        await this.loadBackends();
+      } catch {}
+    }
+    if (!this.providersLoaded) {
+      try {
+        await this.loadProviders();
+      } catch {}
+    }
+  },
+  async loadBackends() {
+    try {
+      const data = await httpApi.backends();
+      this.backends = data.backends;
+    } finally {
+      this.backendsLoaded = true;
+    }
+  },
+  async loadProviders() {
+    try {
+      const data = await httpApi.providers();
+      this.providers = data.providers;
+      this.activeProviderId = data.defaultProvider;
+    } finally {
+      this.providersLoaded = true;
+    }
+  },
+  startNewProvider() {
+    this.providerOriginalId = null;
+    this.providerForm = emptyProviderForm();
+    this.providerApiKeyDirty = false;
+    this.parameterDialogOpen = false;
+    this.providerTesting = false;
+    this.providerTestResult = null;
+    this.providerTestError = '';
+    this.providerError = '';
+  },
+  editProvider(provider) {
+    this.providerOriginalId = provider.id;
+    this.providerForm = {
+      id: provider.id,
+      type: provider.type || 'generic',
+      baseUrl: provider.baseUrl,
+      apiKey: '',
+      defaultModel: provider.defaultModel,
+      defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
+      clearApiKey: false
+    };
+    this.providerApiKeyDirty = false;
+    this.parameterDialogOpen = false;
+    this.providerTesting = false;
+    this.providerTestResult = null;
+    this.providerTestError = '';
+    this.providerError = '';
+  },
+  onProviderTypeChange() {
+    const backend = this.selectedBackend;
+    this.providerApiKeyDirty = false;
+    this.parameterDialogOpen = false;
+    this.providerTestResult = null;
+    this.providerTestError = '';
+    if (!backend) return;
+    if (!this.providerForm.baseUrl.trim() && backend.defaultBaseUrl) {
+      this.providerForm.baseUrl = backend.defaultBaseUrl;
+    }
+  },
+  isSliderParameter(field) {
+    if (field.type !== 'number' && field.type !== 'integer') return false;
+    if (!Number.isFinite(field.min) || !Number.isFinite(field.max)) return false;
+    return field.max > field.min && field.max - field.min <= 1000;
+  },
+  isWideParameter(field) {
+    return field.type === 'text' || field.type === 'json' || field.type === 'string-list';
+  },
+  parameterStep(field) {
+    if (Number.isFinite(field.step)) return field.step;
+    return field.type === 'integer' ? 1 : 'any';
+  },
+  parameterPlaceholder(field) {
+    if (field.type === 'json') return '{}';
+    if (field.type === 'string-list') return 'One value per line';
+    if (field.type === 'text') return 'unset';
+    return 'unset';
+  },
+  parameterRows(field) {
+    if (field.type === 'json') return 6;
+    if (field.type === 'text') return 5;
+    if (field.type === 'string-list') return 4;
+    return 4;
+  },
+  parameterValueToEditor(field, value) {
+    if (field.type === 'boolean') {
+      if (value === true) return 'true';
+      if (value === false) return 'false';
+      return '';
+    }
+    if (field.type === 'string-list') {
+      if (Array.isArray(value)) return value.map(item => String(item)).join('\n');
+      return value === undefined || value === null ? '' : String(value);
+    }
+    if (field.type === 'json') {
+      try {
+        return JSON.stringify(value, null, 2);
+      } catch {
+        return '';
+      }
+    }
+    return value === undefined || value === null ? '' : String(value);
+  },
+  parameterEditorToValue(field, raw) {
+    const label = field.label || field.name;
+    if (field.type === 'boolean') {
+      if (raw === '' || raw === null || raw === undefined) return { set: false };
+      return { set: true, value: raw === 'true' };
+    }
+    if (field.type === 'number' || field.type === 'integer') {
+      if (raw === '' || raw === null || raw === undefined) return { set: false };
+      const value = Number(raw);
+      if (!Number.isFinite(value)) throw new Error(`${label} must be a number.`);
+      return { set: true, value };
+    }
+    if (field.type === 'string-list') {
+      if (typeof raw !== 'string' || !raw.trim()) return { set: false };
+      return {
+        set: true,
+        value: raw.split(/\r?\n/).map(item => item.trim()).filter(item => item.length > 0)
+      };
+    }
+    if (field.type === 'json') {
+      if (typeof raw !== 'string' || !raw.trim()) return { set: false };
+      try {
+        return { set: true, value: JSON.parse(raw) };
+      } catch {
+        throw new Error(`${label} must be valid JSON.`);
+      }
+    }
+    if (field.type === 'enum') {
+      if (raw === '' || raw === null || raw === undefined) return { set: false };
+      const option = (field.options || []).find(item => String(item.value) === String(raw));
+      return { set: true, value: option ? option.value : raw };
+    }
+    if (raw === '' || raw === null || raw === undefined) return { set: false };
+    return { set: true, value: String(raw) };
+  },
+  openParameterDialog() {
+    this.parameterDialogError = '';
+    this.providerError = '';
+    let parsed;
+    try {
+      parsed = JSON.parse(this.providerForm.defaultParams || '{}');
+    } catch {
+      this.providerError = 'Request parameters must be valid JSON before using the editor.';
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      this.providerError = 'Request parameters must be a JSON object before using the editor.';
+      return;
+    }
+
+    const fields = this.providerParameterFields;
+    const names = new Set(fields.map(field => field.name));
+    const values = {};
+    for (const field of fields) {
+      values[field.name] = Object.prototype.hasOwnProperty.call(parsed, field.name)
+        ? this.parameterValueToEditor(field, parsed[field.name])
+        : '';
+    }
+    const extra = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!names.has(key)) extra[key] = value;
+    }
+
+    this.parameterDialogValues = values;
+    this.parameterDialogOrder = Object.keys(parsed);
+    this.parameterDialogExtra = JSON.stringify(extra, null, 2);
+    this.parameterDialogOpen = true;
+  },
+  closeParameterDialog() {
+    this.parameterDialogOpen = false;
+    this.parameterDialogError = '';
+  },
+  saveParameterDialog() {
+    this.parameterDialogError = '';
+    let extra;
+    try {
+      extra = JSON.parse(this.parameterDialogExtra || '{}');
+    } catch {
+      this.parameterDialogError = 'Extra parameters must be valid JSON.';
+      return;
+    }
+    if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
+      this.parameterDialogError = 'Extra parameters must be a JSON object.';
+      return;
+    }
+
+    const fields = this.providerParameterFields;
+    const extraValues = { ...extra };
+    for (const field of fields) delete extraValues[field.name];
+
+    const knownValues = {};
+    for (const field of fields) {
+      try {
+        const converted = this.parameterEditorToValue(field, this.parameterDialogValues[field.name]);
+        if (converted.set) knownValues[field.name] = converted.value;
+      } catch (error) {
+        this.parameterDialogError = error.message;
+        return;
+      }
+    }
+
+    const result = {};
+    for (const key of this.parameterDialogOrder) {
+      if (Object.prototype.hasOwnProperty.call(knownValues, key)) {
+        result[key] = knownValues[key];
+      } else if (Object.prototype.hasOwnProperty.call(extraValues, key)) {
+        result[key] = extraValues[key];
+      }
+    }
+    for (const field of fields) {
+      if (Object.prototype.hasOwnProperty.call(knownValues, field.name)) {
+        result[field.name] = knownValues[field.name];
+      }
+    }
+    for (const [key, value] of Object.entries(extraValues)) {
+      if (!Object.prototype.hasOwnProperty.call(result, key)) result[key] = value;
+    }
+
+    this.providerForm.defaultParams = JSON.stringify(result, null, 2);
+    this.parameterDialogOpen = false;
+  },
+  buildProviderPayload() {
+    const id = this.providerForm.id.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)) {
+      throw new Error('Connection id must use lowercase letters, numbers, and hyphens.');
+    }
+    if (!this.providerOriginalId && this.providers.some(provider => provider.id === id)) {
+      throw new Error('A connection with that id already exists.');
+    }
+    if (!this.providerForm.baseUrl.trim()) {
+      throw new Error('Base URL is required.');
+    }
+    let defaultParams;
+    try {
+      defaultParams = JSON.parse(this.providerForm.defaultParams || '{}');
+    } catch {
+      throw new Error('Request parameters must be valid JSON.');
+    }
+    if (!defaultParams || typeof defaultParams !== 'object' || Array.isArray(defaultParams)) {
+      throw new Error('Request parameters must be a JSON object.');
+    }
+    const payload = {
+      type: this.providerForm.type,
+      baseUrl: this.providerForm.baseUrl.trim(),
+      defaultModel: this.providerForm.defaultModel.trim(),
+      defaultParams
+    };
+    const apiKey = this.providerForm.apiKey.trim();
+    if (apiKey) payload.apiKey = apiKey;
+    else if (this.providerForm.clearApiKey) payload.clearApiKey = true;
+    return { id, payload };
+  },
+  async loadProviderModelOptions() {
+    this.providerError = '';
+    this.providerTestError = '';
+    const built = this.buildProviderPayload();
+    const data = await httpApi.providerModels(built.id, built.payload);
+    const models = data.models || [];
+    return models.map(model => ({
+      value: model.id,
+      label: model.name,
+      description: model.name !== model.id ? model.id : ''
+    }));
+  },
+  handleProviderPickerError(message) {
+    this.providerError = '';
+    this.providerTestResult = null;
+    this.providerTestError = message;
+  },
+  async testProviderConnection() {
+    this.providerError = '';
+    this.providerTestError = '';
+    this.providerTestResult = null;
+    let built;
+    try {
+      built = this.buildProviderPayload();
+    } catch (error) {
+      this.providerTestError = error.message;
+      return;
+    }
+    this.providerTesting = true;
+    try {
+      this.providerTestResult = await httpApi.testProvider(built.id, built.payload);
+    } catch (error) {
+      this.providerTestError = error.message;
+    } finally {
+      this.providerTesting = false;
+    }
+  },
+  parameterLabel(key) {
+    const spaced = String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+  },
+  parameterValue(key, value) {
+    if (key === 'sizeBytes' && Number.isFinite(value)) return `${(value / 1e9).toFixed(1)} GB`;
+    if (key === 'parameterCount' && Number.isFinite(value)) return `${(value / 1e9).toFixed(1)}B`;
+    return String(value);
+  },
+  async saveProvider() {
+    this.providerError = '';
+    let built;
+    try {
+      built = this.buildProviderPayload();
+    } catch (error) {
+      this.providerError = error.message;
+      return;
+    }
+    this.providerSaving = true;
+    try {
+      const data = await httpApi.saveProvider(built.id, built.payload);
+      await this.loadProviders();
+      const saved = this.providers.find(provider => provider.id === data.provider.id);
+      if (saved) this.editProvider(saved);
+    } catch (error) {
+      this.showError(error.message, 'Connection not saved');
+    } finally {
+      this.providerSaving = false;
+    }
+  },
+  revertProviderChanges() {
+    const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+    if (!stored) return;
+    this.editProvider(stored);
+  },
+  async activateProvider() {
+    if (!this.providerOriginalId) return;
+    this.providerSaving = true;
+    this.providerError = '';
+    try {
+      await httpApi.saveProvider(this.providerOriginalId, { makeDefault: true });
+      await this.loadProviders();
+    } catch (error) {
+      this.showError(error.message, 'Connection not activated');
+    } finally {
+      this.providerSaving = false;
+    }
+  },
+  async deleteProvider() {
+    if (!this.providerOriginalId) return;
+    if (!window.confirm(`Delete connection "${this.providerOriginalId}"?`)) return;
+    this.providerSaving = true;
+    this.providerError = '';
+    try {
+      const data = await httpApi.deleteProvider(this.providerOriginalId);
+      this.providers = data.providers;
+      this.activeProviderId = data.defaultProvider;
+      if (this.providers.length > 0) {
+        const next = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
+        this.editProvider(next);
+      } else {
+        this.startNewProvider();
+      }
+    } catch (error) {
+      this.showError(error.message, 'Connection not deleted');
+    } finally {
+      this.providerSaving = false;
+    }
+  },
+  async openConnections() {
+    this.providerError = '';
+    this.providerSaving = false;
+    try {
+      await this.loadBackends();
+      await this.loadProviders();
+      if (this.providers.length > 0) {
+        const preferred = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
+        this.editProvider(preferred);
+      } else {
+        this.startNewProvider();
+      }
+    } catch (error) {
+      this.showError(error.message, 'Connections unavailable');
+    }
+  },
+};
+
+export const providersComputed = {
+  selectedProviderHasKey() {
+    return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
+  },
+  selectedProviderRequiresKey() {
+    return Boolean(this.selectedBackend && this.selectedBackend.requiresApiKey);
+  },
+  selectedBackend() {
+    return this.backends.find(backend => backend.id === this.providerForm.type) || null;
+  },
+  selectedBackendPlaceholder() {
+    return this.selectedBackend ? this.selectedBackend.baseUrlPlaceholder : 'http://localhost:8000/v1';
+  },
+  providerBackendSupportsModelListing() {
+    return Boolean(this.selectedBackend && this.selectedBackend.supportsModelListing);
+  },
+  providerParameterFields() {
+    return this.selectedBackend && Array.isArray(this.selectedBackend.requestParameters)
+      ? this.selectedBackend.requestParameters
+      : [];
+  },
+  providerParameterGroups() {
+    const groups = [];
+    for (const field of this.providerParameterFields) {
+      const name = field.group || 'Parameters';
+      let group = groups.find(item => item.name === name);
+      if (!group) {
+        group = { name, fields: [] };
+        groups.push(group);
+      }
+      group.fields.push(field);
+    }
+    return groups;
+  },
+  providerFieldChanges() {
+    const changes = {
+      type: false,
+      baseUrl: false,
+      apiKey: false,
+      defaultModel: false,
+      defaultParams: false
+    };
+    if (this.providerOriginalId === null) return changes;
+
+    const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+    if (!stored) return changes;
+
+    const form = this.providerForm;
+    changes.type = (form.type || 'generic') !== (stored.type || 'generic');
+    changes.baseUrl = form.baseUrl.trim() !== (stored.baseUrl || '');
+    changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
+    changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
+    changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
+    return changes;
+  },
+  providerHasChanges() {
+    if (this.providerOriginalId === null) return true;
+    return Object.values(this.providerFieldChanges).some(Boolean);
+  },
+  providerIsActive() {
+    return this.providerOriginalId !== null && this.providerOriginalId === this.activeProviderId;
+  },
+};
+
+export const providersWatch = {
+  activeProviderId() {
+    this.scheduleCharacterTokenCounts(0);
+  },
+  providers() {
+    this.scheduleCharacterTokenCounts(0);
+  },
+  backends() {
+    this.scheduleCharacterTokenCounts(0);
+  },
+};

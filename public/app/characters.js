@@ -1,0 +1,690 @@
+import { api as httpApi } from '../http.js';
+import { parseMarkdown } from '../parser.js';
+import { substitute } from '../context.js';
+import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
+import { clearLastChat } from '../session-prefs.js';
+
+function preloadImage(url) {
+  if (!url) return Promise.resolve();
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve();
+    image.onerror = () => resolve();
+    image.src = url;
+  });
+}
+
+export const charactersMethods = {
+  selectCharacterEditTab(tab) {
+    if (this.characterEditTab === tab) return;
+    this.characterEditTab = tab;
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
+  selectGreeting(index) {
+    if (index < 0 || index >= this.characterGreetingList.length) return;
+    this.characterGreetingIndex = index;
+  },
+  greetingSnippet(text) {
+    const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
+    const value = substitute(text, name, this.activeUserName).replace(/\s+/g, ' ').trim();
+    return value || 'empty';
+  },
+  lorebookEntryTitle(entry, index) {
+    return entry?.name || entry?.comment || `Entry ${index + 1}`;
+  },
+  lorebookPositionLabel(entry) {
+    const labels = {
+      before_char: 'Before character',
+      after_char: 'After character',
+      0: 'Before character',
+      1: 'After character',
+      2: "Before author's note",
+      3: "After author's note",
+      4: 'At depth'
+    };
+    const position = entry?.position;
+    if (position === null || position === undefined || position === '') return '';
+    return labels[position] ?? `Position ${position}`;
+  },
+  addGreeting() {
+    this.characterEditForm.alternate_greetings.push('');
+    this.characterGreetingIndex = this.characterGreetingList.length - 1;
+  },
+  deleteGreeting(index) {
+    if (index < 0 || index >= this.characterGreetingList.length) return;
+    if (index === 0) {
+      if (this.characterEditForm.alternate_greetings.length) {
+        this.characterEditForm.first_mes = this.characterEditForm.alternate_greetings.shift();
+      } else {
+        this.characterEditForm.first_mes = '';
+      }
+    } else {
+      this.characterEditForm.alternate_greetings.splice(index - 1, 1);
+    }
+    if (this.characterGreetingIndex > index) this.characterGreetingIndex -= 1;
+    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1);
+  },
+  moveGreeting(fromIndex, toIndex) {
+    const greetings = [...this.characterGreetingList];
+    if (fromIndex < 0 || fromIndex >= greetings.length) return;
+    let target = toIndex;
+    if (target > fromIndex) target -= 1;
+    target = Math.max(0, Math.min(target, greetings.length - 1));
+    const selected = this.characterGreetingIndex;
+    const [moved] = greetings.splice(fromIndex, 1);
+    greetings.splice(target, 0, moved);
+    this.characterEditForm.first_mes = greetings[0] ?? '';
+    this.characterEditForm.alternate_greetings = greetings.slice(1);
+    if (selected === fromIndex) {
+      this.characterGreetingIndex = target;
+    } else if (fromIndex < selected && selected < toIndex) {
+      this.characterGreetingIndex = selected - 1;
+    } else if (toIndex <= selected && selected < fromIndex) {
+      this.characterGreetingIndex = selected + 1;
+    }
+  },
+  scheduleCharacterTokenCounts(delay = 500) {
+    if (this.characterTokenTimer) clearTimeout(this.characterTokenTimer);
+    const pending = { ...this.characterTokenPending };
+    for (const field of this.characterTokenStaleFields()) pending[field] = true;
+    this.characterTokenPending = pending;
+    const run = ++this.characterTokenRun;
+    if (delay <= 0) {
+      this.characterTokenTimer = null;
+      this.countCharacterFields(run);
+      return;
+    }
+    this.characterTokenTimer = setTimeout(() => {
+      this.characterTokenTimer = null;
+      this.countCharacterFields(run);
+    }, delay);
+  },
+  countTextWords(text) {
+    const trimmed = String(text ?? '').trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  },
+  characterTokenFields() {
+    const form = this.characterEditForm;
+    return [
+      ['name', form.name],
+      ['description', form.description],
+      ['personality', form.personality],
+      ['scenario', form.scenario],
+      ['mes_example', form.mes_example],
+      ['system_prompt', form.system_prompt],
+      ['post_history_instructions', form.post_history_instructions],
+      ['greeting', this.selectedGreetingText]
+    ].map(([field, value]) => [field, String(value ?? '')]);
+  },
+  characterTokenTarget() {
+    const provider = this.currentTokenProvider();
+    const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
+    const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
+    return {
+      provider,
+      canCountTokens,
+      unit: canCountTokens ? 'tokens' : 'words',
+      signature: provider ? `${provider.id}|${provider.type}|${provider.defaultModel || ''}` : null
+    };
+  },
+  characterTokenStaleFields() {
+    const target = this.characterTokenTarget();
+    const counts = this.characterTokenProvider === target.signature ? this.characterTokenCounts : {};
+    return this.characterTokenFields()
+      .filter(([field, text]) => {
+        const entry = counts[field];
+        return !entry || entry.unit !== target.unit || entry.failed || entry.text !== text;
+      })
+      .map(([field]) => field);
+  },
+  clearCharacterTokenPending(field) {
+    if (!this.characterTokenPending[field]) return;
+    const pending = { ...this.characterTokenPending };
+    delete pending[field];
+    this.characterTokenPending = pending;
+  },
+  characterFieldCount(field) {
+    if (this.characterTokenPending[field]) return '...';
+    const entry = this.characterTokenCounts[field];
+    if (!entry || !Number.isFinite(entry.count)) return '';
+    const unit = entry.unit === 'tokens' ? 'token' : 'word';
+    return `${entry.count} ${unit}${entry.count === 1 ? '' : 's'}`;
+  },
+  async countCharacterFields(run) {
+    if (!this.selectedCharacter) return;
+    await this.ensureBackendInfo();
+    if (run !== this.characterTokenRun) return;
+
+    const fields = this.characterTokenFields();
+    const target = this.characterTokenTarget();
+
+    if (this.characterTokenProvider !== target.signature) {
+      this.characterTokenProvider = target.signature;
+      this.characterTokenCounts = {};
+    }
+
+    const update = (field, entry) => {
+      this.characterTokenCounts = { ...this.characterTokenCounts, [field]: entry };
+      this.clearCharacterTokenPending(field);
+    };
+    const cached = (field, text, unit) => {
+      const entry = this.characterTokenCounts[field];
+      return entry && entry.unit === unit && !entry.failed && entry.text === text ? entry : null;
+    };
+
+    if (!target.canCountTokens) {
+      for (const [field, text] of fields) {
+        if (cached(field, text, 'words')) {
+          this.clearCharacterTokenPending(field);
+          continue;
+        }
+        update(field, { text, count: this.countTextWords(text), unit: 'words', failed: false });
+      }
+      return;
+    }
+
+    await Promise.all(fields.map(async ([field, text]) => {
+      if (cached(field, text, 'tokens')) {
+        this.clearCharacterTokenPending(field);
+        return;
+      }
+      if (!text.trim()) {
+        update(field, { text, count: 0, unit: 'tokens', failed: false });
+        return;
+      }
+      try {
+        const data = await httpApi.countTokens({ provider: target.provider.id, text });
+        if (run !== this.characterTokenRun) return;
+        const valid = Number.isFinite(data.count);
+        update(field, {
+          text,
+          count: valid ? data.count : this.countTextWords(text),
+          unit: valid ? 'tokens' : 'words',
+          failed: !valid
+        });
+      } catch {
+        if (run !== this.characterTokenRun) return;
+        update(field, { text, count: this.countTextWords(text), unit: 'words', failed: true });
+      }
+    }));
+  },
+  characterFieldChanged(field) {
+    return formFieldChanged(this.characterEditForm, this.characterEditOriginal, field);
+  },
+  greetingChanged(index) {
+    return greetingFieldChanged(this.characterGreetingList, this.characterEditOriginal, index);
+  },
+  personaFieldChanged(fieldId) {
+    if (!this.characterEditOriginal) return false;
+    const current = this.characterEditForm.persona_fields ?? [];
+    const original = this.characterEditOriginal.persona_fields ?? [];
+    return current.includes(fieldId) !== original.includes(fieldId);
+  },
+  async loadCharacterEditor() {
+    if (!this.selectedCharacter) {
+      this.characterEditId = null;
+      this.characterEditForm = emptyCharacterForm();
+      this.characterEditOriginal = null;
+      this.characterEditError = '';
+      return;
+    }
+    if (this.characterEditId === this.selectedCharacter.id) return;
+    this.characterEditLoading = true;
+    this.characterEditError = '';
+    try {
+      const data = await httpApi.character(this.selectedCharacter.id);
+      this.applyCharacterEditor(data.character);
+      this.characterCard = data.character;
+    } catch (error) {
+      this.characterEditError = error.message;
+      this.characterLorebook = null;
+      if (this.characterEditId !== this.selectedCharacter?.id) {
+        this.characterEditId = null;
+        this.characterEditForm = emptyCharacterForm();
+        this.characterEditOriginal = null;
+      }
+    } finally {
+      this.characterEditLoading = false;
+    }
+  },
+  applyCharacterEditor(card) {
+    const form = characterFormFromCard(card);
+    this.characterLorebook = card?.lorebook ?? null;
+    this.characterTokenCounts = {};
+    this.characterTokenPending = {};
+    this.characterTokenProvider = null;
+    this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
+    this.characterEditForm = {
+      ...form,
+      alternate_greetings: [...form.alternate_greetings],
+      persona_fields: [...form.persona_fields]
+    };
+    this.characterEditOriginal = {
+      ...form,
+      alternate_greetings: [...form.alternate_greetings],
+      persona_fields: [...form.persona_fields]
+    };
+    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
+    this.characterEditError = '';
+    this.clearPendingAvatarUpload();
+    this.avatarRemovePending = false;
+  },
+  revertCharacterEditor() {
+    if (!this.characterEditOriginal) return;
+    this.characterEditForm = {
+      ...this.characterEditOriginal,
+      alternate_greetings: [...this.characterEditOriginal.alternate_greetings],
+      persona_fields: [...this.characterEditOriginal.persona_fields]
+    };
+    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
+    this.characterEditError = '';
+    this.clearPendingAvatarUpload();
+    this.avatarRemovePending = false;
+  },
+  setPersonaOverride() {
+    if (!this.uiSettings.personaId) return;
+    this.characterEditForm.persona_override = this.uiSettings.personaId;
+  },
+  clearPersonaOverride() {
+    this.characterEditForm.persona_override = '';
+  },
+  async resolvePersona() {
+    const id = this.effectivePersonaId;
+    if (!id) return null;
+    try {
+      return (await httpApi.character(id)).character;
+    } catch {
+      return null;
+    }
+  },
+  async deleteSelectedCharacter() {
+    const character = this.selectedCharacter;
+    if (!character || this.extensionBusy || this.characterEditSaving) return;
+    const label = character.name || character.id;
+    if (!window.confirm(`Delete "${label}" and all of its chats? This cannot be undone.`)) return;
+    this.characterEditSaving = true;
+    this.error = '';
+    try {
+      await httpApi.deleteCharacter(character.id);
+      const saved = this.readLastChat();
+      if (saved?.characterId === character.id) clearLastChat(localStorage, this.user);
+      this.clearSelection();
+      await this.loadCharacters();
+      if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
+    } catch (error) {
+      this.showError(error.message);
+    } finally {
+      this.characterEditSaving = false;
+    }
+  },
+  async saveCharacterEditor() {
+    if (this.characterEditSaving || !this.selectedCharacter) return;
+    if (!this.characterEditForm.name.trim()) {
+      this.characterEditError = 'Name is required.';
+      return;
+    }
+    this.characterEditSaving = true;
+    this.characterEditError = '';
+    const previousFirstMes = this.characterEditOriginal?.first_mes ?? '';
+    const previousName = this.characterEditOriginal?.name ?? '';
+    try {
+      const payload = {
+        ...this.characterEditForm,
+        tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+      };
+      const data = await httpApi.updateCharacter(this.selectedCharacter.id, payload);
+      let character = data.character;
+      if (this.avatarPendingFile) {
+        const avatar = await httpApi.uploadAvatar(this.selectedCharacter.id, this.avatarPendingFile);
+        character = { ...character, ...avatar };
+        await preloadImage(character.avatarUrl);
+      }
+      if (this.avatarRemovePending) {
+        const avatar = await httpApi.removeAvatar(this.selectedCharacter.id);
+        character = { ...character, ...avatar };
+      }
+      this.applyCharacterEditor(character);
+      if (this.selectedCharacter) {
+        this.selectedCharacter = {
+          ...this.selectedCharacter,
+          hasAvatar: character.hasAvatar ?? false,
+          avatarUrl: character.avatarUrl ?? null
+        };
+      }
+      this.characterCard = character;
+      await this.loadCharacters();
+      const updated = this.characters.find(item => item.id === this.selectedCharacter.id) ?? await this.fetchCharacterMeta(this.selectedCharacter.id);
+      if (updated) this.selectedCharacter = updated;
+      if (this.selectedChat) this.selectedChat.characterName = character.name;
+      const greetingChanged = previousFirstMes !== (character.first_mes ?? '') || previousName !== character.name;
+      if (greetingChanged && this.selectedChat && !this.selectedChat.draft && this.selectedChat.characterId === this.selectedCharacter.id && this.messages.length <= 1 && !this.isGenerating && !this.chatConflict) {
+        await this.openChat({ name: this.selectedChat.name });
+      }
+    } catch (error) {
+      this.characterEditError = error.message;
+    } finally {
+      this.characterEditSaving = false;
+    }
+  },
+  async loadCharacters() {
+    const data = await httpApi.characters({
+      q: this.characterSearch.trim(),
+      sort: this.characterSort,
+      page: this.characterPage,
+      pageSize: this.uiSettings.characterPageSize,
+      seed: this.characterSort === 'random' ? this.characterOrderSeed : undefined
+    });
+    this.characters = data.characters;
+    this.personas = data.personas;
+    this.characterTotal = data.total;
+    this.characterAllTotal = data.allTotal;
+    this.characterPageCount = data.pageCount;
+    this.characterPage = data.page;
+    if (this.characterSort === 'random' && Number.isFinite(data.seed)) this.characterOrderSeed = data.seed;
+    if (this.selectedCharacter) {
+      const current = data.characters.find(character => character.id === this.selectedCharacter.id);
+      if (current) this.selectedCharacter = current;
+    }
+    if (this.uiSettings.personaId && !this.personas.some(persona => persona.id === this.uiSettings.personaId)) {
+      this.uiSettings = { ...this.uiSettings, personaId: '' };
+      if (this.portraitTarget === 'persona') this.portraitOpen = false;
+      this.saveUiSettings();
+    }
+  },
+  scheduleCharacterLoad() {
+    if (this.loading) return;
+    if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
+    this.characterLoadTimer = setTimeout(() => {
+      this.characterLoadTimer = null;
+      this.loadCharacters().catch(error => {
+        this.showError(error.message);
+      });
+    }, 200);
+  },
+  async fetchCharacterMeta(characterId) {
+    try {
+      const data = await httpApi.characterMeta(characterId);
+      return data.character ?? null;
+    } catch {
+      return null;
+    }
+  },
+  async goToCharacterPage(page) {
+    const next = Math.min(Math.max(1, page), this.characterPageCount);
+    if (next === this.characterPage) return;
+    this.characterPage = next;
+    try {
+      await this.loadCharacters();
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
+  setCharacterPageSize() {
+    const previous = this.uiSettings.characterPageSize;
+    const size = Math.min(200, Math.max(5, Math.round(Number(this.uiSettings.characterPageSize) || 20)));
+    this.uiSettings = { ...this.uiSettings, characterPageSize: size };
+    this.saveUiSettings();
+    if (size === previous) return;
+    this.characterPage = 1;
+    this.loadCharacters().catch(error => {
+      this.showError(error.message);
+    });
+  },
+  async reloadCharacters() {
+    if (this.extensionBusy) return;
+    this.error = '';
+    const previous = this.selectedCharacter;
+    try {
+      await this.loadCharacters();
+      if (!previous) return;
+      const next = this.characters.find(character => character.id === previous.id) ?? await this.fetchCharacterMeta(previous.id);
+      if (!next) {
+        this.clearSelection();
+        if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
+        return;
+      }
+      this.selectedCharacter = next;
+      await this.loadChats(next);
+      const stillOpen = this.selectedChat && this.chats.some(chat => chat.name === this.selectedChat.name);
+      if (!stillOpen) {
+        const hadChat = Boolean(this.selectedChat);
+        this.selectedChat = null;
+        this.messages = [];
+        this.chatHeader = null;
+        this.chatRevision = null;
+        this.chatWarnings = [];
+        if (hadChat) emitExtensionEvent('chatClosed', {});
+        await this.startNewChat();
+      }
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
+  async selectCharacter(character, openFirst = false, options = {}) {
+    if (this.extensionBusy) return;
+    this.closeTemporaryTab();
+    this.error = '';
+    const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
+    const keepEmpty = options.keepEmpty === true;
+    const hadChat = Boolean(this.selectedChat);
+    const keepChatVisible = this.activeTab === 'chat' && hadChat;
+    const shouldLoadEditor = this.activeTab === 'character' && this.characterEditId !== character.id;
+    this.selectedCharacter = character;
+    if (keepChatVisible) {
+      this.chatLoading = true;
+    } else {
+      this.selectedChat = null;
+      this.chatHeader = null;
+      this.chatRevision = null;
+      this.chatWarnings = [];
+      this.messages = [];
+      this.chats = [];
+    }
+    this.characterCard = null;
+    if (this.characterEditId !== character.id) this.characterLorebook = null;
+    if (shouldLoadEditor) this.characterEditLoading = true;
+    this.characterEditError = '';
+    this.clearPendingAvatarUpload();
+    this.avatarRemovePending = false;
+    this.avatarError = '';
+    this.draftMessage = '';
+    this.openReasoning = [];
+    this.resetStreamState();
+    this.chatConflict = null;
+    this.generationStartedAt = null;
+    if (hadChat) emitExtensionEvent('chatClosed', {});
+    if (this.isSmallScreen()) {
+      this.characterPanelOpen = false;
+      this.chatPanelOpen = true;
+    }
+    try {
+      await this.loadChats(character);
+      let opened = false;
+      if (preferredChatName) {
+        const preferred = this.chats.find(chat => chat.name === preferredChatName && !chat.error);
+        if (preferred) {
+          await this.openChat(preferred);
+          opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);
+        }
+      }
+      if (!opened && openFirst && this.uiSettings.autoLoadLastChat) {
+        const latest = this.chats.find(chat => !chat.error);
+        if (latest) {
+          await this.openChat(latest);
+          opened = Boolean(this.selectedChat && this.selectedChat.name === latest.name);
+        }
+      }
+      if (!opened) {
+        this.selectedChat = null;
+        this.chatHeader = null;
+        this.chatRevision = null;
+        this.chatWarnings = [];
+        this.messages = [];
+        if (!keepEmpty) await this.startNewChat();
+      }
+    } catch (error) {
+      this.showError(error.message);
+      this.selectedChat = null;
+      this.chatHeader = null;
+      this.chatRevision = null;
+      this.chatWarnings = [];
+      this.messages = [];
+      this.chats = [];
+    } finally {
+      if (keepChatVisible) this.chatLoading = false;
+    }
+    if (this.activeTab === 'character') await this.loadCharacterEditor();
+  },
+  async ensureCharacterCard() {
+    if (this.characterCard && this.characterCard.id === this.selectedCharacter.id) {
+      return this.characterCard;
+    }
+    const data = await httpApi.character(this.selectedCharacter.id);
+    this.characterCard = data.character;
+    return data.character;
+  },
+  triggerCardImport() {
+    if (this.extensionBusy || this.cardImporting) return;
+    this.$refs.cardImportInput?.click();
+  },
+  async importCard(event) {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file || this.extensionBusy || this.cardImporting) return;
+    this.cardImporting = true;
+    this.error = '';
+    try {
+      const data = await httpApi.importCharacter(file);
+      await this.loadCharacters();
+      const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
+      if (created) await this.selectCharacter(created, true);
+    } catch (error) {
+      this.showError(error.message, 'Import failed');
+    } finally {
+      this.cardImporting = false;
+    }
+  },
+  openCharacterModal() {
+    if (this.extensionBusy) return;
+    this.characterForm = emptyCharacterForm();
+    this.characterError = '';
+    this.characterModalOpen = true;
+  },
+  closeCharacterModal() {
+    if (this.characterSaving) return;
+    this.characterModalOpen = false;
+  },
+  async createCharacter() {
+    if (this.extensionBusy) return;
+    this.characterError = '';
+    if (!this.characterForm.name.trim()) {
+      this.characterError = 'Name is required.';
+      return;
+    }
+    this.characterSaving = true;
+    try {
+      const data = await httpApi.createCharacter(this.characterForm);
+      this.characterModalOpen = false;
+      this.characterForm = emptyCharacterForm();
+      await this.loadCharacters();
+      const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
+      if (created) await this.selectCharacter(created, true);
+    } catch (error) {
+      this.characterError = error.message;
+    } finally {
+      this.characterSaving = false;
+    }
+  },
+};
+
+export const charactersComputed = {
+  characterSummary() {
+    return this.characterTotal === this.characterAllTotal
+      ? `${this.characterAllTotal} total`
+      : `${this.characterTotal} of ${this.characterAllTotal}`;
+  },
+  characterEditDirty() {
+    if (!this.characterEditOriginal) return false;
+    if (this.avatarPendingFile || this.avatarRemovePending) return true;
+    return CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field));
+  },
+  personaOverrideInfo() {
+    const id = this.characterEditForm.persona_override;
+    if (!id) return null;
+    return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null };
+  },
+  effectivePersonaId() {
+    const override = this.selectedCharacter?.personaOverride;
+    if (override && this.personas.some(persona => persona.id === override)) return override;
+    return this.uiSettings.personaId;
+  },
+  activePersona() {
+    const id = this.effectivePersonaId;
+    return id ? this.personas.find(persona => persona.id === id) || null : null;
+  },
+  activeUserName() {
+    return this.activePersona?.name || this.user?.name || 'User';
+  },
+  portraitEntity() {
+    if (this.portraitTarget === 'persona' && this.activePersona) return this.activePersona;
+    return this.selectedCharacter;
+  },
+  characterGreetingList() {
+    return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
+  },
+  selectedGreetingText: {
+    get() {
+      return this.characterGreetingList[this.characterGreetingIndex] ?? '';
+    },
+    set(value) {
+      if (this.characterGreetingIndex === 0) {
+        this.characterEditForm.first_mes = value;
+        return;
+      }
+      this.characterEditForm.alternate_greetings[this.characterGreetingIndex - 1] = value;
+    }
+  },
+  greetingPreviewHtml() {
+    const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
+    return this.renderMarkdown(substitute(this.selectedGreetingText ?? '', name, this.activeUserName));
+  },
+  creatorNotesHtml() {
+    const notes = String(this.characterEditForm.creator_notes ?? '');
+    if (!this.uiSettings.renderNotesHtml || !notes.trim()) return '';
+    return parseMarkdown(notes, { images: this.uiSettings.allowImages, html: true });
+  },
+  lastCharacterMessageIndex() {
+    for (let index = this.messages.length - 1; index >= 0; index -= 1) {
+      const message = this.messages[index];
+      if (message && !message.is_user && !message.is_system) return index;
+    }
+    return -1;
+  },
+};
+
+export const charactersWatch = {
+  characterSearch() {
+    this.characterPage = 1;
+    this.scheduleCharacterLoad();
+  },
+  characterSort(value, previous) {
+    this.characterPage = 1;
+    if (value === 'random' && previous !== 'random' && !this.loading) {
+      this.characterOrderSeed = Math.floor(Math.random() * 2147483646) + 1;
+    }
+    this.saveCharacterListPrefs();
+    this.scheduleCharacterLoad();
+  },
+  characterEditForm: {
+    deep: true,
+    handler() {
+      this.scheduleCharacterTokenCounts();
+    }
+  },
+  characterGreetingIndex() {
+    this.scheduleCharacterTokenCounts(0);
+  },
+};
