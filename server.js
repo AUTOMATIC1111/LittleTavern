@@ -21,6 +21,7 @@ import {
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { handleExtensionRequest } from './lib/extension-server.js';
+import { readBody, readJson, sendJson } from './lib/http.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolStates } from './lib/tools.js';
@@ -90,42 +91,9 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2'
 };
 
-function sendJson(response, status, payload) {
-  if (response.headersSent || response.destroyed || response.writableEnded) return;
-  const body = JSON.stringify(payload);
-  response.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff'
-  });
-  response.end(body);
-}
-
-async function readBody(request, limit = MAX_BODY_BYTES) {
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of request) {
-    total += chunk.length;
-    if (total > limit) {
-      const error = new Error('Request body too large');
-      error.status = 413;
-      throw error;
-    }
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
-async function readJson(request) {
-  const body = await readBody(request);
-  if (body.length === 0) return {};
-  return JSON.parse(body.toString('utf8'));
-}
-
 async function readJsonOrSend(request, response) {
   try {
-    return { ok: true, body: await readJson(request) };
+    return { ok: true, body: await readJson(request, MAX_BODY_BYTES) };
   } catch (error) {
     const tooLarge = error.status === 413;
     sendJson(response, tooLarge ? 413 : 400, {
@@ -897,29 +865,9 @@ async function serveStyles(request, response) {
   response.end(css);
 }
 
-async function serveExtensionAsset(request, response, pathname) {
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return;
-  }
-
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid path' });
-    return;
-  }
-
-  const relative = decoded.replace(/^\/extensions\/?/, '');
-  const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
-  if (!relative || fileName === 'server.js') {
-    sendJson(response, 404, { error: 'Not found' });
-    return;
-  }
-
-  const target = path.resolve(EXTENSIONS_ROOT, relative);
-  if (!isInside(EXTENSIONS_ROOT, target)) {
+async function serveStaticFile(request, response, root, relative) {
+  const target = path.resolve(root, relative);
+  if (!isInside(root, target)) {
     sendJson(response, 404, { error: 'Not found' });
     return;
   }
@@ -947,6 +895,30 @@ async function serveExtensionAsset(request, response, pathname) {
   }
 }
 
+async function serveExtensionAsset(request, response, pathname) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid path' });
+    return;
+  }
+
+  const relative = decoded.replace(/^\/extensions\/?/, '');
+  const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
+  if (!relative || fileName === 'server.js') {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+
+  await serveStaticFile(request, response, EXTENSIONS_ROOT, relative);
+}
+
 async function serveStatic(request, response, pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     sendJson(response, 405, { error: 'Method not allowed' });
@@ -962,33 +934,7 @@ async function serveStatic(request, response, pathname) {
   }
 
   const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
-  const target = path.resolve(PUBLIC_ROOT, relative);
-  if (!isInside(PUBLIC_ROOT, target)) {
-    sendJson(response, 404, { error: 'Not found' });
-    return;
-  }
-
-  try {
-    const stats = await fs.stat(target);
-    if (!stats.isFile()) {
-      sendJson(response, 404, { error: 'Not found' });
-      return;
-    }
-    const data = await fs.readFile(target);
-    response.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': data.length,
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    response.end(request.method === 'HEAD' ? undefined : data);
-  } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
-      sendJson(response, 404, { error: 'Not found' });
-      return;
-    }
-    throw error;
-  }
+  await serveStaticFile(request, response, PUBLIC_ROOT, relative);
 }
 
 async function handleApi(request, response, pathname) {

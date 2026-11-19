@@ -1,6 +1,7 @@
 import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, createDraftGreetingMessage, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
+import { normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { swipeExtraKeys, promptTransforms } from '../extension-core/registry.js';
 import { emptyCharacterForm } from '../forms.js';
@@ -81,11 +82,7 @@ export const chatMethods = {
     this.chatLoading = true;
     try {
       const card = await this.ensureCharacterCard();
-      const greetings = [String(card.first_mes ?? '')];
-      if (Array.isArray(card.alternate_greetings)) {
-        greetings.push(...card.alternate_greetings.map(greeting => String(greeting ?? '')));
-      }
-      const available = greetings.filter(greeting => greeting.trim());
+      const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
       this.selectedChat = {
         characterId: this.selectedCharacter.id,
         characterName: card.name,
@@ -299,6 +296,35 @@ export const chatMethods = {
       throw error;
     }
   },
+  async commitChatMessages(messages, options = {}) {
+    const previousMessages = this.messages;
+    const previousRevision = this.chatRevision;
+    this.messages = messages;
+    if (options.resetReasoning) this.openReasoning = [];
+    if (options.persist !== false) {
+      try {
+        await this.persistChat();
+      } catch (error) {
+        if (error.status !== 409) {
+          this.messages = previousMessages;
+          this.chatRevision = previousRevision;
+          this.refreshChatSummary();
+          if (typeof options.onRollback === 'function') await options.onRollback(error);
+        }
+        throw error;
+      }
+    }
+    const chat = this.chatInfo();
+    if (options.scroll !== false) this.scrollMessagesToBottom();
+    if (options.emit !== false) {
+      emitExtensionEvent('messagesChanged', {
+        source: options.source || 'extension',
+        messages: cloneMessages(this.messages),
+        chat
+      });
+    }
+    return chat;
+  },
   chatInfo() {
     if (!this.selectedChat || !this.selectedCharacter) return null;
     return {
@@ -464,26 +490,20 @@ export const chatMethods = {
     if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
     const current = typeof message.swipe_id === 'number' ? message.swipe_id : 0;
     const next = (current + direction + message.swipes.length) % message.swipes.length;
-    const previousMessages = this.messages;
-    this.messages = this.messages.map((item, itemIndex) => (itemIndex === index ? withSwipeIndex(item, next, swipeExtraKeys) : item));
-    this.openReasoning = [];
+    const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? withSwipeIndex(item, next, swipeExtraKeys) : item));
     this.error = '';
-    if (this.selectedChat && this.selectedChat.draft) return;
+    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
     try {
-      await this.persistChat();
+      await this.commitChatMessages(messages, {
+        source: 'swipe',
+        resetReasoning: true,
+        persist: !draft,
+        emit: !draft,
+        scroll: !draft
+      });
     } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.refreshChatSummary();
-        this.showError(error.message, 'Save failed');
-      }
-      return;
+      if (error.status !== 409) this.showError(error.message, 'Save failed');
     }
-    emitExtensionEvent('messagesChanged', {
-      source: 'swipe',
-      messages: cloneMessages(this.messages),
-      chat: this.chatInfo()
-    });
   },
   async deleteSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
@@ -498,26 +518,20 @@ export const chatMethods = {
     while (info.length < swipes.length) info.push({ extra: {} });
     const next = Math.min(current, swipes.length - 1);
     const updated = withSwipeIndex({ ...message, swipes, swipe_info: info }, next, swipeExtraKeys);
-    const previousMessages = this.messages;
-    this.messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
-    this.openReasoning = [];
+    const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
     this.error = '';
-    if (this.selectedChat && this.selectedChat.draft) return;
+    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
     try {
-      await this.persistChat();
+      await this.commitChatMessages(messages, {
+        source: 'swipe-delete',
+        resetReasoning: true,
+        persist: !draft,
+        emit: !draft,
+        scroll: !draft
+      });
     } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.refreshChatSummary();
-        this.showError(error.message, 'Save failed');
-      }
-      return;
+      if (error.status !== 409) this.showError(error.message, 'Save failed');
     }
-    emitExtensionEvent('messagesChanged', {
-      source: 'swipe-delete',
-      messages: cloneMessages(this.messages),
-      chat: this.chatInfo()
-    });
   },
   async reloadConflict() {
     if (!this.selectedChat || this.conflictSaving) return;

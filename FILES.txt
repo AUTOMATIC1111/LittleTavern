@@ -9,6 +9,8 @@ package-lock.json: locked development dependency versions for c8, oxlint, and th
 .editorconfig: shared editor whitespace and line ending settings
 server.js: HTTP server, API routes, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
+lib/paths.js: storage root, user handle validation, user and character directory paths
+lib/http.js: shared request body reading and JSON response helpers
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/objects.js: shared plain object type guard
@@ -25,8 +27,9 @@ lib/backends.js: built-in generic backend, extension-provided backend types, and
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/imagegen/chats, serving, deletion, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
+lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
-lib/net.js: network error codes and upstream error message normalization
+lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
@@ -43,6 +46,8 @@ public/app/images.js: message image memory, attach, remove, reconcile, restore, 
 public/app/providers.js: provider connections, parameters, model listing, testing, and backend methods and computed state
 public/app/settings.js: UI settings, session preferences, toasts, tabs, and panel methods and computed state
 public/forms.js: character and provider form defaults, card mapping, and form change checks
+public/greetings.js: shared greeting list normalization and greeting message shape
+public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
@@ -72,6 +77,7 @@ public/components/extension-anchor.js: renders extension components registered a
 public/components/reorderable-list.js: reusable drag and drop list wrapper with list and grid insertion behavior
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
+public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and save-as-background actions
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface

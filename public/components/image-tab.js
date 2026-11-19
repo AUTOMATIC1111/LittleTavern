@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi, streamGenerate } from '../http.js';
+import { base64ToBlob } from '../chat-messages.js';
 import { begin, end } from '../extension-core/activity.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { imagegenStatus, refreshImagegenStatus } from '../extension-core/imagegen-status.js';
@@ -86,15 +87,6 @@ function backgroundFileName(value, mime) {
     }
   }
   return `${name}${extension}`;
-}
-
-function imageBlob(base64, mime) {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return new Blob([bytes], { type: mime });
 }
 
 export function openImageTab(options = {}) {
@@ -363,7 +355,7 @@ export function openImageTab(options = {}) {
           const response = await fetch(`${BACKGROUND_ENDPOINT}?name=${encodeURIComponent(name)}`, {
             method: 'POST',
             headers: { 'Content-Type': currentImage.value.mime },
-            body: imageBlob(currentImage.value.base64, currentImage.value.mime)
+            body: base64ToBlob(currentImage.value.base64, currentImage.value.mime)
           });
           const data = await response.json().catch(() => null);
           if (!response.ok) throw new Error(data?.error || 'Failed to save background.');

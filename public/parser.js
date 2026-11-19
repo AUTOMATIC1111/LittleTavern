@@ -1,4 +1,4 @@
-import { sanitizeHtml } from './html.js';
+import { findTagEnd, sanitizeHtml } from './html.js';
 
 export function escapeHtml(text) {
   return text ? text
@@ -80,20 +80,6 @@ class HtmlProtector {
   }
 }
 
-function findInlineTagEnd(text, from) {
-  let quote = '';
-  for (let index = from; index < text.length; index += 1) {
-    const char = text[index];
-    if (quote) {
-      if (char === quote) quote = '';
-      continue;
-    }
-    if (char === '"' || char === "'") quote = char;
-    else if (char === '>') return index;
-  }
-  return -1;
-}
-
 function protectInlineHtml(text, options, protector) {
   let output = '';
   let index = 0;
@@ -139,7 +125,7 @@ function protectInlineHtml(text, options, protector) {
       continue;
     }
 
-    const end = findInlineTagEnd(text, open + 1);
+    const end = findTagEnd(text, open + 1);
     if (end === -1) {
       output += text.slice(open);
       break;
@@ -152,7 +138,7 @@ function protectInlineHtml(text, options, protector) {
     if (!closing && HTML_RAW_TEXT_TAGS.has(tag)) {
       const close = text.slice(end + 1).search(new RegExp(`</\\s*${escapeRegExp(tag)}\\b`, 'i'));
       if (close === -1) break;
-      const closeEnd = findInlineTagEnd(text, end + 1 + close + 2);
+      const closeEnd = findTagEnd(text, end + 1 + close + 2);
       index = closeEnd === -1 ? text.length : closeEnd + 1;
       continue;
     }

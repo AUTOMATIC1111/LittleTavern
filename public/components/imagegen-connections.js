@@ -1,29 +1,8 @@
 import { computed, onMounted, reactive } from 'vue';
 import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
+import { clone, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
 import { ImagegenField } from './imagegen-profiles.js';
-
-function clone(value) {
-  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-}
-
-function hasOwn(object, key) {
-  return Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
-}
-
-function defaultFor(field) {
-  if (field.default !== undefined) return clone(field.default);
-  if (field.type === 'boolean') return false;
-  if (field.type === 'number' || field.type === 'integer') return null;
-  if (field.type === 'enum') return field.options?.[0]?.value ?? '';
-  return '';
-}
-
-function fieldDefaults(fields) {
-  const values = {};
-  for (const field of fields) values[field.name] = defaultFor(field);
-  return values;
-}
 
 export default {
   name: 'ImagegenConnections',
@@ -67,11 +46,7 @@ export default {
     }
 
     function uniqueName(base) {
-      const names = new Set(state.connections.map(connection => connection.name.toLowerCase()));
-      if (!names.has(base.toLowerCase())) return base;
-      let index = 2;
-      while (names.has(`${base} ${index}`.toLowerCase())) index += 1;
-      return `${base} ${index}`;
+      return sharedUniqueName(base, state.connections.map(connection => connection.name));
     }
 
     function selectConnection(name) {
@@ -149,21 +124,11 @@ export default {
       return config;
     }
 
-    async function loadProviders() {
-      const data = await httpApi.imagegenProviders();
-      state.providers = Array.isArray(data?.providers) ? data.providers : [];
-    }
-
-    async function loadConnections() {
-      const data = await httpApi.imagegenConnections();
-      state.connections = Array.isArray(data?.connections) ? data.connections : [];
-    }
-
     async function load() {
       state.loading = true;
       state.error = '';
       try {
-        await Promise.all([loadProviders(), loadConnections()]);
+        await Promise.all([loadProviders(state), loadConnections(state)]);
         refreshImagegenStatus().catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else if (state.providers.length > 0) newConnection();
@@ -192,7 +157,7 @@ export default {
         const data = state.originalName
           ? await httpApi.updateImagegenConnection(state.originalName, payload)
           : await httpApi.createImagegenConnection(payload);
-        await loadConnections();
+        await loadConnections(state);
         refreshImagegenStatus().catch(() => {});
         if (data?.connection?.name) selectConnection(data.connection.name);
       } catch (error) {
@@ -209,7 +174,7 @@ export default {
       state.error = '';
       try {
         await httpApi.deleteImagegenConnection(state.originalName);
-        await loadConnections();
+        await loadConnections(state);
         refreshImagegenStatus().catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else newConnection();

@@ -30,21 +30,25 @@ export const CORE_ACTION_BUTTONS = [
   }
 ];
 
-export function normalizeActionButtonLayout(value) {
+function isValidButtonId(id) {
+  return typeof id === 'string' && id.length > 0;
+}
+
+export function normalizeActionButtonLayout(value, isValidId = isValidButtonId) {
   const order = [];
   const placements = {};
   const seen = new Set();
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { order, placements };
   if (Array.isArray(value.order)) {
     for (const id of value.order) {
-      if (typeof id !== 'string' || !id || seen.has(id)) continue;
+      if (!isValidId(id) || seen.has(id)) continue;
       seen.add(id);
       order.push(id);
     }
   }
   if (value.placements && typeof value.placements === 'object' && !Array.isArray(value.placements)) {
     for (const [id, placement] of Object.entries(value.placements)) {
-      if (typeof id === 'string' && id && ACTION_PLACEMENTS.has(placement)) placements[id] = placement;
+      if (isValidId(id) && ACTION_PLACEMENTS.has(placement)) placements[id] = placement;
     }
   }
   return { order, placements };

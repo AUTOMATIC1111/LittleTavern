@@ -63,10 +63,8 @@ export async function setup(api, extension) {
     state.profilesLoading = true;
     state.profilesError = '';
     try {
-      const response = await fetch('/api/imagegen/profiles', { cache: 'no-store' });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error || 'Failed to load image profiles');
-      const available = (Array.isArray(data?.profiles) ? data.profiles : [])
+      await api.imagegen.refresh();
+      const available = api.imagegen.profiles()
         .filter(profile => profile.available !== false)
         .map(profile => ({
           name: profile.name,

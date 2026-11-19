@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
+import { clampNumericUiSetting } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 
 export const settingsMethods = {
@@ -144,31 +145,24 @@ export const settingsMethods = {
     this.applyUiSettings();
     this.saveUiSettings();
   },
-  setBlurStrength(value) {
+  setNumericUiSetting(key, value) {
     if (value === '' || value === null || value === undefined) return;
-    const number = Number(value);
-    if (!Number.isFinite(number)) return;
-    this.uiSettings = { ...this.uiSettings, blurStrength: Math.min(30, Math.max(0, number)) };
-    this.applyUiSettings();
+    const clamped = clampNumericUiSetting(key, Number(value));
+    if (clamped === undefined) return;
+    this.uiSettings = { ...this.uiSettings, [key]: clamped };
+    if (key === 'blurStrength' || key === 'fontScale') this.applyUiSettings();
+  },
+  setBlurStrength(value) {
+    this.setNumericUiSetting('blurStrength', value);
   },
   setFontScale(value) {
-    if (value === '' || value === null || value === undefined) return;
-    const number = Number(value);
-    if (!Number.isFinite(number)) return;
-    this.uiSettings = { ...this.uiSettings, fontScale: Math.min(1.4, Math.max(0.8, number)) };
-    this.applyUiSettings();
+    this.setNumericUiSetting('fontScale', value);
   },
   setToastDuration(value) {
-    if (value === '' || value === null || value === undefined) return;
-    const number = Number(value);
-    if (!Number.isFinite(number)) return;
-    this.uiSettings = { ...this.uiSettings, toastDuration: Math.min(30, Math.max(1, number)) };
+    this.setNumericUiSetting('toastDuration', value);
   },
   setToastAnimation(value) {
-    if (value === '' || value === null || value === undefined) return;
-    const number = Number(value);
-    if (!Number.isFinite(number)) return;
-    this.uiSettings = { ...this.uiSettings, toastAnimation: Math.min(1000, Math.max(40, number)) };
+    this.setNumericUiSetting('toastAnimation', value);
   },
   scheduleUiSettingsSave() {
     if (this.uiSettingsSaveTimer) clearTimeout(this.uiSettingsSaveTimer);
@@ -203,32 +197,30 @@ export const settingsMethods = {
     }
     this.savePanelState();
   },
-  toggleCharacters() {
-    this.characterPanelOpen = !this.characterPanelOpen;
-    if (this.characterPanelOpen) {
-      this.personaPanelOpen = false;
-      this.toastPanelOpen = false;
-      if (this.isSmallScreen()) this.chatPanelOpen = false;
-    }
+  toggleRightPanel(name) {
+    const keys = {
+      characters: 'characterPanelOpen',
+      personas: 'personaPanelOpen',
+      toasts: 'toastPanelOpen'
+    };
+    const key = keys[name];
+    if (!key) return;
+    const open = !this[key];
+    this.characterPanelOpen = false;
+    this.personaPanelOpen = false;
+    this.toastPanelOpen = false;
+    this[key] = open;
+    if (open && this.isSmallScreen()) this.chatPanelOpen = false;
     this.savePanelState();
+  },
+  toggleCharacters() {
+    this.toggleRightPanel('characters');
   },
   togglePersonas() {
-    this.personaPanelOpen = !this.personaPanelOpen;
-    if (this.personaPanelOpen) {
-      this.characterPanelOpen = false;
-      this.toastPanelOpen = false;
-      if (this.isSmallScreen()) this.chatPanelOpen = false;
-    }
-    this.savePanelState();
+    this.toggleRightPanel('personas');
   },
   toggleToasts() {
-    this.toastPanelOpen = !this.toastPanelOpen;
-    if (this.toastPanelOpen) {
-      this.characterPanelOpen = false;
-      this.personaPanelOpen = false;
-      if (this.isSmallScreen()) this.chatPanelOpen = false;
-    }
-    this.savePanelState();
+    this.toggleRightPanel('toasts');
   },
   showToast({ type = 'info', title = '', message = '' } = {}) {
     const toastType = type === 'error' ? 'error' : 'info';

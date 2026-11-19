@@ -1,6 +1,5 @@
 import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
-import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { registeredTools, toolDefinitionViews } from '../extension-core/tools.js';
@@ -38,28 +37,10 @@ export const extensionsMethods = {
     if (this.chatConflict) throw new Error('Resolve the chat conflict first');
     if (this.isGenerating) throw new Error('Cannot change messages while generating');
     if (!Array.isArray(messages)) throw new Error('messages must be an array');
-    const previousMessages = this.messages;
-    const previousRevision = this.chatRevision;
-    this.messages = cloneMessages(messages);
-    if (options.resetReasoning) this.openReasoning = [];
-    try {
-      await this.persistChat();
-    } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.chatRevision = previousRevision;
-        this.refreshChatSummary();
-      }
-      throw error;
-    }
-    const chat = this.chatInfo();
-    this.scrollMessagesToBottom();
-    emitExtensionEvent('messagesChanged', {
+    return this.commitChatMessages(cloneMessages(messages), {
       source: options.source || 'extension',
-      messages: cloneMessages(this.messages),
-      chat
+      resetReasoning: options.resetReasoning
     });
-    return chat;
   },
   async extensionRemoveMessage(index, options = {}) {
     if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
@@ -67,28 +48,10 @@ export const extensionsMethods = {
     if (this.isGenerating) throw new Error('Cannot change messages while generating');
     const message = this.messages[index];
     if (!message) throw new Error('Message not found');
-    const previousMessages = this.messages;
-    const previousRevision = this.chatRevision;
-    this.messages = this.messages.filter((item, itemIndex) => itemIndex !== index);
-    this.openReasoning = [];
-    try {
-      await this.persistChat();
-    } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.chatRevision = previousRevision;
-        this.refreshChatSummary();
-      }
-      throw error;
-    }
-    const chat = this.chatInfo();
-    this.scrollMessagesToBottom();
-    emitExtensionEvent('messagesChanged', {
+    return this.commitChatMessages(this.messages.filter((item, itemIndex) => itemIndex !== index), {
       source: options.source || 'delete',
-      messages: cloneMessages(this.messages),
-      chat
+      resetReasoning: true
     });
-    return chat;
   },
   extensionNotify(message) {
     this.showError(String(message));

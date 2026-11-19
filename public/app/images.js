@@ -1,6 +1,5 @@
 import { api as httpApi } from '../http.js';
-import { addMessageImage, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
-import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { addMessageImage, base64ToBlob, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
 
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
@@ -13,13 +12,6 @@ function remoteImageKey(value) {
   if (/^https?:\/\//i.test(url)) return url;
   if (/^\/\//.test(url)) return `https:${url}`;
   return '';
-}
-
-function base64ToBlob(base64, mime) {
-  const binary = atob(String(base64 ?? ''));
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return new Blob([bytes], { type: mime || 'image/png' });
 }
 
 function blobToDataUrl(blob) {
@@ -162,18 +154,11 @@ export const imagesMethods = {
     }
 
     const record = await this.uploadMessageImage(image);
-    const previousMessages = this.messages;
-    const previousRevision = this.chatRevision;
     const messages = cloneMessages(this.messages);
     addMessageImage(messages[index], record);
-    this.messages = messages;
-    try {
-      await this.persistChat();
-    } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.chatRevision = previousRevision;
-        this.refreshChatSummary();
+    await this.commitChatMessages(messages, {
+      source: options.source || 'image-add',
+      onRollback: async () => {
         this.serverImages.delete(record.id);
         imageMemory.delete(record.id);
         try {
@@ -182,15 +167,6 @@ export const imagesMethods = {
           console.error('Failed to remove unused chat image', cleanupError);
         }
       }
-      throw error;
-    }
-
-    const chat = this.chatInfo();
-    this.scrollMessagesToBottom();
-    emitExtensionEvent('messagesChanged', {
-      source: options.source || 'image-add',
-      messages: cloneMessages(this.messages),
-      chat
     });
     return record;
   },
@@ -202,28 +178,9 @@ export const imagesMethods = {
       throw new Error('Message not found');
     }
     if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
-    const previousMessages = this.messages;
-    const previousRevision = this.chatRevision;
     const messages = cloneMessages(this.messages);
     removeMessageImageRecord(messages[index], imageId);
-    this.messages = messages;
-    try {
-      await this.persistChat();
-    } catch (error) {
-      if (error.status !== 409) {
-        this.messages = previousMessages;
-        this.chatRevision = previousRevision;
-        this.refreshChatSummary();
-      }
-      throw error;
-    }
-    const chat = this.chatInfo();
-    emitExtensionEvent('messagesChanged', {
-      source: options.source || 'image-remove',
-      messages: cloneMessages(this.messages),
-      chat
-    });
-    return chat;
+    return this.commitChatMessages(messages, { source: options.source || 'image-remove' });
   },
   messageImages(message) {
     return messageImageRecords(message);

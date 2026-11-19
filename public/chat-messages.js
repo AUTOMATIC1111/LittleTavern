@@ -1,4 +1,12 @@
+import { createGreetingMessage, normalizeGreetings } from './greetings.js';
 import { isPlainObject } from './primitives.js';
+
+export function base64ToBlob(base64, mime) {
+  const binary = atob(String(base64 ?? ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: mime || 'image/png' });
+}
 
 export function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
@@ -277,11 +285,7 @@ export function withGreetingSwipes(messages, card) {
   const message = messages[0];
   if (!message || message.is_user || message.is_system || message.gen_started) return null;
 
-  const greetings = [String(card?.first_mes ?? '')];
-  if (Array.isArray(card?.alternate_greetings)) {
-    greetings.push(...card.alternate_greetings.map(greeting => String(greeting ?? '')));
-  }
-  const available = greetings.filter(greeting => greeting.trim());
+  const available = normalizeGreetings(card?.first_mes, card?.alternate_greetings);
   if (!available.length) return null;
 
   const swipes = Array.isArray(message.swipes) && message.swipes.length
@@ -312,16 +316,5 @@ export function withGreetingSwipes(messages, card) {
 }
 
 export function createDraftGreetingMessage(characterName, greetings) {
-  const sendDate = new Date().toISOString();
-  return {
-    name: characterName,
-    is_user: false,
-    is_system: false,
-    send_date: sendDate,
-    mes: greetings[0],
-    extra: {},
-    swipes: [...greetings],
-    swipe_id: 0,
-    swipe_info: greetings.map(() => ({ send_date: sendDate, extra: {} }))
-  };
+  return createGreetingMessage(characterName, greetings);
 }

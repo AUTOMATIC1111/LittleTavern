@@ -81,7 +81,7 @@ function safeUrl(name, value, options) {
   return LINK_URL_ATTRIBUTES.has(name) ? safeLinkUrl(value) : safeMediaUrl(value, options);
 }
 
-function findTagEnd(source, from) {
+export function findTagEnd(source, from) {
   let quote = '';
   for (let index = from; index < source.length; index += 1) {
     const char = source[index];

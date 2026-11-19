@@ -1,4 +1,5 @@
-import { describeFetchError, upstreamErrorMessage } from '../../lib/net.js';
+import { decodeImageData, detectImageMime } from '../../lib/image-utils.js';
+import { createTimeoutSignal, describeFetchError, upstreamErrorMessage } from '../../lib/net.js';
 
 const DEFAULT_TIMEOUT_MS = 300000;
 
@@ -27,28 +28,6 @@ function requestHeaders(config) {
   return headers;
 }
 
-function createControl(signal, timeoutMs) {
-  const controller = new AbortController();
-  let timer = null;
-
-  const abort = () => controller.abort();
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', abort, { once: true });
-  }
-  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
-    timer = setTimeout(abort, timeoutMs);
-  }
-
-  return {
-    signal: controller.signal,
-    cleanup() {
-      if (timer) clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', abort);
-    }
-  };
-}
-
 function parseInfo(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
@@ -57,30 +36,6 @@ function parseInfo(value) {
   } catch {
     return null;
   }
-}
-
-function decodeImage(value) {
-  if (typeof value !== 'string' || !value) return null;
-  const encoded = value.startsWith('data:') && value.includes(',')
-    ? value.slice(value.indexOf(',') + 1)
-    : value;
-  return Buffer.from(encoded, 'base64');
-}
-
-function detectMime(buffer) {
-  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
-    return 'image/png';
-  }
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (buffer.length >= 6 && buffer.subarray(0, 3).toString('ascii') === 'GIF') {
-    return 'image/gif';
-  }
-  if (buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') {
-    return 'image/webp';
-  }
-  return 'image/png';
 }
 
 async function interrupt(baseUrl, config, fetchImpl) {
@@ -96,7 +51,7 @@ async function generate({ prompt, config, params, signal }, context = {}) {
   const fetchImpl = context.fetch ?? globalThis.fetch;
   const baseUrl = rootUrl(config.baseUrl);
   const timeoutMs = Number.isFinite(config.timeoutMs) ? config.timeoutMs : DEFAULT_TIMEOUT_MS;
-  const control = createControl(signal, timeoutMs);
+  const control = createTimeoutSignal(signal, timeoutMs);
   const onAbort = () => {
     interrupt(baseUrl, config, fetchImpl);
   };
@@ -154,11 +109,11 @@ async function generate({ prompt, config, params, signal }, context = {}) {
 
     const images = [];
     for (let index = 0; index < list.length; index += 1) {
-      const buffer = decodeImage(list[index]);
+      const buffer = decodeImageData(list[index]);
       if (!buffer || buffer.length === 0) throw new Error('The image server returned an invalid image');
       images.push({
         data: buffer,
-        mime: detectMime(buffer),
+        mime: detectImageMime(buffer),
         width,
         height,
         seed: Number.isFinite(seeds[index]) ? seeds[index] : defaultSeed,

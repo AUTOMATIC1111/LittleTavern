@@ -1,3 +1,5 @@
+import { clampNumericUiSetting } from './ui-settings-schema.js';
+
 export function panelStorageKey(user) {
   return user ? `little-tavern:panels:${user.id}` : '';
 }
@@ -82,8 +84,10 @@ export function clearLegacyUiSettings(storage, user) {
 export function applyLegacyUiSettings(settings, legacy) {
   const next = { ...settings };
   if (typeof legacy.blur === 'boolean') next.blur = legacy.blur;
-  if (Number.isFinite(legacy.blurStrength)) next.blurStrength = Math.min(30, Math.max(0, legacy.blurStrength));
-  if (Number.isFinite(legacy.fontScale)) next.fontScale = Math.min(1.4, Math.max(0.8, legacy.fontScale));
+  const blurStrength = clampNumericUiSetting('blurStrength', legacy.blurStrength);
+  if (blurStrength !== undefined) next.blurStrength = blurStrength;
+  const fontScale = clampNumericUiSetting('fontScale', legacy.fontScale);
+  if (fontScale !== undefined) next.fontScale = fontScale;
   if (typeof legacy.autoLoadLastChat === 'boolean') next.autoLoadLastChat = legacy.autoLoadLastChat;
   if (typeof legacy.allowImages === 'boolean') next.allowImages = legacy.allowImages;
   if (typeof legacy.hideMessageButtons === 'boolean') next.hideMessageButtons = legacy.hideMessageButtons;
