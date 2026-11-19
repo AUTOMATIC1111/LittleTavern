@@ -15,6 +15,7 @@ export const generationMethods = {
     this.streamingParts = [];
     this.streamingHasContent = false;
     this.draftReasoningOpen = false;
+    this.draftReasoningOverride = false;
     this.swipeTargetIndex = null;
     streamParser = null;
   },
@@ -36,7 +37,7 @@ export const generationMethods = {
     this.streamingText += text;
     if (!this.streamingHasContent) {
       this.streamingHasContent = true;
-      this.draftReasoningOpen = false;
+      if (!this.draftReasoningOverride && this.uiSettings.reasoningMode !== 'always') this.draftReasoningOpen = false;
     }
   },
   appendStreamingReasoning(text) {
@@ -44,7 +45,7 @@ export const generationMethods = {
     if (!part || part.type !== 'reasoning') {
       part = { type: 'reasoning', text: '' };
       this.streamingParts.push(part);
-      this.draftReasoningOpen = Boolean(this.uiSettings.reasoningOpenByDefault);
+      if (!this.draftReasoningOverride) this.draftReasoningOpen = this.uiSettings.reasoningMode !== 'hidden';
     }
     part.text += text;
     this.streamingReasoning += text;
@@ -105,6 +106,8 @@ export const generationMethods = {
       swipe_id: 0,
       swipe_info: [info]
     });
+    if (this.draftReasoningOverride) this.openReasoning[this.messages.length - 1] = this.draftReasoningOpen;
+    else delete this.openReasoning[this.messages.length - 1];
     this.scrollMessagesToBottom();
     return true;
   },
@@ -113,6 +116,8 @@ export const generationMethods = {
     const message = this.messages[index];
     if (!message) return false;
     this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta, generationExtra));
+    if (this.draftReasoningOverride) this.openReasoning[index] = this.draftReasoningOpen;
+    else delete this.openReasoning[index];
     this.scrollMessagesToBottom();
     return true;
   },

@@ -1165,6 +1165,10 @@ html.tavern-panes-baked .character-sidebar {
   font-size: 0.9rem;
 }
 
+.reasoning-mode-group {
+  margin-top: 0.65rem;
+}
+
 .settings-field textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.78rem;
@@ -1841,16 +1845,22 @@ input[type="color"]::-webkit-color-swatch {
 .action-placement-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.2rem 0.35rem;
+  gap: 0.2rem;
+  padding: 0.32rem 0.52rem;
   margin-left: -1px;
   background: var(--panel-raised);
   border: 1px solid var(--border);
   border-radius: 0;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.action-placement-button.is-mini {
+  gap: 0.15rem;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.7rem;
 }
 
 .action-placement-icon {

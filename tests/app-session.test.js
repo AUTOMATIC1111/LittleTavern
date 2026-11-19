@@ -78,6 +78,8 @@ test('sends a message and stores a streamed reply', async () => {
   ]);
 
   const reply = app.messages[2];
+  assert.equal(app.openReasoning[2], undefined);
+  assert.equal(app.isReasoningOpen(2), false);
   assert.equal(reply.extra.reasoning, 'She considers the radio.');
   assert.equal(reply.extra.model, 'test-model');
   assert.equal(reply.extra.finish_reason, 'stop');

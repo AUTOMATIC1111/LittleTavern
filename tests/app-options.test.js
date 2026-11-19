@@ -59,16 +59,29 @@ test('spreads every grouped watch handler without collisions', () => {
   }
 });
 
-test('reasoning blocks follow the default open setting until toggled', () => {
-  const state = { openReasoning: [], uiSettings: { reasoningOpenByDefault: true } };
+test('reasoning blocks follow the always mode until toggled', () => {
+  const state = { openReasoning: [], uiSettings: { reasoningMode: 'streaming' } };
   state.isReasoningOpen = index => appOptions.methods.isReasoningOpen.call(state, index);
-  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), true);
-  appOptions.methods.toggleReasoning.call(state, 0);
   assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), false);
   appOptions.methods.toggleReasoning.call(state, 0);
   assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), true);
+  appOptions.methods.toggleReasoning.call(state, 0);
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), false);
 
-  state.uiSettings.reasoningOpenByDefault = false;
+  state.uiSettings.reasoningMode = 'always';
+  state.openReasoning = [];
+  assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), true);
+  state.uiSettings.reasoningMode = 'hidden';
   state.openReasoning = [];
   assert.equal(appOptions.methods.isReasoningOpen.call(state, 0), false);
+});
+
+test('toggling streaming reasoning overrides automatic open and close', () => {
+  const state = { draftReasoningOpen: false, draftReasoningOverride: false };
+  appOptions.methods.toggleStreamingReasoning.call(state);
+  assert.equal(state.draftReasoningOpen, true);
+  assert.equal(state.draftReasoningOverride, true);
+  appOptions.methods.toggleStreamingReasoning.call(state);
+  assert.equal(state.draftReasoningOpen, false);
+  assert.equal(state.draftReasoningOverride, true);
 });

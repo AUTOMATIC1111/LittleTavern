@@ -120,7 +120,7 @@ export const settingsMethods = {
         renderChatHtml: this.uiSettings.renderChatHtml,
         renderNotesHtml: this.uiSettings.renderNotesHtml,
         hideMessageButtons: this.uiSettings.hideMessageButtons,
-        reasoningOpenByDefault: this.uiSettings.reasoningOpenByDefault,
+        reasoningMode: this.uiSettings.reasoningMode,
         characterPageSize: this.uiSettings.characterPageSize,
         customCss: this.uiSettings.customCss,
         personaId: this.uiSettings.personaId,
@@ -136,6 +136,12 @@ export const settingsMethods = {
       this.showError(error.message, 'Settings not saved');
       return false;
     }
+  },
+  setReasoningMode(mode) {
+    if (!['hidden', 'streaming', 'always'].includes(mode)) return;
+    if (this.uiSettings.reasoningMode === mode) return;
+    this.uiSettings = { ...this.uiSettings, reasoningMode: mode };
+    this.saveUiSettings();
   },
   setNumericUiSetting(key, value) {
     if (value === '' || value === null || value === undefined) return;

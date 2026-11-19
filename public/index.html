@@ -367,7 +367,7 @@
                   <header class="message-header">
                     <span class="message-name">{{ selectedCharacter.name }}</span>
                     <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
-                    <button v-if="hasStreamingReasoning()" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="draftReasoningOpen = !draftReasoningOpen">
+                    <button v-if="hasStreamingReasoning()" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="toggleStreamingReasoning">
                       <span class="icon icon-chevron" aria-hidden="true"></span>
                       <span>Reasoning</span>
                     </button>
@@ -1139,13 +1139,16 @@
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.reasoningOpenByDefault" aria-label="Open Reasoning by Default" @change="saveUiSettings">
-                      <span class="settings-option-text">
-                        <span class="settings-option-title">Open Reasoning by Default</span>
-                        <span class="settings-option-description">Show reasoning blocks expanded when they appear in chat and while impersonating.</span>
+                    <div class="settings-field">
+                      <span class="settings-field-head">
+                        <span>Show reasoning</span>
                       </span>
-                    </label>
+                      <div class="action-button-placement reasoning-mode-group" role="group" aria-label="Show reasoning">
+                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'hidden' }" :aria-pressed="uiSettings.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
+                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'streaming' }" :aria-pressed="uiSettings.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
+                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'always' }" :aria-pressed="uiSettings.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
+                      </div>
+                    </div>
                     <div class="settings-field">
                       <span class="settings-field-head">
                         <span>Message Buttons</span>
@@ -1163,7 +1166,7 @@
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
                           <div v-if="item.kind !== 'dropdown'" class="action-button-placement" role="group" :aria-label="`${item.label} placement`">
-                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="action-placement-button" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
+                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="action-placement-button is-mini" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
                               <span v-if="option.label">{{ option.label }}</span>
                               <span v-if="option.icon" class="icon action-placement-icon" :class="option.icon" aria-hidden="true"></span>
                             </button>

@@ -26,7 +26,7 @@ test('saves, merges, and reloads UI settings', async () => {
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
-    reasoningOpenByDefault: false,
+    reasoningMode: 'always',
     characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
@@ -48,7 +48,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
-  assert.equal(saved.reasoningOpenByDefault, false);
+  assert.equal(saved.reasoningMode, 'always');
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
@@ -72,7 +72,7 @@ test('saves, merges, and reloads UI settings', async () => {
   const partial = await uiSettings.saveUiSettings(user, { hideMessageButtons: true });
   assert.equal(partial.hideMessageButtons, true);
   assert.equal(partial.fontScale, 1.2);
-  assert.equal(partial.reasoningOpenByDefault, false);
+  assert.equal(partial.reasoningMode, 'always');
 });
 
 test('clamps stored values while reading', async () => {
@@ -119,6 +119,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 201 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));

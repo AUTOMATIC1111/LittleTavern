@@ -96,6 +96,7 @@ export const appOptions = {
       streamingParts: [],
       streamingHasContent: false,
       draftReasoningOpen: false,
+      draftReasoningOverride: false,
       swipeTargetIndex: null,
       generationStartedAt: null,
       generationController: null,
@@ -177,7 +178,7 @@ export const appOptions = {
       settingsCategory: 'interface',
       settingsCategories: [
         { id: 'interface', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic' },
-        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag placement chatbox messagebox dropdown hidden html render reasoning open default' },
+        { id: 'chat', label: 'Chat', keywords: 'chat history auto load last message image buttons hover order reorder drag placement chatbox messagebox dropdown hidden html render reasoning show stream streaming always hidden' },
         { id: 'characters', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', label: 'Context', keywords: 'context merge system role sections prompt builder' },
         { id: 'toast', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
@@ -191,7 +192,7 @@ export const appOptions = {
         renderChatHtml: true,
         renderNotesHtml: true,
         hideMessageButtons: true,
-        reasoningOpenByDefault: true,
+        reasoningMode: 'streaming',
         characterPageSize: 20,
         customCss: '',
         personaId: '',
@@ -435,10 +436,14 @@ export const appOptions = {
     },
     isReasoningOpen(index) {
       const open = this.openReasoning[index];
-      return open === undefined ? Boolean(this.uiSettings.reasoningOpenByDefault) : Boolean(open);
+      return open === undefined ? this.uiSettings.reasoningMode === 'always' : Boolean(open);
     },
     toggleReasoning(index) {
       this.openReasoning[index] = !this.isReasoningOpen(index);
+    },
+    toggleStreamingReasoning() {
+      this.draftReasoningOverride = true;
+      this.draftReasoningOpen = !this.draftReasoningOpen;
     },
     hasMessageReasoning(index) {
       if (this.swipeTargetIndex === index) return Boolean(this.streamingReasoning);
@@ -453,7 +458,7 @@ export const appOptions = {
     },
     toggleMessageReasoning(index) {
       if (this.swipeTargetIndex === index) {
-        this.draftReasoningOpen = !this.draftReasoningOpen;
+        this.toggleStreamingReasoning();
         return;
       }
       this.toggleReasoning(index);

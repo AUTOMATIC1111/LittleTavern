@@ -30,6 +30,7 @@ export function setup(api) {
     text: '',
     reasoning: '',
     reasoningOpen: false,
+    reasoningOverridden: false,
     reasoningDismissed: false
   });
 
@@ -39,6 +40,7 @@ export function setup(api) {
   function resetReasoning() {
     state.reasoning = '';
     state.reasoningOpen = false;
+    state.reasoningOverridden = false;
     state.reasoningDismissed = false;
     api.events.emit('impersonateContext', { context: null });
   }
@@ -65,7 +67,7 @@ export function setup(api) {
     state.running = true;
     state.text = '';
     resetReasoning();
-    const reasoningOpenByDefault = api.ui.getUiSettings().reasoningOpenByDefault === true;
+    const reasoningMode = api.ui.getUiSettings().reasoningMode || 'streaming';
     discard = false;
     const generationController = new AbortController();
     controller = generationController;
@@ -98,13 +100,13 @@ export function setup(api) {
         signal: generationController.signal,
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
-            if (!state.reasoning) state.reasoningOpen = reasoningOpenByDefault;
+            if (!state.reasoning && !state.reasoningOverridden) state.reasoningOpen = reasoningMode !== 'hidden';
             state.reasoning += event.text;
             outputReasoning += event.text;
           } else if (event.type === 'delta' && typeof event.text === 'string') {
             if (!sawText) {
               sawText = true;
-              if (state.reasoning) state.reasoningOpen = false;
+              if (state.reasoning && !state.reasoningOverridden && reasoningMode !== 'always') state.reasoningOpen = false;
             }
             state.text += event.text;
             outputText += event.text;
@@ -132,7 +134,7 @@ export function setup(api) {
       api.activity.end('message-impersonate');
       state.running = false;
       state.text = '';
-      if (state.reasoning && !sawText) state.reasoningOpen = false;
+      if (state.reasoning && !sawText && !state.reasoningOverridden && reasoningMode !== 'always') state.reasoningOpen = false;
       if (!discard && !state.reasoningDismissed && requestContext) {
         api.events.emit('impersonateContext', {
           context: contextView(requestContext, {
@@ -197,11 +199,13 @@ export function setup(api) {
     },
     methods: {
       toggle() {
+        state.reasoningOverridden = true;
         state.reasoningOpen = !state.reasoningOpen;
       },
       dismiss() {
         state.reasoning = '';
         state.reasoningOpen = false;
+        state.reasoningOverridden = true;
         state.reasoningDismissed = true;
         api.events.emit('impersonateContext', { context: null });
       }

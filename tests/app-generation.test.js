@@ -170,3 +170,43 @@ test('stops before generation when the user message save conflicts', async () =>
     await harness.dispose();
   }
 });
+
+test('streams reasoning according to the mode and manual override', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+
+  try {
+    const app = prepareChat(harness);
+    app.uiSettings = { ...app.uiSettings, reasoningMode: 'streaming', allowImages: false, renderChatHtml: false };
+
+    app.resetStreamState();
+    app.appendStreamingReasoning('Thinking.');
+    assert.equal(app.draftReasoningOpen, true);
+    app.appendStreamingText('Answer.');
+    assert.equal(app.draftReasoningOpen, false);
+
+    app.uiSettings.reasoningMode = 'hidden';
+    app.resetStreamState();
+    app.appendStreamingReasoning('Thinking.');
+    assert.equal(app.draftReasoningOpen, false);
+    app.toggleStreamingReasoning();
+    assert.equal(app.draftReasoningOpen, true);
+    assert.equal(app.draftReasoningOverride, true);
+    app.appendStreamingText('Answer.');
+    assert.equal(app.draftReasoningOpen, true);
+
+    app.resetStreamState();
+    app.uiSettings.reasoningMode = 'always';
+    app.appendStreamingReasoning('Thinking.');
+    assert.equal(app.draftReasoningOpen, true);
+    app.appendStreamingText('Answer.');
+    assert.equal(app.draftReasoningOpen, true);
+    app.toggleStreamingReasoning();
+    assert.equal(app.draftReasoningOpen, false);
+    app.appendStreamingText('More answer.');
+    app.appendStreamingReasoning('More thinking.');
+    assert.equal(app.draftReasoningOpen, false);
+  } finally {
+    await harness.dispose();
+  }
+});
