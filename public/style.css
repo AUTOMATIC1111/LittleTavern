@@ -3628,6 +3628,43 @@ small {
   line-height: 1.35;
 }
 
+.tool-group-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  cursor: default;
+}
+
+.tool-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tool-state-picker {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.tool-state-picker .action-placement-button.active {
+  color: var(--text);
+}
+
+.tool-state-picker:not(.saving) .action-placement-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tool-state-picker:not(.saving) .action-placement-button:disabled:hover {
+  color: var(--muted);
+}
+
 .tool-definition-block {
   display: flex;
   flex-direction: column;

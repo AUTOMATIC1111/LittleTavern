@@ -30,7 +30,8 @@ import { handleExtensionRequest } from './lib/extension-server.js';
 import { readBody, readJson, sendJson } from './lib/http.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
-import { loadToolStates, saveToolStates } from './lib/tools.js';
+import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.js';
+import { loadCharacterSettings, saveCharacterSettings } from './lib/character-settings.js';
 import {
   deleteChat,
   listChats,
@@ -386,6 +387,7 @@ async function handleTrashRoutes(request, response, pathname) {
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
+  const settingsMatch = pathname.match(/^\/api\/characters\/([^/]+)\/settings$/);
   const exportMatch = pathname.match(/^\/api\/characters\/([^/]+)\/export$/);
   const imagesMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images$/);
   const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
@@ -393,14 +395,14 @@ async function handleCharacterRoutes(request, response, pathname) {
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
   let characterId;
   try {
-    characterId = decodeURIComponent((avatarMatch || metaMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
+    characterId = decodeURIComponent((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
   } catch {
     sendJson(response, 400, { error: 'Invalid character id' });
     return true;
@@ -430,6 +432,29 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     sendJson(response, 200, { character });
+    return true;
+  }
+
+  if (settingsMatch) {
+    if (request.method === 'GET') {
+      try {
+        sendJson(response, 200, { settings: await loadCharacterSettings(user, characterId) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'PUT') {
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      try {
+        sendJson(response, 200, { settings: await saveCharacterSettings(user, characterId, parsed.body.settings) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }
 
@@ -1145,7 +1170,13 @@ async function handleApi(request, response, pathname) {
       if (!parsed.ok) return;
       body = parsed.body;
       try {
-        sendJson(response, 200, await saveToolStates(user, body.tools));
+        const saved = await saveToolStates(user, body.tools);
+        if (body.characterId !== undefined && body.characterId !== null) {
+          const overrideState = await saveToolOverrides(user, body.characterId, body.overrides);
+          sendJson(response, 200, { ...saved, characterId: String(body.characterId), ...overrideState });
+        } else {
+          sendJson(response, 200, saved);
+        }
       } catch (error) {
         sendJson(response, 400, { error: error.message });
       }

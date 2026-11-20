@@ -13,6 +13,7 @@ function sessionEnvironment() {
   }));
   env.route('GET', '/api/context', () => ({ contexts: [{ name: 'default', context: null }], active: 'default' }));
   env.route('GET', '/api/tools', () => ({ tools: {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
   env.route('GET', '/api/characters', () => ({
     characters: [],
     personas: [],
@@ -46,6 +47,7 @@ test('sends a message and stores a streamed reply', async () => {
   const env = createBrowserEnvironment();
   let revision = 1;
   env.route('GET', '/api/tools', () => ({ tools: {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
   env.route('PUT', '/api/characters/iris/chats/tavern', () => ({ revision: `r${++revision}` }));
   env.route('GET', '/api/characters/iris/chats', () => ({ chats: [] }));
   env.route('POST', '/api/generate', () => streamResponse([

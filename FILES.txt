@@ -19,10 +19,11 @@ lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
 lib/settings.js: per-user settings read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
-lib/tools.js: per-user enabled tool state
+lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, trash and restore, and card asset cleanup
+lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: character chat JSONL under characters/<id>/chats, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
@@ -41,7 +42,7 @@ public/app-options.js: Vue app data, remaining display and action methods, and a
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection, persistence, prompt assembly, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
+public/app/extensions.js: extension bridge, tool global and per-character state, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
@@ -60,8 +61,8 @@ public/card-files.js: dropped file checks for PNG character card metadata, JSON 
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, tool call execution, and tool round limits
-public/http.js: client HTTP helpers including image generation, character export, trash restore, character image upload, and image deletion requests
-public/api.js: public extension API facade including prompt transforms, raw generation, tool rounds, continuations, image generation, message images, and provider metadata
+public/http.js: client HTTP helpers including per-character settings, image generation, character export, trash restore, character image upload, and image deletion requests
+public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
@@ -69,7 +70,7 @@ public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
-public/extension-core/storage.js: per-user extension data client
+public/extension-core/storage.js: per-user extension data and per-character settings client
 public/extension-core/loader.js: enabled extension loader
 public/extension-core/tools.js: tool registry with optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
@@ -183,6 +184,8 @@ tests/app-context.test.js: headless context builder selection, draft diff, apply
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
+tests/character-settings.test.js: per-character settings read, save, and serialized update tests
+tests/app-tools.test.js: tool group four-state selection and override request tests
 tests/deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
@@ -190,7 +193,7 @@ tests/settings-lock.test.js: serialized settings update tests
 tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, revert, save, and onApply tests
 tests/image-tab-actions.test.js: image tab action registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
-tests/tools.test.js: enabled tool state tests
+tests/tools.test.js: enabled tool state and per-character override tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests

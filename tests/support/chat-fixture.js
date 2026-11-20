@@ -16,6 +16,7 @@ export function prepareChat(harness) {
 
 export function chatRoutes(env, options = {}) {
   let revision = 1;
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
   env.route('PUT', '/api/characters/iris/chats/tavern', request => {
     if (typeof options.save === 'function') return options.save(request);
     return options.conflict

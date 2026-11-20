@@ -2,7 +2,7 @@ import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
-import { registeredTools, toolDefinitionViews } from '../extension-core/tools.js';
+import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
 
 export const extensionsMethods = {
   extensionGetMessages() {
@@ -96,35 +96,69 @@ export const extensionsMethods = {
       this.toolsError = error.message;
     }
   },
+  async loadToolOverrides(characterId) {
+    const id = characterId ?? null;
+    this.toolOverrides = {};
+    this.toolOverridesCharacterId = null;
+    if (!id || this.selectedCharacter?.deleted) return;
+    try {
+      const data = await httpApi.characterSettings(id);
+      if (this.selectedCharacter?.id !== id) return;
+      this.toolOverrides = toolOverridesFromSettings(data?.settings);
+      this.toolOverridesCharacterId = id;
+    } catch (error) {
+      this.toolsError = error.message;
+    }
+  },
   async ensureToolsLoaded() {
     if (!this.toolsLoaded) await this.loadTools();
+    const characterId = this.selectedCharacter?.id ?? null;
+    if (characterId && this.toolOverridesCharacterId !== characterId) {
+      await this.loadToolOverrides(characterId);
+    }
   },
-  async setToolsEnabled(ids, enabled) {
-    const previous = { ...this.toolsDraft };
-    const next = { ...this.toolsDraft };
-    for (const id of ids) next[id] = enabled;
-    this.toolsDraft = next;
+  async saveToolSelection(tools, overrides, characterId) {
+    const previousTools = { ...this.toolsDraft };
+    const previousOverrides = { ...this.toolOverrides };
+    this.toolsDraft = { ...tools };
+    this.toolOverrides = { ...overrides };
     this.toolsError = '';
     this.toolsSaving = true;
     try {
-      const data = await httpApi.saveTools(next);
+      const data = await httpApi.saveTools(tools, { characterId, overrides });
       this.toolsDraft = { ...(data.tools || {}) };
+      if (data.overrides && typeof data.overrides === 'object') {
+        this.toolOverrides = normalizeToolOverrides(data.overrides);
+        this.toolOverridesCharacterId = characterId ?? null;
+      }
     } catch (error) {
-      this.toolsDraft = previous;
+      this.toolsDraft = previousTools;
+      this.toolOverrides = previousOverrides;
       this.toolsError = error.message;
     } finally {
       this.toolsSaving = false;
     }
   },
-  async setToolEnabled(id, enabled) {
-    await this.setToolsEnabled([id], enabled);
-  },
-  async setToolGroupEnabled(groupId, enabled) {
+  async setToolGroupSelection(groupId, selection) {
     const group = this.toolGroups.find(item => item.id === groupId);
-    if (!group) return;
-    await this.setToolsEnabled(group.tools.map(tool => tool.id), enabled);
+    if (!group || group.selection === selection) return;
+    const characterId = this.selectedCharacter?.id ?? null;
+    const canOverride = Boolean(characterId) && !this.selectedCharacter?.deleted;
+    if ((selection === 2 || selection === 3) && !canOverride) return;
+    if (selection === 2 || selection === 3) {
+      const overrides = { ...this.toolOverrides, [group.id]: selection === 2 };
+      await this.saveToolSelection(this.toolsDraft, overrides, characterId);
+      return;
+    }
+    const tools = { ...this.toolsDraft };
+    for (const tool of group.tools) tools[tool.id] = selection === 1;
+    const overrides = { ...this.toolOverrides };
+    delete overrides[group.id];
+    await this.saveToolSelection(tools, overrides, characterId);
   },
   isToolEnabled(tool) {
+    const override = this.toolOverrides[toolSelectionKey(tool)];
+    if (typeof override === 'boolean') return override;
     if (!tool.group) return this.toolsDraft[tool.id] === true;
     const group = this.toolGroups.find(item => item.id === `group:${tool.group.id}`);
     return Boolean(group?.enabled);
@@ -222,10 +256,17 @@ export const extensionsComputed = {
       }
       group.tools.push(tool);
     }
-    return [...groups.values()].map(group => ({
-      ...group,
-      enabled: group.tools.some(tool => this.toolsDraft[tool.id] === true)
-    }));
+    return [...groups.values()].map(group => {
+      const enabled = group.tools.some(tool => this.toolsDraft[tool.id] === true);
+      const override = this.toolOverrides[group.id];
+      const hasOverride = typeof override === 'boolean';
+      return {
+        ...group,
+        enabled,
+        override: hasOverride ? override : null,
+        selection: hasOverride ? (override ? 2 : 3) : (enabled ? 1 : 4)
+      };
+    });
   },
   enabledToolDefinitionViews() {
     return toolDefinitionViews(this.enabledToolDefinitions());
@@ -270,6 +311,12 @@ export const extensionsComputed = {
 };
 
 export const extensionsWatch = {
+  selectedCharacter(character, previous) {
+    if ((character?.id ?? null) === (previous?.id ?? null)) return;
+    this.toolOverrides = {};
+    this.toolOverridesCharacterId = null;
+    if (this.activeTab === 'tools') this.loadToolOverrides(character?.id ?? null);
+  },
   visibleExtensionSidebarTabs(tabs) {
     if (this.sidebarTab !== 'chats' && !tabs.some(tab => tab.id === this.sidebarTab)) {
       this.sidebarTab = 'chats';

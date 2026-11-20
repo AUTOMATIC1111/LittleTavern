@@ -1,0 +1,123 @@
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createAppHarness } from './support/app-harness.js';
+import { registerTool } from '../public/extension-core/tools.js';
+import { resetExtensionState } from './support/reset.js';
+
+beforeEach(() => {
+  resetExtensionState();
+});
+
+after(() => {
+  resetExtensionState();
+});
+
+function registerStatsTools() {
+  registerTool({
+    id: 'stats_read',
+    name: 'stats_read',
+    description: 'Read a stat.',
+    group: { id: 'stats', name: 'Stats' },
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  registerTool({
+    id: 'stats_write',
+    name: 'stats_write',
+    description: 'Write a stat.',
+    group: { id: 'stats', name: 'Stats' },
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  registerTool({
+    id: 'roll',
+    name: 'roll',
+    description: 'Roll dice.',
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+}
+
+test('derives tool group selection from global state and character overrides', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.toolsDraft = { stats_read: true, stats_write: true, roll: false };
+    app.toolOverrides = { 'group:stats': false, 'tool:roll': true };
+
+    const stats = app.toolGroups.find(group => group.id === 'group:stats');
+    const roll = app.toolGroups.find(group => group.id === 'tool:roll');
+    assert.equal(stats.selection, 3);
+    assert.equal(roll.selection, 2);
+    assert.equal(app.isToolEnabled({ id: 'stats_read', group: { id: 'stats' } }), false);
+    assert.equal(app.isToolEnabled({ id: 'roll' }), true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('global tool selection clears the character override', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/tools', request => request.json);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.toolsDraft = { stats_read: true, stats_write: false, roll: false };
+    app.toolOverrides = { 'group:stats': false, 'tool:roll': true };
+
+    await app.setToolGroupSelection('group:stats', 1);
+    await harness.settle();
+
+    const request = harness.request('PUT', '/api/tools');
+    assert.deepEqual(request.json, {
+      tools: { stats_read: true, stats_write: true, roll: false },
+      characterId: 'iris',
+      overrides: { 'tool:roll': true }
+    });
+    assert.equal(app.toolGroups.find(group => group.id === 'group:stats').selection, 1);
+    assert.equal(app.toolGroups.find(group => group.id === 'tool:roll').selection, 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('character selection writes an override without changing global state', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/tools', request => request.json);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.toolsDraft = { stats_read: true, stats_write: true, roll: false };
+    app.toolOverrides = {};
+
+    await app.setToolGroupSelection('group:stats', 2);
+    await harness.settle();
+
+    const request = harness.request('PUT', '/api/tools');
+    assert.deepEqual(request.json, {
+      tools: { stats_read: true, stats_write: true, roll: false },
+      characterId: 'iris',
+      overrides: { 'group:stats': true }
+    });
+    assert.equal(app.toolGroups.find(group => group.id === 'group:stats').selection, 2);
+  } finally {
+    await harness.dispose();
+  }
+});

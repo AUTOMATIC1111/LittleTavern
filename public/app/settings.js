@@ -450,7 +450,10 @@ export const settingsMethods = {
     if (tab === 'connections') await this.openConnections();
     if (tab === 'context-builder' && !this.contextDoc) await this.loadContext();
     if (tab === 'extensions') await this.openExtensions();
-    if (tab === 'tools') await this.loadTools();
+    if (tab === 'tools') {
+      await this.loadTools();
+      await this.loadToolOverrides(this.selectedCharacter?.id ?? null);
+    }
   },
   closeTemporaryTab() {
     const hadTemporary = Boolean(this.temporaryTab);

@@ -2,6 +2,10 @@ function dataPath(id) {
   return `/api/extensions/${encodeURIComponent(id)}/data`;
 }
 
+function characterSettingsPath(id) {
+  return `/api/characters/${encodeURIComponent(id)}/settings`;
+}
+
 async function responseData(response) {
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await response.json() : null;
@@ -9,9 +13,13 @@ async function responseData(response) {
   return data;
 }
 
+function plainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 export async function readExtensionData(id) {
   const data = await responseData(await fetch(dataPath(id)));
-  return data?.data && typeof data.data === 'object' && !Array.isArray(data.data) ? data.data : {};
+  return plainObject(data?.data);
 }
 
 export async function writeExtensionData(id, value) {
@@ -20,5 +28,19 @@ export async function writeExtensionData(id, value) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value)
   }));
-  return data?.data && typeof data.data === 'object' && !Array.isArray(data.data) ? data.data : {};
+  return plainObject(data?.data);
+}
+
+export async function readCharacterSettings(id) {
+  const data = await responseData(await fetch(characterSettingsPath(id)));
+  return plainObject(data?.settings);
+}
+
+export async function writeCharacterSettings(id, value) {
+  const data = await responseData(await fetch(characterSettingsPath(id), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings: value })
+  }));
+  return plainObject(data?.settings);
 }

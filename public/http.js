@@ -73,6 +73,8 @@ export const api = {
   restoreCharacter: record => jsonRequest(trashPath(record, '/restore'), 'POST'),
   purgeCharacter: record => jsonRequest(trashPath(record), 'DELETE'),
   characterMeta: characterId => request(characterPath(characterId, '/meta')),
+  characterSettings: characterId => request(characterPath(characterId, '/settings')),
+  saveCharacterSettings: (characterId, settings) => jsonRequest(characterPath(characterId, '/settings'), 'PUT', { settings }),
   character: characterId => request(characterPath(characterId)),
   characterExport: characterId => request(characterPath(characterId, '/export')),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
@@ -133,7 +135,10 @@ export const api = {
     signal: options.signal
   }),
   tools: () => request('/api/tools'),
-  saveTools: tools => jsonRequest('/api/tools', 'PUT', { tools }),
+  saveTools: (tools, options = {}) => jsonRequest('/api/tools', 'PUT', {
+    tools,
+    ...(options.characterId ? { characterId: options.characterId, overrides: options.overrides || {} } : {})
+  }),
   extensions: () => request('/api/extensions'),
   setExtension: (id, enabled) => jsonRequest(`/api/extensions/${encodeURIComponent(id)}`, 'PUT', { enabled }),
   setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),

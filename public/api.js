@@ -24,7 +24,7 @@ import {
   setComposerDraft,
   getUiSettings as readUiSettings
 } from './extension-core/services.js';
-import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
+import { readCharacterSettings, readExtensionData, writeCharacterSettings, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
@@ -1201,6 +1201,31 @@ export const api = Object.freeze({
         throw new Error('Extension data must be an object');
       }
       return writeExtensionData(String(id), value);
+    },
+
+    /**
+     * Read a character's whole per-character settings object.
+     * The object is shared by the app and every extension, so preserve keys
+     * you do not own.
+     * @param {string} characterId
+     * @returns {Promise<Object>}
+     */
+    getCharacter(characterId) {
+      return readCharacterSettings(String(characterId));
+    },
+
+    /**
+     * Replace a character's whole per-character settings object.
+     * The object is shared by the app and every extension, so read it first.
+     * @param {string} characterId
+     * @param {Object} value
+     * @returns {Promise<Object>}
+     */
+    setCharacter(characterId, value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Character settings must be an object');
+      }
+      return writeCharacterSettings(String(characterId), value);
     }
   }),
 

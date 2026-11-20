@@ -130,6 +130,52 @@ test('isolates users, settings, and characters by cookie', async () => {
   });
 });
 
+test('stores per-character settings and tool overrides', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Settings' } });
+    assert.equal(user.status, 201);
+
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Settings Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+
+    const empty = await api(server, `/api/characters/${characterId}/settings`, { cookie: user.cookie });
+    assert.equal(empty.status, 200);
+    assert.deepEqual(empty.json.settings, {});
+
+    const saved = await api(server, `/api/characters/${characterId}/settings`, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: { settings: { extensions: { stats: { score: 4 } } } }
+    });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.settings, { extensions: { stats: { score: 4 } } });
+
+    const tools = await api(server, '/api/tools', {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        tools: { roll: true },
+        characterId,
+        overrides: { 'group:stats': false }
+      }
+    });
+    assert.equal(tools.status, 200);
+    assert.deepEqual(tools.json.tools, { roll: true });
+    assert.deepEqual(tools.json.overrides, { 'group:stats': false });
+
+    const perCharacter = await api(server, `/api/characters/${characterId}/settings`, { cookie: user.cookie });
+    assert.deepEqual(perCharacter.json.settings, {
+      extensions: { stats: { score: 4 } },
+      tools: { overrides: { 'group:stats': false } }
+    });
+  });
+});
+
 test('maps domain errors to HTTP status codes', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Errors' } });

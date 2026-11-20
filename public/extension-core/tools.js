@@ -6,6 +6,7 @@ export const registeredTools = reactive([]);
 const TOOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 const TOOL_GROUP_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const TOOL_SELECTION_KEY = /^(?:group|tool):[a-z0-9][a-z0-9_-]{0,63}$/;
 
 function schemaType(schema) {
   if (!isPlainObject(schema)) return '';
@@ -49,6 +50,23 @@ function toolParameterRows(schema, prefix = '', depth = 0, rows = []) {
     if (isPlainObject(value.items)) toolParameterRows(value.items, `${name}[]`, depth + 1, rows);
   }
   return rows;
+}
+
+export function toolSelectionKey(tool) {
+  return tool?.group ? `group:${tool.group.id}` : `tool:${tool?.id ?? ''}`;
+}
+
+export function normalizeToolOverrides(value) {
+  if (!isPlainObject(value)) return {};
+  const overrides = {};
+  for (const [key, enabled] of Object.entries(value)) {
+    if (TOOL_SELECTION_KEY.test(key) && typeof enabled === 'boolean') overrides[key] = enabled;
+  }
+  return overrides;
+}
+
+export function toolOverridesFromSettings(settings) {
+  return normalizeToolOverrides(settings?.tools?.overrides);
 }
 
 export function toolDefinitionViews(tools) {

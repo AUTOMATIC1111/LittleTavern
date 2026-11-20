@@ -196,6 +196,14 @@ export const appOptions = {
       extensionsError: '',
       extensionsSaving: false,
       toolsDraft: {},
+      toolOverrides: {},
+      toolOverridesCharacterId: null,
+      toolSelectionOptions: [
+        { id: 1, label: 'Enabled' },
+        { id: 2, label: 'Enabled for character' },
+        { id: 3, label: 'Disabled for character' },
+        { id: 4, label: 'Disabled' }
+      ],
       toolsLoaded: false,
       toolsError: '',
       toolsSaving: false,
