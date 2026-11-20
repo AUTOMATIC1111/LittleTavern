@@ -1,5 +1,3 @@
-import { reactive } from 'vue';
-
 function plainTextOf(api, markdown) {
   const container = document.createElement('div');
   container.innerHTML = api.ui.renderMarkdown(String(markdown ?? ''));
@@ -35,20 +33,16 @@ async function writeClipboard(text) {
 }
 
 export async function setup(api, extension) {
-  const state = reactive({
-    format: 'markdown',
-    saving: false
+  const settings = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { format: 'markdown' },
+    normalize: value => ({
+      format: value.format === 'plaintext' ? 'plaintext' : 'markdown'
+    })
   });
 
-  try {
-    const stored = await api.storage.get(extension.id);
-    state.format = stored.format === 'plaintext' ? 'plaintext' : 'markdown';
-  } catch (error) {
-    console.error('Failed to load message copy settings', error);
-  }
-
   async function copyMessage(message) {
-    const text = state.format === 'plaintext'
+    const text = settings.applied.format === 'plaintext'
       ? plainTextOf(api, message?.mes)
       : String(message?.mes ?? '');
     await writeClipboard(text);
@@ -74,11 +68,11 @@ export async function setup(api, extension) {
 
   const CopySettings = {
     template: `
-      <label class="settings-field">
+      <label class="settings-field" :class="{ 'changed-field': changed }">
         <span class="settings-field-head">
           <span>Copy format</span>
         </span>
-        <select :value="format" :disabled="saving" aria-label="Copy format" @change="save">
+        <select :value="format" aria-label="Copy format" @change="setFormat">
           <option value="markdown">Markdown</option>
           <option value="plaintext">Plain text</option>
         </select>
@@ -87,31 +81,15 @@ export async function setup(api, extension) {
     `,
     computed: {
       format() {
-        return state.format;
+        return settings.draft.format;
+      },
+      changed() {
+        return settings.changed('format');
       }
     },
-    data() {
-      return {
-        saving: false
-      };
-    },
     methods: {
-      async save(event) {
-        const next = event.target.value === 'plaintext' ? 'plaintext' : 'markdown';
-        const previous = state.format;
-        if (next === previous || this.saving) return;
-        state.format = next;
-        this.saving = true;
-        try {
-          const stored = await api.storage.get(extension.id);
-          await api.storage.set(extension.id, { ...stored, format: next });
-        } catch (error) {
-          state.format = previous;
-          event.target.value = previous;
-          api.ui.notify(error.message);
-        } finally {
-          this.saving = false;
-        }
+      setFormat(event) {
+        settings.draft.format = event.target.value === 'plaintext' ? 'plaintext' : 'markdown';
       }
     }
   };
@@ -130,7 +108,8 @@ export async function setup(api, extension) {
       extension,
       component: CopySettings,
       order: 20
-    })
+    }),
+    settings.dispose
   ];
 
   return () => {

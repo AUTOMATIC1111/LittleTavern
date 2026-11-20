@@ -2,6 +2,35 @@ import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
 import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, parseTextColor, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
+import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-draft.js';
+
+const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+function cloneSettings(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function uiSettingsPayload(settings) {
+  return {
+    fontScale: settings.fontScale,
+    chatWidth: settings.chatWidth,
+    autoLoadLastChat: settings.autoLoadLastChat,
+    allowImages: settings.allowImages,
+    renderChatHtml: settings.renderChatHtml,
+    renderNotesHtml: settings.renderNotesHtml,
+    hideMessageButtons: settings.hideMessageButtons,
+    lorebooksEnabled: settings.lorebooksEnabled !== false,
+    reasoningMode: settings.reasoningMode,
+    textStyles: settings.textStyles,
+    characterPageSize: settings.characterPageSize,
+    customCss: settings.customCss,
+    personaId: settings.personaId,
+    actionButtons: settings.actionButtons || { order: [], placements: {} },
+    toastDuration: settings.toastDuration,
+    toastAnimation: settings.toastAnimation
+  };
+}
 
 export const settingsMethods = {
   panelStorageKey() {
@@ -83,6 +112,15 @@ export const settingsMethods = {
       this.uiSettingsError = error.message;
     }
     if (!applied) this.applyUiSettings();
+    this.syncSettingsDraft();
+  },
+  syncSettingsDraft() {
+    this.settingsBaseline = cloneSettings(this.uiSettings);
+    this.settingsDraft = cloneSettings(this.uiSettings);
+  },
+  syncSettingsValue(partial) {
+    if (this.settingsBaseline) this.settingsBaseline = { ...this.settingsBaseline, ...partial };
+    if (this.settingsDraft) this.settingsDraft = { ...this.settingsDraft, ...partial };
   },
   async migrateUiSettings() {
     const legacy = readLegacyUiSettings(localStorage, this.user);
@@ -97,8 +135,6 @@ export const settingsMethods = {
     const root = document.documentElement;
     root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
     root.style.setProperty('--tavern-chat-width', `${this.uiSettings.chatWidth}%`);
-    const monospace = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    const sans = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
     const plain = this.uiSettings.textStyles?.plain || {};
     const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
     const plainWeight = plain.bold ? '700' : '500';
@@ -106,11 +142,25 @@ export const settingsMethods = {
       const style = this.uiSettings.textStyles?.[key] || {};
       root.style.setProperty(`--tavern-style-${key}-color`, isTextColor(style.color) ? style.color : plainColor);
       root.style.setProperty(`--tavern-style-${key}-background`, isTextColor(style.background) ? style.background : 'transparent');
-      root.style.setProperty(`--tavern-style-${key}-family`, style.monospace ? monospace : sans);
+      root.style.setProperty(`--tavern-style-${key}-family`, style.monospace ? MONOSPACE_FONT : SANS_FONT);
       root.style.setProperty(`--tavern-style-${key}-style`, style.italic ? 'italic' : 'normal');
       root.style.setProperty(`--tavern-style-${key}-weight`, style.bold ? '700' : plainWeight);
     }
     this.applyCustomCss();
+  },
+  textStylePreviewStyle(key) {
+    const styles = this.settingsDraft?.textStyles || {};
+    const plain = styles.plain || {};
+    const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
+    const plainWeight = plain.bold ? '700' : '500';
+    const style = styles[key] || {};
+    return {
+      [`--tavern-style-${key}-color`]: isTextColor(style.color) ? style.color : plainColor,
+      [`--tavern-style-${key}-background`]: isTextColor(style.background) ? style.background : 'transparent',
+      [`--tavern-style-${key}-family`]: style.monospace ? MONOSPACE_FONT : SANS_FONT,
+      [`--tavern-style-${key}-style`]: style.italic ? 'italic' : 'normal',
+      [`--tavern-style-${key}-weight`]: style.bold ? '700' : plainWeight
+    };
   },
   applyCustomCss() {
     let element = document.getElementById('tavern-custom-css');
@@ -125,24 +175,7 @@ export const settingsMethods = {
     if (!this.user) return false;
     this.uiSettingsError = '';
     try {
-      const data = await httpApi.saveUiSettings({
-        fontScale: this.uiSettings.fontScale,
-        chatWidth: this.uiSettings.chatWidth,
-        autoLoadLastChat: this.uiSettings.autoLoadLastChat,
-        allowImages: this.uiSettings.allowImages,
-        renderChatHtml: this.uiSettings.renderChatHtml,
-        renderNotesHtml: this.uiSettings.renderNotesHtml,
-        hideMessageButtons: this.uiSettings.hideMessageButtons,
-        lorebooksEnabled: this.uiSettings.lorebooksEnabled !== false,
-        reasoningMode: this.uiSettings.reasoningMode,
-        textStyles: this.uiSettings.textStyles,
-        characterPageSize: this.uiSettings.characterPageSize,
-        customCss: this.uiSettings.customCss,
-        personaId: this.uiSettings.personaId,
-        actionButtons: this.uiSettings.actionButtons || { order: [], placements: {} },
-        toastDuration: this.uiSettings.toastDuration,
-        toastAnimation: this.uiSettings.toastAnimation
-      });
+      const data = await httpApi.saveUiSettings(uiSettingsPayload(this.uiSettings));
       this.uiSettings = { ...this.uiSettings, ...data.settings };
       return true;
     } catch (error) {
@@ -150,24 +183,75 @@ export const settingsMethods = {
       return false;
     }
   },
+  registerCoreSettingsDraft() {
+    if (this.coreSettingsDraft) return;
+    this.coreSettingsDraft = registerSettingsDraft({
+      id: 'core-settings',
+      hasChanges: () => this.settingsHasCoreChanges,
+      apply: () => this.applyCoreSettings(),
+      revert: () => this.revertCoreSettings()
+    });
+  },
+  settingsFieldChanged(path) {
+    return !valuesEqual(valueAtPath(this.settingsDraft, path), valueAtPath(this.settingsBaseline, path));
+  },
+  contextMergeChanged() {
+    if (!this.contextDoc || !this.contextBaseline) return false;
+    return this.contextDoc.merge !== this.contextBaseline.merge;
+  },
+  async applyCoreSettings() {
+    if (!this.settingsDraft) return;
+    const previousPageSize = this.uiSettings.characterPageSize;
+    const data = await httpApi.saveUiSettings(uiSettingsPayload(this.settingsDraft));
+    this.uiSettings = { ...this.uiSettings, ...data.settings };
+    this.syncSettingsDraft();
+    this.textStylePicker = null;
+    this.applyUiSettings();
+    if (this.uiSettings.characterPageSize !== previousPageSize) {
+      this.characterPage = 1;
+      this.loadCharacters().catch(error => this.showError(error.message));
+    }
+  },
+  revertCoreSettings() {
+    if (!this.settingsBaseline) return;
+    this.settingsDraft = cloneSettings(this.settingsBaseline);
+    this.textStylePicker = null;
+  },
+  async applySettings() {
+    if (this.settingsSaving) return false;
+    this.uiSettingsError = '';
+    this.settingsSaving = true;
+    try {
+      await applySettingsDrafts();
+      return true;
+    } catch (error) {
+      this.uiSettingsError = error.message;
+      this.showError(error.message, 'Settings not saved');
+      return false;
+    } finally {
+      this.settingsSaving = false;
+    }
+  },
+  revertSettings() {
+    revertSettingsDrafts();
+    this.uiSettingsError = '';
+  },
   setReasoningMode(mode) {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
-    if (this.uiSettings.reasoningMode === mode) return;
-    this.uiSettings = { ...this.uiSettings, reasoningMode: mode };
-    this.saveUiSettings();
+    if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
   },
   setTextStyleField(key, field, value) {
-    const styles = this.uiSettings.textStyles;
+    const styles = this.settingsDraft?.textStyles;
     const style = styles?.[key];
     if (!style) return;
-    this.uiSettings = {
-      ...this.uiSettings,
+    this.settingsDraft = {
+      ...this.settingsDraft,
       textStyles: {
         ...styles,
         [key]: { ...style, [field]: value }
       }
     };
-    this.applyUiSettings();
   },
   setTextStyleColor(key, field, value) {
     this.setTextStyleField(key, field, String(value ?? ''));
@@ -176,7 +260,7 @@ export const settingsMethods = {
     return isTextColor(value) ? value : 'transparent';
   },
   openTextStylePicker(key, field, label) {
-    const parsed = parseTextColor(this.uiSettings.textStyles?.[key]?.[field]);
+    const parsed = parseTextColor(this.settingsDraft?.textStyles?.[key]?.[field]);
     const channel = value => value.toString(16).padStart(2, '0');
     const color = parsed ? `#${channel(parsed.r)}${channel(parsed.g)}${channel(parsed.b)}` : '#000000';
     this.textStylePicker = { key, field, label, color, alpha: parsed ? parsed.a : 1 };
@@ -184,7 +268,6 @@ export const settingsMethods = {
   closeTextStylePicker() {
     if (!this.textStylePicker) return;
     this.textStylePicker = null;
-    this.saveUiSettings();
   },
   textStylePickerPreviewColor() {
     const picker = this.textStylePicker;
@@ -215,17 +298,16 @@ export const settingsMethods = {
     this.closeTextStylePicker();
   },
   toggleTextStyle(key, field) {
-    const style = this.uiSettings.textStyles?.[key];
+    const style = this.settingsDraft?.textStyles?.[key];
     if (!style) return;
     this.setTextStyleField(key, field, !style[field]);
-    this.saveUiSettings();
   },
   setNumericUiSetting(key, value) {
+    if (!this.settingsDraft) return;
     if (value === '' || value === null || value === undefined) return;
     const clamped = clampNumericUiSetting(key, Number(value));
     if (clamped === undefined) return;
-    this.uiSettings = { ...this.uiSettings, [key]: clamped };
-    if (key === 'fontScale' || key === 'chatWidth') this.applyUiSettings();
+    this.settingsDraft = { ...this.settingsDraft, [key]: clamped };
   },
   setFontScale(value) {
     this.setNumericUiSetting('fontScale', value);
@@ -238,23 +320,6 @@ export const settingsMethods = {
   },
   setToastAnimation(value) {
     this.setNumericUiSetting('toastAnimation', value);
-  },
-  scheduleUiSettingsSave() {
-    if (this.uiSettingsSaveTimer) clearTimeout(this.uiSettingsSaveTimer);
-    this.uiSettingsSaveTimer = setTimeout(() => {
-      this.uiSettingsSaveTimer = null;
-      this.saveUiSettings();
-    }, 700);
-  },
-  flushUiSettingsSave() {
-    if (!this.uiSettingsSaveTimer) return;
-    clearTimeout(this.uiSettingsSaveTimer);
-    this.uiSettingsSaveTimer = null;
-    this.saveUiSettings();
-  },
-  onCustomCssInput() {
-    this.applyUiSettings();
-    this.scheduleUiSettingsSave();
   },
   toggleChats() {
     this.toggleSidebarTab('chats');
@@ -349,6 +414,7 @@ export const settingsMethods = {
     if (this.extensionBusy) return;
     const personaId = this.uiSettings.personaId === persona.id ? '' : persona.id;
     this.uiSettings = { ...this.uiSettings, personaId };
+    this.syncSettingsValue({ personaId });
     if (!personaId && this.portraitTarget === 'persona') this.portraitOpen = false;
     this.saveUiSettings();
   },
@@ -423,5 +489,12 @@ export const settingsComputed = {
   },
   settingsCategoryVisible() {
     return this.visibleSettingsCategories.some(category => category.id === this.settingsCategory);
+  },
+  settingsHasCoreChanges() {
+    if (!this.settingsDraft || !this.settingsBaseline) return false;
+    return JSON.stringify(this.settingsDraft) !== JSON.stringify(this.settingsBaseline);
+  },
+  settingsHasChanges() {
+    return settingsDraftsHaveChanges();
   },
 };

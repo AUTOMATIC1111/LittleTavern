@@ -96,3 +96,42 @@ test('sends a message and stores a streamed reply', async () => {
 
   await harness.dispose();
 });
+
+test('applies and reverts UI settings as a draft', async () => {
+  const env = sessionEnvironment();
+  env.route('PUT', '/api/ui-settings', request => ({ settings: request.json }));
+  const harness = createAppHarness({ environment: env });
+  await harness.ready;
+  await harness.settle();
+
+  const app = harness.app;
+  assert.equal(app.settingsHasChanges, false);
+
+  app.setReasoningMode('always');
+  app.setNumericUiSetting('fontScale', 1.2);
+  assert.equal(app.settingsDraft.reasoningMode, 'always');
+  assert.equal(app.settingsDraft.fontScale, 1.2);
+  assert.equal(app.uiSettings.reasoningMode, 'streaming');
+  assert.equal(app.uiSettings.fontScale, 1);
+  assert.equal(app.settingsHasChanges, true);
+  assert.equal(harness.requests('PUT', '/api/ui-settings').length, 0);
+
+  await app.applySettings();
+  await harness.settle();
+  assert.equal(app.uiSettings.reasoningMode, 'always');
+  assert.equal(app.uiSettings.fontScale, 1.2);
+  assert.equal(app.settingsHasChanges, false);
+  assert.equal(app.settingsDraft.reasoningMode, 'always');
+
+  const save = harness.request('PUT', '/api/ui-settings');
+  assert.equal(save.json.reasoningMode, 'always');
+  assert.equal(save.json.fontScale, 1.2);
+
+  app.setNumericUiSetting('fontScale', 1.4);
+  assert.equal(app.settingsHasChanges, true);
+  app.revertSettings();
+  assert.equal(app.settingsDraft.fontScale, 1.2);
+  assert.equal(app.settingsHasChanges, false);
+
+  await harness.dispose();
+});

@@ -1,6 +1,7 @@
-import { computed, onMounted, reactive } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
+import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-draft.js';
 import { clone, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
 import { ImagegenField } from './imagegen-profiles.js';
 
@@ -49,6 +50,39 @@ export default {
       return sharedUniqueName(base, state.connections.map(connection => connection.name));
     }
 
+    function snapshot() {
+      return {
+        draftName: state.draftName,
+        draft: state.draft,
+        clearedSecrets: state.clearedSecrets
+      };
+    }
+
+    let baseline = clone(snapshot());
+
+    function resetBaseline() {
+      baseline = clone(snapshot());
+    }
+
+    const editor = registerSettingsDraft({
+      id: 'imagegen-connections',
+      hasChanges: () => !valuesEqual(snapshot(), baseline),
+      changed: path => !valuesEqual(valueAtPath(snapshot(), path), valueAtPath(baseline, path)),
+      reset: resetBaseline,
+      async apply() {
+        await persist();
+        resetBaseline();
+      },
+      revert() {
+        const value = clone(baseline);
+        state.draftName = value.draftName;
+        state.draft = value.draft;
+        state.clearedSecrets = value.clearedSecrets;
+      }
+    });
+
+    onBeforeUnmount(() => editor.dispose());
+
     function selectConnection(name) {
       const connection = state.connections.find(item => item.name === name);
       if (!connection) return;
@@ -64,9 +98,10 @@ export default {
       state.configuredSecrets = Object.fromEntries((connection.secrets || []).map(key => [key, true]));
       state.clearedSecrets = {};
       state.error = '';
+      resetBaseline();
     }
 
-    function newConnection() {
+    function startNewConnection() {
       const provider = state.providers[0];
       if (!provider) return;
       state.originalName = '';
@@ -76,18 +111,36 @@ export default {
       state.configuredSecrets = {};
       state.clearedSecrets = {};
       state.error = '';
+      resetBaseline();
+    }
+
+    function canDiscardChanges() {
+      return !editor.hasChanges() || window.confirm('Discard unsaved changes?');
+    }
+
+    function newConnection() {
+      if (!canDiscardChanges()) return;
+      startNewConnection();
     }
 
     function onSelect(event) {
       const name = event.target.value;
+      if (!canDiscardChanges()) {
+        event.target.value = state.selectedName;
+        return;
+      }
       if (!name) {
-        newConnection();
+        startNewConnection();
         return;
       }
       selectConnection(name);
     }
 
     function changeProvider(event) {
+      if (!canDiscardChanges()) {
+        event.target.value = state.draft?.provider || '';
+        return;
+      }
       const provider = providerMap.value.get(event.target.value);
       if (!provider || !state.draft) return;
       state.draft.provider = provider.id;
@@ -139,12 +192,12 @@ export default {
       }
     }
 
-    async function save() {
+    async function persist() {
       if (state.saving || !state.draft) return;
       const name = state.draftName.trim();
       if (!name) {
         state.error = 'Connection name is required';
-        return;
+        throw new Error('Connection name is required');
       }
       state.saving = true;
       state.error = '';
@@ -162,6 +215,7 @@ export default {
         if (data?.connection?.name) selectConnection(data.connection.name);
       } catch (error) {
         state.error = error.message;
+        throw error;
       } finally {
         state.saving = false;
       }
@@ -195,7 +249,7 @@ export default {
       changeProvider,
       secretPlaceholder,
       clearSecret,
-      save,
+      editor,
       remove
     };
   },
@@ -214,11 +268,11 @@ export default {
         <p v-if="state.error" class="error">{{ state.error }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Connection name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Connection name">
             </label>
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.provider') }">
               <span class="settings-field-head"><span>Provider</span></span>
               <select :value="state.draft.provider" aria-label="Provider" @change="changeProvider">
                 <option v-for="provider in state.providers" :key="provider.id" :value="provider.id">{{ provider.name }}</option>
@@ -237,13 +291,13 @@ export default {
                 :secret-configured="Boolean(state.configuredSecrets[field.name])"
                 :secret-cleared="Boolean(state.clearedSecrets[field.name])"
                 :secret-hint="secretPlaceholder(field)"
+                :changed="editor.changed(['draft', 'config', field.name]) || editor.changed(['clearedSecrets', field.name])"
                 @clear="clearSecret(field)"
               ></imagegen-field>
             </div>
           </template>
 
           <div class="imagegen-actions">
-            <button type="button" class="secondary-button" :disabled="state.saving || state.deleting" @click="save">{{ state.saving ? 'Saving...' : 'Save connection' }}</button>
             <button v-if="state.originalName" type="button" class="danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
           </div>
         </template>

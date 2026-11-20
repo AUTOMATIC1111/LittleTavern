@@ -17,7 +17,7 @@ const SUMMARY_NAME = 'Context Summary';
 const SUMMARY_SEPARATOR = '\n\n---\n\n';
 const CONTEXT_NOTE = '[Context compaction note: the earlier conversation was condensed into the summary below to fit the model context window.]';
 
-const settings = reactive({ ...DEFAULTS });
+let settings = reactive({ ...DEFAULTS });
 const stream = reactive({ active: false, text: '', reasoning: '', reasoningOpen: false, number: null });
 const detection = reactive({ status: 'idle', value: null, error: '' });
 
@@ -49,14 +49,6 @@ function normalizeSettings(stored) {
     minCharacterResponses: Math.round(numberOr(source.minCharacterResponses, DEFAULTS.minCharacterResponses, 0, 2000)),
     contextWindowOverride: Math.round(numberOr(source.contextWindowOverride, DEFAULTS.contextWindowOverride, 0, 100000000))
   };
-}
-
-function applySettings(stored) {
-  Object.assign(settings, normalizeSettings(stored));
-}
-
-async function persistSettings(api, extension) {
-  await api.storage.set(extension.id, { ...settings });
 }
 
 function isSummary(message) {
@@ -536,11 +528,13 @@ async function handleGenerationFinished(api) {
 }
 
 export async function setup(api, extension) {
-  try {
-    applySettings(await api.storage.get(extension.id));
-  } catch (error) {
-    console.error('Failed to load context compaction settings', error);
-  }
+  const settingsState = await api.settings.createDraft({
+    id: extension.id,
+    defaults: DEFAULTS,
+    normalize: normalizeSettings
+  });
+  settings = settingsState.applied;
+
   refreshDetection(api).catch(() => {});
 
   const SummaryBody = {
@@ -612,82 +606,75 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="compaction-settings">
-        <label class="settings-option">
-          <input type="checkbox" :checked="settings.automatic" aria-label="Enable context compaction" @change="setAutomatic">
+        <label class="settings-option" :class="{ 'changed-field': changed('automatic') }">
+          <input type="checkbox" :checked="draft.automatic" aria-label="Enable context compaction" @change="setAutomatic">
           <span class="settings-option-text">
             <span class="settings-option-title">Automatic compaction</span>
             <span class="settings-option-description">After a reply, summarize older messages once the trigger is reached and move the summary into the chat.</span>
           </span>
         </label>
 
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('triggerMode') }">
           <span class="settings-field-head"><span>Trigger mode</span></span>
-          <select :value="settings.triggerMode" aria-label="Trigger mode" @change="setMode">
+          <select :value="draft.triggerMode" aria-label="Trigger mode" @change="setMode">
             <option value="percent">Percentage of context window</option>
             <option value="tokens">Absolute token count</option>
             <option value="words">Absolute word count</option>
           </select>
         </label>
 
-        <label v-if="settings.triggerMode === 'percent'" class="settings-field">
+        <label v-if="draft.triggerMode === 'percent'" class="settings-field" :class="{ 'changed-field': changed('percentThreshold') }">
           <span class="settings-field-head">
             <span>Compact at</span>
-            <span class="muted">{{ settings.percentThreshold }}%</span>
+            <span class="muted">{{ draft.percentThreshold }}%</span>
           </span>
-          <input type="range" min="10" max="100" step="1" :value="settings.percentThreshold" aria-label="Context compaction percentage" @input="setPercent" @change="save">
+          <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
         </label>
 
-        <label v-else-if="settings.triggerMode === 'tokens'" class="settings-field">
+        <label v-else-if="draft.triggerMode === 'tokens'" class="settings-field" :class="{ 'changed-field': changed('tokenThreshold') }">
           <span class="settings-field-head"><span>Compact at token count</span></span>
-          <input type="number" min="1" step="100" :value="settings.tokenThreshold" aria-label="Context compaction token threshold" @change="setTokens">
+          <slider-input :model-value="draft.tokenThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction token threshold" @update:model-value="setTokens"></slider-input>
           <small>Includes the system prompt, summary, and recent messages.</small>
         </label>
 
-        <label v-else class="settings-field">
+        <label v-else class="settings-field" :class="{ 'changed-field': changed('wordThreshold') }">
           <span class="settings-field-head"><span>Compact at word count</span></span>
-          <input type="number" min="1" step="100" :value="settings.wordThreshold" aria-label="Context compaction word threshold" @change="setWords">
+          <slider-input :model-value="draft.wordThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction word threshold" @update:model-value="setWords"></slider-input>
           <small>Counts words in the prompt that would be sent to the model.</small>
         </label>
 
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('keepMessages') }">
           <span class="settings-field-head"><span>Keep recent character messages</span></span>
-          <input type="number" min="1" max="200" step="1" :value="settings.keepMessages" aria-label="Character messages kept outside the summary" @change="setKeep">
+          <slider-input :model-value="draft.keepMessages" :min="1" :max="200" :step="1" input-label="Character messages kept outside the summary" @update:model-value="setKeep"></slider-input>
           <small>Latest character replies kept outside the summary, along with the user messages leading into them.</small>
         </label>
 
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('minCharacterResponses') }">
           <span class="settings-field-head"><span>Minimum character replies before compacting</span></span>
-          <input type="number" min="0" max="2000" step="1" :value="settings.minCharacterResponses" aria-label="Minimum character replies since the previous summary" @change="setMinCharacterResponses">
+          <slider-input :model-value="draft.minCharacterResponses" :min="0" :max="2000" :step="1" input-label="Minimum character replies since the previous summary" @update:model-value="setMinCharacterResponses"></slider-input>
           <small>Do not create a new summary until this many character replies have appeared after the previous summary. Set to 0 to disable.</small>
         </label>
 
-        <div class="settings-field compaction-window">
+        <div class="settings-field compaction-window" :class="{ 'changed-field': changed('contextWindowOverride') }">
           <span class="settings-field-head">
             <span>Context window</span>
             <span class="muted">{{ windowStatus }}</span>
           </span>
           <small>Percentage mode uses the context length reported by the active model. Set an override when detection is not available.</small>
-          <input type="number" min="0" step="512" :value="settings.contextWindowOverride" placeholder="Auto-detect" aria-label="Context window override" @change="setWindowOverride">
+          <input type="number" min="0" step="512" :value="draft.contextWindowOverride" placeholder="Auto-detect" aria-label="Context window override" @change="setWindowOverride">
           <button type="button" class="secondary-button" :disabled="detectionState.status === 'loading'" @click="refreshWindow">{{ detectionState.status === 'loading' ? 'Detecting...' : 'Detect again' }}</button>
         </div>
-
-        <p v-if="saveError" class="error">{{ saveError }}</p>
       </div>
     `,
-    data() {
-      return {
-        saveError: ''
-      };
-    },
     computed: {
-      settings() {
-        return settings;
+      draft() {
+        return settingsState.draft;
       },
       detectionState() {
         return detection;
       },
       windowStatus() {
-        if (settings.contextWindowOverride > 0) return `Override: ${settings.contextWindowOverride}`;
+        if (settingsState.draft.contextWindowOverride > 0) return `Override: ${settingsState.draft.contextWindowOverride}`;
         if (detection.status === 'loading') return 'Detecting...';
         if (detection.status === 'ready') return `Auto: ${detection.value}`;
         if (detection.status === 'missing') return 'Not reported';
@@ -699,49 +686,33 @@ export async function setup(api, extension) {
       if (detection.status === 'idle') refreshDetection(api).catch(() => {});
     },
     methods: {
-      async save() {
-        try {
-          await persistSettings(api, extension);
-          this.saveError = '';
-        } catch (error) {
-          this.saveError = error.message;
-        }
+      changed(path) {
+        return settingsState.changed(path);
       },
-      async setAutomatic(event) {
-        settings.automatic = event.target.checked;
-        await this.save();
+      setAutomatic(event) {
+        settingsState.draft.automatic = event.target.checked;
       },
-      async setMode(event) {
-        settings.triggerMode = MODES.includes(event.target.value) ? event.target.value : DEFAULTS.triggerMode;
-        await this.save();
+      setMode(event) {
+        settingsState.draft.triggerMode = MODES.includes(event.target.value) ? event.target.value : DEFAULTS.triggerMode;
       },
-      setPercent(event) {
-        settings.percentThreshold = numberOr(event.target.value, DEFAULTS.percentThreshold, 1, 100);
+      setPercent(value) {
+        settingsState.draft.percentThreshold = numberOr(value, DEFAULTS.percentThreshold, 1, 100);
       },
-      async setTokens(event) {
-        settings.tokenThreshold = numberOr(event.target.value, DEFAULTS.tokenThreshold, 1, 100000000);
-        event.target.value = settings.tokenThreshold;
-        await this.save();
+      setTokens(value) {
+        settingsState.draft.tokenThreshold = numberOr(value, DEFAULTS.tokenThreshold, 1, 100000000);
       },
-      async setWords(event) {
-        settings.wordThreshold = numberOr(event.target.value, DEFAULTS.wordThreshold, 1, 100000000);
-        event.target.value = settings.wordThreshold;
-        await this.save();
+      setWords(value) {
+        settingsState.draft.wordThreshold = numberOr(value, DEFAULTS.wordThreshold, 1, 100000000);
       },
-      async setKeep(event) {
-        settings.keepMessages = Math.round(numberOr(event.target.value, DEFAULTS.keepMessages, 1, 200));
-        event.target.value = settings.keepMessages;
-        await this.save();
+      setKeep(value) {
+        settingsState.draft.keepMessages = Math.round(numberOr(value, DEFAULTS.keepMessages, 1, 200));
       },
-      async setMinCharacterResponses(event) {
-        settings.minCharacterResponses = Math.round(numberOr(event.target.value, DEFAULTS.minCharacterResponses, 0, 2000));
-        event.target.value = settings.minCharacterResponses;
-        await this.save();
+      setMinCharacterResponses(value) {
+        settingsState.draft.minCharacterResponses = Math.round(numberOr(value, DEFAULTS.minCharacterResponses, 0, 2000));
       },
-      async setWindowOverride(event) {
-        settings.contextWindowOverride = Math.round(numberOr(event.target.value, 0, 0, 100000000));
-        event.target.value = settings.contextWindowOverride || '';
-        await this.save();
+      setWindowOverride(event) {
+        settingsState.draft.contextWindowOverride = Math.round(numberOr(event.target.value, 0, 0, 100000000));
+        event.target.value = settingsState.draft.contextWindowOverride || '';
       },
       refreshWindow() {
         refreshDetection(api, true).catch(() => {});
@@ -767,6 +738,7 @@ export async function setup(api, extension) {
       component: SettingsPanel,
       order: 30
     }),
+    settingsState.dispose,
     api.prompt.registerTransform({
       id: 'context-compaction.prompt',
       order: 10,

@@ -1,4 +1,3 @@
-import { reactive } from 'vue';
 import { CARDS, DEFAULT_STYLE, STYLES, cardById, styleById } from './deck.js';
 
 function chatKey(chat) {
@@ -169,15 +168,15 @@ function drawSolmax(canvas, style, card) {
 }
 
 export async function setup(api, extension) {
-  const settings = reactive({ styleId: DEFAULT_STYLE });
   const decks = {};
   let baseData = {};
+  let initialStyle = DEFAULT_STYLE;
 
   try {
     const stored = await api.storage.get(extension.id);
     baseData = stored && typeof stored === 'object' ? stored : {};
     if (typeof baseData.style === 'string' && STYLES.some(style => style.id === baseData.style)) {
-      settings.styleId = baseData.style;
+      initialStyle = baseData.style;
     }
     if (baseData.decks && typeof baseData.decks === 'object' && !Array.isArray(baseData.decks)) {
       for (const [key, value] of Object.entries(baseData.decks)) {
@@ -190,26 +189,20 @@ export async function setup(api, extension) {
     console.error('Failed to load tarot settings', error);
   }
 
+  const settingsState = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { styleId: initialStyle },
+    normalize: value => ({
+      styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE
+    }),
+    async save(value) {
+      await api.storage.set(extension.id, { ...baseData, style: value.styleId, decks });
+    }
+  });
+  const settings = settingsState.applied;
+
   async function persist() {
     await api.storage.set(extension.id, { ...baseData, style: settings.styleId, decks });
-  }
-
-  let persistRunning = false;
-  let persistPending = false;
-
-  async function queuePersist() {
-    persistPending = true;
-    if (persistRunning) return;
-    persistRunning = true;
-    while (persistPending) {
-      persistPending = false;
-      try {
-        await persist();
-      } catch (error) {
-        api.ui.notify(error.message);
-      }
-    }
-    persistRunning = false;
   }
 
   function pruneDecks() {
@@ -345,7 +338,7 @@ export async function setup(api, extension) {
     components: { TarotCard },
     template: `
       <div class="tarot-settings">
-        <div class="settings-field tarot-settings-head">
+        <div class="settings-field tarot-settings-head" :class="{ 'changed-field': changed }">
           <h3>Card style</h3>
           <p class="tarot-current">Currently selected: {{ selectedStyle.name }}</p>
           <div class="tarot-style-grid">
@@ -372,10 +365,13 @@ export async function setup(api, extension) {
         return STYLES;
       },
       selectedId() {
-        return settings.styleId;
+        return settingsState.draft.styleId;
       },
       selectedStyle() {
-        return styleById(settings.styleId);
+        return styleById(settingsState.draft.styleId);
+      },
+      changed() {
+        return settingsState.changed('styleId');
       }
     },
     methods: {
@@ -383,9 +379,7 @@ export async function setup(api, extension) {
         return CARDS[index % CARDS.length];
       },
       choose(id) {
-        if (id === settings.styleId) return;
-        settings.styleId = id;
-        queuePersist();
+        settingsState.draft.styleId = id;
       }
     }
   };
@@ -482,7 +476,8 @@ export async function setup(api, extension) {
       extension,
       component: TarotSettings,
       order: 40
-    })
+    }),
+    settingsState.dispose
   ];
 
   return () => {

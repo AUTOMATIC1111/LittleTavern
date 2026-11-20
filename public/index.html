@@ -1129,58 +1129,64 @@
               </aside>
               <div class="settings-body">
                 <p v-if="uiSettingsError" class="error">{{ uiSettingsError }}</p>
+                <header class="settings-head">
+                  <h2>{{ activeSettingsCategory && settingsCategoryVisible ? activeSettingsCategory.label : 'Settings' }}</h2>
+                  <div v-if="settingsHasChanges" class="settings-head-actions">
+                    <button type="button" class="context-apply" :disabled="settingsSaving" @click="applySettings">Apply</button>
+                    <button type="button" class="secondary-button" :disabled="settingsSaving" @click="revertSettings">Revert</button>
+                  </div>
+                </header>
                 <template v-if="activeSettingsCategory && settingsCategoryVisible">
-                  <h2>{{ activeSettingsCategory.label }}</h2>
                   <div v-if="settingsCategory === 'interface'" class="settings-options">
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('fontScale') }">
                       <span class="settings-field-head">
                         <span>Font Scale (x)</span>
                       </span>
-                      <slider-input :model-value="uiSettings.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale" @change="saveUiSettings"></slider-input>
+                      <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale"></slider-input>
                     </label>
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
                       <span>Custom CSS</span>
                       <small>Applied to the whole app.</small>
-                      <textarea v-model="uiSettings.customCss" rows="8" spellcheck="false" aria-label="Custom CSS" @input="onCustomCssInput" @change="saveUiSettings"></textarea>
+                      <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
                     </label>
                   </div>
                   <div v-else-if="settingsCategory === 'chat'" class="settings-options">
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.autoLoadLastChat" aria-label="Restore Last Chat" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">
+                      <input type="checkbox" v-model="settingsDraft.autoLoadLastChat" aria-label="Restore Last Chat">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Restore Last Chat</span>
                         <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
                       </span>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.allowImages" aria-label="Show Images" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
+                      <input type="checkbox" v-model="settingsDraft.allowImages" aria-label="Show Images">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Show Images</span>
                         <span class="settings-option-description">Render image links in messages and previews.</span>
                       </span>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.renderChatHtml" aria-label="Render HTML in Chat" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
+                      <input type="checkbox" v-model="settingsDraft.renderChatHtml" aria-label="Render HTML in Chat">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Render HTML in Chat</span>
                         <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
                       </span>
                     </label>
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('chatWidth') }">
                       <span class="settings-field-head">
                         <span>Chat Width (%)</span>
-                        <span class="muted">{{ uiSettings.chatWidth }}%</span>
+                        <span class="muted">{{ settingsDraft.chatWidth }}%</span>
                       </span>
-                      <slider-input :model-value="uiSettings.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth" @change="saveUiSettings"></slider-input>
+                      <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
                     </label>
-                    <div class="settings-field">
+                    <div class="settings-field" :class="{ 'changed-field': settingsFieldChanged('reasoningMode') }">
                       <span class="settings-field-head">
                         <span>Show reasoning</span>
                       </span>
                       <div class="action-button-placement reasoning-mode-group" role="group" aria-label="Show reasoning">
-                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'hidden' }" :aria-pressed="uiSettings.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
-                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'streaming' }" :aria-pressed="uiSettings.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
-                        <button type="button" class="action-placement-button" :class="{ active: uiSettings.reasoningMode === 'always' }" :aria-pressed="uiSettings.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
+                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
+                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
+                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
                       </div>
                     </div>
                     <div class="settings-field">
@@ -1199,7 +1205,7 @@
                         <tbody>
                           <tr v-for="row in textStyleRows" :key="row.key">
                             <th scope="row">
-                              <div class="message-body text-style-sample">
+                              <div class="message-body text-style-sample" :style="textStylePreviewStyle(row.key)">
                                 <span v-if="row.key === 'plain'">Plain</span>
                                 <span v-else-if="row.key === 'quoted'" class="quoted">"Quoted"</span>
                                 <template v-else-if="row.key === 'italic'"><span>*</span><em>Italic</em><span>*</span></template>
@@ -1209,26 +1215,26 @@
                               </div>
                             </th>
                             <td>
-                              <div class="text-style-color-field">
-                                <input type="text" class="text-style-color-input" :value="uiSettings.textStyles[row.key].color" placeholder="#aabbcc" maxlength="64" :aria-label="`${row.label} foreground color`" @input="setTextStyleColor(row.key, 'color', $event.target.value)" @change="saveUiSettings">
-                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} foreground color`" @click="openTextStylePicker(row.key, 'color', `${row.label} foreground`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(uiSettings.textStyles[row.key].color) }"></span></button>
+                              <div class="text-style-color-field" :class="{ 'changed-field': settingsFieldChanged(['textStyles', row.key, 'color']) }">
+                                <input type="text" class="text-style-color-input" :value="settingsDraft.textStyles[row.key].color" placeholder="#aabbcc" maxlength="64" :aria-label="`${row.label} foreground color`" @input="setTextStyleColor(row.key, 'color', $event.target.value)">
+                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} foreground color`" @click="openTextStylePicker(row.key, 'color', `${row.label} foreground`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(settingsDraft.textStyles[row.key].color) }"></span></button>
                               </div>
                             </td>
                             <td>
-                              <div class="text-style-color-field">
-                                <input type="text" class="text-style-color-input" :value="uiSettings.textStyles[row.key].background" placeholder="none" maxlength="64" :aria-label="`${row.label} background color`" @input="setTextStyleColor(row.key, 'background', $event.target.value)" @change="saveUiSettings">
-                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} background color`" @click="openTextStylePicker(row.key, 'background', `${row.label} background`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(uiSettings.textStyles[row.key].background) }"></span></button>
+                              <div class="text-style-color-field" :class="{ 'changed-field': settingsFieldChanged(['textStyles', row.key, 'background']) }">
+                                <input type="text" class="text-style-color-input" :value="settingsDraft.textStyles[row.key].background" placeholder="none" maxlength="64" :aria-label="`${row.label} background color`" @input="setTextStyleColor(row.key, 'background', $event.target.value)">
+                                <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} background color`" @click="openTextStylePicker(row.key, 'background', `${row.label} background`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(settingsDraft.textStyles[row.key].background) }"></span></button>
                               </div>
                             </td>
                             <td>
                               <div class="text-style-toggles">
-                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].monospace }" :aria-pressed="uiSettings.textStyles[row.key].monospace" :title="`Monospace for ${row.label}`" :aria-label="`Monospace for ${row.label}`" @click="toggleTextStyle(row.key, 'monospace')">
+                                <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].monospace, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'monospace']) }" :aria-pressed="settingsDraft.textStyles[row.key].monospace" :title="`Monospace for ${row.label}`" :aria-label="`Monospace for ${row.label}`" @click="toggleTextStyle(row.key, 'monospace')">
                                   <span class="icon icon-style-monospace" aria-hidden="true"></span>
                                 </button>
-                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].italic }" :aria-pressed="uiSettings.textStyles[row.key].italic" :title="`Italic for ${row.label}`" :aria-label="`Italic for ${row.label}`" @click="toggleTextStyle(row.key, 'italic')">
+                                <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].italic, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'italic']) }" :aria-pressed="settingsDraft.textStyles[row.key].italic" :title="`Italic for ${row.label}`" :aria-label="`Italic for ${row.label}`" @click="toggleTextStyle(row.key, 'italic')">
                                   <span class="icon icon-style-italic" aria-hidden="true"></span>
                                 </button>
-                                <button type="button" class="text-style-toggle" :class="{ active: uiSettings.textStyles[row.key].bold }" :aria-pressed="uiSettings.textStyles[row.key].bold" :title="`Bold for ${row.label}`" :aria-label="`Bold for ${row.label}`" @click="toggleTextStyle(row.key, 'bold')">
+                                <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].bold, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'bold']) }" :aria-pressed="settingsDraft.textStyles[row.key].bold" :title="`Bold for ${row.label}`" :aria-label="`Bold for ${row.label}`" @click="toggleTextStyle(row.key, 'bold')">
                                   <span class="icon icon-style-bold" aria-hidden="true"></span>
                                 </button>
                               </div>
@@ -1259,8 +1265,8 @@
                     </div>
                   </div>
                   <div v-else-if="settingsCategory === 'buttons'" class="settings-options">
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.hideMessageButtons" aria-label="Hide Message Buttons Until Hover" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('hideMessageButtons') }">
+                      <input type="checkbox" v-model="settingsDraft.hideMessageButtons" aria-label="Hide Message Buttons Until Hover">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Hide Message Buttons Until Hover</span>
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
@@ -1272,13 +1278,13 @@
                       </span>
                       <small>Drag the buttons to change their order. Choose where each button appears, or hide it.</small>
                       <reorderable-list
-                        :items="actionButtonCatalog"
+                        :items="settingsActionButtonCatalog"
                         item-selector=".action-button-row"
                         class="action-button-list"
                         @reorder="reorderActionButtons"
                       >
                         <template #default="{ draggingIndex, wouldMove, start, end }">
-                        <div v-for="(item, index) in actionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: wouldMove && draggingIndex === index }">
+                        <div v-for="(item, index) in settingsActionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: wouldMove && draggingIndex === index, 'changed-field': settingsActionButtonChanged(item) }">
                           <span class="action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
@@ -1294,16 +1300,16 @@
                     </div>
                   </div>
                   <div v-else-if="settingsCategory === 'characters'" class="settings-options">
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('characterPageSize') }">
                       <span class="settings-field-head">
                         <span>Characters Per Page</span>
-                        <span class="muted">{{ uiSettings.characterPageSize }}</span>
+                        <span class="muted">{{ settingsDraft.characterPageSize }}</span>
                       </span>
-                      <input type="number" min="5" max="200" step="1" v-model.number="uiSettings.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
+                      <input type="number" min="5" max="200" step="1" v-model.number="settingsDraft.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
                       <small>How many characters the character list shows on each page.</small>
                     </label>
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.renderNotesHtml" aria-label="Render HTML in Creator's Notes" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('renderNotesHtml') }">
+                      <input type="checkbox" v-model="settingsDraft.renderNotesHtml" aria-label="Render HTML in Creator's Notes">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Render HTML in Creator's Notes</span>
                         <span class="settings-option-description">Show the rendered Creator's Notes preview with markdown, HTML, and CSS.</span>
@@ -1315,32 +1321,32 @@
                       <button type="button" class="ghost" @click="showErrorToast">Show error toast</button>
                       <button type="button" class="ghost" @click="showInfoToast">Show info toast</button>
                     </div>
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('toastDuration') }">
                       <span class="settings-field-head">
                         <span>Toast Duration (s)</span>
-                        <span class="muted">{{ uiSettings.toastDuration }}</span>
+                        <span class="muted">{{ settingsDraft.toastDuration }}</span>
                       </span>
-                      <slider-input :model-value="uiSettings.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration" @change="saveUiSettings"></slider-input>
+                      <slider-input :model-value="settingsDraft.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration"></slider-input>
                       <small>How long a toast stays on screen before it leaves.</small>
                     </label>
-                    <label class="settings-field">
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('toastAnimation') }">
                       <span class="settings-field-head">
                         <span>Animation Speed (ms)</span>
-                        <span class="muted">{{ uiSettings.toastAnimation }}</span>
+                        <span class="muted">{{ settingsDraft.toastAnimation }}</span>
                       </span>
-                      <slider-input :model-value="uiSettings.toastAnimation" :min="40" :max="600" :step="10" input-label="Toast animation speed" @update:model-value="setToastAnimation" @change="saveUiSettings"></slider-input>
+                      <slider-input :model-value="settingsDraft.toastAnimation" :min="40" :max="600" :step="10" input-label="Toast animation speed" @update:model-value="setToastAnimation"></slider-input>
                       <small>How long the entrance and exit animations take.</small>
                     </label>
                   </div>
                   <div v-else-if="settingsCategory === 'context'" class="settings-options">
-                    <label class="settings-option">
-                      <input type="checkbox" v-model="uiSettings.lorebooksEnabled" aria-label="Enable Lorebooks" @change="saveUiSettings">
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('lorebooksEnabled') }">
+                      <input type="checkbox" v-model="settingsDraft.lorebooksEnabled" aria-label="Enable Lorebooks">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Enable Lorebooks</span>
                         <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
                       </span>
                     </label>
-                    <label v-if="contextDoc" class="settings-field">
+                    <label v-if="contextDoc" class="settings-field" :class="{ 'changed-field': contextMergeChanged() }">
                       <span class="settings-field-head">
                         <span>Merge Mode</span>
                         <span class="muted">{{ contextMergeDescription }}</span>
@@ -1354,17 +1360,17 @@
                     <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
                   </div>
-                  <div v-else-if="settingsCategory === 'imagegen-connections'" class="settings-options">
-                    <imagegen-connections></imagegen-connections>
-                  </div>
-                  <div v-else-if="settingsCategory === 'imagegen'" class="settings-options">
-                    <imagegen-profiles></imagegen-profiles>
-                  </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>
                   </div>
                 </template>
                 <p v-else class="empty">No settings match your search.</p>
+                <keep-alive>
+                  <imagegen-connections v-if="settingsCategory === 'imagegen-connections' && settingsCategoryVisible" class="settings-options"></imagegen-connections>
+                </keep-alive>
+                <keep-alive>
+                  <imagegen-profiles v-if="settingsCategory === 'imagegen' && settingsCategoryVisible" class="settings-options"></imagegen-profiles>
+                </keep-alive>
               </div>
             </div>
           </section>

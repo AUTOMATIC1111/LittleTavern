@@ -28,6 +28,7 @@ import { registerTool, registeredTools } from './extension-core/tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
+import { openSettingsDraft } from './settings-draft.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import {
@@ -961,6 +962,61 @@ export const api = Object.freeze({
         showToastNotification('error', message, title);
       }
     })
+  }),
+
+  settings: Object.freeze({
+    /**
+     * Create a settings draft that the Settings tab can apply and revert.
+     * Loads this extension's stored data, fills missing keys from defaults,
+     * and returns reactive `draft` and `applied` objects.
+     *
+     * Bind settings controls to `draft`. Read runtime behavior from `applied`.
+     * When Apply is clicked, `draft` is normalized and saved, `applied` is
+     * updated, and the optional onApply callback runs. When Revert is clicked,
+     * `draft` is restored from the last applied values.
+     *
+     * By default the draft is saved by merging it into the extension's stored
+     * data. Pass save(value, stored) to write a different storage shape.
+     *
+     * Add the returned dispose function to the setup cleanup.
+     *
+     * @param {{
+     *   id: string,
+     *   defaults: Object,
+     *   normalize?: (value: Object) => Object,
+     *   save?: (value: Object, stored: Object) => Promise<void>,
+     *   onApply?: (value: Object) => void
+     * }} options
+     * @returns {Promise<{
+     *   draft: Object,
+     *   applied: Object,
+     *   hasChanges: () => boolean,
+     *   changed: (path?: string | string[]) => boolean,
+     *   reset: () => void,
+     *   dispose: () => void
+     * }>}
+     *
+     * @example
+     * const settings = await api.settings.createDraft({
+     *   id: extension.id,
+     *   defaults: { format: 'markdown' },
+     *   normalize: value => ({
+     *     format: value.format === 'plaintext' ? 'plaintext' : 'markdown'
+     *   })
+     * });
+     *
+     * const Panel = {
+     *   setup: () => ({ settings }),
+     *   template: `
+     *     <label :class="{ 'changed-field': settings.changed('format') }">
+     *       <select v-model="settings.draft.format">...</select>
+     *     </label>
+     *   `
+     * };
+     */
+    createDraft(options) {
+      return openSettingsDraft(options);
+    }
   }),
 
   storage: Object.freeze({

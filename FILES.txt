@@ -46,10 +46,11 @@ public/app/generation.js: streaming state, generation rounds, message finalizati
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
-public/app/settings.js: UI settings, session preferences, toasts, tabs, and panel methods and computed state
+public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and panel methods and computed state
 public/forms.js: character and provider form defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
+public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, dirty and per-path change checks, global apply and revert
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
@@ -181,6 +182,7 @@ tests/deleted-characters.test.js: character trash listing, restore id allocation
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
+tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, revert, save, and onApply tests
 tests/image-tab-actions.test.js: image tab action registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state tests

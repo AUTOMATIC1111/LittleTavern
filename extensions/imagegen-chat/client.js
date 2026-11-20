@@ -17,46 +17,24 @@ function selectedToolProfile() {
 export async function setup(api, extension) {
   const profiles = reactive([]);
 
-  try {
-    const stored = await api.storage.get(extension.id);
-    if (typeof stored.profile === 'string') state.profile = stored.profile;
-    if (typeof stored.toolProfile === 'string') state.toolProfile = stored.toolProfile;
-  } catch (error) {
-    console.error('Failed to load image generation chat settings', error);
-  }
+  const settingsDraft = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { profile: '', toolProfile: '' },
+    normalize: value => ({
+      profile: typeof value.profile === 'string' ? value.profile : '',
+      toolProfile: typeof value.toolProfile === 'string' ? value.toolProfile : ''
+    }),
+    onApply(value) {
+      state.profile = value.profile;
+      state.toolProfile = value.toolProfile;
+    }
+  });
+  state.profile = settingsDraft.applied.profile;
+  state.toolProfile = settingsDraft.applied.toolProfile;
 
   try {
     await api.imagegen.refresh();
   } catch {}
-
-  async function saveStorage() {
-    await api.storage.set(extension.id, {
-      profile: state.profile,
-      toolProfile: state.toolProfile
-    });
-  }
-
-  async function setProfile(name) {
-    const previous = state.profile;
-    state.profile = name;
-    try {
-      await saveStorage();
-    } catch (error) {
-      state.profile = previous;
-      api.ui.notify(error.message);
-    }
-  }
-
-  async function setToolProfile(name) {
-    const previous = state.toolProfile;
-    state.toolProfile = name;
-    try {
-      await saveStorage();
-    } catch (error) {
-      state.toolProfile = previous;
-      api.ui.notify(error.message);
-    }
-  }
 
   async function loadProfiles() {
     if (state.profilesLoading) return;
@@ -188,17 +166,17 @@ export async function setup(api, extension) {
   const ProfileSettingsPanel = {
     template: `
       <div class="imagegen-chat-settings">
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('profile') }">
           <span class="settings-field-head"><span>Profile</span></span>
-          <select :value="state.profile" :disabled="loading" aria-label="Chat image generation profile" @change="choose">
+          <select :value="draft.profile" :disabled="loading" aria-label="Chat image generation profile" @change="choose">
             <option value="">Select a profile</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
           <small>Used by the Generate Image button in the chat composer.</small>
         </label>
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('toolProfile') }">
           <span class="settings-field-head"><span>Tool profile</span></span>
-          <select :value="state.toolProfile" :disabled="loading" aria-label="Image tool profile" @change="chooseTool">
+          <select :value="draft.toolProfile" :disabled="loading" aria-label="Image tool profile" @change="chooseTool">
             <option value="">Use profile above</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
@@ -209,8 +187,8 @@ export async function setup(api, extension) {
       </div>
     `,
     computed: {
-      state() {
-        return state;
+      draft() {
+        return settingsDraft.draft;
       },
       profiles() {
         return profiles;
@@ -223,11 +201,14 @@ export async function setup(api, extension) {
       }
     },
     methods: {
+      changed(path) {
+        return settingsDraft.changed(path);
+      },
       choose(event) {
-        setProfile(event.target.value);
+        settingsDraft.draft.profile = event.target.value;
       },
       chooseTool(event) {
-        setToolProfile(event.target.value);
+        settingsDraft.draft.toolProfile = event.target.value;
       }
     },
     mounted() {
@@ -247,6 +228,7 @@ export async function setup(api, extension) {
       order: 10
     }),
     api.ui.registerSettingsPanel({ extension, component: ProfileSettingsPanel, order: 30 }),
+    settingsDraft.dispose,
     registerImageTool(),
     api.events.on('chatOpened', payload => {
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;

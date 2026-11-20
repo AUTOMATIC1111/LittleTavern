@@ -558,6 +558,7 @@ export const charactersMethods = {
     }
     if (this.uiSettings.personaId && !this.personas.some(persona => persona.id === this.uiSettings.personaId)) {
       this.uiSettings = { ...this.uiSettings, personaId: '' };
+      this.syncSettingsValue({ personaId: '' });
       if (this.portraitTarget === 'persona') this.portraitOpen = false;
       this.saveUiSettings();
     }
@@ -591,15 +592,9 @@ export const charactersMethods = {
     }
   },
   setCharacterPageSize() {
-    const previous = this.uiSettings.characterPageSize;
-    const size = Math.min(200, Math.max(5, Math.round(Number(this.uiSettings.characterPageSize) || 20)));
-    this.uiSettings = { ...this.uiSettings, characterPageSize: size };
-    this.saveUiSettings();
-    if (size === previous) return;
-    this.characterPage = 1;
-    this.loadCharacters().catch(error => {
-      this.showError(error.message);
-    });
+    if (!this.settingsDraft) return;
+    const size = Math.min(200, Math.max(5, Math.round(Number(this.settingsDraft.characterPageSize) || 20)));
+    this.settingsDraft = { ...this.settingsDraft, characterPageSize: size };
   },
   async selectCharacter(character, openFirst = false, options = {}) {
     if (this.extensionBusy) return;

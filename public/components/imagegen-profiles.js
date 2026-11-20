@@ -1,6 +1,7 @@
-import { computed, onMounted, reactive } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
+import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-draft.js';
 import { clone, defaultFor, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
 
 export const ImagegenField = {
@@ -24,6 +25,10 @@ export const ImagegenField = {
     secretHint: {
       type: String,
       default: ''
+    },
+    changed: {
+      type: Boolean,
+      default: false
     }
   },
   emits: ['update:modelValue', 'clear'],
@@ -53,7 +58,7 @@ export const ImagegenField = {
     }
   },
   template: `
-    <div class="imagegen-field">
+    <div class="imagegen-field" :class="{ 'changed-field': changed }">
       <div class="settings-field-head">
         <span>{{ field.label }}</span>
         <span v-if="showSecretClear" class="muted">Configured</span>
@@ -165,6 +170,34 @@ export default {
       return sharedUniqueName(base, state.profiles.map(profile => profile.name));
     }
 
+    function snapshot() {
+      return { draftName: state.draftName, draft: state.draft };
+    }
+
+    let baseline = clone(snapshot());
+
+    function resetBaseline() {
+      baseline = clone(snapshot());
+    }
+
+    const editor = registerSettingsDraft({
+      id: 'imagegen-profiles',
+      hasChanges: () => !valuesEqual(snapshot(), baseline),
+      changed: path => !valuesEqual(valueAtPath(snapshot(), path), valueAtPath(baseline, path)),
+      reset: resetBaseline,
+      async apply() {
+        await persist();
+        resetBaseline();
+      },
+      revert() {
+        const value = clone(baseline);
+        state.draftName = value.draftName;
+        state.draft = value.draft;
+      }
+    });
+
+    onBeforeUnmount(() => editor.dispose());
+
     function selectProfile(name) {
       const profile = state.profiles.find(item => item.name === name);
       if (!profile) return;
@@ -178,9 +211,10 @@ export default {
       state.draftName = name;
       state.draft = draftFor(connection, profile);
       state.error = '';
+      resetBaseline();
     }
 
-    function newProfile() {
+    function startNewProfile() {
       const connection = availableConnections.value[0];
       if (!connection) return;
       state.originalName = '';
@@ -188,18 +222,36 @@ export default {
       state.draftName = uniqueName('New profile');
       state.draft = draftFor(connection, null);
       state.error = '';
+      resetBaseline();
+    }
+
+    function canDiscardChanges() {
+      return !editor.hasChanges() || window.confirm('Discard unsaved changes?');
+    }
+
+    function newProfile() {
+      if (!canDiscardChanges()) return;
+      startNewProfile();
     }
 
     function onSelect(event) {
       const name = event.target.value;
+      if (!canDiscardChanges()) {
+        event.target.value = state.selectedName;
+        return;
+      }
       if (!name) {
-        newProfile();
+        startNewProfile();
         return;
       }
       selectProfile(name);
     }
 
     function changeConnection(event) {
+      if (!canDiscardChanges()) {
+        event.target.value = state.draft?.connection || '';
+        return;
+      }
       const connection = connectionMap.value.get(event.target.value);
       if (!connection || !state.draft) return;
       state.draft = draftFor(connection, null);
@@ -251,12 +303,12 @@ export default {
       }
     }
 
-    async function save() {
+    async function persist() {
       if (state.saving || !state.draft) return;
       const name = state.draftName.trim();
       if (!name) {
         state.error = 'Profile name is required';
-        return;
+        throw new Error('Profile name is required');
       }
       state.saving = true;
       state.error = '';
@@ -276,6 +328,7 @@ export default {
         if (data?.profile?.name) selectProfile(data.profile.name);
       } catch (error) {
         state.error = error.message;
+        throw error;
       } finally {
         state.saving = false;
       }
@@ -308,7 +361,7 @@ export default {
       onSelect,
       newProfile,
       changeConnection,
-      save,
+      editor,
       remove
     };
   },
@@ -328,11 +381,11 @@ export default {
         <p v-if="state.error" class="error">{{ state.error }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Profile name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Profile name">
             </label>
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.connection') }">
               <span class="settings-field-head"><span>Connection</span></span>
               <select :value="state.draft.connection" aria-label="Connection" @change="changeConnection">
                 <option v-for="connection in availableConnections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
@@ -342,12 +395,12 @@ export default {
 
           <h3 class="imagegen-section-title">Prompt</h3>
           <div class="imagegen-grid">
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
               <span class="settings-field-head"><span>Prompt prefix</span></span>
               <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
               <small>Added before the generated image prompt.</small>
             </label>
-            <label class="imagegen-field">
+            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
               <span class="settings-field-head"><span>Prompt suffix</span></span>
               <textarea v-model="state.draft.promptSuffix" rows="3" placeholder="Text appended to every prompt" aria-label="Prompt suffix"></textarea>
               <small>Added after the generated image prompt.</small>
@@ -362,12 +415,12 @@ export default {
                 :key="field.name"
                 v-model="state.draft.params[field.name]"
                 :field="field"
+                :changed="editor.changed(['draft', 'params', field.name])"
               ></imagegen-field>
             </div>
           </template>
 
           <div class="imagegen-actions">
-            <button type="button" class="secondary-button" :disabled="state.saving || state.deleting" @click="save">{{ state.saving ? 'Saving...' : 'Save profile' }}</button>
             <button v-if="state.originalName" type="button" class="danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
           </div>
         </template>

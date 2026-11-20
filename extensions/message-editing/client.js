@@ -71,12 +71,20 @@ export async function setup(api, extension) {
     saving: false
   });
 
-  try {
-    const stored = await api.storage.get(extension.id);
-    state.toolEditing = stored.toolEditing === true;
-  } catch (error) {
-    console.error('Failed to load message editing settings', error);
-  }
+  const settings = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { toolEditing: false },
+    normalize: value => ({ toolEditing: value.toolEditing === true }),
+    onApply(value) {
+      state.toolEditing = value.toolEditing;
+      if (!value.toolEditing) {
+        state.toolDrafts = {};
+        state.toolErrors = {};
+        state.deletedParts = {};
+      }
+    }
+  });
+  state.toolEditing = settings.applied.toolEditing;
 
   let savePromise = null;
   let restoreBottomOnMount = false;
@@ -595,8 +603,8 @@ export async function setup(api, extension) {
   const MessageEditingSettings = {
     template: `
       <div class="message-editing-settings">
-        <label class="settings-option">
-          <input type="checkbox" :checked="toolEditing" :disabled="saving" aria-label="Edit tool calls" @change="setToolEditing">
+        <label class="settings-option" :class="{ 'changed-field': changed }">
+          <input type="checkbox" :checked="toolEditing" aria-label="Edit tool calls" @change="setToolEditing">
           <span class="settings-option-text">
             <span class="settings-option-title">Edit tool calls and results</span>
             <span class="settings-option-description">Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected.</span>
@@ -606,34 +614,15 @@ export async function setup(api, extension) {
     `,
     computed: {
       toolEditing() {
-        return state.toolEditing;
+        return settings.draft.toolEditing;
+      },
+      changed() {
+        return settings.changed('toolEditing');
       }
     },
-    data() {
-      return { saving: false };
-    },
     methods: {
-      async setToolEditing(event) {
-        const next = event.target.checked === true;
-        const previous = state.toolEditing;
-        if (next === previous || this.saving) return;
-        state.toolEditing = next;
-        if (!next) {
-          state.toolDrafts = {};
-          state.toolErrors = {};
-          state.deletedParts = {};
-        }
-        this.saving = true;
-        try {
-          const stored = await api.storage.get(extension.id);
-          await api.storage.set(extension.id, { ...stored, toolEditing: next });
-        } catch (error) {
-          state.toolEditing = previous;
-          event.target.checked = previous;
-          api.ui.notify(error.message);
-        } finally {
-          this.saving = false;
-        }
+      setToolEditing(event) {
+        settings.draft.toolEditing = event.target.checked === true;
       }
     }
   };
@@ -680,6 +669,7 @@ export async function setup(api, extension) {
     }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
     api.ui.registerSettingsPanel({ extension, component: MessageEditingSettings, order: 15 }),
+    settings.dispose,
     api.events.on('chatOpened', () => cancelEditing()),
     api.events.on('chatClosed', () => cancelEditing())
   ];

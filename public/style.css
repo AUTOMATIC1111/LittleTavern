@@ -1161,6 +1161,26 @@ html.tavern-panes-baked .character-sidebar {
   gap: 1rem;
 }
 
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  flex-wrap: wrap;
+}
+
+.settings-head h2 {
+  margin: 0;
+}
+
+.settings-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
 .settings-options {
   display: flex;
   flex-direction: column;
@@ -1182,6 +1202,67 @@ html.tavern-panes-baked .character-sidebar {
 .settings-option input {
   width: auto;
   margin-top: 0.15rem;
+}
+
+.settings-option.changed-field {
+  border-color: rgba(224, 175, 104, 0.45);
+}
+
+.settings-option.changed-field > .settings-option-text {
+  color: var(--text);
+}
+
+.settings-option.changed-field .settings-option-title {
+  color: var(--warning);
+}
+
+.text-style-toggle.changed-field {
+  border-color: rgba(224, 175, 104, 0.45);
+  color: var(--warning);
+}
+
+.action-button-row.changed-field {
+  border-color: rgba(224, 175, 104, 0.45);
+}
+
+.action-button-row.changed-field .action-button-name {
+  color: var(--warning);
+}
+
+.changed-field .imagegen-checkbox input {
+  accent-color: var(--warning);
+}
+
+.changed-field .slider-input {
+  background: rgba(224, 175, 104, 0.12);
+  border-color: rgba(224, 175, 104, 0.45);
+}
+
+.changed-field .slider-input-range::-webkit-slider-runnable-track {
+  background: rgba(224, 175, 104, 0.45);
+}
+
+.changed-field .slider-input-range::-webkit-slider-thumb {
+  background: var(--warning);
+  box-shadow: 0 0 0 1px rgba(224, 175, 104, 0.45);
+}
+
+.changed-field .slider-input-range::-moz-range-track {
+  background: rgba(224, 175, 104, 0.45);
+}
+
+.changed-field .slider-input-range::-moz-range-progress {
+  background: var(--warning);
+}
+
+.changed-field .slider-input-range::-moz-range-thumb {
+  background: var(--warning);
+  box-shadow: 0 0 0 1px rgba(224, 175, 104, 0.45);
+}
+
+.tarot-settings-head.changed-field h3,
+.tarot-settings-head.changed-field .tarot-current {
+  color: var(--warning);
 }
 
 .settings-option-text {

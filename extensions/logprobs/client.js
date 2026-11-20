@@ -84,23 +84,22 @@ function withAlternative(message, tokens, position, alternative) {
 }
 
 export async function setup(api, extension) {
-  const settings = reactive({ count: DEFAULT_COUNT, showReasoning: false });
+  const settings = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { count: DEFAULT_COUNT, showReasoning: false },
+    normalize: value => ({
+      count: clampCount(value.count),
+      showReasoning: value.showReasoning === true
+    })
+  });
   const state = reactive({
     tokens: [],
     selected: -1,
     working: false
   });
 
-  try {
-    const stored = await api.storage.get(extension.id);
-    if (stored.count !== undefined) settings.count = clampCount(stored.count);
-    settings.showReasoning = stored.showReasoning === true;
-  } catch (error) {
-    console.error('Failed to load logprobs settings', error);
-  }
-
   function visibleTokens() {
-    return settings.showReasoning
+    return settings.applied.showReasoning
       ? state.tokens
       : state.tokens.filter(token => token.prefix || !token.reasoning);
   }
@@ -264,53 +263,50 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="logprobs-settings">
-        <label class="settings-option">
+        <label class="settings-option" :class="{ 'changed-field': changedReasoning }">
           <input type="checkbox" :checked="showReasoning" aria-label="Show reasoning tokens" @change="setShowReasoning">
           <span class="settings-option-text">
             <span class="settings-option-title">Show reasoning tokens</span>
             <span class="settings-option-description">Include reasoning tokens in the logprobs view.</span>
           </span>
         </label>
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changedCount }">
           <span class="settings-field-head">
             <span>Alternatives per token</span>
             <span class="muted">{{ count }}</span>
           </span>
-          <input type="range" min="1" max="20" step="1" :value="count" aria-label="Alternatives per token" @input="setCount" @change="save">
+          <slider-input :model-value="count" :min="1" :max="20" :step="1" input-label="Alternatives per token" @update:model-value="setCount"></slider-input>
         </label>
         <p class="muted">How many alternative tokens to request for each generated token.</p>
       </div>
     `,
     computed: {
       count() {
-        return settings.count;
+        return settings.draft.count;
       },
       showReasoning() {
-        return settings.showReasoning;
+        return settings.draft.showReasoning;
+      },
+      changedCount() {
+        return settings.changed('count');
+      },
+      changedReasoning() {
+        return settings.changed('showReasoning');
       }
     },
     methods: {
-      setCount(event) {
-        settings.count = clampCount(event.target.value);
+      setCount(value) {
+        settings.draft.count = clampCount(value);
       },
       setShowReasoning(event) {
-        settings.showReasoning = event.target.checked;
-        state.selected = -1;
-        this.save();
-      },
-      async save() {
-        try {
-          await api.storage.set(extension.id, { count: settings.count, showReasoning: settings.showReasoning });
-        } catch (error) {
-          api.ui.notify(error.message);
-        }
+        settings.draft.showReasoning = event.target.checked;
       }
     }
   };
 
   const disposers = [
     api.messages.registerSwipeExtraKey('logprobs'),
-    api.generate.registerOptions(() => ({ logprobs: settings.count })),
+    api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
     api.ui.registerSidebarTab({
       id: 'logprobs',
       label: 'Logprobs',
@@ -324,6 +320,7 @@ export async function setup(api, extension) {
       component: SettingsPanel,
       order: 25
     }),
+    settings.dispose,
     api.events.on('chatOpened', payload => applyLatest(payload.messages)),
     api.events.on('messagesChanged', payload => applyLatest(payload.messages)),
     api.events.on('chatClosed', () => {

@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserEnvironment } from './support/browser-environment.js';
+import { applySettingsDrafts, clearSettingsDrafts, openSettingsDraft, revertSettingsDrafts } from '../public/settings-draft.js';
+
+function storageEnvironment(initial) {
+  const env = createBrowserEnvironment();
+  const state = { data: { ...initial } };
+  env.route('GET', '/api/extensions/test/data', () => ({ data: state.data }));
+  env.route('PUT', '/api/extensions/test/data', request => {
+    state.data = request.json;
+    return { data: state.data };
+  });
+  return { env, state };
+}
+
+test('loads stored settings over defaults, saves merged data, and reverts edits', async () => {
+  const { env, state } = storageEnvironment({ format: 'plaintext', unrelated: 1 });
+  try {
+    const settings = await openSettingsDraft({
+      id: 'test',
+      defaults: { format: 'markdown', count: 5 },
+      normalize: value => ({
+        format: value.format === 'plaintext' ? 'plaintext' : 'markdown',
+        count: value.count
+      })
+    });
+
+    assert.equal(settings.applied.format, 'plaintext');
+    assert.equal(settings.draft.format, 'plaintext');
+    assert.equal(settings.hasChanges(), false);
+
+    settings.draft.format = 'markdown';
+    assert.equal(settings.hasChanges(), true);
+    assert.equal(settings.changed('format'), true);
+    assert.equal(settings.changed('count'), false);
+
+    revertSettingsDrafts();
+    assert.equal(settings.draft.format, 'plaintext');
+    assert.equal(settings.hasChanges(), false);
+
+    settings.draft.format = 'markdown';
+    await applySettingsDrafts();
+    assert.deepEqual(state.data, { format: 'markdown', count: 5, unrelated: 1 });
+    assert.equal(settings.applied.format, 'markdown');
+    assert.equal(settings.draft.format, 'markdown');
+    assert.equal(settings.hasChanges(), false);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('uses a custom save and runs onApply after saving', async () => {
+  const { env } = storageEnvironment({ count: 1 });
+  try {
+    let saved = null;
+    let applied = null;
+    const settings = await openSettingsDraft({
+      id: 'test',
+      defaults: { count: 1 },
+      normalize: value => ({ count: value.count }),
+      async save(value) {
+        saved = value;
+      },
+      onApply(value) {
+        applied = value;
+      }
+    });
+
+    settings.draft.count = 3;
+    await applySettingsDrafts();
+    assert.deepEqual(saved, { count: 3 });
+    assert.deepEqual(applied, { count: 3 });
+    assert.equal(settings.applied.count, 3);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});

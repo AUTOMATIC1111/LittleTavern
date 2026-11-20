@@ -71,7 +71,6 @@ export function createAppHarness(options = {}) {
       for (const stop of stopWatchers) stop();
       if (state.characterLoadTimer) clearTimeout(state.characterLoadTimer);
       if (state.characterTokenTimer) clearTimeout(state.characterTokenTimer);
-      if (state.uiSettingsSaveTimer) clearTimeout(state.uiSettingsSaveTimer);
       for (const toast of state.activeToasts || []) {
         if (toast.timer) clearTimeout(toast.timer);
       }

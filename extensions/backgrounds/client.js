@@ -315,25 +315,6 @@ export async function setup(api, extension) {
     await saveStorage({ background: storedSelection(image) });
   }
 
-  async function saveBlur(partial) {
-    try {
-      await saveStorage(partial);
-    } catch (error) {
-      api.ui.notify(error.message);
-    }
-  }
-
-  async function setProfile(name) {
-    const previous = state.profile;
-    state.profile = name;
-    try {
-      await saveStorage({ profile: name });
-    } catch (error) {
-      state.profile = previous;
-      api.ui.notify(error.message);
-    }
-  }
-
   async function loadProfiles() {
     if (profileState.loading) return;
     profileState.loading = true;
@@ -548,23 +529,25 @@ export async function setup(api, extension) {
     }
   };
 
+  let settingsDraft;
+
   const BackgroundsSettings = {
     template: `
       <div class="backgrounds-settings">
-        <label class="settings-option">
-          <input type="checkbox" :checked="blurState.enabled" aria-label="Enable Blur" @change="updateBlur">
+        <label class="settings-option" :class="{ 'changed-field': changed('blur') }">
+          <input type="checkbox" :checked="draft.blur" aria-label="Enable Blur" @change="updateBlur">
           <span class="settings-option-text">
             <span class="settings-option-title">Enable Blur</span>
             <span class="settings-option-description">Apply a blurred background behind the chat and sidebars.</span>
           </span>
         </label>
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('blurStrength') }">
           <span class="settings-field-head"><span>Blur Strength (px)</span></span>
-          <slider-input :model-value="blurState.strength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength" @change="saveBlurStrength"></slider-input>
+          <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
         </label>
-        <label class="settings-field">
+        <label class="settings-field" :class="{ 'changed-field': changed('profile') }">
           <span class="settings-field-head"><span>Image generation profile</span></span>
-          <select :value="state.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
+          <select :value="draft.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
             <option value="">Select a profile</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
@@ -575,11 +558,8 @@ export async function setup(api, extension) {
       </div>
     `,
     computed: {
-      state() {
-        return state;
-      },
-      blurState() {
-        return blurState;
+      draft() {
+        return settingsDraft?.draft || { blur: blurState.enabled, blurStrength: blurState.strength, profile: state.profile };
       },
       profiles() {
         return profiles;
@@ -589,22 +569,20 @@ export async function setup(api, extension) {
       }
     },
     methods: {
+      changed(path) {
+        return Boolean(settingsDraft?.changed(path));
+      },
       updateBlur(event) {
-        blurState.enabled = event.target.checked;
-        refreshBackground();
-        saveBlur({ blur: blurState.enabled });
+        if (!settingsDraft) return;
+        settingsDraft.draft.blur = event.target.checked;
       },
       previewBlurStrength(value) {
-        blurState.strength = clampBlurStrength(value);
-        scheduleBackgroundRefresh(150);
-      },
-      saveBlurStrength(value) {
-        blurState.strength = clampBlurStrength(value);
-        refreshBackground();
-        saveBlur({ blurStrength: blurState.strength });
+        if (!settingsDraft) return;
+        settingsDraft.draft.blurStrength = clampBlurStrength(value);
       },
       chooseProfile(event) {
-        setProfile(event.target.value);
+        if (!settingsDraft) return;
+        settingsDraft.draft.profile = event.target.value;
       }
     },
     mounted() {
@@ -685,6 +663,24 @@ export async function setup(api, extension) {
   } catch (error) {
     console.error('Failed to load selected background', error);
   }
+  settingsDraft = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { blur: true, blurStrength: 12, profile: '' },
+    normalize: value => ({
+      blur: value.blur !== false,
+      blurStrength: clampBlurStrength(value.blurStrength),
+      profile: typeof value.profile === 'string' ? value.profile : ''
+    }),
+    onApply(value) {
+      blurState.enabled = value.blur;
+      blurState.strength = value.blurStrength;
+      state.profile = value.profile;
+      refreshBackground();
+    }
+  });
+  blurState.enabled = settingsDraft.applied.blur;
+  blurState.strength = settingsDraft.applied.blurStrength;
+  state.profile = settingsDraft.applied.profile;
   try {
     await api.imagegen.refresh();
   } catch {}
@@ -694,6 +690,7 @@ export async function setup(api, extension) {
     disposeGenerateButton();
     disposeImageTabAction();
     disposeSettings();
+    settingsDraft?.dispose();
     disposePrompt();
     disposeTool?.();
     offBackgroundsChanged();

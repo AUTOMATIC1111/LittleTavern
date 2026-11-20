@@ -50,6 +50,24 @@ function shortTabLabel(label) {
 export const appOptions = {
   data() {
     const wide = window.innerWidth > 900;
+    const uiSettings = {
+      fontScale: 1,
+      chatWidth: 56,
+      autoLoadLastChat: true,
+      allowImages: true,
+      renderChatHtml: true,
+      renderNotesHtml: true,
+      hideMessageButtons: true,
+      lorebooksEnabled: true,
+      reasoningMode: 'streaming',
+      textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
+      characterPageSize: 20,
+      customCss: '',
+      personaId: '',
+      actionButtons: { order: [], placements: {} },
+      toastDuration: 3.5,
+      toastAnimation: 120
+    };
     return {
       loading: true,
       error: '',
@@ -269,29 +287,15 @@ export const appOptions = {
         '#681246'
       ],
       textStylePicker: null,
-      uiSettings: {
-        fontScale: 1,
-        chatWidth: 56,
-        autoLoadLastChat: true,
-        allowImages: true,
-        renderChatHtml: true,
-        renderNotesHtml: true,
-        hideMessageButtons: true,
-        lorebooksEnabled: true,
-        reasoningMode: 'streaming',
-        textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
-        characterPageSize: 20,
-        customCss: '',
-        personaId: '',
-        actionButtons: { order: [], placements: {} },
-        toastDuration: 3.5,
-        toastAnimation: 120
-      },
+      settingsDraft: JSON.parse(JSON.stringify(uiSettings)),
+      settingsBaseline: JSON.parse(JSON.stringify(uiSettings)),
+      settingsSaving: false,
+      coreSettingsDraft: null,
+      uiSettings,
       activeToasts: [],
       toastHistory: [],
       toastSeq: 0,
       uiSettingsError: '',
-      uiSettingsSaveTimer: null,
       contextDoc: null,
       contextBaseline: null,
       contexts: [],
@@ -319,6 +323,14 @@ export const appOptions = {
     actionButtonCatalog() {
       return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], this.uiSettings.actionButtons);
     },
+    settingsActionButtonCatalog() {
+      const layout = this.settingsDraft?.actionButtons || this.uiSettings.actionButtons;
+      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
+    },
+    settingsBaselineActionButtonCatalog() {
+      const layout = this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons;
+      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
+    },
     composerActionContext() {
       const index = this.messages.length - 1;
       return { index, message: index >= 0 ? this.messages[index] : null };
@@ -344,6 +356,7 @@ export const appOptions = {
     document.addEventListener('click', this.handleDocumentClick);
     this.setupFileDrop();
     this.remoteImageCleanup = this.trackRemoteImageMetadata();
+    this.registerCoreSettingsDraft();
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
   },
@@ -354,9 +367,9 @@ export const appOptions = {
     this.fileDropCleanup?.();
     this.importHandlerCleanup?.();
     this.remoteImageCleanup?.();
+    this.coreSettingsDraft?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();
-    this.flushUiSettingsSave();
   },
   methods: {
     ...extensionsMethods,
@@ -413,21 +426,25 @@ export const appOptions = {
     },
     setActionButtonPlacement(item, placement) {
       if (item.kind === 'dropdown' || !ACTION_PLACEMENTS.has(placement)) return;
-      const rows = this.actionButtonCatalog.map(row => ({
+      const rows = this.settingsActionButtonCatalog.map(row => ({
         ...row,
         placement: row.id === item.id ? placement : row.placement
       }));
-      this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
-      this.saveUiSettings();
+      this.settingsDraft = { ...this.settingsDraft, actionButtons: actionButtonLayoutFromRows(rows) };
+    },
+    settingsActionButtonChanged(item) {
+      const current = this.settingsActionButtonCatalog.findIndex(row => row.id === item.id);
+      const baselineIndex = this.settingsBaselineActionButtonCatalog.findIndex(row => row.id === item.id);
+      const baseline = this.settingsBaselineActionButtonCatalog.find(row => row.id === item.id);
+      return current !== baselineIndex || !baseline || baseline.placement !== item.placement;
     },
     reorderActionButtons({ from, to }) {
-      const rows = [...this.actionButtonCatalog];
+      const rows = [...this.settingsActionButtonCatalog];
       let target = to;
       if (target > from) target -= 1;
       const [row] = rows.splice(from, 1);
       rows.splice(target, 0, row);
-      this.uiSettings = { ...this.uiSettings, actionButtons: actionButtonLayoutFromRows(rows) };
-      this.saveUiSettings();
+      this.settingsDraft = { ...this.settingsDraft, actionButtons: actionButtonLayoutFromRows(rows) };
     },
     toggleChatboxMenu() {
       this.chatboxMenuOpen = !this.chatboxMenuOpen;

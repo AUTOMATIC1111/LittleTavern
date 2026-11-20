@@ -125,13 +125,24 @@ test('groups settings categories in fixed order and sorts them inside groups', (
   assert.deepEqual(filtered[0].categories.map(category => category.label), ['Profiles']);
 });
 
-test('updates text style settings and applies them', () => {
+test('updates text style settings in the settings draft without applying them', () => {
+  const appliedStyle = { color: '#e18a24', background: '', monospace: false, italic: false, bold: false };
   const state = {
     applied: 0,
     saved: false,
     uiSettings: {
       textStyles: {
-        quoted: { color: '#e18a24', background: '', monospace: false, italic: false, bold: false }
+        quoted: { ...appliedStyle }
+      }
+    },
+    settingsBaseline: {
+      textStyles: {
+        quoted: { ...appliedStyle }
+      }
+    },
+    settingsDraft: {
+      textStyles: {
+        quoted: { ...appliedStyle }
       }
     },
     applyUiSettings() {
@@ -144,19 +155,25 @@ test('updates text style settings and applies them', () => {
   state.setTextStyleField = (...args) => appOptions.methods.setTextStyleField.call(state, ...args);
 
   appOptions.methods.setTextStyleColor.call(state, 'quoted', 'color', '#ABCDEF');
-  assert.equal(state.uiSettings.textStyles.quoted.color, '#ABCDEF');
+  assert.equal(state.settingsDraft.textStyles.quoted.color, '#ABCDEF');
+  assert.equal(state.uiSettings.textStyles.quoted.color, '#e18a24');
   assert.equal(appOptions.methods.textStylePreviewColor.call(state, '#ABCDEF'), '#ABCDEF');
-  assert.equal(state.applied, 1);
+  assert.equal(appOptions.computed.settingsHasCoreChanges.call(state), true);
+  assert.equal(state.applied, 0);
 
   appOptions.methods.setTextStyleColor.call(state, 'quoted', 'background', 'not-a-color');
-  assert.equal(state.uiSettings.textStyles.quoted.background, 'not-a-color');
+  assert.equal(state.settingsDraft.textStyles.quoted.background, 'not-a-color');
   assert.equal(appOptions.methods.textStylePreviewColor.call(state, 'not-a-color'), 'transparent');
-  assert.equal(state.applied, 2);
 
   appOptions.methods.toggleTextStyle.call(state, 'quoted', 'bold');
-  assert.equal(state.uiSettings.textStyles.quoted.bold, true);
-  assert.equal(state.saved, true);
-  assert.equal(state.applied, 3);
+  assert.equal(state.settingsDraft.textStyles.quoted.bold, true);
+  assert.equal(state.saved, false);
+  assert.equal(state.applied, 0);
+
+  appOptions.methods.revertCoreSettings.call(state);
+  assert.equal(state.settingsDraft.textStyles.quoted.color, '#e18a24');
+  assert.equal(state.settingsDraft.textStyles.quoted.background, '');
+  assert.equal(appOptions.computed.settingsHasCoreChanges.call(state), false);
 });
 
 test('applies text style settings to css variables', () => {

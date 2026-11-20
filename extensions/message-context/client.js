@@ -456,14 +456,12 @@ export function buildResponseMap(parts, exactCounts = {}) {
 }
 
 export async function setup(api, extension) {
-  const settings = reactive({ countReasoning: false });
+  const settings = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { countReasoning: false },
+    normalize: value => ({ countReasoning: value.countReasoning === true })
+  });
   const impersonation = reactive({ context: null });
-  try {
-    const stored = await api.storage.get(extension.id);
-    settings.countReasoning = stored.countReasoning === true;
-  } catch (error) {
-    console.error('Failed to load message context settings', error);
-  }
 
   const ContextTab = {
     props: ['context'],
@@ -655,7 +653,7 @@ export async function setup(api, extension) {
         return statsFor(this.context.extra);
       },
       countReasoning() {
-        return settings.countReasoning;
+        return settings.applied.countReasoning;
       },
       contextMap() {
         return buildContextMap(this.context, this.exactCounts, this.countReasoning);
@@ -901,13 +899,12 @@ ${text}`;
 
   const ContextSettings = {
     template: `
-      <label class="settings-option">
+      <label class="settings-option" :class="{ 'changed-field': changed }">
         <input
           type="checkbox"
           :checked="countReasoning"
           aria-label="Count Reasoning in Context"
-          :disabled="saving"
-          @change="save"
+          @change="setCountReasoning"
         >
         <span class="settings-option-text">
           <span class="settings-option-title">Count Reasoning in Context</span>
@@ -915,34 +912,17 @@ ${text}`;
         </span>
       </label>
     `,
-    data() {
-      return {
-        saving: false
-      };
-    },
     computed: {
       countReasoning() {
-        return settings.countReasoning;
+        return settings.draft.countReasoning;
+      },
+      changed() {
+        return settings.changed('countReasoning');
       }
     },
     methods: {
-      async save(event) {
-        if (this.saving) return;
-        const next = event.target.checked;
-        const previous = settings.countReasoning;
-        if (next === previous) return;
-        settings.countReasoning = next;
-        this.saving = true;
-        try {
-          const stored = await api.storage.get(extension.id);
-          await api.storage.set(extension.id, { ...stored, countReasoning: next });
-        } catch (error) {
-          settings.countReasoning = previous;
-          event.target.checked = previous;
-          api.ui.notify(error.message);
-        } finally {
-          this.saving = false;
-        }
+      setCountReasoning(event) {
+        settings.draft.countReasoning = event.target.checked;
       }
     }
   };
@@ -968,6 +948,7 @@ ${text}`;
       component: ContextSettings,
       order: 20
     }),
+    settings.dispose,
     api.events.on('impersonateContext', payload => {
       impersonation.context = payload?.context && typeof payload.context === 'object' ? payload.context : null;
     })
