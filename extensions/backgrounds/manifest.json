@@ -1,5 +1,5 @@
 {
   "name": "Backgrounds",
-  "version": "1.3.3",
-  "description": "Pick a background image for the tavern, manage your own uploads, generate new backgrounds, and tune blur."
+  "version": "1.4.0",
+  "description": "Pick a background image for the tavern, manage your own uploads, generate new backgrounds, let the model change the background, and tune blur."
 }

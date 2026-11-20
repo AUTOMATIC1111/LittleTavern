@@ -15,7 +15,7 @@ export async function setupExtension(harness, id, options = {}) {
 
   harness.env.route('GET', `/api/extensions/${id}/data`, () => ({ data: storage.data }));
   harness.env.route('PUT', `/api/extensions/${id}/data`, request => {
-    const value = request.json?.data;
+    const value = request.json;
     if (value && typeof value === 'object' && !Array.isArray(value)) storage.data = value;
     return { data: storage.data };
   });

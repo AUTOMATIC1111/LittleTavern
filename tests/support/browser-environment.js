@@ -65,6 +65,9 @@ function createElement(tagName = 'div', documentState = null) {
     style: {
       setProperty(name, value) {
         this[name] = value;
+      },
+      removeProperty(name) {
+        delete this[name];
       }
     },
     classList: classList(),

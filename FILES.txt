@@ -152,7 +152,7 @@ extensions/context-compaction/manifest.json: context compaction extension manife
 extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
-extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, profile settings, and Context Builder prompt registration
+extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, background changing tool, profile settings, and Context Builder prompt registration
 extensions/backgrounds/server.js: backgrounds image listing, upload, and per-user image serving
 extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern
@@ -182,6 +182,7 @@ tests/message-editing-validation.test.js: tool call request and result validatio
 tests/message-context.test.js: context map tools inclusion, exact counts, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
+tests/background-tool.test.js: background changing tool listing and selection tests
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
