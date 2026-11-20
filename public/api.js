@@ -110,6 +110,7 @@ import {
  * @typedef {Object} UiTab
  * @property {string} id Stable id, e.g. 'backgrounds'. Must not be chat, connections, or extensions.
  * @property {string} label Text shown in the tab strip.
+ * @property {string} [description] Tooltip text explaining the tab.
  * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component rendered in the middle pane.
  * @property {number} [order]

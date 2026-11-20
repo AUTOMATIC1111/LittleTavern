@@ -58,6 +58,7 @@ test('registers the AI edit character tab from the extension', async () => {
   try {
     const tab = characterEditTabs.find(item => item.id === 'aiedit');
     assert.equal(tab.label, 'AI edit');
+    assert.equal(tab.description, 'Revise this card with an AI assistant.');
     assert.equal(tab.icon, 'icon-char-ai');
     assert.equal(tab.component.name, 'AiEditTab');
     assert.equal(tab.component.props.form.required, true);

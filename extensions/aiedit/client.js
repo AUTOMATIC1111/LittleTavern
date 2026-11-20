@@ -386,6 +386,7 @@ export async function setup(api) {
   return api.ui.registerCharacterEditTab({
     id: 'aiedit',
     label: 'AI edit',
+    description: 'Revise this card with an AI assistant.',
     icon: 'icon-char-ai',
     component: createComponent(api),
     order: 100
