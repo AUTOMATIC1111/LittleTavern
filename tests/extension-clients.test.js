@@ -7,6 +7,7 @@ import { setupExtension } from './support/extension-harness.js';
 import {
   actionButtons,
   anchorItems,
+  chatBlockers,
   messageBodyRenderers,
   promptTransforms,
   reasoningBodyRenderers,
@@ -162,12 +163,28 @@ test('sets up stats tools and executes them against an active generation', async
 test('sets up message impersonate reasoning anchor', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
 
   try {
     assert.deepEqual(actionButtons.map(item => item.id), ['message-impersonate.button']);
     assert.deepEqual(anchorItems.map(item => item.id), ['message-impersonate.reasoning']);
     assert.equal(anchorItems[0].anchor, 'chat.composer.before');
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+
+    const button = actionButtons[0].component;
+    assert.equal(button.computed.disabled.call({}), false);
+
+    const removeBlocker = handle.api.chat.registerBlocker({
+      id: 'test.impersonate-blocker',
+      when: () => true
+    });
+    assert.equal(button.computed.disabled.call({}), true);
+    button.methods.run.call({});
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+    removeBlocker();
+    assert.equal(button.computed.disabled.call({}), false);
   } finally {
     await handle.close();
   }
@@ -175,6 +192,34 @@ test('sets up message impersonate reasoning anchor', async () => {
   assert.equal(actionButtons.length, 0);
   assert.equal(anchorItems.length, 0);
   await harness.dispose();
+});
+
+test('disables continue while a chat blocker is active', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    const button = actionButtons.find(item => item.id === 'message-continue.button').component;
+    assert.equal(button.computed.disabled.call({}), false);
+
+    const removeBlocker = handle.api.chat.registerBlocker({
+      id: 'test.continue-blocker',
+      when: () => true
+    });
+    assert.equal(button.computed.disabled.call({}), true);
+    button.methods.run.call({});
+    await handle.api.continuation.run();
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+    removeBlocker();
+    assert.equal(button.computed.disabled.call({}), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
 });
 
 test('sets up message context impersonation action and opens it on request', async () => {
@@ -348,6 +393,74 @@ test('redoes a continued logprobs message from its prefix swipe', async () => {
     assert.equal(app.messages[0].mes, 'Ephemeral');
     assert.deepEqual(runs, [{ source: 'logprobs-redo' }]);
     assert.ok(harness.request('PUT', '/api/characters/iris/chats/tavern'));
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('ends the chat and blocks sending and new swipes', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  chatRoutes(env);
+  const handle = await setupExtension(harness, 'tool-endchat', { name: 'End Chat' });
+
+  try {
+    const tool = registeredTools.find(item => item.name === 'end_chat');
+    assert.ok(tool);
+    assert.equal(tool.parameters.required, undefined);
+    const result = tool.execute({ reason: 'The story is over.' }, {
+      chat: app.chatInfo(),
+      callId: 'call_end',
+      name: 'end_chat'
+    });
+    assert.equal(result.content, 'Chat ended: The story is over.');
+    assert.equal(result.display, 'The story is over.');
+    assert.deepEqual(result.data, { reason: 'The story is over.' });
+    assert.deepEqual(chatBlockers.map(item => item.id), ['tool-endchat.blocker']);
+
+    app.messages = [
+      { name: 'Master', is_user: true, is_system: false, mes: 'Goodbye.', extra: {} },
+      {
+        name: 'Iris',
+        is_user: false,
+        is_system: false,
+        mes: '',
+        extra: {
+          parts: [{
+            type: 'tool',
+            callId: 'call_end',
+            name: 'end_chat',
+            arguments: '{"reason":"The story is over."}',
+            result: 'Chat ended: The story is over.',
+            display: 'The story is over.',
+            error: ''
+          }]
+        }
+      }
+    ];
+    await harness.settle();
+    assert.equal(app.chatBlocked, true);
+    assert.equal(app.chatBlocker.id, 'tool-endchat.blocker');
+    assert.match(app.chatBlocker.message, /The story is over\./);
+    assert.equal(handle.api.chat.blocker().id, 'tool-endchat.blocker');
+
+    app.draftMessage = 'One more thing.';
+    await app.sendMessage();
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.draftMessage, 'One more thing.');
+    assert.ok(app.activeToasts.length > 0);
+
+    app.generateSwipe(0);
+    assert.equal(app.isGenerating, false);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+
+    app.messages[1].extra.parts = [];
+    await harness.settle();
+    assert.equal(app.chatBlocked, false);
+    assert.equal(app.chatBlocker, null);
+    assert.equal(handle.api.chat.blocker(), null);
   } finally {
     await handle.close();
     await harness.dispose();

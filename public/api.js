@@ -3,6 +3,7 @@ import { begin, end, isBusy, busy, registerCancel } from './extension-core/activ
 import {
   getMessages,
   getChat,
+  getChatBlocker,
   getChatHeader,
   createChat,
   openChat,
@@ -34,6 +35,7 @@ import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerActionButton,
   registerAnchor,
+  registerChatBlocker,
   registerCharacterEditTab,
   registerContextPrompt,
   registerMessageBody,
@@ -146,6 +148,15 @@ import {
  *   group id are enabled together with one checkbox in the Tools tab.
  * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
  *   sending them to the model.
+ */
+
+/**
+ * @typedef {Object} ChatBlocker
+ * @property {string} id Stable blocker id, e.g. 'tool-endchat.blocker'.
+ * @property {(messages: MessageLike[], chat: ChatInfo|null) => boolean|string} when
+ *   Return true or a reason string to block sending and new swipes.
+ * @property {string} [title] Toast title shown when an action is blocked.
+ * @property {string} [message] Toast message used when when() returns true.
  */
 
 /**
@@ -495,6 +506,25 @@ export const api = Object.freeze({
     open(name) {
       if (typeof name !== 'string' || !name.trim()) throw new Error('Chat name is required');
       return openChat(name);
+    },
+
+    /**
+     * Return the active chat blocker, or null. Reactive when read inside a computed.
+     * @returns {{id: string, title: string, message: string}|null}
+     */
+    blocker() {
+      return getChatBlocker();
+    },
+
+    /**
+     * Register a blocker that prevents sending messages and generating new swipes.
+     * when() receives the current messages and chat. Editing and deleting messages
+     * stay available, so the blocker disappears once its condition no longer matches.
+     * @param {ChatBlocker} blocker
+     * @returns {() => void} Unregister function.
+     */
+    registerBlocker(blocker) {
+      return registerChatBlocker(blocker);
     }
   }),
 

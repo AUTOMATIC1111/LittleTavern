@@ -1,7 +1,7 @@
 import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
-import { characterEditTabs, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
+import { characterEditTabs, chatBlockers, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { registeredTools, toolDefinitionViews } from '../extension-core/tools.js';
 
 export const extensionsMethods = {
@@ -10,6 +10,9 @@ export const extensionsMethods = {
   },
   extensionGetChat() {
     return this.chatInfo();
+  },
+  extensionChatBlocker() {
+    return this.chatBlocker;
   },
   extensionGetChatHeader() {
     if (this.chatHeader === null || this.chatHeader === undefined) return null;
@@ -244,6 +247,25 @@ export const extensionsComputed = {
   },
   activeExtensionSettingsPanel() {
     return this.extensionSettingsCategories.find(panel => panel.id === this.settingsCategory) || null;
+  },
+  chatBlocked() {
+    return Boolean(this.chatBlocker);
+  },
+  chatBlocker() {
+    for (const blocker of chatBlockers) {
+      try {
+        const result = blocker.when(this.messages, this.chatInfo());
+        if (!result) continue;
+        return {
+          id: blocker.id,
+          title: blocker.title || 'Chat blocked',
+          message: typeof result === 'string' ? result : (blocker.message || 'This action is blocked.')
+        };
+      } catch (error) {
+        console.error(`Chat blocker ${blocker.id} failed`, error);
+      }
+    }
+    return null;
   },
 };
 

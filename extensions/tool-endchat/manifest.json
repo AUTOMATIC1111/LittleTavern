@@ -1,0 +1,5 @@
+{
+  "name": "End chat tool",
+  "version": "1.0.0",
+  "description": "Lets the model end the chat with an optional reason and blocks further messages until the call is edited or deleted."
+}

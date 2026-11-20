@@ -85,8 +85,15 @@ export const generationMethods = {
     }
     this.scrollMessagesToBottom();
   },
+  chatBlockedToast() {
+    const blocker = this.chatBlocker;
+    if (!blocker) return false;
+    this.showToast({ type: 'info', title: blocker.title, message: blocker.message });
+    return true;
+  },
   generateSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
+    if (this.chatBlockedToast()) return;
     this.generateReply({ swipeIndex: index });
   },
   finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
@@ -155,6 +162,7 @@ export const generationMethods = {
   },
   async sendMessage() {
     if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+    if (this.chatBlockedToast()) return;
     if (!this.selectedChat || !this.selectedCharacter) return;
     const text = this.draftMessage.trim();
     this.error = '';

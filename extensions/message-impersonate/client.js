@@ -52,7 +52,7 @@ export function setup(api) {
   }
 
   async function runImpersonate() {
-    if (state.running || api.activity.isBusy()) return;
+    if (state.running || api.activity.isBusy() || api.chat.blocker()) return;
     const chat = api.chat.get();
     const messages = api.messages.get();
     if (!chat || messages.length === 0) return;
@@ -160,11 +160,12 @@ export function setup(api) {
     `,
     computed: {
       disabled() {
-        return state.running || !state.available || api.activity.busy.value;
+        return state.running || !state.available || api.activity.busy.value || Boolean(api.chat.blocker());
       }
     },
     methods: {
       run() {
+        if (api.chat.blocker()) return;
         runImpersonate();
       }
     }

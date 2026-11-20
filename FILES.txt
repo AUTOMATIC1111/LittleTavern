@@ -63,7 +63,7 @@ public/generation-runner.js: streamed generation rounds, first-request, unique p
 public/http.js: client HTTP helpers including image generation, character export, trash restore, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, and continuation runner registries
+public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/services.js: bridge from extension API to the Vue app
@@ -124,6 +124,9 @@ extensions/tarot/deck.js: major arcana card list and selectable card style defin
 extensions/tarot/style.css: card style rules, deck layout, and tarot settings styles
 extensions/tarot/cards/: downscaled tarot card artwork with embedded generation prompts
 extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
+extensions/tool-endchat/manifest.json: end chat tool extension manifest
+extensions/tool-endchat/client.js: end chat tool definition, end state detection, send and swipe blocker, and end card renderer
+extensions/tool-endchat/style.css: end of chat card styles
 extensions/tool-roll/manifest.json: dice roller tool extension manifest
 extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
 extensions/tool-roll/style.css: roll card and dice styles

@@ -17,6 +17,10 @@ export function getChat() {
   return requireApp().extensionGetChat();
 }
 
+export function getChatBlocker() {
+  return requireApp().extensionChatBlocker();
+}
+
 export function getChatHeader() {
   return requireApp().extensionGetChatHeader();
 }

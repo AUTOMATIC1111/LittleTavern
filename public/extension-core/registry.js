@@ -12,6 +12,7 @@ export const uiTabs = reactive([]);
 export const characterEditTabs = reactive([]);
 export const sidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
+export const chatBlockers = reactive([]);
 export const contextPrompts = reactive([]);
 export const imageTabActions = reactive([]);
 export const continuationRunners = reactive([]);
@@ -214,6 +215,40 @@ export function registerGenerationOption(provider) {
   return () => {
     const index = generationOptions.indexOf(provider);
     if (index !== -1) generationOptions.splice(index, 1);
+  };
+}
+
+export function registerChatBlocker(blocker) {
+  if (!blocker || typeof blocker !== 'object' || Array.isArray(blocker)) {
+    throw new Error('Chat blocker must be an object');
+  }
+  if (typeof blocker.id !== 'string' || !blocker.id) {
+    throw new Error('Chat blocker id is required');
+  }
+  if (typeof blocker.when !== 'function') {
+    throw new Error('Chat blocker when must be a function');
+  }
+  if (blocker.title !== undefined && typeof blocker.title !== 'string') {
+    throw new Error('Chat blocker title must be a string');
+  }
+  if (blocker.message !== undefined && typeof blocker.message !== 'string') {
+    throw new Error('Chat blocker message must be a string');
+  }
+  if (chatBlockers.some(existing => existing.id === blocker.id)) {
+    throw new Error(`Duplicate chat blocker id: ${blocker.id}`);
+  }
+
+  const item = {
+    id: blocker.id,
+    title: blocker.title || '',
+    message: blocker.message || '',
+    when: blocker.when
+  };
+  chatBlockers.push(item);
+
+  return () => {
+    const index = chatBlockers.indexOf(item);
+    if (index !== -1) chatBlockers.splice(index, 1);
   };
 }
 

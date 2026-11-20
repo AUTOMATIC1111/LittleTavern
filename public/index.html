@@ -252,7 +252,7 @@
                           </button>
                           <div v-if="messageMenuIndex === index" class="action-dropdown-menu" @click.stop>
                             <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
-                              <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index); closeActionMenus()">
+                              <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index); closeActionMenus()">
                                 <span class="icon icon-regenerate" aria-hidden="true"></span>
                               </button>
                               <component v-else :is="child.component" :message="message" :index="index" @click="closeActionMenus"></component>
@@ -260,7 +260,7 @@
                             </div>
                           </div>
                         </div>
-                        <button v-else-if="item.core" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(index)">
+                        <button v-else-if="item.core" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index)">
                           <span class="icon icon-regenerate" aria-hidden="true"></span>
                         </button>
                         <component v-else :is="item.component" :message="message" :index="index"></component>
@@ -426,7 +426,7 @@
                   rows="1"
                   placeholder="Message..."
                   aria-label="Message"
-                  :disabled="extensionBusy || chatLoading || chatConflict"
+                  :disabled="extensionBusy || chatLoading || chatConflict || chatBlocked"
                   @keydown.enter.exact.prevent="sendMessage"
                 ></textarea>
                 <div v-if="composerActionEntries.length" class="composer-actions">
@@ -437,7 +437,7 @@
                       </button>
                       <div v-if="chatboxMenuOpen" class="action-dropdown-menu" @click.stop>
                         <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
-                          <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(composerActionContext.index); closeActionMenus()">
+                          <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index); closeActionMenus()">
                             <span class="icon icon-regenerate" aria-hidden="true"></span>
                           </button>
                           <component v-else :is="child.component" :message="composerActionContext.message" :index="composerActionContext.index" @click="closeActionMenus"></component>
@@ -445,13 +445,13 @@
                         </div>
                       </div>
                     </div>
-                    <button v-else-if="item.core" type="button" class="composer-action-button" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="generateSwipe(composerActionContext.index)">
+                    <button v-else-if="item.core" type="button" class="composer-action-button" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index)">
                       <span class="icon icon-regenerate" aria-hidden="true"></span>
                     </button>
                     <component v-else :is="item.component" :message="composerActionContext.message" :index="composerActionContext.index"></component>
                   </template>
                 </div>
-                <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
+                <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict || chatBlocked)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
                   <span v-if="!isGenerating && !extensionCanCancel" class="icon icon-send composer-icon" aria-hidden="true"></span>
                   <span v-else class="icon icon-stop" aria-hidden="true"></span>
                 </button>
