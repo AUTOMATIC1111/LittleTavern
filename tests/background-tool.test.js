@@ -29,8 +29,10 @@ test('background tool lists available backgrounds and sets one', async () => {
   try {
     const tool = registeredTools.find(item => item.name === 'set_background');
     assert.ok(tool);
-    assert.deepEqual([...tool.parameters.properties.background.enum], ['_black.jpg', 'tavern day.jpg']);
-    assert.match(tool.parameters.properties.background.description, /Tavern day \(tavern day\.jpg\)/);
+    assert.match(tool.description, /available backgrounds by name: Black, Tavern day/i);
+    assert.doesNotMatch(tool.description, /\.(?:jpg|jpeg|png|webp|gif|avif)\b/i);
+    assert.equal(tool.parameters.properties.background.enum, undefined);
+    assert.doesNotMatch(tool.parameters.properties.background.description, /Black|Tavern day/i);
 
     const result = await tool.execute({ background: 'Tavern day' });
     assert.match(result.content, /Background set to Tavern day/);
@@ -42,6 +44,23 @@ test('background tool lists available backgrounds and sets one', async () => {
     assert.equal(env.document.documentElement.classList.contains('tavern-has-background'), true);
 
     await assert.rejects(tool.execute({ background: 'missing.jpg' }), /Unknown background/);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('background tool is not registered without backgrounds', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/extensions/backgrounds/images', () => ({ images: [] }));
+  env.route('GET', '/api/imagegen/connections', () => ({ connections: [] }));
+  env.route('GET', '/api/imagegen/profiles', () => ({ profiles: [] }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'backgrounds', { name: 'Backgrounds' });
+
+  try {
+    assert.equal(registeredTools.some(item => item.name === 'set_background'), false);
   } finally {
     await handle.close();
     await harness.dispose();

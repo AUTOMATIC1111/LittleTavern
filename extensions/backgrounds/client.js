@@ -20,8 +20,7 @@ const backgroundToolParameters = reactive({
   properties: {
     background: {
       type: 'string',
-      enum: [],
-      description: 'Background to show.'
+      description: 'Background file name to show.'
     }
   },
   required: ['background'],
@@ -91,6 +90,7 @@ export async function setup(api, extension) {
   let backgroundUrl = '';
   let bakedSourceUrl = '';
   let backgroundTimer = 0;
+  let disposeTool = null;
 
   const disposeImageTabAction = api.ui.registerImageTabAction({
     id: 'backgrounds.save',
@@ -362,19 +362,29 @@ export async function setup(api, extension) {
 
   function syncBackgroundTool() {
     const names = [];
-    const labels = [];
     const seen = new Set();
     for (const image of state.images) {
-      if (seen.has(image.name)) continue;
-      seen.add(image.name);
-      names.push(image.name);
-      labels.push(`${image.label} (${image.name})`);
+      if (seen.has(image.label)) continue;
+      seen.add(image.label);
+      names.push(image.label);
     }
-    const field = backgroundToolParameters.properties.background;
-    field.enum = names;
-    field.description = labels.length
-      ? `Background to show. Available: ${labels.join(', ')}.`
-      : 'Background to show. No backgrounds are available.';
+    disposeTool?.();
+    disposeTool = null;
+    if (!names.length) return;
+    disposeTool = api.tools.register({
+      id: 'set-background',
+      name: 'set_background',
+      description: `Change the background image shown behind the chat. Pick one of the available backgrounds by name: ${names.join(', ')}. The change applies immediately for the user and stays until changed again.`,
+      summary: 'Change the background image shown behind the chat.',
+      hidden: true,
+      parameters: backgroundToolParameters,
+      async execute(args) {
+        const image = findBackground(args?.background);
+        if (!image) throw new Error(`Unknown background: ${String(args?.background ?? '')}`);
+        await choose(image);
+        return { content: `Background set to ${image.label}.`, display: '' };
+      }
+    });
   }
 
   function findBackground(value) {
@@ -660,20 +670,6 @@ export async function setup(api, extension) {
     text: DEFAULT_PROMPT,
     order: 20
   });
-  const disposeTool = api.tools.register({
-    id: 'set-background',
-    name: 'set_background',
-    description: 'Change the background image shown behind the chat. Pick one of the available backgrounds by name. The change applies immediately for the user and stays until changed again.',
-    summary: 'Change the background image shown behind the chat.',
-    hidden: true,
-    parameters: backgroundToolParameters,
-    async execute(args) {
-      const image = findBackground(args?.background);
-      if (!image) throw new Error(`Unknown background: ${String(args?.background ?? '')}`);
-      await choose(image);
-      return { content: `Background set to ${image.label}.`, display: '' };
-    }
-  });
   const offBackgroundsChanged = api.events.on('backgroundsChanged', () => {
     loadImages();
   });
@@ -699,7 +695,7 @@ export async function setup(api, extension) {
     disposeImageTabAction();
     disposeSettings();
     disposePrompt();
-    disposeTool();
+    disposeTool?.();
     offBackgroundsChanged();
     window.removeEventListener('resize', onWindowResize);
     if (backgroundTimer) clearTimeout(backgroundTimer);
