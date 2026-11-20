@@ -27,8 +27,8 @@ test('clones nested message data without sharing references', () => {
 });
 
 test('collects, adds, and removes message images', () => {
-  const message = { extra: { images: [{ id: 'a', url: '/a.png' }] } };
-  const image = { id: 'b', url: '/b.png', mime: 'image/png' };
+  const message = { extra: { images: [{ id: 'a', path: '/images/a.png' }] } };
+  const image = { id: 'b', path: '/images/b.png', mime: 'image/png' };
   addMessageImage(message, image);
   assert.deepEqual([...collectMessageImages([message]).keys()], ['a', 'b']);
 
@@ -179,7 +179,7 @@ test('builds generation extras and lets generation options override metadata', (
 test('appends a generated swipe without copying chat images into swipe info', () => {
   const message = {
     mes: 'First.',
-    extra: { images: [{ id: 'a', url: '/a.png' }] },
+    extra: { images: [{ id: 'a', path: '/images/a.png' }] },
     swipes: ['First.'],
     swipe_id: 0,
     swipe_info: [{ extra: { send_date: 'one' } }]
@@ -215,7 +215,7 @@ test('switches swipe index and restores per-swipe extras', () => {
     send_date: 's0',
     gen_started: 'old-start',
     gen_finished: 'old-finish',
-    extra: { reasoning: 'Old.', model: 'old-model', images: [{ id: 'a', url: '/a.png' }], custom: 'old' },
+    extra: { reasoning: 'Old.', model: 'old-model', images: [{ id: 'a', path: '/images/a.png' }], custom: 'old' },
     swipes: ['First.', 'Second.'],
     swipe_id: 0,
     swipe_info: [

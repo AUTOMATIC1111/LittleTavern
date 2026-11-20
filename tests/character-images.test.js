@@ -24,14 +24,14 @@ test('stores, serves, restores, and deletes images under the character directory
   const saved = await images.saveCharacterImage(user, character.id, png);
   assert.ok(saved.id);
   assert.equal(saved.mime, 'image/png');
-  assert.equal(saved.url, `/api/characters/${encodeURIComponent(character.id)}/images/${saved.id}.png`);
+  assert.equal(saved.path, `/images/${saved.id}.png`);
 
   const fileName = `${saved.id}.png`;
   const stored = await images.readCharacterImage(user, character.id, fileName);
   assert.deepEqual(stored.data, png);
   assert.equal(stored.contentType, 'image/png');
 
-  const directory = path.join(root, user.handle, 'chats', character.id, 'images');
+  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
   const files = await fs.readdir(directory);
   assert.deepEqual(files, [fileName]);
 

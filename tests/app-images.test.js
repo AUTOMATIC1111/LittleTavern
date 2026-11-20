@@ -9,7 +9,7 @@ function imageResponse(id) {
   return {
     image: {
       id,
-      url: `/api/characters/iris/images/${id}`,
+      path: `/images/${id}`,
       mime: 'image/png',
       width: 4,
       height: 5
@@ -48,7 +48,7 @@ test('attaches and removes a message image while updating stored records', async
     assert.equal(record.height, 5);
     assert.equal(app.messages[0].extra.images.length, 1);
     assert.equal(app.messages[0].extra.images[0].id, 'img-1');
-    assert.equal(app.messages[0].extra.images[0].url, record.url);
+    assert.equal(app.messages[0].extra.images[0].path, record.path);
     assert.equal(app.serverImages.has('img-1'), true);
     assert.equal(app.persistedImages.has('img-1'), true);
     assert.match(app.messageImageSrc(record), /^data:image\/png;base64,/);
@@ -138,7 +138,7 @@ test('keeps a removed image when saving conflicts', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    const record = { id: 'img-conflict', url: '/api/characters/iris/images/img-conflict' };
+    const record = { id: 'img-conflict', path: '/images/img-conflict' };
     app.messages = [{
       name: 'Iris',
       is_user: false,
@@ -169,7 +169,7 @@ test('caches and deletes an image removed from the chat, even if deletion fails'
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    const record = { id: 'img-delete', url: '/api/characters/iris/images/img-delete' };
+    const record = { id: 'img-delete', path: '/images/img-delete' };
     app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Gone.', extra: {} }];
     app.persistedImages = new Map([[record.id, record]]);
     app.serverImages = new Set([record.id]);
@@ -199,7 +199,7 @@ test('toggles the fullsize and model visibility flags on a message image', async
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    const record = { id: 'img-size', url: '/api/characters/iris/images/img-size' };
+    const record = { id: 'img-size', path: '/images/img-size' };
     app.messages = [{
       name: 'Iris',
       is_user: false,

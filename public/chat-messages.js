@@ -15,7 +15,7 @@ export function cloneMessages(messages) {
 function imageRecordsFromExtra(extra) {
   if (!extra || !Array.isArray(extra.images)) return [];
   return extra.images.filter(image => (
-    image && typeof image.id === 'string' && typeof image.url === 'string'
+    image && typeof image.id === 'string' && typeof image.path === 'string'
   ));
 }
 

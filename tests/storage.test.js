@@ -247,13 +247,13 @@ test('leaves no temporary files after saving', async () => {
 
 test('sanitizes path segments and keeps chats inside the user directory', () => {
   const target = storage.chatFilePath(alice, '../Mira', '../../escape');
-  const chatsRoot = path.join(root, 'alice', 'chats');
+  const chatsRoot = path.join(root, 'alice', 'characters', 'Mira', 'chats');
   assert.ok(target.startsWith(`${chatsRoot}${path.sep}`));
   assert.equal(target.includes('..'), false);
   assert.ok(target.includes('Mira'));
 
   const reserved = storage.chatFilePath(alice, 'CON', 'NUL');
-  assert.ok(reserved.endsWith(path.join('CON-file', 'NUL-file.jsonl')));
+  assert.ok(reserved.endsWith(path.join('CON-file', 'chats', 'NUL-file.jsonl')));
   assert.throws(() => storage.chatFilePath({ handle: '../bad' }, 'Mira', 'chat'));
 });
 

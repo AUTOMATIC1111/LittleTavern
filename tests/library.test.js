@@ -37,17 +37,17 @@ function pngCard(card) {
 }
 
 test('lists character cards and chats-only directories', async () => {
-  await writeFile('characters/Seraphina.json', JSON.stringify({
+  await writeFile('characters/Seraphina/card.json', JSON.stringify({
     spec: 'chara_card_v2',
     spec_version: '2.0',
     data: { name: 'Seraphina' }
   }));
-  await fs.mkdir(path.join(root, 'reader', 'chats', 'Mira'), { recursive: true });
+  await fs.mkdir(path.join(root, 'reader', 'characters', 'Mira Chat', 'chats'), { recursive: true });
 
   const result = await characters.listCharacters(user);
-  assert.deepEqual(result.map(character => character.id), ['Mira', 'Seraphina']);
-  assert.deepEqual(result.map(character => character.name), ['Mira', 'Seraphina']);
-  assert.equal(result.find(character => character.id === 'Mira').hasCard, false);
+  assert.deepEqual(result.map(character => character.id), ['Mira Chat', 'Seraphina']);
+  assert.deepEqual(result.map(character => character.name), ['Mira Chat', 'Seraphina']);
+  assert.equal(result.find(character => character.id === 'Mira Chat').hasCard, false);
   assert.equal(result.find(character => character.id === 'Seraphina').hasCard, true);
   for (const character of result) {
     assert.equal(character.chatCount, 0);
@@ -57,11 +57,11 @@ test('lists character cards and chats-only directories', async () => {
 });
 
 test('reports chat counts and timestamps for character sorting', async () => {
-  await writeFile('characters/Metadata.json', JSON.stringify({ data: { name: 'Metadata' } }));
-  await writeFile('chats/Metadata/one.jsonl', '{}\n');
-  await writeFile('chats/Metadata/two.jsonl', '{}\n');
-  await writeFile('chats/Metadata/notes.txt', 'ignored');
-  await writeFile('chats/No Card/chat.jsonl', '{}\n');
+  await writeFile('characters/Metadata/card.json', JSON.stringify({ data: { name: 'Metadata' } }));
+  await writeFile('characters/Metadata/chats/one.jsonl', '{}\n');
+  await writeFile('characters/Metadata/chats/two.jsonl', '{}\n');
+  await writeFile('characters/Metadata/chats/notes.txt', 'ignored');
+  await writeFile('characters/No Card/chats/chat.jsonl', '{}\n');
 
   const result = await characters.listCharacters(user);
   const card = result.find(character => character.id === 'Metadata');
@@ -77,14 +77,14 @@ test('reports chat counts and timestamps for character sorting', async () => {
 });
 
 test('refreshes cached character metadata when files change', async () => {
-  await writeFile('characters/Cached.json', JSON.stringify({ data: { name: 'Cached One' } }));
+  await writeFile('characters/Cached/card.json', JSON.stringify({ data: { name: 'Cached One' } }));
 
   let listed = (await characters.listCharacters(user)).find(character => character.id === 'Cached');
   assert.equal(listed.name, 'Cached One');
   assert.equal(listed.chatCount, 0);
 
-  await writeFile('chats/Cached/first.jsonl', '{}\n');
-  await writeFile('characters/Cached.json', JSON.stringify({ data: { name: 'Cached Updated' } }));
+  await writeFile('characters/Cached/chats/first.jsonl', '{}\n');
+  await writeFile('characters/Cached/card.json', JSON.stringify({ data: { name: 'Cached Updated' } }));
 
   listed = (await characters.listCharacters(user)).find(character => character.id === 'Cached');
   assert.equal(listed.name, 'Cached Updated');
@@ -92,9 +92,9 @@ test('refreshes cached character metadata when files change', async () => {
 });
 
 test('queries characters with search, sort, paging, and random seed', async () => {
-  await writeFile('characters/Alpha.json', JSON.stringify({ data: { name: 'Alpha Query' } }));
-  await writeFile('characters/Beta.json', JSON.stringify({ data: { name: 'Beta Query' } }));
-  await writeFile('characters/Gamma.json', JSON.stringify({ data: { name: 'Gamma Query' } }));
+  await writeFile('characters/Alpha/card.json', JSON.stringify({ data: { name: 'Alpha Query' } }));
+  await writeFile('characters/Beta/card.json', JSON.stringify({ data: { name: 'Beta Query' } }));
+  await writeFile('characters/Gamma/card.json', JSON.stringify({ data: { name: 'Gamma Query' } }));
 
   const first = await characters.queryCharacters(user, { query: 'query', sort: 'name-desc', page: 1, pageSize: 2 });
   assert.equal(first.total, 3);
@@ -117,19 +117,19 @@ test('queries characters with search, sort, paging, and random seed', async () =
 });
 
 test('sorts characters by the last message date across chats', async () => {
-  await writeFile('characters/Fresh.json', JSON.stringify({ data: { name: 'Fresh' } }));
-  await writeFile('characters/Stale.json', JSON.stringify({ data: { name: 'Stale' } }));
-  await writeFile('chats/Fresh/first.jsonl', [
+  await writeFile('characters/Fresh/card.json', JSON.stringify({ data: { name: 'Fresh' } }));
+  await writeFile('characters/Stale/card.json', JSON.stringify({ data: { name: 'Stale' } }));
+  await writeFile('characters/Fresh/chats/first.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
     JSON.stringify({ name: 'Traveler', is_user: true, mes: 'Early.', send_date: '2030-01-01T00:00:00.000Z' }),
     ''
   ].join('\n'));
-  await writeFile('chats/Fresh/second.jsonl', [
+  await writeFile('characters/Fresh/chats/second.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
     JSON.stringify({ name: 'Fresh', is_user: false, mes: 'Late.', send_date: '2035-06-01T00:00:00.000Z' }),
     ''
   ].join('\n'));
-  await writeFile('chats/Stale/only.jsonl', [
+  await writeFile('characters/Stale/chats/only.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Stale' }),
     JSON.stringify({ name: 'Stale', is_user: false, mes: 'Old.', send_date: '2020-01-01T00:00:00.000Z' }),
     ''
@@ -155,7 +155,7 @@ test('lists chats with message metadata and unreadable files', async () => {
     ]
   }, { expectedRevision: null, backupThrottleMs: 0 });
 
-  await writeFile('chats/Seraphina/broken.jsonl', '{not json');
+  await writeFile('characters/Seraphina/chats/broken.jsonl', '{not json');
 
   const chats = await storage.listChats(user, 'Seraphina');
   assert.equal(chats.length, 2);
@@ -186,7 +186,7 @@ test('creates a character card and keeps ids unique', async () => {
   assert.equal(created.name, 'Mira');
   assert.equal(created.hasCard, true);
 
-  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Mira.json'), 'utf8'));
+  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Mira', 'card.json'), 'utf8'));
   assert.equal(card.spec, 'chara_card_v2');
   assert.equal(card.data.name, 'Mira');
   assert.equal(card.data.first_mes, 'Hello there.');
@@ -314,7 +314,7 @@ test('creates a chat from provided draft messages and header', async () => {
 });
 
 test('updates a character card and preserves unknown fields', async () => {
-  await writeFile('characters/Ines.json', JSON.stringify({
+  await writeFile('characters/Ines/card.json', JSON.stringify({
     spec: 'chara_card_v2',
     spec_version: '2.0',
     extra_top: 'keep',
@@ -350,7 +350,7 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(updated.persona, true);
   assert.deepEqual(updated.personaFields, ['description', 'personality']);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines', 'card.json'), 'utf8'));
   assert.equal(raw.extra_top, 'keep');
   assert.deepEqual(raw.data.extensions, {
     foo: 'bar',
@@ -401,7 +401,7 @@ test('returns full character card fields', async () => {
 });
 
 test('stores creator notes as plain text for character subtitles', async () => {
-  await writeFile('characters/Plain Notes.json', JSON.stringify({
+  await writeFile('characters/Plain Notes/card.json', JSON.stringify({
     data: { name: 'Plain Notes', creator_notes: '<p>Old <strong>HTML</strong> note</p>' }
   }));
 
@@ -412,7 +412,7 @@ test('stores creator notes as plain text for character subtitles', async () => {
     name: 'Markdown Notes',
     creator_notes: '# Title\n\nA **bold** [link](https://example.test).'
   });
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
   assert.equal(raw.data.creator_notes, '# Title\n\nA **bold** [link](https://example.test).');
   assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Title\n\nA bold link.');
 
@@ -428,7 +428,7 @@ test('stores creator notes as plain text for character subtitles', async () => {
   listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
   assert.equal(listed.creatorNotes, 'New plain note');
 
-  const updatedRaw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes.json'), 'utf8'));
+  const updatedRaw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
   assert.equal(updatedRaw.data.extensions.little_tavern.creator_notes_plain, 'New plain note');
 });
 
@@ -439,7 +439,7 @@ test('exports the stored card unchanged', async () => {
     data: { name: 'Exported', custom_field: 'kept' },
     custom_root: { kept: true }
   };
-  await writeFile('characters/Exported.json', JSON.stringify(source));
+  await writeFile('characters/Exported/card.json', JSON.stringify(source));
 
   assert.deepEqual(await characters.exportCharacterCard(user, 'Exported'), source);
   await assert.rejects(characters.exportCharacterCard(user, 'Missing'), error => error.status === 404);
@@ -472,9 +472,9 @@ test('deletes a character with its chats and avatar', async () => {
   await characters.importCharacterCard(user, { data: png, filename: 'doomed.png' });
   await characters.createChat(user, 'Doomed');
 
-  const characterPath = path.join(root, 'reader', 'characters', 'Doomed.json');
-  const chatsPath = path.join(root, 'reader', 'chats', 'Doomed');
-  const avatarPath = path.join(root, 'reader', 'characters', 'avatars', 'Doomed.png');
+  const characterPath = path.join(root, 'reader', 'characters', 'Doomed', 'card.json');
+  const chatsPath = path.join(root, 'reader', 'characters', 'Doomed', 'chats');
+  const avatarPath = path.join(root, 'reader', 'characters', 'Doomed', 'avatar.png');
   assert.ok((await fs.stat(chatsPath)).isDirectory());
 
   const deleted = await characters.deleteCharacter(user, 'Doomed');
@@ -511,12 +511,12 @@ test('imports a PNG card with an avatar and lorebook', async () => {
   assert.equal(imported.lorebookEntries, 2);
   assert.match(imported.avatarUrl, /^\/api\/characters\/Imported%20Ivy\/avatar\?v=/);
 
-  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy.json'), 'utf8'));
+  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy', 'card.json'), 'utf8'));
   assert.equal(card.data.name, 'Imported Ivy');
   assert.equal(card.data.character_book.entries.length, 2);
   assert.deepEqual(card.data.tags, ['fae']);
 
-  const avatar = await fs.readFile(path.join(root, 'reader', 'characters', 'avatars', 'Imported Ivy.png'));
+  const avatar = await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy', 'avatar.png'));
   assert.deepEqual(avatar, png);
 
   const listed = (await characters.listCharacters(user)).find(character => character.id === 'Imported Ivy');
@@ -533,7 +533,7 @@ test('imports a PNG card with an avatar and lorebook', async () => {
 });
 
 test('keeps imported lorebooks when editing and can remove avatars', async () => {
-  await writeFile('characters/Bookkeeper.json', JSON.stringify({
+  await writeFile('characters/Bookkeeper/card.json', JSON.stringify({
     spec: 'chara_card_v2',
     spec_version: '2.0',
     data: {
@@ -549,7 +549,7 @@ test('keeps imported lorebooks when editing and can remove avatars', async () =>
   });
   assert.equal(updated.lorebookEntries, 1);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Bookkeeper.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Bookkeeper', 'card.json'), 'utf8'));
   assert.equal(raw.data.character_book.name, 'Archive');
   assert.equal(raw.data.character_book.entries[0].id, 7);
 
@@ -564,7 +564,7 @@ test('keeps imported lorebooks when editing and can remove avatars', async () =>
 });
 
 test('exposes lorebook entries with content and metadata', async () => {
-  await writeFile('characters/Lorekeeper.json', JSON.stringify({
+  await writeFile('characters/Lorekeeper/card.json', JSON.stringify({
     spec: 'chara_card_v2',
     spec_version: '2.0',
     data: {
@@ -620,7 +620,7 @@ test('exposes lorebook entries with content and metadata', async () => {
 });
 
 test('edits lorebook entries and preserves extension data', async () => {
-  await writeFile('characters/Editor.json', JSON.stringify({
+  await writeFile('characters/Editor/card.json', JSON.stringify({
     spec: 'chara_card_v2',
     spec_version: '2.0',
     data: {
@@ -726,7 +726,7 @@ test('edits lorebook entries and preserves extension data', async () => {
     caseSensitive: true
   });
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
   const book = raw.data.character_book;
   assert.equal(book.name, 'New book');
   assert.equal(book.description, 'New description');
@@ -762,7 +762,7 @@ test('edits lorebook entries and preserves extension data', async () => {
 
   const removed = await characters.updateCharacter(user, 'Editor', { name: 'Editor', lorebook: null });
   assert.equal(removed.lorebook, null);
-  const rawRemoved = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor.json'), 'utf8'));
+  const rawRemoved = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
   assert.equal(rawRemoved.data.character_book, null);
 });
 
@@ -786,7 +786,7 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
 
   assert.equal(imported.hasAvatar, false);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Json Card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Json Card', 'card.json'), 'utf8'));
   assert.deepEqual(raw.data.alternate_greetings, ['One', 'Two']);
   assert.equal(raw.data.creator_notes, '<p>Stored <strong>as</strong> JSON</p>');
   assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Stored as JSON');

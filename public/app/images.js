@@ -5,6 +5,14 @@ const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
 const reportedRemoteImageMetadata = new Set();
 
+function chatImageUrl(characterId, imagePath) {
+  if (!characterId || typeof imagePath !== 'string' || !imagePath) return '';
+  if (/^https?:\/\//i.test(imagePath) || imagePath.startsWith('//')) return imagePath;
+  if (imagePath.startsWith('/api/')) return imagePath;
+  const suffix = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
+}
+
 function remoteImageKey(value) {
   if (typeof value !== 'string') return '';
   const url = value.trim();
@@ -56,7 +64,7 @@ export const imagesMethods = {
   async cacheChatImage(record) {
     if (!record || imageMemory.has(record.id)) return;
     try {
-      const response = await fetch(record.url, { cache: 'no-store' });
+      const response = await fetch(chatImageUrl(this.selectedCharacter.id, record.path), { cache: 'no-store' });
       if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
       const blob = await response.blob();
       const dataUrl = await blobToDataUrl(blob);
@@ -111,14 +119,14 @@ export const imagesMethods = {
     try {
       const data = await httpApi.uploadCharacterImage(this.selectedCharacter.id, blob);
       upload = data?.image;
-      if (!upload?.id || !upload?.url) throw new Error('Image upload failed');
+      if (!upload?.id || !upload?.path) throw new Error('Image upload failed');
     } catch (error) {
       throw new Error(error.message || 'Image upload failed');
     }
 
     const record = {
       id: upload.id,
-      url: upload.url,
+      path: upload.path,
       mime: upload.mime || mime,
       width: Number.isInteger(image.width) ? image.width : null,
       height: Number.isInteger(image.height) ? image.height : null,
@@ -187,9 +195,10 @@ export const imagesMethods = {
     if (!image || typeof image !== 'object') return '';
     const cached = imageMemory.get(image.id);
     if (cached?.dataUrl) return cached.dataUrl;
-    if (typeof image.url !== 'string' || !image.url) return '';
+    const url = chatImageUrl(this.selectedCharacter?.id, image.path);
+    if (!url) return '';
     try {
-      const response = await fetch(image.url, { cache: 'no-store' });
+      const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) return '';
       const blob = await response.blob();
       const dataUrl = await blobToDataUrl(blob);
@@ -276,7 +285,7 @@ export const imagesMethods = {
     return messageImageRecords(message);
   },
   messageImageSrc(image) {
-    return imageMemory.get(image?.id)?.dataUrl || image?.url || '';
+    return imageMemory.get(image?.id)?.dataUrl || chatImageUrl(this.selectedCharacter?.id, image?.path);
   },
   openImageDialog(image) {
     const src = this.messageImageSrc(image);

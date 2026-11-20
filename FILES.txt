@@ -24,10 +24,10 @@ lib/extensions.js: extension manifests, client/backend/imagegen/server module di
 lib/extension-server.js: server-side extension request dispatch and handler loading
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
-lib/storage.js: ST-compatible chat JSONL, atomic writes, backups, revisions
+lib/storage.js: character chat JSONL under characters/<id>/chats, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
-lib/character-images.js: generated image storage under chats/<character>/images, serving, deletion, and restore
+lib/character-images.js: generated image storage under characters/<id>/images, serving, deletion, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
