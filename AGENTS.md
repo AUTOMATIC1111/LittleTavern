@@ -1,5 +1,7 @@
 Read FILES.txt for quick file index, don't spawn an agent to study the code. If you add a new file that is meant to be committed, add it to FILES.txt (or edit if something changes drastically).
 
+Read notes.txt at start, and leave notes for yourself for later that you deem important. Keep it small.
+
 Do not add comments. Write code that is understandable without comments. Only do in very rare cases when there's genuinely something that needs serious clarification.
 
 I hate names starting with underscores. Do not use them.
@@ -18,10 +20,10 @@ I really don't like when elements move down in UI due to something appearing, es
 
 All SVG belong in CSS, never in HTML or JS.
 
+Restart server after making changes that rely on server.
+
 To restart the server: kill in one command, then start with the simple nohup ... & echo $! command in a separate call, or else it hangs and waits forever.
 
 Do not report about following any of those rules above, just follow them.
-
-You can put notes for yourself for later in agent.txt file, it's not going to be used by anyone else.
 
 Speak English to me.

@@ -31,7 +31,7 @@ test('stores, serves, restores, and deletes images under the character directory
   assert.deepEqual(stored.data, png);
   assert.equal(stored.contentType, 'image/png');
 
-  const directory = path.join(root, user.handle, 'characters', 'imagegen', 'chats', character.id);
+  const directory = path.join(root, user.handle, 'chats', character.id, 'images');
   const files = await fs.readdir(directory);
   assert.deepEqual(files, [fileName]);
 
