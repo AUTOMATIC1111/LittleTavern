@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildContextMap } from '../extensions/message-context/client.js';
+import { buildContextMap, buildResponseMap, statsFor } from '../extensions/message-context/client.js';
 
 const tool = {
   type: 'function',
@@ -55,6 +55,120 @@ test('uses exact counts for tools, static fields, and messages', () => {
   assert.equal(map.matrix[0].parts[0].category, 'overhead');
   const firstVisible = map.matrix.flatMap(cell => cell.parts).find(part => part.category !== 'overhead');
   assert.equal(firstVisible.category, 'tools');
+});
+
+test('shows total cached reads separately from the context cache', () => {
+  const context = makeContext({
+    extra: {
+      startUsage: {
+        prompt_tokens: 9,
+        completion_tokens: 5,
+        total_tokens: 14,
+        prompt_tokens_details: { cached_tokens: 1 }
+      },
+      usage: {
+        prompt_tokens: 9,
+        completion_tokens: 5,
+        total_tokens: 14,
+        prompt_tokens_details: { cached_tokens: 1 }
+      },
+      usageTotal: {
+        prompt_tokens: 13,
+        completion_tokens: 5,
+        prompt_tokens_details: { cached_tokens: 5 }
+      }
+    }
+  });
+
+  const map = buildContextMap(context);
+  assert.equal(map.total, 9);
+  assert.equal(map.cache.cached, 1);
+  assert.equal(map.cache.uncached, 8);
+
+  const cached = statsFor(context.extra).find(item => item.key === 'cached-tokens');
+  assert.equal(cached.label, 'cache reads');
+  assert.equal(cached.value, '5 tok');
+  assert.match(cached.title, /all requests/);
+});
+
+test('uses the first request for the context map', () => {
+  const context = makeContext({
+    extra: {
+      startUsage: { prompt_tokens: 20, prompt_tokens_details: { cached_tokens: 5 } },
+      usage: { prompt_tokens: 30, prompt_tokens_details: { cached_tokens: 10 } }
+    }
+  });
+
+  const map = buildContextMap(context);
+  assert.equal(map.total, 20);
+  assert.equal(map.cache.cached, 5);
+  assert.equal(map.cache.uncached, 15);
+});
+
+test('falls back to exact counts for old multi-request messages', () => {
+  const context = makeContext({
+    extra: {
+      usage: { prompt_tokens: 30 },
+      usageTotal: { prompt_tokens: 40 }
+    }
+  });
+
+  const map = buildContextMap(context, { 0: 2, 1: 3, 2: 1, 3: 1, 4: 2 });
+  assert.equal(map.total, 9);
+});
+
+test('builds a response map from all generated parts', () => {
+  const parts = [
+    { type: 'reasoning', text: 'Think first.' },
+    { type: 'tool', name: 'lookup', arguments: '{"q":1}', result: 'Tool result.' },
+    { type: 'reasoning', text: 'Final thought.' },
+    { type: 'text', text: 'Final answer.' }
+  ];
+  const map = buildResponseMap(parts, {
+    '0:text': 2,
+    '1:call': 5,
+    '1:result': 3,
+    '2:text': 4,
+    '3:text': 1
+  });
+
+  assert.equal(map.total, 15);
+  assert.deepEqual(map.legend.map(item => [item.category, item.count]), [
+    ['reasoning', 6],
+    ['tool-call', 5],
+    ['tool', 3],
+    ['response', 1]
+  ]);
+});
+
+test('always counts reasoning sent back during tool rounds', () => {
+  const map = buildContextMap({
+    segments: [
+      { category: 'reasoning', text: 'Sent back.', sent: true },
+      { category: 'reasoning', text: 'Not sent.' },
+      { category: 'user', text: 'Hello.' }
+    ]
+  });
+
+  assert.equal(map.total, 3);
+  assert.equal(legendValue(map, 'reasoning').count, 2);
+});
+
+test('uses aggregate timing tokens when usage is unavailable', () => {
+  const context = makeContext({
+    extra: {
+      timings: { prompt_n: 9, cache_n: 1, predicted_n: 5 },
+      timingsTotal: { prompt_n: 13, cache_n: 5, predicted_n: 5 }
+    }
+  });
+
+  const map = buildContextMap(context);
+  assert.equal(map.total, 9);
+  assert.equal(map.cache.cached, 1);
+
+  const cached = statsFor(context.extra).find(item => item.key === 'cached-tokens');
+  assert.equal(cached.label, 'cache reads');
+  assert.equal(cached.value, '5 tok');
 });
 
 test('keeps exact count indexes aligned when reasoning is filtered out', () => {

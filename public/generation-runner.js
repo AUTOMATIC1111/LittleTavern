@@ -22,6 +22,53 @@ export async function runGenerationRounds(options) {
 
   let toolCallCounter = 0;
   let rounds = 0;
+  let usageTotal = null;
+  let usageCount = 0;
+  let promptTotal = 0;
+  let completionTotal = 0;
+  let firstCached = null;
+  let hasPrompt = false;
+  let hasCompletion = false;
+  let hasCached = false;
+  let timingsTotal = null;
+  let timingCount = 0;
+  let timingPromptTotal = 0;
+  let timingPredictedTotal = 0;
+  let firstTimingCache = null;
+  let timingPromptMs = 0;
+  let timingPredictedMs = 0;
+  let hasTimingPrompt = false;
+  let hasTimingPrediction = false;
+  let hasTimingCache = false;
+
+  function currentUsage() {
+    if (!hasPrompt) return usageTotal;
+    const prompt = promptTotal + (firstCached ?? 0);
+    const usage = { prompt_tokens: prompt };
+    if (hasCompletion) usage.completion_tokens = completionTotal;
+    usage.total_tokens = prompt + (hasCompletion ? completionTotal : 0);
+    if (hasCached) usage.prompt_tokens_details = { cached_tokens: firstCached ?? 0 };
+    return usage;
+  }
+
+  function currentTimings() {
+    if (!hasTimingPrompt && !hasTimingPrediction) return timingsTotal;
+    const timings = {};
+    if (hasTimingPrompt) {
+      timings.prompt_n = timingPromptTotal + (firstTimingCache ?? 0);
+      if (hasTimingCache) timings.cache_n = firstTimingCache ?? 0;
+    }
+    if (hasTimingPrediction) timings.predicted_n = timingPredictedTotal;
+    if (timingPromptMs > 0) timings.prompt_ms = timingPromptMs;
+    if (timingPredictedMs > 0) timings.predicted_ms = timingPredictedMs;
+    if (Number.isFinite(timings.prompt_n) && Number.isFinite(timings.prompt_ms) && timings.prompt_ms > 0) {
+      timings.prompt_per_second = timings.prompt_n / (timings.prompt_ms / 1000);
+    }
+    if (Number.isFinite(timings.predicted_n) && Number.isFinite(timings.predicted_ms) && timings.predicted_ms > 0) {
+      timings.predicted_per_second = timings.predicted_n / (timings.predicted_ms / 1000);
+    }
+    return timings;
+  }
 
   while (true) {
     const pendingCalls = new Map();
@@ -79,8 +126,58 @@ export async function runGenerationRounds(options) {
       }
     }, requestOptions);
 
-    if (roundUsage) state.usage = mergeNumericObjects(state.usage, roundUsage);
-    if (roundTimings) state.timings = mergeTimings(state.timings, roundTimings);
+    if (roundUsage) {
+      usageTotal = mergeNumericObjects(usageTotal, roundUsage);
+      usageCount += 1;
+
+      const prompt = Number.isFinite(roundUsage.prompt_tokens) ? roundUsage.prompt_tokens : null;
+      const cached = Number.isFinite(roundUsage.prompt_tokens_details?.cached_tokens)
+        ? Math.max(0, roundUsage.prompt_tokens_details.cached_tokens)
+        : 0;
+      const completion = Number.isFinite(roundUsage.completion_tokens) ? roundUsage.completion_tokens : null;
+
+      if (prompt !== null) {
+        hasPrompt = true;
+        promptTotal += Math.max(0, prompt - cached);
+        if (firstCached === null) firstCached = cached;
+        if (cached > 0) hasCached = true;
+      }
+      if (completion !== null) {
+        hasCompletion = true;
+        completionTotal += completion;
+      }
+
+      state.usage = currentUsage();
+      if (usageCount === 1) state.startUsage = state.usage;
+      state.usageTotal = usageTotal;
+      state.usageRounds = usageCount;
+    }
+    if (roundTimings) {
+      timingsTotal = mergeTimings(timingsTotal, roundTimings);
+      timingCount += 1;
+
+      const promptN = Number.isFinite(roundTimings.prompt_n) ? roundTimings.prompt_n : null;
+      const cacheN = Number.isFinite(roundTimings.cache_n) ? Math.max(0, roundTimings.cache_n) : 0;
+      const predictedN = Number.isFinite(roundTimings.predicted_n) ? roundTimings.predicted_n : null;
+
+      if (promptN !== null) {
+        hasTimingPrompt = true;
+        timingPromptTotal += Math.max(0, promptN - cacheN);
+        if (firstTimingCache === null) firstTimingCache = cacheN;
+        if (cacheN > 0) hasTimingCache = true;
+      }
+      if (predictedN !== null) {
+        hasTimingPrediction = true;
+        timingPredictedTotal += predictedN;
+      }
+      if (Number.isFinite(roundTimings.prompt_ms)) timingPromptMs += roundTimings.prompt_ms;
+      if (Number.isFinite(roundTimings.predicted_ms)) timingPredictedMs += roundTimings.predicted_ms;
+
+      state.timings = currentTimings();
+      if (timingCount === 1) state.startTimings = state.timings;
+      state.timingsTotal = timingsTotal;
+      state.timingRounds = timingCount;
+    }
 
     const calls = [...pendingCalls.values()]
       .filter(call => call.name)

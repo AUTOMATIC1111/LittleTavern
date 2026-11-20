@@ -44,6 +44,25 @@
   margin-top: 0.2rem;
 }
 
+.context-section-title-spaced {
+  margin-top: 0.55rem;
+}
+
+.context-map-block + .context-map-block {
+  margin-top: 0.9rem;
+}
+
+.context-map-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.context-map-head h3 {
+  margin-bottom: 0.45rem;
+}
+
 .context-empty {
   color: var(--muted);
   font-size: 0.75rem;

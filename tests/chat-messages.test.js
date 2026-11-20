@@ -162,7 +162,11 @@ test('builds generation extras and lets generation options override metadata', (
     model: 'test-model',
     finishReason: 'stop',
     usage: { total_tokens: 10 },
+    usageTotal: { total_tokens: 25 },
+    startUsage: { total_tokens: 5 },
     timings: { total_n: 10 },
+    timingsTotal: { total_n: 25 },
+    startTimings: { total_n: 5 },
     logprobs: [{ token: 'a' }],
     continuation: true
   }, { custom: 1, logprobs: undefined });
@@ -171,6 +175,10 @@ test('builds generation extras and lets generation options override metadata', (
   assert.equal(extra.model, 'test-model');
   assert.equal(extra.finish_reason, 'stop');
   assert.deepEqual(extra.usage, { total_tokens: 10 });
+  assert.deepEqual(extra.usageTotal, { total_tokens: 25 });
+  assert.deepEqual(extra.startUsage, { total_tokens: 5 });
+  assert.deepEqual(extra.timingsTotal, { total_n: 25 });
+  assert.deepEqual(extra.startTimings, { total_n: 5 });
   assert.equal(extra.continuation, true);
   assert.equal(extra.custom, 1);
   assert.equal('logprobs' in extra, false);

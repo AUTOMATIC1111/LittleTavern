@@ -462,16 +462,21 @@ function toolResultText(part) {
 function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls) {
   let text = '';
   let reasoning = '';
+  let reasoningSegments = [];
   let imagesPending = messageImageUrls(message, imageUrls).length > 0;
 
   const flush = (toolCalls = null) => {
     if (!text && !reasoning && !toolCalls) return;
     const mapped = { role: 'assistant', content: text || (toolCalls ? null : '') };
     if (reasoning) mapped.reasoning_content = reasoning;
-    if (toolCalls) mapped.tool_calls = toolCalls;
+    if (toolCalls) {
+      mapped.tool_calls = toolCalls;
+      for (const segment of reasoningSegments) segment.sent = true;
+    }
     history.push(mapped);
     text = '';
     reasoning = '';
+    reasoningSegments = [];
   };
 
   for (const part of parts) {
@@ -482,7 +487,9 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
       if (!value.trim()) continue;
       const replaced = substitute(value, name, userName);
       reasoning = reasoning ? `${reasoning}\n\n${replaced}` : replaced;
-      segments.push({ category: 'reasoning', text: replaced });
+      const segment = { category: 'reasoning', text: replaced };
+      reasoningSegments.push(segment);
+      segments.push(segment);
       continue;
     }
 

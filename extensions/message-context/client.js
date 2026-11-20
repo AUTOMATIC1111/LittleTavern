@@ -57,11 +57,13 @@ function formatBytes(bytes) {
   return `${Math.round(bytes)} B`;
 }
 
-function statsFor(extra) {
+export function statsFor(extra) {
   if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return [];
 
   const usage = extra.usage && typeof extra.usage === 'object' && !Array.isArray(extra.usage) ? extra.usage : null;
+  const usageTotal = extra.usageTotal && typeof extra.usageTotal === 'object' && !Array.isArray(extra.usageTotal) ? extra.usageTotal : null;
   const timings = extra.timings && typeof extra.timings === 'object' && !Array.isArray(extra.timings) ? extra.timings : null;
+  const timingsTotal = extra.timingsTotal && typeof extra.timingsTotal === 'object' && !Array.isArray(extra.timingsTotal) ? extra.timingsTotal : null;
   const promptTokens = Number.isFinite(usage?.prompt_tokens)
     ? usage.prompt_tokens
     : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
@@ -71,9 +73,14 @@ function statsFor(extra) {
   const totalTokens = Number.isFinite(usage?.total_tokens)
     ? usage.total_tokens
     : (promptTokens !== null && completionTokens !== null ? promptTokens + completionTokens : null);
-  const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
-    ? usage.prompt_tokens_details.cached_tokens
-    : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
+  const cachedTokens = Number.isFinite(usageTotal?.prompt_tokens_details?.cached_tokens)
+    ? usageTotal.prompt_tokens_details.cached_tokens
+    : (Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
+      ? usage.prompt_tokens_details.cached_tokens
+      : (Number.isFinite(timingsTotal?.cache_n)
+        ? timingsTotal.cache_n
+        : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null)));
+  const hasSeparateCached = Boolean(usageTotal || timingsTotal);
   const promptSpeed = Number.isFinite(timings?.prompt_per_second) ? timings.prompt_per_second : null;
   const predictedSpeed = Number.isFinite(timings?.predicted_per_second) ? timings.predicted_per_second : null;
   const promptMs = Number.isFinite(timings?.prompt_ms) ? timings.prompt_ms : null;
@@ -90,7 +97,13 @@ function statsFor(extra) {
     stats.push({ key: 'total-tokens', kind: 'tokens', label: 'total', value: `${totalTokens} tok`, title: 'Total tokens' });
   }
   if (cachedTokens !== null && cachedTokens > 0) {
-    stats.push({ key: 'cached-tokens', kind: 'tokens', label: 'cached', value: `${cachedTokens} tok`, title: 'Cached prompt tokens' });
+    stats.push({
+      key: 'cached-tokens',
+      kind: 'tokens',
+      label: hasSeparateCached ? 'cache reads' : 'cached',
+      value: `${cachedTokens} tok`,
+      title: hasSeparateCached ? 'Cached prompt tokens read across all requests' : 'Cached prompt tokens'
+    });
   }
   if (promptSpeed !== null) {
     stats.push({
@@ -152,6 +165,11 @@ function contextSegments(context) {
   const segments = Array.isArray(context?.segments) ? context.segments : fallbackSegments(context?.messages);
   const tools = toolsText(context?.tools);
   return tools ? [{ category: 'tools', text: tools }, ...segments] : segments;
+}
+
+function shouldCountSegment(segment, countReasoning) {
+  if (segment.category !== 'reasoning') return true;
+  return countReasoning || segment.sent === true;
 }
 
 function enrichGroup(counted, known) {
@@ -219,48 +237,18 @@ function enrichGroup(counted, known) {
   };
 }
 
-export function buildContextMap(context, exactCounts = {}, countReasoning = false) {
-  const base = contextSegments(context);
-  const usage = context?.extra?.usage;
-  const timings = context?.extra?.timings;
-  const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
-    ? usage.prompt_tokens
-    : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
-  const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
-    ? usage.prompt_tokens_details.cached_tokens
-    : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
-
-  const promptCounted = [];
-  for (let index = 0; index < base.length; index += 1) {
-    const segment = base[index];
-    if (!countReasoning && segment.category === 'reasoning') continue;
-    const text = String(segment.text ?? '');
-    const words = countWords(text);
-    const exact = Number.isFinite(exactCounts[index])
-      ? exactCounts[index]
-      : (Number.isFinite(segment.exact) ? segment.exact : null);
-    if (words === 0 && exact === null) continue;
-    promptCounted.push({
-      index,
-      group: 'prompt',
-      category: segment.category || 'other',
-      text,
-      words,
-      exact
-    });
-  }
-
-  if (promptCounted.length === 0) {
+function buildMap(counted, knownTokens, cachedCount) {
+  if (counted.length === 0) {
     return { matrix: [], legend: [], cache: null, total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
   }
 
-  const promptGroup = enrichGroup(promptCounted, knownPromptTokens);
-  const unit = promptGroup.unit;
-  const enriched = promptGroup.segments;
-  const total = promptGroup.total;
-  const cachedPrompt = cachedTokens === null || unit !== 'tok'
+  const group = enrichGroup(counted, knownTokens);
+  const unit = group.unit;
+  const enriched = group.segments;
+  const total = group.total;
+  const cachedPrompt = cachedCount === null || unit !== 'tok'
     ? null
-    : Math.min(Math.max(cachedTokens, 0), promptGroup.total);
+    : Math.min(Math.max(cachedCount, 0), group.total);
 
   const legendCounter = new Map();
   for (const segment of enriched) {
@@ -297,8 +285,8 @@ export function buildContextMap(context, exactCounts = {}, countReasoning = fals
     const cellStart = cellIndex * CELL_TOKENS;
     const cellEnd = cellStart + capacity;
     let cache = null;
-    if (cachedPrompt !== null && cellStart < promptGroup.total) {
-      const promptEnd = Math.min(cellEnd, promptGroup.total);
+    if (cachedPrompt !== null && cellStart < group.total) {
+      const promptEnd = Math.min(cellEnd, group.total);
       cache = promptEnd > cachedPrompt ? 'uncached' : 'cached';
     }
 
@@ -358,17 +346,113 @@ export function buildContextMap(context, exactCounts = {}, countReasoning = fals
     cache: cachedPrompt === null ? null : {
       color: CACHE_COLOR,
       cached: cachedPrompt,
-      uncached: Math.max(0, promptGroup.total - cachedPrompt),
+      uncached: Math.max(0, group.total - cachedPrompt),
       cachedLabel: `${formatCount(cachedPrompt)} ${unit}`,
-      uncachedLabel: `${formatCount(Math.max(0, promptGroup.total - cachedPrompt))} ${unit}`
+      uncachedLabel: `${formatCount(Math.max(0, group.total - cachedPrompt))} ${unit}`
     },
     total,
     unit,
     approx: enriched.some(segment => segment.approx),
-    known: promptGroup.known,
-    exactApplied: promptGroup.exactApplied,
+    known: group.known,
+    exactApplied: group.exactApplied,
     cellTokens: CELL_TOKENS
   };
+}
+
+export function buildContextMap(context, exactCounts = {}, countReasoning = false) {
+  const base = contextSegments(context);
+  const startUsage = context?.extra?.startUsage;
+  const usage = startUsage || context?.extra?.usage;
+  const timings = context?.extra?.startTimings || context?.extra?.timings;
+  const legacyMultiRequest = !startUsage && Boolean(context?.extra?.usageTotal);
+  const knownPromptTokens = legacyMultiRequest
+    ? null
+    : (Number.isFinite(usage?.prompt_tokens)
+      ? usage.prompt_tokens
+      : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null));
+  const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
+    ? usage.prompt_tokens_details.cached_tokens
+    : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
+
+  const promptCounted = [];
+  for (let index = 0; index < base.length; index += 1) {
+    const segment = base[index];
+    if (!shouldCountSegment(segment, countReasoning)) continue;
+    const text = String(segment.text ?? '');
+    const words = countWords(text);
+    const exact = Number.isFinite(exactCounts[index])
+      ? exactCounts[index]
+      : (Number.isFinite(segment.exact) ? segment.exact : null);
+    if (words === 0 && exact === null) continue;
+    promptCounted.push({
+      index,
+      group: 'prompt',
+      category: segment.category || 'other',
+      text,
+      words,
+      exact
+    });
+  }
+
+  return buildMap(promptCounted, knownPromptTokens, cachedTokens);
+}
+
+export function buildResponseMap(parts, exactCounts = {}) {
+  const counted = [];
+  const list = Array.isArray(parts) ? parts : [];
+
+  for (let index = 0; index < list.length; index += 1) {
+    const part = list[index];
+    if (!part || typeof part !== 'object') continue;
+
+    if (part.type === 'reasoning' || part.type === 'text') {
+      const text = String(part.text ?? '');
+      const words = countWords(text);
+      const exact = Number.isFinite(exactCounts[`${index}:text`]) ? exactCounts[`${index}:text`] : null;
+      if (words === 0 && exact === null) continue;
+      counted.push({
+        index,
+        group: 'response',
+        category: part.type === 'reasoning' ? 'reasoning' : 'response',
+        text,
+        words,
+        exact
+      });
+      continue;
+    }
+
+    if (part.type === 'tool') {
+      const callText = `${part.name || ''}(${part.arguments || ''})`;
+      const callWords = countWords(callText);
+      const callExact = Number.isFinite(exactCounts[`${index}:call`]) ? exactCounts[`${index}:call`] : null;
+      if (callWords > 0 || callExact !== null) {
+        counted.push({
+          index,
+          group: 'response',
+          category: 'tool-call',
+          text: callText,
+          words: callWords,
+          exact: callExact
+        });
+      }
+
+      const resultText = String(part.result || part.display || part.error || '');
+      const resultWords = countWords(resultText);
+      const resultExact = Number.isFinite(exactCounts[`${index}:result`]) ? exactCounts[`${index}:result`] : null;
+      if (resultWords > 0 || resultExact !== null) {
+        counted.push({
+          index,
+          group: 'response',
+          category: 'tool',
+          text: resultText,
+          words: resultWords,
+          exact: resultExact
+        });
+      }
+    }
+  }
+
+  return buildMap(counted, null, null);
 }
 
 export async function setup(api, extension) {
@@ -403,33 +487,62 @@ export async function setup(api, extension) {
           </section>
 
           <section class="context-column context-matrix-column">
-            <h3>Context map</h3>
-            <div v-if="contextMap.matrix.length" class="context-matrix">
-              <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :class="{ 'context-cell-uncached': cell.cache === 'uncached' }" :style="cell.cache === 'uncached' ? { borderColor: cell.cacheColor } : null" :title="cell.tooltip">
-                <span v-for="(part, partIndex) in cell.parts" :key="partIndex" class="context-cell-part" :style="{ flexGrow: part.amount, backgroundColor: part.color }"></span>
+            <div class="context-map-block">
+              <div class="context-map-head">
+                <h3>Context map</h3>
+                <span class="context-token-count">{{ contextMap.total }} {{ contextMap.unit }}</span>
               </div>
+              <div v-if="contextMap.matrix.length" class="context-matrix">
+                <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :class="{ 'context-cell-uncached': cell.cache === 'uncached' }" :style="cell.cache === 'uncached' ? { borderColor: cell.cacheColor } : null" :title="cell.tooltip">
+                  <span v-for="(part, partIndex) in cell.parts" :key="partIndex" class="context-cell-part" :style="{ flexGrow: part.amount, backgroundColor: part.color }"></span>
+                </div>
+              </div>
+              <p v-else class="context-empty">No context to visualize.</p>
             </div>
-            <p v-else class="context-empty">No context to visualize.</p>
+
+            <div class="context-map-block">
+              <div class="context-map-head">
+                <h3>Response map</h3>
+                <span class="context-token-count">{{ responseMap.total }} {{ responseMap.unit }}</span>
+              </div>
+              <div v-if="responseMap.matrix.length" class="context-matrix">
+                <div v-for="cell in responseMap.matrix" :key="cell.index" class="context-cell" :title="cell.tooltip">
+                  <span v-for="(part, partIndex) in cell.parts" :key="partIndex" class="context-cell-part" :style="{ flexGrow: part.amount, backgroundColor: part.color }"></span>
+                </div>
+              </div>
+              <p v-else class="context-empty">No response parts to visualize.</p>
+            </div>
           </section>
 
           <section class="context-column">
             <h3>Legend</h3>
-            <div v-if="contextMap.legend.length || contextMap.cache" class="context-legend">
-              <div v-for="item in contextMap.legend" :key="item.category" class="context-legend-item">
-                <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
-                <span class="context-legend-label">{{ item.label }}</span>
-                <span class="context-legend-value">{{ item.value }}</span>
-              </div>
-              <template v-if="contextMap.cache">
-                <div class="context-legend-item">
-                  <span class="context-legend-swatch" :style="{ backgroundColor: contextMap.cache.color }"></span>
-                  <span class="context-legend-label">Cached</span>
-                  <span class="context-legend-value">{{ contextMap.cache.cachedLabel }}</span>
+            <div v-if="contextMap.legend.length || contextMap.cache || responseMap.legend.length" class="context-legend">
+              <template v-if="contextMap.legend.length || contextMap.cache">
+                <div class="context-section-title">Context</div>
+                <div v-for="item in contextMap.legend" :key="item.category" class="context-legend-item">
+                  <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
+                  <span class="context-legend-label">{{ item.label }}</span>
+                  <span class="context-legend-value">{{ item.value }}</span>
                 </div>
-                <div class="context-legend-item">
-                  <span class="context-legend-swatch context-legend-swatch-uncached" :style="{ backgroundColor: contextMap.cache.color, borderColor: contextMap.cache.color }"></span>
-                  <span class="context-legend-label">Uncached</span>
-                  <span class="context-legend-value">{{ contextMap.cache.uncachedLabel }}</span>
+                <template v-if="contextMap.cache">
+                  <div class="context-legend-item">
+                    <span class="context-legend-swatch" :style="{ backgroundColor: contextMap.cache.color }"></span>
+                    <span class="context-legend-label">Cached</span>
+                    <span class="context-legend-value">{{ contextMap.cache.cachedLabel }}</span>
+                  </div>
+                  <div class="context-legend-item">
+                    <span class="context-legend-swatch context-legend-swatch-uncached" :style="{ backgroundColor: contextMap.cache.color, borderColor: contextMap.cache.color }"></span>
+                    <span class="context-legend-label">Uncached</span>
+                    <span class="context-legend-value">{{ contextMap.cache.uncachedLabel }}</span>
+                  </div>
+                </template>
+              </template>
+              <template v-if="responseMap.legend.length">
+                <div class="context-section-title context-section-title-spaced">Response</div>
+                <div v-for="item in responseMap.legend" :key="item.category" class="context-legend-item">
+                  <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
+                  <span class="context-legend-label">{{ item.label }}</span>
+                  <span class="context-legend-value">{{ item.value }}</span>
                 </div>
               </template>
             </div>
@@ -546,6 +659,9 @@ export async function setup(api, extension) {
       },
       contextMap() {
         return buildContextMap(this.context, this.exactCounts, this.countReasoning);
+      },
+      responseMap() {
+        return buildResponseMap(this.outputParts, this.outputCounts);
       },
       outputParts() {
         const parts = this.context?.extra?.parts;
@@ -674,7 +790,7 @@ ${text}`;
           .map((segment, index) => ({ segment, index }))
           .filter(({ segment }) => {
             if (!String(segment.text ?? '').trim()) return false;
-            return segment.category !== 'reasoning' || this.countReasoning;
+            return shouldCountSegment(segment, this.countReasoning);
           });
 
         if (targets.length === 0) {
@@ -795,7 +911,7 @@ ${text}`;
         >
         <span class="settings-option-text">
           <span class="settings-option-title">Count Reasoning in Context</span>
-          <span class="settings-option-description">Include reasoning blocks when calculating context token totals and the context map. Backends may strip reasoning from the actual model context. Off by default.</span>
+          <span class="settings-option-description">Include reasoning blocks when calculating context token totals and the context map. Reasoning from tool call rounds is always counted because it is sent back to the model. Backends may strip other reasoning from the actual model context. Off by default.</span>
         </span>
       </label>
     `,

@@ -219,20 +219,37 @@ export const generationMethods = {
     const generationState = {
       model: null,
       usage: null,
+      usageTotal: null,
+      usageRounds: 0,
+      startUsage: null,
       timings: null,
+      timingsTotal: null,
+      timingRounds: 0,
+      startTimings: null,
       finishReason: null,
       logprobs: [],
       images: []
     };
     let finalized = false;
-    const generationMeta = () => ({
-      model: generationState.model,
-      usage: generationState.usage,
-      timings: generationState.timings,
-      finishReason: generationState.finishReason,
-      logprobs: generationState.logprobs,
-      continuation
-    });
+    const generationMeta = () => {
+      const meta = {
+        model: generationState.model,
+        usage: generationState.usage,
+        timings: generationState.timings,
+        finishReason: generationState.finishReason,
+        logprobs: generationState.logprobs,
+        continuation
+      };
+      if (generationState.usageRounds > 1) {
+        meta.usageTotal = generationState.usageTotal;
+        meta.startUsage = generationState.startUsage;
+      }
+      if (generationState.timingRounds > 1) {
+        meta.timingsTotal = generationState.timingsTotal;
+        meta.startTimings = generationState.startTimings;
+      }
+      return meta;
+    };
     if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
     try {

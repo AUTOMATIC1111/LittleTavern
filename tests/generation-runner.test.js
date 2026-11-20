@@ -6,7 +6,11 @@ function generationState() {
   return {
     model: null,
     usage: null,
+    usageTotal: null,
+    usageRounds: 0,
     timings: null,
+    timingsTotal: null,
+    timingRounds: 0,
     finishReason: null,
     logprobs: [],
     images: []
@@ -51,7 +55,7 @@ test('collects reply metadata and forwards text events', async () => {
   assert.deepEqual(reasonings, ['Thinking.']);
   assert.equal(state.model, 'test-model');
   assert.equal(state.finishReason, 'stop');
-  assert.deepEqual(state.usage, { prompt_tokens: 5, completion_tokens: 2 });
+  assert.deepEqual(state.usage, { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 });
   assert.deepEqual(state.timings, {
     prompt_n: 5,
     prompt_ms: 1000,
@@ -62,6 +66,59 @@ test('collects reply metadata and forwards text events', async () => {
   });
   assert.deepEqual(state.logprobs, [{ token: 'Hello' }]);
   assert.deepEqual(conversation, [{ role: 'user', content: 'Hi.' }]);
+});
+
+test('sums uncached prompt tokens and keeps all cached reads separate', async () => {
+  const conversation = [{ role: 'user', content: 'Hi.' }];
+  const state = generationState();
+
+  const rounds = await runGenerationRounds({
+    conversation,
+    requestOptions: {},
+    stream: streaming(call => (call === 1
+      ? [
+        { type: 'tool_call', index: 0, id: 'call_1', name: 'lookup', argumentsDelta: '{}' },
+        { type: 'usage', usage: { prompt_tokens: 5, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 1 } }, timings: { prompt_n: 5, cache_n: 1, prompt_ms: 100, predicted_n: 2, predicted_ms: 100 } },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]
+      : [
+        { type: 'delta', text: 'Done.' },
+        { type: 'usage', usage: { prompt_tokens: 8, completion_tokens: 3, prompt_tokens_details: { cached_tokens: 4 } }, timings: { prompt_n: 8, cache_n: 4, prompt_ms: 200, predicted_n: 3, predicted_ms: 150 } },
+        { type: 'done', finishReason: 'stop' }
+      ])),
+    getTool: () => ({ async execute() { return 'ok'; } }),
+    chat: null,
+    state
+  });
+
+  assert.equal(rounds, 1);
+  assert.deepEqual(state.usage, {
+    prompt_tokens: 9,
+    completion_tokens: 5,
+    total_tokens: 14,
+    prompt_tokens_details: { cached_tokens: 1 }
+  });
+  assert.deepEqual(state.usageTotal, {
+    prompt_tokens: 13,
+    completion_tokens: 5,
+    prompt_tokens_details: { cached_tokens: 5 }
+  });
+  assert.equal(state.usageRounds, 2);
+  assert.deepEqual(state.startUsage, {
+    prompt_tokens: 5,
+    completion_tokens: 2,
+    total_tokens: 7,
+    prompt_tokens_details: { cached_tokens: 1 }
+  });
+  assert.equal(state.startTimings.prompt_n, 5);
+  assert.equal(state.startTimings.cache_n, 1);
+  assert.equal(state.timings.prompt_n, 9);
+  assert.equal(state.timings.cache_n, 1);
+  assert.equal(state.timings.prompt_ms, 300);
+  assert.equal(state.timingsTotal.prompt_n, 13);
+  assert.equal(state.timingsTotal.cache_n, 5);
+  assert.equal(state.timingsTotal.prompt_ms, 300);
+  assert.equal(state.timingRounds, 2);
 });
 
 test('executes tools and continues the conversation', async () => {

@@ -77,6 +77,11 @@ test('runs a tool call and feeds the result back into the model', async () => {
     }]);
     assert.deepEqual(followUp.at(-1), { role: 'tool', tool_call_id: 'call_1', content: 'ok:ivy' });
     assert.deepEqual(generations[0].json.tools.map(tool => tool.function.name), ['lookup']);
+
+    const context = await app.extensionBuildMessageContext(1);
+    assert.ok(!context.messages.some(message => message.role === 'tool'));
+    assert.ok(!context.messages.some(message => message.content === 'I found Ivy.'));
+    assert.ok(!context.segments.some(segment => segment.category === 'tool'));
   } finally {
     await harness.dispose();
     unregister();

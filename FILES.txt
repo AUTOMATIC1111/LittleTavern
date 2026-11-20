@@ -39,7 +39,7 @@ public/app.js: Vue app creation, global error reporting, component registration,
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, prompt assembly, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/chat.js: chat selection, persistence, prompt assembly, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
@@ -53,12 +53,12 @@ public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and 
 public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
-public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
+public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, and swipe and greeting message shapes
 public/chat-file.js: chat jsonl file detection, filename to chat name, and jsonl header and message parsing for import
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
-public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
+public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, tool call execution, and tool round limits
 public/http.js: client HTTP helpers including image generation, character export, trash restore, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
@@ -74,7 +74,7 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation with lorebook insertion and on-demand message image parts
+public/prompt.js: prompt assembly for generation with lorebook insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, and position metadata
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -150,7 +150,7 @@ extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
-extensions/message-context/client.js: message context button, temporary context tab with token map including lorebook and tool definitions, and impersonation context action
+extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, and impersonation context action
 extensions/message-context/style.css: message context extension styles
 extensions/lorebooks/manifest.json: lorebooks extension manifest
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
@@ -188,7 +188,7 @@ tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
-tests/message-context.test.js: context map tools inclusion, exact counts, and reasoning index tests
+tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
 tests/background-tool.test.js: background changing tool listing and selection tests
@@ -207,7 +207,7 @@ tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prom
 tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, and teardown tests
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
-tests/generation-runner.test.js: streamed round metadata, tool execution, unknown tools, limits, and errors tests
+tests/generation-runner.test.js: streamed round metadata, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
 tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
 tests/support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 tests/support/chat-fixture.js: shared chat harness state and save route fixtures

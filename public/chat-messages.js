@@ -172,7 +172,7 @@ export function normalizeToolOutput(output) {
   };
 }
 
-export const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'timings', 'continuation', 'logprobs'];
+export const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'usageTotal', 'startUsage', 'timings', 'timingsTotal', 'startTimings', 'continuation', 'logprobs'];
 
 export function applyGenerationMetadata(extra, meta) {
   for (const key of GENERATION_EXTRA_KEYS) delete extra[key];
@@ -180,7 +180,11 @@ export function applyGenerationMetadata(extra, meta) {
   if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
   if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
   if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
+  if (isPlainObjectValue(meta.usageTotal)) extra.usageTotal = meta.usageTotal;
+  if (isPlainObjectValue(meta.startUsage)) extra.startUsage = meta.startUsage;
   if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
+  if (isPlainObjectValue(meta.timingsTotal)) extra.timingsTotal = meta.timingsTotal;
+  if (isPlainObjectValue(meta.startTimings)) extra.startTimings = meta.startTimings;
   if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
   if (meta.continuation) extra.continuation = true;
   return extra;

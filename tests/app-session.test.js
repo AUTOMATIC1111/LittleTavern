@@ -83,7 +83,7 @@ test('sends a message and stores a streamed reply', async () => {
   assert.equal(reply.extra.reasoning, 'She considers the radio.');
   assert.equal(reply.extra.model, 'test-model');
   assert.equal(reply.extra.finish_reason, 'stop');
-  assert.deepEqual(reply.extra.usage, { prompt_tokens: 12, completion_tokens: 4 });
+  assert.deepEqual(reply.extra.usage, { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 });
 
   const saves = harness.requests('PUT', '/api/characters/iris/chats/tavern');
   assert.equal(saves.length, 2);
