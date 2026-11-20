@@ -724,7 +724,7 @@ export const charactersMethods = {
   },
   openCharacterModal() {
     if (this.extensionBusy) return;
-    this.characterForm = emptyCharacterForm();
+    this.newCharacterName = '';
     this.characterError = '';
     this.characterModalOpen = true;
   },
@@ -735,18 +735,21 @@ export const charactersMethods = {
   async createCharacter() {
     if (this.extensionBusy) return;
     this.characterError = '';
-    if (!this.characterForm.name.trim()) {
+    if (!this.newCharacterName.trim()) {
       this.characterError = 'Name is required.';
       return;
     }
     this.characterSaving = true;
     try {
-      const data = await httpApi.createCharacter(this.characterForm);
+      const data = await httpApi.createCharacter({ name: this.newCharacterName });
       this.characterModalOpen = false;
-      this.characterForm = emptyCharacterForm();
+      this.newCharacterName = '';
       await this.loadCharacters();
       const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
-      if (created) await this.selectCharacter(created, true);
+      if (created) {
+        await this.selectCharacter(created, true);
+        await this.selectTab('character');
+      }
     } catch (error) {
       this.characterError = error.message;
     } finally {

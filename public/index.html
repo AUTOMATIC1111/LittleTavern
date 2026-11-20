@@ -1507,32 +1507,12 @@
           <form class="modal-body form-grid" @submit.prevent="createCharacter">
             <label>
               <span>Name</span>
-              <input v-model.trim="characterForm.name" type="text" maxlength="100" aria-label="Character name" required>
-            </label>
-            <label>
-              <span>Description</span>
-              <textarea v-model="characterForm.description" rows="3" aria-label="Description"></textarea>
-            </label>
-            <label>
-              <span>Personality</span>
-              <textarea v-model="characterForm.personality" rows="2" aria-label="Personality"></textarea>
-            </label>
-            <label>
-              <span>Scenario</span>
-              <textarea v-model="characterForm.scenario" rows="2" aria-label="Scenario"></textarea>
-            </label>
-            <label>
-              <span>Greeting</span>
-              <textarea v-model="characterForm.first_mes" rows="4" aria-label="Greeting"></textarea>
-            </label>
-            <label>
-              <span>Example messages</span>
-              <textarea v-model="characterForm.mes_example" rows="4" aria-label="Example messages"></textarea>
+              <input v-model.trim="newCharacterName" type="text" maxlength="100" aria-label="Character name" required>
             </label>
             <p v-if="characterError" class="error">{{ characterError }}</p>
             <div class="modal-footer">
               <button type="button" class="ghost" @click="closeCharacterModal">Cancel</button>
-              <button type="submit" :disabled="characterSaving || !characterForm.name">Create character</button>
+              <button type="submit" :disabled="characterSaving || !newCharacterName">Create character</button>
             </div>
           </form>
         </section>

@@ -127,7 +127,7 @@ export const appOptions = {
       avatarPendingUrl: '',
       avatarRemovePending: false,
       avatarError: '',
-      characterForm: emptyCharacterForm(),
+      newCharacterName: '',
       characterEditId: null,
       characterEditForm: emptyCharacterForm(),
       characterEditOriginal: null,
