@@ -85,6 +85,7 @@ public/components/imagegen-profiles.js: Image gen - profiles editor with connect
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and extension-provided image actions
+public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics

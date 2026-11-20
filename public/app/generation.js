@@ -63,6 +63,7 @@ export const generationMethods = {
       error: part.error || ''
     };
     if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
+    if (Array.isArray(part.images) && part.images.length > 0) item.images = part.images;
     if (part.hidden === true) item.hidden = true;
     if (part.pending === true) {
       item.pending = true;

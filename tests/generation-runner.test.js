@@ -190,9 +190,10 @@ test('executes tools and continues the conversation', async () => {
     display: 'found ivy',
     error: '',
     data: { query: 'ivy' },
-    hidden: false
+    hidden: false,
+    images: [{ base64: 'image', mime: 'image/png', width: null, height: null }]
   }]);
-  assert.deepEqual(state.images, [{ base64: 'image', mime: 'image/png', width: null, height: null }]);
+  assert.deepEqual(state.images, [{ base64: 'image', mime: 'image/png', width: null, height: null, callId: 'call_1' }]);
   assert.deepEqual(conversation.map(message => message.role), ['user', 'assistant', 'tool']);
 });
 

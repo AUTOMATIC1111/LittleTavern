@@ -88,6 +88,90 @@ test('runs a tool call and feeds the result back into the model', async () => {
   }
 });
 
+test('places a tool-generated image at the tool call position', async () => {
+  const unregister = registerTool({
+    id: 'paint',
+    name: 'paint',
+    description: 'Paint a picture.',
+    hidden: true,
+    parameters: {
+      type: 'object',
+      properties: { prompt: { type: 'string' } },
+      required: ['prompt'],
+      additionalProperties: false
+    },
+    execute() {
+      return {
+        content: 'Painted.',
+        display: '',
+        images: [{ base64: 'AAECAw==', mime: 'image/png', width: 4, height: 5 }]
+      };
+    }
+  });
+
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/iris/images', () => ({
+    image: { id: 'img-tool', path: '/images/img-tool', mime: 'image/png', width: 4, height: 5 }
+  }));
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_paint', name: 'paint', argumentsDelta: '{"prompt":"a tree"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Here it is.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { paint: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Paint it.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    const message = app.messages[1];
+    const part = message.extra.parts.find(item => item.type === 'tool');
+    assert.equal(part.callId, 'call_paint');
+    assert.equal(message.extra.images.length, 1);
+    assert.equal(message.extra.images[0].callId, 'call_paint');
+    assert.deepEqual(app.inlineImages(part, message).map(image => image.id), ['img-tool']);
+    assert.deepEqual(app.messageBottomImages(message), []);
+    assert.match(app.messageImageSrc(app.inlineImages(part, message)[0]), /^data:image\/png;base64,/);
+  } finally {
+    await harness.dispose();
+    unregister();
+  }
+});
+
+test('keeps streaming tool images available immediately', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.resetStreamState();
+    const image = { base64: 'AAECAw==', mime: 'image/png', width: 4, height: 5 };
+    app.pushStreamingTool({ callId: 'call_live', name: 'paint', images: [image] });
+
+    assert.equal(app.streamingParts[0].images.length, 1);
+    assert.match(app.streamingImageSrc(app.streamingParts[0].images[0]), /^data:image\/png;base64,/);
+
+    app.openStreamingImage(app.streamingParts[0].images[0]);
+    assert.equal(app.imageDialogOpen, true);
+    assert.match(app.imageDialogSrc, /^data:image\/png;base64,/);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('keeps partial text when generation is stopped', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

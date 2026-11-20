@@ -9,6 +9,7 @@ import ExtensionAnchor from './components/extension-anchor.js';
 import ReorderableList from './components/reorderable-list.js';
 import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
+import MessageImages from './components/message-images.js';
 
 const app = createApp(appOptions);
 
@@ -171,6 +172,7 @@ export function mountApp() {
   app.component('reorderable-list', ReorderableList);
   app.component('imagegen-profiles', ImagegenProfiles);
   app.component('imagegen-connections', ImagegenConnections);
+  app.component('message-images', MessageImages);
 
   loadExtensions(extensionApi)
     .catch(error => console.error('Failed to load extensions', error))

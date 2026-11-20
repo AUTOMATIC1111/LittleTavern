@@ -212,6 +212,7 @@ export async function runGenerationRounds(options) {
       let display = '';
       let error = '';
       let data = null;
+      let images = [];
       const pendingLabel = typeof tool?.pendingLabel === 'string' ? tool.pendingLabel.trim() : '';
       if (pendingLabel) {
         onToolPending?.({
@@ -235,7 +236,8 @@ export async function runGenerationRounds(options) {
           display = normalized.display;
           error = normalized.error;
           data = normalized.data;
-          if (normalized.images.length > 0) state.images.push(...normalized.images);
+          images = normalized.images;
+          if (images.length > 0) state.images.push(...images.map(image => ({ ...image, callId: call.id })));
         } catch (toolError) {
           error = toolError?.message || 'Tool failed';
           result = `Error: ${error}`;
@@ -243,7 +245,7 @@ export async function runGenerationRounds(options) {
         }
       }
       conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
-      onToolPart?.({
+      const part = {
         callId: call.id,
         name: call.name,
         arguments: call.arguments,
@@ -252,7 +254,9 @@ export async function runGenerationRounds(options) {
         error,
         data,
         hidden: Boolean(tool?.hidden)
-      });
+      };
+      if (images.length > 0) part.images = images;
+      onToolPart?.(part);
     }
   }
 

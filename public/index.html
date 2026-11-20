@@ -287,6 +287,13 @@
                           </div>
                           <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                         </div>
+                        <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
+                          <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
+                            <button type="button" class="message-image-open" title="Open image" aria-label="Open image" @click="openStreamingImage(image)">
+                              <img :src="streamingImageSrc(image)" alt="Generated image">
+                            </button>
+                          </div>
+                        </div>
                       </template>
                     </template>
                     <p v-else class="muted">Thinking...</p>
@@ -307,6 +314,7 @@
                           </div>
                           <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                         </div>
+                        <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                       </template>
                     </template>
                     <template v-else-if="messageParts(message)">
@@ -320,6 +328,7 @@
                           </div>
                           <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                         </div>
+                        <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                       </template>
                     </template>
                     <component v-if="firstTextPartIndex(message) < 0" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
@@ -338,6 +347,7 @@
                         </div>
                         <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                       </div>
+                      <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                     </template>
                   </template>
                   <template v-else>
@@ -348,22 +358,7 @@
                     <div class="message-body" v-html="renderMessage(message)"></div>
                   </template>
                   <extension-anchor name="message.body.after" :message="message" :index="index"></extension-anchor>
-                  <div v-if="messageImages(message).length" class="message-images">
-                    <div v-for="image in messageImages(message)" :key="image.id" class="message-image" :class="{ fullsize: image.fullsize }">
-                      <button type="button" class="message-image-open" title="Open image" aria-label="Open image" @click="openImageDialog(image)">
-                        <img :src="messageImageSrc(image)" alt="Attached image" loading="lazy">
-                      </button>
-                      <button type="button" class="message-image-fullsize" :class="{ active: image.fullsize }" :title="image.fullsize ? 'Show smaller' : 'Show full size'" :aria-label="image.fullsize ? 'Show smaller' : 'Show full size'" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="toggleMessageImageFullsize(index, image.id)">
-                        <span class="icon icon-expand" aria-hidden="true"></span>
-                      </button>
-                      <button v-if="visionSupported" type="button" class="message-image-model" :class="{ active: image.modelVisible }" :title="image.modelVisible ? 'Hide from model' : 'Show to model'" :aria-label="image.modelVisible ? 'Hide from model' : 'Show to model'" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="toggleMessageImageModelVisible(index, image.id)">
-                        <span class="icon icon-eye" aria-hidden="true"></span>
-                      </button>
-                      <button type="button" class="message-image-remove" title="Delete image" aria-label="Delete image" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click.stop="removeMessageImage(index, image.id)">
-                        <span class="icon icon-delete" aria-hidden="true"></span>
-                      </button>
-                    </div>
-                  </div>
+                  <message-images v-if="messageBottomImages(message).length" :images="messageBottomImages(message)" :message-index="index"></message-images>
                 </div>
               </article>
 
@@ -400,6 +395,13 @@
                           <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                         </div>
                         <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                      </div>
+                      <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
+                        <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
+                          <button type="button" class="message-image-open" title="Open image" aria-label="Open image" @click="openStreamingImage(image)">
+                            <img :src="streamingImageSrc(image)" alt="Generated image">
+                          </button>
+                        </div>
                       </div>
                     </template>
                   </template>

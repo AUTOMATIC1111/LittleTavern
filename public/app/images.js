@@ -145,6 +145,7 @@ export const imagesMethods = {
     for (const image of images) {
       try {
         const record = await this.uploadMessageImage(image);
+        if (typeof image.callId === 'string' && image.callId) record.callId = image.callId;
         addMessageImage(message, record);
       } catch (error) {
         console.error('Failed to attach generated image', error);
@@ -283,6 +284,30 @@ export const imagesMethods = {
   },
   messageImages(message) {
     return messageImageRecords(message);
+  },
+  inlineImages(part, message) {
+    if (part?.type !== 'tool' || typeof part.callId !== 'string' || !part.callId) return [];
+    return messageImageRecords(message).filter(image => image.callId === part.callId);
+  },
+  messageBottomImages(message) {
+    const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+    const callIds = new Set(parts
+      .filter(part => part?.type === 'tool' && typeof part.callId === 'string' && part.callId)
+      .map(part => part.callId));
+    return messageImageRecords(message).filter(image => !image.callId || !callIds.has(image.callId));
+  },
+  streamingImageSrc(image) {
+    if (typeof image?.base64 === 'string' && image.base64) {
+      return `data:${image.mime || 'image/png'};base64,${image.base64}`;
+    }
+    return this.messageImageSrc(image);
+  },
+  openStreamingImage(image) {
+    const src = this.streamingImageSrc(image);
+    if (!src) return;
+    this.imageDialogSrc = src;
+    this.imageDialogAlt = 'Generated image';
+    this.imageDialogOpen = true;
   },
   messageImageSrc(image) {
     return imageMemory.get(image?.id)?.dataUrl || chatImageUrl(this.selectedCharacter?.id, image?.path);
