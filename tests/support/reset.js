@@ -1,6 +1,7 @@
 import {
   actionButtons,
   anchorItems,
+  characterEditTabs,
   contextPrompts,
   continuationRunners,
   generationOptions,
@@ -24,6 +25,7 @@ import { bindApp } from '../../public/extension-core/services.js';
 const lists = [
   anchorItems,
   actionButtons,
+  characterEditTabs,
   settingsPanels,
   messageBodyRenderers,
   toolBodyRenderers,

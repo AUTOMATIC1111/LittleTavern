@@ -534,6 +534,10 @@
                     <span class="icon icon-persona" aria-hidden="true"></span>
                     Persona
                   </button>
+                  <button v-for="tab in characterExtensionTabs" :key="tab.id" type="button" class="edit-tab" :class="{ active: characterEditTab === tab.id }" role="tab" :aria-selected="characterEditTab === tab.id" @click="selectCharacterEditTab(tab.id)">
+                    <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
+                    {{ tab.label }}
+                  </button>
                 </div>
                 <div class="edit-tab-content">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
@@ -658,6 +662,9 @@
                       <textarea v-autosize v-model="characterEditForm.creator_notes" rows="2" aria-label="Creator's notes"></textarea>
                     </label>
                     <div v-if="creatorNotesHtml" class="notes-preview" v-notes-preview="creatorNotesHtml"></div>
+                  </div>
+                  <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid">
+                    <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :reasoning-mode="uiSettings.reasoningMode"></component>
                   </div>
                   <div v-show="characterEditTab === 'persona'" class="form-grid">
                     <p class="muted persona-help">Personas represent you in chats and prompts.</p>

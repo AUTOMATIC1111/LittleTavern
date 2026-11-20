@@ -33,6 +33,7 @@ import { api as httpApi, streamGenerate } from './http.js';
 import {
   registerActionButton,
   registerAnchor,
+  registerCharacterEditTab,
   registerContextPrompt,
   registerMessageBody,
   collectGenerationOptions,
@@ -300,6 +301,17 @@ function validateTab(tab) {
   }
   if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
     throw new Error('Tab icon must be a CSS class name');
+  }
+  return tab;
+}
+
+function validateCharacterEditTab(tab) {
+  validateAction(tab);
+  if (typeof tab.label !== 'string' || !tab.label.trim()) {
+    throw new Error('Character edit tab label is required');
+  }
+  if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
+    throw new Error('Character edit tab icon must be a CSS class name');
   }
   return tab;
 }
@@ -575,7 +587,7 @@ export const api = Object.freeze({
      * Stream a raw prompt through the default provider. The callback receives
      * the same normalized events as normal chat generation.
      * @param {Object[]} messages
-     * @param {{signal?: AbortSignal, onEvent?: (event: Object) => void}} [options]
+     * @param {{signal?: AbortSignal, tools?: Object[], onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -588,10 +600,14 @@ export const api = Object.freeze({
       if (options.onEvent !== undefined && typeof options.onEvent !== 'function') {
         throw new Error('options.onEvent must be a function');
       }
+      if (options.tools !== undefined && !Array.isArray(options.tools)) {
+        throw new Error('options.tools must be an array');
+      }
       const requestOptions = collectGenerationOptions({
         chat: getChat(),
         mode: 'extension'
       });
+      if (Array.isArray(options.tools) && options.tools.length > 0) requestOptions.tools = options.tools;
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
       }, requestOptions);
@@ -817,6 +833,17 @@ export const api = Object.freeze({
      */
     registerTab(tab) {
       return registerUiTab(validateTab(tab));
+    },
+
+    /**
+     * Add a tab to the character editor. The tab appears after the built-in
+     * character edit tabs. Its component receives form, original, and
+     * reasoningMode props.
+     * @param {UiTab} tab
+     * @returns {() => void} Unregister function.
+     */
+    registerCharacterEditTab(tab) {
+      return registerCharacterEditTab(validateCharacterEditTab(tab));
     },
 
     /**

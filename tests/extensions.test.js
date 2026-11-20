@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-js', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-js', 'tool-roll']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -47,6 +47,7 @@ test('rejects unknown extensions and invalid enabled values', async () => {
 
 test('applies multiple extension changes in one write', async () => {
   const list = await extensions.setExtensionsEnabled(user, {
+    'aiedit': false,
     'backend-llamacpp': false,
     'backend-opencode-go': false,
     'backend-vllm': false,
@@ -84,6 +85,7 @@ test('applies multiple extension changes in one write', async () => {
   assert.equal(stored.extensions['message-impersonate'], false);
 
   const restored = await extensions.setExtensionsEnabled(user, {
+    'aiedit': true,
     'backend-llamacpp': true,
     'backend-opencode-go': true,
     'backend-vllm': true,
@@ -127,7 +129,7 @@ test('stores extension data per user', async () => {
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['backgrounds', 'context-compaction', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'backgrounds', 'context-compaction', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

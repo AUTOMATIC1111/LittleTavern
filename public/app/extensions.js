@@ -1,7 +1,7 @@
 import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
-import { messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
+import { characterEditTabs, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { registeredTools, toolDefinitionViews } from '../extension-core/tools.js';
 
 export const extensionsMethods = {
@@ -195,6 +195,9 @@ export const extensionsComputed = {
   },
   extensionTabs() {
     return [...uiTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+  },
+  characterExtensionTabs() {
+    return [...characterEditTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
   },
   availableTools() {
     return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));

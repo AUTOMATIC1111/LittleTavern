@@ -9,6 +9,7 @@ export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
 export const uiTabs = reactive([]);
+export const characterEditTabs = reactive([]);
 export const sidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
 export const contextPrompts = reactive([]);
@@ -16,6 +17,7 @@ export const imageTabActions = reactive([]);
 export const continuationRunners = reactive([]);
 
 const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
+const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 const CONTEXT_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -189,6 +191,19 @@ export function registerSidebarTab(item) {
     throw new Error('Sidebar tab label is required');
   }
   return register(sidebarTabs, item);
+}
+
+export function registerCharacterEditTab(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Character edit tab must be an object');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Character edit tab label is required');
+  }
+  if (RESERVED_CHARACTER_TAB_IDS.has(item.id)) {
+    throw new Error(`Character edit tab id is reserved: ${item.id}`);
+  }
+  return register(characterEditTabs, item);
 }
 
 export function registerGenerationOption(provider) {
