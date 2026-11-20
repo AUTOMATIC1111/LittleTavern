@@ -149,6 +149,7 @@ export function setup(api) {
     let generationTimings = null;
     let generationFinishReason = '';
     let generationLogprobs = [];
+    let sawToolCall = false;
     let startedAt = new Date().toISOString();
     try {
       const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
@@ -173,6 +174,8 @@ export function setup(api) {
       startedAt = new Date().toISOString();
       await api.generate.stream(context.messages, {
         signal: generationController.signal,
+        tools: context.tools,
+        toolChoice: 'none',
         onEvent(event) {
           if (event.type === 'delta' && typeof event.text === 'string') {
             state.text += event.text;
@@ -192,6 +195,8 @@ export function setup(api) {
             if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
           } else if (event.type === 'logprobs') {
             if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
+          } else if (event.type === 'tool_call') {
+            sawToolCall = true;
           } else if (event.type === 'error') {
             streamError = typeof event.error === 'string' ? event.error : 'Generation failed';
             generationController.abort();
@@ -205,6 +210,9 @@ export function setup(api) {
       api.activity.end('message-continue');
       const text = state.text;
       const reasoning = state.reasoning.trim();
+      if (sawToolCall && !text && !reasoning && !streamError) {
+        streamError = 'The provider attempted a tool call during continuation.';
+      }
       const keep = !discard && chatKey === currentChatKey() && (text || reasoning);
       const meta = {
         startedAt,

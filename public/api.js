@@ -620,7 +620,7 @@ export const api = Object.freeze({
      * Stream a raw prompt through the default provider. The callback receives
      * the same normalized events as normal chat generation.
      * @param {Object[]} messages
-     * @param {{signal?: AbortSignal, tools?: Object[], onEvent?: (event: Object) => void}} [options]
+     * @param {{signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -636,11 +636,17 @@ export const api = Object.freeze({
       if (options.tools !== undefined && !Array.isArray(options.tools)) {
         throw new Error('options.tools must be an array');
       }
+      if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
+        throw new Error('options.toolChoice must be auto, none, or required');
+      }
       const requestOptions = collectGenerationOptions({
         chat: getChat(),
         mode: 'extension'
       });
-      if (Array.isArray(options.tools) && options.tools.length > 0) requestOptions.tools = options.tools;
+      if (Array.isArray(options.tools) && options.tools.length > 0) {
+        requestOptions.tools = options.tools;
+        if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
+      }
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
       }, requestOptions);

@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { createHistoryIndex, formatMessageView, formatSearchResults, searchHistory } from './history.js';
 
 const DEFAULTS = {
   automatic: true,
@@ -25,6 +26,15 @@ let running = false;
 let controller = null;
 let windowCache = { key: '', value: null, at: 0 };
 let windowWarned = false;
+let compactedHistory = { key: '', entries: [], serial: 0 };
+let historyIndexCache = { serial: -1, index: null };
+
+const HISTORY_GROUP = {
+  id: 'history',
+  name: 'History',
+  description: 'Search earlier messages that context compaction removed.',
+  summary: 'Search and read compacted chat messages.'
+};
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -106,6 +116,138 @@ function createSummaryId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   return `summary-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
+
+function chatKeyOf(chat) {
+  if (!chat) return '';
+  const characterId = typeof chat.characterId === 'string' ? chat.characterId : '';
+  const name = typeof chat.name === 'string' ? chat.name : '';
+  return `${characterId}\u0000${name}`;
+}
+
+function clearCompactedHistory() {
+  compactedHistory = { key: '', entries: [], serial: compactedHistory.serial + 1 };
+  historyIndexCache = { serial: -1, index: null };
+}
+
+function captureCompactedHistory(messages, allMessages, boundary, chat) {
+  const entries = [];
+  if (boundary >= 0) {
+    const positions = new Map();
+    for (let index = 0; index < allMessages.length; index += 1) {
+      positions.set(allMessages[index], index);
+    }
+    for (let index = 0; index <= boundary; index += 1) {
+      const message = messages[index];
+      if (!message || isSummary(message)) continue;
+      const text = typeof message.mes === 'string' ? message.mes : '';
+      if (!text.trim()) continue;
+      const position = positions.get(message);
+      if (position === undefined) continue;
+      entries.push({
+        number: position + 1,
+        name: typeof message.name === 'string' && message.name.trim() ? message.name : 'Unknown',
+        text
+      });
+    }
+  }
+  compactedHistory = {
+    key: chatKeyOf(chat),
+    entries,
+    serial: compactedHistory.serial + 1
+  };
+  historyIndexCache = { serial: -1, index: null };
+}
+
+function currentHistoryIndex() {
+  if (historyIndexCache.serial !== compactedHistory.serial) {
+    historyIndexCache = {
+      serial: compactedHistory.serial,
+      index: createHistoryIndex(compactedHistory.entries)
+    };
+  }
+  return historyIndexCache.index;
+}
+
+const searchHistoryTool = {
+  id: 'search_history',
+  name: 'search_history',
+  hidden: true,
+  group: HISTORY_GROUP,
+  description: 'Search earlier chat messages that context compaction removed from the prompt. Use it only when the summary lacks a specific name, quote, promise, item, or event. Pass distinctive words or a short phrase, not a question and not a regular expression. Results are only returned to you, not shown to the user.',
+  summary: 'Search compacted messages and return short ranked excerpts.',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Distinctive words or a short phrase to find in the compacted messages.'
+      },
+      limit: {
+        type: 'integer',
+        description: 'Maximum number of matches to return, from 1 to 20.',
+        minimum: 1,
+        maximum: 20,
+        default: 5
+      },
+      offset: {
+        type: 'integer',
+        description: 'Number of ranked matches to skip before returning results.',
+        minimum: 0,
+        default: 0
+      }
+    },
+    required: ['query'],
+    additionalProperties: false
+  },
+  execute(args, context) {
+    const chat = context?.chat || null;
+    if (!chat || chatKeyOf(chat) !== compactedHistory.key) {
+      return { content: 'No compacted messages are available in this chat.' };
+    }
+    if (compactedHistory.entries.length === 0) {
+      return { content: 'No compacted messages are available in this chat.' };
+    }
+    const query = typeof args?.query === 'string' ? args.query.trim() : '';
+    if (!query) throw new Error('query is required');
+    const result = searchHistory(currentHistoryIndex(), query, {
+      limit: args?.limit,
+      offset: args?.offset
+    });
+    return { content: formatSearchResults(result) };
+  }
+};
+
+const viewHistoryTool = {
+  id: 'view_history',
+  name: 'view_history',
+  hidden: true,
+  group: HISTORY_GROUP,
+  description: 'Read the full text of one compacted message by its message number. Use the number shown by search_history. Results are only returned to you, not shown to the user.',
+  summary: 'Read a compacted message by number.',
+  parameters: {
+    type: 'object',
+    properties: {
+      number: {
+        type: 'integer',
+        description: 'Message number shown by search_history, starting at 1.',
+        minimum: 1
+      }
+    },
+    required: ['number'],
+    additionalProperties: false
+  },
+  execute(args, context) {
+    const chat = context?.chat || null;
+    if (!chat || chatKeyOf(chat) !== compactedHistory.key) {
+      return { content: 'No compacted messages are available in this chat.' };
+    }
+    const number = Number(args?.number);
+    if (!Number.isInteger(number) || number < 1) throw new Error('number must be a positive integer');
+    const entry = compactedHistory.entries.find(item => item.number === number);
+    if (!entry) return { content: `No compacted message with number ${number}.` };
+    return { content: formatMessageView(entry) };
+  }
+};
 
 function countWords(text) {
   const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
@@ -374,8 +516,12 @@ function compactMessages(messages, context) {
   const desired = new Set(desiredIds);
   const selected = summaries.filter(item => desired.has(item.id));
   const appliedIds = selected.map(item => item.id);
+  const boundary = selected.length > 0 ? selected[selected.length - 1].index : -1;
 
-  if (recordsUse) setGenerationSummaryIds(context, appliedIds);
+  if (recordsUse) {
+    captureCompactedHistory(messages, allMessages, boundary, context?.chat);
+    setGenerationSummaryIds(context, appliedIds);
+  }
   if (selected.length === 0) return messages.filter(message => !isSummary(message));
 
   const lastSelected = selected[selected.length - 1];
@@ -438,6 +584,8 @@ async function generateCompaction(api, plan, messages, chat) {
   try {
     await api.generate.stream(promptMessages, {
       signal: controller.signal,
+      tools: summaryContext.tools,
+      toolChoice: 'none',
       onEvent(event) {
         if (event.type === 'delta' && typeof event.text === 'string') {
           if (!produced) stream.reasoningOpen = false;
@@ -528,6 +676,7 @@ async function handleGenerationFinished(api) {
 }
 
 export async function setup(api, extension) {
+  clearCompactedHistory();
   const settingsState = await api.settings.createDraft({
     id: extension.id,
     defaults: DEFAULTS,
@@ -739,6 +888,8 @@ export async function setup(api, extension) {
       order: 30
     }),
     settingsState.dispose,
+    api.tools.register(searchHistoryTool),
+    api.tools.register(viewHistoryTool),
     api.prompt.registerTransform({
       id: 'context-compaction.prompt',
       order: 10,
@@ -749,15 +900,18 @@ export async function setup(api, extension) {
       handleGenerationFinished(api).catch(error => console.error('Context compaction check failed', error));
     }),
     api.events.on('chatClosed', () => {
+      clearCompactedHistory();
       if (controller) controller.abort();
     }),
     api.events.on('chatOpened', () => {
+      clearCompactedHistory();
       if (controller) controller.abort();
     })
   ];
 
   return () => {
     for (const dispose of disposers) dispose();
+    clearCompactedHistory();
     if (controller) controller.abort();
   };
 }

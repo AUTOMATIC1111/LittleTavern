@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
@@ -16,7 +16,7 @@ import {
   swipeExtraKeys,
   toolBodyRenderers
 } from '../public/extension-core/registry.js';
-import { registeredTools } from '../public/extension-core/tools.js';
+import { registerTool, registeredTools } from '../public/extension-core/tools.js';
 
 test('sets up and tears down message editing registrations', async () => {
   const env = createBrowserEnvironment();
@@ -218,6 +218,81 @@ test('disables continue while a chat blocker is active', async () => {
     assert.equal(button.computed.disabled.call({}), false);
   } finally {
     await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('sends enabled tools with tool_choice none during continuation', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Continue.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { lookup: true };
+  app.messages = [{ name: 'Master', is_user: true, is_system: false, send_date: 's0', mes: 'Hello.', extra: {} }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const generation = harness.request('POST', '/api/generate');
+    assert.ok(generation);
+    assert.deepEqual(generation.json.tools.map(tool => tool.function.name), ['lookup']);
+    assert.equal(generation.json.tool_choice, 'none');
+  } finally {
+    await handle.close();
+    unregister();
+    await harness.dispose();
+  }
+});
+
+test('sends enabled tools with tool_choice none during impersonation', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Hello.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { lookup: true };
+  app.messages = [{ name: 'Master', is_user: true, is_system: false, send_date: 's0', mes: 'Hello.', extra: {} }];
+  const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    const button = actionButtons.find(item => item.id === 'message-impersonate.button').component;
+    button.methods.run.call({});
+    for (let attempt = 0; attempt < 20 && !harness.request('POST', '/api/generate'); attempt += 1) {
+      await harness.settle();
+    }
+    const generation = harness.request('POST', '/api/generate');
+    assert.ok(generation);
+    assert.deepEqual(generation.json.tools.map(tool => tool.function.name), ['lookup']);
+    assert.equal(generation.json.tool_choice, 'none');
+  } finally {
+    await handle.close();
+    unregister();
     await harness.dispose();
   }
 });

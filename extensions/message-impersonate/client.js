@@ -83,6 +83,7 @@ export function setup(api) {
     let outputUsage = null;
     let outputTimings = null;
     let outputFinishReason = '';
+    let sawToolCall = false;
     try {
       const contextOptions = {
         includeTarget: true,
@@ -98,6 +99,8 @@ export function setup(api) {
       api.events.emit('impersonateContext', { context: contextView(requestContext) });
       await api.generate.stream(requestContext.messages, {
         signal: generationController.signal,
+        tools: requestContext.tools,
+        toolChoice: 'none',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             if (!state.reasoning && !state.reasoningOverridden) state.reasoningOpen = reasoningMode !== 'hidden';
@@ -121,6 +124,8 @@ export function setup(api) {
             if (event.usage && typeof event.usage === 'object') outputUsage = event.usage;
             if (event.timings && typeof event.timings === 'object') outputTimings = event.timings;
             if (typeof event.finishReason === 'string') outputFinishReason = event.finishReason;
+          } else if (event.type === 'tool_call') {
+            sawToolCall = true;
           } else if (event.type === 'error') {
             streamError = typeof event.error === 'string' ? event.error : 'Generation failed';
             generationController.abort();
@@ -134,6 +139,9 @@ export function setup(api) {
       api.activity.end('message-impersonate');
       state.running = false;
       state.text = '';
+      if (sawToolCall && !outputText.trim() && !outputReasoning.trim() && !streamError) {
+        streamError = 'The provider attempted a tool call during impersonation.';
+      }
       if (state.reasoning && !sawText && !state.reasoningOverridden && reasoningMode !== 'always') state.reasoningOpen = false;
       if (!discard && !state.reasoningDismissed && requestContext) {
         api.events.emit('impersonateContext', {

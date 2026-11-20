@@ -161,7 +161,8 @@ extensions/lorebooks/manifest.json: lorebooks extension manifest
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
 extensions/lorebooks/style.css: lorebook editor and added-entry tab styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
-extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt context with lorebook info, prompt transform, settings, and streaming UI
+extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, settings, and streaming UI
+extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
 extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, background changing tool, profile settings, and Context Builder prompt registration
@@ -210,7 +211,8 @@ tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, mapping, and change detection tests
 tests/session-prefs.test.js: per-user preference key, read, write, clear, and legacy UI settings tests
 tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
-tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, and teardown tests
+tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, cache option, and teardown tests
+tests/context-compaction-history.test.js: compacted message tokenization, BM25 ranking, snippets, pagination, view formatting, and tool capture tests
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
 tests/generation-runner.test.js: streamed round metadata, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
