@@ -61,7 +61,7 @@ export function setup(api) {
     api.tools.register({
       id: TOOL_ID,
       name: TOOL_NAME,
-      description: 'Ends the chat. Give an optional short reason shown to the user.',
+      description: 'Stops further replies by user in th chat after this message. Give an optional short reason shown to the user.',
       summary: 'End the chat and stop further messages.',
       parameters: {
         type: 'object',

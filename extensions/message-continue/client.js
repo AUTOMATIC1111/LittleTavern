@@ -4,7 +4,35 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function createContinuationSwipe(message, text, reasoning, meta) {
+function clonePlain(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function cleanToolPart(part) {
+  const item = {
+    type: 'tool',
+    callId: typeof part.callId === 'string' ? part.callId : '',
+    name: typeof part.name === 'string' ? part.name : '',
+    arguments: typeof part.arguments === 'string' ? part.arguments : '',
+    result: typeof part.result === 'string' ? part.result : '',
+    display: typeof part.display === 'string' ? part.display : '',
+    error: typeof part.error === 'string' ? part.error : ''
+  };
+  if (isPlainObject(part.data)) item.data = clonePlain(part.data);
+  if (part.hidden === true) item.hidden = true;
+  return item;
+}
+
+function appendPart(parts, part) {
+  const last = parts[parts.length - 1];
+  if ((part.type === 'reasoning' || part.type === 'text') && last?.type === part.type) {
+    last.text += part.text;
+    return;
+  }
+  parts.push(part);
+}
+
+function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
     : [String(message.mes ?? '')];
@@ -29,7 +57,11 @@ function createContinuationSwipe(message, text, reasoning, meta) {
   delete extra.model;
   delete extra.finish_reason;
   delete extra.usage;
+  delete extra.usageTotal;
+  delete extra.startUsage;
   delete extra.timings;
+  delete extra.timingsTotal;
+  delete extra.startTimings;
   delete extra.continuation;
   delete extra.promptContext;
   delete extra.rawResponse;
@@ -37,22 +69,43 @@ function createContinuationSwipe(message, text, reasoning, meta) {
 
   if (reasoning) extra.reasoning = reasoning;
   if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
-  if (isPlainObject(meta.usage)) extra.usage = JSON.parse(JSON.stringify(meta.usage));
-  if (isPlainObject(meta.timings)) extra.timings = JSON.parse(JSON.stringify(meta.timings));
+  if (isPlainObject(meta.usage)) extra.usage = clonePlain(meta.usage);
+  if (isPlainObject(meta.usageTotal)) extra.usageTotal = clonePlain(meta.usageTotal);
+  if (isPlainObject(meta.startUsage)) extra.startUsage = clonePlain(meta.startUsage);
+  if (isPlainObject(meta.timings)) extra.timings = clonePlain(meta.timings);
+  if (isPlainObject(meta.timingsTotal)) extra.timingsTotal = clonePlain(meta.timingsTotal);
+  if (isPlainObject(meta.startTimings)) extra.startTimings = clonePlain(meta.startTimings);
   if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
-  if (isPlainObject(meta.promptContext)) extra.promptContext = JSON.parse(JSON.stringify(meta.promptContext));
+  if (isPlainObject(meta.promptContext)) extra.promptContext = clonePlain(meta.promptContext);
   if (typeof text === 'string') extra.rawResponse = text;
   if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) {
     const prefix = swipes[current] ?? '';
-    const tokens = JSON.parse(JSON.stringify(meta.logprobs));
+    const tokens = clonePlain(meta.logprobs);
     extra.logprobs = prefix ? [{ token: prefix, prefix: true }, ...tokens] : tokens;
   }
-  if (Array.isArray(extra.parts) && extra.parts.length > 0) {
-    if (reasoning) extra.parts.push({ type: 'reasoning', text: reasoning });
-    if (text) extra.parts.push({ type: 'text', text });
-  } else {
-    delete extra.parts;
+  const priorParts = Array.isArray(extra.parts) ? extra.parts : [];
+  const priorHasTool = priorParts.some(part => part.type === 'tool');
+  const additions = Array.isArray(newParts) ? clonePlain(newParts) : [];
+  const addedTool = additions.some(part => part.type === 'tool');
+  let parts = [];
+  if (priorHasTool) {
+    parts = priorParts;
+  } else if (addedTool) {
+    const storedReasoning = typeof message.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
+    const priorReasoning = priorParts
+      .filter(part => part.type === 'reasoning' && typeof part.text === 'string')
+      .map(part => part.text)
+      .join('\n\n')
+      .trim();
+    const reasoningText = priorReasoning || storedReasoning;
+    if (reasoningText) parts.push({ type: 'reasoning', text: reasoningText });
+    if (typeof message.mes === 'string' && message.mes) parts.push({ type: 'text', text: message.mes });
   }
+  if (priorHasTool || addedTool) {
+    for (const part of additions) appendPart(parts, part);
+  }
+  if (parts.length > 0) extra.parts = parts;
+  else delete extra.parts;
 
   const newText = `${swipes[current] ?? ''}${text}`;
   const newIndex = current + 1;
@@ -90,7 +143,8 @@ export function setup(api) {
     running: false,
     index: null,
     text: '',
-    reasoning: ''
+    reasoning: '',
+    pendingTool: ''
   });
 
   let controller = null;
@@ -105,22 +159,34 @@ export function setup(api) {
     if (controller) controller.abort();
   }
 
-  async function persist(index, text, reasoning, meta, streamError) {
+  async function persist(index, text, reasoning, meta, streamError, parts, images) {
     const messages = api.messages.get();
     const message = messages[index];
     if (!message) {
       if (streamError) api.ui.notify(streamError);
-      return;
+      return false;
     }
-    const updated = createContinuationSwipe(message, text, reasoning, meta);
+    const updated = createContinuationSwipe(message, text, reasoning, meta, parts);
+    let saved = false;
     try {
       await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
         source: 'continue'
       });
+      saved = true;
     } catch (error) {
       api.ui.notify(error.message);
     }
+    if (saved && Array.isArray(images)) {
+      for (const image of images) {
+        try {
+          await api.messages.attachImage(index, image, { source: 'continue' });
+        } catch (error) {
+          console.error('Failed to attach continuation image', error);
+        }
+      }
+    }
     if (streamError) api.ui.notify(streamError);
+    return saved;
   }
 
   async function runContinue() {
@@ -136,20 +202,17 @@ export function setup(api) {
     state.index = index;
     state.text = '';
     state.reasoning = '';
+    state.pendingTool = '';
     discard = false;
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
     api.activity.begin('message-continue');
 
+    const parts = [];
+    let outcome = null;
     let streamError = '';
     let promptContext = null;
-    let generationModel = '';
-    let generationUsage = null;
-    let generationTimings = null;
-    let generationFinishReason = '';
-    let generationLogprobs = [];
-    let sawToolCall = false;
     let startedAt = new Date().toISOString();
     try {
       const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
@@ -164,6 +227,17 @@ export function setup(api) {
         contextOptions.appendCategory = 'continuation';
       }
       const context = await api.context.forMessage(index, contextOptions);
+      if (!target.is_user && context.tools.length > 0) {
+        const hint = 'If you need to use tools in the continuation, use them.';
+        const last = context.messages[context.messages.length - 1];
+        if (last && typeof last.content === 'string') {
+          if (!last.content.toLowerCase().includes('use tools in the continuation')) {
+            last.content = `${last.content} ${hint}`.trim();
+          }
+        } else {
+          context.messages.push({ role: 'user', content: hint });
+        }
+      }
       promptContext = {
         messages: JSON.parse(JSON.stringify(context.messages)),
         segments: Array.isArray(context.segments) ? JSON.parse(JSON.stringify(context.segments)) : undefined,
@@ -172,64 +246,72 @@ export function setup(api) {
         characterName: context.characterName
       };
       startedAt = new Date().toISOString();
-      await api.generate.stream(context.messages, {
+      const runOptions = {
         signal: generationController.signal,
-        tools: context.tools,
-        toolChoice: 'none',
-        onEvent(event) {
-          if (event.type === 'delta' && typeof event.text === 'string') {
-            state.text += event.text;
-            api.ui.scrollToBottom();
-          } else if (event.type === 'reasoning' && typeof event.text === 'string') {
-            state.reasoning += event.text;
-            api.ui.scrollToBottom();
-          } else if (event.type === 'start') {
-            if (typeof event.model === 'string' && event.model) generationModel = event.model;
-          } else if (event.type === 'usage') {
-            if (isPlainObject(event.usage)) generationUsage = event.usage;
-            if (isPlainObject(event.timings)) generationTimings = event.timings;
-          } else if (event.type === 'done') {
-            if (typeof event.model === 'string' && event.model) generationModel = event.model;
-            if (isPlainObject(event.usage)) generationUsage = event.usage;
-            if (isPlainObject(event.timings)) generationTimings = event.timings;
-            if (typeof event.finishReason === 'string') generationFinishReason = event.finishReason;
-          } else if (event.type === 'logprobs') {
-            if (Array.isArray(event.tokens) && event.tokens.length > 0) generationLogprobs = generationLogprobs.concat(event.tokens);
-          } else if (event.type === 'tool_call') {
-            sawToolCall = true;
-          } else if (event.type === 'error') {
-            streamError = typeof event.error === 'string' ? event.error : 'Generation failed';
-            generationController.abort();
-          }
+        onText(text) {
+          state.text += text;
+          appendPart(parts, { type: 'text', text });
+          api.ui.scrollToBottom();
+        },
+        onReasoning(text) {
+          state.reasoning += text;
+          appendPart(parts, { type: 'reasoning', text });
+          api.ui.scrollToBottom();
+        },
+        onToolPending(part) {
+          state.pendingTool = typeof part.pendingLabel === 'string' && part.pendingLabel
+            ? part.pendingLabel
+            : `Running ${part.name || 'tool'}`;
+          api.ui.scrollToBottom();
+        },
+        onToolPart(part) {
+          state.pendingTool = '';
+          appendPart(parts, cleanToolPart(part));
+          api.ui.scrollToBottom();
+        },
+        onToolLimit() {
+          api.ui.notify('Tool call limit reached');
+        },
+        onAbort() {
+          generationController.abort();
         }
-      });
+      };
+      if (context.tools.length > 0) {
+        runOptions.tools = context.tools;
+        runOptions.toolChoice = target.is_user ? 'none' : 'auto';
+      }
+      outcome = await api.generate.rounds(context.messages, runOptions);
     } catch (error) {
+      if (error?.generation) outcome = error.generation;
       if (error?.name !== 'AbortError' && !streamError) streamError = error.message;
     } finally {
       removeCancel();
       api.activity.end('message-continue');
       const text = state.text;
       const reasoning = state.reasoning.trim();
-      if (sawToolCall && !text && !reasoning && !streamError) {
-        streamError = 'The provider attempted a tool call during continuation.';
-      }
-      const keep = !discard && chatKey === currentChatKey() && (text || reasoning);
+      const hasToolPart = parts.some(part => part.type === 'tool');
+      const keep = !discard && chatKey === currentChatKey() && (text || reasoning || hasToolPart);
       const meta = {
         startedAt,
         finishedAt: new Date().toISOString(),
-        model: generationModel,
-        usage: generationUsage,
-        timings: generationTimings,
-        finishReason: generationFinishReason,
-        logprobs: generationLogprobs,
+        model: typeof outcome?.model === 'string' ? outcome.model : '',
+        usage: isPlainObject(outcome?.usage) ? outcome.usage : null,
+        usageTotal: isPlainObject(outcome?.usageTotal) ? outcome.usageTotal : null,
+        startUsage: isPlainObject(outcome?.startUsage) ? outcome.startUsage : null,
+        timings: isPlainObject(outcome?.timings) ? outcome.timings : null,
+        timingsTotal: isPlainObject(outcome?.timingsTotal) ? outcome.timingsTotal : null,
+        startTimings: isPlainObject(outcome?.startTimings) ? outcome.startTimings : null,
+        finishReason: typeof outcome?.finishReason === 'string' ? outcome.finishReason : '',
+        logprobs: Array.isArray(outcome?.logprobs) ? outcome.logprobs : [],
         promptContext
       };
       state.running = false;
       state.index = null;
       state.text = '';
       state.reasoning = '';
+      state.pendingTool = '';
       controller = null;
-      if (keep) await persist(index, text, reasoning, meta, streamError);
+      if (keep) await persist(index, text, reasoning, meta, streamError, parts, outcome?.images);
       else if (!discard && streamError) api.ui.notify(streamError);
     }
   }
@@ -261,6 +343,11 @@ export function setup(api) {
         <div class="reasoning-body" v-html="reasoningHtml"></div>
       </div>
       <div class="message-body" v-html="messageHtml"></div>
+      <div v-if="pendingLabel" class="message-tool message-tool-pending">
+        <div class="message-tool-head">
+          <span class="message-tool-name">{{ pendingLabel }}</span>
+        </div>
+      </div>
     `,
     computed: {
       messageHtml() {
@@ -268,6 +355,9 @@ export function setup(api) {
       },
       reasoningHtml() {
         return state.text ? '' : api.ui.renderMarkdown(state.reasoning);
+      },
+      pendingLabel() {
+        return state.pendingTool;
       }
     }
   };

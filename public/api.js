@@ -32,6 +32,7 @@ import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
 import { openSettingsDraft } from './settings-draft.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
+import { runGenerationRounds } from './generation-runner.js';
 import {
   registerActionButton,
   registerAnchor,
@@ -434,7 +435,7 @@ export const api = Object.freeze({
     /**
      * Upload an image and attach it to a message.
      * @param {number} index Message index.
-     * @param {{base64: string, mime?: string, width?: number, height?: number}} image
+     * @param {{base64: string, mime?: string, width?: number, height?: number, callId?: string}} image
      * @param {{source?: string}} [options]
      * @returns {Promise<Object>} The stored image record.
      */
@@ -650,6 +651,130 @@ export const api = Object.freeze({
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
       }, requestOptions);
+    },
+
+    /**
+     * Stream a prompt and run tool calls in rounds until the model stops.
+     * The conversation array is appended in place with assistant tool calls
+     * and tool results. Text and reasoning callbacks receive each streamed
+     * chunk; tool callbacks receive normalized tool parts.
+     *
+     * The returned generation metadata is aggregated across rounds. Tool
+     * images are returned with their callId, so the caller can attach them
+     * to the matching tool part.
+     *
+     * @param {Object[]} messages
+     * @param {{
+     *   signal?: AbortSignal,
+     *   tools?: Object[],
+     *   toolChoice?: 'auto'|'none'|'required',
+     *   maxRounds?: number,
+     *   onText?: (text: string) => void,
+     *   onReasoning?: (text: string) => void,
+     *   onToolPending?: (part: Object) => void,
+     *   onToolPart?: (part: Object) => void,
+     *   onToolLimit?: () => void,
+     *   onAbort?: () => void
+     * }} [options]
+     * @returns {Promise<{
+     *   rounds: number,
+     *   model: string|null,
+     *   finishReason: string|null,
+     *   usage: Object|null,
+     *   usageTotal: Object|null,
+     *   usageRounds: number,
+     *   startUsage: Object|null,
+     *   timings: Object|null,
+     *   timingsTotal: Object|null,
+     *   timingRounds: number,
+     *   startTimings: Object|null,
+     *   logprobs: Object[],
+     *   images: Object[]
+     * }>}
+     */
+    async rounds(messages, options = {}) {
+      if (!Array.isArray(messages) || messages.length === 0) {
+        throw new Error('messages must be a non-empty array');
+      }
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      for (const key of ['onText', 'onReasoning', 'onToolPending', 'onToolPart', 'onToolLimit', 'onAbort']) {
+        if (options[key] !== undefined && typeof options[key] !== 'function') {
+          throw new Error(`options.${key} must be a function`);
+        }
+      }
+      if (options.tools !== undefined && !Array.isArray(options.tools)) {
+        throw new Error('options.tools must be an array');
+      }
+      if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
+        throw new Error('options.toolChoice must be auto, none, or required');
+      }
+      if (options.maxRounds !== undefined && (!Number.isInteger(options.maxRounds) || options.maxRounds < 1)) {
+        throw new Error('options.maxRounds must be a positive integer');
+      }
+
+      const requestOptions = collectGenerationOptions({
+        chat: getChat(),
+        mode: 'extension'
+      });
+      if (Array.isArray(options.tools) && options.tools.length > 0) {
+        requestOptions.tools = options.tools;
+        if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
+      }
+
+      const state = {
+        model: null,
+        usage: null,
+        usageTotal: null,
+        usageRounds: 0,
+        startUsage: null,
+        timings: null,
+        timingsTotal: null,
+        timingRounds: 0,
+        startTimings: null,
+        finishReason: null,
+        logprobs: [],
+        images: []
+      };
+      const toolMap = new Map(registeredTools.map(tool => [tool.name || tool.id, tool]));
+      const snapshot = () => ({
+        model: state.model,
+        finishReason: state.finishReason,
+        usage: state.usage,
+        usageTotal: state.usageTotal,
+        usageRounds: state.usageRounds,
+        startUsage: state.startUsage,
+        timings: state.timings,
+        timingsTotal: state.timingsTotal,
+        timingRounds: state.timingRounds,
+        startTimings: state.startTimings,
+        logprobs: state.logprobs,
+        images: state.images
+      });
+
+      try {
+        const rounds = await runGenerationRounds({
+          conversation: messages,
+          requestOptions,
+          signal: options.signal,
+          stream: streamGenerate,
+          getTool: name => toolMap.get(name),
+          chat: getChat(),
+          state,
+          maxRounds: options.maxRounds,
+          onText: options.onText,
+          onReasoning: options.onReasoning,
+          onToolPending: options.onToolPending,
+          onToolPart: options.onToolPart,
+          onToolLimit: options.onToolLimit,
+          onAbort: options.onAbort
+        });
+        return { ...snapshot(), rounds };
+      } catch (error) {
+        if (error && typeof error === 'object' && !error.generation) error.generation = snapshot();
+        throw error;
+      }
     }
   }),
 

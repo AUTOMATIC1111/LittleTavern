@@ -164,6 +164,7 @@ export const imagesMethods = {
     }
 
     const record = await this.uploadMessageImage(image);
+    if (typeof image.callId === 'string' && image.callId) record.callId = image.callId;
     const messages = cloneMessages(this.messages);
     addMessageImage(messages[index], record);
     await this.commitChatMessages(messages, {

@@ -61,7 +61,7 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, tool call execution, and tool round limits
 public/http.js: client HTTP helpers including image generation, character export, trash restore, character image upload, and image deletion requests
-public/api.js: public extension API facade including prompt transforms, raw generation, continuations, image generation, message images, and provider metadata
+public/api.js: public extension API facade including prompt transforms, raw generation, tool rounds, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
@@ -100,7 +100,7 @@ extensions/message-editing/client.js: per-part message, reasoning, and tool call
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
-extensions/message-continue/client.js: message continue extension client, continuation API runner, stored lorebook prompt context, and streaming UI
+extensions/message-continue/client.js: message continue extension client, tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
 extensions/message-continue/style.css: message continue extension styles
 extensions/message-branch/manifest.json: message branch extension manifest
 extensions/message-branch/client.js: per-message branch creation and parent chat return
