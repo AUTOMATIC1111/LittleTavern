@@ -59,6 +59,8 @@ export const appOptions = {
       newUserName: '',
       characters: [],
       personas: [],
+      characterSource: 'active',
+      deletedCharacterCount: 0,
       characterSearch: '',
       characterSort: 'name-asc',
       characterOrderSeed: 1,

@@ -33,6 +33,10 @@ function characterPath(characterId, suffix = '') {
   return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
 }
 
+function trashPath(record, suffix = '') {
+  return `/api/trash/characters/${encodeURIComponent(record)}${suffix}`;
+}
+
 function encodedHeader(value) {
   try {
     return encodeURIComponent(String(value ?? ''));
@@ -56,6 +60,18 @@ export const api = {
     const suffix = params.toString();
     return request(`/api/characters${suffix ? `?${suffix}` : ''}`);
   },
+  deletedCharacters: (options = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(options)) {
+      if (value === undefined || value === null || value === '') continue;
+      params.set(key, String(value));
+    }
+    const suffix = params.toString();
+    return request(`/api/trash/characters${suffix ? `?${suffix}` : ''}`);
+  },
+  deletedCharacter: record => request(trashPath(record)),
+  restoreCharacter: record => jsonRequest(trashPath(record, '/restore'), 'POST'),
+  purgeCharacter: record => jsonRequest(trashPath(record), 'DELETE'),
   characterMeta: characterId => request(characterPath(characterId, '/meta')),
   character: characterId => request(characterPath(characterId)),
   characterExport: characterId => request(characterPath(characterId, '/export')),

@@ -379,6 +379,12 @@ button[type="submit"]:disabled {
   -webkit-backdrop-filter: var(--hover-blur);
 }
 
+.icon-button.active {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: rgba(122, 162, 247, 0.35);
+}
+
 .icon-button:disabled {
   opacity: 0.4;
   cursor: default;

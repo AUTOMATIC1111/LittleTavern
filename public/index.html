@@ -457,17 +457,17 @@
               <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
               <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading }" @submit.prevent="saveCharacterEditor">
                 <div class="character-edit-head">
-                  <div class="avatar-editor">
+                  <div class="avatar-editor" :inert="selectedCharacter.deleted">
                     <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove }">
                       <button type="button" class="avatar avatar-large avatar-button" :class="{ 'avatar-image': Boolean(avatarPreviewUrl) }" :disabled="extensionBusy" title="Upload avatar" aria-label="Upload avatar" @click="triggerAvatarUpload">
                         <img v-if="avatarPreviewUrl" :src="avatarPreviewUrl" alt="">
                         <template v-else>{{ initial(selectedCharacter.name) }}</template>
                       </button>
-                      <button v-if="avatarCanRemove" type="button" class="avatar-remove" title="Remove avatar" aria-label="Remove avatar" :disabled="extensionBusy" @click.stop="requestAvatarRemoval">&times;</button>
+                      <button v-if="avatarCanRemove && !selectedCharacter.deleted" type="button" class="avatar-remove" title="Remove avatar" aria-label="Remove avatar" :disabled="extensionBusy" @click.stop="requestAvatarRemoval">&times;</button>
                     </div>
                     <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
                   </div>
-                  <div class="character-edit-info">
+                  <div class="character-edit-info" :inert="selectedCharacter.deleted">
                     <div class="field-row three character-edit-fields">
                       <label :class="{ 'changed-field': characterFieldChanged('name') }">
                         <div class="field-head">
@@ -492,19 +492,27 @@
                   </div>
                   <div class="character-edit-actions">
                     <span class="character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
-                    <button v-if="characterEditDirty" type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
-                    <button v-if="characterEditDirty" type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
-                    <button type="button" class="secondary-button character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
-                      PNG
-                      <span class="icon icon-character-export" aria-hidden="true"></span>
-                    </button>
-                    <button type="button" class="secondary-button character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
-                      JSON
-                      <span class="icon icon-character-export" aria-hidden="true"></span>
-                    </button>
-                    <button type="button" class="icon-button character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
-                      <span class="icon icon-delete" aria-hidden="true"></span>
-                    </button>
+                    <template v-if="!selectedCharacter.deleted">
+                      <button v-if="characterEditDirty" type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                      <button v-if="characterEditDirty" type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
+                      <button type="button" class="secondary-button character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
+                        PNG
+                        <span class="icon icon-character-export" aria-hidden="true"></span>
+                      </button>
+                      <button type="button" class="secondary-button character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
+                        JSON
+                        <span class="icon icon-character-export" aria-hidden="true"></span>
+                      </button>
+                      <button type="button" class="icon-button character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
+                        <span class="icon icon-delete" aria-hidden="true"></span>
+                      </button>
+                    </template>
+                    <template v-else>
+                      <button type="button" class="secondary-button" :disabled="characterEditSaving" @click="restoreSelectedCharacter">Restore</button>
+                      <button type="button" class="icon-button character-delete" title="Delete permanently" aria-label="Delete permanently" :disabled="characterEditSaving" @click="purgeSelectedCharacter">
+                        <span class="icon icon-delete" aria-hidden="true"></span>
+                      </button>
+                    </template>
                   </div>
                 </div>
                 <p v-if="avatarError" class="error">{{ avatarError }}</p>
@@ -539,7 +547,7 @@
                     {{ tab.label }}
                   </button>
                 </div>
-                <div class="edit-tab-content">
+                <div class="edit-tab-content" :inert="selectedCharacter.deleted">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
                     <label :class="{ 'changed-field': characterFieldChanged('description') }">
                       <div class="field-head">
@@ -1338,16 +1346,18 @@
               <p class="muted">{{ characterSummary }}</p>
             </div>
             <div class="panel-actions">
-              <button type="button" class="icon-button" title="Refresh characters" aria-label="Refresh characters" :disabled="extensionBusy" @click="reloadCharacters">
-                <span class="icon icon-refresh" aria-hidden="true"></span>
+              <button v-if="deletedCharacterCount > 0 || characterSource === 'deleted'" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
+                <span class="icon icon-delete" aria-hidden="true"></span>
               </button>
-              <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden-file" @change="importCard">
-              <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
-                <span class="icon icon-import" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
-                <span class="icon icon-add" aria-hidden="true"></span>
-              </button>
+              <template v-if="characterSource !== 'deleted'">
+                <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden-file" @change="importCard">
+                <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
+                  <span class="icon icon-import" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
+                  <span class="icon icon-add" aria-hidden="true"></span>
+                </button>
+              </template>
             </div>
           </header>
           <div class="panel-body">

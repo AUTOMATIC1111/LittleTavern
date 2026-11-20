@@ -308,7 +308,10 @@ export const charactersMethods = {
     this.characterEditLoading = true;
     this.characterEditError = '';
     try {
-      const data = await httpApi.character(this.selectedCharacter.id);
+      const request = this.selectedCharacter.deleted
+        ? httpApi.deletedCharacter(this.selectedCharacter.id)
+        : httpApi.character(this.selectedCharacter.id);
+      const data = await request;
       this.applyCharacterEditor(data.character);
       this.characterCard = data.character;
     } catch (error) {
@@ -399,9 +402,7 @@ export const charactersMethods = {
   },
   async deleteSelectedCharacter() {
     const character = this.selectedCharacter;
-    if (!character || this.extensionBusy || this.characterEditSaving) return;
-    const label = character.name || character.id;
-    if (!window.confirm(`Delete "${label}" and all of its chats? This cannot be undone.`)) return;
+    if (!character || character.deleted || this.extensionBusy || this.characterEditSaving) return;
     this.characterEditSaving = true;
     this.error = '';
     try {
@@ -417,8 +418,64 @@ export const charactersMethods = {
       this.characterEditSaving = false;
     }
   },
+  async toggleCharacterSource() {
+    if (this.extensionBusy) return;
+    const next = this.characterSource === 'deleted' ? 'active' : 'deleted';
+    if (next === 'deleted' && this.deletedCharacterCount === 0) return;
+    this.characterSource = next;
+    this.characterPage = 1;
+    this.error = '';
+    this.clearSelection();
+    try {
+      await this.loadCharacters();
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
+  async restoreSelectedCharacter() {
+    const character = this.selectedCharacter;
+    if (!character?.deleted || this.extensionBusy || this.characterEditSaving) return;
+    this.characterEditSaving = true;
+    this.error = '';
+    try {
+      const data = await httpApi.restoreCharacter(character.id);
+      this.characterSource = 'active';
+      this.clearSelection();
+      await this.loadCharacters();
+      const restored = this.characters.find(item => item.id === data.character.id) ?? data.character;
+      if (restored) await this.selectCharacter(restored, false, { keepEmpty: true });
+      if (data.renamed) {
+        this.showToast({ title: 'Restored', message: `Saved as "${data.character.id}".` });
+      }
+    } catch (error) {
+      this.showError(error.message);
+    } finally {
+      this.characterEditSaving = false;
+    }
+  },
+  async purgeSelectedCharacter() {
+    const character = this.selectedCharacter;
+    if (!character?.deleted || this.extensionBusy || this.characterEditSaving) return;
+    const label = character.name || character.originalId || character.id;
+    if (!window.confirm(`Permanently delete "${label}" and all of its chats? This cannot be undone.`)) return;
+    this.characterEditSaving = true;
+    this.error = '';
+    try {
+      await httpApi.purgeCharacter(character.id);
+      this.clearSelection();
+      await this.loadCharacters();
+      if (this.deletedCharacterCount === 0) {
+        this.characterSource = 'active';
+        await this.loadCharacters();
+      }
+    } catch (error) {
+      this.showError(error.message);
+    } finally {
+      this.characterEditSaving = false;
+    }
+  },
   async saveCharacterEditor() {
-    if (this.characterEditSaving || !this.selectedCharacter) return;
+    if (this.characterEditSaving || !this.selectedCharacter || this.selectedCharacter.deleted) return;
     if (!this.characterEditForm.name.trim()) {
       this.characterEditError = 'Name is required.';
       return;
@@ -468,21 +525,32 @@ export const charactersMethods = {
     }
   },
   async loadCharacters() {
-    const data = await httpApi.characters({
+    const options = {
       q: this.characterSearch.trim(),
       sort: this.characterSort,
       page: this.characterPage,
       pageSize: this.uiSettings.characterPageSize,
       seed: this.characterSort === 'random' ? this.characterOrderSeed : undefined
-    });
+    };
+    const data = this.characterSource === 'deleted'
+      ? await httpApi.deletedCharacters(options)
+      : await httpApi.characters(options);
     this.characters = data.characters;
-    this.personas = data.personas;
     this.characterTotal = data.total;
     this.characterAllTotal = data.allTotal;
     this.characterPageCount = data.pageCount;
     this.characterPage = data.page;
+    if (Number.isFinite(data.deletedCount)) this.deletedCharacterCount = data.deletedCount;
     if (this.characterSort === 'random' && Number.isFinite(data.seed)) this.characterOrderSeed = data.seed;
-    if (this.selectedCharacter) {
+    if (this.characterSource === 'deleted') {
+      if (this.selectedCharacter?.deleted) {
+        const current = data.characters.find(character => character.id === this.selectedCharacter.id);
+        if (current) this.selectedCharacter = current;
+      }
+      return;
+    }
+    this.personas = data.personas;
+    if (this.selectedCharacter && !this.selectedCharacter.deleted) {
       const current = data.characters.find(character => character.id === this.selectedCharacter.id);
       if (current) this.selectedCharacter = current;
     }
@@ -531,38 +599,17 @@ export const charactersMethods = {
       this.showError(error.message);
     });
   },
-  async reloadCharacters() {
-    if (this.extensionBusy) return;
-    this.error = '';
-    const previous = this.selectedCharacter;
-    try {
-      await this.loadCharacters();
-      if (!previous) return;
-      const next = this.characters.find(character => character.id === previous.id) ?? await this.fetchCharacterMeta(previous.id);
-      if (!next) {
-        this.clearSelection();
-        if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
-        return;
-      }
-      this.selectedCharacter = next;
-      await this.loadChats(next);
-      const stillOpen = this.selectedChat && this.chats.some(chat => chat.name === this.selectedChat.name);
-      if (!stillOpen) {
-        const hadChat = Boolean(this.selectedChat);
-        this.selectedChat = null;
-        this.messages = [];
-        this.chatHeader = null;
-        this.chatRevision = null;
-        this.chatWarnings = [];
-        if (hadChat) emitExtensionEvent('chatClosed', {});
-        await this.startNewChat();
-      }
-    } catch (error) {
-      this.showError(error.message);
-    }
-  },
   async selectCharacter(character, openFirst = false, options = {}) {
     if (this.extensionBusy) return;
+    if (character.deleted) {
+      this.clearSelection();
+      this.error = '';
+      this.selectedCharacter = character;
+      this.activeTab = 'character';
+      if (this.isSmallScreen()) this.characterPanelOpen = false;
+      await this.loadCharacterEditor();
+      return;
+    }
     this.closeTemporaryTab();
     this.error = '';
     const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
@@ -708,9 +755,10 @@ export const charactersMethods = {
 
 export const charactersComputed = {
   characterSummary() {
+    const suffix = this.characterSource === 'deleted' ? ' deleted' : '';
     return this.characterTotal === this.characterAllTotal
-      ? `${this.characterAllTotal} total`
-      : `${this.characterTotal} of ${this.characterAllTotal}`;
+      ? `${this.characterAllTotal}${suffix}`
+      : `${this.characterTotal} of ${this.characterAllTotal}${suffix}`;
   },
   characterEditDirty() {
     if (!this.characterEditOriginal) return false;

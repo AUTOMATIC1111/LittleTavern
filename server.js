@@ -12,10 +12,15 @@ import {
   exportCharacterCard,
   getCharacterCard,
   getCharacterMeta,
+  getDeletedCharacterCard,
   importCharacterCard,
+  purgeDeletedCharacter,
   queryCharacters,
+  queryDeletedCharacters,
   readAvatar,
+  readDeletedAvatar,
   removeAvatar,
+  restoreDeletedCharacter,
   saveAvatar,
   updateCharacter,
   warmCharacterIndexes
@@ -276,6 +281,106 @@ async function handleGenerate(request, response) {
     release();
     await iterator.return().catch(() => {});
   }
+}
+
+async function handleTrashRoutes(request, response, pathname) {
+  const avatarMatch = pathname.match(/^\/api\/trash\/characters\/([^/]+)\/avatar$/);
+  const restoreMatch = pathname.match(/^\/api\/trash\/characters\/([^/]+)\/restore$/);
+  const cardMatch = pathname.match(/^\/api\/trash\/characters\/([^/]+)$/);
+  const listMatch = pathname === '/api/trash/characters';
+  if (!avatarMatch && !restoreMatch && !cardMatch && !listMatch) return false;
+
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  if (listMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    sendJson(response, 200, await queryDeletedCharacters(user, {
+      query: params.get('q') ?? '',
+      sort: params.get('sort') ?? '',
+      page: params.get('page'),
+      pageSize: params.get('pageSize'),
+      seed: params.get('seed')
+    }));
+    return true;
+  }
+
+  let record;
+  try {
+    record = decodeURIComponent((avatarMatch || restoreMatch || cardMatch)[1]);
+  } catch {
+    sendJson(response, 400, { error: 'Invalid deleted character id' });
+    return true;
+  }
+
+  if (avatarMatch) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    try {
+      const avatar = await readDeletedAvatar(user, record);
+      if (!avatar) {
+        sendJson(response, 404, { error: 'Avatar not found' });
+        return true;
+      }
+      if (request.headers['if-none-match'] === avatar.etag) {
+        response.writeHead(304, { ETag: avatar.etag });
+        response.end();
+        return true;
+      }
+      response.writeHead(200, {
+        'Content-Type': avatar.contentType,
+        'Content-Length': avatar.data.length,
+        ETag: avatar.etag,
+        'Cache-Control': 'private, max-age=0, must-revalidate'
+      });
+      response.end(request.method === 'HEAD' ? undefined : avatar.data);
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
+  if (restoreMatch) {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, await restoreDeletedCharacter(user, record));
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
+  if (cardMatch) {
+    if (request.method === 'GET') {
+      try {
+        sendJson(response, 200, { character: await getDeletedCharacterCard(user, record) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await purgeDeletedCharacter(user, record));
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
+  return false;
 }
 
 async function handleCharacterRoutes(request, response, pathname) {
@@ -1201,6 +1306,11 @@ async function handleApi(request, response, pathname) {
       sendError(response, error);
     }
     return;
+  }
+
+  if (pathname === '/api/trash/characters' || pathname.startsWith('/api/trash/characters/')) {
+    const handled = await handleTrashRoutes(request, response, pathname);
+    if (handled) return;
   }
 
   if (pathname.startsWith('/api/characters/')) {

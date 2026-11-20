@@ -7,7 +7,7 @@ package-lock.json: locked development dependency versions for c8, oxlint, and th
 .oxlintrc.json: oxlint rules and ignored paths
 .gitattributes: line ending and binary file declarations
 .editorconfig: shared editor whitespace and line ending settings
-server.js: HTTP server, API routes, health check, graceful shutdown, and static file serving
+server.js: HTTP server, API routes including character trash, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading and JSON response helpers
@@ -22,7 +22,7 @@ lib/context.js: per-user context builder collection read and write, names, activ
 lib/tools.js: per-user enabled tool state
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, and card asset cleanup
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, trash and restore, and card asset cleanup
 lib/card-import.js: PNG and JSON character card parsing and normalization
 lib/storage.js: character chat JSONL under characters/<id>/chats, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
@@ -38,7 +38,7 @@ public/index.html: Vue shell and profile picker, tabbed chat with message images
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
-public/app/characters.js: character list, selection, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
+public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection, persistence, prompt assembly, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, tools, extension settings, and extension UI registry methods and computed state
@@ -58,7 +58,7 @@ public/card-files.js: dropped file checks for PNG character card metadata, JSON 
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, tool call execution, usage and timing accumulation, and tool round limits
-public/http.js: client HTTP helpers including image generation, character export, character image upload, and image deletion requests
+public/http.js: client HTTP helpers including image generation, character export, trash restore, character image upload, and image deletion requests
 public/api.js: public extension API facade including prompt transforms, raw generation, continuations, image generation, message images, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, and continuation runner registries
@@ -169,6 +169,7 @@ tests/app-context.test.js: headless context builder selection, draft diff, apply
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
+tests/deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
