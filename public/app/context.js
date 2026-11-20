@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import {
+  DEFAULT_LOREBOOK_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   contextTemplateName,
   createDefaultContext,
@@ -73,6 +74,9 @@ export const contextMethods = {
     if (!context) return;
     if (!context.systemMessage || typeof context.systemMessage !== 'object') {
       context.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
+    }
+    if (!context.lorebookMessage || typeof context.lorebookMessage !== 'object') {
+      context.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
     }
     if (!context.prompts || typeof context.prompts !== 'object') {
       context.prompts = {};
@@ -254,6 +258,10 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     this.contextDoc.systemMessage = { ...DEFAULT_SYSTEM_MESSAGE };
   },
+  resetLorebookMessage() {
+    if (!this.contextDoc) return;
+    this.contextDoc.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
+  },
   contextBaselineBlock(block) {
     return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
   },
@@ -280,6 +288,12 @@ export const contextMethods = {
     const current = this.contextDoc?.systemMessage;
     if (!saved || !current) return true;
     return saved.before !== current.before || saved.after !== current.after;
+  },
+  contextLorebookMessageChanged() {
+    const saved = this.contextBaseline?.lorebookMessage;
+    const current = this.contextDoc?.lorebookMessage;
+    if (!saved || !current) return true;
+    return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
   },
   triggerContextImport() {
     this.$refs.contextImportInput?.click();

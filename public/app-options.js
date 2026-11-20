@@ -193,7 +193,7 @@ export const appOptions = {
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
-        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder' },
+        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', group: 'imagegen', label: 'Profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
@@ -277,6 +277,7 @@ export const appOptions = {
         renderChatHtml: true,
         renderNotesHtml: true,
         hideMessageButtons: true,
+        lorebooksEnabled: true,
         reasoningMode: 'streaming',
         textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
         characterPageSize: 20,

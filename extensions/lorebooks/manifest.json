@@ -1,5 +1,5 @@
 {
   "name": "Lorebooks",
-  "version": "1.0.0",
-  "description": "Edit lorebooks embedded in character cards."
+  "version": "1.1.4",
+  "description": "Edit lorebooks embedded in character cards and inspect entries added to a message prompt."
 }

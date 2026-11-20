@@ -73,7 +73,8 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation with on-demand message image parts
+public/prompt.js: prompt assembly for generation with lorebook insertion and on-demand message image parts
+public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, and position metadata
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
@@ -96,7 +97,7 @@ extensions/message-editing/client.js: per-part message, reasoning, and tool call
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/style.css: message editing extension styles
 extensions/message-continue/manifest.json: message continue extension manifest
-extensions/message-continue/client.js: message continue extension client, continuation API runner, and streaming UI
+extensions/message-continue/client.js: message continue extension client, continuation API runner, stored lorebook prompt context, and streaming UI
 extensions/message-continue/style.css: message continue extension styles
 extensions/message-branch/manifest.json: message branch extension manifest
 extensions/message-branch/client.js: per-message branch creation and parent chat return
@@ -143,13 +144,13 @@ extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
 extensions/local-history/style.css: local history extension styles
 extensions/message-context/manifest.json: message context extension manifest
-extensions/message-context/client.js: message context button, temporary context tab with token map including tool definitions, and impersonation context action
+extensions/message-context/client.js: message context button, temporary context tab with token map including lorebook and tool definitions, and impersonation context action
 extensions/message-context/style.css: message context extension styles
 extensions/lorebooks/manifest.json: lorebooks extension manifest
-extensions/lorebooks/client.js: lorebook editor component, book and entry editing, position and depth controls, key logic, case sensitivity, and reordering
-extensions/lorebooks/style.css: lorebook editor styles
+extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
+extensions/lorebooks/style.css: lorebook editor and added-entry tab styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
-extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt transform, settings, and streaming UI
+extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt context with lorebook info, prompt transform, settings, and streaming UI
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest
 extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, background changing tool, profile settings, and Context Builder prompt registration
@@ -164,7 +165,8 @@ tests/card-import.test.js: PNG and JSON card parsing tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 tests/prompt.test.js: prompt assembly tests
-tests/context.test.js: context builder normalization, multi-builder storage, active selection, and template tests
+tests/lorebook.test.js: lorebook activation, word budget, position insertion, grouping, and depth tests
+tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests

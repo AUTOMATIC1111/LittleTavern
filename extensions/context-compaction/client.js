@@ -425,6 +425,7 @@ async function generateCompaction(api, plan, messages, chat) {
       ...(summaryContext.segments || []),
       { category: 'user', text: instruction }
     ],
+    lorebook: summaryContext.lorebook ? JSON.parse(JSON.stringify(summaryContext.lorebook)) : null,
     userName: summaryContext.userName,
     characterName: summaryContext.characterName
   };

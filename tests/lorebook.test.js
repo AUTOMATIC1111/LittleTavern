@@ -1,0 +1,238 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { activateLorebook, lorebookPositionLabel } from '../public/lorebook.js';
+import { buildPromptWithSegments } from '../public/prompt.js';
+import { createDefaultContext, normalizeContextDocument } from '../public/context.js';
+
+function book(entries, overrides = {}) {
+  return {
+    name: 'Tome',
+    description: '',
+    scanDepth: null,
+    wordBudget: null,
+    recursiveScanning: false,
+    enabled: true,
+    entries,
+    ...overrides
+  };
+}
+
+function entry(overrides = {}) {
+  return {
+    id: 1,
+    name: 'Entry',
+    comment: '',
+    keys: [],
+    secondaryKeys: [],
+    content: 'Content.',
+    enabled: true,
+    constant: false,
+    position: 'before_char',
+    depth: 4,
+    logic: 'and-any',
+    caseSensitive: null,
+    insertionOrder: 0,
+    ...overrides
+  };
+}
+
+function names(result) {
+  return result.entries.map(item => item.name);
+}
+
+test('activates entries by primary keys and constants', () => {
+  const result = activateLorebook(book([
+    entry({ id: 1, name: 'Keyed', keys: ['radio'], insertionOrder: 0 }),
+    entry({ id: 2, name: 'Constant', constant: true, insertionOrder: 10 }),
+    entry({ id: 3, name: 'Miss', keys: ['missing'], insertionOrder: 20 })
+  ]), [{ is_user: false, mes: 'The radio is warm.' }]);
+
+  assert.deepEqual(names(result), ['Keyed', 'Constant']);
+  assert.equal(result.entries[0].reason, 'keys');
+  assert.deepEqual(result.entries[0].matchedKeys, ['radio']);
+  assert.equal(result.entries[1].reason, 'constant');
+  assert.deepEqual(result.entries[1].matchedKeys, []);
+});
+
+test('respects entry enable, book enable, and scan depth', () => {
+  const entries = [
+    entry({ id: 1, name: 'Disabled', keys: ['radio'], enabled: false }),
+    entry({ id: 2, name: 'Recent', keys: ['radio'], insertionOrder: 10 }),
+    entry({ id: 3, name: 'Old', keys: ['gate'], insertionOrder: 20 })
+  ];
+  const messages = [
+    { is_user: false, mes: 'The gate is shut.' },
+    { is_user: false, mes: 'The radio is warm.' }
+  ];
+
+  assert.deepEqual(names(activateLorebook(book(entries, { scanDepth: 1 }), messages)), ['Recent']);
+  assert.deepEqual(names(activateLorebook(book(entries, { scanDepth: 2 }), messages)), ['Recent', 'Old']);
+  assert.deepEqual(names(activateLorebook(book(entries, { enabled: false }), messages)), []);
+});
+
+test('supports case sensitivity and secondary key logic', () => {
+  const messages = [{ is_user: false, mes: 'A Gate with a KEY.' }];
+  const insensitive = entry({ name: 'Insensitive', keys: ['gate'], secondaryKeys: ['key'] });
+  const sensitiveMiss = entry({ id: 2, name: 'Sensitive miss', keys: ['gate'], secondaryKeys: ['key'], caseSensitive: true, insertionOrder: 10 });
+  const sensitiveHit = entry({ id: 3, name: 'Sensitive hit', keys: ['Gate'], secondaryKeys: ['KEY'], caseSensitive: true, insertionOrder: 20 });
+  assert.deepEqual(names(activateLorebook(book([insensitive, sensitiveMiss, sensitiveHit]), messages)), ['Insensitive', 'Sensitive hit']);
+
+  const secondary = [
+    entry({ id: 10, name: 'And any', keys: ['gate'], secondaryKeys: ['key', 'lock'], logic: 'and-any', insertionOrder: 0 }),
+    entry({ id: 11, name: 'And all', keys: ['gate'], secondaryKeys: ['key', 'lock'], logic: 'and-all', insertionOrder: 10 }),
+    entry({ id: 12, name: 'Not any', keys: ['gate'], secondaryKeys: ['missing'], logic: 'not-any', insertionOrder: 20 }),
+    entry({ id: 13, name: 'Not all', keys: ['gate'], secondaryKeys: ['key', 'missing'], logic: 'not-all', insertionOrder: 30 })
+  ];
+  assert.deepEqual(names(activateLorebook(book(secondary), messages)), ['And any', 'Not any', 'Not all']);
+});
+
+test('recursively activates entries through content only when enabled', () => {
+  const entries = [
+    entry({ id: 1, name: 'First', keys: ['gate'], content: 'It mentions a lantern.', insertionOrder: 0 }),
+    entry({ id: 2, name: 'Second', keys: ['lantern'], content: 'The lantern is lit.', insertionOrder: 10 })
+  ];
+  const messages = [{ is_user: false, mes: 'A gate.' }];
+
+  assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: false }), messages)), ['First']);
+  assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: true }), messages)), ['First', 'Second']);
+});
+
+test('enforces the word budget in insertion order', () => {
+  const entries = [
+    entry({ id: 1, name: 'Large', content: 'one two three four five', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Small', content: 'one two', constant: true, insertionOrder: 10 }),
+    entry({ id: 3, name: 'Later', content: 'one', constant: true, insertionOrder: 20 })
+  ];
+  const result = activateLorebook(book(entries, { wordBudget: 3 }), []);
+  assert.deepEqual(names(result), ['Small', 'Later']);
+  assert.equal(result.totalWords, 3);
+});
+
+test('labels positions and depths', () => {
+  assert.equal(lorebookPositionLabel('before_char'), 'Before character');
+  assert.equal(lorebookPositionLabel('7'), 'Outlet');
+  assert.equal(lorebookPositionLabel('depth:assistant', 2, 'assistant'), 'At depth 2 (assistant)');
+});
+
+function characterWithLorebook(entries, overrides = {}) {
+  return {
+    name: 'Iris',
+    description: 'A radio operator.',
+    personality: 'Dry.',
+    scenario: 'A tower.',
+    mes_example: 'Iris: Hello.',
+    post_history_instructions: 'Stay in character.',
+    lorebook: book(entries, overrides)
+  };
+}
+
+function layoutWithLorebook(before = '<LORE>', after = '</LORE>') {
+  return normalizeContextDocument({
+    ...createDefaultContext(),
+    merge: 'off',
+    lorebookMessage: { before, after }
+  });
+}
+
+test('inserts lorebook groups at their layout positions', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Before', content: 'Before text.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'After', content: 'After text.', position: 'after_char', constant: true, insertionOrder: 10 }),
+    entry({ id: 3, name: 'Author note', content: 'Note text.', position: '2', constant: true, insertionOrder: 20 }),
+    entry({ id: 4, name: 'Examples', content: 'Example text.', position: '5', constant: true, insertionOrder: 30 })
+  ]);
+  const built = buildPromptWithSegments(character, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' },
+    { is_user: true, mes: 'Anything on the wire?' }
+  ], null, { layout: layoutWithLorebook(), inputIndex: 1 });
+
+  assert.deepEqual(built.messages.map(message => message.content), [
+    'You are Iris. Stay in character.',
+    '<LORE>Before text.</LORE>',
+    'A radio operator.',
+    'Personality: Dry.',
+    'Scenario: A tower.',
+    '<LORE>After text.</LORE>',
+    '<LORE>Example text.</LORE>',
+    'Iris: Hello.',
+    'The radio is warm.',
+    'Anything on the wire?',
+    '<LORE>Note text.</LORE>',
+    'Stay in character.'
+  ]);
+  assert.deepEqual(built.segments.filter(segment => segment.category === 'lorebook').map(segment => segment.text), [
+    '<LORE>Before text.</LORE>',
+    '<LORE>After text.</LORE>',
+    '<LORE>Example text.</LORE>',
+    '<LORE>Note text.</LORE>'
+  ]);
+});
+
+test('combines entries at the same position into one wrapped block', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'One', content: 'First.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Two', content: 'Second.', position: 'before_char', constant: true, insertionOrder: 10 })
+  ]);
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout: layoutWithLorebook('[', ']'), inputIndex: -1 });
+  const lorebookMessages = built.messages.filter(message => message.content.startsWith('['));
+  assert.deepEqual(lorebookMessages, [{ role: 'system', content: '[First.\nSecond.]' }]);
+});
+
+test('uses empty lorebook wrappers by default', () => {
+  const context = createDefaultContext();
+  assert.deepEqual(context.lorebookMessage, { before: '', after: '', role: 'system' });
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'One', content: 'First.', position: 'before_char', constant: true })
+  ]);
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout: context, inputIndex: -1 });
+  assert.ok(built.messages.some(message => message.content === 'First.'));
+});
+
+test('global option disables lorebook activation', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Always', content: 'Always text.', position: 'before_char', constant: true })
+  ]);
+  const built = buildPromptWithSegments(character, 'Master', [], null, {
+    layout: layoutWithLorebook(),
+    inputIndex: -1,
+    lorebookEnabled: false
+  });
+  assert.equal(built.lorebook.entries.length, 0);
+  assert.equal(built.messages.some(message => message.content.includes('Always text.')), false);
+});
+
+test('uses the context lorebook role for non-depth entries', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Before', content: 'Before text.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Depth', content: 'Depth text.', position: 'depth:assistant', depth: 0, constant: true, insertionOrder: 10 })
+  ]);
+  const layout = normalizeContextDocument({
+    ...createDefaultContext(),
+    merge: 'off',
+    lorebookMessage: { before: '', after: '', role: 'user' }
+  });
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, inputIndex: -1 });
+  const before = built.messages.find(message => message.content === 'Before text.');
+  const depth = built.messages.find(message => message.content === 'Depth text.');
+  assert.equal(before.role, 'user');
+  assert.equal(depth.role, 'assistant');
+});
+
+test('inserts depth entries into chat history', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Depth user', content: 'User lore.', position: 'depth:user', depth: 1, constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Depth system', content: 'System lore.', position: 'depth:system', depth: 0, constant: true, insertionOrder: 10 })
+  ]);
+  const built = buildPromptWithSegments(character, 'Master', [
+    { is_user: false, mes: 'First.' },
+    { is_user: false, mes: 'Second.' }
+  ], null, { layout: layoutWithLorebook(), inputIndex: -1 });
+
+  assert.deepEqual(built.messages.slice(-5), [
+    { role: 'assistant', content: 'First.' },
+    { role: 'user', content: '<LORE>User lore.</LORE>' },
+    { role: 'assistant', content: 'Second.' },
+    { role: 'system', content: '<LORE>System lore.</LORE>' },
+    { role: 'user', content: 'Stay in character.' }
+  ]);
+});

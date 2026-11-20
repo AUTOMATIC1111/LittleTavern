@@ -384,6 +384,7 @@ export const chatMethods = {
       layout: this.contextDoc,
       inputIndex,
       append,
+      lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
       continuation: this.contextDoc ? false : continuation,
       imageUrls
     });
@@ -403,6 +404,7 @@ export const chatMethods = {
         messages: JSON.parse(JSON.stringify(stored.messages)),
         segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
         tools: Array.isArray(stored.tools) ? JSON.parse(JSON.stringify(stored.tools)) : [],
+        lorebook: stored.lorebook && typeof stored.lorebook === 'object' ? JSON.parse(JSON.stringify(stored.lorebook)) : null,
         extra,
         userName: typeof stored.userName === 'string' ? stored.userName : this.activeUserName,
         characterName: typeof stored.characterName === 'string' ? stored.characterName : this.selectedCharacter.name,
@@ -447,6 +449,7 @@ export const chatMethods = {
     return {
       messages: built.messages,
       segments: built.segments,
+      lorebook: built.lorebook || null,
       tools,
       extra,
       userName: this.activeUserName,

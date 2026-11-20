@@ -100,6 +100,21 @@ test('defaults the system message wrappers and preserves overrides', () => {
   assert.deepEqual(imported.systemMessage, { before: '[SYSTEM]', after: '[/SYSTEM]' });
 });
 
+test('defaults the lorebook message wrappers and preserves overrides', () => {
+  const context = shared.createDefaultContext();
+  assert.deepEqual(context.lorebookMessage, { before: '', after: '', role: 'system' });
+
+  const normalized = shared.normalizeContextDocument({
+    lorebookMessage: { before: '[LORE]', after: '[/LORE]', role: 'assistant' }
+  });
+  assert.deepEqual(normalized.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
+
+  const template = shared.serializeContextTemplate(normalized);
+  assert.deepEqual(template.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.deepEqual(imported.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
+});
+
 test('writes the LittleTavern format near the top of the stored template', async () => {
   const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
   const parsed = JSON.parse(raw);

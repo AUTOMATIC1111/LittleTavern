@@ -36,6 +36,7 @@ test('saves, merges, and reloads UI settings', async () => {
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
+    lorebooksEnabled: false,
     reasoningMode: 'always',
     textStyles: {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
@@ -61,6 +62,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
+  assert.equal(saved.lorebooksEnabled, false);
   assert.equal(saved.reasoningMode, 'always');
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
@@ -142,6 +144,7 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { lorebooksEnabled: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));

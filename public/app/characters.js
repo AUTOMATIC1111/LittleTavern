@@ -70,8 +70,9 @@ function lorebookDraft(value) {
     name: String(value.name ?? ''),
     description: String(value.description ?? ''),
     scanDepth: value.scanDepth ?? null,
-    tokenBudget: value.tokenBudget ?? null,
+    wordBudget: value.wordBudget ?? null,
     recursiveScanning: Boolean(value.recursiveScanning),
+    enabled: value.enabled !== false,
     entries: entries.map(lorebookEntryDraft)
   };
 }
@@ -91,8 +92,9 @@ function lorebookPayload(value) {
     name: value.name ?? '',
     description: value.description ?? '',
     scanDepth: value.scanDepth ?? null,
-    tokenBudget: value.tokenBudget ?? null,
+    wordBudget: value.wordBudget ?? null,
     recursiveScanning: Boolean(value.recursiveScanning),
+    enabled: value.enabled !== false,
     entries: Array.isArray(value.entries) ? value.entries.map(lorebookEntryPayload) : []
   };
 }

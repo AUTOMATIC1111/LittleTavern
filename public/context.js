@@ -59,6 +59,12 @@ export const DEFAULT_SYSTEM_MESSAGE = Object.freeze({
   after: '</System>'
 });
 
+export const DEFAULT_LOREBOOK_MESSAGE = Object.freeze({
+  before: '',
+  after: '',
+  role: 'system'
+});
+
 export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
   impersonate: {
     label: 'Impersonate',
@@ -130,6 +136,15 @@ function normalizeSystemMessage(input) {
   };
 }
 
+function normalizeLorebookMessage(input) {
+  const source = isPlainObject(input) ? input : {};
+  return {
+    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_LOREBOOK_MESSAGE.before,
+    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_LOREBOOK_MESSAGE.after,
+    role: ROLE_IDS.has(source.role) ? source.role : DEFAULT_LOREBOOK_MESSAGE.role
+  };
+}
+
 export function createDefaultContext() {
   const prompts = {};
   for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
@@ -138,6 +153,7 @@ export function createDefaultContext() {
     version: CONTEXT_VERSION,
     merge: 'adjacent',
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
+    lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
       { id: 'description', kind: 'field', enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' },
@@ -280,6 +296,7 @@ export function normalizeContextDocument(input) {
     version: CONTEXT_VERSION,
     merge,
     systemMessage: normalizeSystemMessage(source.systemMessage),
+    lorebookMessage: normalizeLorebookMessage(source.lorebookMessage),
     blocks,
     prompts
   };
@@ -293,6 +310,7 @@ export function serializeContextTemplate(context, name = '') {
     version: CONTEXT_VERSION,
     merge: normalized.merge,
     systemMessage: normalized.systemMessage,
+    lorebookMessage: normalized.lorebookMessage,
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };

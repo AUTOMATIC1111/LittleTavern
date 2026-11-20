@@ -76,7 +76,8 @@ const component = {
       return current.name !== saved.name
         || current.description !== saved.description
         || current.scanDepth !== saved.scanDepth
-        || current.tokenBudget !== saved.tokenBudget
+        || current.wordBudget !== saved.wordBudget
+        || current.enabled !== saved.enabled
         || current.recursiveScanning !== saved.recursiveScanning;
     }
   },
@@ -105,8 +106,9 @@ const component = {
           name: '',
           description: '',
           scanDepth: null,
-          tokenBudget: null,
+          wordBudget: null,
           recursiveScanning: false,
+          enabled: true,
           entries: [newEntry([])]
         });
         return;
@@ -134,7 +136,9 @@ const component = {
     <div class="lorebook-editor">
       <template v-if="lorebook">
         <article class="context-prompt lorebook-book" :class="{ changed: bookChanged }">
-          <div class="context-handle" aria-hidden="true"></div>
+          <div class="context-handle">
+            <button type="button" class="context-toggle" :class="{ on: lorebook.enabled !== false }" :aria-pressed="lorebook.enabled !== false" :title="lorebook.enabled === false ? 'Enable lorebook' : 'Disable lorebook'" @click="lorebook.enabled = lorebook.enabled === false">{{ lorebook.enabled === false ? 'OFF' : 'ON' }}</button>
+          </div>
           <div class="context-prompt-main">
             <div class="lorebook-book-row">
               <input v-model.trim="lorebook.name" type="text" class="lorebook-book-name" placeholder="Lorebook name" aria-label="Lorebook name" title="Name shown for this lorebook in editors and exports">
@@ -149,8 +153,8 @@ const component = {
                 <input v-model.number="lorebook.scanDepth" type="number" min="0" step="1" aria-label="Scan depth" title="How many recent messages are scanned for keys. Leave blank to use the default.">
               </label>
               <label class="lorebook-field">
-                <span>Token budget</span>
-                <input v-model.number="lorebook.tokenBudget" type="number" min="0" step="1" aria-label="Token budget" title="Maximum tokens this lorebook can add to the prompt. Leave blank to use the default.">
+                <span>Word budget</span>
+                <input v-model.number="lorebook.wordBudget" type="number" min="0" step="1" aria-label="Word budget" title="Maximum words this lorebook can add to the prompt. Leave blank for no limit.">
               </label>
               <label class="checkbox lorebook-checkbox" title="Allow activated entries to trigger other entries through their content.">
                 <input v-model="lorebook.recursiveScanning" type="checkbox" aria-label="Recursive scanning">
@@ -208,10 +212,150 @@ const component = {
   `
 };
 
+const LorebookTab = {
+  props: ['lorebook', 'characterName', 'index'],
+  computed: {
+    entries() {
+      return Array.isArray(this.lorebook?.entries) ? this.lorebook.entries : [];
+    },
+    bookTitle() {
+      if (!this.lorebook) return 'No lorebook';
+      const name = this.lorebook.name || 'Lorebook';
+      return this.lorebook.enabled === false ? `${name} (disabled)` : name;
+    },
+    constantEntries() {
+      return this.entries.filter(entry => entry.constant === true);
+    },
+    keyedEntries() {
+      return this.entries.filter(entry => entry.constant !== true);
+    }
+  },
+  methods: {
+    entryTitle(entry) {
+      return entry.comment || entry.name || `Entry ${entry.id ?? ''}`.trim();
+    },
+    positionLabel(entry) {
+      if (typeof entry.position === 'string' && entry.position.startsWith('depth:')) {
+        return `At depth ${entry.depth ?? 4} (${entry.role || 'system'})`;
+      }
+      const labels = {
+        before_char: 'Before character',
+        after_char: 'After character',
+        '2': "Before author's note",
+        '3': "After author's note",
+        '5': 'Before example messages',
+        '6': 'After example messages',
+        '7': 'Outlet'
+      };
+      return labels[entry.position] || 'Default';
+    }
+  },
+  template: `
+    <div class="lorebook-tab">
+      <header class="lorebook-tab-head">
+        <h2>{{ bookTitle }}</h2>
+        <p>{{ characterName }} · {{ entries.length === 1 ? '1 entry added' : entries.length + ' entries added' }}<template v-if="lorebook && lorebook.totalWords !== undefined"> · {{ lorebook.totalWords }} words</template></p>
+      </header>
+      <template v-if="entries.length">
+        <details v-if="constantEntries.length" class="lorebook-tab-group">
+          <summary>Always on ({{ constantEntries.length }})</summary>
+          <div class="lorebook-tab-list">
+            <article v-for="(entry, entryIndex) in constantEntries" :key="entry.id ?? entryIndex" class="lorebook-tab-entry">
+              <header class="lorebook-tab-entry-head">
+                <span class="lorebook-tab-entry-title">{{ entryTitle(entry) }}</span>
+                <span class="lorebook-tab-entry-meta">{{ positionLabel(entry) }}</span>
+                <span class="lorebook-tab-entry-meta">{{ entry.words }} words</span>
+                <span v-if="entry.matchedKeys && entry.matchedKeys.length" class="lorebook-tab-entry-meta">Words: {{ entry.matchedKeys.join(', ') }}</span>
+                <span v-if="entry.matchedSecondaryKeys && entry.matchedSecondaryKeys.length" class="lorebook-tab-entry-meta">Filter: {{ entry.matchedSecondaryKeys.join(', ') }}</span>
+              </header>
+              <pre class="lorebook-tab-content">{{ entry.content }}</pre>
+            </article>
+          </div>
+        </details>
+        <details v-if="keyedEntries.length" class="lorebook-tab-group" open>
+          <summary>Triggered by keys ({{ keyedEntries.length }})</summary>
+          <div class="lorebook-tab-list">
+            <article v-for="(entry, entryIndex) in keyedEntries" :key="entry.id ?? entryIndex" class="lorebook-tab-entry">
+              <header class="lorebook-tab-entry-head">
+                <span class="lorebook-tab-entry-title">{{ entryTitle(entry) }}</span>
+                <span class="lorebook-tab-entry-meta">{{ positionLabel(entry) }}</span>
+                <span class="lorebook-tab-entry-meta">{{ entry.words }} words</span>
+                <span v-if="entry.matchedKeys && entry.matchedKeys.length" class="lorebook-tab-entry-meta">Words: {{ entry.matchedKeys.join(', ') }}</span>
+                <span v-if="entry.matchedSecondaryKeys && entry.matchedSecondaryKeys.length" class="lorebook-tab-entry-meta">Filter: {{ entry.matchedSecondaryKeys.join(', ') }}</span>
+              </header>
+              <pre class="lorebook-tab-content">{{ entry.content }}</pre>
+            </article>
+          </div>
+        </details>
+      </template>
+      <p v-else class="lorebook-tab-empty">No lorebook entries were added for this message.</p>
+    </div>
+  `
+};
+
 export async function setup(api) {
-  api.ui.registerAnchor({
-    anchor: 'character.lorebook',
-    id: 'lorebooks.editor',
-    component
-  });
+  const LorebookButton = {
+    props: ['message', 'index'],
+    computed: {
+      busy() {
+        return api.activity.busy.value;
+      }
+    },
+    methods: {
+      async show() {
+        if (this.busy) return;
+        api.activity.begin('lorebooks');
+        try {
+          const context = await api.context.forMessage(this.index);
+          api.ui.openTemporaryTab({
+            label: 'Lorebook',
+            icon: 'icon-char-lorebook',
+            component: LorebookTab,
+            props: {
+              lorebook: context.lorebook || null,
+              characterName: context.characterName,
+              index: this.index
+            }
+          });
+        } catch (error) {
+          api.ui.notify(error.message);
+        } finally {
+          api.activity.end('lorebooks');
+        }
+      }
+    },
+    template: `
+      <button
+        type="button"
+        class="message-action"
+        title="Show added lorebook entries"
+        aria-label="Show added lorebook entries"
+        :disabled="busy"
+        @click="show"
+      >
+        <span class="icon icon-char-lorebook" aria-hidden="true"></span>
+      </button>
+    `
+  };
+
+  const disposers = [
+    api.ui.registerAnchor({
+      anchor: 'character.lorebook',
+      id: 'lorebooks.editor',
+      component
+    }),
+    api.ui.registerActionButton({
+      id: 'lorebooks.message',
+      component: LorebookButton,
+      scope: 'message',
+      menu: false,
+      label: 'Lorebook',
+      icon: 'icon-char-lorebook',
+      order: 22
+    })
+  ];
+
+  return () => {
+    for (const dispose of disposers) dispose();
+  };
 }
