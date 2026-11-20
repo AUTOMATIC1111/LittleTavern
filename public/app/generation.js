@@ -2,6 +2,7 @@ import { streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
 import { runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
+import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, end as endActivity } from '../extension-core/activity.js';
 import { collectGenerationOptions } from '../extension-core/registry.js';
@@ -266,6 +267,7 @@ export const generationMethods = {
         generationExtra,
         inputIndexMode: swipeIndex === null ? 'last-user' : 'none'
       });
+      generationExtra.lorebookKeywords = lorebookKeywords(built.lorebook);
       const prompt = built.messages;
       const requestOptions = collectGenerationOptions({
         chat: this.chatInfo(),

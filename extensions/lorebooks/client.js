@@ -351,7 +351,8 @@ export async function setup(api) {
       menu: false,
       label: 'Lorebook',
       icon: 'icon-char-lorebook',
-      order: 22
+      order: 22,
+      when: ({ message }) => Array.isArray(message?.extra?.lorebookKeywords) && message.extra.lorebookKeywords.length > 0
     })
   ];
 

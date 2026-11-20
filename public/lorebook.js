@@ -238,3 +238,17 @@ export function activateLorebook(book, messages, options = {}) {
     entries: activated
   };
 }
+
+export function lorebookKeywords(lorebook) {
+  const entries = Array.isArray(lorebook?.entries) ? lorebook.entries : [];
+  const groups = new Set();
+  for (const entry of entries) {
+    if (entry?.constant === true) continue;
+    const words = [
+      ...(Array.isArray(entry?.matchedKeys) ? entry.matchedKeys : []),
+      ...(Array.isArray(entry?.matchedSecondaryKeys) ? entry.matchedSecondaryKeys : [])
+    ].map(word => String(word).trim()).filter(Boolean);
+    if (words.length) groups.add([...new Set(words)].join(' '));
+  }
+  return [...groups];
+}

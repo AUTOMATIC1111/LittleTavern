@@ -24,6 +24,8 @@ Restart server after making changes that rely on server.
 
 To restart the server: kill in one command, then start with the simple nohup ... & echo $! command in a separate call, or else it hangs and waits forever.
 
+Don't be too hasty to implement things. If something has a hidden cost that the user may not realize, it's better to talk about it to him rather than blindly start working.
+
 Do not report about following any of those rules above, just follow them.
 
 Speak English to me.

@@ -75,7 +75,7 @@ public/parser.js: markdown parser and one-shot renderer with streaming HTML bloc
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
 public/prompt.js: prompt assembly for generation with lorebook insertion, on-demand message image parts, and appending stored message parts for context inspection
-public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, and position metadata
+public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
