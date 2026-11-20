@@ -354,7 +354,7 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(raw.extra_top, 'keep');
   assert.deepEqual(raw.data.extensions, {
     foo: 'bar',
-    little_tavern: { persona: true, persona_fields: ['description', 'personality'] }
+    little_tavern: { persona: true, persona_fields: ['description', 'personality'], creator_notes_plain: 'Best at dusk.' }
   });
   assert.equal(raw.data.name, 'Ines Vale');
   assert.equal(raw.data.personality, 'Calm');
@@ -398,6 +398,38 @@ test('returns full character card fields', async () => {
   assert.deepEqual(card.tags, ['quiet', 'watcher']);
   assert.equal(card.persona, true);
   assert.deepEqual(card.personaFields, ['description']);
+});
+
+test('stores creator notes as plain text for character subtitles', async () => {
+  await writeFile('characters/Plain Notes.json', JSON.stringify({
+    data: { name: 'Plain Notes', creator_notes: '<p>Old <strong>HTML</strong> note</p>' }
+  }));
+
+  let listed = (await characters.listCharacters(user)).find(character => character.id === 'Plain Notes');
+  assert.equal(listed.creatorNotes, 'Old HTML note');
+
+  const created = await characters.createCharacter(user, {
+    name: 'Markdown Notes',
+    creator_notes: '# Title\n\nA **bold** [link](https://example.test).'
+  });
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes.json'), 'utf8'));
+  assert.equal(raw.data.creator_notes, '# Title\n\nA **bold** [link](https://example.test).');
+  assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Title\n\nA bold link.');
+
+  listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
+  assert.equal(listed.creatorNotes, 'Title\n\nA bold link.');
+
+  const updated = await characters.updateCharacter(user, created.id, {
+    name: 'Markdown Notes',
+    creator_notes: '<p>New <em>plain</em> note</p>'
+  });
+  assert.equal(updated.creator_notes, '<p>New <em>plain</em> note</p>');
+
+  listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
+  assert.equal(listed.creatorNotes, 'New plain note');
+
+  const updatedRaw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes.json'), 'utf8'));
+  assert.equal(updatedRaw.data.extensions.little_tavern.creator_notes_plain, 'New plain note');
 });
 
 test('exports the stored card unchanged', async () => {
@@ -741,6 +773,7 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
     data: {
       name: 'Json Card',
       description: 'Stored as JSON',
+      creator_notes: '<p>Stored <strong>as</strong> JSON</p>',
       alternate_greetings: ['One', 'Two']
     }
   }));
@@ -755,4 +788,6 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
 
   const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Json Card.json'), 'utf8'));
   assert.deepEqual(raw.data.alternate_greetings, ['One', 'Two']);
+  assert.equal(raw.data.creator_notes, '<p>Stored <strong>as</strong> JSON</p>');
+  assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Stored as JSON');
 });

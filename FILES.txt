@@ -15,6 +15,7 @@ lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
+lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
 lib/settings.js: per-user settings read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence

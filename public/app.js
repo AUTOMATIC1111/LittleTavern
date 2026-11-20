@@ -126,12 +126,25 @@ app.directive('notes-preview', {
 });
 
 app.directive('autosize', {
-  mounted(element) {
+  mounted(element, binding) {
     element.classList.add('auto-grow');
+    const maxLines = Number(binding.value?.maxLines) || 0;
+    const maxHeight = () => {
+      if (maxLines < 1) return 0;
+      const styles = getComputedStyle(element);
+      const fontSize = Number.parseFloat(styles.fontSize) || 16;
+      const lineHeight = Number.parseFloat(styles.lineHeight) || fontSize * 1.45;
+      const padding = (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0);
+      const border = (Number.parseFloat(styles.borderTopWidth) || 0) + (Number.parseFloat(styles.borderBottomWidth) || 0);
+      return lineHeight * maxLines + padding + border;
+    };
     const resize = () => {
       if (!element.offsetParent) return;
       element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
+      const contentHeight = element.scrollHeight;
+      const limit = maxHeight();
+      element.style.height = `${limit ? Math.min(contentHeight, limit) : contentHeight}px`;
+      element.style.overflowY = limit && contentHeight > limit ? 'auto' : 'hidden';
       element.autosizeValue = element.value;
     };
     element.autosize = resize;
