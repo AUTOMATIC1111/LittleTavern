@@ -98,6 +98,7 @@ export const appOptions = {
       streamingReasoning: '',
       streamingParts: [],
       streamingHasContent: false,
+      streamingSettled: false,
       draftReasoningOpen: false,
       draftReasoningOverride: false,
       swipeTargetIndex: null,

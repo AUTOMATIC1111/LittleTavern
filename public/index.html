@@ -361,7 +361,7 @@
                 </div>
               </article>
 
-              <article v-if="(isGenerating || streamingText) && swipeTargetIndex === null" class="message draft">
+              <article v-if="(isGenerating && !streamingSettled || streamingText) && swipeTargetIndex === null" class="message draft">
                 <div class="message-gutter">
                   <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
                     <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">

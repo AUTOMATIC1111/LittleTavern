@@ -14,6 +14,7 @@ export const generationMethods = {
     this.streamingReasoning = '';
     this.streamingParts = [];
     this.streamingHasContent = false;
+    this.streamingSettled = false;
     this.draftReasoningOpen = false;
     this.draftReasoningOverride = false;
     this.swipeTargetIndex = null;
@@ -285,6 +286,8 @@ export const generationMethods = {
       const meta = generationMeta();
       const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
       finalized = true;
+      this.resetStreamState();
+      this.streamingSettled = true;
       if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
       await this.persistChat();
       if (added) {
@@ -302,6 +305,8 @@ export const generationMethods = {
       const added = snapshot
         ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
         : false;
+      this.resetStreamState();
+      this.streamingSettled = true;
       if (added) {
         await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
         try {
