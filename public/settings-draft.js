@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, shallowRef } from 'vue';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 
 const editors = reactive([]);
@@ -67,21 +67,21 @@ export async function openSettingsDraft({
 
   const applied = reactive(normalize(initial));
   const draft = reactive(cloneValue(applied));
-  let baseline = cloneValue(applied);
+  const baseline = shallowRef(cloneValue(applied));
 
   const controller = {
     id,
     draft,
     applied,
     hasChanges() {
-      return !valuesEqual(draft, baseline);
+      return !valuesEqual(draft, baseline.value);
     },
     changed(path) {
-      return !valuesEqual(valueAtPath(draft, path), valueAtPath(baseline, path));
+      return !valuesEqual(valueAtPath(draft, path), valueAtPath(baseline.value, path));
     },
     reset() {
-      baseline = cloneValue(applied);
-      replaceContents(draft, baseline);
+      baseline.value = cloneValue(applied);
+      replaceContents(draft, baseline.value);
     },
     async apply() {
       const value = normalize(cloneValue(draft));
@@ -93,11 +93,11 @@ export async function openSettingsDraft({
         await writeExtensionData(id, { ...current, ...value });
       }
       replaceContents(applied, value);
-      baseline = cloneValue(value);
+      baseline.value = cloneValue(value);
       if (onApply) onApply(value);
     },
     revert() {
-      replaceContents(draft, baseline);
+      replaceContents(draft, baseline.value);
     }
   };
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { effect } from 'vue';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { applySettingsDrafts, clearSettingsDrafts, openSettingsDraft, revertSettingsDrafts } from '../public/settings-draft.js';
 
@@ -45,6 +46,33 @@ test('loads stored settings over defaults, saves merged data, and reverts edits'
     assert.equal(settings.applied.format, 'markdown');
     assert.equal(settings.draft.format, 'markdown');
     assert.equal(settings.hasChanges(), false);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('dirty state stays reactive after applying', async () => {
+  const { env } = storageEnvironment({ format: 'plaintext' });
+  try {
+    const settings = await openSettingsDraft({
+      id: 'test',
+      defaults: { format: 'markdown' },
+      normalize: value => ({ format: value.format })
+    });
+
+    const seen = [];
+    const stop = effect(() => {
+      seen.push(settings.hasChanges());
+    });
+
+    settings.draft.format = 'markdown';
+    await applySettingsDrafts();
+    stop();
+
+    assert.equal(seen.includes(true), true);
+    assert.equal(seen.at(-1), false);
+    assert.equal(settings.changed('format'), false);
   } finally {
     clearSettingsDrafts();
     env.restore();

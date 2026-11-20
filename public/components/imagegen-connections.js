@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue';
 import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-draft.js';
@@ -58,23 +58,23 @@ export default {
       };
     }
 
-    let baseline = clone(snapshot());
+    const baseline = shallowRef(clone(snapshot()));
 
     function resetBaseline() {
-      baseline = clone(snapshot());
+      baseline.value = clone(snapshot());
     }
 
     const editor = registerSettingsDraft({
       id: 'imagegen-connections',
-      hasChanges: () => !valuesEqual(snapshot(), baseline),
-      changed: path => !valuesEqual(valueAtPath(snapshot(), path), valueAtPath(baseline, path)),
+      hasChanges: () => !valuesEqual(snapshot(), baseline.value),
+      changed: path => !valuesEqual(valueAtPath(snapshot(), path), valueAtPath(baseline.value, path)),
       reset: resetBaseline,
       async apply() {
         await persist();
         resetBaseline();
       },
       revert() {
-        const value = clone(baseline);
+        const value = clone(baseline.value);
         state.draftName = value.draftName;
         state.draft = value.draft;
         state.clearedSecrets = value.clearedSecrets;
