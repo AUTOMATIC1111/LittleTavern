@@ -124,10 +124,16 @@
             <div class="panel-body">
               <template v-if="selectedCharacter">
                 <div class="list">
-                  <button type="button" class="list-item chat-item new-chat-item" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
-                    <span class="item-title">New chat</span>
-                    <span class="chat-preview">Start a fresh conversation</span>
-                  </button>
+                  <div class="new-chat-row">
+                    <button type="button" class="list-item chat-item new-chat-item" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+                      <span class="item-title">New chat</span>
+                      <span class="chat-preview">Start a fresh conversation</span>
+                    </button>
+                    <button type="button" class="list-item new-chat-item new-chat-import" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
+                      <span class="icon icon-chat-import" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                  <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden-file" @change="importChatFile">
                   <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
                     <button type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                       <span class="item-title">{{ chat.name }}</span>
@@ -142,8 +148,8 @@
                       <button type="button" class="icon-button chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
                         <span class="icon icon-rename" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="icon-button chat-action" title="Download chat" aria-label="Download chat" @click="downloadChat(chat)">
-                        <span class="icon icon-download" aria-hidden="true"></span>
+                      <button type="button" class="icon-button chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
+                        <span class="icon icon-export" aria-hidden="true"></span>
                       </button>
                       <button type="button" class="icon-button chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
                         <span class="icon icon-delete" aria-hidden="true"></span>

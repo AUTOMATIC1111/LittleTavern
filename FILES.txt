@@ -54,6 +54,7 @@ public/primitives.js: shared plain object guard and message reasoning lookup
 public/session-prefs.js: per-user panel, character list, last chat, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, timing merge, generation extras, and swipe and greeting message shapes
+public/chat-file.js: chat jsonl file detection, filename to chat name, and jsonl header and message parsing for import
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery

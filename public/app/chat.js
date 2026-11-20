@@ -5,6 +5,7 @@ import { normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { swipeExtraKeys, promptTransforms } from '../extension-core/registry.js';
 import { emptyCharacterForm } from '../forms.js';
+import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat } from '../session-prefs.js';
 
 function applyPromptTransforms(messages, context) {
@@ -74,6 +75,36 @@ export const chatMethods = {
     document.body.appendChild(link);
     link.click();
     link.remove();
+  },
+  triggerChatImport() {
+    if (this.extensionBusy || this.fileImporting || !this.selectedCharacter) return;
+    this.$refs.chatImportInput?.click();
+  },
+  async importChatFile(event) {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+    try {
+      await this.importChatFromFile(file);
+    } catch (error) {
+      this.showError(error.message, 'Import failed');
+    }
+  },
+  async importChatFromFile(file) {
+    if (!this.selectedCharacter) throw new Error('Select a character before importing a chat');
+    if (this.extensionBusy || this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    const parsed = parseChatJsonl(await file.text());
+    const data = await httpApi.createChat(this.selectedCharacter.id, {
+      name: chatNameFromFile(file.name),
+      header: parsed.header,
+      messages: parsed.messages
+    });
+    await this.loadChats(this.selectedCharacter);
+    if (!(await this.openChat({ name: data.chat.name }))) {
+      throw new Error(this.lastErrorMessage || 'Imported chat could not be opened');
+    }
+    return data.chat;
   },
   async startNewChat() {
     if (this.extensionBusy || !this.selectedCharacter) return;

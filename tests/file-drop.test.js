@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
 import { installFileDrop } from '../public/file-drop.js';
 import { looksLikeCharacterCard, looksLikeContextTemplate, looksLikeSillyTavernPreset } from '../public/card-files.js';
+import { chatNameFromFile, isChatJsonlFile, parseChatJsonl } from '../public/chat-file.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resetExtensionState } from './support/reset.js';
 
@@ -220,6 +221,33 @@ test('context template detection accepts only LittleTavern context files', async
     JSON.stringify({ temperature: 1, prompts: [{ identifier: 'main', content: 'x' }] }),
     'preset.json'
   )), true);
+});
+
+test('chat jsonl files are recognized by name or mime type', () => {
+  assert.equal(isChatJsonlFile(fileLike('', 'Chat.jsonl')), true);
+  assert.equal(isChatJsonlFile(fileLike('', 'chat', 'application/jsonl')), true);
+  assert.equal(isChatJsonlFile(fileLike('', 'chat', 'application/x-ndjson')), true);
+  assert.equal(isChatJsonlFile(fileLike('', 'chat.json')), false);
+  assert.equal(chatNameFromFile('My chat.jsonl'), 'My chat');
+});
+
+test('chat jsonl parsing keeps the header and messages and ignores a truncated final line', () => {
+  const text = [
+    '{"chat_metadata":{"note":"keep"}}',
+    '{"name":"A","mes":"hello"}',
+    '{"name":"B","mes":"hi"}',
+    '{"name":"trunc'
+  ].join('\r\n');
+  const parsed = parseChatJsonl(`\uFEFF${text}`);
+  assert.deepEqual(parsed.header, { chat_metadata: { note: 'keep' } });
+  assert.deepEqual(parsed.messages, [
+    { name: 'A', mes: 'hello' },
+    { name: 'B', mes: 'hi' }
+  ]);
+  assert.equal(parsed.warnings.length, 1);
+  assert.throws(() => parseChatJsonl(''), /empty/);
+  assert.throws(() => parseChatJsonl('[]'), /header/);
+  assert.throws(() => parseChatJsonl('{"a":1}\nnot json\n{"b":2}'), /line 2/);
 });
 
 test('dropped files show the handler toast or an unsupported file toast', async () => {

@@ -1,6 +1,7 @@
 import { installFileDrop as installWindowFileDrop } from '../file-drop.js';
 import { registerImportHandler, resolveImportHandler } from '../extension-core/imports.js';
 import { looksLikeCharacterCard, looksLikeImportableContext } from '../card-files.js';
+import { isChatJsonlFile } from '../chat-file.js';
 import { contextTemplateName } from '../context.js';
 
 export const filesMethods = {
@@ -50,10 +51,18 @@ export const filesMethods = {
       inspect: file => looksLikeImportableContext(file),
       handle: importContextTemplate
     });
+
+    const removeChatHandler = registerImportHandler({
+      id: 'base.chat',
+      order: 2,
+      inspect: file => isChatJsonlFile(file),
+      handle: file => this.importChatFromFile(file)
+    });
     const removeCharacterHandler = this.importHandlerCleanup;
     this.importHandlerCleanup = () => {
       removeCharacterHandler();
       removeContextHandler();
+      removeChatHandler();
     };
   },
   async handleDroppedFiles(files) {
