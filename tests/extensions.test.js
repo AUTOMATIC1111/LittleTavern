@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-js', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'context-compaction', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'stats', 'tarot', 'tool-js', 'tool-roll', 'tool-web']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -68,7 +68,8 @@ test('applies multiple extension changes in one write', async () => {
     'stats': false,
     'tool-js': false,
     'tarot': false,
-    'tool-roll': false
+    'tool-roll': false,
+    'tool-web': false
   });
   assert.ok(list.every(item => item.enabled === false));
 
@@ -106,7 +107,8 @@ test('applies multiple extension changes in one write', async () => {
     'stats': true,
     'tool-js': true,
     'tarot': true,
-    'tool-roll': true
+    'tool-roll': true,
+    'tool-web': true
   });
   assert.ok(restored.every(item => item.enabled === true));
 });

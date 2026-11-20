@@ -127,6 +127,11 @@ extensions/tool-roll/client.js: dice roller tool definition, result text format,
 extensions/tool-roll/style.css: roll card and dice styles
 extensions/tool-js/manifest.json: JavaScript tool extension manifest
 extensions/tool-js/client.js: JavaScript tool definition and async code runner
+extensions/tool-web/manifest.json: web tools extension manifest
+extensions/tool-web/client.js: web_search and web_fetch tool definitions and extension server calls
+extensions/tool-web/server.js: search and fetch routes, public address checks, redirect following, page cache, and chunk pagination
+extensions/tool-web/html.js: tolerant HTML parser, entity decoding, and readable text extraction with markdown links and tables
+extensions/tool-web/search.js: DuckDuckGo and Bing result parsing, redirect unwrapping, and markdown formatting
 extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
 extensions/logprobs/style.css: logprobs extension styles
@@ -180,6 +185,7 @@ tests/image-tab-actions.test.js: image tab action registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
+tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/message-context.test.js: context map tools inclusion, exact counts, and reasoning index tests
