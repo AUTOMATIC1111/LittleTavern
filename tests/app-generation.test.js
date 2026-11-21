@@ -299,3 +299,61 @@ test('streams reasoning according to the mode and manual override', async () => 
     await harness.dispose();
   }
 });
+
+test('rolls back generated content and images when the assistant save fails', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('PUT', '/api/characters/iris/chats/tavern', () => env.json({ error: 'disk full' }, { status: 500 }));
+  env.route('POST', '/api/characters/iris/images', () => ({
+    image: { id: 'img-unsaved', path: '/images/img-unsaved', mime: 'image/png', width: 4, height: 5 }
+  }));
+  env.route('DELETE', /^\/api\/characters\/iris\/images\/img-unsaved$/, () => ({ deleted: 'img-unsaved' }));
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_paint', name: 'paint', argumentsDelta: '{"prompt":"a tree"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Here it is.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const unregister = registerTool({
+    id: 'paint',
+    name: 'paint',
+    description: 'Paint a picture.',
+    hidden: true,
+    parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'], additionalProperties: false },
+    execute() {
+      return {
+        content: 'Painted.',
+        display: '',
+        images: [{ base64: 'AAECAw==', mime: 'image/png', width: 4, height: 5 }]
+      };
+    }
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { paint: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Paint it.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.messages[0].mes, 'Paint it.');
+    const toast = app.activeToasts.find(item => item.type === 'error');
+    assert.equal(toast.title, 'Save failed');
+    assert.match(toast.message, /disk full/);
+    assert.equal(harness.requests('DELETE', '/api/characters/iris/images/img-unsaved').length, 1);
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});

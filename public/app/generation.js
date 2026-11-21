@@ -1,4 +1,4 @@
-import { streamGenerate } from '../http.js';
+import { api as httpApi, streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
 import { runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
@@ -245,6 +245,9 @@ export const generationMethods = {
       images: []
     };
     let finalized = false;
+    let generatedIndex = null;
+    let previousSwipeMessage = null;
+    let imagesBeforeGeneration = null;
     const generationMeta = () => {
       const meta = {
         model: generationState.model,
@@ -272,6 +275,11 @@ export const generationMethods = {
       });
     };
     const finalize = async (snapshot, meta) => {
+      if (snapshot) {
+        generatedIndex = swipeIndex === null ? this.messages.length : swipeIndex;
+        previousSwipeMessage = swipeIndex === null ? null : (cloneMessages([this.messages[swipeIndex]])[0] || null);
+        imagesBeforeGeneration = new Set(this.serverImages instanceof Set ? this.serverImages : []);
+      }
       const added = snapshot
         ? (swipeIndex === null
           ? this.finalizeAssistantMessage(snapshot, meta, generationExtra)
@@ -283,6 +291,35 @@ export const generationMethods = {
       if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
       return added;
     };
+    const discardGeneratedResponse = async () => {
+      if (generatedIndex === null) return;
+      if (swipeIndex === null) {
+        if (this.messages.length > generatedIndex) this.messages.splice(generatedIndex);
+      } else if (previousSwipeMessage) {
+        this.messages.splice(generatedIndex, 1, previousSwipeMessage);
+      }
+      const known = imagesBeforeGeneration instanceof Set ? imagesBeforeGeneration : new Set();
+      const addedImages = [...(this.serverImages instanceof Set ? this.serverImages : [])]
+        .filter(id => !known.has(id));
+      for (const id of addedImages) {
+        this.serverImages.delete(id);
+        if (!this.selectedCharacter) continue;
+        try {
+          await httpApi.deleteCharacterImage(this.selectedCharacter.id, id);
+        } catch (error) {
+          console.error('Failed to remove unsaved generated image', error);
+        }
+      }
+      generatedIndex = null;
+      previousSwipeMessage = null;
+      imagesBeforeGeneration = null;
+      this.refreshChatSummary();
+    };
+    const handlePersistFailure = async persistError => {
+      if (persistError?.status !== 409) await discardGeneratedResponse();
+      this.showError(persistError.message, 'Save failed');
+    };
+
     if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
     try {
@@ -334,7 +371,12 @@ export const generationMethods = {
       });
 
       const added = await finalize(this.generationSnapshot(), generationMeta());
-      await this.persistChat();
+      try {
+        await this.persistChat();
+      } catch (persistError) {
+        await handlePersistFailure(persistError);
+        return;
+      }
       if (added) notifyMessagesChanged();
       await this.loadChats(this.selectedCharacter);
     } catch (error) {
@@ -345,7 +387,7 @@ export const generationMethods = {
           await this.persistChat();
           notifyMessagesChanged();
         } catch (persistError) {
-          this.showError(persistError.message, 'Save failed');
+          await handlePersistFailure(persistError);
         }
       }
       if (!aborted) this.showError(error.message, 'Backend error');
