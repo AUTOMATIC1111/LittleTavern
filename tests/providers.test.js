@@ -588,3 +588,32 @@ test('deletes providers and picks a new default', async () => {
   assert.equal(result.providers[0].id, 'two');
   assert.equal(result.defaultProvider, 'two');
 });
+
+test('keeps logprobs without content as normal tokens unless reasoning is present', async () => {
+  const user = { handle: 'logprobs-phase-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"delta":{"reasoning_content":"Hmm"},"logprobs":{"content":[{"token":"Hm","logprob":-0.1}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":""},"logprobs":{"content":[{"token":"bye","logprob":-0.2}]},"finish_reason":"stop"}]}\n\n',
+    'data: {"choices":[{"delta":{},"logprobs":{"content":[{"token":"end","logprob":-0.3}]},"finish_reason":null}]}\n\n',
+    'data: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    logprobs: 2
+  }, { fetch: fakeFetch }));
+
+  const tokens = events
+    .filter(event => event.type === 'logprobs')
+    .flatMap(event => event.tokens);
+  assert.deepEqual(tokens.map(token => [token.token, token.reasoning]), [
+    ['Hm', true],
+    ['bye', false],
+    ['end', false]
+  ]);
+});
