@@ -5,6 +5,7 @@ import { createSandboxHtml, setup } from '../extensions/tool-js/client.js';
 test('builds a sandboxed document with no network access', () => {
   const html = createSandboxHtml('return 1;', 'run-1');
   assert.ok(html.includes("default-src 'none'"));
+  assert.ok(html.includes('worker-src blob:'));
   assert.ok(html.includes('run-1'));
   assert.ok(html.includes('return 1;'));
 });
@@ -29,6 +30,6 @@ test('registers the JavaScript sandbox tool', () => {
   assert.equal(tool.id, 'js');
   assert.equal(tool.name, 'js');
   assert.equal(tool.hidden, true);
-  assert.match(tool.description, /sandbox/);
+  assert.match(tool.description, /worker/);
   assert.match(tool.description, /5 seconds/);
 });

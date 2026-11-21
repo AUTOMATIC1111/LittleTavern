@@ -1,10 +1,19 @@
 const MAX_OUTPUT = 16000;
 const RUN_TIMEOUT_MS = 5000;
 
-function sandboxBootstrap(runId, source) {
+function sandboxWorker(runId, source) {
   const MAX_OUTPUT = 16000;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const lines = [];
+
+  const blocked = () => {
+    throw new Error('Network access is disabled in the sandbox');
+  };
+  for (const name of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts']) {
+    try {
+      Object.defineProperty(globalThis, name, { value: blocked, writable: false, configurable: false });
+    } catch {}
+  }
 
   function formatValue(value) {
     if (typeof value === 'string') return value;
@@ -51,7 +60,7 @@ function sandboxBootstrap(runId, source) {
   }
 
   const respond = (ok, content) => {
-    parent.postMessage({ id: runId, ok, content: truncate(content) }, '*');
+    postMessage({ id: runId, ok, content: truncate(content) });
   };
 
   (async () => {
@@ -70,9 +79,55 @@ function sandboxBootstrap(runId, source) {
   })();
 }
 
+function sandboxFrame(runId, source, workerSource) {
+  let worker = null;
+  let workerUrl = '';
+
+  const stop = () => {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+    }
+    if (workerUrl) {
+      URL.revokeObjectURL(workerUrl);
+      workerUrl = '';
+    }
+  };
+
+  addEventListener('message', event => {
+    if (event.data && event.data.id === runId && event.data.stop === true) stop();
+  });
+
+  try {
+    const code = `(${workerSource})(${JSON.stringify(runId)}, ${JSON.stringify(source)});`;
+    workerUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    worker = new Worker(workerUrl);
+    worker.onmessage = event => {
+      parent.postMessage(event.data, '*');
+      stop();
+    };
+    worker.onerror = event => {
+      parent.postMessage({
+        id: runId,
+        ok: false,
+        content: `Error:\n${event.message || 'Sandbox worker failed'}`
+      }, '*');
+      stop();
+    };
+    addEventListener('unload', stop);
+  } catch (error) {
+    parent.postMessage({
+      id: runId,
+      ok: false,
+      content: `Error:\n${error && error.message ? error.message : String(error)}`
+    }, '*');
+  }
+}
+
 export function createSandboxHtml(source, runId) {
   const encodedSource = JSON.stringify(String(source ?? '')).replace(/</g, '\\u003c');
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'none';"><title>JavaScript sandbox</title></head><body><script>(${sandboxBootstrap.toString()})(${JSON.stringify(runId)}, ${encodedSource});</script></body></html>`;
+  const encodedWorker = JSON.stringify(sandboxWorker.toString()).replace(/</g, '\\u003c');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'none';"><title>JavaScript sandbox</title></head><body><script>(${sandboxFrame.toString()})(${JSON.stringify(runId)}, ${encodedSource}, ${encodedWorker});</script></body></html>`;
 }
 
 function createRunId() {
@@ -99,6 +154,9 @@ async function runSandboxed(source) {
     const cleanup = () => {
       if (timer !== null) clearTimeout(timer);
       window.removeEventListener('message', onMessage);
+      try {
+        iframe.contentWindow?.postMessage({ id: runId, stop: true }, '*');
+      } catch {}
       if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     };
 
@@ -145,7 +203,7 @@ export function setup(api) {
     id: 'js',
     name: 'js',
     hidden: true,
-    description: 'Execute JavaScript code and get its output. The code runs as the body of an async function inside an isolated sandbox without network access, and stops after 5 seconds. Top-level await is allowed. Use return to send a value back; console.log output is captured too. The code and its output are not shown to the user, only returned to you.',
+    description: 'Execute JavaScript code and get its output. The code runs as the body of an async function inside an isolated worker without network access, and stops after 5 seconds. Top-level await is allowed. Use return to send a value back; console.log output is captured too. The code and its output are not shown to the user, only returned to you.',
     summary: 'Run JavaScript in a sandbox and return its output to the model.',
     parameters: {
       type: 'object',
