@@ -1,0 +1,5 @@
+{
+  "name": "Message mass delete",
+  "version": "1.0.0",
+  "description": "Delete a run of messages from a chosen message to the end of the chat."
+}

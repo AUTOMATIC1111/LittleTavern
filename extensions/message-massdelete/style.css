@@ -1,0 +1,42 @@
+.icon-massdelete {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M17%202.2a1.3%201.3%200%200%201%202.3%201.2l-3.7%207-2.3-1.2%203.7-7Z%22%2F%3E%3Cpath%20d%3D%22M10.2%2010.2l5.6%202.8c1.3%202.8%201.2%205.8-.5%207.8-1.5.5-3.2.7-4.8.6l1.3-2.9-2.7%202.6c-2.3-.3-4.5-1.1-6.3-2.3%203.1-1.6%205.6-4.5%207.4-8.6Z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+body.message-massdelete-mode,
+body.message-massdelete-mode * {
+  cursor: crosshair !important;
+}
+
+.message-massdelete-overlay {
+  position: fixed;
+  z-index: 3200;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.message-massdelete-box {
+  position: absolute;
+}
+
+.message-massdelete-box::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 12px;
+  background: rgba(224, 34, 34, 0.24);
+}
+
+.message-massdelete-x {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ff3b3b;
+  text-shadow: #ff3b3b 0px 0px 8px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.9;
+  user-select: none;
+}

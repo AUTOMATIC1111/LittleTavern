@@ -119,6 +119,9 @@ extensions/message-branch/style.css: message branch extension styles
 extensions/message-copy/manifest.json: message copy extension manifest
 extensions/message-copy/client.js: message copying with markdown and plain text settings
 extensions/message-copy/style.css: message copy extension styles
+extensions/message-massdelete/manifest.json: message mass delete extension manifest
+extensions/message-massdelete/client.js: chatbox menu action, hover range selection overlay, and single-change range deletion
+extensions/message-massdelete/style.css: mass delete cursor, selection rectangle, and X mark styles
 extensions/message-impersonate/manifest.json: message impersonate extension manifest
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
 extensions/message-impersonate/style.css: message impersonate extension styles
@@ -208,6 +211,7 @@ tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
+tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
