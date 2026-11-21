@@ -287,3 +287,21 @@ test('incremental rendering matches one-shot rendering for every split', () => {
     assert.equal(chunked, parseMarkdown(text), `split at ${index}`);
   }
 });
+
+test('keeps HTML tags literal inside inline code spans', () => {
+  const image = parseMarkdown('Use `<img>` here');
+  assert.ok(image.includes('<code>&lt;img&gt;</code>'));
+  assert.equal(image.includes('<img'), false);
+
+  const disabled = parseMarkdown('Use `<img>` here', { images: false });
+  assert.ok(disabled.includes('<code>&lt;img&gt;</code>'));
+
+  const block = parseMarkdown('Use `<div class="x">` here');
+  assert.ok(block.includes('<code>&lt;div class=&quot;x&quot;&gt;</code>'));
+  assert.equal(block.includes('<div'), false);
+
+  const mixed = parseMarkdown('Before <span>x</span> `a <b> c` after <b>y</b>');
+  assert.ok(mixed.includes('<span>x</span>'));
+  assert.ok(mixed.includes('<code>a &lt;b&gt; c</code>'));
+  assert.ok(mixed.includes('<b>y</b>'));
+});

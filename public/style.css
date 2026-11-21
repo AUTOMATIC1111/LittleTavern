@@ -2473,6 +2473,11 @@ input[type="color"]::-webkit-color-swatch {
   border-radius: 8px;
 }
 
+.message-body svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .markdown-link {
   color: var(--accent-strong);
   text-decoration: underline;

@@ -89,6 +89,7 @@ export function findTagEnd(source, from) {
       if (char === quote) quote = '';
       continue;
     }
+    if (char === '<') return -1;
     if (char === '"' || char === "'") quote = char;
     else if (char === '>') return index;
   }
@@ -144,7 +145,7 @@ function parseAttributes(source) {
       }
     }
 
-    attributes.push([name.toLowerCase(), value]);
+    attributes.push([name, value]);
   }
 
   return attributes;
@@ -159,6 +160,7 @@ function parseOpenTag(rawTag) {
   if (!match) return null;
   return {
     tag: match[1].toLowerCase(),
+    name: match[1],
     attributes: parseAttributes(body.slice(match[0].length)),
     selfClosing
   };
@@ -248,6 +250,7 @@ function sanitizeAttributes(attributes, tag, options) {
     const name = rawName.toLowerCase();
     if (!ATTRIBUTE_NAME.test(name)) continue;
     if (name.startsWith('on') || BLOCKED_ATTRIBUTES.has(name)) continue;
+    const outputName = options.svg ? rawName : name;
 
     if (name === 'style') {
       const style = sanitizeStyleAttribute(rawValue ?? '', options);
@@ -257,7 +260,7 @@ function sanitizeAttributes(attributes, tag, options) {
 
     if (URL_ATTRIBUTES.has(name)) {
       if (!safeUrl(name, rawValue ?? '', options)) continue;
-      output.push([name, decodeEntities(rawValue ?? '')]);
+      output.push([outputName, decodeEntities(rawValue ?? '')]);
       continue;
     }
 
@@ -266,7 +269,7 @@ function sanitizeAttributes(attributes, tag, options) {
       continue;
     }
 
-    output.push([name, rawValue === null ? null : decodeEntities(rawValue)]);
+    output.push([outputName, rawValue === null ? null : decodeEntities(rawValue)]);
   }
 
   if (tag === 'a' && output.some(([name]) => name === 'href')) {
@@ -308,30 +311,34 @@ function applyImageDimensions(tag, attributes, options) {
 }
 
 function sanitizeTag(openTag, options) {
-  const { tag, attributes, selfClosing } = openTag;
+  const { tag, name, attributes, selfClosing } = openTag;
   if (DROP_TAGS.has(tag)) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
 
   const sanitized = applyImageDimensions(tag, sanitizeAttributes(attributes, tag, options), options);
   const rendered = renderAttributes(sanitized);
-  if (selfClosing && !VOID_TAGS.has(tag)) return `<${tag}${rendered}></${tag}>`;
-  return `<${tag}${rendered}>`;
+  const outputTag = options.svg ? name : tag;
+  if (selfClosing && !VOID_TAGS.has(tag)) return `<${outputTag}${rendered}></${outputTag}>`;
+  return `<${outputTag}${rendered}>`;
 }
 
-function closingTag(tag, options) {
-  if (DROP_TAGS.has(tag) || DROP_CONTENT_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
+function closingTag(name, tag, options) {
+  if (DROP_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
+  if (DROP_CONTENT_TAGS.has(tag) && !(options.svg && tag === 'title')) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
-  return `</${tag}>`;
+  return `</${options.svg ? name : tag}>`;
 }
 
 export function sanitizeHtml(input, options = {}) {
   const settings = {
     images: options.images !== false,
-    imageMetadata: options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : null
+    imageMetadata: options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : null,
+    svg: options.svg === true
   };
   const source = String(input ?? '');
   let output = '';
   let index = 0;
+  let svgDepth = settings.svg ? 1 : 0;
 
   while (index < source.length) {
     const open = source.indexOf('<', index);
@@ -370,7 +377,9 @@ export function sanitizeHtml(input, options = {}) {
       }
       const end = findTagEnd(source, open + 2);
       if (end === -1) break;
-      output += closingTag(match[1].toLowerCase(), settings);
+      const tag = match[1].toLowerCase();
+      output += closingTag(match[1], tag, { ...settings, svg: svgDepth > 0 });
+      if (tag === 'svg' && svgDepth > 0) svgDepth -= 1;
       index = end + 1;
       continue;
     }
@@ -393,6 +402,7 @@ export function sanitizeHtml(input, options = {}) {
     }
 
     const { tag, selfClosing } = parsed;
+    const inSvgTag = svgDepth > 0 || tag === 'svg';
 
     if (tag === 'style') {
       if (selfClosing) {
@@ -412,7 +422,7 @@ export function sanitizeHtml(input, options = {}) {
       continue;
     }
 
-    if (DROP_CONTENT_TAGS.has(tag)) {
+    if (DROP_CONTENT_TAGS.has(tag) && !(inSvgTag && tag === 'title')) {
       if (selfClosing) {
         index = end + 1;
         continue;
@@ -422,7 +432,8 @@ export function sanitizeHtml(input, options = {}) {
       continue;
     }
 
-    output += sanitizeTag(parsed, settings);
+    output += sanitizeTag(parsed, { ...settings, svg: inSvgTag });
+    if (tag === 'svg' && !selfClosing) svgDepth += 1;
     index = end + 1;
   }
 

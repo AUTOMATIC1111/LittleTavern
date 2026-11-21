@@ -83,9 +83,24 @@ class HtmlProtector {
 function protectInlineHtml(text, options, protector) {
   let output = '';
   let index = 0;
+  let svgDepth = 0;
 
   while (index < text.length) {
     const open = text.indexOf('<', index);
+    const tick = findUnescaped(text, '`', index);
+
+    if (tick !== -1 && (open === -1 || tick < open)) {
+      const runLength = backtickRunLength(text, tick);
+      const close = findClosingBackticks(text, tick + runLength, runLength);
+      if (close === -1) {
+        output += text.slice(index);
+        break;
+      }
+      output += text.slice(index, close + runLength);
+      index = close + runLength;
+      continue;
+    }
+
     if (open === -1) {
       output += text.slice(index);
       break;
@@ -134,6 +149,7 @@ function protectInlineHtml(text, options, protector) {
     const rawTag = text.slice(open, end + 1);
     const tag = tagMatch[1].toLowerCase();
     const closing = rawTag.startsWith('</');
+    const selfClosing = /\/\s*>$/.test(rawTag);
 
     if (!closing && HTML_RAW_TEXT_TAGS.has(tag)) {
       const close = text.slice(end + 1).search(new RegExp(`</\\s*${escapeRegExp(tag)}\\b`, 'i'));
@@ -143,8 +159,12 @@ function protectInlineHtml(text, options, protector) {
       continue;
     }
 
-    const sanitized = sanitizeHtml(rawTag, options);
+    const sanitized = sanitizeHtml(rawTag, { ...options, svg: svgDepth > 0 || tag === 'svg' });
     if (sanitized) output += protector.add(sanitized);
+    if (tag === 'svg') {
+      if (closing) svgDepth = Math.max(0, svgDepth - 1);
+      else if (!selfClosing) svgDepth += 1;
+    }
     index = end + 1;
   }
 
@@ -386,6 +406,21 @@ function parseAutolink(text, open) {
   const url = normalizeUrl(target);
   if (!url) return null;
   return { target, url, end: close + 4 };
+}
+
+function svgFenceSource(lang, content) {
+  const language = String(lang ?? '').toLowerCase();
+  if (language && language !== 'svg') return null;
+  const tagged = language === 'svg';
+  const source = content.join('\n').trimStart();
+  if (!source) return tagged ? '' : null;
+  if (/^<\?xml\b/i.test(source) && !/\?>/i.test(source)) return tagged ? '' : null;
+  const body = source.replace(/^(?:<\?xml[\s\S]*?\?>\s*)?(?:<!DOCTYPE[^>]*>\s*)?/i, '').trimStart();
+  if (/^<svg(?=[\s/>]|$)/i.test(body)) return body;
+  if (!tagged) return null;
+  const lower = body.toLowerCase();
+  if (lower === '' || '<svg'.startsWith(lower) || lower.startsWith('<!doctype')) return '';
+  return null;
 }
 
 function backtickRunLength(text, start) {
@@ -733,6 +768,8 @@ export class MarkdownStreamParser {
     const { type, content, lang, hasHeader } = block;
 
     if (type === 'code') {
+      const svg = this.html ? svgFenceSource(lang, content) : null;
+      if (svg !== null) return svg ? sanitizeHtml(svg, { images: this.images, imageMetadata: this.imageMetadata }) : '';
       const codeEscaped = content.map(escapeHtml).join('\n');
       const langEscaped = escapeHtml(lang);
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;

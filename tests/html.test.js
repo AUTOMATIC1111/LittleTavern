@@ -143,3 +143,133 @@ test('renders markdown mixed with HTML tags for notes', () => {
   assert.ok(html.includes('<strong>bold</strong>'));
   assert.ok(html.includes('<span style="color: red">red</span>'));
 });
+
+test('preserves case-sensitive SVG attributes and element names', () => {
+  const html = sanitizeHtml('<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="red"/></linearGradient></defs><rect fill="url(#g)" width="10" height="10"/></svg>');
+  assert.ok(html.includes('viewBox="0 0 100 100"'));
+  assert.ok(html.includes('preserveAspectRatio="xMidYMid"'));
+  assert.ok(html.includes('<linearGradient id="g" gradientUnits="userSpaceOnUse">'));
+  assert.ok(html.includes('</linearGradient>'));
+  assert.equal(html.includes('viewbox='), false);
+  assert.equal(html.includes('lineargradient'), false);
+});
+
+test('sanitizes script and handlers inside SVG while keeping titles', () => {
+  const html = sanitizeHtml('<svg viewBox="0 0 10 10" onload="alert(1)"><title>Chart</title><script>alert(1)</script><a xlink:href="javascript:alert(1)">x</a></svg>');
+  assert.ok(html.includes('<title>Chart</title>'));
+  assert.ok(html.includes('<svg viewBox="0 0 10 10">'));
+  assert.equal(html.includes('onload'), false);
+  assert.equal(html.includes('script'), false);
+  assert.equal(html.includes('javascript'), false);
+});
+
+test('renders SVG blocks and inline SVG through markdown', () => {
+  const block = parseMarkdown('<svg viewBox="0 0 10 10">\n<path d="M0 0L10 10"/>\n</svg>');
+  assert.ok(block.includes('<svg viewBox="0 0 10 10">'));
+  assert.ok(block.includes('<path d="M0 0L10 10"></path>'));
+
+  const inline = parseMarkdown('Look <svg viewBox="0 0 10 10"><linearGradient id="g"/></svg> here');
+  assert.ok(inline.includes('<svg viewBox="0 0 10 10"><linearGradient id="g"></linearGradient></svg>'));
+});
+
+test('streamed SVG matches whole SVG', () => {
+  const source = '<svg viewBox="0 0 10 10">\n<linearGradient id="g" gradientUnits="userSpaceOnUse"/>\n</svg>';
+  const expected = parseMarkdown(source);
+  const chunks = source.match(/[\s\S]{1,3}/g);
+  assert.equal(renderWithChunks(source, chunks), expected);
+});
+
+test('renders SVG inside markdown blockquotes', () => {
+  const oneLine = parseMarkdown('> <svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>');
+  assert.ok(oneLine.includes('<blockquote><svg viewBox="0 0 10 10">'));
+  assert.ok(oneLine.includes('<path d="M0 0L10 10"></path></svg></blockquote>'));
+
+  const multiLine = parseMarkdown('> Look:\n> <svg viewBox="0 0 10 10">\n> <linearGradient id="g" gradientUnits="userSpaceOnUse"/>\n> </svg>');
+  assert.ok(multiLine.includes('<blockquote><p class="markdown-paragraph">Look:</p><svg viewBox="0 0 10 10">'));
+  assert.ok(multiLine.includes('<linearGradient id="g" gradientUnits="userSpaceOnUse"></linearGradient>'));
+
+  const nested = parseMarkdown('>> <svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+  assert.ok(nested.includes('<blockquote><blockquote><svg viewBox="0 0 10 10">'));
+});
+
+test('renders SVG inside HTML blockquotes', () => {
+  const html = parseMarkdown('<blockquote>\n<svg viewBox="0 0 10 10">\n<clipPath id="c"/>\n</svg>\n</blockquote>');
+  assert.ok(html.includes('<blockquote>\n<svg viewBox="0 0 10 10">'));
+  assert.ok(html.includes('<clipPath id="c"></clipPath>'));
+});
+
+test('streamed blockquoted SVG matches whole blockquoted SVG', () => {
+  const source = '> Here:\n> <svg viewBox="0 0 10 10">\n> <clipPath id="c" clipPathUnits="userSpaceOnUse"/>\n> </svg>';
+  const expected = parseMarkdown(source);
+  const chunks = source.match(/[\s\S]{1,3}/g);
+  assert.equal(renderWithChunks(source, chunks), expected);
+});
+
+test('renders fenced SVG blocks with and without a language tag', () => {
+  const tagged = parseMarkdown('```svg\n<svg viewBox="0 0 10 10"><clipPath id="c" clipPathUnits="userSpaceOnUse"/></svg>\n```');
+  assert.ok(tagged.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.ok(tagged.includes('<clipPath id="c" clipPathUnits="userSpaceOnUse"></clipPath>'));
+  assert.equal(tagged.includes('<pre'), false);
+
+  const plain = parseMarkdown('```\n<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>\n```');
+  assert.ok(plain.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.ok(plain.includes('<circle cx="5" cy="5" r="4"></circle>'));
+  assert.equal(plain.includes('<pre'), false);
+
+  const withProlog = parseMarkdown('```svg\n<?xml version="1.0" encoding="UTF-8"?>\n<svg viewBox="0 0 10 10"><path d="M0 0"/></svg>\n```');
+  assert.ok(withProlog.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.equal(withProlog.includes('<?xml'), false);
+});
+
+test('keeps non-SVG fenced blocks as code', () => {
+  const html = parseMarkdown('```svg\n<div>not svg</div>\n```');
+  assert.ok(html.includes('<pre class="markdown-code-block">'));
+  assert.ok(html.includes('&lt;div&gt;'));
+});
+
+test('keeps fenced SVG as code when HTML rendering is disabled', () => {
+  const html = parseMarkdown('```svg\n<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>\n```', { html: false });
+  assert.ok(html.includes('<pre class="markdown-code-block">'));
+  assert.ok(html.includes('&lt;svg'));
+});
+
+test('renders blockquoted fenced SVG', () => {
+  const html = parseMarkdown('> ```svg\n> <svg viewBox="0 0 10 10"><clipPath id="c"/></svg>\n> ```');
+  assert.ok(html.includes('<blockquote><svg viewBox="0 0 10 10">'));
+  assert.ok(html.includes('<clipPath id="c"></clipPath>'));
+});
+
+test('streamed fenced SVG matches whole fenced SVG', () => {
+  const source = '```svg\n<svg viewBox="0 0 10 10">\n<clipPath id="c" clipPathUnits="userSpaceOnUse"/>\n</svg>\n```';
+  const expected = parseMarkdown(source);
+  const chunks = source.match(/[\s\S]{1,3}/g);
+  assert.equal(renderWithChunks(source, chunks), expected);
+});
+
+test('renders fenced SVG immediately while streaming', () => {
+  const tagged = new MarkdownStreamParser({ html: true });
+  assert.equal(tagged.feed('```svg\n').currentLineHtml, '');
+  const open = tagged.feed('<svg viewBox="0 0 10 10">\n').currentLineHtml;
+  assert.ok(open.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.equal(open.includes('<pre'), false);
+  const partial = tagged.feed('<circle cx="5" cy="5"').currentLineHtml;
+  assert.ok(partial.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.equal(partial.includes('<pre'), false);
+
+  const untagged = new MarkdownStreamParser({ html: true });
+  assert.ok(untagged.feed('```\n').currentLineHtml.includes('<pre'));
+  const detected = untagged.feed('<svg viewBox="0 0 10 10">').currentLineHtml;
+  assert.ok(detected.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.equal(detected.includes('<pre'), false);
+});
+
+test('renders unfinished fenced SVG at flush', () => {
+  const html = parseMarkdown('```svg\n<svg viewBox="0 0 10 10">\n<circle cx="5" cy="5"');
+  assert.ok(html.startsWith('<svg viewBox="0 0 10 10">'));
+  assert.equal(html.includes('<pre'), false);
+});
+
+test('does not let an unfinished tag swallow a later closing SVG tag', () => {
+  const html = sanitizeHtml('<svg viewBox="0 0 10 10">\n<circle cx="5" cy="5"\n</svg>');
+  assert.equal(html, '<svg viewBox="0 0 10 10">\n');
+});
