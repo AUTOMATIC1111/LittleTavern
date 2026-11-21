@@ -55,6 +55,7 @@ test('cleans streaming parts and keeps only storable data', () => {
       error: '',
       data,
       hidden: true,
+      round: 2,
       pending: true
     }
   ]);
@@ -70,7 +71,8 @@ test('cleans streaming parts and keeps only storable data', () => {
       display: 'found',
       error: '',
       data: { query: 'ivy' },
-      hidden: true
+      hidden: true,
+      round: 2
     }
   ]);
   assert.notEqual(parts[1].data, data);

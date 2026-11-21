@@ -20,6 +20,7 @@ function cleanToolPart(part) {
   };
   if (isPlainObject(part.data)) item.data = clonePlain(part.data);
   if (part.hidden === true) item.hidden = true;
+  if (Number.isInteger(part.round)) item.round = part.round;
   return item;
 }
 

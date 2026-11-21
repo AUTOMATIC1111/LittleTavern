@@ -556,3 +556,67 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     { role: 'user', content: 'Two.' }
   ]);
 });
+
+test('groups parallel tool calls into one assistant message', () => {
+  const messages = [
+    {
+      is_user: false,
+      mes: 'I check two things.',
+      extra: {
+        parts: [
+          { type: 'reasoning', text: 'First thought.' },
+          { type: 'text', text: 'I check two things.' },
+          { type: 'tool', callId: 'call_1', name: 'roll', arguments: '{"roll":"1d6"}', result: '4' },
+          { type: 'tool', callId: 'call_2', name: 'lookup', arguments: '{"query":"lock"}', result: 'found' },
+          { type: 'reasoning', text: 'Second thought.' },
+          { type: 'text', text: 'Both checks finish.' }
+        ]
+      }
+    }
+  ];
+
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+
+  assert.deepEqual(built.messages.slice(1), [
+    {
+      role: 'assistant',
+      content: 'I check two things.',
+      reasoning_content: 'First thought.',
+      tool_calls: [
+        { id: 'call_1', type: 'function', function: { name: 'roll', arguments: '{"roll":"1d6"}' } },
+        { id: 'call_2', type: 'function', function: { name: 'lookup', arguments: '{"query":"lock"}' } }
+      ]
+    },
+    { role: 'tool', tool_call_id: 'call_1', content: '4' },
+    { role: 'tool', tool_call_id: 'call_2', content: 'found' },
+    { role: 'assistant', content: 'Both checks finish.', reasoning_content: 'Second thought.' }
+  ]);
+
+  assert.deepEqual(
+    built.segments.filter(segment => segment.category === 'tool-call').map(segment => segment.text),
+    ['roll({"roll":"1d6"})', 'lookup({"query":"lock"})']
+  );
+  assert.deepEqual(
+    built.segments.filter(segment => segment.category === 'tool').map(segment => segment.text),
+    ['4', 'found']
+  );
+});
+
+test('keeps consecutive tool rounds separate', () => {
+  const messages = [{
+    is_user: false,
+    mes: '',
+    extra: {
+      parts: [
+        { type: 'tool', round: 1, callId: 'call_1', name: 'one', arguments: '{}', result: 'first' },
+        { type: 'tool', round: 1, callId: 'call_2', name: 'two', arguments: '{}', result: 'second' },
+        { type: 'tool', round: 2, callId: 'call_3', name: 'three', arguments: '{}', result: 'third' }
+      ]
+    }
+  }];
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages).slice(1);
+  assert.deepEqual(prompt.map(message => message.role), ['assistant', 'tool', 'tool', 'assistant', 'tool']);
+  assert.deepEqual(prompt[0].tool_calls.map(call => call.id), ['call_1', 'call_2']);
+  assert.deepEqual(prompt[3].tool_calls.map(call => call.id), ['call_3']);
+});

@@ -253,7 +253,8 @@ export async function runGenerationRounds(options) {
         display,
         error,
         data,
-        hidden: Boolean(tool?.hidden)
+        hidden: Boolean(tool?.hidden),
+        round: rounds
       };
       if (images.length > 0) part.images = images;
       onToolPart?.(part);

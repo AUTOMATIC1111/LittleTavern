@@ -552,7 +552,8 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     reasoningSegments = [];
   };
 
-  for (const part of parts) {
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
     if (!part || typeof part !== 'object') continue;
 
     if (part.type === 'reasoning') {
@@ -576,19 +577,39 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     }
 
     if (part.type === 'tool') {
-      const callName = typeof part.name === 'string' ? part.name : '';
-      if (!callName) continue;
-      const callId = typeof part.callId === 'string' && part.callId
-        ? part.callId
-        : `call-${history.length}-${segments.length}`;
-      const args = typeof part.arguments === 'string'
-        ? part.arguments
-        : JSON.stringify(part.arguments ?? {});
-      flush([{ id: callId, type: 'function', function: { name: callName, arguments: args } }]);
-      const result = substitute(toolResultText(part), name, userName);
-      history.push({ role: 'tool', tool_call_id: callId, content: result });
-      segments.push({ category: 'tool-call', text: `${callName}(${args})` });
-      segments.push({ category: 'tool', text: result });
+      const calls = [];
+      const results = [];
+      const groupRound = Number.isInteger(part.round) ? part.round : null;
+      let cursor = index;
+      while (cursor < parts.length && parts[cursor]?.type === 'tool') {
+        const toolPart = parts[cursor];
+        const toolRound = Number.isInteger(toolPart.round) ? toolPart.round : null;
+        if (calls.length > 0 && toolRound !== groupRound) break;
+        const callName = typeof toolPart.name === 'string' ? toolPart.name : '';
+        if (callName) {
+          const callId = typeof toolPart.callId === 'string' && toolPart.callId
+            ? toolPart.callId
+            : `call-${history.length}-${segments.length}-${calls.length}`;
+          const args = typeof toolPart.arguments === 'string'
+            ? toolPart.arguments
+            : JSON.stringify(toolPart.arguments ?? {});
+          calls.push({ id: callId, type: 'function', function: { name: callName, arguments: args } });
+          results.push({
+            callId,
+            callSegment: { category: 'tool-call', text: `${callName}(${args})` },
+            result: substitute(toolResultText(toolPart), name, userName)
+          });
+        }
+        cursor += 1;
+      }
+      index = cursor - 1;
+      if (calls.length === 0) continue;
+      flush(calls);
+      for (const item of results) {
+        history.push({ role: 'tool', tool_call_id: item.callId, content: item.result });
+        segments.push(item.callSegment);
+        segments.push({ category: 'tool', text: item.result });
+      }
     }
   }
 
