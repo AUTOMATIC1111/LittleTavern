@@ -1,35 +1,52 @@
 import { computed, reactive } from 'vue';
 
-function clone(messages) {
-  return JSON.parse(JSON.stringify(messages));
+const MAX_SNAPSHOTS = 50;
+
+function encodeMessages(messages, previous) {
+  const list = Array.isArray(messages) ? messages : [];
+  const parts = list.map((message, index) => {
+    const text = JSON.stringify(message) ?? 'null';
+    const cached = previous?.parts[index];
+    return cached === text ? cached : text;
+  });
+  return { parts };
+}
+
+function decodeMessages(snapshot) {
+  if (!Array.isArray(snapshot?.parts)) return [];
+  return snapshot.parts.map(part => JSON.parse(part));
 }
 
 export function setup(api) {
   const state = reactive({
-    snapshots: [],
     index: -1,
     length: 0,
     saving: false
   });
+  let snapshots = [];
 
   function reset(messages) {
-    state.snapshots = [clone(messages || [])];
+    snapshots = [encodeMessages(messages, null)];
     state.index = 0;
     state.length = 1;
   }
 
   function clear() {
-    state.snapshots = [];
+    snapshots = [];
     state.index = -1;
     state.length = 0;
   }
 
   function record(messages) {
-    state.snapshots = state.snapshots.slice(0, state.index + 1);
-    state.snapshots.push(clone(messages || []));
-    if (state.snapshots.length > 50) state.snapshots.shift();
-    state.index = state.snapshots.length - 1;
-    state.length = state.snapshots.length;
+    const trimmed = snapshots.slice(0, state.index + 1);
+    const previous = trimmed[trimmed.length - 1] || null;
+    const next = encodeMessages(messages, previous);
+    if (previous && previous.parts.length === next.parts.length && next.parts.every((part, index) => part === previous.parts[index])) return;
+    snapshots = trimmed;
+    snapshots.push(next);
+    if (snapshots.length > MAX_SNAPSHOTS) snapshots.shift();
+    state.index = snapshots.length - 1;
+    state.length = snapshots.length;
   }
 
   const canUndo = computed(() => state.index > 0 && !state.saving && !api.activity.busy.value);
@@ -37,11 +54,11 @@ export function setup(api) {
 
   async function applyHistory(target) {
     if (state.saving || api.activity.isBusy()) return;
-    if (target < 0 || target >= state.snapshots.length) return;
+    if (target < 0 || target >= snapshots.length) return;
     state.saving = true;
     api.activity.begin('local-history');
     try {
-      await api.messages.replace(clone(state.snapshots[target]), { source: 'history', resetReasoning: true });
+      await api.messages.replace(decodeMessages(snapshots[target]), { source: 'history', resetReasoning: true });
       state.index = target;
     } catch (error) {
       api.ui.notify(error.message);
