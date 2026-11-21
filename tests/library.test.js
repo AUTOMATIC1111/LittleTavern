@@ -851,3 +851,24 @@ test('sanitizes chat names and keeps suffixed names within the limit', async () 
   assert.equal(weird.name, 'A chat name');
   assert.ok((await storage.listChats(user, 'Long Chat Card')).some(chat => chat.name === weird.name));
 });
+
+test('refreshes cached chat summaries when a chat file changes', async () => {
+  const first = await storage.saveChat(user, 'Cache Test', 'cached', {
+    messages: [{ name: 'Iris', is_user: false, mes: 'One.', extra: {} }]
+  }, { expectedRevision: null });
+  const initial = (await storage.listChats(user, 'Cache Test'))[0];
+  assert.equal(initial.revision, first.revision);
+  assert.equal(initial.messageCount, 1);
+  assert.equal(initial.lastMessage, 'One.');
+
+  const second = await storage.saveChat(user, 'Cache Test', 'cached', {
+    messages: [
+      { name: 'Iris', is_user: false, mes: 'One.', extra: {} },
+      { name: 'Reader', is_user: true, mes: 'Two.', extra: {} }
+    ]
+  }, { expectedRevision: first.revision });
+  const updated = (await storage.listChats(user, 'Cache Test'))[0];
+  assert.equal(updated.revision, second.revision);
+  assert.equal(updated.messageCount, 2);
+  assert.equal(updated.lastMessage, 'Two.');
+});
