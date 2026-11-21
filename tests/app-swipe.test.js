@@ -136,7 +136,10 @@ test('generates a new swipe on the target message', async () => {
       }
     ];
 
+    app.followChatEnd = false;
     await app.generateReply({ swipeIndex: 1 });
+
+    assert.equal(app.followChatEnd, true);
 
     const message = app.messages[1];
     assert.equal(message.swipes.length, 2);

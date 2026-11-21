@@ -320,7 +320,14 @@ export const generationMethods = {
       this.showError(persistError.message, 'Save failed');
     };
 
-    if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
+    if (swipeIndex !== null) {
+      if (swipeIndex === this.messages.length - 1) {
+        this.followChatEnd = true;
+        this.scrollMessagesToBottom();
+      } else {
+        this.scrollMessageIntoView(swipeIndex);
+      }
+    }
 
     try {
       await this.ensureToolsLoaded();

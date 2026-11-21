@@ -58,6 +58,7 @@ public/greetings.js: shared greeting list normalization and greeting message sha
 public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, dirty and per-path change checks, global apply and revert
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
+public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
 public/session-prefs.js: per-user panel, character list, last chat, chat draft, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, and swipe and greeting message shapes
@@ -233,6 +234,7 @@ tests/app-prompt-instructions.test.js: extension context prompt append, mode inc
 tests/autosuggest.test.js: suggestion parsing, autosuggest registration, and inline suggestion storage tests
 tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
+tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests
 tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, and corrupt registry startup tests
 tests/users-integrity.test.js: user registry validation tests

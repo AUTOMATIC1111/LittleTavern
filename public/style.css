@@ -1441,6 +1441,12 @@ input[type="color"]::-webkit-color-swatch {
   flex-direction: column;
 }
 
+.messages-inner {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .messages.is-loading {
   pointer-events: none;
 }

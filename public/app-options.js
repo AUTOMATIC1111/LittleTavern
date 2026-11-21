@@ -110,7 +110,6 @@ export const appOptions = {
       chatLoading: false,
       initialScrollPending: false,
       followChatEnd: true,
-      programmaticScrollTop: null,
       characterCard: null,
       characterLorebook: null,
       characterLorebookOriginal: null,
