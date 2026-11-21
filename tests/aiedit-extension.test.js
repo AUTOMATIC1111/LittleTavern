@@ -96,6 +96,11 @@ test('runs the AI edit tools, shows a diff, and applies accepted changes', async
     assert.equal(app.text, 'Updating the card.Updated the card.');
     assert.deepEqual(app.timeline.map(item => item.type), ['reasoning', 'text', 'tool', 'tool', 'tool', 'text']);
     assert.deepEqual(app.visibleTimeline.map(item => item.type), ['text', 'tool', 'tool', 'tool', 'text']);
+    assert.equal(app.hasReasoning, true);
+    assert.equal(app.reasoningOpen, false);
+    app.toggleReasoning();
+    assert.equal(app.reasoningOpen, true);
+    assert.deepEqual(app.visibleTimeline.map(item => item.type), ['reasoning', 'text', 'tool', 'tool', 'tool', 'text']);
     assert.deepEqual(app.timeline.filter(item => item.type === 'tool').map(call => [call.name, call.status]), [
       ['read', 'Done'],
       ['set', 'Done'],
@@ -162,6 +167,62 @@ test('replaces text inside a field and can reject the proposal', async () => {
     assert.equal(app.changes, null);
     assert.equal(form.description, 'Old description.');
     assert.equal(app.notice, '');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches the character avatar when the backend supports vision', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
+  editRoutes(env, []);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = createForm();
+    const component = ext.module.createComponent(ext.api);
+    const avatarUrl = 'data:image/png;base64,AAAA';
+    const app = createInstance(component, { form, original: null, reasoningMode: 'streaming', avatarUrl });
+    app.request = 'Add a detail.';
+    app.fieldIds = ['description'];
+
+    await app.runEdit();
+
+    const request = harness.requests('POST', '/api/generate')[0];
+    const content = request.json.messages[1].content;
+    assert.ok(Array.isArray(content));
+    assert.match(content[0].text, /Add a detail\./);
+    assert.match(content[0].text, /represents how the user sees the character/);
+    assert.deepEqual(content[1], { type: 'image_url', image_url: { url: avatarUrl } });
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('omits the character avatar when the backend does not support vision', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'text-model', vision: false }));
+  editRoutes(env, []);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = createForm();
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, {
+      form,
+      original: null,
+      reasoningMode: 'streaming',
+      avatarUrl: 'data:image/png;base64,AAAA'
+    });
+    app.request = 'Add a detail.';
+    app.fieldIds = ['description'];
+
+    await app.runEdit();
+
+    const request = harness.requests('POST', '/api/generate')[0];
+    assert.equal(request.json.messages[1].content, 'Add a detail.');
   } finally {
     await ext.close();
     await harness.dispose();

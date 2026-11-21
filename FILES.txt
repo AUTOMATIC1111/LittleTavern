@@ -98,7 +98,7 @@ public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by th
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
 public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
 extensions/aiedit/manifest.json: AI character card edit extension manifest
-extensions/aiedit/client.js: AI edit tab component, generation rounds, tool calls, diff review, and change application
+extensions/aiedit/client.js: AI edit tab component, generation rounds, optional avatar image context, tool calls, diff review, and change application
 extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, and read, set, and replace tools
 extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
 extensions/aiedit/style.css: AI edit tab, output, tool call, and diff styles

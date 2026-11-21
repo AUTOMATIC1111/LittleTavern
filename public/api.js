@@ -929,6 +929,14 @@ export const api = Object.freeze({
     models(id) {
       if (typeof id !== 'string' || !id) throw new Error('Provider id is required');
       return httpApi.providerModels(id, {});
+    },
+
+    /**
+     * Whether the default provider model accepts image input.
+     * @returns {Promise<{provider: string|null, model: string|null, vision: boolean}>}
+     */
+    visionSupport() {
+      return httpApi.visionSupport();
     }
   }),
 
@@ -1050,7 +1058,7 @@ export const api = Object.freeze({
     /**
      * Add a tab to the character editor. The tab appears after the built-in
      * character edit tabs. Its component receives form, original, and
-     * reasoningMode props.
+     * reasoningMode props, plus avatarUrl for the avatar the user currently sees.
      * @param {UiTab} tab
      * @returns {() => void} Unregister function.
      */

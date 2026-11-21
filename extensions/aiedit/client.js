@@ -1,13 +1,40 @@
 import { buildChanges } from './diff.js';
 import { fieldValue, fieldsFor, readFields, readTool, replaceTool, setTool, systemPrompt } from './fields.js';
 
+const AVATAR_NOTE = 'The attached image is the character avatar. It is added as visual context and represents how the user sees the character.';
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function avatarImageDataUrl(url, signal) {
+  const value = String(url ?? '').trim();
+  if (!value) return '';
+  if (/^data:image\//i.test(value)) return value;
+  try {
+    const response = await fetch(value, { cache: 'no-store', signal });
+    if (!response.ok) return '';
+    const blob = await response.blob();
+    if (!String(blob?.type || '').startsWith('image/')) return '';
+    return await blobToDataUrl(blob);
+  } catch {
+    return '';
+  }
+}
+
 function createComponent(api) {
   return {
     name: 'AiEditTab',
     props: {
       form: { type: Object, required: true },
       original: { type: Object, default: null },
-      reasoningMode: { type: String, default: 'streaming' }
+      reasoningMode: { type: String, default: 'streaming' },
+      avatarUrl: { type: String, default: '' }
     },
     data() {
       return {
@@ -15,6 +42,7 @@ function createComponent(api) {
         fieldIds: ['description', 'personality', 'scenario', 'mes_example'],
         running: false,
         reasoning: '',
+        reasoningOverride: null,
         text: '',
         timeline: [],
         changes: null,
@@ -36,14 +64,23 @@ function createComponent(api) {
           && String(this.request ?? '').trim().length > 0
           && this.selectedFields.length > 0;
       },
+      hasReasoning() {
+        return this.timeline.some(item => item.type === 'reasoning' && String(item.text ?? '').trim());
+      },
+      reasoningOpen() {
+        if (this.reasoningOverride !== null) return this.reasoningOverride;
+        return this.reasoningMode === 'always' || (this.reasoningMode === 'streaming' && this.running);
+      },
       visibleTimeline() {
-        const showReasoning = this.reasoningMode === 'always' || (this.reasoningMode === 'streaming' && this.running);
-        return this.timeline.filter(item => item.type !== 'reasoning' || showReasoning);
+        return this.timeline.filter(item => item.type !== 'reasoning' || this.reasoningOpen);
       }
     },
     watch: {
       form() {
         this.resetEdit();
+      },
+      reasoningMode() {
+        this.reasoningOverride = null;
       }
     },
     methods: {
@@ -53,6 +90,7 @@ function createComponent(api) {
         this.running = false;
         this.request = '';
         this.reasoning = '';
+        this.reasoningOverride = null;
         this.text = '';
         this.timeline = [];
         this.changes = null;
@@ -69,6 +107,9 @@ function createComponent(api) {
       clearSelection() {
         if (this.running) return;
         this.fieldIds = [];
+      },
+      toggleReasoning() {
+        this.reasoningOverride = !this.reasoningOpen;
       },
       renderMarkdown(text) {
         return api.ui.renderMarkdown(text);
@@ -146,6 +187,7 @@ function createComponent(api) {
         this.notice = '';
         this.changes = null;
         this.reasoning = '';
+        this.reasoningOverride = null;
         this.text = '';
         this.timeline = [];
         this.running = true;
@@ -167,9 +209,27 @@ function createComponent(api) {
         const toolMap = new Map(tools.map(tool => [tool.name, tool]));
         const controller = new AbortController();
         this.controller = controller;
+        let avatarDataUrl = '';
+        if (this.avatarUrl) {
+          try {
+            const support = await api.providers.visionSupport();
+            if (support?.vision === true) avatarDataUrl = await avatarImageDataUrl(this.avatarUrl, controller.signal);
+          } catch {}
+          if (controller.signal.aborted) {
+            this.running = false;
+            this.controller = null;
+            return;
+          }
+        }
+        const userContent = avatarDataUrl
+          ? [
+              { type: 'text', text: `${request}\n\n${AVATAR_NOTE}` },
+              { type: 'image_url', image_url: { url: avatarDataUrl } }
+            ]
+          : request;
         const conversation = [
           { role: 'system', content: systemPrompt(this.form, values, allFields) },
-          { role: 'user', content: request }
+          { role: 'user', content: userContent }
         ];
 
         try {
@@ -334,13 +394,17 @@ function createComponent(api) {
         <details open class="ai-edit-section">
           <summary>Output</summary>
           <div class="ai-edit-section-body">
+            <button v-if="hasReasoning" type="button" class="message-action reasoning-toggle ai-edit-reasoning-toggle" :class="{ open: reasoningOpen }" :aria-expanded="reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">
+              <span class="icon icon-chevron" aria-hidden="true"></span>
+              <span>Reasoning</span>
+            </button>
             <div v-if="visibleTimeline.length" class="ai-edit-progress">
               <template v-for="(item, index) in visibleTimeline" :key="index">
                 <div v-if="item.type === 'reasoning'" class="reasoning-block">
                   <div class="reasoning-header"><span>Reasoning</span></div>
                   <div class="reasoning-body" v-html="renderMarkdown(item.text)"></div>
                 </div>
-                <div v-else-if="item.type === 'text'" class="ai-edit-response">{{ item.text }}</div>
+                <div v-else-if="item.type === 'text'" class="ai-edit-response" v-html="renderMarkdown(item.text)"></div>
                 <details v-else class="ai-tool" :class="{ 'tool-error': item.error }">
                   <summary>{{ item.name }}{{ item.argumentsPreview ? ' (' + item.argumentsPreview + ')' : '' }}</summary>
                   <div class="ai-tool-body">

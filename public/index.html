@@ -681,7 +681,7 @@
                     <div v-if="creatorNotesHtml" class="notes-preview" v-notes-preview="creatorNotesHtml"></div>
                   </div>
                   <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid">
-                    <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :reasoning-mode="uiSettings.reasoningMode"></component>
+                    <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :reasoning-mode="uiSettings.reasoningMode" :avatar-url="avatarPreviewUrl"></component>
                   </div>
                   <div v-show="characterEditTab === 'persona'" class="form-grid">
                     <p class="muted persona-help">Personas represent you in chats and prompts.</p>
