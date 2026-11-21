@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildContextMap, buildResponseMap, statsFor } from '../extensions/message-context/client.js';
+import {
+  buildContextMap,
+  buildResponseMap,
+  cachedTokenCount,
+  rememberTokenCount,
+  statsFor,
+  TOKEN_CACHE_LIMIT
+} from '../extensions/message-context/client.js';
 
 const tool = {
   type: 'function',
@@ -195,4 +202,16 @@ test('labels author note segments as their own category', () => {
   const note = legendValue(map, 'author-note');
   assert.equal(note.label, 'Author note');
   assert.equal(note.count, 2);
+});
+
+test('evicts the least recently used token count entries', () => {
+  for (let index = 0; index < TOKEN_CACHE_LIMIT; index += 1) {
+    rememberTokenCount(`key-${index}`, index);
+  }
+  assert.equal(cachedTokenCount('key-0'), 0);
+  rememberTokenCount('overflow', 1);
+
+  assert.equal(cachedTokenCount('key-0'), 0);
+  assert.equal(cachedTokenCount('key-1'), undefined);
+  assert.equal(cachedTokenCount('overflow'), 1);
 });

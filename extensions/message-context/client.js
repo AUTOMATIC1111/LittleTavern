@@ -20,7 +20,24 @@ const CATEGORIES = {
 const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
 const CACHE_COLOR = '#8b93a7';
 const CELL_TOKENS = 100;
+export const TOKEN_CACHE_LIMIT = 500;
 const tokenCountCache = new Map();
+
+export function cachedTokenCount(key) {
+  if (!tokenCountCache.has(key)) return undefined;
+  const value = tokenCountCache.get(key);
+  tokenCountCache.delete(key);
+  tokenCountCache.set(key, value);
+  return value;
+}
+
+export function rememberTokenCount(key, value) {
+  tokenCountCache.delete(key);
+  tokenCountCache.set(key, value);
+  while (tokenCountCache.size > TOKEN_CACHE_LIMIT) {
+    tokenCountCache.delete(tokenCountCache.keys().next().value);
+  }
+}
 
 function categoryInfo(category) {
   return CATEGORIES[category] || FALLBACK_CATEGORY;
@@ -721,11 +738,12 @@ export async function setup(api, extension) {
         const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';
         const cacheKey = `${model}
 ${text}`;
-        if (tokenCountCache.has(cacheKey)) return tokenCountCache.get(cacheKey);
+        const cached = cachedTokenCount(cacheKey);
+        if (cached !== undefined) return cached;
         try {
           const result = await api.tokens.count(text, { model, addSpecial: false });
           const count = Number.isFinite(result?.count) ? result.count : null;
-          if (count !== null) tokenCountCache.set(cacheKey, count);
+          if (count !== null) rememberTokenCount(cacheKey, count);
           return count;
         } catch {
           return null;
@@ -805,9 +823,10 @@ ${text}`;
           const text = String(segment.text ?? '');
           const cacheKey = `${model}
 ${text}`;
-          if (tokenCountCache.has(cacheKey)) {
+          const cached = cachedTokenCount(cacheKey);
+          if (cached !== undefined) {
             if (!this.disposed) {
-              this.exactCounts[index] = tokenCountCache.get(cacheKey);
+              this.exactCounts[index] = cached;
               success += 1;
             }
             return;
@@ -821,7 +840,7 @@ ${text}`;
               failure += 1;
               return;
             }
-            tokenCountCache.set(cacheKey, count);
+            rememberTokenCount(cacheKey, count);
             this.exactCounts[index] = count;
             success += 1;
           } catch {
