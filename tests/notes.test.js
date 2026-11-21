@@ -192,3 +192,42 @@ test('message replace and remove can skip chat scrolling', async () => {
 
   await harness.dispose();
 });
+
+test('removing an edited note saves the chat only once', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  chatRoutes(env);
+  const note = {
+    name: 'Reader',
+    is_user: true,
+    is_system: false,
+    mes: 'Original.',
+    extra: { note: true, noteId: 'note-1' }
+  };
+  app.messages = [
+    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} },
+    note
+  ];
+  const handle = await setupExtension(harness, 'notes', { name: 'Notes' });
+  const editor = messageBodyRenderers.find(item => item.id === 'notes.body').component;
+  const context = {
+    message: note,
+    index: 1,
+    noteKey: 'note-1',
+    sourceId: 1,
+    $refs: { editor: { innerText: 'Edited before delete.' } }
+  };
+
+  try {
+    editor.methods.onInput.call(context);
+    await editor.methods.remove.call(context);
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

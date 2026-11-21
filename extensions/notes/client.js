@@ -471,7 +471,8 @@ export async function setup(api, extension) {
         syncEditorsFromDraft(this.noteKey);
       },
       async remove() {
-        queueSave(this.noteKey);
+        const draft = drafts[this.noteKey];
+        if (draft) draft.dirty = false;
         await queueDelete(this.noteKey, this.index);
       }
     }
