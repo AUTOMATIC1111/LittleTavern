@@ -1,4 +1,5 @@
 import { cleanLabel, findOne, findAll, hasClass, labelWithout, parseHtml } from './html.js';
+import { readResponseText } from './response.js';
 
 const SEARCH_URL = 'https://html.duckduckgo.com/html/';
 const BING_URL = 'https://www.bing.com/search';
@@ -126,7 +127,7 @@ async function downloadSearch(url) {
     throw new Error(`search request failed: ${error.message}`);
   }
   if (!response.ok) throw new Error(`search responded with status ${response.status}`);
-  return response.text();
+  return readResponseText(response);
 }
 
 async function duckDuckGoSearch(query, limit) {

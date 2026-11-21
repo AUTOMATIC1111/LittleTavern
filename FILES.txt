@@ -155,6 +155,7 @@ extensions/tool-web/client.js: web_search and web_fetch tool definitions and ext
 extensions/tool-web/server.js: search and fetch routes, public address checks, redirect following, page cache, and chunk pagination
 extensions/tool-web/html.js: tolerant HTML parser, entity decoding, and readable text extraction with markdown links and tables
 extensions/tool-web/search.js: DuckDuckGo and Bing result parsing, redirect unwrapping, and markdown formatting
+extensions/tool-web/response.js: bounded response body reading, stream decompression, and HTTP response wrapping
 extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
 extensions/logprobs/style.css: logprobs extension styles

@@ -1,7 +1,10 @@
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import { lookup } from 'node:dns/promises';
 import { extractText } from './html.js';
 import { normalizeLimit, searchWeb } from './search.js';
+import { httpResponse, readResponseText, ResponseTooLargeError } from './response.js';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36';
 const REQUEST_TIMEOUT_MS = 30000;
@@ -114,29 +117,54 @@ async function ensurePublic(value) {
       fail(`host ${host} resolves to a private address: ${value}`);
     }
   }
-  return url;
+  return { url, addresses: records.map(record => record.address) };
+}
+
+function pinnedLookup(address) {
+  const family = net.isIP(address);
+  return (hostname, options, callback) => {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
+    if (options?.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+}
+
+function requestPage(url, address) {
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === 'https:' ? https : http;
+    const request = transport.request(url, {
+      headers: { 'User-Agent': USER_AGENT },
+      lookup: pinnedLookup(address),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    }, incoming => resolve(httpResponse(incoming, url.href)));
+    request.on('error', reject);
+    request.end();
+  });
 }
 
 async function publicFetch(target) {
   let current = String(target).trim();
   for (let index = 0; index <= MAX_REDIRECTS; index += 1) {
-    await ensurePublic(current);
+    const { url, addresses } = await ensurePublic(current);
     let response;
     try {
-      response = await fetch(current, {
-        headers: { 'User-Agent': USER_AGENT },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      });
+      response = await requestPage(url, addresses[0]);
     } catch (error) {
       fail(`${current}: failed to load page (${error.message})`, 502);
     }
 
     if (!REDIRECT_STATUSES.has(response.status)) return response;
     const location = response.headers.get('location');
-    response.body?.cancel().catch(() => {});
+    response.cancel();
     if (!location) fail(`${current}: redirect without a location`, 502);
-    current = new URL(location, current).href;
+    try {
+      current = new URL(location, current).href;
+    } catch {
+      fail(`${location}: redirect has an invalid URL`, 502);
+    }
   }
   fail(`${target}: too many redirects`, 502);
 }
@@ -165,18 +193,20 @@ async function downloadText(url) {
   const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (!isReadable(contentType)) fail(unsupportedMessage(url, contentType), 400);
 
-  if (contentType === 'text/plain' || contentType === 'application/json') {
-    return (await response.text()).trim();
-  }
-
-  let html;
+  let body;
   try {
-    html = await response.text();
+    body = await readResponseText(response);
   } catch (error) {
+    if (error instanceof ResponseTooLargeError || error.code === 'RESPONSE_TOO_LARGE') {
+      fail(`${url}: page is too large to read`, 502);
+    }
     fail(`${url}: failed to read page (${error.message})`, 502);
   }
+
+  if (contentType === 'text/plain' || contentType === 'application/json') return body.trim();
+
   const base = response.url || url;
-  const text = extractText(html, base);
+  const text = extractText(body, base);
   return text || `${url}: no text content found`;
 }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { extractText } from '../extensions/tool-web/html.js';
 import { parseBing, parseDuckDuckGo, toMarkdown } from '../extensions/tool-web/search.js';
 import { pageText } from '../extensions/tool-web/server.js';
+import { readResponseText, ResponseTooLargeError } from '../extensions/tool-web/response.js';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { setupExtension } from './support/extension-harness.js';
@@ -82,6 +83,39 @@ test('paginates page text with offsets', () => {
   assert.equal(pageText('abcdefghij', 4, 10), 'efghij');
   assert.equal(pageText('abcdefghij', 50, 10), '[offset 50 is beyond the text length of 10 characters]');
   assert.equal(pageText('abcdefghij', 'bad', 100), 'abcdefghij');
+});
+
+test('reads response text within the byte limit', async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('hello '));
+      controller.enqueue(new TextEncoder().encode('world'));
+      controller.close();
+    }
+  });
+  const response = { headers: { get: () => null }, body };
+  assert.equal(await readResponseText(response, 100), 'hello world');
+});
+
+test('rejects and cancels responses over the byte limit', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(8));
+    },
+    cancel() {
+      cancelled = true;
+    }
+  });
+  const response = { headers: { get: () => null }, body };
+  await assert.rejects(readResponseText(response, 4), error => error instanceof ResponseTooLargeError);
+  assert.equal(cancelled, true);
+});
+
+test('rejects oversized responses before streaming', async () => {
+  const body = new ReadableStream({ start(controller) { controller.close(); } });
+  const response = { headers: { get: name => name === 'content-length' ? '9' : null }, body };
+  await assert.rejects(readResponseText(response, 4), error => error.code === 'RESPONSE_TOO_LARGE');
 });
 
 test('registers web search and fetch tools', async () => {
