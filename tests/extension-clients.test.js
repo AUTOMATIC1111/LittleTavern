@@ -909,3 +909,53 @@ test('undoes and redoes chat snapshots', async () => {
     await harness.dispose();
   }
 });
+
+test('preserves prior swipe metadata when continuing imported chats', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' Continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const reasoning = 'Original reasoning.';
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    gen_started: 'g0',
+    gen_finished: 'f0',
+    mes: 'Second.',
+    extra: {
+      reasoning,
+      model: 'old-model',
+      parts: [
+        { type: 'reasoning', text: reasoning },
+        { type: 'text', text: 'Second.' }
+      ]
+    },
+    swipes: ['First.', 'Second.'],
+    swipe_id: 1,
+    swipe_info: []
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 3);
+    assert.equal(message.swipe_info.length, 3);
+    assert.equal(message.swipe_info[1].send_date, 's0');
+    assert.equal(message.swipe_info[1].gen_started, 'g0');
+    assert.equal(message.swipe_info[1].extra.reasoning, reasoning);
+    assert.equal(message.swipe_info[1].extra.model, 'old-model');
+    assert.deepEqual(message.swipe_info[1].extra.parts.map(part => part.type), ['reasoning', 'text']);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

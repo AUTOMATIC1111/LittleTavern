@@ -43,7 +43,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
     : 0;
 
   while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
-  if (!Array.isArray(message.swipe_info) && swipeInfo[current]) {
+  if (!isPlainObject(message.swipe_info?.[current]) && swipeInfo[current]) {
     swipeInfo[current] = {
       send_date: message.send_date,
       gen_started: message.gen_started,
