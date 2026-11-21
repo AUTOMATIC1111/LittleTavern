@@ -10,6 +10,7 @@ import {
 } from '../context.js';
 import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
 import { contextPrompts as registeredContextPrompts } from '../extension-core/registry.js';
+import { moveItem } from '../primitives.js';
 
 function cloneContext(value) {
   return JSON.parse(JSON.stringify(value));
@@ -244,10 +245,7 @@ export const contextMethods = {
   },
   reorderContextBlocks({ from, to }) {
     if (!this.contextDoc) return;
-    let target = to;
-    if (target > from) target -= 1;
-    const [block] = this.contextDoc.blocks.splice(from, 1);
-    this.contextDoc.blocks.splice(target, 0, block);
+    moveItem(this.contextDoc.blocks, from, to);
   },
   resetLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);

@@ -6,7 +6,6 @@ import {
   cleanParts,
   cloneMessages,
   collectMessageImages,
-  createDraftGreetingMessage,
   mergeNumericObjects,
   mergeTimings,
   needsStoredParts,
@@ -16,6 +15,7 @@ import {
   withSwipeIndex,
   withSwipeMessage
 } from '../public/chat-messages.js';
+import { createGreetingMessage } from '../public/greetings.js';
 
 test('clones nested message data without sharing references', () => {
   const messages = [{ mes: 'Hi', extra: { parts: [{ type: 'text', text: 'Hi' }] } }];
@@ -281,7 +281,7 @@ test('moves greeting variants into swipes', () => {
 });
 
 test('creates a draft greeting message with swipe metadata', () => {
-  const message = createDraftGreetingMessage('Iris', ['Hello.', 'Again.']);
+  const message = createGreetingMessage('Iris', ['Hello.', 'Again.']);
   assert.equal(message.name, 'Iris');
   assert.equal(message.mes, 'Hello.');
   assert.deepEqual(message.swipes, ['Hello.', 'Again.']);

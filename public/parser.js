@@ -194,45 +194,22 @@ const LATEX_SYMBOLS = {
   'theta': 'θ'
 };
 
+const DRAFT_MARKERS = ['&quot;', '**', '~~', '*'];
+
 function completeDraftMarkers(text) {
   const stack = [];
   let index = 0;
 
   while (index < text.length) {
-    if (text.startsWith('&quot;', index)) {
-      if (stack[stack.length - 1] === '&quot;') stack.pop();
-      else stack.push('&quot;');
-      index += 6;
+    const marker = DRAFT_MARKERS.find(item => text.startsWith(item, index));
+    if (marker) {
+      if (stack[stack.length - 1] === marker) stack.pop();
+      else stack.push(marker);
+      index += marker.length;
       continue;
     }
-    if (text.startsWith('**', index)) {
-      if (stack[stack.length - 1] === '**') stack.pop();
-      else stack.push('**');
-      index += 2;
-      continue;
-    }
-    if (text.startsWith('~~', index)) {
-      if (stack[stack.length - 1] === '~~') stack.pop();
-      else stack.push('~~');
-      index += 2;
-      continue;
-    }
-    if (text[index] === '*') {
-      if (stack[stack.length - 1] === '*') stack.pop();
-      else stack.push('*');
-      index += 1;
-      continue;
-    }
-    if (text[index] === '“') {
-      stack.push('”');
-      index += 1;
-      continue;
-    }
-    if (text[index] === '”') {
-      if (stack[stack.length - 1] === '”') stack.pop();
-      index += 1;
-      continue;
-    }
+    if (text[index] === '“') stack.push('”');
+    else if (text[index] === '”' && stack[stack.length - 1] === '”') stack.pop();
     index += 1;
   }
 

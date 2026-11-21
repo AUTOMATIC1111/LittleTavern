@@ -6,6 +6,7 @@ import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { clearLastChat } from '../session-prefs.js';
+import { moveItem } from '../primitives.js';
 
 function preloadImage(url) {
   if (!url) return Promise.resolve();
@@ -142,12 +143,8 @@ export const charactersMethods = {
   moveGreeting(fromIndex, toIndex) {
     const greetings = [...this.characterGreetingList];
     if (fromIndex < 0 || fromIndex >= greetings.length) return;
-    let target = toIndex;
-    if (target > fromIndex) target -= 1;
-    target = Math.max(0, Math.min(target, greetings.length - 1));
     const selected = this.characterGreetingIndex;
-    const [moved] = greetings.splice(fromIndex, 1);
-    greetings.splice(target, 0, moved);
+    const target = moveItem(greetings, fromIndex, toIndex);
     this.characterEditForm.first_mes = greetings[0] ?? '';
     this.characterEditForm.alternate_greetings = greetings.slice(1);
     if (selected === fromIndex) {
@@ -513,7 +510,7 @@ export const charactersMethods = {
       }
       this.characterCard = character;
       await this.loadCharacters();
-      const updated = this.characters.find(item => item.id === this.selectedCharacter.id) ?? await this.fetchCharacterMeta(this.selectedCharacter.id);
+      const updated = await this.characterById(this.selectedCharacter.id);
       if (updated) this.selectedCharacter = updated;
       if (this.selectedChat) this.selectedChat.characterName = character.name;
       const greetingChanged = previousFirstMes !== (character.first_mes ?? '') || previousName !== character.name;
@@ -581,6 +578,9 @@ export const charactersMethods = {
       return null;
     }
   },
+  async characterById(characterId) {
+    return this.characters.find(character => character.id === characterId) ?? await this.fetchCharacterMeta(characterId);
+  },
   async goToCharacterPage(page) {
     const next = Math.min(Math.max(1, page), this.characterPageCount);
     if (next === this.characterPage) return;
@@ -618,12 +618,7 @@ export const charactersMethods = {
     if (keepChatVisible) {
       this.chatLoading = true;
     } else {
-      this.selectedChat = null;
-      this.chatHeader = null;
-      this.chatRevision = null;
-      this.chatWarnings = [];
-      this.messages = [];
-      this.chats = [];
+      this.resetChatState();
     }
     this.characterCard = null;
     if (this.characterEditId !== character.id) {
@@ -636,10 +631,7 @@ export const charactersMethods = {
     this.avatarRemovePending = false;
     this.avatarError = '';
     this.draftMessage = '';
-    this.openReasoning = [];
-    this.resetStreamState();
-    this.chatConflict = null;
-    this.generationStartedAt = null;
+    this.resetGenerationState();
     if (hadChat) emitExtensionEvent('chatClosed', {});
     if (this.isSmallScreen()) {
       this.characterPanelOpen = false;
@@ -663,21 +655,12 @@ export const charactersMethods = {
         }
       }
       if (!opened) {
-        this.selectedChat = null;
-        this.chatHeader = null;
-        this.chatRevision = null;
-        this.chatWarnings = [];
-        this.messages = [];
+        this.resetChatState(false);
         if (!keepEmpty) await this.startNewChat();
       }
     } catch (error) {
       this.showError(error.message);
-      this.selectedChat = null;
-      this.chatHeader = null;
-      this.chatRevision = null;
-      this.chatWarnings = [];
-      this.messages = [];
-      this.chats = [];
+      this.resetChatState();
     } finally {
       if (keepChatVisible) this.chatLoading = false;
     }
@@ -698,7 +681,7 @@ export const charactersMethods = {
   async importCharacterFile(file, options = {}) {
     const data = await httpApi.importCharacter(file);
     await this.loadCharacters();
-    const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
+    const created = await this.characterById(data.character.id);
     if (options.select !== false && created) await this.selectCharacter(created, true);
     return created ?? data.character;
   },
@@ -740,7 +723,7 @@ export const charactersMethods = {
       this.characterModalOpen = false;
       this.newCharacterName = '';
       await this.loadCharacters();
-      const created = this.characters.find(character => character.id === data.character.id) ?? await this.fetchCharacterMeta(data.character.id);
+      const created = await this.characterById(data.character.id);
       if (created) {
         await this.selectCharacter(created, true);
         await this.selectTab('character');

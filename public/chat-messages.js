@@ -1,4 +1,4 @@
-import { createGreetingMessage, normalizeGreetings } from './greetings.js';
+import { normalizeGreetings } from './greetings.js';
 import { isPlainObject } from './primitives.js';
 
 export function base64ToBlob(base64, mime) {
@@ -317,8 +317,4 @@ export function withGreetingSwipes(messages, card) {
     swipe_id: current,
     swipe_info: info
   }];
-}
-
-export function createDraftGreetingMessage(characterName, greetings) {
-  return createGreetingMessage(characterName, greetings);
 }

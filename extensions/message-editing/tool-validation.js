@@ -87,15 +87,6 @@ function parseArguments(text) {
   return { value };
 }
 
-export function validateToolArguments(tool, text) {
-  const parsed = parseArguments(text);
-  if (parsed.error) return { error: parsed.error };
-
-  const error = validateSchema(parsed.value, tool?.parameters, 'arguments');
-  if (error) return { error };
-  return { value: parsed.value };
-}
-
 export function validateToolResult(tool, text, args) {
   if (typeof tool?.validateResult !== 'function') return { error: '' };
   try {

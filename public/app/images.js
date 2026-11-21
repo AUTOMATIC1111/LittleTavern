@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { addMessageImage, base64ToBlob, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
+import { assertChatWritable } from './guards.js';
 
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
@@ -153,9 +154,7 @@ export const imagesMethods = {
     }
   },
   async extensionAttachImage(index, image, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    assertChatWritable(this);
     if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
       throw new Error('Message not found');
     }
@@ -182,9 +181,7 @@ export const imagesMethods = {
     return record;
   },
   async extensionRemoveImage(index, imageId, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    assertChatWritable(this);
     if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
       throw new Error('Message not found');
     }
@@ -230,10 +227,8 @@ export const imagesMethods = {
     }));
     return urls;
   },
-  async extensionSetImageModelVisible(index, imageId, visible, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+  async setImageFlag(index, imageId, flag, value, source) {
+    assertChatWritable(this);
     if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
       throw new Error('Message not found');
     }
@@ -241,47 +236,31 @@ export const imagesMethods = {
     const messages = cloneMessages(this.messages);
     const image = messageImageRecords(messages[index]).find(item => item.id === imageId);
     if (!image) throw new Error('Image not found');
-    if (visible) image.modelVisible = true;
-    else delete image.modelVisible;
-    return this.commitChatMessages(messages, {
-      source: options.source || 'image-model-visible'
-    });
+    if (value) image[flag] = true;
+    else delete image[flag];
+    return this.commitChatMessages(messages, { source });
   },
-  async toggleMessageImageModelVisible(index, imageId) {
-    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
-    if (!this.visionSupported) return;
-    const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
-    try {
-      await this.extensionSetImageModelVisible(index, imageId, !image?.modelVisible, { source: 'image-model-visible' });
-    } catch (error) {
-      this.showError(error.message);
-    }
+  async extensionSetImageModelVisible(index, imageId, visible, options = {}) {
+    return this.setImageFlag(index, imageId, 'modelVisible', visible, options.source || 'image-model-visible');
   },
   async extensionSetImageFullsize(index, imageId, fullsize, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
-    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-      throw new Error('Message not found');
-    }
-    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
-    const messages = cloneMessages(this.messages);
-    const image = messageImageRecords(messages[index]).find(item => item.id === imageId);
-    if (!image) throw new Error('Image not found');
-    if (fullsize) image.fullsize = true;
-    else delete image.fullsize;
-    return this.commitChatMessages(messages, {
-      source: options.source || 'image-fullsize'
-    });
+    return this.setImageFlag(index, imageId, 'fullsize', fullsize, options.source || 'image-fullsize');
   },
-  async toggleMessageImageFullsize(index, imageId) {
+  async toggleImageFlag(index, imageId, flag, source) {
     if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
     const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
     try {
-      await this.extensionSetImageFullsize(index, imageId, !image?.fullsize, { source: 'image-fullsize' });
+      await this.setImageFlag(index, imageId, flag, !image?.[flag], source);
     } catch (error) {
       this.showError(error.message);
     }
+  },
+  async toggleMessageImageModelVisible(index, imageId) {
+    if (!this.visionSupported) return;
+    return this.toggleImageFlag(index, imageId, 'modelVisible', 'image-model-visible');
+  },
+  async toggleMessageImageFullsize(index, imageId) {
+    return this.toggleImageFlag(index, imageId, 'fullsize', 'image-fullsize');
   },
   messageImages(message) {
     return messageImageRecords(message);

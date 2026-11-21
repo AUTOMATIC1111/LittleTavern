@@ -11,6 +11,18 @@ function cloneSettings(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function textStyleVariables(key, style, plain) {
+  const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
+  const plainWeight = plain.bold ? '700' : '500';
+  return {
+    [`--tavern-style-${key}-color`]: isTextColor(style.color) ? style.color : plainColor,
+    [`--tavern-style-${key}-background`]: isTextColor(style.background) ? style.background : 'transparent',
+    [`--tavern-style-${key}-family`]: style.monospace ? MONOSPACE_FONT : SANS_FONT,
+    [`--tavern-style-${key}-style`]: style.italic ? 'italic' : 'normal',
+    [`--tavern-style-${key}-weight`]: style.bold ? '700' : plainWeight
+  };
+}
+
 function uiSettingsPayload(settings) {
   return {
     fontScale: settings.fontScale,
@@ -93,7 +105,7 @@ export const settingsMethods = {
   async restoreLastChat() {
     const saved = this.readLastChat();
     if (!saved) return false;
-    const character = this.characters.find(item => item.id === saved.characterId) ?? await this.fetchCharacterMeta(saved.characterId);
+    const character = await this.characterById(saved.characterId);
     if (!character) return false;
     await this.selectCharacter(character, false, { chatName: saved.name, keepEmpty: true });
     return Boolean(this.selectedChat);
@@ -135,32 +147,17 @@ export const settingsMethods = {
     const root = document.documentElement;
     root.style.setProperty('--tavern-font-scale', String(this.uiSettings.fontScale));
     root.style.setProperty('--tavern-chat-width', `${this.uiSettings.chatWidth}%`);
-    const plain = this.uiSettings.textStyles?.plain || {};
-    const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
-    const plainWeight = plain.bold ? '700' : '500';
+    const styles = this.uiSettings.textStyles || {};
+    const plain = styles.plain || {};
     for (const key of TEXT_STYLE_KEYS) {
-      const style = this.uiSettings.textStyles?.[key] || {};
-      root.style.setProperty(`--tavern-style-${key}-color`, isTextColor(style.color) ? style.color : plainColor);
-      root.style.setProperty(`--tavern-style-${key}-background`, isTextColor(style.background) ? style.background : 'transparent');
-      root.style.setProperty(`--tavern-style-${key}-family`, style.monospace ? MONOSPACE_FONT : SANS_FONT);
-      root.style.setProperty(`--tavern-style-${key}-style`, style.italic ? 'italic' : 'normal');
-      root.style.setProperty(`--tavern-style-${key}-weight`, style.bold ? '700' : plainWeight);
+      const variables = textStyleVariables(key, styles[key] || {}, plain);
+      for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
     }
     this.applyCustomCss();
   },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};
-    const plain = styles.plain || {};
-    const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
-    const plainWeight = plain.bold ? '700' : '500';
-    const style = styles[key] || {};
-    return {
-      [`--tavern-style-${key}-color`]: isTextColor(style.color) ? style.color : plainColor,
-      [`--tavern-style-${key}-background`]: isTextColor(style.background) ? style.background : 'transparent',
-      [`--tavern-style-${key}-family`]: style.monospace ? MONOSPACE_FONT : SANS_FONT,
-      [`--tavern-style-${key}-style`]: style.italic ? 'italic' : 'normal',
-      [`--tavern-style-${key}-weight`]: style.bold ? '700' : plainWeight
-    };
+    return textStyleVariables(key, styles[key] || {}, styles.plain || {});
   },
   applyCustomCss() {
     let element = document.getElementById('tavern-custom-css');

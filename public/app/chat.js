@@ -1,12 +1,13 @@
 import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
-import { cloneMessages, collectMessageImages, createDraftGreetingMessage, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
-import { normalizeGreetings } from '../greetings.js';
+import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
+import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { swipeExtraKeys, promptTransforms } from '../extension-core/registry.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat } from '../session-prefs.js';
+import { assertChatOpen } from './guards.js';
 
 function applyPromptTransforms(messages, context) {
   let result = messages;
@@ -23,6 +24,20 @@ function applyPromptTransforms(messages, context) {
 }
 
 export const chatMethods = {
+  resetChatState(clearList = true) {
+    this.selectedChat = null;
+    this.chatHeader = null;
+    this.chatRevision = null;
+    this.chatWarnings = [];
+    this.messages = [];
+    if (clearList) this.chats = [];
+  },
+  resetGenerationState() {
+    this.openReasoning = [];
+    this.resetStreamState();
+    this.chatConflict = null;
+    this.generationStartedAt = null;
+  },
   async loadChats(character) {
     const data = await httpApi.chats(character.id);
     this.chats = data.chats;
@@ -55,11 +70,7 @@ export const chatMethods = {
       await this.loadChats(this.selectedCharacter);
       if (wasSelected) {
         clearLastChat(localStorage, this.user);
-        this.selectedChat = null;
-        this.chatHeader = null;
-        this.chatRevision = null;
-        this.chatWarnings = [];
-        this.messages = [];
+        this.resetChatState(false);
         emitExtensionEvent('chatClosed', {});
         await this.startNewChat();
       }
@@ -124,14 +135,11 @@ export const chatMethods = {
       this.chatHeader = { chat_metadata: {}, user_name: 'unused', character_name: 'unused' };
       this.chatRevision = null;
       this.chatWarnings = [];
-      this.messages = available.length > 0 ? [createDraftGreetingMessage(card.name, available)] : [];
+      this.messages = available.length > 0 ? [createGreetingMessage(card.name, available)] : [];
       this.persistedImages = new Map();
       this.serverImages = new Set();
       this.remoteImageMetadata = {};
-      this.openReasoning = [];
-      this.resetStreamState();
-      this.chatConflict = null;
-      this.generationStartedAt = null;
+      this.resetGenerationState();
       emitExtensionEvent('chatOpened', {
         chat: this.chatInfo(),
         messages: cloneMessages(this.messages)
@@ -172,10 +180,7 @@ export const chatMethods = {
       if (this.persistedImages.size > 0) this.ensureVisionSupport();
       this.remoteImageMetadata = data.imageMetadata || {};
       this.chatWarnings = data.warnings || [];
-      this.openReasoning = [];
-      this.resetStreamState();
-      this.chatConflict = null;
-      this.generationStartedAt = null;
+      this.resetGenerationState();
       try {
         const card = await this.ensureCharacterCard();
         const migrated = withGreetingSwipes(this.messages, card);
@@ -202,12 +207,7 @@ export const chatMethods = {
     this.closeTemporaryTab();
     const hadChat = Boolean(this.selectedChat);
     this.selectedCharacter = null;
-    this.selectedChat = null;
-    this.chats = [];
-    this.messages = [];
-    this.chatHeader = null;
-    this.chatRevision = null;
-    this.chatWarnings = [];
+    this.resetChatState();
     this.persistedImages = new Map();
     this.serverImages = new Set();
     this.remoteImageMetadata = {};
@@ -224,10 +224,7 @@ export const chatMethods = {
     this.characterGreetingIndex = 0;
     this.avatarError = '';
     this.draftMessage = '';
-    this.openReasoning = [];
-    this.resetStreamState();
-    this.chatConflict = null;
-    this.generationStartedAt = null;
+    this.resetGenerationState();
     if (hadChat) emitExtensionEvent('chatClosed', {});
   },
   scrollMessagesToBottom(force = false) {
@@ -491,9 +488,8 @@ export const chatMethods = {
     };
   },
   async extensionCreateChat(options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
+    assertChatOpen(this);
     if (!isPlainObjectValue(options)) throw new Error('options must be an object');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
     if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
     if (this.extensionBusy) throw new Error('Another extension action is running');
     const name = typeof options.name === 'string' ? options.name.trim() : '';
@@ -524,6 +520,16 @@ export const chatMethods = {
     }
     return this.chatInfo();
   },
+  async commitSwipeChange(messages, source) {
+    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
+    return this.commitChatMessages(messages, {
+      source,
+      resetReasoning: true,
+      persist: !draft,
+      emit: !draft,
+      scroll: !draft
+    });
+  },
   async switchSwipe(index, direction) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
     const message = this.messages[index];
@@ -532,22 +538,14 @@ export const chatMethods = {
     const next = (current + direction + message.swipes.length) % message.swipes.length;
     const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? withSwipeIndex(item, next, swipeExtraKeys) : item));
     this.error = '';
-    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
     try {
-      await this.commitChatMessages(messages, {
-        source: 'swipe',
-        resetReasoning: true,
-        persist: !draft,
-        emit: !draft,
-        scroll: !draft
-      });
+      await this.commitSwipeChange(messages, 'swipe');
     } catch (error) {
       if (error.status !== 409) this.showError(error.message, 'Save failed');
     }
   },
   async extensionSelectSwipe(index, swipeIndex) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
+    assertChatOpen(this);
     if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
     if (this.extensionBusy) throw new Error('Another extension action is running');
     const message = this.messages[index];
@@ -560,14 +558,7 @@ export const chatMethods = {
       itemIndex === index ? withSwipeIndex(item, swipeIndex, swipeExtraKeys) : item
     ));
     this.error = '';
-    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
-    return this.commitChatMessages(messages, {
-      source: 'swipe',
-      resetReasoning: true,
-      persist: !draft,
-      emit: !draft,
-      scroll: !draft
-    });
+    return this.commitSwipeChange(messages, 'swipe');
   },
   async deleteSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
@@ -584,15 +575,8 @@ export const chatMethods = {
     const updated = withSwipeIndex({ ...message, swipes, swipe_info: info }, next, swipeExtraKeys);
     const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
     this.error = '';
-    const draft = Boolean(this.selectedChat && this.selectedChat.draft);
     try {
-      await this.commitChatMessages(messages, {
-        source: 'swipe-delete',
-        resetReasoning: true,
-        persist: !draft,
-        emit: !draft,
-        scroll: !draft
-      });
+      await this.commitSwipeChange(messages, 'swipe-delete');
     } catch (error) {
       if (error.status !== 409) this.showError(error.message, 'Save failed');
     }

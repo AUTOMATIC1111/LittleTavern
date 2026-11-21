@@ -298,37 +298,27 @@ function validateBodyRenderer(renderer) {
   return renderer;
 }
 
-function validateSidebarTab(tab) {
+function validateTabWithLabel(tab, label) {
   validateAction(tab);
   if (typeof tab.label !== 'string' || !tab.label.trim()) {
-    throw new Error('Sidebar tab label is required');
+    throw new Error(`${label} label is required`);
   }
   if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
-    throw new Error('Sidebar tab icon must be a CSS class name');
+    throw new Error(`${label} icon must be a CSS class name`);
   }
   return tab;
+}
+
+function validateSidebarTab(tab) {
+  return validateTabWithLabel(tab, 'Sidebar tab');
 }
 
 function validateTab(tab) {
-  validateAction(tab);
-  if (typeof tab.label !== 'string' || !tab.label.trim()) {
-    throw new Error('Tab label is required');
-  }
-  if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
-    throw new Error('Tab icon must be a CSS class name');
-  }
-  return tab;
+  return validateTabWithLabel(tab, 'Tab');
 }
 
 function validateCharacterEditTab(tab) {
-  validateAction(tab);
-  if (typeof tab.label !== 'string' || !tab.label.trim()) {
-    throw new Error('Character edit tab label is required');
-  }
-  if (tab.icon !== undefined && (typeof tab.icon !== 'string' || !tab.icon.trim())) {
-    throw new Error('Character edit tab icon must be a CSS class name');
-  }
-  return tab;
+  return validateTabWithLabel(tab, 'Character edit tab');
 }
 
 function validateSettingsPanel(panel) {

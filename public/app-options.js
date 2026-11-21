@@ -1,6 +1,6 @@
 import { api as httpApi } from './http.js';
 import { parseMarkdown } from './parser.js';
-import { reasoningOf } from './primitives.js';
+import { reasoningOf, moveItem } from './primitives.js';
 import {
   DEFAULT_LIFECYCLE_PROMPTS,
   FIELD_DEFINITIONS,
@@ -45,6 +45,10 @@ function shortTabLabel(label) {
   const value = String(label ?? '').trim();
   if (!value) return '';
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
+}
+
+function actionCatalog(layout) {
+  return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
 }
 
 export const appOptions = {
@@ -329,15 +333,13 @@ export const appOptions = {
     ...charactersComputed,
     ...chatComputed,
     actionButtonCatalog() {
-      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], this.uiSettings.actionButtons);
+      return actionCatalog(this.uiSettings.actionButtons);
     },
     settingsActionButtonCatalog() {
-      const layout = this.settingsDraft?.actionButtons || this.uiSettings.actionButtons;
-      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
+      return actionCatalog(this.settingsDraft?.actionButtons || this.uiSettings.actionButtons);
     },
     settingsBaselineActionButtonCatalog() {
-      const layout = this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons;
-      return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
+      return actionCatalog(this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons);
     },
     composerActionContext() {
       const index = this.messages.length - 1;
@@ -448,10 +450,7 @@ export const appOptions = {
     },
     reorderActionButtons({ from, to }) {
       const rows = [...this.settingsActionButtonCatalog];
-      let target = to;
-      if (target > from) target -= 1;
-      const [row] = rows.splice(from, 1);
-      rows.splice(target, 0, row);
+      moveItem(rows, from, to);
       this.settingsDraft = { ...this.settingsDraft, actionButtons: actionButtonLayoutFromRows(rows) };
     },
     toggleChatboxMenu() {
@@ -497,13 +496,7 @@ export const appOptions = {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
     },
     messageReasoning(message) {
-      const stored = reasoningOf(message);
-      if (stored) return stored;
-      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-      return parts
-        .filter(part => part?.type === 'reasoning' && typeof part.text === 'string')
-        .map(part => part.text)
-        .join('\n\n');
+      return reasoningOf(message);
     },
     messageParts(message) {
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];

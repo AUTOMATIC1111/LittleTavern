@@ -260,6 +260,25 @@ export const generationMethods = {
       }
       return meta;
     };
+    const notifyMessagesChanged = () => {
+      emitExtensionEvent('messagesChanged', {
+        source: 'assistant-message',
+        messages: cloneMessages(this.messages),
+        chat: this.chatInfo()
+      });
+    };
+    const finalize = async (snapshot, meta) => {
+      const added = snapshot
+        ? (swipeIndex === null
+          ? this.finalizeAssistantMessage(snapshot, meta, generationExtra)
+          : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
+        : false;
+      if (snapshot) finalized = true;
+      this.resetStreamState();
+      this.streamingSettled = true;
+      if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
+      return added;
+    };
     if (swipeIndex !== null) this.scrollMessageIntoView(swipeIndex);
 
     try {
@@ -310,40 +329,17 @@ export const generationMethods = {
         onAbort: () => controller.abort()
       });
 
-      const snapshot = this.generationSnapshot();
-      const meta = generationMeta();
-      const added = swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra);
-      finalized = true;
-      this.resetStreamState();
-      this.streamingSettled = true;
-      if (added) await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
+      const added = await finalize(this.generationSnapshot(), generationMeta());
       await this.persistChat();
-      if (added) {
-        emitExtensionEvent('messagesChanged', {
-          source: 'assistant-message',
-          messages: cloneMessages(this.messages),
-          chat: this.chatInfo()
-        });
-      }
+      if (added) notifyMessagesChanged();
       await this.loadChats(this.selectedCharacter);
     } catch (error) {
       const aborted = error?.name === 'AbortError';
-      const snapshot = finalized ? null : this.generationSnapshot();
-      const meta = generationMeta();
-      const added = snapshot
-        ? (swipeIndex === null ? this.finalizeAssistantMessage(snapshot, meta, generationExtra) : this.finalizeSwipeMessage(swipeIndex, snapshot, meta, generationExtra))
-        : false;
-      this.resetStreamState();
-      this.streamingSettled = true;
+      const added = await finalize(finalized ? null : this.generationSnapshot(), generationMeta());
       if (added) {
-        await this.attachGeneratedImages(swipeIndex === null ? this.messages.length - 1 : swipeIndex, generationState.images);
         try {
           await this.persistChat();
-          emitExtensionEvent('messagesChanged', {
-            source: 'assistant-message',
-            messages: cloneMessages(this.messages),
-            chat: this.chatInfo()
-          });
+          notifyMessagesChanged();
         } catch (persistError) {
           this.showError(persistError.message, 'Save failed');
         }

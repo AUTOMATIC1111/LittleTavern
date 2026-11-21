@@ -3,6 +3,11 @@ import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
+import { assertChatWritable } from './guards.js';
+
+function byOrder(list) {
+  return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
+}
 
 export const extensionsMethods = {
   extensionGetMessages() {
@@ -36,9 +41,7 @@ export const extensionsMethods = {
     });
   },
   async extensionReplaceMessages(messages, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    assertChatWritable(this);
     if (!Array.isArray(messages)) throw new Error('messages must be an array');
     return this.commitChatMessages(cloneMessages(messages), {
       source: options.source || 'extension',
@@ -46,9 +49,7 @@ export const extensionsMethods = {
     });
   },
   async extensionRemoveMessage(index, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) throw new Error('No chat is open');
-    if (this.chatConflict) throw new Error('Resolve the chat conflict first');
-    if (this.isGenerating) throw new Error('Cannot change messages while generating');
+    assertChatWritable(this);
     const message = this.messages[index];
     if (!message) throw new Error('Message not found');
     return this.commitChatMessages(this.messages.filter((item, itemIndex) => itemIndex !== index), {
@@ -222,19 +223,19 @@ export const extensionsComputed = {
     return activityCancellable.value;
   },
   extensionMessageBodyRenderers() {
-    return [...messageBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(messageBodyRenderers);
   },
   extensionToolBodyRenderers() {
-    return [...toolBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(toolBodyRenderers);
   },
   extensionReasoningBodyRenderers() {
-    return [...reasoningBodyRenderers].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(reasoningBodyRenderers);
   },
   extensionTabs() {
-    return [...uiTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(uiTabs);
   },
   characterExtensionTabs() {
-    return [...characterEditTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(characterEditTabs);
   },
   availableTools() {
     return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));
@@ -275,7 +276,7 @@ export const extensionsComputed = {
     return JSON.stringify(this.enabledToolDefinitions(), null, 2);
   },
   extensionSidebarTabs() {
-    return [...sidebarTabs].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(sidebarTabs);
   },
   visibleExtensionSidebarTabs() {
     return this.extensionSidebarTabs.filter(tab => !tab.when || tab.when());
@@ -284,7 +285,7 @@ export const extensionsComputed = {
     return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
   },
   extensionSettingsCategories() {
-    return [...settingsPanels].sort((a, b) => (a.order || 0) - (b.order || 0));
+    return byOrder(settingsPanels);
   },
   activeExtensionSettingsPanel() {
     return this.extensionSettingsCategories.find(panel => panel.id === this.settingsCategory) || null;

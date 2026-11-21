@@ -409,10 +409,6 @@ export function fieldValue(fieldId, character, userName, persona) {
   }
 }
 
-export function fieldLabel(fieldId) {
-  return FIELD_DEFINITIONS.find(field => field.id === fieldId)?.label || 'Unknown field';
-}
-
 export function fieldCategory(fieldId) {
   return String(fieldId ?? '').startsWith('persona') ? 'persona' : 'card';
 }

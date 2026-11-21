@@ -106,6 +106,42 @@ async function readJsonOrSend(request, response) {
   }
 }
 
+async function readBytesOrSend(request, response, limit, tooLargeMessage) {
+  try {
+    return { ok: true, body: await readBody(request, limit) };
+  } catch (error) {
+    if (error.status === 413) {
+      sendJson(response, 413, { error: tooLargeMessage });
+      return { ok: false };
+    }
+    throw error;
+  }
+}
+
+function decodePathPart(value, response, message) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    sendJson(response, 400, { error: message });
+    return null;
+  }
+}
+
+function sendAsset(request, response, asset, headers) {
+  if (request.headers['if-none-match'] === asset.etag) {
+    response.writeHead(304, { ETag: asset.etag });
+    response.end();
+    return;
+  }
+  response.writeHead(200, {
+    'Content-Type': asset.contentType,
+    'Content-Length': asset.data.length,
+    ETag: asset.etag,
+    ...headers
+  });
+  response.end(request.method === 'HEAD' ? undefined : asset.data);
+}
+
 function sendError(response, error, fallbackStatus = 500) {
   const status = Number.isInteger(error?.status) ? error.status : fallbackStatus;
   if (status >= 500) console.error(error);
@@ -163,16 +199,9 @@ async function handleImportCharacter(request, response) {
   const user = await requireUser(request, response);
   if (!user) return;
 
-  let body;
-  try {
-    body = await readBody(request, MAX_IMPORT_BYTES);
-  } catch (error) {
-    if (error.status === 413) {
-      sendJson(response, 413, { error: 'Card file is too large' });
-      return;
-    }
-    throw error;
-  }
+  const parsed = await readBytesOrSend(request, response, MAX_IMPORT_BYTES, 'Card file is too large');
+  if (!parsed.ok) return;
+  const body = parsed.body;
 
   if (body.length === 0) {
     sendJson(response, 400, { error: 'Card file is empty' });
@@ -225,10 +254,9 @@ async function handleGenerate(request, response) {
   const user = await requireUser(request, response);
   if (!user) return;
 
-  let body;
   const parsed = await readJsonOrSend(request, response);
   if (!parsed.ok) return;
-  body = parsed.body;
+  const body = parsed.body;
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     sendJson(response, 400, { error: 'Request body must be an object' });
@@ -310,13 +338,8 @@ async function handleTrashRoutes(request, response, pathname) {
     return true;
   }
 
-  let record;
-  try {
-    record = decodeURIComponent((avatarMatch || restoreMatch || cardMatch)[1]);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid deleted character id' });
-    return true;
-  }
+  const record = decodePathPart((avatarMatch || restoreMatch || cardMatch)[1], response, 'Invalid deleted character id');
+  if (record === null) return true;
 
   if (avatarMatch) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -329,18 +352,7 @@ async function handleTrashRoutes(request, response, pathname) {
         sendJson(response, 404, { error: 'Avatar not found' });
         return true;
       }
-      if (request.headers['if-none-match'] === avatar.etag) {
-        response.writeHead(304, { ETag: avatar.etag });
-        response.end();
-        return true;
-      }
-      response.writeHead(200, {
-        'Content-Type': avatar.contentType,
-        'Content-Length': avatar.data.length,
-        ETag: avatar.etag,
-        'Cache-Control': 'private, max-age=0, must-revalidate'
-      });
-      response.end(request.method === 'HEAD' ? undefined : avatar.data);
+      sendAsset(request, response, avatar, { 'Cache-Control': 'private, max-age=0, must-revalidate' });
     } catch (error) {
       sendError(response, error);
     }
@@ -400,13 +412,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   const user = await requireUser(request, response);
   if (!user) return true;
 
-  let characterId;
-  try {
-    characterId = decodeURIComponent((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1]);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid character id' });
-    return true;
-  }
+  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
+  if (characterId === null) return true;
 
   if (exportMatch) {
     if (request.method !== 'GET') {
@@ -465,32 +472,16 @@ async function handleCharacterRoutes(request, response, pathname) {
         sendJson(response, 404, { error: 'Avatar not found' });
         return true;
       }
-      if (request.headers['if-none-match'] === avatar.etag) {
-        response.writeHead(304, { ETag: avatar.etag });
-        response.end();
-        return true;
-      }
-      response.writeHead(200, {
-        'Content-Type': avatar.contentType,
-        'Content-Length': avatar.data.length,
+      sendAsset(request, response, avatar, {
         'Cache-Control': 'private, max-age=31536000, immutable',
-        ETag: avatar.etag,
         'X-Content-Type-Options': 'nosniff'
       });
-      response.end(request.method === 'HEAD' ? undefined : avatar.data);
       return true;
     }
     if (request.method === 'PUT') {
-      let body;
-      try {
-        body = await readBody(request, MAX_AVATAR_BYTES);
-      } catch (error) {
-        if (error.status === 413) {
-          sendJson(response, 413, { error: 'Avatar image is too large' });
-          return true;
-        }
-        throw error;
-      }
+      const parsed = await readBytesOrSend(request, response, MAX_AVATAR_BYTES, 'Avatar image is too large');
+      if (!parsed.ok) return true;
+      const body = parsed.body;
       if (body.length === 0) {
         sendJson(response, 400, { error: 'Avatar image is empty' });
         return true;
@@ -519,16 +510,9 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
-    let body;
-    try {
-      body = await readBody(request, MAX_CHAT_IMAGE_BYTES);
-    } catch (error) {
-      if (error.status === 413) {
-        sendJson(response, 413, { error: 'Image is too large' });
-        return true;
-      }
-      throw error;
-    }
+    const parsed = await readBytesOrSend(request, response, MAX_CHAT_IMAGE_BYTES, 'Image is too large');
+    if (!parsed.ok) return true;
+    const body = parsed.body;
     try {
       const image = await saveCharacterImage(user, characterId, body, request.headers['x-image-id']);
       sendJson(response, 201, { image });
@@ -539,30 +523,16 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (imageMatch) {
-    let fileName;
-    try {
-      fileName = decodeURIComponent(imageMatch[2]);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid image name' });
-      return true;
-    }
+    const fileName = decodePathPart(imageMatch[2], response, 'Invalid image name');
+    if (fileName === null) return true;
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       try {
         const image = await readCharacterImage(user, characterId, fileName);
-        if (request.headers['if-none-match'] === image.etag) {
-          response.writeHead(304, { ETag: image.etag });
-          response.end();
-          return true;
-        }
-        response.writeHead(200, {
-          'Content-Type': image.contentType,
-          'Content-Length': image.data.length,
+        sendAsset(request, response, image, {
           'Cache-Control': 'private, max-age=31536000, immutable',
-          ETag: image.etag,
           'X-Content-Type-Options': 'nosniff'
         });
-        response.end(request.method === 'HEAD' ? undefined : image.data);
       } catch (error) {
         sendError(response, error);
       }
@@ -588,10 +558,9 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     if (request.method === 'PUT') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
       } catch (error) {
@@ -613,12 +582,8 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   let chatName = null;
   if (chatMatch || downloadMatch) {
-    try {
-      chatName = decodeURIComponent((chatMatch || downloadMatch)[2]);
-    } catch {
-      sendJson(response, 400, { error: 'Invalid chat name' });
-      return true;
-    }
+    chatName = decodePathPart((chatMatch || downloadMatch)[2], response, 'Invalid chat name');
+    if (chatName === null) return true;
   }
 
   if (downloadMatch) {
@@ -646,10 +611,9 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (chatMatch && request.method === 'PATCH') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.name !== 'string') {
       sendJson(response, 400, { error: 'Invalid chat name' });
       return true;
@@ -672,10 +636,9 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (listMatch && request.method === 'POST') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
@@ -689,10 +652,9 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (chatMatch && request.method === 'PUT') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.messages)) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
@@ -760,10 +722,9 @@ async function handleImagegenRoutes(request, response, pathname) {
       return true;
     }
     if (request.method === 'POST') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         sendJson(response, 201, { connection: await createImagegenConnection(user, body) });
       } catch (error) {
@@ -783,10 +744,9 @@ async function handleImagegenRoutes(request, response, pathname) {
       return true;
     }
     if (request.method === 'POST') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         sendJson(response, 201, { profile: await createImagegenProfile(user, body) });
       } catch (error) {
@@ -805,10 +765,9 @@ async function handleImagegenRoutes(request, response, pathname) {
     }
     const user = await requireUser(request, response);
     if (!user) return true;
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await generateImage(user, body, { signal: controller.signal }));
@@ -828,21 +787,14 @@ async function handleImagegenRoutes(request, response, pathname) {
   if (!user) return true;
 
   const entityName = connectionMatch ? 'connection' : 'profile';
-  const rawName = (connectionMatch || profileMatch)[1];
-  let name;
-  try {
-    name = decodeURIComponent(rawName);
-  } catch {
-    sendJson(response, 400, { error: `Invalid ${entityName} name` });
-    return true;
-  }
+  const name = decodePathPart((connectionMatch || profileMatch)[1], response, `Invalid ${entityName} name`);
+  if (name === null) return true;
 
   if (connectionMatch) {
     if (request.method === 'PUT') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         sendJson(response, 200, { connection: await updateImagegenConnection(user, name, body) });
       } catch (error) {
@@ -863,10 +815,9 @@ async function handleImagegenRoutes(request, response, pathname) {
   }
 
   if (request.method === 'PUT') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       sendJson(response, 200, { profile: await updateImagegenProfile(user, name, body) });
     } catch (error) {
@@ -895,13 +846,8 @@ async function handleProviderRoutes(request, response, pathname) {
   const user = await requireUser(request, response);
   if (!user) return true;
 
-  let id;
-  try {
-    id = decodeURIComponent(match[1]);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid provider id' });
-    return true;
-  }
+  const id = decodePathPart(match[1], response, 'Invalid provider id');
+  if (id === null) return true;
 
   const action = match[2] || null;
 
@@ -910,10 +856,9 @@ async function handleProviderRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       if (action === 'models') {
         sendJson(response, 200, await listProviderModels(user, id, body));
@@ -927,10 +872,9 @@ async function handleProviderRoutes(request, response, pathname) {
   }
 
   if (request.method === 'PUT') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       sendJson(response, 200, { provider: await saveProvider(user, id, body) });
     } catch (error) {
@@ -1013,13 +957,8 @@ async function serveExtensionAsset(request, response, pathname) {
     return;
   }
 
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid path' });
-    return;
-  }
+  const decoded = decodePathPart(pathname, response, 'Invalid path');
+  if (decoded === null) return;
 
   const relative = decoded.replace(/^\/extensions\/?/, '');
   const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
@@ -1037,13 +976,8 @@ async function serveStatic(request, response, pathname) {
     return;
   }
 
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    sendJson(response, 400, { error: 'Invalid path' });
-    return;
-  }
+  const decoded = decodePathPart(pathname, response, 'Invalid path');
+  if (decoded === null) return;
 
   const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
   await serveStaticFile(request, response, PUBLIC_ROOT, relative);
@@ -1071,10 +1005,9 @@ async function handleApi(request, response, pathname) {
   }
 
   if (request.method === 'POST' && pathname === '/api/users') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       const user = await createUser(body.name);
       setUserCookie(response, user.id, SECURE_COOKIES);
@@ -1086,10 +1019,9 @@ async function handleApi(request, response, pathname) {
   }
 
   if (request.method === 'POST' && pathname === '/api/users/select') {
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
-    body = parsed.body;
+    const body = parsed.body;
     const user = await findUser(body.userId);
     if (!user) {
       sendJson(response, 404, { error: 'Unknown user' });
@@ -1121,10 +1053,9 @@ async function handleApi(request, response, pathname) {
       return;
     }
     if (request.method === 'PUT') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         sendJson(response, 200, { settings: await saveUiSettings(user, body) });
       } catch (error) {
@@ -1165,10 +1096,9 @@ async function handleApi(request, response, pathname) {
       return;
     }
     if (request.method === 'PUT') {
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         const saved = await saveToolStates(user, body.tools);
         if (body.characterId !== undefined && body.characterId !== null) {
@@ -1220,10 +1150,9 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'PUT' && pathname === '/api/extensions') {
     const user = await requireUser(request, response);
     if (!user) return;
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       const extensions = await setExtensionsEnabled(user, body.extensions);
       sendJson(response, 200, { extensions });
@@ -1247,10 +1176,9 @@ async function handleApi(request, response, pathname) {
         return;
       }
       if (request.method === 'PUT') {
-        let body;
         const parsed = await readJsonOrSend(request, response);
         if (!parsed.ok) return;
-        body = parsed.body;
+        const body = parsed.body;
         try {
           sendJson(response, 200, { data: await saveExtensionData(user, dataMatch[1], body) });
         } catch (error) {
@@ -1270,10 +1198,9 @@ async function handleApi(request, response, pathname) {
       }
       const user = await requireUser(request, response);
       if (!user) return;
-      let body;
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return;
-      body = parsed.body;
+      const body = parsed.body;
       try {
         const extensions = await setExtensionEnabled(user, match[1], body.enabled);
         sendJson(response, 200, { extensions });
@@ -1327,10 +1254,9 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/characters') {
     const user = await requireUser(request, response);
     if (!user) return;
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
-    body = parsed.body;
+    const body = parsed.body;
     try {
       sendJson(response, 201, { character: await createCharacter(user, body) });
     } catch (error) {
@@ -1359,10 +1285,9 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/token-count') {
     const user = await requireUser(request, response);
     if (!user) return;
-    let body;
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
-    body = parsed.body;
+    const body = parsed.body;
     const { controller, release } = createRequestController(response);
     try {
       sendJson(response, 200, await countTokens(user, body, { signal: controller.signal }));
