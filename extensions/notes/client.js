@@ -7,6 +7,68 @@ const BODY_ID = 'notes.body';
 const ACTION_ID = 'notes.add';
 const PROMPT_ID = 'notes.prompt';
 
+export const NOTE_STYLES = [
+  { name: 'Deep Peeling Corner (True Polygon Cut)', cls: 'note-style-deep-peeling-corner' },
+  { name: 'Thermal Paper Receipt', cls: 'note-style-thermal-paper-receipt' },
+  { name: '3x5 Ruled Index Card', cls: 'note-style-3x5-ruled-index-card' },
+  { name: 'Yellow Legal Pad Sheet', cls: 'note-style-yellow-legal-pad-sheet' },
+  { name: 'Engineering Graph Paper', cls: 'note-style-engineering-graph-paper' },
+  { name: 'Airmail Par Avion Envelope', cls: 'note-style-airmail-par-avion-envelope' },
+  { name: 'Dymo Embossed Plastic Label Tape', cls: 'note-style-dymo-embossed-plastic-label-tape' },
+  { name: 'Dymo Embossed Plastic Label Tape (Red)', cls: 'note-style-dymo-embossed-plastic-label-tape-red' },
+  { name: 'Vintage Luggage / Shipping Tag', cls: 'note-style-vintage-luggage-shipping-tag' },
+  { name: 'Library Book Checkout Slip', cls: 'note-style-library-book-checkout-slip' },
+  { name: 'Wooden Signpost Plank', cls: 'note-style-wooden-signpost-plank' },
+  { name: 'Corkboard Pinned Card', cls: 'note-style-corkboard-pinned-card' },
+  { name: 'School Slate Chalkboard', cls: 'note-style-school-slate-chalkboard' },
+  { name: 'Stitched Saddle Leather Patch', cls: 'note-style-stitched-saddle-leather-patch' },
+  { name: 'Enamel Cast-Iron Street Sign', cls: 'note-style-enamel-cast-iron-street-sign' },
+  { name: 'Industrial Hazard Caution Plate', cls: 'note-style-industrial-hazard-caution-plate' },
+  { name: 'E-Ink Reader Panel', cls: 'note-style-e-ink-reader-panel' },
+  { name: '90s Pager Housing', cls: 'note-style-90s-pager-housing' },
+  { name: 'Oscilloscope Graticule Screen', cls: 'note-style-oscilloscope-graticule-screen' },
+  { name: 'Felt Letterboard', cls: 'note-style-felt-letterboard' },
+  { name: 'Cassette Tape Label Sticker', cls: 'note-style-cassette-tape-label-sticker' },
+  { name: 'Spiral Notebook Page', cls: 'note-style-spiral-notebook-page' },
+  { name: 'Retro Green CRT / VFD Display', cls: 'note-style-retro-green-crt-vfd-display' },
+  { name: 'Torn Masking Tape Strip', cls: 'note-style-torn-masking-tape-strip' },
+  { name: 'Rolled Parchment Scroll', cls: 'note-style-rolled-parchment-scroll' },
+  { name: 'Anodized Aluminum Asset Tag', cls: 'note-style-anodized-aluminum-asset-tag' },
+  { name: 'Architectural Blueprint Vellum', cls: 'note-style-architectural-blueprint-vellum' },
+  { name: 'Engraved Brushed Brass Plaque', cls: 'note-style-engraved-brushed-brass-plaque' },
+  { name: 'Victorian Cast-Iron & Gilt Parlor Plaque', cls: 'note-style-victorian-cast-iron-gilt-parlor-plaque' },
+  { name: 'Torn Spiral Notebook Page', cls: 'note-style-torn-spiral-notebook-page' },
+  { name: 'Framed Slate Chalkboard Tablet', cls: 'note-style-framed-slate-chalkboard-tablet' },
+  { name: 'Riveted Stainless Steel Data Plate', cls: 'note-style-riveted-stainless-steel-data-plate' },
+  { name: 'Stitched Saddle-Leather Bookmark', cls: 'note-style-stitched-saddle-leather-bookmark' },
+  { name: 'Porcelain Enamel Drawer Label', cls: 'note-style-porcelain-enamel-drawer-label' },
+  { name: 'Glossy Dry-Erase Whiteboard Strip', cls: 'note-style-glossy-dry-erase-whiteboard-strip' },
+  { name: 'Iridescent Prism Glass', cls: 'note-style-iridescent-prism-glass' }
+];
+
+export const DEFAULT_STYLE_NAME = NOTE_STYLES[0].name;
+
+const STYLE_BY_NAME = new Map(NOTE_STYLES.map(style => [style.name, style]));
+
+export function styleByName(name) {
+  return typeof name === 'string' ? STYLE_BY_NAME.get(name) || null : null;
+}
+
+export function normalizeDefaultStyle(name) {
+  const style = styleByName(name);
+  return style ? style.name : DEFAULT_STYLE_NAME;
+}
+
+export function styleClassFor(name, defaultName) {
+  const style = styleByName(name) || styleByName(defaultName) || STYLE_BY_NAME.get(DEFAULT_STYLE_NAME);
+  return style.cls;
+}
+
+export function displayStyleName(name, defaultName) {
+  const style = styleByName(name) || styleByName(defaultName) || STYLE_BY_NAME.get(DEFAULT_STYLE_NAME);
+  return style.name;
+}
+
 let noteCounter = 0;
 
 export function newNoteId() {
@@ -40,7 +102,31 @@ export function createNoteMessage(name, noteId = newNoteId(), sendDate = new Dat
   };
 }
 
-export function setup(api) {
+export async function setup(api, extension) {
+  let baseData = {};
+  let initialDefaultStyle = DEFAULT_STYLE_NAME;
+
+  try {
+    const stored = await api.storage.get(extension.id);
+    baseData = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    if (typeof baseData.defaultNoteStyle === 'string') {
+      initialDefaultStyle = normalizeDefaultStyle(baseData.defaultNoteStyle);
+    }
+  } catch (error) {
+    console.error('Failed to load note settings', error);
+  }
+
+  const settingsState = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { defaultStyle: initialDefaultStyle },
+    normalize: value => ({ defaultStyle: normalizeDefaultStyle(value.defaultStyle) }),
+    async save(value) {
+      baseData = { ...baseData, defaultNoteStyle: value.defaultStyle };
+      await api.storage.set(extension.id, baseData);
+    }
+  });
+  const settings = settingsState.applied;
+
   const state = reactive({ notes: [] });
   const drafts = reactive({});
   const editors = new Map();
@@ -130,13 +216,17 @@ export function setup(api) {
     }
   }
 
-  function queueSave(key) {
+  function queueTask(task) {
     saveChain = saveChain
-      .then(() => saveNow(key))
+      .then(task)
       .catch(error => {
-        console.error(`Note save failed for ${key}`, error);
+        console.error('Note action failed', error);
       });
     return saveChain;
+  }
+
+  function queueSave(key) {
+    return queueTask(() => saveNow(key));
   }
 
   async function flushAll() {
@@ -147,25 +237,38 @@ export function setup(api) {
   }
 
   function queueDelete(key, fallbackIndex) {
-    saveChain = saveChain
-      .then(async () => {
-        const messages = api.messages.get();
-        let index = findNoteIndex(messages, key);
-        if (index < 0) {
-          const fallback = messages[fallbackIndex];
-          if (fallback && isNote(fallback) && noteKey(fallback, fallbackIndex) === key) index = fallbackIndex;
-        }
-        if (index < 0) return;
-        try {
-          await api.messages.remove(index, { source: SOURCE, scroll: false });
-        } catch (error) {
-          api.ui.notify(error.message);
-        }
-      })
-      .catch(error => {
-        console.error(`Note delete failed for ${key}`, error);
-      });
-    return saveChain;
+    return queueTask(async () => {
+      const messages = api.messages.get();
+      let index = findNoteIndex(messages, key);
+      if (index < 0) {
+        const fallback = messages[fallbackIndex];
+        if (fallback && isNote(fallback) && noteKey(fallback, fallbackIndex) === key) index = fallbackIndex;
+      }
+      if (index < 0) return;
+      try {
+        await api.messages.remove(index, { source: SOURCE, scroll: false });
+      } catch (error) {
+        api.ui.notify(error.message);
+      }
+    });
+  }
+
+  function queueStyle(key, name) {
+    return queueTask(async () => {
+      const messages = api.messages.get();
+      const index = findNoteIndex(messages, key);
+      if (index < 0) return;
+      const message = messages[index];
+      if (message.extra?.noteStyle === name) return;
+      const next = messages.map((item, itemIndex) => (
+        itemIndex === index ? { ...item, extra: { ...(item.extra || {}), noteStyle: name } } : item
+      ));
+      try {
+        await api.messages.replace(next, { source: SOURCE, scroll: false });
+      } catch (error) {
+        api.ui.notify(error.message);
+      }
+    });
   }
 
   function pruneDrafts(messages) {
@@ -194,32 +297,77 @@ export function setup(api) {
   const NoteEditor = {
     props: ['message', 'index', 'surface'],
     template: `
-      <div class="message-note-wrap" :class="{ 'note-trash-hidden': hideTrash }">
-        <div
-          ref="editor"
-          class="message-note"
-          contenteditable="plaintext-only"
-          spellcheck="false"
-          role="textbox"
-          aria-label="Note"
-          @input="onInput"
-          @focus="onFocus"
-          @blur="onBlur"
-        ></div>
-        <button type="button" class="icon-button note-delete" title="Delete note" aria-label="Delete note" @click.stop="remove">
-          <span class="icon icon-delete" aria-hidden="true"></span>
-        </button>
+      <div class="message-note-slot">
+        <div class="message-note-wrap" :class="{ 'note-trash-hidden': hideActions }">
+          <teleport to="body" :disabled="surface !== 'panel'">
+            <div
+              v-if="styleMenuOpen"
+              ref="styleMenu"
+              class="note-style-menu"
+              :class="{ 'note-style-menu-floating': surface === 'panel' }"
+              :style="surface === 'panel' ? panelMenuStyle : null"
+              @click.stop
+            >
+              <div class="note-style-menu-grid">
+                <div
+                  v-for="item in styles"
+                  :key="item.cls"
+                  class="note-style-choice"
+                  :class="{ selected: item.name === selectedStyleName }"
+                  role="button"
+                  tabindex="0"
+                  :aria-pressed="item.name === selectedStyleName ? 'true' : 'false'"
+                  @click="chooseStyle(item.name)"
+                  @keydown.enter.prevent="chooseStyle(item.name)"
+                  @keydown.space.prevent="chooseStyle(item.name)"
+                >
+                  <div class="message-note" :class="item.cls">
+                    <div class="message-note-inner">{{ item.name }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </teleport>
+          <div class="message-note" :class="styleClass">
+            <div
+              ref="editor"
+              class="message-note-inner"
+              contenteditable="plaintext-only"
+              spellcheck="false"
+              role="textbox"
+              aria-label="Note"
+              @input="onInput"
+              @focus="onFocus"
+              @blur="onBlur"
+            ></div>
+          </div>
+          <button type="button" class="icon-button note-style-button" title="Change note style" aria-label="Change note style" @click.stop="toggleStyleMenu">
+            <span class="icon icon-note-style" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon-button note-delete" title="Delete note" aria-label="Delete note" @click.stop="remove">
+            <span class="icon icon-delete" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
     `,
     data() {
-      return { focused: false, sourceId: 0 };
+      return { focused: false, sourceId: 0, styleMenuOpen: false, panelMenuStyle: {} };
     },
     computed: {
       noteKey() {
         return noteKey(this.message, this.index);
       },
-      hideTrash() {
+      hideActions() {
         return api.ui.getUiSettings().hideMessageButtons !== false;
+      },
+      styles() {
+        return NOTE_STYLES;
+      },
+      styleClass() {
+        return styleClassFor(this.message?.extra?.noteStyle, settings.defaultStyle);
+      },
+      selectedStyleName() {
+        return displayStyleName(this.message?.extra?.noteStyle, settings.defaultStyle);
       }
     },
     watch: {
@@ -238,6 +386,17 @@ export function setup(api) {
         focused: false,
         sourceId: this.sourceId
       });
+      this.outsideClick = event => {
+        if (!this.styleMenuOpen) return;
+        if (this.$el.contains(event.target)) return;
+        if (this.$refs.styleMenu && this.$refs.styleMenu.contains(event.target)) return;
+        this.styleMenuOpen = false;
+      };
+      this.escapeKey = event => {
+        if (event.key === 'Escape') this.styleMenuOpen = false;
+      };
+      document.addEventListener('pointerdown', this.outsideClick, true);
+      document.addEventListener('keydown', this.escapeKey);
       if (this.surface !== 'panel' && pendingFocusKey === this.noteKey) {
         pendingFocusKey = '';
         setTimeout(() => {
@@ -247,6 +406,8 @@ export function setup(api) {
     },
     beforeUnmount() {
       editors.delete(this.sourceId);
+      document.removeEventListener('pointerdown', this.outsideClick, true);
+      document.removeEventListener('keydown', this.escapeKey);
     },
     methods: {
       onInput() {
@@ -269,6 +430,37 @@ export function setup(api) {
         if (entry) entry.focused = false;
         queueSave(this.noteKey);
       },
+      toggleStyleMenu() {
+        if (this.styleMenuOpen) {
+          this.styleMenuOpen = false;
+          return;
+        }
+        if (this.surface === 'panel') this.panelMenuStyle = this.panelMenuPosition();
+        this.styleMenuOpen = true;
+      },
+      panelMenuPosition() {
+        const note = this.$el.querySelector('.message-note');
+        const noteRect = note ? note.getBoundingClientRect() : this.$el.getBoundingClientRect();
+        const aside = this.$el.closest('.extension-right-sidebar');
+        const asideLeft = aside ? aside.getBoundingClientRect().left : window.innerWidth;
+        const main = document.querySelector('.main-pane');
+        const mainLeft = main ? main.getBoundingClientRect().left : 0;
+        const gap = 12;
+        const left = mainLeft + gap;
+        const top = Math.max(8, noteRect.top);
+        return {
+          position: 'fixed',
+          left: `${left}px`,
+          top: `${top}px`,
+          width: `${Math.max(280, asideLeft - left - gap)}px`,
+          bottom: 'auto',
+          right: 'auto'
+        };
+      },
+      async chooseStyle(name) {
+        this.styleMenuOpen = false;
+        await queueStyle(this.noteKey, name);
+      },
       syncFromMessage() {
         const draft = drafts[this.noteKey];
         if (!draft || draft.dirty) return;
@@ -289,12 +481,6 @@ export function setup(api) {
     components: { NoteEditor },
     template: `
       <div class="notes-panel">
-        <header class="panel-header">
-          <div>
-            <h2>Notes</h2>
-            <p class="muted">{{ notes.length }} total</p>
-          </div>
-        </header>
         <div class="panel-body notes-panel-body">
           <note-editor
             v-for="item in notes"
@@ -352,6 +538,51 @@ export function setup(api) {
     }
   };
 
+  const NotesSettings = {
+    template: `
+      <div class="notes-settings">
+        <div class="settings-field notes-settings-head" :class="{ 'changed-field': changed }">
+          <h3>Default note style</h3>
+          <p class="notes-current">Currently selected: {{ selectedName }}</p>
+          <div class="note-style-grid">
+            <div
+              v-for="item in styles"
+              :key="item.cls"
+              class="note-style-choice"
+              :class="{ selected: item.name === selectedName }"
+              role="button"
+              tabindex="0"
+              :aria-pressed="item.name === selectedName ? 'true' : 'false'"
+              @click="choose(item.name)"
+              @keydown.enter.prevent="choose(item.name)"
+              @keydown.space.prevent="choose(item.name)"
+            >
+              <div class="message-note" :class="item.cls">
+                <div class="message-note-inner">{{ item.name }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `,
+    computed: {
+      styles() {
+        return NOTE_STYLES;
+      },
+      selectedName() {
+        return settingsState.draft.defaultStyle;
+      },
+      changed() {
+        return settingsState.changed('defaultStyle');
+      }
+    },
+    methods: {
+      choose(name) {
+        settingsState.draft.defaultStyle = name;
+      }
+    }
+  };
+
   const disposers = [
     api.ui.registerActionButton({
       id: ACTION_ID,
@@ -377,6 +608,11 @@ export function setup(api) {
       order: 10,
       when: () => state.notes.length > 0
     }),
+    api.ui.registerSettingsPanel({
+      extension,
+      component: NotesSettings,
+      order: 40
+    }),
     api.chat.registerFlush({ id: FLUSH_ID, flush: flushAll }),
     api.prompt.registerTransform({
       id: PROMPT_ID,
@@ -399,7 +635,8 @@ export function setup(api) {
       const messages = payload?.messages || api.messages.get();
       refreshNotes(messages);
       pruneDrafts(messages);
-    })
+    }),
+    settingsState.dispose
   ];
 
   return () => {

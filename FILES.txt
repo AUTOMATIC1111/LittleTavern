@@ -129,8 +129,8 @@ extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
 extensions/notes/manifest.json: notes extension manifest
-extensions/notes/client.js: paper note messages, shared chat and panel editors, blur saving, delete, prompt filtering, and right sidebar panel
-extensions/notes/style.css: note paper, folded corner, delete control, and notes panel styles
+extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, default style settings, blur saving, delete, prompt filtering, and right sidebar panel
+extensions/notes/style.css: note paper styles, folded corner, shared controls, style picker previews, and notes panel and settings styles
 extensions/stats/manifest.json: stats tool extension manifest
 extensions/stats/client.js: stat register, set, unregister, and read tools, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
@@ -215,7 +215,7 @@ tests/tool-web.test.js: web extraction, search parsing, page pagination, and web
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
-tests/notes.test.js: note message shape, note registrations, insertion, panel visibility, and scroll-free message changes tests
+tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests

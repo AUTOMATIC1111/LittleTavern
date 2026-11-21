@@ -9,9 +9,34 @@ import {
   flushHandlers,
   messageBodyRenderers,
   promptTransforms,
-  rightSidebarTabs
+  rightSidebarTabs,
+  settingsPanels
 } from '../public/extension-core/registry.js';
-import { createNoteMessage, isNote, noteKey } from '../extensions/notes/client.js';
+import {
+  DEFAULT_STYLE_NAME,
+  NOTE_STYLES,
+  createNoteMessage,
+  displayStyleName,
+  isNote,
+  normalizeDefaultStyle,
+  noteKey,
+  styleByName,
+  styleClassFor
+} from '../extensions/notes/client.js';
+
+test('lists unique note styles with a default and safe fallbacks', () => {
+  assert.equal(NOTE_STYLES.length, 36);
+  assert.equal(DEFAULT_STYLE_NAME, 'Deep Peeling Corner (True Polygon Cut)');
+  assert.equal(styleByName(DEFAULT_STYLE_NAME).cls, 'note-style-deep-peeling-corner');
+  assert.equal(new Set(NOTE_STYLES.map(style => style.name)).size, NOTE_STYLES.length);
+  assert.equal(new Set(NOTE_STYLES.map(style => style.cls)).size, NOTE_STYLES.length);
+  assert.equal(styleByName('Missing style'), null);
+  assert.equal(normalizeDefaultStyle('Missing style'), DEFAULT_STYLE_NAME);
+  assert.equal(styleClassFor('Thermal Paper Receipt', DEFAULT_STYLE_NAME), 'note-style-thermal-paper-receipt');
+  assert.equal(styleClassFor('Missing style', 'Thermal Paper Receipt'), 'note-style-thermal-paper-receipt');
+  assert.equal(styleClassFor('Missing style', 'Also missing'), 'note-style-deep-peeling-corner');
+  assert.equal(displayStyleName('Missing style', 'Thermal Paper Receipt'), 'Thermal Paper Receipt');
+});
 
 test('builds note messages with note, ghost, and identity flags', () => {
   const note = createNoteMessage('Reader', 'note-1', '2026-01-02T03:04:05.000Z');
@@ -56,6 +81,10 @@ test('registers note body, panel, action, flush, and prompt filtering', async ()
 
     assert.deepEqual(flushHandlers.map(item => item.id), ['notes.flush']);
 
+    assert.equal(settingsPanels.length, 1);
+    assert.equal(settingsPanels[0].id, 'extension:notes');
+    assert.equal(settingsPanels[0].label, 'Notes');
+
     const transform = promptTransforms.find(item => item.id === 'notes.prompt');
     const filtered = transform.apply([
       { mes: 'One', extra: {} },
@@ -71,8 +100,37 @@ test('registers note body, panel, action, flush, and prompt filtering', async ()
   assert.equal(messageBodyRenderers.length, 0);
   assert.equal(rightSidebarTabs.length, 0);
   assert.equal(flushHandlers.length, 0);
+  assert.equal(settingsPanels.length, 0);
   assert.equal(promptTransforms.length, 0);
   await harness.dispose();
+});
+
+test('loads the stored default note style and normalizes missing names', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+
+  let handle = await setupExtension(harness, 'notes', {
+    name: 'Notes',
+    storage: { defaultNoteStyle: 'Thermal Paper Receipt' }
+  });
+  try {
+    const panel = settingsPanels.find(item => item.id === 'extension:notes');
+    assert.equal(panel.component.computed.selectedName.call({}), 'Thermal Paper Receipt');
+  } finally {
+    await handle.close();
+  }
+
+  handle = await setupExtension(harness, 'notes', {
+    name: 'Notes',
+    storage: { defaultNoteStyle: 'Missing style' }
+  });
+  try {
+    const panel = settingsPanels.find(item => item.id === 'extension:notes');
+    assert.equal(panel.component.computed.selectedName.call({}), DEFAULT_STYLE_NAME);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
 });
 
 test('adds an empty note as the last user message', async () => {
