@@ -41,6 +41,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
     ? message.swipe_id
     : 0;
+  const baseText = typeof message.mes === 'string' ? message.mes : (swipes[current] ?? '');
 
   while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
   if (!isPlainObject(message.swipe_info?.[current]) && swipeInfo[current]) {
@@ -80,7 +81,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   if (isPlainObject(meta.promptContext)) extra.promptContext = clonePlain(meta.promptContext);
   if (typeof text === 'string') extra.rawResponse = text;
   if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) {
-    const prefix = swipes[current] ?? '';
+    const prefix = baseText;
     const tokens = clonePlain(meta.logprobs);
     extra.logprobs = prefix ? [{ token: prefix, prefix: true }, ...tokens] : tokens;
   }
@@ -114,7 +115,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   if (parts.length > 0) extra.parts = parts;
   else delete extra.parts;
 
-  const newText = `${swipes[current] ?? ''}${text}`;
+  const newText = `${baseText}${text}`;
   const newIndex = current + 1;
   swipes.splice(newIndex, 0, newText);
   const infoExtra = JSON.parse(JSON.stringify(extra));

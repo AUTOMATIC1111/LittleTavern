@@ -61,17 +61,7 @@ function withAlternative(message, tokens, position, alternative) {
   const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
     ? message.swipe_id
     : 0;
-  swipes[current] = newText;
   const swipeInfo = Array.isArray(message.swipe_info) ? JSON.parse(JSON.stringify(message.swipe_info)) : [];
-  while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
-  if (swipeInfo[current] && typeof swipeInfo[current] === 'object') {
-    const infoExtra = cloneObject(swipeInfo[current].extra);
-    delete infoExtra.reasoning;
-    delete infoExtra.reasoning_content;
-    if (typeof infoExtra.rawResponse === 'string') infoExtra.rawResponse = newText;
-    if (Array.isArray(infoExtra.parts) && !infoExtra.parts.some(part => part.type === 'tool')) delete infoExtra.parts;
-    swipeInfo[current].extra = infoExtra;
-  }
 
   return {
     ...message,
