@@ -16,6 +16,10 @@ export function uiSettingsStorageKey(user) {
   return user ? `little-tavern:ui:${user.id}` : '';
 }
 
+export function chatDraftsStorageKey(user) {
+  return user ? `little-tavern:drafts:${user.id}` : '';
+}
+
 function readObject(storage, key) {
   if (!key) return null;
   try {
@@ -67,6 +71,56 @@ export function clearLastChat(storage, user) {
   try {
     storage.removeItem(key);
   } catch {}
+}
+
+function readChatDraftMap(storage, user) {
+  return readObject(storage, chatDraftsStorageKey(user)) || {};
+}
+
+function chatDraftText(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+export function readChatDraft(storage, user, characterId, chatName) {
+  if (!characterId || !chatName) return '';
+  const chats = readChatDraftMap(storage, user)[characterId];
+  if (!chats || typeof chats !== 'object' || Array.isArray(chats)) return '';
+  return chatDraftText(chats[chatName]);
+}
+
+export function writeChatDraft(storage, user, characterId, chatName, text) {
+  if (!characterId || !chatName) return;
+  const key = chatDraftsStorageKey(user);
+  if (!key) return;
+  const drafts = readChatDraftMap(storage, user);
+  const existing = drafts[characterId];
+  const chats = existing && typeof existing === 'object' && !Array.isArray(existing) ? { ...existing } : {};
+  const value = chatDraftText(text);
+  if (value) chats[chatName] = value;
+  else delete chats[chatName];
+  const next = { ...drafts };
+  if (Object.keys(chats).length > 0) next[characterId] = chats;
+  else delete next[characterId];
+  writeValue(storage, key, next);
+}
+
+export function renameChatDraft(storage, user, characterId, fromName, toName) {
+  if (!characterId || !fromName || !toName || fromName === toName) return;
+  const text = readChatDraft(storage, user, characterId, fromName);
+  if (!text) return;
+  writeChatDraft(storage, user, characterId, fromName, '');
+  writeChatDraft(storage, user, characterId, toName, text);
+}
+
+export function clearCharacterChatDrafts(storage, user, characterId) {
+  if (!characterId) return;
+  const key = chatDraftsStorageKey(user);
+  if (!key) return;
+  const drafts = readChatDraftMap(storage, user);
+  if (!(characterId in drafts)) return;
+  const next = { ...drafts };
+  delete next[characterId];
+  writeValue(storage, key, next);
 }
 
 export function readLegacyUiSettings(storage, user) {

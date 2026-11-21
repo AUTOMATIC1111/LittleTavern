@@ -6,7 +6,7 @@ import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts } from '../extension-core/registry.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
-import { clearLastChat } from '../session-prefs.js';
+import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
 import { assertChatOpen } from './guards.js';
 
 function applyPromptTransforms(messages, context) {
@@ -53,6 +53,7 @@ export const chatMethods = {
     this.error = '';
     try {
       const data = await httpApi.renameChat(this.selectedCharacter.id, chat.name, name);
+      renameChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, data.chat.name);
       if (this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name) {
         this.selectedChat = { ...this.selectedChat, name: data.chat.name };
         this.rememberLastChat();
@@ -70,6 +71,7 @@ export const chatMethods = {
     this.error = '';
     try {
       await httpApi.deleteChat(this.selectedCharacter.id, chat.name);
+      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
       const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
       await this.loadChats(this.selectedCharacter);
       if (wasSelected) {
@@ -127,6 +129,7 @@ export const chatMethods = {
     if (this.extensionBusy || !this.selectedCharacter) return;
     await this.runExtensionFlushes();
     if (this.extensionBusy || !this.selectedCharacter) return;
+    this.saveChatDraft();
     this.closeTemporaryTab();
     this.error = '';
     this.chatLoading = true;
@@ -140,6 +143,7 @@ export const chatMethods = {
         name: 'New chat',
         draft: true
       };
+      this.draftMessage = '';
       this.chatHeader = { chat_metadata: {}, user_name: 'unused', character_name: 'unused' };
       this.chatRevision = null;
       this.chatWarnings = [];
@@ -171,6 +175,7 @@ export const chatMethods = {
       return false;
     }
     if (!this.selectedCharacter) return false;
+    this.saveChatDraft();
     this.closeTemporaryTab();
     this.chatLoading = true;
     this.error = '';
@@ -182,6 +187,7 @@ export const chatMethods = {
         characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
         name: chat.name
       };
+      this.restoreChatDraft();
       this.chatHeader = data.header;
       this.chatRevision = data.revision;
       this.messages = data.messages;
@@ -214,6 +220,7 @@ export const chatMethods = {
     }
   },
   clearSelection() {
+    this.saveChatDraft();
     this.closeTemporaryTab();
     const hadChat = Boolean(this.selectedChat);
     this.selectedCharacter = null;
@@ -364,6 +371,23 @@ export const chatMethods = {
       });
     }
     return chat;
+  },
+  chatDraftKey() {
+    if (!this.user || !this.selectedChat || this.selectedChat.draft) return null;
+    const characterId = this.selectedChat.characterId || this.selectedCharacter?.id;
+    const chatName = this.selectedChat.name;
+    if (!characterId || !chatName) return null;
+    return { characterId, chatName };
+  },
+  saveChatDraft(value) {
+    const key = this.chatDraftKey();
+    if (!key) return;
+    const text = typeof value === 'string' ? value : this.draftMessage;
+    writeChatDraft(localStorage, this.user, key.characterId, key.chatName, text);
+  },
+  restoreChatDraft() {
+    const key = this.chatDraftKey();
+    this.draftMessage = key ? readChatDraft(localStorage, this.user, key.characterId, key.chatName) : '';
   },
   chatInfo() {
     if (!this.selectedChat || !this.selectedCharacter) return null;

@@ -3,16 +3,21 @@ import assert from 'node:assert/strict';
 import {
   applyLegacyUiSettings,
   characterListStorageKey,
+  chatDraftsStorageKey,
+  clearCharacterChatDrafts,
   clearLastChat,
   clearLegacyUiSettings,
   lastChatStorageKey,
   panelStorageKey,
   readCharacterListPrefs,
+  readChatDraft,
   readLastChat,
   readLegacyUiSettings,
   readPanelState,
+  renameChatDraft,
   uiSettingsStorageKey,
   writeCharacterListPrefs,
+  writeChatDraft,
   writeLastChat,
   writePanelState
 } from '../public/session-prefs.js';
@@ -42,7 +47,9 @@ test('builds per-user storage keys', () => {
   assert.equal(characterListStorageKey(user), 'little-tavern:characters:u1');
   assert.equal(lastChatStorageKey(user), 'little-tavern:last-chat:u1');
   assert.equal(uiSettingsStorageKey(user), 'little-tavern:ui:u1');
+  assert.equal(chatDraftsStorageKey(user), 'little-tavern:drafts:u1');
   assert.equal(panelStorageKey(null), '');
+  assert.equal(chatDraftsStorageKey(null), '');
 });
 
 test('round-trips panel state and character list preferences', () => {
@@ -75,6 +82,53 @@ test('reads, writes, and clears the last chat', () => {
   writeLastChat(storage, user, 'iris', 'tavern');
   clearLastChat(storage, user);
   assert.equal(storage.getItem('little-tavern:last-chat:u1'), null);
+});
+
+test('stores chat drafts per character and chat', () => {
+  const storage = new MemoryStorage();
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
+  writeChatDraft(storage, user, 'iris', 'tavern', 'Hello');
+  writeChatDraft(storage, user, 'iris', 'attic', 'Hi');
+  writeChatDraft(storage, user, 'juno', 'tavern', 'Hey');
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), 'Hello');
+  assert.equal(readChatDraft(storage, user, 'iris', 'attic'), 'Hi');
+  assert.equal(readChatDraft(storage, user, 'juno', 'tavern'), 'Hey');
+
+  writeChatDraft(storage, user, 'iris', 'tavern', '');
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
+  assert.equal(readChatDraft(storage, user, 'iris', 'attic'), 'Hi');
+  assert.deepEqual(JSON.parse(storage.getItem('little-tavern:drafts:u1')), {
+    iris: { attic: 'Hi' },
+    juno: { tavern: 'Hey' }
+  });
+
+  writeChatDraft(storage, user, 'iris', 'attic', '');
+  assert.deepEqual(JSON.parse(storage.getItem('little-tavern:drafts:u1')), {
+    juno: { tavern: 'Hey' }
+  });
+});
+
+test('renames and clears chat drafts', () => {
+  const storage = new MemoryStorage();
+  writeChatDraft(storage, user, 'iris', 'tavern', 'Hello');
+  renameChatDraft(storage, user, 'iris', 'tavern', 'parlor');
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
+  assert.equal(readChatDraft(storage, user, 'iris', 'parlor'), 'Hello');
+
+  writeChatDraft(storage, user, 'iris', 'attic', 'Hi');
+  clearCharacterChatDrafts(storage, user, 'iris');
+  assert.equal(readChatDraft(storage, user, 'iris', 'parlor'), '');
+  assert.equal(readChatDraft(storage, user, 'iris', 'attic'), '');
+});
+
+test('ignores malformed chat draft storage', () => {
+  const storage = new MemoryStorage();
+  storage.setItem('little-tavern:drafts:u1', '{');
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
+  storage.setItem('little-tavern:drafts:u1', JSON.stringify({ iris: ['nope'] }));
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
+  storage.setItem('little-tavern:drafts:u1', JSON.stringify({ iris: { tavern: 7 } }));
+  assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
 });
 
 test('applies legacy UI settings with clamping', () => {

@@ -362,6 +362,7 @@ export const appOptions = {
     ...charactersWatch,
     draftMessage(value) {
       emitExtensionEvent('composerChanged', { text: String(value ?? '') });
+      this.saveChatDraft(value);
     }
   },
   created() {

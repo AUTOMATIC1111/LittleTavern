@@ -5,7 +5,7 @@ import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
-import { clearLastChat } from '../session-prefs.js';
+import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 
 function preloadImage(url) {
@@ -473,6 +473,7 @@ export const charactersMethods = {
     try {
       await this.runExtensionFlushes();
       await httpApi.purgeCharacter(character.id);
+      clearCharacterChatDrafts(localStorage, this.user, character.id);
       this.clearSelection();
       await this.loadCharacters();
       if (this.deletedCharacterCount === 0) {
@@ -611,6 +612,7 @@ export const charactersMethods = {
     if (this.extensionBusy) return;
     await this.runExtensionFlushes();
     if (this.extensionBusy) return;
+    this.saveChatDraft();
     if (character.deleted) {
       this.clearSelection();
       this.error = '';
@@ -643,7 +645,6 @@ export const charactersMethods = {
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
     this.avatarError = '';
-    this.draftMessage = '';
     this.resetGenerationState();
     if (hadChat) emitExtensionEvent('chatClosed', {});
     if (this.isSmallScreen()) {
@@ -672,6 +673,7 @@ export const charactersMethods = {
       }
       if (!opened) {
         this.resetChatState(false);
+        this.draftMessage = '';
         if (!keepEmpty) await this.startNewChat();
       }
     } catch (error) {

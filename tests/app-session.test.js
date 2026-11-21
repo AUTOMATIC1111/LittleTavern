@@ -139,6 +139,49 @@ test('applies and reverts UI settings as a draft', async () => {
   await harness.dispose();
 });
 
+test('remembers unsent composer text per chat', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/iris', () => ({
+    character: { id: 'iris', name: 'Iris', first_mes: '', alternate_greetings: [] }
+  }));
+  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r1',
+    messages: [],
+    warnings: []
+  }));
+  env.route('GET', '/api/characters/iris/chats/attic', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r2',
+    messages: [],
+    warnings: []
+  }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+
+  try {
+    await app.openChat({ name: 'tavern' });
+    app.draftMessage = 'Half-written';
+    await harness.settle();
+
+    await app.openChat({ name: 'attic' });
+    assert.equal(app.draftMessage, '');
+    app.draftMessage = 'Second draft';
+    await harness.settle();
+
+    await app.openChat({ name: 'tavern' });
+    assert.equal(app.draftMessage, 'Half-written');
+
+    await app.openChat({ name: 'attic' });
+    assert.equal(app.draftMessage, 'Second draft');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('guards chat rename and delete while generating', async () => {
   const env = createBrowserEnvironment();
   let prompts = 0;
