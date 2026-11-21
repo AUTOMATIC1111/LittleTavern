@@ -660,7 +660,7 @@ async function maybeCompact(api) {
 }
 
 async function handleGenerationFinished(api) {
-  if (running || !settings.automatic) return;
+  if (running || !settings.automatic || api.activity.isBusy()) return;
   running = true;
   api.activity.begin('context-compaction');
   try {
@@ -896,9 +896,7 @@ export async function setup(api, extension) {
       apply: compactMessages
     }),
     api.messages.registerSwipeExtraKey('contextCompaction'),
-    api.events.on('generationFinished', () => {
-      handleGenerationFinished(api).catch(error => console.error('Context compaction check failed', error));
-    }),
+    api.events.on('generationFinished', () => handleGenerationFinished(api).catch(error => console.error('Context compaction check failed', error))),
     api.events.on('chatClosed', () => {
       clearCompactedHistory();
       if (controller) controller.abort();

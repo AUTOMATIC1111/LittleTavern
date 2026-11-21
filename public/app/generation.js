@@ -3,7 +3,7 @@ import { MarkdownStreamParser } from '../parser.js';
 import { runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
 import { lorebookKeywords } from '../lorebook.js';
-import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, end as endActivity } from '../extension-core/activity.js';
 import { collectGenerationOptions } from '../extension-core/registry.js';
 
@@ -360,7 +360,7 @@ export const generationMethods = {
       this.generationController = null;
       this.resetStreamState();
       this.generationStartedAt = null;
-      emitExtensionEvent('generationFinished', { chat: this.chatInfo() });
+      await emitExtensionEventAsync('generationFinished', { chat: this.chatInfo() });
     }
   },
 };

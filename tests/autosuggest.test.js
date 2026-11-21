@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
@@ -168,6 +168,55 @@ test('emits composerChanged when the draft changes', async () => {
     harness.app.draftMessage = '';
     await harness.settle();
     assert.deepEqual(changes, ['Hello', '']);
+  } finally {
+    off();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('waits for separate suggestions before later generationFinished hooks', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'delta', text: 'Hello.' },
+        { type: 'done', finishReason: 'stop' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: '- run\n- hide' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoMode: 'separate' }
+  });
+  let observed = null;
+  const off = handle.api.events.on('generationFinished', () => {
+    const last = app.messages[app.messages.length - 1];
+    observed = {
+      mes: last?.mes,
+      suggestions: last?.extra?.autosuggest,
+      busy: handle.api.activity.isBusy()
+    };
+  });
+
+  try {
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(round, 2);
+    assert.equal(observed.mes, 'Hello.');
+    assert.deepEqual([...observed.suggestions], ['run', 'hide']);
+    assert.equal(observed.busy, false);
   } finally {
     off();
     await handle.close();

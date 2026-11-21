@@ -30,3 +30,15 @@ export function emit(name, payload) {
     }
   }
 }
+
+export async function emitAsync(name, payload) {
+  const handlers = listeners.get(name);
+  if (!handlers) return;
+  for (const handler of [...handlers]) {
+    try {
+      await handler(payload);
+    } catch (error) {
+      console.error(`Extension event handler failed for ${name}`, error);
+    }
+  }
+}

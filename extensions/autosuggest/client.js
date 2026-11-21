@@ -131,11 +131,16 @@ export async function setup(api, extension) {
   }
 
   async function saveSuggestions(index, suggestions, cleanedText) {
-    const messages = api.messages.get();
-    const message = messages[index];
-    if (!isCharacterMessage(message)) return;
-    applySuggestions(message, suggestions, cleanedText);
-    await api.messages.replace(messages, { source: 'autosuggest' });
+    api.activity.begin('autosuggest');
+    try {
+      const messages = api.messages.get();
+      const message = messages[index];
+      if (!isCharacterMessage(message)) return;
+      applySuggestions(message, suggestions, cleanedText);
+      await api.messages.replace(messages, { source: 'autosuggest' });
+    } finally {
+      api.activity.end('autosuggest');
+    }
   }
 
   async function requestSuggestions(index) {
@@ -575,7 +580,7 @@ export async function setup(api, extension) {
       rememberMessages(payload?.messages);
       if (payload?.source === 'assistant-message') state.generated = true;
     }),
-    api.events.on('generationFinished', () => {
+    api.events.on('generationFinished', async () => {
       const target = state.pendingIndex;
       const generated = state.generated;
       const autoMode = settingsDraft.applied.autoMode;
@@ -590,14 +595,18 @@ export async function setup(api, extension) {
         : messages.length - 1;
       const message = messages[index];
       if (!isCharacterMessage(message)) return;
-      if (autoMode === 'inline') {
-        const parsed = parseInlineSuggestions(message.mes);
-        if (parsed.found && parsed.suggestions.length > 0) {
-          saveSuggestions(index, parsed.suggestions, parsed.cleaned).catch(error => api.ui.notify(error.message));
-          return;
+      try {
+        if (autoMode === 'inline') {
+          const parsed = parseInlineSuggestions(message.mes);
+          if (parsed.found && parsed.suggestions.length > 0) {
+            await saveSuggestions(index, parsed.suggestions, parsed.cleaned);
+            return;
+          }
         }
+        await requestSuggestions(index);
+      } catch (error) {
+        api.ui.notify(error.message);
       }
-      requestSuggestions(index).catch(error => api.ui.notify(error.message));
     }),
     settingsDraft.dispose
   ];
