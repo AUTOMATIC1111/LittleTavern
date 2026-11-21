@@ -245,6 +245,7 @@ export const generationMethods = {
       images: []
     };
     let finalized = false;
+    let aborted = false;
     let generatedIndex = null;
     let previousSwipeMessage = null;
     let imagesBeforeGeneration = null;
@@ -387,7 +388,7 @@ export const generationMethods = {
       if (added) notifyMessagesChanged();
       await this.loadChats(this.selectedCharacter);
     } catch (error) {
-      const aborted = error?.name === 'AbortError';
+      aborted = error?.name === 'AbortError';
       const added = await finalize(finalized ? null : this.generationSnapshot(), generationMeta());
       if (added) {
         try {
@@ -409,7 +410,10 @@ export const generationMethods = {
       this.generationController = null;
       this.resetStreamState();
       this.generationStartedAt = null;
-      await emitExtensionEventAsync('generationFinished', { chat: this.chatInfo() });
+      const canceled = aborted || controller.signal.aborted;
+      await emitExtensionEventAsync(canceled ? 'generationCanceled' : 'generationFinished', {
+        chat: this.chatInfo()
+      });
     }
   },
 };

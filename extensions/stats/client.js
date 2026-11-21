@@ -380,6 +380,10 @@ export function setup(api) {
       active = null;
       generation.targetIndex = null;
     }),
+    api.events.on('generationCanceled', () => {
+      active = null;
+      generation.targetIndex = null;
+    }),
     snapshotTransform,
     registerTool,
     setTool,

@@ -4,6 +4,7 @@ import { createBrowserEnvironment, streamResponse } from './support/browser-envi
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { registerTool } from '../public/extension-core/tools.js';
+import { on } from '../public/extension-core/events.js';
 
 test('runs a tool call and feeds the result back into the model', async () => {
   const executions = [];
@@ -192,6 +193,10 @@ test('keeps partial text when generation is stopped', async () => {
   });
 
   const harness = createAppHarness({ environment: env, mount: false });
+  const finished = [];
+  const canceled = [];
+  const offFinished = on('generationFinished', payload => finished.push(payload));
+  const offCanceled = on('generationCanceled', payload => canceled.push(payload));
   try {
     const app = prepareChat(harness);
     app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
@@ -207,7 +212,41 @@ test('keeps partial text when generation is stopped', async () => {
     assert.equal(app.messages.length, 2);
     assert.equal(app.messages[1].mes, 'Partial reply');
     assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
+    assert.equal(finished.length, 0);
+    assert.equal(canceled.length, 1);
+    assert.equal(canceled[0].chat.name, 'tavern');
   } finally {
+    offFinished();
+    offCanceled();
+    await harness.dispose();
+  }
+});
+
+test('emits generationFinished when generation completes normally', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  const finished = [];
+  const canceled = [];
+  const offFinished = on('generationFinished', payload => finished.push(payload));
+  const offCanceled = on('generationCanceled', payload => canceled.push(payload));
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+
+    await app.generateReply();
+
+    assert.equal(finished.length, 1);
+    assert.equal(canceled.length, 0);
+    assert.equal(finished[0].chat.name, 'tavern');
+  } finally {
+    offFinished();
+    offCanceled();
     await harness.dispose();
   }
 });

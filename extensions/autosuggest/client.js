@@ -119,6 +119,13 @@ export async function setup(api, extension) {
     state.streamText = '';
   }
 
+  function endGeneration() {
+    state.pending = false;
+    state.pendingIndex = null;
+    state.generated = false;
+    clearStreaming();
+  }
+
   function updateStreaming(index, suggestions) {
     state.streamingIndex = index;
     state.streamingSuggestions = suggestions;
@@ -584,10 +591,7 @@ export async function setup(api, extension) {
       const target = state.pendingIndex;
       const generated = state.generated;
       const autoMode = settingsDraft.applied.autoMode;
-      state.pending = false;
-      state.pendingIndex = null;
-      state.generated = false;
-      clearStreaming();
+      endGeneration();
       if (!generated || autoMode === 'off') return;
       const messages = api.messages.get();
       const index = Number.isInteger(target) && target >= 0 && target < messages.length
@@ -607,6 +611,9 @@ export async function setup(api, extension) {
       } catch (error) {
         api.ui.notify(error.message);
       }
+    }),
+    api.events.on('generationCanceled', () => {
+      endGeneration();
     }),
     settingsDraft.dispose
   ];

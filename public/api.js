@@ -1346,6 +1346,7 @@ export const api = Object.freeze({
      * - streamDelta: { text: string }
      * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }
+     * - generationCanceled: { chat: ChatInfo }
      * - composerChanged: { text: string }
      * - backgroundsChanged: { image: Object|null }
      * @param {string} name

@@ -141,6 +141,53 @@ test('stores inline suggestions and strips the tag from the swipe', async () => 
   }
 });
 
+test('skips suggestions when the generation was stopped', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const tagged = `Hello there.
+<suggestions>
+- run
+- hide
+</suggestions>`;
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 'now',
+    mes: tagged,
+    extra: {},
+    swipes: [tagged],
+    swipe_id: 0,
+    swipe_info: [{ extra: {} }]
+  }];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoMode: 'inline' }
+  });
+
+  try {
+    handle.api.events.emit('generationStarted', { targetIndex: null, continuation: false });
+    handle.api.events.emit('messagesChanged', {
+      source: 'assistant-message',
+      messages: app.messages,
+      chat: app.chatInfo()
+    });
+    handle.api.events.emit('generationCanceled', { chat: app.chatInfo() });
+    await harness.settle();
+    await harness.settle();
+
+    assert.equal(app.messages[0].mes, tagged);
+    assert.equal(app.messages[0].extra.autosuggest, undefined);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('exposes chat send to extensions', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
