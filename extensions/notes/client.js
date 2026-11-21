@@ -405,6 +405,7 @@ export async function setup(api, extension) {
       }
     },
     beforeUnmount() {
+      if (this.focused) queueSave(this.noteKey);
       editors.delete(this.sourceId);
       document.removeEventListener('pointerdown', this.outsideClick, true);
       document.removeEventListener('keydown', this.escapeKey);
