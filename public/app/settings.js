@@ -63,6 +63,9 @@ export const settingsMethods = {
     }
     if (typeof saved.portrait === 'boolean') this.portraitOpen = saved.portrait;
     if (saved.portraitTarget === 'persona' || saved.portraitTarget === 'character') this.portraitTarget = saved.portraitTarget;
+    if (typeof saved.settingsCategory === 'string' && this.allSettingsCategories.some(category => category.id === saved.settingsCategory)) {
+      this.settingsCategory = saved.settingsCategory;
+    }
     if (this.isSmallScreen() && this.chatPanelOpen) {
       this.characterPanelOpen = false;
       this.personaPanelOpen = false;
@@ -77,8 +80,14 @@ export const settingsMethods = {
       personas: this.personaPanelOpen,
       toasts: this.toastPanelOpen,
       portrait: this.portraitOpen,
-      portraitTarget: this.portraitTarget
+      portraitTarget: this.portraitTarget,
+      settingsCategory: this.settingsCategory
     });
+  },
+  selectSettingsCategory(id) {
+    if (this.settingsCategory === id) return;
+    this.settingsCategory = id;
+    this.savePanelState();
   },
   characterListStorageKey() {
     return characterListKey(this.user);

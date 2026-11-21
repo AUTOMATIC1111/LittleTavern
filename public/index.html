@@ -1124,7 +1124,7 @@
                 <nav class="settings-categories">
                   <div v-for="group in visibleSettingsGroups" :key="group.id" class="settings-category-group">
                     <span class="settings-category-heading">{{ group.label }}</span>
-                    <button v-for="category in group.categories" :key="category.id" type="button" class="settings-category" :class="{ active: settingsCategory === category.id }" @click="settingsCategory = category.id">{{ category.label }}</button>
+                    <button v-for="category in group.categories" :key="category.id" type="button" class="settings-category" :class="{ active: settingsCategory === category.id }" @click="selectSettingsCategory(category.id)">{{ category.label }}</button>
                   </div>
                   <p v-if="!visibleSettingsGroups.length" class="empty">No settings found.</p>
                 </nav>
