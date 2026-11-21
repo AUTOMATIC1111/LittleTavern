@@ -27,28 +27,23 @@ export function setup(api) {
   const state = reactive({
     available: false,
     running: false,
-    text: '',
-    reasoning: '',
-    reasoningOpen: false,
-    reasoningOverridden: false,
-    reasoningDismissed: false
+    text: ''
   });
 
   let controller = null;
+  let panel = null;
   let discard = false;
 
-  function resetReasoning() {
-    state.reasoning = '';
-    state.reasoningOpen = false;
-    state.reasoningOverridden = false;
-    state.reasoningDismissed = false;
+  function cancelPanel() {
+    if (panel) panel.cancel();
+    panel = null;
     api.events.emit('impersonateContext', { context: null });
   }
 
   function cancelForChatChange() {
     discard = true;
     if (controller) controller.abort();
-    resetReasoning();
+    cancelPanel();
   }
 
   async function runImpersonate() {
@@ -66,9 +61,13 @@ export function setup(api) {
 
     state.running = true;
     state.text = '';
-    resetReasoning();
     const reasoningMode = api.ui.getUiSettings().reasoningMode || 'streaming';
     discard = false;
+    panel = api.ui.reasoning.start({
+      title: 'Reasoning',
+      mode: reasoningMode,
+      onDismiss: () => api.events.emit('impersonateContext', { context: null })
+    });
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
@@ -88,7 +87,8 @@ export function setup(api) {
       const contextOptions = {
         includeTarget: true,
         mode: 'impersonate',
-        skipStored: true
+        skipStored: true,
+        skipPostHistory: true
       };
       if (instruction.trim()) {
         contextOptions.appendPrompt = instruction;
@@ -103,13 +103,12 @@ export function setup(api) {
         toolChoice: 'none',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
-            if (!state.reasoning && !state.reasoningOverridden) state.reasoningOpen = reasoningMode !== 'hidden';
-            state.reasoning += event.text;
+            panel.append(event.text);
             outputReasoning += event.text;
           } else if (event.type === 'delta' && typeof event.text === 'string') {
             if (!sawText) {
               sawText = true;
-              if (state.reasoning && !state.reasoningOverridden && reasoningMode !== 'always') state.reasoningOpen = false;
+              panel.textStarted();
             }
             state.text += event.text;
             outputText += event.text;
@@ -142,8 +141,10 @@ export function setup(api) {
       if (sawToolCall && !outputText.trim() && !outputReasoning.trim() && !streamError) {
         streamError = 'The provider attempted a tool call during impersonation.';
       }
-      if (state.reasoning && !sawText && !state.reasoningOverridden && reasoningMode !== 'always') state.reasoningOpen = false;
-      if (!discard && !state.reasoningDismissed && requestContext) {
+      const dismissed = panel ? panel.dismissed() : true;
+      if (!discard) panel?.finish();
+      else panel?.cancel();
+      if (!discard && !dismissed && requestContext) {
         api.events.emit('impersonateContext', {
           context: contextView(requestContext, {
             text: outputText.trim(),
@@ -179,69 +180,27 @@ export function setup(api) {
     }
   };
 
-  const ReasoningPanel = {
-    template: `
-      <div v-if="visible" class="impersonate-reasoning">
-        <div class="impersonate-reasoning-head" :class="{ open }">
-          <button type="button" class="message-action reasoning-toggle" :class="{ open }" :aria-expanded="open" title="Toggle reasoning" @click="toggle">
-            <span class="icon icon-chevron" aria-hidden="true"></span>
-            <span>Reasoning</span>
-          </button>
-          <extension-anchor name="chat.composer.reasoning.actions"></extension-anchor>
-          <button type="button" class="icon-button impersonate-reasoning-close" title="Close reasoning" aria-label="Close reasoning" @click="dismiss">
-            <span class="icon icon-close" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div v-if="open" class="reasoning-body impersonate-reasoning-body" v-html="html"></div>
-      </div>
-    `,
-    computed: {
-      visible() {
-        return Boolean(state.reasoning) && !state.reasoningDismissed;
-      },
-      open() {
-        return state.reasoningOpen;
-      },
-      html() {
-        return api.ui.renderMarkdown(state.reasoning);
-      }
-    },
-    methods: {
-      toggle() {
-        state.reasoningOverridden = true;
-        state.reasoningOpen = !state.reasoningOpen;
-      },
-      dismiss() {
-        state.reasoning = '';
-        state.reasoningOpen = false;
-        state.reasoningOverridden = true;
-        state.reasoningDismissed = true;
-        api.events.emit('impersonateContext', { context: null });
-      }
-    }
-  };
-
   const disposers = [
     api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', icon: 'icon-impersonate', order: 20 }),
-    api.ui.registerAnchor({ anchor: 'chat.composer.before', id: 'message-impersonate.reasoning', component: ReasoningPanel }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
-      else resetReasoning();
+      else cancelPanel();
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
     }),
     api.events.on('chatClosed', () => {
       if (state.running) cancelForChatChange();
-      else resetReasoning();
+      else cancelPanel();
       state.available = false;
     }),
     api.events.on('messagesChanged', payload => {
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
     }),
-    api.events.on('generationStarted', () => resetReasoning())
+    api.events.on('generationStarted', () => cancelPanel())
   ];
 
   return () => {
     if (state.running) cancelForChatChange();
+    else cancelPanel();
     for (const dispose of disposers) dispose();
   };
 }

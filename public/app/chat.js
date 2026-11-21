@@ -3,7 +3,7 @@ import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
-import { swipeExtraKeys, promptTransforms } from '../extension-core/registry.js';
+import { swipeExtraKeys, promptTransforms, contextPrompts } from '../extension-core/registry.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat } from '../session-prefs.js';
@@ -408,8 +408,34 @@ export const chatMethods = {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
+    const extensionContext = {
+      mode,
+      chat: this.chatInfo(),
+      characterName: this.selectedCharacter?.name || '',
+      userName: this.activeUserName
+    };
+    const instructionPrompts = contextPrompts
+      .filter(prompt => prompt.append === true)
+      .sort((left, right) => left.order - right.order);
+    for (const prompt of instructionPrompts) {
+      let included = true;
+      if (typeof prompt.include === 'function') {
+        try {
+          included = Boolean(prompt.include(extensionContext));
+        } catch (error) {
+          console.error(`Context prompt include failed for ${prompt.id}`, error);
+          included = false;
+        }
+      }
+      if (!included) continue;
+      const entry = this.contextDoc?.prompts?.[prompt.id];
+      const role = entry && ['system', 'user', 'assistant'].includes(entry.role) ? entry.role : prompt.role;
+      const text = entry ? String(entry.text ?? '') : prompt.text;
+      if (!text.trim()) continue;
+      append.push({ role, text, category: 'extension' });
+    }
     const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
-      layout: this.contextDoc,
+      layout: this.promptLayout(options),
       inputIndex,
       append,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
@@ -417,6 +443,15 @@ export const chatMethods = {
       imageUrls
     });
     return built;
+  },
+  promptLayout(options = {}) {
+    if (!this.contextDoc || options.skipPostHistory !== true) return this.contextDoc;
+    return {
+      ...this.contextDoc,
+      blocks: this.contextDoc.blocks.filter(block => (
+        block.kind !== 'field' || block.field !== 'character.post_history_instructions'
+      ))
+    };
   },
   async extensionBuildMessageContext(index, options = {}) {
     if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');
@@ -466,7 +501,8 @@ export const chatMethods = {
       inputIndexMode: 'target-user',
       appendPrompt: options.appendPrompt,
       appendRole: options.appendRole,
-      appendCategory: options.appendCategory
+      appendCategory: options.appendCategory,
+      skipPostHistory: options.skipPostHistory === true
     });
     let tools = [];
     try {

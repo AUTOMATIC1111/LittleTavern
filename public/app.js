@@ -10,6 +10,7 @@ import ReorderableList from './components/reorderable-list.js';
 import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
 import MessageImages from './components/message-images.js';
+import ReasoningPanel from './components/reasoning-panel.js';
 
 const app = createApp(appOptions);
 
@@ -173,6 +174,7 @@ export function mountApp() {
   app.component('imagegen-profiles', ImagegenProfiles);
   app.component('imagegen-connections', ImagegenConnections);
   app.component('message-images', MessageImages);
+  app.component('reasoning-panel', ReasoningPanel);
 
   loadExtensions(extensionApi)
     .catch(error => console.error('Failed to load extensions', error))

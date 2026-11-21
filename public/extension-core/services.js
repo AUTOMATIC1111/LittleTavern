@@ -53,6 +53,10 @@ export function removeMessageImage(index, imageId, options) {
   return requireApp().extensionRemoveImage(index, imageId, options);
 }
 
+export function sendMessage(text) {
+  return requireApp().extensionSendMessage(text);
+}
+
 export function notify(message) {
   requireApp().extensionNotify(message);
 }

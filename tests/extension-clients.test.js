@@ -161,7 +161,7 @@ test('sets up stats tools and executes them against an active generation', async
   await harness.dispose();
 });
 
-test('sets up message impersonate reasoning anchor', async () => {
+test('sets up message impersonate action and uses the core reasoning panel', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
@@ -170,8 +170,7 @@ test('sets up message impersonate reasoning anchor', async () => {
 
   try {
     assert.deepEqual(actionButtons.map(item => item.id), ['message-impersonate.button']);
-    assert.deepEqual(anchorItems.map(item => item.id), ['message-impersonate.reasoning']);
-    assert.equal(anchorItems[0].anchor, 'chat.composer.before');
+    assert.deepEqual(anchorItems.map(item => item.id), []);
     handle.api.events.emit('chatOpened', { messages: app.messages });
 
     const button = actionButtons[0].component;

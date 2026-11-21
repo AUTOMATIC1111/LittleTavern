@@ -3,7 +3,7 @@ import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
-import { assertChatWritable } from './guards.js';
+import { assertChatOpen, assertChatWritable } from './guards.js';
 
 function byOrder(list) {
   return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -56,6 +56,14 @@ export const extensionsMethods = {
       source: options.source || 'delete',
       resetReasoning: true
     });
+  },
+  async extensionSendMessage(text) {
+    assertChatOpen(this);
+    if (typeof text !== 'string' || !text.trim()) throw new Error('Message text is required');
+    if (this.isGenerating || this.sendingMessage || this.chatLoading) throw new Error('Chat is busy');
+    if (this.extensionBusy) throw new Error('Another extension action is running');
+    this.draftMessage = text;
+    await this.sendMessage();
   },
   extensionNotify(message) {
     this.showError(String(message));

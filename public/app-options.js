@@ -9,6 +9,7 @@ import {
   substitute
 } from './context.js';
 import { bindApp } from './extension-core/services.js';
+import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { actionButtons as registeredActionButtons } from './extension-core/registry.js';
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
@@ -357,7 +358,9 @@ export const appOptions = {
     ...providersWatch,
     ...contextWatch,
     ...charactersWatch,
-
+    draftMessage(value) {
+      emitExtensionEvent('composerChanged', { text: String(value ?? '') });
+    }
   },
   async mounted() {
     bindApp(this);

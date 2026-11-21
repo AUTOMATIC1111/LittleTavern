@@ -21,6 +21,7 @@ import { importHandlers } from '../../public/extension-core/imports.js';
 import { clear as clearEvents } from '../../public/extension-core/events.js';
 import { reset as resetActivity } from '../../public/extension-core/activity.js';
 import { imagegenStatus } from '../../public/extension-core/imagegen-status.js';
+import { cancelReasoning } from '../../public/extension-core/reasoning.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { clearSettingsDrafts } from '../../public/settings-draft.js';
 
@@ -52,6 +53,7 @@ export function resetExtensionState() {
   }
   clearEvents();
   resetActivity();
+  cancelReasoning();
   bindApp(null);
   clearSettingsDrafts();
   imagegenStatus.connections = [];

@@ -367,7 +367,8 @@ export const contextComputed = {
         label: prompt.label,
         description: prompt.description,
         role: prompt.role,
-        text: prompt.text
+        text: prompt.text,
+        hideRole: prompt.hideRole === true
       });
     }
     return entries;

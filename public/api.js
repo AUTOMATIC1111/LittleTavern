@@ -12,6 +12,7 @@ import {
   selectSwipe,
   notify,
   showToast,
+  sendMessage,
   openTemporaryTab as openTemporaryTabService,
   attachMessageImage,
   removeMessageImage,
@@ -28,6 +29,7 @@ import { readCharacterSettings, readExtensionData, writeCharacterSettings, write
 import { registerTool, registeredTools } from './extension-core/tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
+import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
 import { openSettingsDraft } from './settings-draft.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
@@ -370,6 +372,22 @@ function validatePromptTransform(transform) {
   return transform;
 }
 
+function validateReasoningStart(options) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new Error('Reasoning options must be an object');
+  }
+  if (options.title !== undefined && (typeof options.title !== 'string' || !options.title.trim())) {
+    throw new Error('Reasoning title must be a non-empty string');
+  }
+  if (options.mode !== undefined && !['hidden', 'streaming', 'always'].includes(options.mode)) {
+    throw new Error('Reasoning mode must be hidden, streaming, or always');
+  }
+  if (options.onDismiss !== undefined && typeof options.onDismiss !== 'function') {
+    throw new Error('Reasoning onDismiss must be a function');
+  }
+  return options;
+}
+
 export const api = Object.freeze({
   /** Public API version. */
   version: 1,
@@ -500,6 +518,16 @@ export const api = Object.freeze({
     },
 
     /**
+     * Send a user message through the normal chat flow.
+     * @param {string} text
+     * @returns {Promise<void>}
+     */
+    send(text) {
+      if (typeof text !== 'string' || !text.trim()) throw new Error('Message text is required');
+      return sendMessage(text);
+    },
+
+    /**
      * Return the active chat blocker, or null. Reactive when read inside a computed.
      * @returns {{id: string, title: string, message: string}|null}
      */
@@ -524,7 +552,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string}} [options]
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {
@@ -550,7 +578,12 @@ export const api = Object.freeze({
      * Register a prompt override that appears in the Context Builder and is
      * stored in the exported context template. Its id must use the
      * extension.prompt format, for example imagegen-chat.prompt.
-     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number}} prompt
+     *
+     * Set append to add the prompt to the end of normal generation prompts
+     * when include() returns true. include receives { mode, chat,
+     * characterName, userName }. Set hideRole to hide the role selector in
+     * the Context Builder.
+     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number, hideRole?: boolean, append?: boolean, include?: (context: Object) => boolean}} prompt
      * @returns {() => void} Unregister function.
      */
     registerPrompt(prompt) {
@@ -934,6 +967,31 @@ export const api = Object.freeze({
     },
 
     /**
+     * Show reasoning streamed by an extension above the composer.
+     * start() returns a controller for the current panel. A newer start()
+     * replaces the previous panel, and stale controllers stop updating it.
+     * @param {{title?: string, mode?: 'hidden'|'streaming'|'always', onDismiss?: () => void}} [options]
+     * @returns {{id: number, append: (text: string) => void, textStarted: () => void, finish: () => void, dismiss: () => void, cancel: () => void, dismissed: () => boolean, active: () => boolean}}
+     */
+    reasoning: Object.freeze({
+      start(options = {}) {
+        return startReasoning(validateReasoningStart(options));
+      },
+      dismiss() {
+        dismissCurrentReasoning();
+      },
+      cancel() {
+        cancelReasoning();
+      },
+      active() {
+        return isReasoningActive();
+      },
+      text() {
+        return reasoningState.text;
+      }
+    }),
+
+    /**
      * Register an action button that the user can place in message or chatbox slots.
      * @param {ActionButton} button
      * @returns {() => void} Unregister function.
@@ -1229,6 +1287,7 @@ export const api = Object.freeze({
      * - streamDelta: { text: string }
      * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }
+     * - composerChanged: { text: string }
      * - backgroundsChanged: { image: Object|null }
      * @param {string} name
      * @param {(payload: any) => void} handler

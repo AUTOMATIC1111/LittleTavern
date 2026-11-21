@@ -417,6 +417,7 @@
             <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
 
             <div class="composer-dock">
+              <reasoning-panel></reasoning-panel>
               <extension-anchor name="chat.composer.before"></extension-anchor>
               <form class="composer" :style="{ '--composer-actions-count': composerActionEntries.length }" @submit.prevent="submitComposer">
                 <textarea
@@ -1059,7 +1060,7 @@
                       <div class="context-prompt-head">
                         <span class="context-prompt-title" :title="entry.description">{{ entry.label }}</span>
                         <span class="spacer"></span>
-                        <div class="context-role-group" role="group" aria-label="Role">
+                        <div v-if="!entry.hideRole" class="context-role-group" role="group" aria-label="Role">
                           <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
                         </div>
                         <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLifecyclePrompt(entry.key)">

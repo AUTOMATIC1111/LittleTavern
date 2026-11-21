@@ -43,7 +43,7 @@ public/app.js: Vue app creation, global error reporting, component registration,
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, prompt assembly, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/chat.js: chat selection, persistence, prompt assembly with extension instruction appends and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, tool global and per-character state, extension settings, and extension UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
@@ -66,11 +66,12 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, tool call execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, image generation, character export, trash restore, character image upload, and image deletion requests
-public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, image generation, message images, and provider metadata
+public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, chat sends, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt with append and role flags, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
+public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, toggle, dismiss, and cancel
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
@@ -91,6 +92,7 @@ public/components/imagegen-connections.js: Image gen - connections editor with p
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
+public/components/reasoning-panel.js: shared composer reasoning panel component
 public/style.css: application styling
 public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
 public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
@@ -100,6 +102,10 @@ extensions/aiedit/client.js: AI edit tab component, generation rounds, tool call
 extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, and read, set, and replace tools
 extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
 extensions/aiedit/style.css: AI edit tab, output, tool call, and diff styles
+extensions/autosuggest/manifest.json: autosuggest extension manifest
+extensions/autosuggest/client.js: inline and separate-call suggestion modes, click actions, direction pills, action button, optional separate-call reasoning, settings, and context prompt registration
+extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
+extensions/autosuggest/style.css: direction pill and autosuggest icon styles
 extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion and text merging
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
@@ -114,7 +120,7 @@ extensions/message-copy/manifest.json: message copy extension manifest
 extensions/message-copy/client.js: message copying with markdown and plain text settings
 extensions/message-copy/style.css: message copy extension styles
 extensions/message-impersonate/manifest.json: message impersonate extension manifest
-extensions/message-impersonate/client.js: message impersonate extension client, streaming composer output, and reasoning panel
+extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
 extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
@@ -210,6 +216,9 @@ tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
+tests/app-prompt-instructions.test.js: extension context prompt append and mode include tests
+tests/autosuggest.test.js: suggestion parsing, autosuggest registration, and inline suggestion storage tests
+tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests
 tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, and corrupt registry startup tests

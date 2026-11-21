@@ -274,6 +274,15 @@ export function registerContextPrompt(item) {
   if (item.order !== undefined && !Number.isFinite(item.order)) {
     throw new Error('Context prompt order must be a number');
   }
+  if (item.hideRole !== undefined && typeof item.hideRole !== 'boolean') {
+    throw new Error('Context prompt hideRole must be a boolean');
+  }
+  if (item.append !== undefined && typeof item.append !== 'boolean') {
+    throw new Error('Context prompt append must be a boolean');
+  }
+  if (item.include !== undefined && typeof item.include !== 'function') {
+    throw new Error('Context prompt include must be a function');
+  }
   if (contextPrompts.some(existing => existing.id === item.id)) {
     throw new Error(`Duplicate context prompt id: ${item.id}`);
   }
@@ -284,7 +293,10 @@ export function registerContextPrompt(item) {
     description: item.description || '',
     role: item.role,
     text: item.text,
-    order: Number.isFinite(item.order) ? item.order : 0
+    order: Number.isFinite(item.order) ? item.order : 0,
+    hideRole: item.hideRole === true,
+    append: item.append === true,
+    include: typeof item.include === 'function' ? item.include : null
   };
   contextPrompts.push(prompt);
 
