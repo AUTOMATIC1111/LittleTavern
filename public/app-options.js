@@ -135,6 +135,7 @@ export const appOptions = {
       characterPanelOpen: wide,
       personaPanelOpen: false,
       toastPanelOpen: false,
+      rightExtensionPanelId: '',
       portraitOpen: true,
       portraitTarget: 'character',
       wasSmall: !wide,
@@ -362,8 +363,10 @@ export const appOptions = {
       emitExtensionEvent('composerChanged', { text: String(value ?? '') });
     }
   },
-  async mounted() {
+  created() {
     bindApp(this);
+  },
+  async mounted() {
     window.addEventListener('keydown', this.handleKeydown);
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('click', this.handleDocumentClick);
@@ -415,10 +418,11 @@ export const appOptions = {
         this.characterPanelOpen = false;
         this.personaPanelOpen = false;
         this.toastPanelOpen = false;
+        this.rightExtensionPanelId = '';
         return;
       }
       this.chatPanelOpen = true;
-      if (!this.characterPanelOpen && !this.personaPanelOpen && !this.toastPanelOpen) this.characterPanelOpen = true;
+      if (!this.characterPanelOpen && !this.personaPanelOpen && !this.toastPanelOpen && !this.rightExtensionPanelId) this.characterPanelOpen = true;
     },
     actionButtonItemVisible(item, message, index, area) {
       if (item.core) return index >= 0 && index === this.lastCharacterMessageIndex;

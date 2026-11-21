@@ -405,6 +405,7 @@ export const charactersMethods = {
     this.characterEditSaving = true;
     this.error = '';
     try {
+      await this.runExtensionFlushes();
       await httpApi.deleteCharacter(character.id);
       const saved = this.readLastChat();
       if (saved?.characterId === character.id) clearLastChat(localStorage, this.user);
@@ -424,6 +425,7 @@ export const charactersMethods = {
     this.characterSource = next;
     this.characterPage = 1;
     this.error = '';
+    await this.runExtensionFlushes();
     this.clearSelection();
     try {
       await this.loadCharacters();
@@ -437,6 +439,7 @@ export const charactersMethods = {
     this.characterEditSaving = true;
     this.error = '';
     try {
+      await this.runExtensionFlushes();
       const data = await httpApi.restoreCharacter(character.id);
       this.characterSource = 'active';
       this.clearSelection();
@@ -460,6 +463,7 @@ export const charactersMethods = {
     this.characterEditSaving = true;
     this.error = '';
     try {
+      await this.runExtensionFlushes();
       await httpApi.purgeCharacter(character.id);
       this.clearSelection();
       await this.loadCharacters();
@@ -598,6 +602,8 @@ export const charactersMethods = {
   },
   async selectCharacter(character, openFirst = false, options = {}) {
     if (this.extensionBusy) return;
+    await this.runExtensionFlushes();
+    if (this.extensionBusy) return;
     if (character.deleted) {
       this.clearSelection();
       this.error = '';
@@ -635,6 +641,9 @@ export const charactersMethods = {
     if (hadChat) emitExtensionEvent('chatClosed', {});
     if (this.isSmallScreen()) {
       this.characterPanelOpen = false;
+      this.personaPanelOpen = false;
+      this.toastPanelOpen = false;
+      this.rightExtensionPanelId = '';
       this.chatPanelOpen = true;
     }
     try {

@@ -103,6 +103,10 @@
           </div>
         </div>
         <div class="topbar-side topbar-side-right">
+          <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
+            <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
+            <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
+          </button>
           <button type="button" class="tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
             <span class="icon tab-icon icon-toasts" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Toasts') }}</span>
@@ -118,7 +122,7 @@
         </div>
       </header>
 
-      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen, 'hide-toasts': !toastPanelOpen }">
+      <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen, 'hide-toasts': !toastPanelOpen, 'hide-extension-right': !rightExtensionPanelId }">
         <div class="chat-column">
           <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
             <div class="panel-body">
@@ -1490,6 +1494,10 @@
               <p>Toasts you see will be kept here.</p>
             </div>
           </div>
+        </aside>
+
+        <aside v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" v-show="rightExtensionPanelId === tab.id" class="character-sidebar extension-right-sidebar">
+          <component :is="tab.component"></component>
         </aside>
       </div>
 

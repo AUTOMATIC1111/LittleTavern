@@ -47,11 +47,13 @@ import {
   registerImageTabAction,
   registerPromptTransform,
   registerReasoningBody,
+  registerRightSidebarTab,
   registerSettingsPanel,
   registerSidebarTab,
   registerSwipeExtraKey,
   registerToolBody,
   registerUiTab,
+  registerFlushHandler,
   registerContinuation,
   hasContinuation,
   runContinuation
@@ -130,6 +132,13 @@ import {
  */
 
 /**
+ * @typedef {Object} FlushHandler
+ * @property {string} id Stable id, e.g. 'notes.flush'.
+ * @property {() => void|Promise<void>} flush Commit pending edits before the base
+ *   sends, generates, or changes chat context.
+ */
+
+/**
  * @typedef {Object} Tool
  * @property {string} id Stable tool id, e.g. 'roll'.
  * @property {string} [name] Function name offered to the model. Defaults to id.
@@ -167,6 +176,7 @@ import {
  * @property {string} name
  * @property {string} characterId
  * @property {string} characterName
+ * @property {string} userName Active user or persona name.
  * @property {string|null} revision
  * @property {boolean} draft Whether the chat has not been saved to disk yet.
  */
@@ -315,6 +325,23 @@ function validateSidebarTab(tab) {
   return validateTabWithLabel(tab, 'Sidebar tab');
 }
 
+function validateRightSidebarTab(tab) {
+  return validateTabWithLabel(tab, 'Right sidebar tab');
+}
+
+function validateFlushHandler(handler) {
+  if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
+    throw new Error('Flush handler must be an object');
+  }
+  if (typeof handler.id !== 'string' || !handler.id) {
+    throw new Error('Flush handler id is required');
+  }
+  if (typeof handler.flush !== 'function') {
+    throw new Error('Flush handler flush must be a function');
+  }
+  return handler;
+}
+
 function validateTab(tab) {
   return validateTabWithLabel(tab, 'Tab');
 }
@@ -406,7 +433,8 @@ export const api = Object.freeze({
      * Replace the whole message array and persist it.
      * The base handles revision checks, chat summaries, and change events.
      * @param {MessageLike[]} messages
-     * @param {{source?: string, resetReasoning?: boolean}} [options]
+     * @param {{source?: string, resetReasoning?: boolean, scroll?: boolean}} [options]
+     *   Set scroll to false to keep the current chat scroll position.
      * @returns {Promise<ChatInfo>}
      * @throws {Error} When no chat is open or the save conflicts.
      * @example
@@ -420,7 +448,7 @@ export const api = Object.freeze({
     /**
      * Remove one message and persist the chat.
      * @param {number} index
-     * @param {{source?: string}} [options]
+     * @param {{source?: string, scroll?: boolean}} [options]
      * @returns {Promise<ChatInfo>}
      */
     async remove(index, options = {}) {
@@ -544,6 +572,17 @@ export const api = Object.freeze({
      */
     registerBlocker(blocker) {
       return registerChatBlocker(blocker);
+    },
+
+    /**
+     * Register a handler that commits pending extension edits. The base awaits
+     * every flush handler before sending, generating, switching chats or
+     * characters, and closing the current chat.
+     * @param {FlushHandler} handler
+     * @returns {() => void} Unregister function.
+     */
+    registerFlush(handler) {
+      return registerFlushHandler(validateFlushHandler(handler));
     }
   }),
 
@@ -1074,6 +1113,17 @@ export const api = Object.freeze({
      */
     registerSidebarTab(tab) {
       return registerSidebarTab(validateSidebarTab(tab));
+    },
+
+    /**
+     * Add a tab to the right sidebar. It appears next to Characters,
+     * Personas, and Toasts. Only one right panel is open at a time.
+     * Set when() to control when the tab is visible.
+     * @param {UiTab} tab
+     * @returns {() => void} Unregister function.
+     */
+    registerRightSidebarTab(tab) {
+      return registerRightSidebarTab(validateRightSidebarTab(tab));
     },
 
     /**

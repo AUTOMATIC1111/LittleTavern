@@ -3960,6 +3960,10 @@ small {
     right: 0;
   }
 
+  .workspace:not(.hide-extension-right) .extension-right-sidebar {
+    right: 0;
+  }
+
   html.tavern-panes-baked .chat-column {
     background-color: rgba(26, 31, 39, 0.6);
     background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);

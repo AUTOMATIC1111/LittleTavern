@@ -45,13 +45,13 @@ public/app-options.js: Vue app data, remaining display and action methods, and a
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection, persistence, prompt assembly with extension instruction appends and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, tool global and per-character state, extension settings, and extension UI registry methods and computed state
+public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, extension settings, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
-public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and panel methods and computed state
+public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
@@ -66,7 +66,7 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, tool call execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, image generation, character export, trash restore, character image upload, and image deletion requests
-public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, chat sends, image generation, message images, reasoning panels, and provider metadata
+public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, chat sends, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt with append and role flags, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
@@ -128,6 +128,9 @@ extensions/message-impersonate/style.css: message impersonate extension styles
 extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/message-ghost/style.css: message ghost extension styles
+extensions/notes/manifest.json: notes extension manifest
+extensions/notes/client.js: paper note messages, shared chat and panel editors, blur saving, delete, prompt filtering, and right sidebar panel
+extensions/notes/style.css: note paper, folded corner, delete control, and notes panel styles
 extensions/stats/manifest.json: stats tool extension manifest
 extensions/stats/client.js: stat register, set, unregister, and read tools, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
@@ -212,6 +215,7 @@ tests/tool-web.test.js: web extraction, search parsing, page pagination, and web
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
+tests/notes.test.js: note message shape, note registrations, insertion, panel visibility, and scroll-free message changes tests
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests

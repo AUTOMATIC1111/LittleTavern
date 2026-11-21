@@ -56,10 +56,16 @@ export const settingsMethods = {
     if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
     if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
     if (typeof saved.toasts === 'boolean') this.toastPanelOpen = saved.toasts;
+    if (typeof saved.extensionRight === 'string') this.rightExtensionPanelId = saved.extensionRight;
     if (this.characterPanelOpen && this.personaPanelOpen) this.personaPanelOpen = false;
     if (this.toastPanelOpen) {
       this.characterPanelOpen = false;
       this.personaPanelOpen = false;
+    }
+    if (this.rightExtensionPanelId) {
+      this.characterPanelOpen = false;
+      this.personaPanelOpen = false;
+      this.toastPanelOpen = false;
     }
     if (typeof saved.portrait === 'boolean') this.portraitOpen = saved.portrait;
     if (saved.portraitTarget === 'persona' || saved.portraitTarget === 'character') this.portraitTarget = saved.portraitTarget;
@@ -70,6 +76,7 @@ export const settingsMethods = {
       this.characterPanelOpen = false;
       this.personaPanelOpen = false;
       this.toastPanelOpen = false;
+      this.rightExtensionPanelId = '';
     }
   },
   savePanelState() {
@@ -79,6 +86,7 @@ export const settingsMethods = {
       characters: this.characterPanelOpen,
       personas: this.personaPanelOpen,
       toasts: this.toastPanelOpen,
+      extensionRight: this.rightExtensionPanelId,
       portrait: this.portraitOpen,
       portraitTarget: this.portraitTarget,
       settingsCategory: this.settingsCategory
@@ -338,7 +346,9 @@ export const settingsMethods = {
       this.sidebarTab = id;
       if (this.isSmallScreen()) {
         this.characterPanelOpen = false;
+        this.personaPanelOpen = false;
         this.toastPanelOpen = false;
+        this.rightExtensionPanelId = '';
       }
     }
     this.savePanelState();
@@ -355,7 +365,18 @@ export const settingsMethods = {
     this.characterPanelOpen = false;
     this.personaPanelOpen = false;
     this.toastPanelOpen = false;
+    this.rightExtensionPanelId = '';
     this[key] = open;
+    if (open && this.isSmallScreen()) this.chatPanelOpen = false;
+    this.savePanelState();
+  },
+  toggleExtensionRightPanel(id) {
+    if (typeof id !== 'string' || !id) return;
+    const open = this.rightExtensionPanelId !== id;
+    this.characterPanelOpen = false;
+    this.personaPanelOpen = false;
+    this.toastPanelOpen = false;
+    this.rightExtensionPanelId = open ? id : '';
     if (open && this.isSmallScreen()) this.chatPanelOpen = false;
     this.savePanelState();
   },

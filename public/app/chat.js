@@ -44,6 +44,8 @@ export const chatMethods = {
   },
   async renameChat(chat) {
     if (!this.selectedCharacter) return;
+    await this.runExtensionFlushes();
+    if (!this.selectedCharacter) return;
     const input = window.prompt('Rename chat', chat.name);
     if (input === null) return;
     const name = input.trim();
@@ -63,6 +65,8 @@ export const chatMethods = {
   async deleteChat(chat) {
     if (!this.selectedCharacter) return;
     if (!window.confirm(`Delete chat "${chat.name}"?`)) return;
+    await this.runExtensionFlushes();
+    if (!this.selectedCharacter) return;
     this.error = '';
     try {
       await httpApi.deleteChat(this.selectedCharacter.id, chat.name);
@@ -105,6 +109,8 @@ export const chatMethods = {
   async importChatFromFile(file) {
     if (!this.selectedCharacter) throw new Error('Select a character before importing a chat');
     if (this.extensionBusy || this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    await this.runExtensionFlushes();
+    if (this.extensionBusy || this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
     const parsed = parseChatJsonl(await file.text());
     const data = await httpApi.createChat(this.selectedCharacter.id, {
       name: chatNameFromFile(file.name),
@@ -118,6 +124,8 @@ export const chatMethods = {
     return data.chat;
   },
   async startNewChat() {
+    if (this.extensionBusy || !this.selectedCharacter) return;
+    await this.runExtensionFlushes();
     if (this.extensionBusy || !this.selectedCharacter) return;
     this.closeTemporaryTab();
     this.error = '';
@@ -153,6 +161,8 @@ export const chatMethods = {
     }
   },
   async openChat(chat) {
+    if (this.extensionBusy) return false;
+    await this.runExtensionFlushes();
     if (this.extensionBusy) return false;
     this.lastErrorMessage = '';
     if (chat.error) {
@@ -361,6 +371,7 @@ export const chatMethods = {
       name: this.selectedChat.name,
       characterId: this.selectedCharacter.id,
       characterName: this.selectedCharacter.name,
+      userName: this.activeUserName,
       revision: this.chatRevision,
       draft: Boolean(this.selectedChat.draft)
     };
@@ -568,6 +579,8 @@ export const chatMethods = {
   },
   async switchSwipe(index, direction) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
+    await this.runExtensionFlushes();
+    if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
     const message = this.messages[index];
     if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
     const current = typeof message.swipe_id === 'number' ? message.swipe_id : 0;
@@ -584,6 +597,9 @@ export const chatMethods = {
     assertChatOpen(this);
     if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
     if (this.extensionBusy) throw new Error('Another extension action is running');
+    await this.runExtensionFlushes();
+    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    if (this.extensionBusy) throw new Error('Another extension action is running');
     const message = this.messages[index];
     if (!message) throw new Error('Message not found');
     if (!Array.isArray(message.swipes) || message.swipes.length === 0) throw new Error('Message has no swipes');
@@ -597,6 +613,8 @@ export const chatMethods = {
     return this.commitSwipeChange(messages, 'swipe');
   },
   async deleteSwipe(index) {
+    if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
+    await this.runExtensionFlushes();
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     const message = this.messages[index];
     if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;

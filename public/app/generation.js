@@ -162,6 +162,8 @@ export const generationMethods = {
   },
   async sendMessage() {
     if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+    await this.runExtensionFlushes();
+    if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
     if (this.chatBlockedToast()) return;
     if (!this.selectedChat || !this.selectedCharacter) return;
     const text = this.draftMessage.trim();
@@ -207,6 +209,8 @@ export const generationMethods = {
     await this.generateReply();
   },
   async generateReply(options = {}) {
+    if (!this.selectedCharacter || !this.selectedChat) return;
+    await this.runExtensionFlushes();
     if (!this.selectedCharacter || !this.selectedChat) return;
     const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
     const continuation = options.continuation === true && swipeIndex === null;

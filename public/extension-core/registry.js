@@ -11,8 +11,10 @@ export const swipeExtraKeys = new Set();
 export const uiTabs = reactive([]);
 export const characterEditTabs = reactive([]);
 export const sidebarTabs = reactive([]);
+export const rightSidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
 export const chatBlockers = reactive([]);
+export const flushHandlers = reactive([]);
 export const contextPrompts = reactive([]);
 export const imageTabActions = reactive([]);
 export const continuationRunners = reactive([]);
@@ -192,6 +194,37 @@ export function registerSidebarTab(item) {
     throw new Error('Sidebar tab label is required');
   }
   return register(sidebarTabs, item);
+}
+
+export function registerRightSidebarTab(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Right sidebar tab must be an object');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Right sidebar tab label is required');
+  }
+  return register(rightSidebarTabs, item);
+}
+
+export function registerFlushHandler(handler) {
+  if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
+    throw new Error('Flush handler must be an object');
+  }
+  if (typeof handler.id !== 'string' || !handler.id) {
+    throw new Error('Flush handler id is required');
+  }
+  if (typeof handler.flush !== 'function') {
+    throw new Error('Flush handler flush must be a function');
+  }
+  if (flushHandlers.some(existing => existing.id === handler.id)) {
+    throw new Error(`Duplicate flush handler id: ${handler.id}`);
+  }
+  const item = { id: handler.id, flush: handler.flush };
+  flushHandlers.push(item);
+  return () => {
+    const index = flushHandlers.indexOf(item);
+    if (index !== -1) flushHandlers.splice(index, 1);
+  };
 }
 
 export function registerCharacterEditTab(item) {

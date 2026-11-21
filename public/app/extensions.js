@@ -1,7 +1,7 @@
 import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
-import { characterEditTabs, chatBlockers, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
+import { characterEditTabs, chatBlockers, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
 import { assertChatOpen, assertChatWritable } from './guards.js';
 
@@ -15,6 +15,16 @@ export const extensionsMethods = {
   },
   extensionGetChat() {
     return this.chatInfo();
+  },
+  async runExtensionFlushes() {
+    for (const handler of [...flushHandlers]) {
+      try {
+        await handler.flush();
+      } catch (error) {
+        console.error(`Flush handler ${handler.id} failed`, error);
+        this.showError(error.message);
+      }
+    }
   },
   extensionChatBlocker() {
     return this.chatBlocker;
@@ -45,7 +55,8 @@ export const extensionsMethods = {
     if (!Array.isArray(messages)) throw new Error('messages must be an array');
     return this.commitChatMessages(cloneMessages(messages), {
       source: options.source || 'extension',
-      resetReasoning: options.resetReasoning
+      resetReasoning: options.resetReasoning,
+      scroll: options.scroll
     });
   },
   async extensionRemoveMessage(index, options = {}) {
@@ -54,7 +65,8 @@ export const extensionsMethods = {
     if (!message) throw new Error('Message not found');
     return this.commitChatMessages(this.messages.filter((item, itemIndex) => itemIndex !== index), {
       source: options.source || 'delete',
-      resetReasoning: true
+      resetReasoning: true,
+      scroll: options.scroll
     });
   },
   async extensionSendMessage(text) {
@@ -289,6 +301,12 @@ export const extensionsComputed = {
   visibleExtensionSidebarTabs() {
     return this.extensionSidebarTabs.filter(tab => !tab.when || tab.when());
   },
+  extensionRightSidebarTabs() {
+    return byOrder(rightSidebarTabs);
+  },
+  visibleExtensionRightSidebarTabs() {
+    return this.extensionRightSidebarTabs.filter(tab => !tab.when || tab.when());
+  },
   hasExtensionChanges() {
     return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
   },
@@ -329,6 +347,12 @@ export const extensionsWatch = {
   visibleExtensionSidebarTabs(tabs) {
     if (this.sidebarTab !== 'chats' && !tabs.some(tab => tab.id === this.sidebarTab)) {
       this.sidebarTab = 'chats';
+      this.savePanelState();
+    }
+  },
+  visibleExtensionRightSidebarTabs(tabs) {
+    if (this.rightExtensionPanelId && !tabs.some(tab => tab.id === this.rightExtensionPanelId)) {
+      this.rightExtensionPanelId = '';
       this.savePanelState();
     }
   },
