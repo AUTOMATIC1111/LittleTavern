@@ -620,3 +620,20 @@ test('keeps consecutive tool rounds separate', () => {
   assert.deepEqual(prompt[0].tool_calls.map(call => call.id), ['call_1', 'call_2']);
   assert.deepEqual(prompt[3].tool_calls.map(call => call.id), ['call_3']);
 });
+
+test('passes tool results through without macro substitution', () => {
+  const result = 'Use {{char}} and {{user}} verbatim.';
+  const messages = [{
+    is_user: false,
+    mes: '',
+    extra: {
+      parts: [
+        { type: 'tool', callId: 'call_1', name: 'fetch', arguments: '{}', result }
+      ]
+    }
+  }];
+
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+  assert.equal(built.messages.find(message => message.role === 'tool').content, result);
+  assert.equal(built.segments.find(segment => segment.category === 'tool').text, result);
+});

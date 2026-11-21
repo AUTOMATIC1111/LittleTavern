@@ -597,7 +597,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
           results.push({
             callId,
             callSegment: { category: 'tool-call', text: `${callName}(${args})` },
-            result: substitute(toolResultText(toolPart), name, userName)
+            result: toolResultText(toolPart)
           });
         }
         cursor += 1;
