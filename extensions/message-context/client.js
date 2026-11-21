@@ -12,6 +12,7 @@ const CATEGORIES = {
   tool: { label: 'Tool result', color: '#2ac3de' },
   tools: { label: 'Tools', color: '#ff9e64' },
   lorebook: { label: 'Lorebook', color: '#b9a3f7' },
+  'author-note': { label: 'Author note', color: '#ffc777' },
   overhead: { label: 'Prompt overhead', color: '#565f89' },
   continuation: { label: 'Continuation prompt', color: '#f5c2a0' }
 };

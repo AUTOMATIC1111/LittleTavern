@@ -236,3 +236,40 @@ test('inserts depth entries into chat history', () => {
     { role: 'user', content: 'Stay in character.' }
   ]);
 });
+
+test('places depth entries at the same conversation depth as author notes', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Depth one', content: 'Lore one.', position: 'depth:user', depth: 1, constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Depth zero', content: 'Lore zero.', position: 'depth:system', depth: 0, constant: true, insertionOrder: 10 })
+  ]);
+  character.authorNote = { enabled: true, text: 'Note one.', depth: 1, role: 'system' };
+
+  const built = buildPromptWithSegments(character, 'Master', [
+    { is_user: false, mes: 'First.' },
+    {
+      is_user: false,
+      mes: 'Before tool.After tool.',
+      extra: {
+        parts: [
+          { type: 'text', text: 'Before tool.' },
+          { type: 'tool', callId: 'call_1', name: 'lookup', arguments: '{}', result: 'ok', display: '', error: '' },
+          { type: 'text', text: 'After tool.' }
+        ]
+      }
+    },
+    { is_user: true, mes: 'Latest.' }
+  ], null, { layout: layoutWithLorebook(), inputIndex: 2 });
+
+  const content = built.messages.map(message => message.content);
+  const afterTool = content.indexOf('After tool.');
+  const loreOne = content.indexOf('<LORE>Lore one.</LORE>');
+  const noteOne = content.indexOf('Note one.');
+  const latest = content.indexOf('Latest.');
+  const loreZero = content.indexOf('<LORE>Lore zero.</LORE>');
+
+  assert.ok(afterTool >= 0);
+  assert.ok(afterTool < loreOne);
+  assert.ok(loreOne < noteOne);
+  assert.ok(noteOne < latest);
+  assert.ok(latest < loreZero);
+});

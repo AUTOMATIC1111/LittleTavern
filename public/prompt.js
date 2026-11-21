@@ -259,13 +259,13 @@ function insertLorebookGroup(rendered, segments, groups, placed, key) {
   pushLorebookGroup(rendered, segments, group);
 }
 
-function insertDepthLorebook(rendered, segments, groups, placed, start, historyCount) {
+function insertDepthLorebook(rendered, segments, groups, placed) {
+  const chatGroups = conversationGroups(rendered);
   const items = [];
   groups.forEach((group, order) => {
     if (group.depth === null) return;
-    const depth = Math.max(0, Number(group.depth) || 0);
-    const index = start + Math.max(0, historyCount - depth);
-    items.push({ group, index, order });
+    const index = authorNoteIndex(chatGroups, Math.max(0, Number(group.depth) || 0));
+    items.push({ group, index: index === null ? rendered.length : index, order });
   });
   items.sort((left, right) => left.index - right.index || left.order - right.order);
   let offset = 0;
@@ -314,9 +314,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
         insertLorebookGroup(rendered, segments, groups, placed, '5');
         insertLorebookGroup(rendered, segments, groups, placed, '6');
       }
-      const start = rendered.length;
       appendHistory(list, inputIndex, name, userName, rendered, segments, options.imageUrls);
-      insertDepthLorebook(rendered, segments, groups, placed, start, rendered.length - start);
       insertLorebookGroup(rendered, segments, groups, placed, '7');
     } else if (block.kind === 'input') {
       appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls);
@@ -340,6 +338,8 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
     if (index === anchors.authorNote) insertLorebookGroup(rendered, segments, groups, placed, '3');
     if (index === anchors.example) insertLorebookGroup(rendered, segments, groups, placed, '6');
   }
+
+  insertDepthLorebook(rendered, segments, groups, placed);
 
   for (const group of groups) {
     if (placed.has(group.key)) continue;

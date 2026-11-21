@@ -185,3 +185,14 @@ test('keeps exact count indexes aligned when reasoning is filtered out', () => {
   assert.equal(legendValue(map, 'card').count, 40);
   assert.equal(legendValue(map, 'card').value, '40 tok');
 });
+
+test('labels author note segments as their own category', () => {
+  const map = buildContextMap(makeContext({
+    segments: [{ category: 'author-note', text: 'Stay tense.' }],
+    tools: [],
+    extra: {}
+  }));
+  const note = legendValue(map, 'author-note');
+  assert.equal(note.label, 'Author note');
+  assert.equal(note.count, 2);
+});
