@@ -778,3 +778,52 @@ test('keeps stats active during continuations', async () => {
     await harness.dispose();
   }
 });
+
+test('editing reasoning updates the reasoning parts used by prompts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's1',
+    mes: 'Done.',
+    extra: {
+      reasoning: 'Old thought.',
+      parts: [
+        { type: 'reasoning', text: 'Old thought.' },
+        { type: 'text', text: 'Done.' },
+        { type: 'tool', callId: 'call_1', name: 'lookup', arguments: '{"query":"x"}', result: 'ok', display: '', error: '' }
+      ]
+    }
+  }];
+  const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
+
+  try {
+    const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
+    edit.methods.edit.call({ index: 0 });
+    const reasoning = reasoningBodyRenderers.find(item => item.id === 'message-editing.reasoning').component;
+    reasoning.methods.onInput.call({}, { target: { value: 'Edited thought.' } });
+    edit.methods.save.call({ index: 0 });
+    await harness.settle();
+    await harness.settle();
+
+    const message = app.messages[0];
+    assert.equal(message.extra.reasoning, 'Edited thought.');
+    assert.deepEqual(
+      message.extra.parts.filter(part => part.type === 'reasoning').map(part => part.text),
+      ['Edited thought.']
+    );
+
+    const built = await app.assemblePrompt({ mode: 'inspect' });
+    const reasoningContent = built.messages
+      .map(item => item.reasoning_content)
+      .filter(value => typeof value === 'string');
+    assert.deepEqual(reasoningContent, ['Edited thought.']);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

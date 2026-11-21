@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateToolPart } from '../extensions/message-editing/tool-validation.js';
+import { withReasoningParts } from '../extensions/message-editing/client.js';
 
 const tool = {
   name: 'lookup',
@@ -61,4 +62,27 @@ test('only checks fields that changed', () => {
     validateToolPart(tool, '{"query":', 'bad', { checkArguments: false, checkResult: true }),
     { argumentsError: '', resultError: '' }
   );
+});
+
+test('replaces reasoning parts with the edited reasoning block', () => {
+  const parts = [
+    { type: 'reasoning', text: 'Old first thought.' },
+    { type: 'text', text: 'Visible.' },
+    { type: 'reasoning', text: 'Old second thought.' },
+    { type: 'tool', callId: 'call_1', name: 'lookup' }
+  ];
+
+  assert.deepEqual(withReasoningParts(parts, 'Edited thought.'), [
+    { type: 'reasoning', text: 'Edited thought.' },
+    { type: 'text', text: 'Visible.' },
+    { type: 'tool', callId: 'call_1', name: 'lookup' }
+  ]);
+  assert.deepEqual(withReasoningParts(parts, ''), [
+    { type: 'text', text: 'Visible.' },
+    { type: 'tool', callId: 'call_1', name: 'lookup' }
+  ]);
+  assert.deepEqual(withReasoningParts([{ type: 'text', text: 'Visible.' }], 'New thought.'), [
+    { type: 'reasoning', text: 'New thought.' },
+    { type: 'text', text: 'Visible.' }
+  ]);
 });

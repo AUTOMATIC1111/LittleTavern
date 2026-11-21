@@ -6,7 +6,29 @@ function reasoningOf(message) {
   if (!extra) return '';
   if (typeof extra.reasoning === 'string') return extra.reasoning;
   if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
-  return '';
+  const parts = Array.isArray(extra.parts) ? extra.parts : [];
+  return parts
+    .filter(part => part?.type === 'reasoning' && typeof part.text === 'string')
+    .map(part => part.text)
+    .join('\n\n');
+}
+
+export function withReasoningParts(parts, reasoning) {
+  const value = String(reasoning ?? '');
+  const next = [];
+  let placed = false;
+  for (const part of parts) {
+    if (part?.type === 'reasoning') {
+      if (!placed && value.trim()) {
+        next.push({ ...part, text: value });
+        placed = true;
+      }
+      continue;
+    }
+    next.push(part);
+  }
+  if (!placed && value.trim()) next.unshift({ type: 'reasoning', text: value });
+  return next;
 }
 
 function clone(messages) {
@@ -296,6 +318,10 @@ export async function setup(api, extension) {
     if (toolInvalid) return false;
 
     const reasoningChanged = state.reasoningDraft !== originalReasoning;
+    if (reasoningChanged && originalParts && originalParts.length > 0) {
+      updatedParts = withReasoningParts(updatedParts || originalParts, state.reasoningDraft);
+      if (!partsChanged && JSON.stringify(updatedParts) !== JSON.stringify(originalParts)) partsChanged = true;
+    }
     if (!textChanged && !reasoningChanged && !partsChanged) {
       cancelEditing();
       return true;
