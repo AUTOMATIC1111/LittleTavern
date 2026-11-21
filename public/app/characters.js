@@ -808,7 +808,7 @@ export const charactersComputed = {
   creatorNotesHtml() {
     const notes = String(this.characterEditForm.creator_notes ?? '');
     if (!this.uiSettings.renderNotesHtml || !notes.trim()) return '';
-    return parseMarkdown(notes, { images: this.uiSettings.allowImages, html: true });
+    return parseMarkdown(notes, { images: this.uiSettings.allowImages, html: true, styles: true });
   },
   lastCharacterMessageIndex() {
     for (let index = this.messages.length - 1; index >= 0; index -= 1) {

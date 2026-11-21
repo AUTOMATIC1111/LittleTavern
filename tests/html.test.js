@@ -66,12 +66,63 @@ test('allows data image urls only when images are enabled', () => {
   assert.equal(sanitizeHtml(source, { images: false }).includes('<img'), false);
 });
 
-test('sanitizes style tags', () => {
-  const html = sanitizeHtml('<style>@import url("https://example.com/a.css"); .card { color: red; background: url(https://example.com/b.png); }</style><div class="card">x</div>', { images: false });
+test('sanitizes style tags when styles are enabled', () => {
+  const html = sanitizeHtml('<style>@import url("https://example.com/a.css"); .card { color: red; background: url(https://example.com/b.png); }</style><div class="card">x</div>', { images: false, styles: true });
   assert.ok(html.includes('<style>'));
   assert.ok(html.includes('.card { color: red;'));
   assert.equal(html.includes('@import'), false);
   assert.equal(html.includes('url('), false);
+});
+
+test('drops style tags by default', () => {
+  const html = sanitizeHtml('<style>body { display: none }</style><p>ok</p>');
+  assert.equal(html.includes('<style'), false);
+  assert.equal(html.includes('display'), false);
+  assert.ok(html.includes('<p>ok</p>'));
+});
+
+test('drops style tags in markdown unless styles are enabled', () => {
+  const dropped = parseMarkdown('<style>body { display: none }</style>\n\nHello');
+  assert.equal(dropped.includes('<style'), false);
+  assert.equal(dropped.includes('display'), false);
+  assert.ok(dropped.includes('Hello'));
+
+  const kept = parseMarkdown('<style>.card { color: red }</style>', { styles: true });
+  assert.ok(kept.includes('<style>.card { color: red }</style>'));
+});
+
+test('strips markup from style content', () => {
+  const html = sanitizeHtml('<svg><style>.x { color: red }<img src=x onerror=alert(1)></style></svg>', { styles: true });
+  assert.ok(html.includes('.x { color: red }'));
+  assert.equal(html.includes('<img'), false);
+});
+
+test('blocks CSS escapes in style content', () => {
+  const html = sanitizeHtml('<style>@\\69 mport url("https://example.com/a.css"); .card { color: red }</style>', { styles: true });
+  assert.equal(html.includes('@import'), false);
+  assert.equal(html.includes('example.com'), false);
+  assert.equal(html.includes('.card'), false);
+});
+
+test('blocks CSS escapes in style attributes', () => {
+  const html = sanitizeHtml('<div style="width: \\65 xpression(alert(1)); background: u\\72 l(javascript:alert(1)); color: red">x</div>');
+  assert.equal(html.includes('expression'), false);
+  assert.equal(html.includes('javascript'), false);
+  assert.ok(html.includes('color: red'));
+  assert.equal(sanitizeHtml('<div style="background: u\\72 l(https://example.com/b.png); color: red">x</div>', { images: false }).includes('url'), false);
+});
+
+test('drops SVG animation, foreignObject, mpath, and math content', () => {
+  const html = sanitizeHtml('<svg viewBox="0 0 10 10"><a><animate attributeName="href" to="javascript:alert(1)"/><animateMotion dur="1s"/><rect width="10" height="10"/></a><set attributeName="href" to="javascript:alert(1)"/><foreignObject><div>bad</div></foreignObject><mpath href="#p"/></svg><math><mtext><script>alert(1)</script></mtext></math>');
+  assert.equal(html.includes('animate'), false);
+  assert.equal(html.includes('foreignObject'), false);
+  assert.equal(html.includes('foreignobject'), false);
+  assert.equal(html.includes('<set'), false);
+  assert.equal(html.includes('mpath'), false);
+  assert.equal(html.includes('<math'), false);
+  assert.equal(html.includes('javascript'), false);
+  assert.equal(html.includes('bad'), false);
+  assert.ok(html.includes('<rect width="10" height="10">'));
 });
 
 test('drops comments, declarations, and iframe content', () => {

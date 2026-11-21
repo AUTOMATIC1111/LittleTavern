@@ -607,13 +607,14 @@ export class MarkdownStreamParser {
     this.block = null;
     this.images = options.images !== false;
     this.html = options.html !== false;
+    this.styles = options.styles === true;
     this.imageMetadata = options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : {};
   }
 
   inlineText(text, draft = false) {
     if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft, this.imageMetadata);
     const protector = new HtmlProtector();
-    const protectedText = protectInlineHtml(text, { images: this.images, imageMetadata: this.imageMetadata }, protector);
+    const protectedText = protectInlineHtml(text, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }, protector);
     return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft, this.imageMetadata));
   }
 
@@ -621,7 +622,7 @@ export class MarkdownStreamParser {
     if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft, this.imageMetadata);
     const protector = new HtmlProtector();
     const body = lines
-      .map(line => escapeHtml(protectInlineHtml(line, { images: this.images, imageMetadata: this.imageMetadata }, protector)))
+      .map(line => escapeHtml(protectInlineHtml(line, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }, protector)))
       .join('<br>');
     return protector.restore(inlineFormatting(body, this.images, draft, this.imageMetadata));
   }
@@ -746,13 +747,13 @@ export class MarkdownStreamParser {
 
     if (type === 'code') {
       const svg = this.html ? svgFenceSource(lang, content) : null;
-      if (svg !== null) return svg ? sanitizeHtml(svg, { images: this.images, imageMetadata: this.imageMetadata }) : '';
+      if (svg !== null) return svg ? sanitizeHtml(svg, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }) : '';
       const codeEscaped = content.map(escapeHtml).join('\n');
       const langEscaped = escapeHtml(lang);
       return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
     }
     if (type === 'html') {
-      return sanitizeHtml(content.join('\n'), { images: this.images, imageMetadata: this.imageMetadata });
+      return sanitizeHtml(content.join('\n'), { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata });
     }
     if (type === 'list') {
       return renderList(block.items, this, draft);
@@ -776,7 +777,7 @@ export class MarkdownStreamParser {
       return html;
     }
     if (type === 'quote') {
-      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html, imageMetadata: this.imageMetadata });
+      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html, styles: this.styles, imageMetadata: this.imageMetadata });
       return `<blockquote>${inner}</blockquote>`;
     }
     if (type === 'paragraph') {

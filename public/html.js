@@ -4,11 +4,12 @@ const VOID_TAGS = new Set([
 
 const DROP_CONTENT_TAGS = new Set([
   'script', 'iframe', 'object', 'embed', 'applet', 'frame', 'frameset', 'noframes', 'noembed',
-  'noscript', 'plaintext', 'xmp', 'textarea', 'title', 'template'
+  'noscript', 'plaintext', 'xmp', 'textarea', 'title', 'template', 'foreignobject', 'math'
 ]);
 
 const DROP_TAGS = new Set([
-  'meta', 'base', 'link', 'form', 'input', 'button', 'select', 'option', 'optgroup', 'datalist', 'output', 'keygen'
+  'meta', 'base', 'link', 'form', 'input', 'button', 'select', 'option', 'optgroup', 'datalist', 'output', 'keygen',
+  'animate', 'animatemotion', 'animatetransform', 'set', 'discard', 'mpath', 'handler'
 ]);
 
 const MEDIA_TAGS = new Set(['img', 'picture', 'video', 'audio', 'source', 'track', 'image']);
@@ -170,6 +171,42 @@ function stripCssComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
+function decodeCssEscapes(value) {
+  const source = String(value ?? '');
+  let output = '';
+
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] !== '\\') {
+      output += source[index];
+      continue;
+    }
+
+    index += 1;
+    if (index >= source.length) break;
+    if (source[index] === '\r' && source[index + 1] === '\n') {
+      index += 1;
+      continue;
+    }
+    if (source[index] === '\n' || source[index] === '\r' || source[index] === '\f') continue;
+
+    const hex = /^[0-9a-f]{1,6}/i.exec(source.slice(index));
+    if (!hex) {
+      output += source[index];
+      continue;
+    }
+
+    const codepointValue = Number.parseInt(hex[0], 16);
+    index += hex[0].length - 1;
+    if (/[ \t\r\n\f]/.test(source[index + 1] ?? '')) {
+      if (source[index + 1] === '\r' && source[index + 2] === '\n') index += 1;
+      index += 1;
+    }
+    output += codepointValue > 0 && codepointValue <= 0x10ffff ? String.fromCodePoint(codepointValue) : '\ufffd';
+  }
+
+  return output;
+}
+
 function splitDeclarations(css) {
   const declarations = [];
   let start = 0;
@@ -214,25 +251,37 @@ function sanitizeStyleAttribute(value, options) {
     const property = declaration.slice(0, colon).trim();
     const propertyValue = declaration.slice(colon + 1).trim();
     if (!property || !propertyValue) continue;
-    const lowerProperty = property.toLowerCase();
+    const lowerProperty = decodeCssEscapes(property).toLowerCase();
+    const decodedValue = decodeCssEscapes(propertyValue);
     if (lowerProperty === '-moz-binding' || lowerProperty === '-ms-behavior' || lowerProperty.startsWith('behavior')) continue;
-    if (/(expression|javascript|vbscript)\s*[:(]/i.test(propertyValue)) continue;
-    if (/[<>]/.test(propertyValue)) continue;
-    if (!options.images && /url\s*\(/i.test(propertyValue)) continue;
+    if (/(expression|javascript|vbscript)\s*[:(]/i.test(decodedValue)) continue;
+    if (/[<>]/.test(decodedValue)) continue;
+    if (!options.images && /url\s*\(/i.test(decodedValue)) continue;
     output.push(`${property}: ${propertyValue}`);
   }
 
   return output.join('; ');
 }
 
+function hasUnsafeCss(css, options) {
+  if (/@import\b/i.test(css)) return true;
+  if (/expression\s*\(/i.test(css)) return true;
+  if (/(javascript|vbscript)\s*:/i.test(css)) return true;
+  if (/(?:-moz-binding|-ms-behavior|behavior)\s*:/i.test(css)) return true;
+  if (!options.images && /url\s*\(/i.test(css)) return true;
+  return false;
+}
+
 function sanitizeStyleContent(css, options) {
   let output = stripCssComments(css);
+  const decoded = decodeCssEscapes(output);
+  if (decoded !== output) return hasUnsafeCss(decoded, options) ? null : output.replace(/[<>]/g, '');
   output = output.replace(/@import\b[^;]*;?/gi, '');
   output = output.replace(/expression\s*\([^)]*\)/gi, 'none');
   output = output.replace(/(javascript|vbscript)\s*:/gi, 'none:');
   output = output.replace(/(?:-moz-binding|-ms-behavior|behavior)\s*:[^;}]*;?/gi, '');
   if (!options.images) output = output.replace(/url\s*\([^)]*\)/gi, 'none');
-  return output;
+  return output.replace(/[<>]/g, '');
 }
 
 function escapeAttribute(value) {
@@ -324,6 +373,7 @@ function sanitizeTag(openTag, options) {
 
 function closingTag(name, tag, options) {
   if (DROP_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
+  if (tag === 'style' && !options.styles) return '';
   if (DROP_CONTENT_TAGS.has(tag) && !(options.svg && tag === 'title')) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
   return `</${options.svg ? name : tag}>`;
@@ -333,7 +383,8 @@ export function sanitizeHtml(input, options = {}) {
   const settings = {
     images: options.images !== false,
     imageMetadata: options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : null,
-    svg: options.svg === true
+    svg: options.svg === true,
+    styles: options.styles === true
   };
   const source = String(input ?? '');
   let output = '';
@@ -405,6 +456,15 @@ export function sanitizeHtml(input, options = {}) {
     const inSvgTag = svgDepth > 0 || tag === 'svg';
 
     if (tag === 'style') {
+      if (!settings.styles) {
+        if (selfClosing) {
+          index = end + 1;
+          continue;
+        }
+        const closeEnd = findClosingTagEnd(source, 'style', end + 1);
+        index = closeEnd === -1 ? source.length : closeEnd;
+        continue;
+      }
       if (selfClosing) {
         output += '<style></style>';
         index = end + 1;
@@ -412,12 +472,14 @@ export function sanitizeHtml(input, options = {}) {
       }
       const closeStart = findClosingTagStart(source, 'style', end + 1);
       if (closeStart === -1) {
-        output += `<style>${sanitizeStyleContent(source.slice(end + 1), settings)}</style>`;
+        const style = sanitizeStyleContent(source.slice(end + 1), settings);
+        if (style !== null) output += `<style>${style}</style>`;
         index = source.length;
         continue;
       }
       const closeEnd = findTagEnd(source, closeStart + 2);
-      output += `<style>${sanitizeStyleContent(source.slice(end + 1, closeStart), settings)}</style>`;
+      const style = sanitizeStyleContent(source.slice(end + 1, closeStart), settings);
+      if (style !== null) output += `<style>${style}</style>`;
       index = closeEnd === -1 ? source.length : closeEnd + 1;
       continue;
     }
