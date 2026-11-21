@@ -71,3 +71,32 @@ test('rejects images for missing characters and unsupported data', async () => {
     error => error.status === 404 && error.message === 'Character not found'
   );
 });
+
+test('keeps images referenced by another chat in the same character directory', async () => {
+  const character = await characters.createCharacter(user, { name: 'Branch card' });
+  const saved = await images.saveCharacterImage(user, character.id, png);
+  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
+  const chats = path.join(root, user.handle, 'characters', character.id, 'chats');
+  const branch = path.join(chats, 'branch.jsonl');
+  await fs.mkdir(chats, { recursive: true });
+  await fs.writeFile(branch, `${JSON.stringify({
+    name: 'Iris',
+    mes: 'Branch image.',
+    extra: { images: [{ id: saved.id, path: saved.path }] }
+  })}\n`, 'utf8');
+
+  const kept = await images.deleteCharacterImage(user, character.id, saved.id);
+  assert.equal(kept.deleted, saved.id);
+  assert.equal(kept.kept, true);
+  assert.deepEqual((await fs.readdir(directory)), [`${saved.id}.png`]);
+  assert.deepEqual((await images.readCharacterImage(user, character.id, `${saved.id}.png`)).data, png);
+
+  await fs.writeFile(branch, '{"name":"Iris","mes":"No image."}\n', 'utf8');
+  const removed = await images.deleteCharacterImage(user, character.id, saved.id);
+  assert.equal(removed.deleted, saved.id);
+  assert.equal(removed.found, true);
+  assert.equal(removed.kept, false);
+  await assert.rejects(images.readCharacterImage(user, character.id, `${saved.id}.png`));
+
+  await characters.deleteCharacter(user, character.id);
+});
