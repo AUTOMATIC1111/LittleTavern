@@ -792,3 +792,36 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
   assert.equal(raw.data.creator_notes, '<p>Stored <strong>as</strong> JSON</p>');
   assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Stored as JSON');
 });
+
+test('reads and writes a default author note from the depth prompt extension', async () => {
+  await writeFile('characters/Note Keeper/card.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Note Keeper',
+      extensions: { depth_prompt: { prompt: 'Stay tense.', depth: 6, role: 'assistant' } }
+    }
+  }));
+
+  const loaded = await characters.getCharacterCard(user, 'Note Keeper');
+  assert.deepEqual(loaded.authorNote, { enabled: true, text: 'Stay tense.', depth: 6, role: 'assistant' });
+
+  const updated = await characters.updateCharacter(user, 'Note Keeper', {
+    name: 'Note Keeper',
+    author_note: 'New guidance.',
+    author_note_depth: 2,
+    author_note_role: 'user'
+  });
+  assert.deepEqual(updated.authorNote, { enabled: true, text: 'New guidance.', depth: 2, role: 'user' });
+
+  const stored = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Note Keeper', 'card.json'), 'utf8'));
+  assert.deepEqual(stored.data.extensions.depth_prompt, { prompt: 'New guidance.', depth: 2, role: 'user' });
+
+  const cleared = await characters.updateCharacter(user, 'Note Keeper', {
+    name: 'Note Keeper',
+    author_note: '',
+    author_note_depth: 4,
+    author_note_role: 'system'
+  });
+  assert.equal(cleared.authorNote, null);
+});

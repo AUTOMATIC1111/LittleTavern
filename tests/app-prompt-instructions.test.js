@@ -63,3 +63,30 @@ test('skips card post-history instructions when requested', async () => {
     resetExtensionState();
   }
 });
+
+test('includes the character author note in assembled prompts', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    { name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} },
+    { name: 'Reader', is_user: true, is_system: false, mes: 'Two.', extra: {} }
+  ];
+  app.characterCard.authorNote = { enabled: true, text: 'Stay tense.', depth: 1, role: 'system' };
+
+  try {
+    const built = await app.assemblePrompt({ mode: 'inspect' });
+    assert.deepEqual(built.messages, [
+      { role: 'system', content: 'You are Iris. Stay in character.\n\nA radio operator.' },
+      { role: 'assistant', content: 'One.' },
+      { role: 'system', content: 'Stay tense.' },
+      { role: 'user', content: 'Two.' }
+    ]);
+    assert.deepEqual(built.segments.filter(segment => segment.category === 'author-note'), [
+      { category: 'author-note', text: 'Stay tense.' }
+    ]);
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});

@@ -650,11 +650,25 @@
                     </label>
                     <label :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
                       <div class="field-head">
-                        <span>Post-history instructions</span>
+                        <span title="Sent after the chat history, near the end of the prompt. This is the card's official post-history instructions field.">Post-history instructions</span>
                         <span class="field-count">{{ characterFieldCount('post_history_instructions') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.post_history_instructions" rows="2" aria-label="Post-history instructions"></textarea>
                     </label>
+                    <div class="author-note-default" :class="{ 'changed-field': characterFieldChanged('author_note') }">
+                      <div class="field-head author-note-head">
+                        <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's Note</span>
+                        <div class="author-note-controls">
+                          <div class="context-role-group" :class="{ 'changed-field': characterFieldChanged('author_note_role') }" role="group" aria-label="Author's note role">
+                            <button v-for="role in contextRoleOptions" :key="role.id" type="button" class="context-role-button" :class="{ active: characterEditForm.author_note_role === role.id }" :aria-pressed="characterEditForm.author_note_role === role.id" @click="characterEditForm.author_note_role = role.id">{{ role.label }}</button>
+                          </div>
+                          <span class="author-note-depth-label">at depth</span>
+                          <input v-model.number="characterEditForm.author_note_depth" class="author-note-depth" :class="{ 'changed-field': characterFieldChanged('author_note_depth') }" type="number" min="0" max="1000" step="1" aria-label="Author's note depth">
+                        </div>
+                        <span class="field-count">{{ characterFieldCount('author_note') }}</span>
+                      </div>
+                      <textarea v-autosize v-model="characterEditForm.author_note" rows="2" aria-label="Author's note"></textarea>
+                    </div>
                   </div>
                   <div v-show="characterEditTab === 'lorebook'" class="form-grid">
                     <p v-if="!lorebookExtensionAvailable" class="muted">

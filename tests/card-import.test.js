@@ -143,3 +143,22 @@ test('normalizes legacy and preserves modern card fields', () => {
   assert.deepEqual(modern.data.tags, ['fantasy']);
   assert.ok(Array.isArray(modern.data.character_book.entries));
 });
+
+test('normalizes a SillyTavern depth prompt extension', () => {
+  const card = normalizeCharacterCard({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Depth',
+      extensions: {
+        keep: true,
+        depth_prompt: { prompt: 'Stay tense.', depth: '6', role: 'assistant' }
+      }
+    }
+  });
+
+  assert.deepEqual(card.data.extensions, {
+    keep: true,
+    depth_prompt: { prompt: 'Stay tense.', depth: 6, role: 'assistant' }
+  });
+});

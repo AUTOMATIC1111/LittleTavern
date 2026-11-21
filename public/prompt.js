@@ -8,6 +8,7 @@ import {
   substitute
 } from './context.js';
 import { activateLorebook } from './lorebook.js';
+import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
@@ -45,6 +46,64 @@ function imageMessage(message, imageUrls) {
   const urls = messageImageUrls(message, imageUrls);
   if (urls.length === 0) return null;
   return { role: 'user', content: imageParts(urls) };
+}
+
+function preparedAuthorNote(note, name, userName) {
+  const normalized = normalizeAuthorNote(note);
+  const text = authorNoteText(normalized);
+  if (!text) return null;
+  return {
+    role: normalized.role,
+    depth: normalized.depth,
+    text: substitute(text, name, userName)
+  };
+}
+
+function authorNoteIndex(groups, depth) {
+  if (groups.length === 0) return null;
+  if (depth <= 0) return groups[groups.length - 1].end + 1;
+  const target = groups.length - depth;
+  return target < 0 ? groups[0].start : groups[target].start;
+}
+
+function insertAuthorNoteMessages(history, groups, note) {
+  if (!note) return;
+  const index = authorNoteIndex(groups, note.depth);
+  if (index === null) {
+    history.push({ role: note.role, content: note.text });
+    return;
+  }
+  history.splice(index, 0, { role: note.role, content: note.text });
+}
+
+function conversationGroups(rendered) {
+  const groups = [];
+  const byKey = new Map();
+  rendered.forEach((item, index) => {
+    if (item.conversationKey === undefined) return;
+    const existing = byKey.get(item.conversationKey);
+    if (existing) {
+      existing.end = index;
+      return;
+    }
+    const group = { key: item.conversationKey, start: index, end: index };
+    byKey.set(item.conversationKey, group);
+    groups.push(group);
+  });
+  groups.sort((left, right) => left.start - right.start);
+  return groups;
+}
+
+function insertAuthorNoteRendered(rendered, note) {
+  if (!note) return;
+  const index = authorNoteIndex(conversationGroups(rendered), note.depth);
+  const item = {
+    message: { role: note.role, content: note.text },
+    mergeable: false,
+    roleFixed: true
+  };
+  if (index === null) rendered.push(item);
+  else rendered.splice(index, 0, item);
 }
 
 export function buildPrompt(character, userName, messages, persona, options = {}) {
@@ -91,13 +150,16 @@ function buildLegacyPrompt(character, userName, messages, persona, options) {
   }
 
   const history = [];
+  const conversation = [];
   const segments = systemParts.map(part => ({ ...part }));
   for (const message of messages || []) {
     if (message?.is_system) continue;
     if (typeof message?.mes !== 'string') continue;
+    const start = history.length;
     const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
     if (!message.is_user && parts.length > 0) {
       expandPartsMessage(message, parts, name, userName, history, segments, options.imageUrls);
+      if (history.length > start) conversation.push({ start, end: history.length - 1 });
       continue;
     }
     const content = substitute(message.mes, name, userName);
@@ -117,7 +179,12 @@ function buildLegacyPrompt(character, userName, messages, persona, options) {
       const images = imageMessage(message, options.imageUrls);
       if (images) history.push(images);
     }
+    if (history.length > start) conversation.push({ start, end: history.length - 1 });
   }
+
+  const authorNote = preparedAuthorNote(authorNoteFromCard(character), name, userName);
+  insertAuthorNoteMessages(history, conversation, authorNote);
+  if (authorNote) segments.push({ category: 'author-note', text: authorNote.text });
 
   const prompt = [
     { role: 'system', content: systemParts.map(part => part.text).join('\n\n') },
@@ -280,6 +347,10 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
     pushLorebookGroup(rendered, segments, group);
   }
 
+  const authorNote = preparedAuthorNote(authorNoteFromCard(character), name, userName);
+  insertAuthorNoteRendered(rendered, authorNote);
+  if (authorNote) segments.push({ category: 'author-note', text: authorNote.text });
+
   appendMessagesToRendered(rendered, segments, options.append);
 
   return {
@@ -337,7 +408,7 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
     if (!message.is_user && parts.length > 0) {
       const expanded = [];
       expandPartsMessage(message, parts, name, userName, expanded, segments, imageUrls);
-      for (const entry of expanded) pushRendered(rendered, entry, false);
+      for (const entry of expanded) pushRendered(rendered, entry, false, index);
       continue;
     }
 
@@ -353,10 +424,10 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
       segments.push({ category: 'reasoning', text: reasoningText });
     }
     segments.push({ category: message.is_user ? 'user' : 'character', text: content });
-    pushRendered(rendered, mapped, !mapped.reasoning_content);
+    pushRendered(rendered, mapped, !mapped.reasoning_content, index);
     if (!message.is_user) {
       const images = imageMessage(message, imageUrls);
-      if (images) pushRendered(rendered, images, false);
+      if (images) pushRendered(rendered, images, false, index);
     }
   }
 }
@@ -368,12 +439,14 @@ function appendInput(messages, inputIndex, name, userName, rendered, segments, i
   if (typeof message.mes !== 'string' || !message.mes.trim()) return;
   const content = substitute(message.mes, name, userName);
   if (!content.trim()) return;
-  pushRendered(rendered, { role: 'user', content: promptContent(message, content, imageUrls) }, true);
+  pushRendered(rendered, { role: 'user', content: promptContent(message, content, imageUrls) }, true, inputIndex);
   segments.push({ category: 'user', text: content });
 }
 
-function pushRendered(rendered, message, mergeable) {
-  rendered.push({ message, mergeable });
+function pushRendered(rendered, message, mergeable, conversationKey = null) {
+  const item = { message, mergeable };
+  if (conversationKey !== null) item.conversationKey = conversationKey;
+  rendered.push(item);
 }
 
 function roleCategory(role) {
@@ -410,12 +483,12 @@ function mergeAdjacent(items) {
 }
 
 function mergeStrict(items) {
-  const systems = items.filter(item => item.message.role === 'system');
+  const systems = items.filter(item => item.message.role === 'system' && item.roleFixed !== true);
   if (systems.length === 0) return mergeAdjacent(items);
   if (systems.some(item => typeof item.message.content !== 'string')) return mergeAdjacent(items);
-  if (systems.length === 1 && items[0]?.message.role === 'system') return items;
+  if (systems.length === 1 && items[0] === systems[0]) return items;
   const content = systems.map(item => item.message.content).join('\n\n');
-  const rest = items.filter(item => item.message.role !== 'system');
+  const rest = items.filter(item => item.message.role !== 'system' || item.roleFixed === true);
   return mergeAdjacent([
     { message: { role: 'system', content }, mergeable: true },
     ...rest
@@ -443,7 +516,7 @@ function wrapLooseSystemMessages(items, systemMessage) {
     }
     if (!seenNonSystem) return message;
     if (typeof message.content !== 'string') return message;
-    if (item.lorebook === true) return message;
+    if (item.lorebook === true || item.roleFixed === true) return message;
     return {
       ...message,
       role: 'user',

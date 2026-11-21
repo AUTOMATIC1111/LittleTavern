@@ -453,3 +453,106 @@ test('adds images marked visible to the model as content parts', () => {
     }
   ]);
 });
+
+test('inserts a legacy author note at its depth', () => {
+  const prompt = buildPrompt({
+    name: 'Iris',
+    authorNote: { enabled: true, text: '{{char}} stays tense for {{user}}.', depth: 2, role: 'system' }
+  }, 'Master', [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' },
+    { is_user: false, mes: 'Three.' },
+    { is_user: true, mes: 'Four.' }
+  ]);
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'You are Iris. Stay in character.' },
+    { role: 'assistant', content: 'One.' },
+    { role: 'user', content: 'Two.' },
+    { role: 'system', content: 'Iris stays tense for Master.' },
+    { role: 'assistant', content: 'Three.' },
+    { role: 'user', content: 'Four.' }
+  ]);
+});
+
+test('inserts an author note around the current input in a layout', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+  const messages = [
+    { is_user: false, mes: 'Hello.' },
+    { is_user: true, mes: 'Your turn.' }
+  ];
+
+  const beforeInput = buildPrompt({
+    name: 'Iris',
+    authorNote: { enabled: true, text: 'Before input.', depth: 1, role: 'system' }
+  }, 'Master', messages, null, {
+    layout,
+    inputIndex: 1
+  });
+  assert.deepEqual(beforeInput, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'assistant', content: 'Hello.' },
+    { role: 'system', content: 'Before input.' },
+    { role: 'user', content: 'Your turn.' }
+  ]);
+
+  const afterInput = buildPrompt({
+    name: 'Iris',
+    authorNote: { enabled: true, text: 'After input.', depth: 0, role: 'assistant' }
+  }, 'Master', messages, null, {
+    layout,
+    inputIndex: 1
+  });
+  assert.deepEqual(afterInput, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'assistant', content: 'Hello.' },
+    { role: 'user', content: 'Your turn.' },
+    { role: 'assistant', content: 'After input.' }
+  ]);
+});
+
+test('keeps author notes out of strict system hoisting and skips disabled notes', () => {
+  const layout = normalizeContextDocument({
+    merge: 'strict',
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+  const prompt = buildPrompt({
+    name: 'Iris',
+    description: 'Desc.',
+    authorNote: { enabled: true, text: 'Late note.', depth: 0, role: 'system' }
+  }, 'Master', [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' }
+  ], null, {
+    layout,
+    inputIndex: 1
+  });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Desc.' },
+    { role: 'assistant', content: 'One.' },
+    { role: 'user', content: 'Two.' },
+    { role: 'system', content: 'Late note.' }
+  ]);
+
+  const skipped = buildPrompt({
+    name: 'Iris',
+    authorNote: { enabled: false, text: 'Hidden.', depth: 0, role: 'system' }
+  }, 'Master', [
+    { is_user: true, mes: 'Two.' }
+  ]);
+  assert.deepEqual(skipped, [
+    { role: 'system', content: 'You are Iris. Stay in character.' },
+    { role: 'user', content: 'Two.' }
+  ]);
+});

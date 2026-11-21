@@ -658,6 +658,49 @@ html.tavern-panes-baked .character-sidebar {
   gap: 0.6rem;
 }
 
+.author-note-default {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.author-note-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.field-head.author-note-head {
+  justify-content: flex-start;
+  gap: 1em;
+}
+
+.author-note-head .field-count {
+  margin-left: auto;
+}
+
+.author-note-depth-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.author-note-depth {
+  width: 4.25rem;
+  padding: 0.28rem 0.4rem;
+  font-size: 0.72rem;
+}
+
+.author-note-controls .context-role-group.changed-field .context-role-button.active {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.author-note-depth.changed-field {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
 .character-tools {
   display: flex;
   align-items: center;

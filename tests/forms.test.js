@@ -23,6 +23,9 @@ test('creates and maps character forms', () => {
     alternate_greetings: [],
     system_prompt: '',
     post_history_instructions: '',
+    author_note: '',
+    author_note_depth: 4,
+    author_note_role: 'system',
     creator_notes: '',
     tags: '',
     persona: false,
@@ -36,11 +39,15 @@ test('creates and maps character forms', () => {
     alternate_greetings: ['Hi.', 'Again.'],
     persona: true,
     personaFields: ['description', 'personality'],
-    personaOverride: 'mara'
+    personaOverride: 'mara',
+    authorNote: { text: 'Stay tense.', depth: 6, role: 'assistant' }
   });
   assert.equal(form.name, 'Iris');
   assert.equal(form.tags, 'radio, operator');
   assert.deepEqual(form.alternate_greetings, ['Hi.', 'Again.']);
+  assert.equal(form.author_note, 'Stay tense.');
+  assert.equal(form.author_note_depth, 6);
+  assert.equal(form.author_note_role, 'assistant');
   assert.equal(form.persona, true);
   assert.deepEqual(form.persona_fields, ['description', 'personality']);
   assert.equal(form.persona_override, 'mara');

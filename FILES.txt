@@ -25,9 +25,9 @@ lib/context.js: per-user context builder collection read and write, names, activ
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
 lib/extension-server.js: server-side extension request dispatch and handler loading
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook normalization and persistence, avatar storage, trash and restore, and card asset cleanup
+lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, and card asset cleanup
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
-lib/card-import.js: PNG and JSON character card parsing and normalization
+lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
@@ -38,8 +38,9 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
+public/index.html: Vue shell and profile picker, tabbed chat with message images, character author note fields, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
+public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
@@ -52,7 +53,7 @@ public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
-public/forms.js: character and provider form defaults, card mapping, and form change checks
+public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, dirty and per-path change checks, global apply and revert
@@ -81,7 +82,7 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation with lorebook insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/prompt.js: prompt assembly for generation with lorebook and author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -186,14 +187,15 @@ extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, 
 extensions/backgrounds/server.js: backgrounds image listing, upload, and per-user image serving
 extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern
+tests/author-note.test.js: author note normalization and character card default tests
 tests/storage.test.js: storage format, revision, backup, and path tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
-tests/library.test.js: character, chat, card import, export, and avatar tests
-tests/card-import.test.js: PNG and JSON card parsing tests
+tests/library.test.js: character, chat, card import, author note, export, and avatar tests
+tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
-tests/prompt.test.js: prompt assembly tests
+tests/prompt.test.js: prompt assembly and author note depth tests
 tests/lorebook.test.js: lorebook activation, word budget, position insertion, grouping, and depth tests
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests
@@ -224,7 +226,7 @@ tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless tool call, abort, stream error, and save conflict tests
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
-tests/app-prompt-instructions.test.js: extension context prompt append and mode include tests
+tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 tests/autosuggest.test.js: suggestion parsing, autosuggest registration, and inline suggestion storage tests
 tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
@@ -232,7 +234,7 @@ tests/app-images.test.js: headless image attach, remove, reconcile, restore, rol
 tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, and corrupt registry startup tests
 tests/users-integrity.test.js: user registry validation tests
 tests/ui-errors.test.js: UI error reporting and teardown tests
-tests/forms.test.js: character and provider form defaults, mapping, and change detection tests
+tests/forms.test.js: character and provider form defaults, author note mapping, and change detection tests
 tests/session-prefs.test.js: per-user preference key, read, write, clear, and legacy UI settings tests
 tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, cache option, and teardown tests

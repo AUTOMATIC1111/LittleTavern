@@ -186,6 +186,7 @@ export const charactersMethods = {
       ['mes_example', form.mes_example],
       ['system_prompt', form.system_prompt],
       ['post_history_instructions', form.post_history_instructions],
+      ['author_note', form.author_note],
       ['greeting', this.selectedGreetingText]
     ].map(([field, value]) => [field, String(value ?? '')]);
   },

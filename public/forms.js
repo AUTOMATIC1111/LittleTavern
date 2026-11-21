@@ -1,3 +1,5 @@
+import { AUTHOR_NOTE_DEFAULT_DEPTH, AUTHOR_NOTE_DEFAULT_ROLE } from './author-note.js';
+
 export const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 
 export const CHARACTER_EDIT_FIELDS = [
@@ -12,6 +14,9 @@ export const CHARACTER_EDIT_FIELDS = [
   'alternate_greetings',
   'system_prompt',
   'post_history_instructions',
+  'author_note',
+  'author_note_depth',
+  'author_note_role',
   'creator_notes',
   'tags',
   'persona',
@@ -32,6 +37,9 @@ export function emptyCharacterForm() {
     alternate_greetings: [],
     system_prompt: '',
     post_history_instructions: '',
+    author_note: '',
+    author_note_depth: AUTHOR_NOTE_DEFAULT_DEPTH,
+    author_note_role: AUTHOR_NOTE_DEFAULT_ROLE,
     creator_notes: '',
     tags: '',
     persona: false,
@@ -53,6 +61,9 @@ export function characterFormFromCard(card) {
     alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(greeting => String(greeting)) : [],
     system_prompt: card?.system_prompt ?? '',
     post_history_instructions: card?.post_history_instructions ?? '',
+    author_note: card?.authorNote?.text ?? '',
+    author_note_depth: card?.authorNote?.depth ?? AUTHOR_NOTE_DEFAULT_DEPTH,
+    author_note_role: card?.authorNote?.role ?? AUTHOR_NOTE_DEFAULT_ROLE,
     creator_notes: card?.creator_notes ?? '',
     tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
     persona: Boolean(card?.persona),
