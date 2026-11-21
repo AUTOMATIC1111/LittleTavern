@@ -493,12 +493,21 @@ export const settingsMethods = {
 
 export const settingsComputed = {
   allSettingsCategories() {
+    const panels = this.extensionSettingsPanels || [];
+    const categories = this.settingsCategories.map(category => {
+      const keywords = panels
+        .filter(panel => panel.category === category.id)
+        .map(panel => `${panel.label} ${panel.keywords || ''}`.trim())
+        .join(' ');
+      if (!keywords) return category;
+      return { ...category, keywords: `${category.keywords || ''} ${keywords}`.trim() };
+    });
     const extensions = this.extensionSettingsCategories.map(category => (
       category.id === 'extension:imagegen-chat'
         ? { ...category, group: 'imagegen', label: 'Generation' }
         : { ...category, group: 'extensions' }
     ));
-    return [...this.settingsCategories, ...extensions]
+    return [...categories, ...extensions]
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }));
   },
   visibleSettingsCategories() {

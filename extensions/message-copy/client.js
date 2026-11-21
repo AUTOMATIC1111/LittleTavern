@@ -107,6 +107,7 @@ export async function setup(api, extension) {
     api.ui.registerSettingsPanel({
       extension,
       component: CopySettings,
+      category: 'chat',
       order: 20
     }),
     settings.dispose

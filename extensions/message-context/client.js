@@ -966,6 +966,7 @@ ${text}`;
     api.ui.registerSettingsPanel({
       extension,
       component: ContextSettings,
+      category: 'context',
       order: 20
     }),
     settings.dispose,

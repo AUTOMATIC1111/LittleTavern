@@ -125,6 +125,7 @@ export function registerSettingsPanel(item) {
     id: `extension:${item.extension.id}`,
     label: item.extension.name.trim(),
     keywords: typeof item.extension.description === 'string' ? item.extension.description : '',
+    category: typeof item.category === 'string' ? item.category.trim() : '',
     component: item.component,
     order: item.order
   });

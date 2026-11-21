@@ -1295,6 +1295,9 @@
                         </div>
                       </div>
                     </div>
+                    <div v-for="panel in extensionSettingsPanelsIn('chat')" :key="panel.id" class="extension-settings-panel">
+                      <component :is="panel.component"></component>
+                    </div>
                   </div>
                   <div v-else-if="settingsCategory === 'buttons'" class="settings-options">
                     <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('hideMessageButtons') }">
@@ -1391,6 +1394,9 @@
                     </label>
                     <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
+                    <div v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" class="extension-settings-panel">
+                      <component :is="panel.component"></component>
+                    </div>
                   </div>
                   <div v-else-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
                     <component :is="activeExtensionSettingsPanel.component"></component>

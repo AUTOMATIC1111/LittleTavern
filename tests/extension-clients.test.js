@@ -35,6 +35,7 @@ test('sets up and tears down message editing registrations', async () => {
     assert.equal(settingsPanels.length, 1);
     assert.equal(settingsPanels[0].id, 'extension:message-editing');
     assert.equal(settingsPanels[0].label, 'Message Editing');
+    assert.equal(settingsPanels[0].category, 'chat');
     assert.equal(messageBodyRenderers[0].when(null, 0), false);
     assert.equal(toolBodyRenderers[0].when(null, 0, { type: 'tool' }), false);
     assert.ok(harness.request('GET', '/api/extensions/message-editing/data'));
@@ -478,6 +479,7 @@ test('sets up message context impersonation action and opens it on request', asy
   try {
     assert.deepEqual(anchorItems.map(item => item.id), ['message-context.impersonation']);
     assert.equal(anchorItems[0].anchor, 'chat.composer.reasoning.actions');
+    assert.equal(settingsPanels[0].category, 'context');
     assert.equal(anchorItems[0].when(), false);
 
     handle.api.events.emit('impersonateContext', { context: { messages: [] } });

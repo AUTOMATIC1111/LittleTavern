@@ -694,7 +694,7 @@ export async function setup(api, extension) {
       order: 10
     }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
-    api.ui.registerSettingsPanel({ extension, component: MessageEditingSettings, order: 15 }),
+    api.ui.registerSettingsPanel({ extension, component: MessageEditingSettings, category: 'chat', order: 15 }),
     settings.dispose,
     api.events.on('chatOpened', () => cancelEditing()),
     api.events.on('chatClosed', () => cancelEditing())

@@ -16,6 +16,9 @@ export const extensionsMethods = {
   extensionGetChat() {
     return this.chatInfo();
   },
+  extensionSettingsPanelsIn(category) {
+    return byOrder(settingsPanels.filter(panel => panel.category === category));
+  },
   async runExtensionFlushes() {
     for (const handler of [...flushHandlers]) {
       try {
@@ -311,7 +314,10 @@ export const extensionsComputed = {
     return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
   },
   extensionSettingsCategories() {
-    return byOrder(settingsPanels);
+    return byOrder(settingsPanels.filter(panel => !panel.category));
+  },
+  extensionSettingsPanels() {
+    return byOrder(settingsPanels.filter(panel => panel.category));
   },
   activeExtensionSettingsPanel() {
     return this.extensionSettingsCategories.find(panel => panel.id === this.settingsCategory) || null;
