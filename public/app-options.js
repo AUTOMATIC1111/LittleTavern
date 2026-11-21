@@ -124,6 +124,7 @@ export const appOptions = {
       draftReasoningOpen: false,
       draftReasoningOverride: false,
       swipeTargetIndex: null,
+      draftStartedAt: null,
       generationStartedAt: null,
       generationController: null,
       chatConflict: null,

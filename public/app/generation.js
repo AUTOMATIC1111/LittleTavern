@@ -220,6 +220,7 @@ export const generationMethods = {
     this.resetStreamState();
     streamParser = null;
     this.swipeTargetIndex = swipeIndex;
+    this.draftStartedAt = swipeIndex === null ? new Date().toISOString() : null;
     this.generationStartedAt = null;
     this.error = '';
     emitExtensionEvent('generationStarted', {

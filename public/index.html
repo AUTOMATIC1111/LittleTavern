@@ -243,7 +243,7 @@
                       <extension-anchor name="message.header.before" :message="message" :index="index"></extension-anchor>
                       <span class="message-name">{{ messageName(message) }}</span>
                       <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
-                      <span class="message-time">{{ swipeTargetIndex === index && isGenerating ? 'streaming...' : formatDate(message.send_date) }}</span>
+                      <span class="message-time">{{ formatDate(message.send_date) }}</span>
                       <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
                       <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
                         <span class="icon icon-chevron" aria-hidden="true"></span>
@@ -301,7 +301,9 @@
                           </div>
                         </template>
                       </template>
-                      <p v-else class="muted">Thinking...</p>
+                      <div v-else class="message-thinking" role="status" aria-label="Thinking">
+                        <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                      </div>
                     </template>
                     <template v-else-if="resolveMessageBody(message, index)">
                       <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
@@ -378,7 +380,7 @@
                   <div class="message-main">
                     <header class="message-header">
                       <span class="message-name">{{ selectedCharacter.name }}</span>
-                      <span class="message-time">{{ isGenerating ? 'streaming...' : '' }}</span>
+                      <span class="message-time">{{ formatDate(draftStartedAt) }}</span>
                       <button v-if="hasStreamingReasoning()" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="toggleStreamingReasoning">
                         <span class="icon icon-chevron" aria-hidden="true"></span>
                         <span>Reasoning</span>
@@ -410,7 +412,9 @@
                         </div>
                       </template>
                     </template>
-                    <p v-else class="muted">Thinking...</p>
+                    <div v-else class="message-thinking" role="status" aria-label="Thinking">
+                      <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                    </div>
                   </div>
                 </article>
 

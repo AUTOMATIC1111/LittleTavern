@@ -80,6 +80,7 @@ export const chatMethods = {
     this.openReasoning = [];
     this.resetStreamState();
     this.chatConflict = null;
+    this.draftStartedAt = null;
     this.generationStartedAt = null;
   },
   async loadChats(character) {
