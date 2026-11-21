@@ -825,3 +825,29 @@ test('reads and writes a default author note from the depth prompt extension', a
   });
   assert.equal(cleared.authorNote, null);
 });
+
+test('sanitizes chat names and keeps suffixed names within the limit', async () => {
+  await characters.createCharacter(user, { name: 'Long Chat Card', first_mes: 'Hi.' });
+  const longBase = 'A'.repeat(150);
+  const first = await characters.createChat(user, 'Long Chat Card', { name: longBase });
+  assert.equal(first.name, 'A'.repeat(100));
+  assert.equal(first.name.length, 100);
+
+  const second = await characters.createChat(user, 'Long Chat Card', { name: longBase });
+  assert.equal(second.name.length, 100);
+  assert.notEqual(second.name, first.name);
+  assert.equal((await storage.loadChat(user, 'Long Chat Card', second.name)).messages[0].mes, 'Hi.');
+
+  const names = new Set([first.name, second.name]);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const next = await characters.createChat(user, 'Long Chat Card', { name: longBase });
+    assert.ok(next.name.length <= 100);
+    assert.equal(names.has(next.name), false);
+    names.add(next.name);
+    await storage.loadChat(user, 'Long Chat Card', next.name);
+  }
+
+  const weird = await characters.createChat(user, 'Long Chat Card', { name: 'A: chat? <name>|*' });
+  assert.equal(weird.name, 'A chat name');
+  assert.ok((await storage.listChats(user, 'Long Chat Card')).some(chat => chat.name === weird.name));
+});
