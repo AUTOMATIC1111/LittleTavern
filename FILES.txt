@@ -137,7 +137,7 @@ extensions/stats/client.js: stat register, set, unregister, and read tools, in-m
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/stats/style.css: per-message stat row styles
 extensions/tarot/manifest.json: tarot deck tool extension manifest
-extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, per-chat deck state, card component, solmax canvas overlays, and style settings panel
+extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
 extensions/tarot/style.css: card style rules, deck layout, and tarot settings styles
 extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
@@ -216,6 +216,7 @@ tests/tools.test.js: enabled tool state and per-character override tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/tool-js.test.js: sandbox document, script escaping, and JavaScript tool registration tests
+tests/tarot.test.js: tarot deck history derivation and draw and shuffle tool tests
 tests/stats-history.test.js: stat state derivation from chat tool call history tests
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests

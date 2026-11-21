@@ -1,15 +1,5 @@
 import { CARDS, DEFAULT_STYLE, MAJOR_CARDS, STYLES, cardById, styleById } from './deck.js';
 
-function chatKey(chat) {
-  if (!chat) return '';
-  const character = typeof chat.characterId === 'string' && chat.characterId
-    ? chat.characterId
-    : String(chat.characterName || '');
-  const name = String(chat.name || '');
-  if (!character && !name) return '';
-  return `${character}::${name}`;
-}
-
 function shuffledDeck(minor = false) {
   const ids = (minor ? CARDS : MAJOR_CARDS).map(card => card.index);
   for (let index = ids.length - 1; index > 0; index -= 1) {
@@ -17,6 +7,21 @@ function shuffledDeck(minor = false) {
     [ids[index], ids[swap]] = [ids[swap], ids[index]];
   }
   return ids;
+}
+
+export function deckFromMessages(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  for (let messageIndex = list.length - 1; messageIndex >= 0; messageIndex -= 1) {
+    const parts = Array.isArray(list[messageIndex]?.extra?.parts) ? list[messageIndex].extra.parts : [];
+    for (let partIndex = parts.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = parts[partIndex];
+      if (!part || part.type !== 'tool' || part.error) continue;
+      if (part.name !== 'tarot_draw' && part.name !== 'tarot_shuffle') continue;
+      if (!Array.isArray(part.data?.deck)) continue;
+      return part.data.deck.filter(id => Number.isInteger(id) && id >= 0 && id < CARDS.length);
+    }
+  }
+  return null;
 }
 
 function normalizeCount(value) {
@@ -168,22 +173,15 @@ function drawSolmax(canvas, style, card) {
 }
 
 export async function setup(api, extension) {
-  const decks = {};
   let baseData = {};
   let initialStyle = DEFAULT_STYLE;
 
   try {
     const stored = await api.storage.get(extension.id);
     baseData = stored && typeof stored === 'object' ? stored : {};
+    delete baseData.decks;
     if (typeof baseData.style === 'string' && STYLES.some(style => style.id === baseData.style)) {
       initialStyle = baseData.style;
-    }
-    if (baseData.decks && typeof baseData.decks === 'object' && !Array.isArray(baseData.decks)) {
-      for (const [key, value] of Object.entries(baseData.decks)) {
-        if (!value || !Array.isArray(value.cards)) continue;
-        const cards = value.cards.filter(id => Number.isInteger(id) && id >= 0 && id < CARDS.length);
-        decks[key] = { cards, at: Number(value.at) || 0 };
-      }
     }
   } catch (error) {
     console.error('Failed to load tarot settings', error);
@@ -196,27 +194,10 @@ export async function setup(api, extension) {
       styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE
     }),
     async save(value) {
-      await api.storage.set(extension.id, { ...baseData, style: value.styleId, decks });
+      await api.storage.set(extension.id, { ...baseData, style: value.styleId });
     }
   });
   const settings = settingsState.applied;
-
-  async function persist() {
-    await api.storage.set(extension.id, { ...baseData, style: settings.styleId, decks });
-  }
-
-  function pruneDecks() {
-    const keys = Object.keys(decks);
-    if (keys.length <= 60) return;
-    keys.sort((left, right) => (decks[left].at || 0) - (decks[right].at || 0));
-    for (const key of keys.slice(0, keys.length - 60)) delete decks[key];
-  }
-
-  function deckFor(key) {
-    if (!decks[key]) decks[key] = { cards: shuffledDeck(), at: Date.now() };
-    decks[key].at = Date.now();
-    return decks[key];
-  }
 
   const TarotCard = {
     props: ['card', 'style'],
@@ -427,28 +408,27 @@ export async function setup(api, extension) {
         additionalProperties: false
       },
       component: TarotDraw,
-      async execute(args, context) {
+      async execute(args) {
         const count = normalizeCount(args?.count);
-        const key = chatKey(context?.chat) || 'default';
-        const deck = deckFor(key);
-        if (count > deck.cards.length) {
-          const remaining = deck.cards.length;
+        const stored = deckFromMessages(api.messages.get());
+        const deck = stored ? [...stored] : shuffledDeck();
+        const hidden = args?.hidden === true;
+        if (count > deck.length) {
+          const remaining = deck.length;
           const message = remaining
             ? `Only ${remaining} card${remaining === 1 ? '' : 's'} remain in the deck. Shuffle the deck with tarot_shuffle first.`
             : 'The deck has no cards left. Shuffle the deck with tarot_shuffle first.';
-          return { content: message, display: message, data: { cards: [], hidden: args?.hidden === true } };
+          return { content: message, display: message, data: { cards: [], hidden, deck } };
         }
-        const drawn = deck.cards.splice(0, count).map(cardById).filter(Boolean);
-        const hidden = args?.hidden === true;
-        pruneDecks();
-        await persist();
+        const drawn = deck.splice(0, count).map(cardById).filter(Boolean);
         const content = drawText(drawn);
         return {
           content,
           display: content,
           data: {
             hidden,
-            cards: drawn.map(card => ({ index: card.index, name: card.name, roman: card.roman }))
+            cards: drawn.map(card => ({ index: card.index, name: card.name, roman: card.roman })),
+            deck
           }
         };
       }
@@ -476,13 +456,13 @@ export async function setup(api, extension) {
         required: [],
         additionalProperties: false
       },
-      async execute(args, context) {
-        const key = chatKey(context?.chat) || 'default';
+      async execute(args) {
         const minor = args?.minor === true;
-        decks[key] = { cards: shuffledDeck(minor), at: Date.now() };
-        pruneDecks();
-        await persist();
-        return minor ? 'Deck shuffled with all 78 cards.' : 'Deck shuffled with only the 22 Major Arcana.';
+        const deck = shuffledDeck(minor);
+        return {
+          content: minor ? 'Deck shuffled with all 78 cards.' : 'Deck shuffled with only the 22 Major Arcana.',
+          data: { minor, deck }
+        };
       }
     }),
     api.ui.registerSettingsPanel({
