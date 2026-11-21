@@ -5,6 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import handle from '../extensions/backgrounds/server.js';
 
+const png = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000100e221bc330000000049454e44ae426082',
+  'hex'
+);
+
 function context(dataDir, routePath, method = 'GET', query = new URLSearchParams(), body = null) {
   return {
     dataDir,
@@ -31,7 +36,7 @@ test('lists bundled backgrounds from the directory', async () => {
 
 test('uploads, serves, and deletes a user background', async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lt-backgrounds-'));
-  const body = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  const body = png;
   try {
     const uploaded = await handle(context(dataDir, '/images', 'POST', new URLSearchParams({ name: 'mine.png' }), body));
     assert.equal(uploaded.image.name, 'mine.png');
@@ -63,6 +68,26 @@ test('rejects unsafe or unsupported background names', async () => {
     );
     await assert.rejects(
       handle(context(dataDir, '/images', 'POST', new URLSearchParams({ name: 'notes.txt' }), Buffer.from('x'))),
+      error => error.status === 400
+    );
+  } finally {
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('rejects background uploads whose bytes do not match the extension', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lt-backgrounds-'));
+  try {
+    await assert.rejects(
+      handle(context(dataDir, '/images', 'POST', new URLSearchParams({ name: 'mine.png' }), Buffer.from('not an image at all'))),
+      error => error.status === 400
+    );
+    await assert.rejects(
+      handle(context(dataDir, '/images', 'POST', new URLSearchParams({ name: 'mine.png' }), Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))),
+      error => error.status === 400
+    );
+    await assert.rejects(
+      handle(context(dataDir, '/images', 'POST', new URLSearchParams({ name: 'mine.gif' }), png)),
       error => error.status === 400
     );
   } finally {

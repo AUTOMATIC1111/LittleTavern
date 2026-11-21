@@ -23,6 +23,20 @@ function imageMime(name) {
   return IMAGE_TYPES.get(path.extname(name).toLowerCase()) || '';
 }
 
+function detectBackgroundType(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return '';
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  const header = buffer.toString('ascii', 0, 6);
+  if (header === 'GIF87a' || header === 'GIF89a') return 'image/gif';
+  if (buffer.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = buffer.toString('ascii', 8, 12);
+    if (brand === 'avif' || brand === 'avis') return 'image/avif';
+  }
+  return '';
+}
+
 function normalizeName(value) {
   let name = String(value ?? '').normalize('NFKC').trim();
   if (!name) throw httpError(400, 'Image name is required');
@@ -108,6 +122,9 @@ async function uploadImage(context) {
   const name = normalizeName(context.query.get('name'));
   const body = await context.readBody(MAX_UPLOAD_BYTES);
   if (body.length === 0) throw httpError(400, 'Image is empty');
+  const type = detectBackgroundType(body);
+  if (!type) throw httpError(400, 'Image must be a PNG, JPEG, WebP, GIF, or AVIF file');
+  if (type !== imageMime(name)) throw httpError(400, 'Image content does not match the file extension');
 
   const directory = userRoot(context);
   await fs.mkdir(directory, { recursive: true });
