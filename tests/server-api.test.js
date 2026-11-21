@@ -292,3 +292,20 @@ test('rejects encoded path traversal in trash records', async () => {
     assert.equal(meta.status, 200);
   });
 });
+
+test('serializes concurrent user creation', async () => {
+  await withServer(async server => {
+    const responses = await Promise.all(Array.from({ length: 8 }, () => (
+      api(server, '/api/users', { method: 'POST', body: { name: 'Race' } })
+    )));
+    assert.equal(responses.every(response => response.status === 201), true);
+
+    const users = await api(server, '/api/users');
+    assert.equal(users.status, 200);
+    const raced = users.json.users.filter(user => user.name === 'Race');
+    assert.equal(raced.length, 8);
+    assert.equal(new Set(users.json.users.map(user => user.id)).size, users.json.users.length);
+    assert.equal(new Set(users.json.users.map(user => user.handle)).size, users.json.users.length);
+    assert.equal(users.json.users.filter(user => user.role === 'admin').length, 1);
+  });
+});
