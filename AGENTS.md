@@ -1,6 +1,6 @@
 Read FILES.txt for quick file index, don't spawn an agent to study the code. If you add a new file that is meant to be committed, add it to FILES.txt (or edit if something changes drastically).
 
-Read notes.txt at start, and leave notes for yourself for later that you deem important. Keep it small.
+Read notes.txt at start, and leave notes for yourself for later for things that can't be inferred from existing files (like environment, running commands, interacting with user, etc...).
 
 Do not add comments. Write code that is understandable without comments. Only do in very rare cases when there's genuinely something that needs serious clarification.
 
