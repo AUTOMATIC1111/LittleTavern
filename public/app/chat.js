@@ -43,9 +43,9 @@ export const chatMethods = {
     this.chats = data.chats;
   },
   async renameChat(chat) {
-    if (!this.selectedCharacter) return;
+    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     await this.runExtensionFlushes();
-    if (!this.selectedCharacter) return;
+    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     const input = window.prompt('Rename chat', chat.name);
     if (input === null) return;
     const name = input.trim();
@@ -63,10 +63,10 @@ export const chatMethods = {
     }
   },
   async deleteChat(chat) {
-    if (!this.selectedCharacter) return;
+    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     if (!window.confirm(`Delete chat "${chat.name}"?`)) return;
     await this.runExtensionFlushes();
-    if (!this.selectedCharacter) return;
+    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     this.error = '';
     try {
       await httpApi.deleteChat(this.selectedCharacter.id, chat.name);

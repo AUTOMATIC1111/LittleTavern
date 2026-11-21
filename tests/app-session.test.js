@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
+import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
 
 function sessionEnvironment() {
   const env = createBrowserEnvironment();
@@ -136,4 +137,45 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(app.settingsHasChanges, false);
 
   await harness.dispose();
+});
+
+test('guards chat rename and delete while generating', async () => {
+  const env = createBrowserEnvironment();
+  let prompts = 0;
+  let confirms = 0;
+  env.window.prompt = () => {
+    prompts += 1;
+    return 'Renamed';
+  };
+  env.window.confirm = () => {
+    confirms += 1;
+    return true;
+  };
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  app.selectedCharacter = { id: 'iris', name: 'Iris' };
+  app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'tavern' };
+
+  try {
+    app.isGenerating = true;
+    await app.renameChat({ name: 'tavern' });
+    await app.deleteChat({ name: 'tavern' });
+    assert.equal(prompts, 0);
+    assert.equal(confirms, 0);
+    assert.equal(env.requests.length, 0);
+
+    app.isGenerating = false;
+    beginActivity('test');
+    try {
+      await app.renameChat({ name: 'tavern' });
+      await app.deleteChat({ name: 'tavern' });
+      assert.equal(prompts, 0);
+      assert.equal(confirms, 0);
+      assert.equal(env.requests.length, 0);
+    } finally {
+      endActivity('test');
+    }
+  } finally {
+    await harness.dispose();
+  }
 });
