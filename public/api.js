@@ -222,6 +222,7 @@ import {
  * @property {number} targetIndex Message index the context was built for.
  * @property {boolean} targetIsUser Whether the target message is a user message.
  * @property {number} totalMessages Total messages in the open chat.
+ * @property {Object} [generationExtra] Mutable prompt transform output to merge into the saved message extra.
  * @property {boolean} [stored] Whether the returned prompt came from saved extra.promptContext.
  */
 
@@ -591,7 +592,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string}} [options]
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {

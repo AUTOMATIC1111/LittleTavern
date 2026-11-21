@@ -83,6 +83,12 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
     const tokens = clonePlain(meta.logprobs);
     extra.logprobs = prefix ? [{ token: prefix, prefix: true }, ...tokens] : tokens;
   }
+  if (isPlainObject(meta.generationExtra)) {
+    for (const [key, value] of Object.entries(meta.generationExtra)) {
+      if (value === undefined) delete extra[key];
+      else extra[key] = clonePlain(value);
+    }
+  }
   const priorParts = Array.isArray(extra.parts) ? extra.parts : [];
   const priorHasTool = priorParts.some(part => part.type === 'tool');
   const additions = Array.isArray(newParts) ? clonePlain(newParts) : [];
@@ -213,13 +219,15 @@ export function setup(api) {
     let outcome = null;
     let streamError = '';
     let promptContext = null;
+    let generationExtra = {};
     let startedAt = new Date().toISOString();
     try {
       const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
       const contextOptions = {
         includeTarget: true,
         mode: 'continue',
-        skipStored: true
+        skipStored: true,
+        generationExtra
       };
       if (lifecycle.text.trim()) {
         contextOptions.appendPrompt = lifecycle.text;
@@ -227,6 +235,7 @@ export function setup(api) {
         contextOptions.appendCategory = 'continuation';
       }
       const context = await api.context.forMessage(index, contextOptions);
+      if (isPlainObject(context.generationExtra)) generationExtra = context.generationExtra;
       if (!target.is_user && context.tools.length > 0) {
         const hint = 'If you need to use tools in the continuation, use them.';
         const last = context.messages[context.messages.length - 1];
@@ -303,7 +312,8 @@ export function setup(api) {
         startTimings: isPlainObject(outcome?.startTimings) ? outcome.startTimings : null,
         finishReason: typeof outcome?.finishReason === 'string' ? outcome.finishReason : '',
         logprobs: Array.isArray(outcome?.logprobs) ? outcome.logprobs : [],
-        promptContext
+        promptContext,
+        generationExtra
       };
       state.running = false;
       state.index = null;

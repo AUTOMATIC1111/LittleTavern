@@ -713,3 +713,68 @@ test('ends the chat and blocks sending and new swipes', async () => {
     await harness.dispose();
   }
 });
+
+test('keeps stats active during continuations', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_set', name: 'set_stat', argumentsDelta: '{"emoji":"❤️","value":"4/5"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: ' Continued.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { register_stat: true, set_stat: true, get_stats: true, unregister_stat: true };
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'Hello.',
+    extra: {
+      parts: [{
+        type: 'tool',
+        callId: 'call_reg',
+        name: 'register_stat',
+        arguments: '{"emoji":"❤️","value":"5/5","description":"HP"}',
+        result: '❤️ 5/5 registered',
+        display: '',
+        error: ''
+      }]
+    }
+  }];
+  const stats = await setupExtension(harness, 'stats', { name: 'Stats' });
+  const continueModule = await import('../extensions/message-continue/client.js');
+  const disposeContinue = await continueModule.setup(stats.api, {
+    id: 'message-continue',
+    name: 'Message Continue',
+    description: '',
+    version: '1.0.0'
+  });
+
+  try {
+    stats.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: app.messages });
+    await stats.api.continuation.run();
+
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 2);
+    const toolMessage = requests[1].json.messages.find(message => message.role === 'tool' && message.tool_call_id === 'call_set');
+    assert.equal(toolMessage.content, '❤️ 4/5');
+    const toolPart = app.messages[0].extra.parts.find(part => part.type === 'tool' && part.callId === 'call_set');
+    assert.equal(toolPart.error, '');
+    assert.equal(toolPart.result, '❤️ 4/5');
+  } finally {
+    await disposeContinue?.();
+    await stats.close();
+    await harness.dispose();
+  }
+});

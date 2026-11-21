@@ -119,3 +119,71 @@ test('searches and views only the messages dropped by compaction', async () => {
     await harness.dispose();
   }
 });
+
+test('records compacted history during continuations', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: { automatic: false, triggerMode: 'tokens', tokenThreshold: 1000 }
+  });
+
+  try {
+    const older = {
+      name: 'Master',
+      is_user: true,
+      is_system: false,
+      send_date: 's1',
+      mes: 'I hid the silver key under the floorboard.',
+      extra: {}
+    };
+    const summary = {
+      name: 'Context Summary',
+      is_user: false,
+      is_system: true,
+      send_date: 's2',
+      mes: 'Earlier events.',
+      extra: { contextCompaction: { summary: true, id: 'summary-1' } }
+    };
+    const target = {
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      send_date: 's3',
+      mes: 'The silver key was gone.',
+      extra: {}
+    };
+    const messages = [older, summary, target];
+    const chat = { name: 'tavern', characterId: 'iris', characterName: 'Iris', revision: 'r1', draft: false };
+    const generationExtra = {};
+    const transformed = promptTransforms[0].apply(messages, {
+      allMessages: messages,
+      mode: 'continue',
+      targetIndex: 2,
+      targetMessage: target,
+      chat,
+      generationExtra
+    });
+
+    assert.equal(transformed[0].name, 'Context Summary');
+    assert.match(transformed[0].mes, /Earlier events\./);
+    assert.deepEqual(generationExtra.contextCompaction, { summaryIds: ['summary-1'] });
+
+    const tools = registeredTools.filter(tool => tool.group?.id === 'history');
+    const search = tools.find(tool => tool.name === 'search_history');
+    const view = tools.find(tool => tool.name === 'view_history');
+    const context = { chat, callId: 'call_continue', name: 'search_history' };
+
+    assert.equal(
+      search.execute({ query: 'silver key' }, context).content,
+      'Matches 1..1 of 1:\n#1 Master: I hid the silver key under the floorboard.'
+    );
+    assert.equal(
+      view.execute({ number: 1 }, context).content,
+      '#1 Master:\nI hid the silver key under the floorboard.'
+    );
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

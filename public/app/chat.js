@@ -470,6 +470,10 @@ export const chatMethods = {
     const message = this.messages[index];
     if (!message) throw new Error('Message not found');
     if (!isPlainObjectValue(options)) options = {};
+    const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
+    const generationExtra = isPlainObjectValue(options.generationExtra)
+      ? options.generationExtra
+      : (['generation', 'swipe', 'continue'].includes(mode) ? {} : undefined);
 
     const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
     const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;
@@ -485,6 +489,7 @@ export const chatMethods = {
         targetIndex: index,
         targetIsUser: Boolean(message.is_user),
         totalMessages: this.messages.length,
+        generationExtra,
         stored: true
       };
     }
@@ -502,13 +507,13 @@ export const chatMethods = {
         !previous.is_user &&
         !previous.is_system
       )));
-    const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const built = await this.assemblePrompt({
       end,
       mode,
       targetIndex: index,
       targetMessage: message,
       continuation,
+      generationExtra,
       inputIndexMode: 'target-user',
       appendPrompt: options.appendPrompt,
       appendRole: options.appendRole,
@@ -531,7 +536,8 @@ export const chatMethods = {
       characterName: this.selectedCharacter.name,
       targetIndex: index,
       targetIsUser: Boolean(message.is_user),
-      totalMessages: this.messages.length
+      totalMessages: this.messages.length,
+      generationExtra
     };
   },
   async extensionCreateChat(options = {}) {
