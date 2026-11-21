@@ -1296,3 +1296,29 @@ body.no-lift .tcard:hover .art-wrap{
   box-shadow: none !important;
 }
 
+
+.tarot-sheet[data-src="deepseek-html"] .design-18 .card-overlay {
+  padding: 0;
+}
+
+.tarot-sheet[data-src="deepseek-html"] .design-18 .card-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  margin: 0;
+  padding: 2.8cqi 2cqi 1.8cqi;
+}
+
+.tarot-sheet[data-src="deepseek-html"] .design-18 .card-number {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  margin: 0;
+  padding: 1.2cqi 3cqi 1.4cqi;
+  font-size: 6.5cqi;
+  border-radius: 0 0 3cqi 3cqi;
+  transform: translateX(-50%);
+  text-shadow: none;
+}

@@ -124,10 +124,10 @@ extensions/stats/client.js: stat register, set, unregister, and read tools, in-m
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/stats/style.css: per-message stat row styles
 extensions/tarot/manifest.json: tarot deck tool extension manifest
-extensions/tarot/client.js: tarot draw and shuffle tools, per-chat deck state, card component, solmax canvas overlays, and style settings panel
-extensions/tarot/deck.js: major arcana card list and selectable card style definitions
+extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, per-chat deck state, card component, solmax canvas overlays, and style settings panel
+extensions/tarot/deck.js: full tarot card index and selectable card style definitions
 extensions/tarot/style.css: card style rules, deck layout, and tarot settings styles
-extensions/tarot/cards/: downscaled tarot card artwork with embedded generation prompts
+extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
 extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
 extensions/tool-endchat/manifest.json: end chat tool extension manifest
 extensions/tool-endchat/client.js: end chat tool definition, end state detection, send and swipe blocker, and end card renderer

@@ -1,4 +1,4 @@
-export const CARDS = [
+export const MAJOR_CARDS = [
   { index: 0, roman: '0', name: 'The Fool', file: '00-the-fool.png' },
   { index: 1, roman: 'I', name: 'The Magician', file: '01-the-magician.png' },
   { index: 2, roman: 'II', name: 'The High Priestess', file: '02-the-high-priestess.png' },
@@ -22,6 +22,27 @@ export const CARDS = [
   { index: 20, roman: 'XX', name: 'Judgement', file: '20-judgement.png' },
   { index: 21, roman: 'XXI', name: 'The World', file: '21-the-world.png' }
 ];
+
+const MINOR_RANKS = ['Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Page', 'Knight', 'Queen', 'King'];
+const MINOR_SUITS = ['Wands', 'Cups', 'Swords', 'Pentacles'];
+const MINOR_NUMERALS = ['A', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'P', 'Kn', 'Q', 'K'];
+const MINOR_ARABIC = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14'];
+
+const MINOR_CARDS = MINOR_SUITS.flatMap((suit, suitIndex) => MINOR_RANKS.map((rank, rankIndex) => {
+  const index = 22 + suitIndex * MINOR_RANKS.length + rankIndex;
+  return {
+    index,
+    roman: MINOR_NUMERALS[rankIndex],
+    arabic: MINOR_ARABIC[rankIndex],
+    rank,
+    suit,
+    numberless: rank === 'Ace' || rank === 'Page' || rank === 'Knight' || rank === 'Queen' || rank === 'King',
+    name: `${rank} of ${suit}`,
+    file: `${String(index).padStart(2, '0')}-${rank.toLowerCase()}-of-${suit.toLowerCase()}.png`
+  };
+}));
+
+export const CARDS = [...MAJOR_CARDS, ...MINOR_CARDS];
 
 export const STYLES = [
   { id: 'gem2-royal-filigree', family: 'gem2', source: 'Gemini 4 Hydrogen 2', name: 'Royal Filigree Corners', cls: 'design-8' },

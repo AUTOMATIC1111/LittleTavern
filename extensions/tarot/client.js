@@ -1,4 +1,4 @@
-import { CARDS, DEFAULT_STYLE, STYLES, cardById, styleById } from './deck.js';
+import { CARDS, DEFAULT_STYLE, MAJOR_CARDS, STYLES, cardById, styleById } from './deck.js';
 
 function chatKey(chat) {
   if (!chat) return '';
@@ -10,8 +10,8 @@ function chatKey(chat) {
   return `${character}::${name}`;
 }
 
-function shuffledDeck() {
-  const ids = CARDS.map(card => card.index);
+function shuffledDeck(minor = false) {
+  const ids = (minor ? CARDS : MAJOR_CARDS).map(card => card.index);
   for (let index = ids.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(Math.random() * (index + 1));
     [ids[index], ids[swap]] = [ids[swap], ids[index]];
@@ -29,30 +29,30 @@ function normalizeCount(value) {
 }
 
 const DSF_RENDERERS = {
-  s14: ({ num, name }) => `
+  s14: ({ num, name, arcana }) => `
     <div class="s14-frame"></div>
     <div class="s14-shade"></div>
     <div class="s14-sprig tl"></div>
     <div class="s14-sprig br"></div>
-    <div class="s14-num">${num}</div>
+    ${num ? `<div class="s14-num">${num}</div>` : ''}
     <div class="s14-title">
-      <span class="s14-kicker">Major Arcana</span>
+      <span class="s14-kicker">${arcana}</span>
       <span class="s14-name">${name}</span>
     </div>`,
-  s16: ({ num, name }) => `
+  s16: ({ num, name, arcana }) => `
     <div class="s16-veil"></div>
-    <div class="s16-top"><span>The Major Arcana</span><i>${num}</i></div>
+    <div class="s16-top"><span>The ${arcana}</span>${num ? `<i>${num}</i>` : ''}</div>
     <div class="s16-foot">
-      <span class="s16-no">Card ${num} · Major Arcana</span>
+      <span class="s16-no">${num ? `Card ${num} · ` : ''}${arcana}</span>
       <span class="s16-name">${name}<i>✦</i></span>
     </div>`,
-  s20: ({ num, name }) => `
+  s20: ({ num, name, arcana }) => `
     <div class="s20-vignette"></div>
     <div class="s20-sky" aria-hidden="true"></div>
     <div class="s20-orbit" aria-hidden="true"></div>
-    <div class="s20-top"><i>✦</i><span class="s20-num">${num}</span><i>✦</i></div>
+    <div class="s20-top"><i>✦</i>${num ? `<span class="s20-num">${num}</span>` : ''}<i>✦</i></div>
     <div class="s20-title">
-      <span class="s20-kicker">The Major Arcana</span>
+      <span class="s20-kicker">The ${arcana}</span>
       <span class="s20-name">${name}</span>
     </div>`
 };
@@ -235,9 +235,9 @@ export async function setup(api, extension) {
           <div class="wash shade card-wash"></div>
           <div class="frame deco trim frame-treatment"></div>
           <div class="content card-overlay card-design">
-            <div class="num number card-number tarot-number"><span class="num-text">{{ numeral }}</span></div>
+            <div v-if="numeral" class="num number card-number tarot-number"><span class="num-text">{{ numeral }}</span></div>
             <div class="name title card-name tarot-name card-title">
-              <span class="kicker title-kicker">MAJOR ARCANA</span>
+              <span class="kicker title-kicker">{{ arcanaLabel }}</span>
               <span v-if="prefix" class="prefix">{{ prefix }}</span>
               <span class="name-text title-name">{{ displayName }}</span>
             </div>
@@ -263,10 +263,17 @@ export async function setup(api, extension) {
         return { backgroundImage: `url("${this.imageUrl}")` };
       },
       numeral() {
+        if (this.card.numberless) return '';
         if (this.style.family === 'gpt62sol' && this.style.arabic) {
-          return String(this.card.index).padStart(2, '0');
+          return this.card.arabic || String(this.card.index).padStart(2, '0');
         }
         return this.card.roman;
+      },
+      arcanaName() {
+        return this.card.index < MAJOR_CARDS.length ? 'Major Arcana' : 'Minor Arcana';
+      },
+      arcanaLabel() {
+        return this.arcanaName.toUpperCase();
       },
       displayName() {
         if (this.style.family === 'gpt62sol' && this.style.split && /^The /.test(this.card.name)) {
@@ -287,14 +294,14 @@ export async function setup(api, extension) {
       },
       dsfExtra() {
         const render = DSF_RENDERERS[this.style.cls];
-        return render ? render({ num: this.card.roman, name: this.card.name, index: this.card.index }) : '';
+        return render ? render({ num: this.numeral, name: this.card.name, arcana: this.arcanaName, index: this.card.index }) : '';
       }
     },
     methods: {
       drawCanvas() {
         const canvas = this.$refs.canvas;
         if (!canvas || this.style.kind !== 'solmax') return;
-        drawSolmax(canvas, this.style, this.card);
+        drawSolmax(canvas, this.style, { ...this.card, roman: this.numeral });
       },
       scheduleDraw() {
         requestAnimationFrame(() => this.drawCanvas());
@@ -394,7 +401,7 @@ export async function setup(api, extension) {
     api.tools.register({
       id: 'tarot-draw',
       name: 'tarot_draw',
-      description: 'Draw one or more cards from a tarot deck. Cards do not repeat until the deck is shuffled with tarot_shuffle. The drawn cards are shown to the user as card images unless hidden is true.',
+      description: 'Draw one or more cards from a tarot deck. The deck starts already shuffled with only the 22 Major Arcana. Cards do not repeat until the deck is shuffled with tarot_shuffle. The drawn cards are shown to the user as card images unless hidden is true.',
       summary: 'Draw tarot cards from a deck without repeats.',
       group: {
         id: 'tarot',
@@ -449,8 +456,8 @@ export async function setup(api, extension) {
     api.tools.register({
       id: 'tarot-shuffle',
       name: 'tarot_shuffle',
-      description: 'Shuffle the tarot deck, returning every card to it. Use when the deck runs out or a fresh spread is needed. This is never shown to the user.',
-      summary: 'Shuffle the tarot deck and return all cards.',
+      description: 'Shuffle the tarot deck, returning every card of the chosen set to it. With minor false (the default) the deck contains only the 22 Major Arcana. With minor true the 56 Minor Arcana are included too. Use when the deck runs out or a fresh spread is needed. This is never shown to the user.',
+      summary: 'Shuffle the tarot deck, optionally adding the Minor Arcana.',
       hidden: true,
       group: {
         id: 'tarot',
@@ -460,16 +467,22 @@ export async function setup(api, extension) {
       },
       parameters: {
         type: 'object',
-        properties: {},
+        properties: {
+          minor: {
+            type: 'boolean',
+            description: 'When true, include the 56 Minor Arcana in the shuffled deck.'
+          }
+        },
         required: [],
         additionalProperties: false
       },
       async execute(args, context) {
         const key = chatKey(context?.chat) || 'default';
-        decks[key] = { cards: shuffledDeck(), at: Date.now() };
+        const minor = args?.minor === true;
+        decks[key] = { cards: shuffledDeck(minor), at: Date.now() };
         pruneDecks();
         await persist();
-        return 'Deck shuffled.';
+        return minor ? 'Deck shuffled with all 78 cards.' : 'Deck shuffled with only the 22 Major Arcana.';
       }
     }),
     api.ui.registerSettingsPanel({
