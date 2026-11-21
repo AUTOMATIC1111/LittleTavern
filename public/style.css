@@ -2900,7 +2900,8 @@ input[type="color"]::-webkit-color-swatch {
   border-radius: 10px;
 }
 
-.persona-field-title {
+.persona-field-title,
+.context-override-title {
   color: var(--text);
   font-size: 0.8rem;
 }
@@ -2911,7 +2912,8 @@ input[type="color"]::-webkit-color-swatch {
   font-size: 0.7rem;
 }
 
-.persona-override {
+.persona-override,
+.context-override {
   display: grid;
   gap: 0.6rem;
   padding: 0.8rem;
@@ -2920,23 +2922,27 @@ input[type="color"]::-webkit-color-swatch {
   border-radius: 10px;
 }
 
-.persona-override-head {
+.persona-override-head,
+.context-override-head {
   display: grid;
   gap: 0.25rem;
 }
 
-.persona-override-head small {
+.persona-override-head small,
+.context-override-head small {
   color: var(--muted);
   font-size: 0.72rem;
 }
 
-.persona-override-body {
+.persona-override-body,
+.context-override-body {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.persona-override-name {
+.persona-override-name,
+.context-override-name {
   flex: 1;
   min-width: 0;
   color: var(--text);
@@ -2946,11 +2952,13 @@ input[type="color"]::-webkit-color-swatch {
   white-space: nowrap;
 }
 
-.persona-override.changed-field {
+.persona-override.changed-field,
+.context-override.changed-field {
   border-color: rgba(224, 175, 104, 0.45);
 }
 
-.persona-override.changed-field .persona-override-name {
+.persona-override.changed-field .persona-override-name,
+.context-override.changed-field .context-override-name {
   color: var(--warning);
 }
 

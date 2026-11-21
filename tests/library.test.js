@@ -467,6 +467,28 @@ test('stores a persona override on the character card', async () => {
   assert.equal(updated.personaOverride, '');
 });
 
+test('stores a context builder override on the character card', async () => {
+  const created = await characters.createCharacter(user, {
+    name: 'Context Override Holder',
+    context_override: 'compact'
+  });
+
+  const card = await characters.getCharacterCard(user, created.id);
+  assert.equal(card.contextOverride, 'compact');
+
+  const listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
+  assert.equal(listed.contextOverride, 'compact');
+
+  const meta = await characters.getCharacterMeta(user, created.id);
+  assert.equal(meta.contextOverride, 'compact');
+
+  const updated = await characters.updateCharacter(user, created.id, {
+    name: 'Context Override Holder',
+    context_override: ''
+  });
+  assert.equal(updated.contextOverride, '');
+});
+
 test('deletes a character with its chats and avatar', async () => {
   const png = pngCard({ data: { name: 'Doomed' } });
   await characters.importCharacterCard(user, { data: png, filename: 'doomed.png' });

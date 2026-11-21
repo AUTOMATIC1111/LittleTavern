@@ -31,7 +31,8 @@ test('creates and maps character forms', () => {
     tags: '',
     persona: false,
     persona_fields: ['description'],
-    persona_override: ''
+    persona_override: '',
+    context_override: ''
   });
 
   const form = characterFormFromCard({
@@ -41,6 +42,7 @@ test('creates and maps character forms', () => {
     persona: true,
     personaFields: ['description', 'personality'],
     personaOverride: 'mara',
+    contextOverride: 'compact',
     authorNote: { text: 'Stay tense.', depth: 6, role: 'assistant' }
   });
   assert.equal(form.name, 'Iris');
@@ -52,6 +54,7 @@ test('creates and maps character forms', () => {
   assert.equal(form.persona, true);
   assert.deepEqual(form.persona_fields, ['description', 'personality']);
   assert.equal(form.persona_override, 'mara');
+  assert.equal(form.context_override, 'compact');
   assert.equal(CHARACTER_EDIT_FIELDS.includes('post_history_instructions'), true);
 });
 

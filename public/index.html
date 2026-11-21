@@ -669,6 +669,17 @@
                       </div>
                       <textarea v-autosize v-model="characterEditForm.author_note" rows="2" aria-label="Author's note"></textarea>
                     </div>
+                    <div class="context-override" :class="{ 'changed-field': characterFieldChanged('context_override') }">
+                      <div class="context-override-head">
+                        <span class="context-override-title">Context builder override</span>
+                        <small>When speaking to this character, ignore the active context builder and use this one instead.</small>
+                      </div>
+                      <div class="context-override-body">
+                        <span class="context-override-name">{{ contextOverrideInfo ? contextOverrideInfo.name : 'None' }}</span>
+                        <button type="button" class="ghost" :disabled="!contextActive" @click="setContextOverride">Set</button>
+                        <button type="button" class="ghost" :disabled="!characterEditForm.context_override" @click="clearContextOverride">Unset</button>
+                      </div>
+                    </div>
                   </div>
                   <div v-show="characterEditTab === 'lorebook'" class="form-grid">
                     <p v-if="!lorebookExtensionAvailable" class="muted">

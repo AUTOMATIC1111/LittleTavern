@@ -39,6 +39,35 @@ test('appends included extension prompts only for generation and swipes', async 
   }
 });
 
+test('uses the character context builder override for prompts', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.selectedCharacter = { ...app.selectedCharacter, contextOverride: 'compact' };
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const active = createDefaultContext();
+  active.blocks[0].text = 'ACTIVE IDENTITY';
+  const compact = createDefaultContext();
+  compact.blocks[0].text = 'COMPACT IDENTITY';
+  app.contextDoc = active;
+  app.contextBaseline = JSON.parse(JSON.stringify(active));
+  app.contextOriginalName = 'default';
+  app.contextActive = 'default';
+  app.contexts = [
+    { name: 'default', doc: active },
+    { name: 'compact', doc: compact }
+  ];
+
+  try {
+    const built = await app.assemblePrompt({ mode: 'inspect' });
+    assert.ok(built.messages.some(message => typeof message.content === 'string' && message.content.includes('COMPACT IDENTITY')));
+    assert.ok(!built.messages.some(message => typeof message.content === 'string' && message.content.includes('ACTIVE IDENTITY')));
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('skips card post-history instructions when requested', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });

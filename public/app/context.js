@@ -346,7 +346,7 @@ export const contextMethods = {
   resolveLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     if (!definition) throw new Error(`Unknown lifecycle prompt: ${key}`);
-    const entry = this.contextDoc?.prompts?.[key];
+    const entry = this.effectiveContextDoc?.prompts?.[key];
     const role = entry && this.contextRoleOptions.some(option => option.id === entry.role)
       ? entry.role
       : definition.role;
@@ -358,6 +358,12 @@ export const contextMethods = {
 };
 
 export const contextComputed = {
+  effectiveContextDoc() {
+    const override = this.selectedCharacter?.contextOverride;
+    if (!override) return this.contextDoc;
+    if (override === this.contextOriginalName || override === this.contextActive) return this.contextDoc;
+    return this.contexts.find(entry => entry.name === override)?.doc || this.contextDoc;
+  },
   contextPromptEntries() {
     const entries = Object.entries(this.contextPromptDefinitions).map(([key, definition]) => ({ key, ...definition }));
     const extensionPrompts = registeredContextPrompts.slice().sort((left, right) => left.order - right.order);

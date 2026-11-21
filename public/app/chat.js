@@ -415,7 +415,7 @@ export const chatMethods = {
         category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
       });
     }
-    if (continuation && this.contextDoc) {
+    if (continuation && this.effectiveContextDoc) {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
@@ -439,7 +439,7 @@ export const chatMethods = {
         }
       }
       if (!included) continue;
-      const entry = this.contextDoc?.prompts?.[prompt.id];
+      const entry = this.effectiveContextDoc?.prompts?.[prompt.id];
       const role = entry && ['system', 'user', 'assistant'].includes(entry.role) ? entry.role : prompt.role;
       const text = entry ? String(entry.text ?? '') : prompt.text;
       if (!text.trim()) continue;
@@ -450,16 +450,16 @@ export const chatMethods = {
       inputIndex,
       append,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
-      continuation: this.contextDoc ? false : continuation,
+      continuation: this.effectiveContextDoc ? false : continuation,
       imageUrls
     });
     return built;
   },
   promptLayout(options = {}) {
-    if (!this.contextDoc || options.skipPostHistory !== true) return this.contextDoc;
+    if (!this.effectiveContextDoc || options.skipPostHistory !== true) return this.effectiveContextDoc;
     return {
-      ...this.contextDoc,
-      blocks: this.contextDoc.blocks.filter(block => (
+      ...this.effectiveContextDoc,
+      blocks: this.effectiveContextDoc.blocks.filter(block => (
         block.kind !== 'field' || block.field !== 'character.post_history_instructions'
       ))
     };

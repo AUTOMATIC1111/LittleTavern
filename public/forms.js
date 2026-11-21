@@ -22,7 +22,8 @@ export const CHARACTER_EDIT_FIELDS = [
   'tags',
   'persona',
   'persona_fields',
-  'persona_override'
+  'persona_override',
+  'context_override'
 ];
 
 export function emptyCharacterForm() {
@@ -45,7 +46,8 @@ export function emptyCharacterForm() {
     tags: '',
     persona: false,
     persona_fields: ['description'],
-    persona_override: ''
+    persona_override: '',
+    context_override: ''
   };
 }
 
@@ -69,7 +71,8 @@ export function characterFormFromCard(card) {
     tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
     persona: Boolean(card?.persona),
     persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],
-    persona_override: card?.personaOverride ?? ''
+    persona_override: card?.personaOverride ?? '',
+    context_override: card?.contextOverride ?? ''
   };
 }
 

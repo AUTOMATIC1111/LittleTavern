@@ -371,6 +371,13 @@ export const charactersMethods = {
   clearPersonaOverride() {
     this.characterEditForm.persona_override = '';
   },
+  setContextOverride() {
+    if (!this.contextActive) return;
+    this.characterEditForm.context_override = this.contextActive;
+  },
+  clearContextOverride() {
+    this.characterEditForm.context_override = '';
+  },
   async resolvePersona() {
     const id = this.effectivePersonaId;
     if (!id) return null;
@@ -768,6 +775,11 @@ export const charactersComputed = {
     const id = this.characterEditForm.persona_override;
     if (!id) return null;
     return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null };
+  },
+  contextOverrideInfo() {
+    const name = this.characterEditForm.context_override;
+    if (!name) return null;
+    return this.contexts.find(entry => entry.name === name) || { name };
   },
   effectivePersonaId() {
     const override = this.selectedCharacter?.personaOverride;
