@@ -370,7 +370,7 @@ async function thresholdStatus(api, size) {
     if (!Number.isFinite(window) || window <= 0) {
       return {
         reached: false,
-        error: 'Could not detect the model context window. Set a token override in Context compaction settings.'
+        error: 'Could not detect the model context length. Set a fallback in Context compaction settings.'
       };
     }
     return { reached: size.tokens >= window * (settings.percentThreshold / 100) };
@@ -807,12 +807,14 @@ export async function setup(api, extension) {
 
         <div class="settings-field compaction-window" :class="{ 'changed-field': changed('contextWindowOverride') }">
           <span class="settings-field-head">
-            <span>Context window</span>
-            <span class="muted">{{ windowStatus }}</span>
+            <span>Context length fallback</span>
+            <span class="compaction-window-status">
+              <span class="muted">{{ windowStatus }}</span>
+              <button type="button" class="icon-button" title="Detect context length again" aria-label="Detect context length again" :disabled="detectionState.status === 'loading'" @click="refreshWindow"><span class="icon icon-refresh"></span></button>
+            </span>
           </span>
-          <small>Percentage mode uses the context length reported by the active model. Set an override when detection is not available.</small>
-          <input type="number" min="0" step="512" :value="draft.contextWindowOverride" placeholder="Auto-detect" aria-label="Context window override" @change="setWindowOverride">
-          <button type="button" class="secondary-button" :disabled="detectionState.status === 'loading'" @click="refreshWindow">{{ detectionState.status === 'loading' ? 'Detecting...' : 'Detect again' }}</button>
+          <small>If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.</small>
+          <input type="number" min="0" step="512" :value="draft.contextWindowOverride" placeholder="Auto-detect" aria-label="Context length fallback" @change="setWindowOverride">
         </div>
       </div>
     `,
@@ -824,7 +826,6 @@ export async function setup(api, extension) {
         return detection;
       },
       windowStatus() {
-        if (settingsState.draft.contextWindowOverride > 0) return `Override: ${settingsState.draft.contextWindowOverride}`;
         if (detection.status === 'loading') return 'Detecting...';
         if (detection.status === 'ready') return `Auto: ${detection.value}`;
         if (detection.status === 'missing') return 'Not reported';

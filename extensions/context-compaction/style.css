@@ -50,6 +50,18 @@
   gap: 0.4rem;
 }
 
-.compaction-window .secondary-button {
-  align-self: flex-start;
+.compaction-window-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.compaction-window-status .icon-button {
+  width: 22px;
+  height: 22px;
+}
+
+.compaction-window-status .icon {
+  width: 13px;
+  height: 13px;
 }
