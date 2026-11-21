@@ -268,3 +268,27 @@ test('refuses to start with an invalid users registry', async () => {
     await fs.rm(storage, { recursive: true, force: true });
   }
 });
+
+test('rejects encoded path traversal in trash records', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Traversal' } });
+    assert.equal(user.status, 201);
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Traversal Target' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+
+    const traversal = `2026-01-01-00-00-00-%2F..%2F..%2Fcharacters%2F${encodeURIComponent(characterId)}`;
+    const purge = await api(server, `/api/trash/characters/${traversal}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(purge.status, 400);
+
+    const meta = await api(server, `/api/characters/${encodeURIComponent(characterId)}/meta`, { cookie: user.cookie });
+    assert.equal(meta.status, 200);
+  });
+});

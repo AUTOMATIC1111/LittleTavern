@@ -103,3 +103,17 @@ test('handles chats-only characters in trash', async () => {
   assert.equal(restored.renamed, false);
   assert.equal((await storage.listChats(user, 'Orphan')).length, 1);
 });
+
+test('rejects deleted character records with path separators', async () => {
+  await characters.createCharacter(user, { name: 'Traversal Target' });
+  const slashRecord = '2026-01-01-00-00-00-../../characters/Traversal Target';
+  const backslashRecord = '2026-01-01-00-00-00-..\\..\\characters\\Traversal Target';
+
+  await assert.rejects(characters.purgeDeletedCharacter(user, slashRecord), error => error.status === 400);
+  await assert.rejects(characters.getDeletedCharacterCard(user, slashRecord), error => error.status === 400);
+  await assert.rejects(characters.readDeletedAvatar(user, slashRecord), error => error.status === 400);
+  await assert.rejects(characters.restoreDeletedCharacter(user, slashRecord), error => error.status === 400);
+  await assert.rejects(characters.purgeDeletedCharacter(user, backslashRecord), error => error.status === 400);
+
+  assert.ok((await characters.listCharacters(user)).some(character => character.id === 'Traversal Target'));
+});
