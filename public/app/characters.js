@@ -4,7 +4,7 @@ import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems } from '../extension-core/registry.js';
-import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
+import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 
@@ -486,7 +486,6 @@ export const charactersMethods = {
     }
     this.characterEditSaving = true;
     this.characterEditError = '';
-    const previousFirstMes = this.characterEditOriginal?.first_mes ?? '';
     const previousName = this.characterEditOriginal?.name ?? '';
     try {
       const payload = {
@@ -518,7 +517,7 @@ export const charactersMethods = {
       const updated = await this.characterById(this.selectedCharacter.id);
       if (updated) this.selectedCharacter = updated;
       if (this.selectedChat) this.selectedChat.characterName = character.name;
-      const greetingChanged = previousFirstMes !== (character.first_mes ?? '') || previousName !== character.name;
+      const greetingChanged = previousName !== character.name || characterGreetingsChanged(character, this.characterEditOriginal);
       if (greetingChanged && this.selectedChat && !this.selectedChat.draft && this.selectedChat.characterId === this.selectedCharacter.id && this.messages.length <= 1 && !this.isGenerating && !this.chatConflict) {
         await this.openChat({ name: this.selectedChat.name });
       }

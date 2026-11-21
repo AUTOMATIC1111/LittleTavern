@@ -1,4 +1,5 @@
 import { AUTHOR_NOTE_DEFAULT_DEPTH, AUTHOR_NOTE_DEFAULT_ROLE } from './author-note.js';
+import { normalizeGreetings } from './greetings.js';
 
 export const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 
@@ -117,4 +118,10 @@ export function greetingChanged(greetings, original, index) {
   const originalGreetings = [original.first_mes, ...(Array.isArray(original.alternate_greetings) ? original.alternate_greetings : [])];
   if (index >= originalGreetings.length) return true;
   return greetings[index] !== originalGreetings[index];
+}
+
+export function characterGreetingsChanged(card, original) {
+  const next = normalizeGreetings(card?.first_mes, card?.alternate_greetings);
+  const previous = normalizeGreetings(original?.first_mes, original?.alternate_greetings);
+  return next.length !== previous.length || next.some((greeting, index) => greeting !== previous[index]);
 }

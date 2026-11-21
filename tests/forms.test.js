@@ -4,6 +4,7 @@ import {
   CHARACTER_EDIT_FIELDS,
   characterFieldChanged,
   characterFormFromCard,
+  characterGreetingsChanged,
   emptyCharacterForm,
   emptyProviderForm,
   greetingChanged,
@@ -95,4 +96,15 @@ test('compares greetings by index', () => {
   assert.equal(greetingChanged(['One.', 'Two.'], original, 2), false);
   assert.equal(greetingChanged(['One.', 'Two.', 'Three.'], original, 2), true);
   assert.equal(greetingChanged(['One.'], null, 0), false);
+});
+
+test('detects greeting list changes across first and alternate greetings', () => {
+  const original = { first_mes: 'One.', alternate_greetings: ['Two.', 'Three.'] };
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.'] }, original), false);
+  assert.equal(characterGreetingsChanged({ first_mes: 'Changed.', alternate_greetings: ['Two.', 'Three.'] }, original), true);
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two new.', 'Three.'] }, original), true);
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Three.', 'Two.'] }, original), true);
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.', 'Four.'] }, original), true);
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.', ''] }, original), false);
+  assert.equal(characterGreetingsChanged({ first_mes: 'One.' }, { first_mes: 'One.', alternate_greetings: [] }), false);
 });
