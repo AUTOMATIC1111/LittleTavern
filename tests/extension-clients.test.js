@@ -319,6 +319,7 @@ test('runs tools and stores their parts when continuing a character message', as
     assert.equal(toolPart.result, 'found');
     assert.equal(message.extra.parts[0].text, 'Hello.');
     assert.equal(message.extra.parts.at(-1).text, ' Continued.');
+    assert.deepEqual(message.extra.promptContext.tools.map(tool => tool.function.name), ['lookup']);
     assert.equal(message.extra.images[0].id, 'img-lookup');
     assert.equal(message.extra.images[0].callId, 'call_lookup');
   } finally {
@@ -823,6 +824,53 @@ test('editing reasoning updates the reasoning parts used by prompts', async () =
       .filter(value => typeof value === 'string');
     assert.deepEqual(reasoningContent, ['Edited thought.']);
   } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('stores tool definitions in compaction summary prompt context', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's1', mes: 'Old question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's2', mes: 'Old answer.', extra: {} },
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's3', mes: 'Recent question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's4', mes: 'Recent answer.', extra: {} }
+  ];
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: { automatic: true, triggerMode: 'words', wordThreshold: 1, keepMessages: 1, minCharacterResponses: 0 }
+  });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  app.toolsDraft = { lookup: true };
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    const summary = app.messages.find(message => message.extra?.contextCompaction?.summary);
+    assert.ok(summary);
+    assert.deepEqual(summary.extra.promptContext.tools.map(tool => tool.function.name), ['lookup']);
+  } finally {
+    unregister();
     await handle.close();
     await harness.dispose();
   }

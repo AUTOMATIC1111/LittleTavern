@@ -563,6 +563,7 @@ async function generateCompaction(api, plan, messages, chat) {
       ...(summaryContext.segments || []),
       { category: 'user', text: instruction }
     ],
+    tools: Array.isArray(summaryContext.tools) ? JSON.parse(JSON.stringify(summaryContext.tools)) : [],
     lorebook: summaryContext.lorebook ? JSON.parse(JSON.stringify(summaryContext.lorebook)) : null,
     userName: summaryContext.userName,
     characterName: summaryContext.characterName

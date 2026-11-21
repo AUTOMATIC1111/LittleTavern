@@ -250,6 +250,7 @@ export function setup(api) {
       promptContext = {
         messages: JSON.parse(JSON.stringify(context.messages)),
         segments: Array.isArray(context.segments) ? JSON.parse(JSON.stringify(context.segments)) : undefined,
+        tools: Array.isArray(context.tools) ? JSON.parse(JSON.stringify(context.tools)) : [],
         lorebook: context.lorebook ? JSON.parse(JSON.stringify(context.lorebook)) : null,
         userName: context.userName,
         characterName: context.characterName
