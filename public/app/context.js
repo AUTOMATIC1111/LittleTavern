@@ -57,6 +57,11 @@ export const contextMethods = {
     this.contextActive = active.name;
     this.selectContext(active.name);
   },
+  selectContextBuilderTab(tab) {
+    if (this.contextBuilderTab === tab) return;
+    this.contextBuilderTab = tab;
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
   selectContext(name) {
     const entry = this.contexts.find(item => item.name === name);
     if (!entry) return false;
@@ -85,7 +90,7 @@ export const contextMethods = {
     for (const entry of this.contextPromptEntries) {
       const current = context.prompts[entry.key];
       if (!current || typeof current !== 'object') {
-        context.prompts[entry.key] = { role: entry.role, text: entry.text };
+        context.prompts[entry.key] = { enabled: false, role: entry.role, text: entry.text };
       }
     }
   },
@@ -247,10 +252,10 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     moveItem(this.contextDoc.blocks, from, to);
   },
-  resetLifecyclePrompt(key) {
+  revertLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     if (!definition || !this.contextDoc) return;
-    this.contextDoc.prompts[key] = { role: definition.role, text: definition.text };
+    this.contextDoc.prompts[key].text = definition.text;
   },
   resetSystemMessage() {
     if (!this.contextDoc) return;
@@ -279,7 +284,13 @@ export const contextMethods = {
     const saved = this.contextBaseline?.prompts?.[key];
     const current = this.contextDoc?.prompts?.[key];
     if (!saved || !current) return true;
-    return saved.role !== current.role || saved.text !== current.text;
+    return saved.enabled !== current.enabled || saved.role !== current.role || saved.text !== current.text;
+  },
+  contextPromptRevertable(key) {
+    const entry = this.contextDoc?.prompts?.[key];
+    const definition = this.contextPromptEntries.find(item => item.key === key);
+    if (!entry || !definition) return false;
+    return String(entry.text ?? '') !== String(definition.text ?? '');
   },
   contextSystemMessageChanged() {
     const saved = this.contextBaseline?.systemMessage;
@@ -347,10 +358,13 @@ export const contextMethods = {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     if (!definition) throw new Error(`Unknown lifecycle prompt: ${key}`);
     const entry = this.effectiveContextDoc?.prompts?.[key];
-    const role = entry && this.contextRoleOptions.some(option => option.id === entry.role)
+    if (!entry || entry.enabled !== true) {
+      return { role: definition.role, text: String(definition.text ?? '') };
+    }
+    const role = this.contextRoleOptions.some(option => option.id === entry.role)
       ? entry.role
       : definition.role;
-    return { role, text: entry ? String(entry.text ?? '') : definition.text };
+    return { role, text: String(entry.text ?? '') };
   },
   extensionGetLifecyclePrompt(key) {
     return this.resolveLifecyclePrompt(key);

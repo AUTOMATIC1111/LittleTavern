@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
 import { prepareChat } from './support/chat-fixture.js';
-import { createDefaultContext } from '../public/context.js';
+import { DEFAULT_LIFECYCLE_PROMPTS, createDefaultContext } from '../public/context.js';
 import { registerContextPrompt } from '../public/extension-core/registry.js';
 import { resetExtensionState } from './support/reset.js';
 
@@ -12,7 +12,7 @@ test('appends included extension prompts only for generation and swipes', async 
   const app = prepareChat(harness);
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
-  doc.prompts['test.instructions'] = { role: 'system', text: 'APPENDED INSTRUCTION' };
+  doc.prompts['test.instructions'] = { enabled: true, role: 'system', text: 'APPENDED INSTRUCTION' };
   app.contextDoc = doc;
   registerContextPrompt({
     id: 'test.instructions',
@@ -33,6 +33,40 @@ test('appends included extension prompts only for generation and swipes', async 
 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
     assert.notEqual(inspect.messages.at(-1).content, '<System>APPENDED INSTRUCTION</System>');
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('uses the default lifecycle prompt while the override is off', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  const doc = createDefaultContext();
+  doc.prompts.impersonate = { enabled: false, role: 'system', text: 'CUSTOM IMPERSONATE' };
+  app.contextDoc = doc;
+  app.contextBaseline = JSON.parse(JSON.stringify(doc));
+  app.contextOriginalName = 'default';
+  app.contextActive = 'default';
+  app.contexts = [{ name: 'default', doc }];
+
+  try {
+    assert.deepEqual(app.resolveLifecyclePrompt('impersonate'), {
+      role: DEFAULT_LIFECYCLE_PROMPTS.impersonate.role,
+      text: DEFAULT_LIFECYCLE_PROMPTS.impersonate.text
+    });
+
+    doc.prompts.impersonate.enabled = true;
+    assert.deepEqual(app.resolveLifecyclePrompt('impersonate'), {
+      role: 'system',
+      text: 'CUSTOM IMPERSONATE'
+    });
+
+    assert.equal(app.contextPromptRevertable('impersonate'), true);
+    app.revertLifecyclePrompt('impersonate');
+    assert.equal(doc.prompts.impersonate.text, DEFAULT_LIFECYCLE_PROMPTS.impersonate.text);
+    assert.equal(app.contextPromptRevertable('impersonate'), false);
   } finally {
     await harness.dispose();
     resetExtensionState();

@@ -439,11 +439,9 @@ export const chatMethods = {
         }
       }
       if (!included) continue;
-      const entry = this.effectiveContextDoc?.prompts?.[prompt.id];
-      const role = entry && ['system', 'user', 'assistant'].includes(entry.role) ? entry.role : prompt.role;
-      const text = entry ? String(entry.text ?? '') : prompt.text;
-      if (!text.trim()) continue;
-      append.push({ role, text, category: 'extension' });
+      const resolved = this.resolveLifecyclePrompt(prompt.id);
+      if (!resolved.text.trim()) continue;
+      append.push({ role: resolved.role, text: resolved.text, category: 'extension' });
     }
     const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),

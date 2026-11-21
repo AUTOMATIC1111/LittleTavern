@@ -83,6 +83,7 @@ test('converts the most complete prompt order into a context layout', () => {
   assert.equal(chat < input, true);
   assert.equal(context.blocks.at(-1).text, 'Jail for {{char}}.');
   assert.deepEqual(context.prompts.impersonate, {
+    enabled: true,
     role: 'user',
     text: 'Write as {{user}} and {{char}}.'
   });

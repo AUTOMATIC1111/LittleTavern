@@ -25,7 +25,7 @@ test('loads the default context when nothing is stored', async () => {
   assert.equal(context.merge, 'adjacent');
   assert.equal(blockKinds(context).filter(kind => kind === 'chat').length, 1);
   assert.equal(blockKinds(context).filter(kind => kind === 'input').length, 1);
-  assert.equal('enabled' in context.prompts.impersonate, false);
+  assert.equal(context.prompts.impersonate.enabled, false);
   assert.equal(context.prompts.impersonate.text, shared.DEFAULT_LIFECYCLE_PROMPTS.impersonate.text);
 });
 
@@ -41,7 +41,7 @@ test('saves and reloads a normalized context', async () => {
       { id: 'note', kind: 'comment', enabled: false, text: 'local note' }
     ],
     prompts: {
-      impersonate: { role: 'system', text: 'Act as the user.' },
+      impersonate: { enabled: true, role: 'system', text: 'Act as the user.' },
       unknown: { role: 'user', text: 'drop me' }
     }
   });
@@ -56,7 +56,7 @@ test('saves and reloads a normalized context', async () => {
   assert.equal(inputBlock.before, '');
   assert.equal(inputBlock.after, '');
   assert.equal(saved.blocks.find(block => block.id === 'note').enabled, true);
-  assert.equal('enabled' in saved.prompts.impersonate, false);
+  assert.equal(saved.prompts.impersonate.enabled, true);
   assert.equal(saved.prompts.impersonate.role, 'system');
   assert.equal(saved.prompts.unknown, undefined);
 

@@ -1034,8 +1034,19 @@
 
               <p v-if="contextError" class="error">{{ contextError }}</p>
 
+              <div class="edit-tabs" role="tablist" aria-label="Context builder sections">
+                <button type="button" class="edit-tab" :class="{ active: contextBuilderTab === 'layout' }" role="tab" :aria-selected="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @click="selectContextBuilderTab('layout')">
+                  <span class="icon icon-context-layout" aria-hidden="true"></span>
+                  Context Layout
+                </button>
+                <button type="button" class="edit-tab" :class="{ active: contextBuilderTab === 'prompts' }" role="tab" :aria-selected="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @click="selectContextBuilderTab('prompts')">
+                  <span class="icon icon-context-prompts" aria-hidden="true"></span>
+                  Prompt Overrides
+                </button>
+              </div>
+
               <template v-if="contextDoc">
-                <h3 class="context-section-title">Context Layout</h3>
+                <div v-show="contextBuilderTab === 'layout'" class="context-builder-panel">
                 <reorderable-list
                   :items="contextDoc.blocks"
                   item-selector=".context-block"
@@ -1079,22 +1090,25 @@
 
                   </template>
                 </reorderable-list>
+                </div>
 
-                <h3 class="context-section-title">Prompt Overrides</h3>
+                <div v-show="contextBuilderTab === 'prompts'" class="context-builder-panel">
                 <div class="context-prompt-list">
                   <template v-for="entry in contextPromptEntries" :key="entry.key">
                   <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ changed: contextPromptChanged(entry.key) }">
-                    <div class="context-handle" aria-hidden="true"></div>
+                    <div class="context-handle">
+                      <button type="button" class="context-toggle" :class="{ on: contextDoc.prompts[entry.key].enabled === true }" :aria-pressed="contextDoc.prompts[entry.key].enabled === true" :title="contextDoc.prompts[entry.key].enabled === true ? 'Use this prompt override' : 'Use the default prompt'" @click="contextDoc.prompts[entry.key].enabled = contextDoc.prompts[entry.key].enabled !== true">{{ contextDoc.prompts[entry.key].enabled === true ? 'ON' : 'OFF' }}</button>
+                    </div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
                         <span class="context-prompt-title" :title="entry.description">{{ entry.label }}</span>
+                        <button v-if="contextPromptRevertable(entry.key)" type="button" class="context-revert" title="Revert to default" aria-label="Revert to default" @click="revertLifecyclePrompt(entry.key)">
+                          <span class="icon icon-refresh" aria-hidden="true"></span>
+                        </button>
                         <span class="spacer"></span>
                         <div v-if="!entry.hideRole" class="context-role-group" role="group" aria-label="Role">
                           <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
                         </div>
-                        <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLifecyclePrompt(entry.key)">
-                          <span class="icon icon-delete" aria-hidden="true"></span>
-                        </button>
                       </div>
                       <textarea v-autosize v-model="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label"></textarea>
                     </div>
@@ -1134,6 +1148,7 @@
                     </div>
                   </article>
                   <extension-anchor name="context.prompts.after"></extension-anchor>
+                </div>
                 </div>
               </template>
             </div>

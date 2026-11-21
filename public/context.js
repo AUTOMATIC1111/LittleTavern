@@ -123,7 +123,7 @@ function uniqueId(value, usedIds) {
 
 function defaultPromptEntry(key) {
   const definition = DEFAULT_LIFECYCLE_PROMPTS[key];
-  return { role: definition.role, text: definition.text };
+  return { enabled: false, role: definition.role, text: definition.text };
 }
 
 const DEFAULT_IDENTITY_TEXT = 'You are {{char}}. Stay in character.';
@@ -274,6 +274,7 @@ export function normalizeContextDocument(input) {
     const definition = DEFAULT_LIFECYCLE_PROMPTS[key];
     const entry = isPlainObject(sourcePrompts[key]) ? sourcePrompts[key] : {};
     prompts[key] = {
+      enabled: entry.enabled === true,
       role: ROLE_IDS.has(entry.role) ? entry.role : definition.role,
       text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : definition.text
     };
@@ -285,6 +286,7 @@ export function normalizeContextDocument(input) {
     if (!EXTENSION_PROMPT_ID.test(key) || extensionPrompts >= MAX_EXTENSION_PROMPTS) continue;
     if (!isPlainObject(entry)) continue;
     prompts[key] = {
+      enabled: entry.enabled === true,
       role: ROLE_IDS.has(entry.role) ? entry.role : 'system',
       text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : ''
     };
