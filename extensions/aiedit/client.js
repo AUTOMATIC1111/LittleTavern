@@ -209,6 +209,8 @@ function createComponent(api) {
         const toolMap = new Map(tools.map(tool => [tool.name, tool]));
         const controller = new AbortController();
         this.controller = controller;
+        api.activity.begin('aiedit');
+        const removeCancel = api.activity.registerCancel(() => controller.abort());
         let avatarDataUrl = '';
         if (this.avatarUrl) {
           try {
@@ -216,6 +218,8 @@ function createComponent(api) {
             if (support?.vision === true) avatarDataUrl = await avatarImageDataUrl(this.avatarUrl, controller.signal);
           } catch {}
           if (controller.signal.aborted) {
+            removeCancel();
+            api.activity.end('aiedit');
             this.running = false;
             this.controller = null;
             return;
@@ -338,6 +342,8 @@ function createComponent(api) {
         } catch (error) {
           if (!controller.signal.aborted) this.error = error?.message || 'AI edit failed';
         } finally {
+          removeCancel();
+          api.activity.end('aiedit');
           this.running = false;
           this.controller = null;
         }

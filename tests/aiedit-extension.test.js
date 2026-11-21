@@ -89,7 +89,10 @@ test('runs the AI edit tools, shows a diff, and applies accepted changes', async
       'post_history_instructions', 'creator_notes', 'tags', 'greeting_0', 'greeting_1'
     ]);
 
-    await app.runEdit();
+    const running = app.runEdit();
+    assert.equal(ext.api.activity.isBusy(), true);
+    await running;
+    assert.equal(ext.api.activity.isBusy(), false);
 
     assert.equal(app.error, '');
     assert.equal(app.reasoning, 'Reading the request.');
