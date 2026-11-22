@@ -127,39 +127,77 @@ app.directive('notes-preview', {
   }
 });
 
+const autosizePending = new Set();
+let autosizeFrame = 0;
+
+function collectScrollPositions(elements) {
+  const containers = new Set();
+  for (const element of elements) {
+    let parent = element.parentElement;
+    while (parent) {
+      if (parent.scrollHeight > parent.clientHeight) containers.add(parent);
+      parent = parent.parentElement;
+    }
+  }
+  if (document.scrollingElement) containers.add(document.scrollingElement);
+  return Array.from(containers, container => ({ container, top: container.scrollTop }));
+}
+
+function flushAutosize() {
+  autosizeFrame = 0;
+  const elements = [];
+  for (const element of autosizePending) {
+    if (element.isConnected && element.offsetParent) elements.push(element);
+  }
+  autosizePending.clear();
+  if (elements.length === 0) return;
+  const scrollPositions = collectScrollPositions(elements);
+  for (const element of elements) element.style.height = 'auto';
+  const metrics = elements.map(element => ({
+    element,
+    contentHeight: element.scrollHeight,
+    limit: element.autosizeLimit || 0
+  }));
+  for (const { element, contentHeight, limit } of metrics) {
+    element.style.height = `${limit ? Math.min(contentHeight, limit) : contentHeight}px`;
+    element.style.overflowY = limit && contentHeight > limit ? 'auto' : 'hidden';
+    element.autosizeValue = element.value;
+  }
+  for (const { container, top } of scrollPositions) container.scrollTop = top;
+}
+
+function scheduleAutosize(element) {
+  autosizePending.add(element);
+  if (autosizeFrame) return;
+  autosizeFrame = requestAnimationFrame(flushAutosize);
+}
+
 app.directive('autosize', {
   mounted(element, binding) {
     element.classList.add('auto-grow');
     const maxLines = Number(binding.value?.maxLines) || 0;
-    const maxHeight = () => {
-      if (maxLines < 1) return 0;
+    if (maxLines > 0) {
       const styles = getComputedStyle(element);
       const fontSize = Number.parseFloat(styles.fontSize) || 16;
       const lineHeight = Number.parseFloat(styles.lineHeight) || fontSize * 1.45;
       const padding = (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0);
       const border = (Number.parseFloat(styles.borderTopWidth) || 0) + (Number.parseFloat(styles.borderBottomWidth) || 0);
-      return lineHeight * maxLines + padding + border;
-    };
-    const resize = () => {
-      if (!element.offsetParent) return;
-      element.style.height = 'auto';
-      const contentHeight = element.scrollHeight;
-      const limit = maxHeight();
-      element.style.height = `${limit ? Math.min(contentHeight, limit) : contentHeight}px`;
-      element.style.overflowY = limit && contentHeight > limit ? 'auto' : 'hidden';
-      element.autosizeValue = element.value;
-    };
+      element.autosizeLimit = lineHeight * maxLines + padding + border;
+    } else {
+      element.autosizeLimit = 0;
+    }
+    const resize = () => scheduleAutosize(element);
     element.autosize = resize;
     element.addEventListener('input', resize);
     window.addEventListener('resize', resize);
-    resize();
-    requestAnimationFrame(resize);
+    scheduleAutosize(element);
   },
   updated(element) {
     if (!element.autosize) return;
     if (element.value !== element.autosizeValue) element.autosize();
   },
   unmounted(element) {
+    autosizePending.delete(element);
     element.removeEventListener('input', element.autosize);
     window.removeEventListener('resize', element.autosize);
   }

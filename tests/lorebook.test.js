@@ -168,6 +168,58 @@ test('inserts lorebook groups at their layout positions', () => {
   ]);
 });
 
+test('inserts lorebook groups through explicit lorebook fields', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Before', content: 'Before text.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'After', content: 'After text.', position: 'after_char', constant: true, insertionOrder: 10 })
+  ]);
+  const layout = normalizeContextDocument({
+    ...createDefaultContext(),
+    merge: 'off',
+    lorebookMessage: { before: '', after: '' },
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'lorebook.before_char', before: '<B>', after: '</B>' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'field', enabled: true, role: 'system', field: 'lorebook.after_char', before: '<A>', after: '</A>' },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments(character, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' }
+  ], null, { layout, inputIndex: -1 });
+
+  assert.deepEqual(built.messages.map(message => message.content), [
+    '<B>Before text.</B>',
+    'A radio operator.',
+    'The radio is warm.',
+    '<A>After text.</A>'
+  ]);
+  assert.deepEqual(built.segments.filter(segment => segment.category === 'lorebook').map(segment => segment.text), [
+    '<B>Before text.</B>',
+    '<A>After text.</A>'
+  ]);
+});
+
+test('omits lorebook entries when an explicit lorebook field is disabled', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Before', content: 'Before text.', position: 'before_char', constant: true })
+  ]);
+  const layout = normalizeContextDocument({
+    ...createDefaultContext(),
+    merge: 'off',
+    blocks: [
+      { kind: 'field', enabled: false, role: 'system', field: 'lorebook.before_char' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, inputIndex: -1 });
+
+  assert.equal(built.messages.some(message => message.content === 'Before text.'), false);
+});
+
 test('combines entries at the same position into one wrapped block', () => {
   const character = characterWithLorebook([
     entry({ id: 1, name: 'One', content: 'First.', position: 'before_char', constant: true, insertionOrder: 0 }),

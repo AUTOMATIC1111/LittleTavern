@@ -233,14 +233,22 @@ export const contextMethods = {
     const id = `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let block;
     if (kind === 'field') {
-      block = { id, kind, enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' };
+      block = { id, kind, enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' };
     } else if (kind === 'comment') {
-      block = { id, kind, enabled: true, role: 'user', field: '', before: '', after: '', text: '' };
+      block = { id, kind, enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' };
     } else {
-      block = { id, kind: 'text', enabled: true, role: 'user', field: '', before: '', after: '', text: '' };
+      block = { id, kind: 'text', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' };
     }
     this.contextDoc.blocks.push(block);
-    this.$nextTick(() => this.resizeAutosizeTextareas());
+    this.$nextTick(() => this.scrollToContextBlock(block.id));
+  },
+  scrollToContextBlock(id) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const target = this.$el?.querySelector(`[data-block-id="${id}"]`);
+        target?.scrollIntoView({ block: 'nearest' });
+      });
+    });
   },
   removeContextBlock(block) {
     if (!this.contextDoc || this.isFixedContextBlock(block)) return;
@@ -275,6 +283,7 @@ export const contextMethods = {
     return saved.kind !== block.kind
       || saved.enabled !== block.enabled
       || saved.role !== block.role
+      || saved.label !== block.label
       || saved.field !== block.field
       || saved.before !== block.before
       || saved.after !== block.after

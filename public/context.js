@@ -3,6 +3,7 @@ import { isPlainObject } from './primitives.js';
 export const CONTEXT_FORMAT = 'littletavern.context';
 export const CONTEXT_VERSION = 1;
 export const MAX_BLOCK_TEXT = 200000;
+export const MAX_BLOCK_LABEL = 120;
 export const MAX_LIFECYCLE_TEXT = 50000;
 export const MAX_BLOCKS = 200;
 
@@ -41,6 +42,8 @@ export const FIELD_DEFINITIONS = [
   { id: 'character.system_prompt', label: 'System prompt', description: 'System prompt from the character definition. Omitted when empty.' },
   { id: 'character.mes_example', label: 'Example messages', description: 'Example dialogue from the character definition.' },
   { id: 'character.post_history_instructions', label: 'Post-history instructions', description: 'Instructions from the character definition, sent where this section is placed.' },
+  { id: 'lorebook.before_char', label: 'Lorebooks: Before character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
+  { id: 'lorebook.after_char', label: 'Lorebooks: After character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
   { id: 'persona', label: 'Persona description', description: 'Renders the persona fields using the character sections, in their order and before/after text.' }
 ];
 
@@ -155,15 +158,15 @@ export function createDefaultContext() {
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
     blocks: [
-      { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
-      { id: 'description', kind: 'field', enabled: true, role: 'user', field: 'character.description', before: '', after: '', text: '' },
-      { id: 'personality', kind: 'field', enabled: true, role: 'user', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
-      { id: 'scenario', kind: 'field', enabled: true, role: 'user', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
-      { id: 'persona', kind: 'field', enabled: true, role: 'user', field: 'persona', before: '', after: '', text: '' },
-      { id: 'example-messages', kind: 'field', enabled: true, role: 'user', field: 'character.mes_example', before: '', after: '', text: '' },
-      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', text: '' },
-      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', text: '' },
-      { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', field: 'character.post_history_instructions', before: '', after: '', text: '' }
+      { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
+      { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
+      { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
+      { id: 'scenario', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
+      { id: 'persona', kind: 'field', enabled: true, role: 'user', label: '', field: 'persona', before: '', after: '', text: '' },
+      { id: 'example-messages', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.mes_example', before: '', after: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' },
+      { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.post_history_instructions', before: '', after: '', text: '' }
     ],
     prompts
   };
@@ -185,12 +188,14 @@ function normalizeBlock(block, usedIds) {
     kind,
     enabled: kind === 'chat' || kind === 'input' || kind === 'comment' ? true : block.enabled !== false,
     role,
+    label: textValue(block.label, MAX_BLOCK_LABEL),
     field: kind === 'field' ? (field || 'character.description') : '',
     before: textValue(block.before, MAX_BLOCK_TEXT),
     after: textValue(block.after, MAX_BLOCK_TEXT),
     text: textValue(block.text, MAX_BLOCK_TEXT)
   };
   if (kind === 'chat' || kind === 'input') {
+    normalized.label = '';
     normalized.text = '';
     normalized.field = '';
     normalized.before = '';
@@ -231,6 +236,7 @@ export function normalizeContextDocument(input) {
       kind: 'chat',
       enabled: true,
       role: 'system',
+      label: '',
       field: '',
       before: '',
       after: '',
@@ -249,6 +255,7 @@ export function normalizeContextDocument(input) {
       kind: 'input',
       enabled: true,
       role: 'user',
+      label: '',
       field: '',
       before: '',
       after: '',

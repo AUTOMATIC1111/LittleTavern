@@ -6,7 +6,9 @@ const MARKER_FIELDS = {
   charPersonality: { field: 'character.personality', format: 'personality_format', placeholder: '{{personality}}' },
   scenario: { field: 'character.scenario', format: 'scenario_format', placeholder: '{{scenario}}' },
   personaDescription: { field: 'persona' },
-  dialogueExamples: { field: 'character.mes_example' }
+  dialogueExamples: { field: 'character.mes_example' },
+  worldInfoBefore: { field: 'lorebook.before_char', role: 'system', label: 'Lorebooks: Before character' },
+  worldInfoAfter: { field: 'lorebook.after_char', role: 'system', label: 'Lorebooks: After character' }
 };
 
 function cleanContent(value) {
@@ -16,18 +18,23 @@ function cleanContent(value) {
     .trim();
 }
 
-const SETVAR = /\{\{setvar::([^:}]+)::([\s\S]*?)\}\}/gi;
-const GETVAR = /\{\{getvar::([^:}]+)\}\}/gi;
+function processContent(value) {
+  return cleanContent(value)
+    .replace(/<BOT>/gi, '{{char}}')
+    .replace(/<USER>/gi, '{{user}}');
+}
 
-function processContent(value, variables) {
-  let text = String(value ?? '').replace(/\{\{\/\/[\s\S]*?\}\}/g, '');
-  text = text.replace(SETVAR, (match, name, assigned) => {
-    variables.set(name.trim(), cleanContent(assigned));
-    return '';
-  });
-  text = text.replace(GETVAR, (match, name) => variables.get(name.trim()) ?? '');
-  text = text.replace(/<BOT>/gi, '{{char}}').replace(/<USER>/gi, '{{user}}');
-  return text.replace(/\{\{trim\}\}/g, '').trim();
+function promptName(prompt) {
+  return typeof prompt?.name === 'string' ? prompt.name.trim().slice(0, 120) : '';
+}
+
+function commentText(value) {
+  const matches = String(value ?? '').match(/\{\{\/\/[\s\S]*?\}\}/g);
+  if (!matches) return '';
+  return matches
+    .map(match => match.slice(4, -2).trim())
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 function formatParts(format, placeholder) {
@@ -73,7 +80,7 @@ function chooseOrder(raw, prompts) {
   for (const entry of orders) {
     let score = 0;
     for (const item of entry.order) {
-      if (!isPlainObject(item) || item.enabled === false) continue;
+      if (!isPlainObject(item)) continue;
       const prompt = prompts.find(candidate => candidate.identifier === item.identifier);
       if (!prompt || prompt.marker) continue;
       if (scoringContent(prompt.content)) score += 1;
@@ -86,7 +93,7 @@ function chooseOrder(raw, prompts) {
   return best || [];
 }
 
-function fieldBlock(prompt, index, raw) {
+function fieldBlock(prompt, index, raw, enabled = true) {
   const marker = MARKER_FIELDS[prompt.identifier];
   if (!marker) return null;
   let before = '';
@@ -99,8 +106,9 @@ function fieldBlock(prompt, index, raw) {
   return {
     id: `st-${prompt.identifier || index}`,
     kind: 'field',
-    enabled: true,
-    role: roleOf(prompt, 'user'),
+    enabled,
+    role: marker.role || roleOf(prompt, 'user'),
+    label: marker.label || promptName(prompt),
     field: marker.field,
     before,
     after,
@@ -108,17 +116,34 @@ function fieldBlock(prompt, index, raw) {
   };
 }
 
-function textBlock(prompt, index, content) {
+function textBlock(prompt, index, content, enabled = true) {
   if (!content) return null;
   return {
     id: `st-${prompt.identifier || index}`,
     kind: 'text',
-    enabled: true,
+    enabled,
     role: roleOf(prompt),
+    label: promptName(prompt),
     field: '',
     before: '',
     after: '',
     text: content
+  };
+}
+
+function commentBlock(prompt, index, raw) {
+  const text = commentText(raw);
+  if (!text) return null;
+  return {
+    id: `st-${prompt.identifier || index}`,
+    kind: 'comment',
+    enabled: true,
+    role: roleOf(prompt),
+    label: promptName(prompt),
+    field: '',
+    before: '',
+    after: '',
+    text
   };
 }
 
@@ -138,14 +163,14 @@ export function convertSillyTavernPreset(raw) {
   const byIdentifier = promptMap(prompts);
   const order = chooseOrder(raw, prompts);
   const blocks = [];
-  const variables = new Map();
   let hasChat = false;
   let hasInput = false;
 
   for (const [index, item] of order.entries()) {
-    if (!isPlainObject(item) || item.enabled === false) continue;
+    if (!isPlainObject(item)) continue;
     const prompt = byIdentifier.get(item.identifier);
     if (!prompt) continue;
+    const enabled = item.enabled !== false;
 
     if (prompt.marker) {
       if (prompt.identifier === 'chatHistory') {
@@ -162,12 +187,13 @@ export function convertSillyTavernPreset(raw) {
         hasInput = true;
         continue;
       }
-      const field = fieldBlock(prompt, index, raw);
+      const field = fieldBlock(prompt, index, raw, enabled);
       if (field) blocks.push(field);
       continue;
     }
 
-    const block = textBlock(prompt, index, processContent(prompt.content, variables));
+    const block = textBlock(prompt, index, processContent(prompt.content), enabled)
+      || commentBlock(prompt, index, prompt.content);
     if (block) blocks.push(block);
   }
 
@@ -179,7 +205,7 @@ export function convertSillyTavernPreset(raw) {
   }
 
   const contextPrompts = {};
-  const impersonation = processContent(raw.impersonation_prompt, variables);
+  const impersonation = processContent(raw.impersonation_prompt);
   if (impersonation) contextPrompts.impersonate = { enabled: true, role: 'user', text: impersonation };
 
   return normalizeContextDocument({

@@ -60,7 +60,7 @@ public/settings-draft.js: settings draft registry, storage-backed extension draf
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
 public/session-prefs.js: per-user panel, character list, last chat, chat draft, and legacy UI settings persistence helpers
-public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, variable macro resolution, and context builder conversion
+public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, prompt labels, comment sections, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, and swipe and greeting message shapes
 public/chat-file.js: chat jsonl file detection, filename to chat name, and jsonl header and message parsing for import
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
@@ -82,8 +82,8 @@ public/extension-core/loader.js: enabled extension loader
 public/extension-core/tools.js: tool registry with optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
-public/context.js: context builder schema, defaults, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation with lorebook and author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/context.js: context builder schema, defaults, block labels, field registry, extension prompt preservation, normalization, and template import/export
+public/prompt.js: prompt assembly for generation with explicit and anchored lorebook insertion, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider

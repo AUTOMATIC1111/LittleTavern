@@ -10,6 +10,8 @@ function preset() {
     impersonation_prompt: 'Write as {{user}} and <BOT>.',
     prompts: [
       { identifier: 'main', name: 'Main', role: 'system', content: 'Main prompt for {{char}}.' },
+      { identifier: 'worldInfoBefore', name: 'World Info (Before)', marker: true, role: 'system' },
+      { identifier: 'worldInfoAfter', name: 'World Info (After)', marker: true, role: 'system' },
       { identifier: 'charDescription', name: 'Description', marker: true },
       { identifier: 'charPersonality', name: 'Personality', marker: true, role: 'system' },
       { identifier: 'scenario', name: 'Scenario', marker: true },
@@ -35,6 +37,8 @@ function preset() {
         character_id: 100001,
         order: [
           { identifier: 'main', enabled: true },
+          { identifier: 'worldInfoBefore', enabled: true },
+          { identifier: 'worldInfoAfter', enabled: true },
           { identifier: 'charDescription', enabled: true },
           { identifier: 'charPersonality', enabled: true },
           { identifier: 'scenario', enabled: true },
@@ -74,8 +78,22 @@ test('converts the most complete prompt order into a context layout', () => {
   );
   assert.ok(byField('character.mes_example'));
 
-  assert.equal(texts.includes('Tone is warm.'), true);
-  assert.equal(texts.some(text => /setvar|getvar|nothing/.test(text)), false);
+  assert.equal(texts.includes('{{setvar::tone::warm}}'), true);
+  assert.equal(texts.includes('Tone is {{getvar::tone}}.'), true);
+  assert.equal(context.blocks.find(block => block.text === '{{setvar::tone::warm}}').enabled, true);
+  assert.equal(context.blocks.find(block => block.text === '{{setvar::tone::warm}}').label, 'Warm');
+  assert.equal(context.blocks.find(block => block.text === 'Tone is {{getvar::tone}}.').label, 'Tone');
+  assert.equal(context.blocks.find(block => block.text === '{{setvar::tone::cold}}').enabled, false);
+  assert.equal(byField('character.personality').label, 'Personality');
+  assert.equal(byField('lorebook.before_char').kind, 'field');
+  assert.equal(byField('lorebook.before_char').label, 'Lorebooks: Before character');
+  assert.equal(byField('lorebook.before_char').role, 'system');
+  assert.equal(byField('lorebook.after_char').kind, 'field');
+  assert.equal(byField('lorebook.after_char').label, 'Lorebooks: After character');
+  const comment = context.blocks.find(block => block.kind === 'comment');
+  assert.equal(comment.text, 'nothing');
+  assert.equal(comment.label, 'Empty');
+  assert.equal(texts.some(text => /nothing/.test(text)), false);
   assert.equal(texts.includes('Jail for {{char}}.'), true);
 
   const chat = context.blocks.findIndex(block => block.kind === 'chat');

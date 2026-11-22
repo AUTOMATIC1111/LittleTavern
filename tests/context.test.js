@@ -33,7 +33,7 @@ test('saves and reloads a normalized context', async () => {
   const saved = await contextStore.saveContext(user, {
     merge: 'strict',
     blocks: [
-      { id: 'description', kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
+      { id: 'description', kind: 'field', enabled: true, role: 'system', label: 'Description', field: 'character.description', before: '<description>', after: '</description>' },
       { id: 'chat', kind: 'chat', enabled: false },
       { id: 'chat-copy', kind: 'chat', enabled: true },
       { id: 'input', kind: 'input', enabled: false },
@@ -50,6 +50,7 @@ test('saves and reloads a normalized context', async () => {
   assert.equal(blockKinds(saved).filter(kind => kind === 'chat').length, 1);
   assert.equal(blockKinds(saved).filter(kind => kind === 'input').length, 1);
   assert.equal(saved.blocks.find(block => block.kind === 'chat').enabled, true);
+  assert.equal(saved.blocks.find(block => block.id === 'description').label, 'Description');
   const inputBlock = saved.blocks.find(block => block.kind === 'input');
   assert.equal(inputBlock.enabled, true);
   assert.equal(inputBlock.role, 'user');

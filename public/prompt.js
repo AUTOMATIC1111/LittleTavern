@@ -16,6 +16,10 @@ const MERGE_ROLES = new Set(['system', 'user', 'assistant']);
 const CHARACTER_FIELD_IDS = new Set(['character.description', 'character.personality', 'character.scenario']);
 const EXAMPLE_FIELD_ID = 'character.mes_example';
 const AUTHOR_NOTE_FIELD_ID = 'character.post_history_instructions';
+const LOREBOOK_FIELD_POSITIONS = {
+  'lorebook.before_char': 'before_char',
+  'lorebook.after_char': 'after_char'
+};
 
 function messageImageUrls(message, imageUrls) {
   if (!(imageUrls instanceof Map)) return [];
@@ -251,6 +255,15 @@ function pushLorebookGroup(rendered, segments, group) {
   segments.push({ category: 'lorebook', text: group.text });
 }
 
+function explicitLorebookPositions(blocks) {
+  const positions = new Set();
+  for (const block of blocks) {
+    const position = LOREBOOK_FIELD_POSITIONS[block.field];
+    if (position) positions.add(position);
+  }
+  return positions;
+}
+
 function insertLorebookGroup(rendered, segments, groups, placed, key) {
   if (placed.has(key)) return;
   const group = groups.find(item => item.key === key);
@@ -294,18 +307,19 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
   const groups = lorebookGroups(lorebook, layout.lorebookMessage, name, userName);
   const placed = new Set();
   const anchors = lorebookAnchors(layout.blocks);
+  const explicitLorebook = explicitLorebookPositions(layout.blocks);
 
   for (let index = 0; index < layout.blocks.length; index += 1) {
     const block = layout.blocks[index];
     if (block.enabled === false || block.kind === 'comment') continue;
 
-    if (index === anchors.characterStart) insertLorebookGroup(rendered, segments, groups, placed, 'before_char');
+    if (!explicitLorebook.has('before_char') && index === anchors.characterStart) insertLorebookGroup(rendered, segments, groups, placed, 'before_char');
     if (index === anchors.authorNote) insertLorebookGroup(rendered, segments, groups, placed, '2');
     if (index === anchors.example) insertLorebookGroup(rendered, segments, groups, placed, '5');
 
     if (block.kind === 'chat') {
-      if (anchors.characterStart === -1) insertLorebookGroup(rendered, segments, groups, placed, 'before_char');
-      if (anchors.characterEnd === -1) insertLorebookGroup(rendered, segments, groups, placed, 'after_char');
+      if (anchors.characterStart === -1 && !explicitLorebook.has('before_char')) insertLorebookGroup(rendered, segments, groups, placed, 'before_char');
+      if (anchors.characterEnd === -1 && !explicitLorebook.has('after_char')) insertLorebookGroup(rendered, segments, groups, placed, 'after_char');
       if (anchors.authorNote === -1) {
         insertLorebookGroup(rendered, segments, groups, placed, '2');
         insertLorebookGroup(rendered, segments, groups, placed, '3');
@@ -319,6 +333,17 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
     } else if (block.kind === 'input') {
       appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls);
     } else if (block.kind === 'field') {
+      const lorebookPosition = LOREBOOK_FIELD_POSITIONS[block.field];
+      if (lorebookPosition) {
+        const group = groups.find(item => item.key === lorebookPosition);
+        if (!group || placed.has(group.key)) continue;
+        placed.add(group.key);
+        const content = `${substitute(block.before, name, userName)}${group.text}${substitute(block.after, name, userName)}`;
+        if (!content.trim()) continue;
+        rendered.push({ message: { role: block.role, content }, mergeable: true, lorebook: true });
+        segments.push({ category: 'lorebook', text: content });
+        continue;
+      }
       const raw = block.field === 'persona'
         ? renderPersonaContent(layout, character, userName, persona)
         : fieldValue(block.field, character, userName, persona);
@@ -334,7 +359,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
       segments.push({ category: roleCategory(block.role), text: content });
     }
 
-    if (index === anchors.characterEnd - 1) insertLorebookGroup(rendered, segments, groups, placed, 'after_char');
+    if (!explicitLorebook.has('after_char') && index === anchors.characterEnd - 1) insertLorebookGroup(rendered, segments, groups, placed, 'after_char');
     if (index === anchors.authorNote) insertLorebookGroup(rendered, segments, groups, placed, '3');
     if (index === anchors.example) insertLorebookGroup(rendered, segments, groups, placed, '6');
   }
@@ -342,7 +367,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
   insertDepthLorebook(rendered, segments, groups, placed);
 
   for (const group of groups) {
-    if (placed.has(group.key)) continue;
+    if (placed.has(group.key) || explicitLorebook.has(group.key)) continue;
     placed.add(group.key);
     pushLorebookGroup(rendered, segments, group);
   }
