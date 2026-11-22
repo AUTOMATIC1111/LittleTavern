@@ -378,10 +378,24 @@ function validateEvent(name, handler) {
   if (typeof handler !== 'function') throw new Error('Event handler must be a function');
 }
 
-function showToastNotification(type, message, title) {
+function normalizeToastAction(action) {
+  if (action === undefined) return undefined;
+  if (!action || typeof action !== 'object' || Array.isArray(action)) {
+    throw new Error('Toast action must be an object');
+  }
+  if (typeof action.label !== 'string' || !action.label.trim()) {
+    throw new Error('Toast action label is required');
+  }
+  if (typeof action.run !== 'function') {
+    throw new Error('Toast action run must be a function');
+  }
+  return { label: action.label.trim(), run: action.run };
+}
+
+function showToastNotification(type, message, title, action) {
   if (typeof message !== 'string' || !message.trim()) throw new Error('Toast message is required');
   if (title !== undefined && typeof title !== 'string') throw new Error('Toast title must be a string');
-  showToast({ type, title: title || '', message });
+  showToast({ type, title: title || '', message, action: normalizeToastAction(action) });
 }
 
 function validatePromptTransform(transform) {
@@ -1216,18 +1230,21 @@ export const api = Object.freeze({
 
     /**
      * Show a toast notification.
+     * An optional action button keeps the toast open until it is dismissed.
      * @param {string} message
      * @param {string} [title] Defaults to Info or Error.
+     * @param {{label: string, run: () => void|Promise<void>}} [action]
      * @example
      * api.ui.toast.info('Saved');
      * api.ui.toast.error('The roll failed.', 'Warning');
+     * api.ui.toast.error('Cache break detected.', 'Cache', { label: 'View diff', run: () => {} });
      */
     toast: Object.freeze({
-      info(message, title = 'Info') {
-        showToastNotification('info', message, title);
+      info(message, title = 'Info', action) {
+        showToastNotification('info', message, title, action);
       },
-      error(message, title = 'Error') {
-        showToastNotification('error', message, title);
+      error(message, title = 'Error', action) {
+        showToastNotification('error', message, title, action);
       }
     })
   }),
@@ -1349,6 +1366,9 @@ export const api = Object.freeze({
      * - generationCanceled: { chat: ChatInfo }
      * - composerChanged: { text: string }
      * - backgroundsChanged: { image: Object|null }
+     * - requestPrepared: { messages: Object[], tools?: Object[], model?: string }
+     *   Fires before every generation request is sent, including tool rounds
+     *   and extension stream calls. Treat the payload as read-only.
      * @param {string} name
      * @param {(payload: any) => void} handler
      * @returns {() => void} Unsubscribe function.

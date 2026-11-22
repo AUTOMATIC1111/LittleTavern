@@ -1,0 +1,5 @@
+{
+  "name": "Cache alert",
+  "version": "1.0.0",
+  "description": "Detect generation requests that no longer share a usable prompt prefix with similar recent requests."
+}

@@ -5128,6 +5128,22 @@ small {
   white-space: pre-wrap;
 }
 
+.toast-action {
+  margin-top: 8px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .toast-close {
   flex: 0 0 auto;
   margin-left: auto;

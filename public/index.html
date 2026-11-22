@@ -1565,6 +1565,7 @@
                   <div class="toast-body">
                     <div class="toast-title">{{ toast.title }}</div>
                     <div class="toast-msg">{{ toast.message }}</div>
+                    <button v-if="toast.action" type="button" class="toast-action" @click="runToastAction(toast)">{{ toast.action.label }}</button>
                   </div>
                 </div>
                 <small class="toast-history-time">{{ formatToastTime(toast.timestamp) }}</small>
@@ -1586,6 +1587,7 @@
           <div class="toast-body">
             <div class="toast-title">{{ toast.title }}</div>
             <div class="toast-msg">{{ toast.message }}</div>
+            <button v-if="toast.action" type="button" class="toast-action" @click="runToastAction(toast)">{{ toast.action.label }}</button>
           </div>
           <button type="button" class="toast-close" title="Dismiss" aria-label="Dismiss toast" @click="dismissToast(toast)">
             <span class="icon icon-close" aria-hidden="true"></span>

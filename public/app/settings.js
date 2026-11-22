@@ -391,7 +391,7 @@ export const settingsMethods = {
   toggleToasts() {
     this.toggleRightPanel('toasts');
   },
-  showToast({ type = 'info', title = '', message = '' } = {}) {
+  showToast({ type = 'info', title = '', message = '', action = null } = {}) {
     const toastType = type === 'error' ? 'error' : 'info';
     const toast = {
       id: ++this.toastSeq,
@@ -402,13 +402,17 @@ export const settingsMethods = {
       leaving: false,
       timer: null
     };
+    if (action && typeof action.label === 'string' && action.label.trim() && typeof action.run === 'function') {
+      toast.action = { label: action.label.trim(), run: action.run };
+    }
     this.activeToasts.push(toast);
     this.toastHistory.unshift({
       id: toast.id,
       type: toast.type,
       title: toast.title,
       message: toast.message,
-      timestamp: toast.timestamp
+      timestamp: toast.timestamp,
+      action: toast.action
     });
     if (this.toastHistory.length > 20) this.toastHistory.length = 20;
     const duration = Math.max(1, Number(this.uiSettings.toastDuration) || 3.5) * 1000;
@@ -426,6 +430,17 @@ export const settingsMethods = {
       const index = this.activeToasts.indexOf(toast);
       if (index !== -1) this.activeToasts.splice(index, 1);
     }, removeAfter);
+  },
+  async runToastAction(toast) {
+    if (!toast || !toast.action) return;
+    const action = toast.action;
+    const active = this.activeToasts.find(item => item.id === toast.id);
+    if (active) this.dismissToast(active);
+    try {
+      await action.run();
+    } catch (error) {
+      this.showError(error.message);
+    }
   },
   showErrorToast() {
     this.showToast({ type: 'error', title: 'Error', message: 'Something went wrong. Please try again.' });

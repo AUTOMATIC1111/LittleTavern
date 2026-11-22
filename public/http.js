@@ -1,3 +1,5 @@
+import { emit as emitExtensionEvent } from './extension-core/events.js';
+
 function requestFailure(method, path, message, status) {
   const error = new Error(`${method} ${path} failed: ${message}`);
   if (status) error.status = status;
@@ -144,12 +146,18 @@ export const api = {
 
 export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {
   const path = '/api/generate';
+  const body = { messages, ...requestOptions };
+  emitExtensionEvent('requestPrepared', {
+    messages: body.messages,
+    tools: body.tools,
+    model: body.model
+  });
   let response;
   try {
     response = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages, ...requestOptions }),
+      body: JSON.stringify(body),
       signal
     });
   } catch (error) {
