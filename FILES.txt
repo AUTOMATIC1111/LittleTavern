@@ -83,6 +83,7 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, block labels, field registry, extension prompt preservation, normalization, and template import/export
+public/macros.js: execution-scoped macro resolution with utility, identity, deterministic roll and pick, and transient variable macros
 public/prompt.js: prompt assembly for generation with explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
@@ -198,6 +199,7 @@ tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 tests/prompt.test.js: prompt assembly and author note depth tests
+tests/macros.test.js: macro resolution, deterministic rolls and picks, transient variables, and cross-block prompt tests
 tests/lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests

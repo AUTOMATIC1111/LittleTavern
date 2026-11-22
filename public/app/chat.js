@@ -189,7 +189,7 @@ export const chatMethods = {
         draft: true
       };
       this.draftMessage = '';
-      this.chatHeader = { chat_metadata: {}, user_name: 'unused', character_name: 'unused' };
+      this.chatHeader = { chat_metadata: { macro_seed: this.newMacroSeed() }, user_name: 'unused', character_name: 'unused' };
       this.chatRevision = null;
       this.chatWarnings = [];
       this.messages = available.length > 0 ? [createGreetingMessage(card.name, available)] : [];
@@ -445,6 +445,16 @@ export const chatMethods = {
     const key = this.chatDraftKey();
     this.draftMessage = key ? readChatDraft(localStorage, this.user, key.characterId, key.chatName) : '';
   },
+  newMacroSeed() {
+    const cryptoApi = globalThis.crypto;
+    if (cryptoApi && typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID();
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  },
+  macroSeed() {
+    const stored = this.chatHeader?.chat_metadata?.macro_seed;
+    if (typeof stored === 'string' && stored) return stored;
+    return this.selectedChat?.name || '';
+  },
   chatInfo() {
     if (!this.selectedChat || !this.selectedCharacter) return null;
     return {
@@ -531,7 +541,8 @@ export const chatMethods = {
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,
       continuation: this.effectiveContextDoc ? false : continuation,
-      imageUrls
+      imageUrls,
+      chatSeed: this.macroSeed()
     });
     return built;
   },

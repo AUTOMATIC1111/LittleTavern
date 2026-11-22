@@ -1,4 +1,5 @@
 import { isPlainObject } from './primitives.js';
+import { MacroRun } from './macros.js';
 
 export const CONTEXT_FORMAT = 'littletavern.context';
 export const CONTEXT_VERSION = 1;
@@ -357,17 +358,18 @@ export function parseContextTemplate(text) {
   return normalizeContextDocument(parsed);
 }
 
-export function substitute(text, characterName, userName) {
-  return String(text ?? '')
-    .replace(/\{\{char\}\}/gi, characterName)
-    .replace(/\{\{user\}\}/gi, userName);
+export function substitute(text, characterName, userName, run) {
+  const active = run && typeof run.resolve === 'function'
+    ? run
+    : new MacroRun({ characterName, userName });
+  return active.resolve(text);
 }
 
 function personaSelected(persona) {
   return Array.isArray(persona?.personaFields) ? persona.personaFields : ['description'];
 }
 
-export function buildPersonaText(persona, characterName, userName) {
+export function buildPersonaText(persona, characterName, userName, run) {
   if (!persona) return '';
   const selected = personaSelected(persona);
   const parts = [];
@@ -375,13 +377,13 @@ export function buildPersonaText(persona, characterName, userName) {
     if (!selected.includes(field)) continue;
     const text = String(persona[field] ?? '').trim();
     if (!text) continue;
-    parts.push(`${label}: ${substitute(text, characterName, userName)}`);
+    parts.push(`${label}: ${substitute(text, characterName, userName, run)}`);
   }
   if (!parts.length) return '';
   return `User persona (${persona.name || userName}):\n${parts.join('\n\n')}`;
 }
 
-export function fieldValue(fieldId, character, userName, persona) {
+export function fieldValue(fieldId, character, userName, persona, run) {
   const name = character?.name || 'Character';
   const systemPrompt = String(character?.system_prompt ?? '');
   switch (fieldId) {
@@ -398,7 +400,7 @@ export function fieldValue(fieldId, character, userName, persona) {
     case 'character.post_history_instructions':
       return String(character?.post_history_instructions ?? '');
     case 'persona':
-      return buildPersonaText(persona, name, userName);
+      return buildPersonaText(persona, name, userName, run);
     case 'persona.name':
       return String(persona?.name ?? '');
     case 'persona.description':
