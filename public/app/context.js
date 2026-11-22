@@ -44,6 +44,7 @@ export const contextMethods = {
     this.contextNameDraft = '';
     this.contextBaseline = null;
     this.contextDoc = null;
+    this.contextPromptAutoOn = {};
     this.contextError = '';
     try {
       const data = await httpApi.contexts();
@@ -80,6 +81,7 @@ export const contextMethods = {
     this.contextNameDraft = entry.name;
     this.contextBaseline = cloneContext(entry.doc);
     this.contextDoc = cloneContext(entry.doc);
+    this.resetContextPromptAuto();
     this.ensureContextBlocks(this.contextBaseline);
     this.ensureContextBlocks(this.contextDoc);
     this.ensureContextPrompts(this.contextBaseline);
@@ -228,6 +230,7 @@ export const contextMethods = {
     this.contextNameDraft = name;
     this.contextDoc = cloneContext(doc);
     this.contextBaseline = cloneContext(doc);
+    this.contextPromptAutoOn = {};
     this.contextError = '';
     const saved = await this.persistContexts();
     if (saved) this.$nextTick(() => this.resizeAutosizeTextareas());
@@ -237,6 +240,7 @@ export const contextMethods = {
     if (!this.contextBaseline) return;
     this.contextDoc = cloneContext(this.contextBaseline);
     this.contextNameDraft = this.contextOriginalName;
+    this.resetContextPromptAuto();
     this.contextError = '';
     this.$nextTick(() => this.resizeAutosizeTextareas());
   },
@@ -361,10 +365,43 @@ export const contextMethods = {
     if (target < 0) target = 0;
     blocks.splice(target, 0, moving);
   },
+  resetContextPromptAuto() {
+    this.contextPromptAutoOn = {};
+  },
+  toggleContextPrompt(key) {
+    const entry = this.contextDoc?.prompts?.[key];
+    if (!entry) return;
+    entry.enabled = entry.enabled !== true;
+    delete this.contextPromptAutoOn[key];
+  },
+  setContextPromptText(key, value) {
+    const entry = this.contextDoc?.prompts?.[key];
+    if (!entry) return;
+    const original = this.contextBaseline?.prompts?.[key]?.text;
+    const autoOn = this.contextPromptAutoOn[key] === true;
+    entry.text = value;
+    if (typeof original !== 'string') return;
+    if (entry.enabled !== true && value !== original) {
+      entry.enabled = true;
+      this.contextPromptAutoOn[key] = true;
+      return;
+    }
+    if (autoOn && entry.enabled === true && value === original) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn[key];
+    }
+  },
   revertLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     if (!definition || !this.contextDoc) return;
-    this.contextDoc.prompts[key].text = definition.text;
+    const entry = this.contextDoc.prompts[key];
+    if (!entry) return;
+    entry.text = definition.text;
+    const original = this.contextBaseline?.prompts?.[key]?.text;
+    if (this.contextPromptAutoOn[key] === true && entry.enabled === true && typeof original === 'string' && entry.text === original) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn[key];
+    }
   },
   resetSystemMessage() {
     if (!this.contextDoc) return;

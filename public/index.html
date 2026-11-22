@@ -1117,7 +1117,7 @@
                   <template v-for="entry in contextPromptEntries" :key="entry.key">
                   <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ changed: contextPromptChanged(entry.key) }">
                     <div class="context-handle">
-                      <button type="button" class="context-toggle" :class="{ on: contextDoc.prompts[entry.key].enabled === true }" :aria-pressed="contextDoc.prompts[entry.key].enabled === true" :title="contextDoc.prompts[entry.key].enabled === true ? 'Use this prompt override' : 'Use the default prompt'" @click="contextDoc.prompts[entry.key].enabled = contextDoc.prompts[entry.key].enabled !== true">{{ contextDoc.prompts[entry.key].enabled === true ? 'ON' : 'OFF' }}</button>
+                      <button type="button" class="context-toggle" :class="{ on: contextDoc.prompts[entry.key].enabled === true }" :aria-pressed="contextDoc.prompts[entry.key].enabled === true" :title="contextDoc.prompts[entry.key].enabled === true ? 'Use this prompt override' : 'Use the default prompt'" @click="toggleContextPrompt(entry.key)">{{ contextDoc.prompts[entry.key].enabled === true ? 'ON' : 'OFF' }}</button>
                     </div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
@@ -1130,7 +1130,7 @@
                           <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
                         </div>
                       </div>
-                      <textarea v-autosize v-model="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label"></textarea>
+                      <textarea v-autosize :value="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label" @input="setContextPromptText(entry.key, $event.target.value)"></textarea>
                     </div>
                   </article>
                   </template>

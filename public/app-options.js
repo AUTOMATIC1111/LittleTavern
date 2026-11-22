@@ -320,6 +320,7 @@ export const appOptions = {
       contextNameDraft: '',
       contextError: '',
       contextSaving: false,
+      contextPromptAutoOn: {},
       contextBuilderTab: 'layout',
       chatboxMenuOpen: false,
       messageMenuIndex: null,

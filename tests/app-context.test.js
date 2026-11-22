@@ -202,6 +202,43 @@ test('adds registered extension blocks before input and hides them when unregist
   }
 });
 
+test('auto-enables prompt overrides when edited and restores OFF when reverted', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const doc = createDefaultContext();
+    doc.prompts.impersonate = { enabled: false, role: 'user', text: 'ORIGINAL' };
+    harness.app.contextDoc = doc;
+    harness.app.contextBaseline = JSON.parse(JSON.stringify(doc));
+    harness.app.resetContextPromptAuto();
+
+    harness.app.setContextPromptText('impersonate', 'CHANGED');
+    assert.equal(doc.prompts.impersonate.enabled, true);
+    assert.equal(harness.app.contextPromptAutoOn.impersonate, true);
+
+    harness.app.setContextPromptText('impersonate', 'ORIGINAL');
+    assert.equal(doc.prompts.impersonate.enabled, false);
+    assert.equal(harness.app.contextPromptAutoOn.impersonate, undefined);
+
+    harness.app.setContextPromptText('impersonate', 'CHANGED');
+    harness.app.toggleContextPrompt('impersonate');
+    harness.app.toggleContextPrompt('impersonate');
+    harness.app.setContextPromptText('impersonate', 'ORIGINAL');
+    assert.equal(doc.prompts.impersonate.enabled, true);
+
+    doc.prompts.impersonate = { enabled: true, role: 'user', text: 'SAVED' };
+    harness.app.contextBaseline.prompts.impersonate = { enabled: true, role: 'user', text: 'SAVED' };
+    harness.app.resetContextPromptAuto();
+    harness.app.setContextPromptText('impersonate', 'CHANGED');
+    harness.app.setContextPromptText('impersonate', 'SAVED');
+    assert.equal(doc.prompts.impersonate.enabled, true);
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('updates legacy extension block text but keeps custom text', async () => {
   resetExtensionState();
   enabledExtensionIds.add('test');
