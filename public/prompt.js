@@ -354,10 +354,55 @@ function buildLayoutPrompt(character, userName, messages, persona, options) {
   appendMessagesToRendered(rendered, segments, options.append);
 
   return {
-    messages: wrapLooseSystemMessages(mergeRendered(rendered, layout.merge), layout.systemMessage),
+    messages: finalizeRenderedMessages(rendered, layout),
     segments,
     lorebook
   };
+}
+
+function finalizeRenderedMessages(rendered, layout) {
+  const prepared = layout.merge === 'strict'
+    ? hoistStrictSystems(rendered)
+    : { items: rendered, merge: layout.merge !== 'off' };
+  const wrapped = wrapLooseSystemItems(prepared.items, layout.systemMessage);
+  const merged = prepared.merge ? mergeAdjacent(wrapped) : wrapped;
+  return merged.map(item => item.message);
+}
+
+function hoistStrictSystems(items) {
+  const systems = items.filter(item => item.message.role === 'system' && item.roleFixed !== true);
+  if (systems.length === 0) return { items, merge: true };
+  if (systems.some(item => typeof item.message.content !== 'string')) return { items, merge: true };
+  const content = systems.map(item => item.message.content).join('\n\n');
+  const rest = items.filter(item => item.message.role !== 'system' || item.roleFixed === true);
+  return {
+    items: [{ message: { role: 'system', content }, mergeable: true }, ...rest],
+    merge: true
+  };
+}
+
+function wrapLooseSystemItems(items, systemMessage) {
+  const before = String(systemMessage?.before ?? '');
+  const after = String(systemMessage?.after ?? '');
+  let seenNonSystem = false;
+  return items.map(item => {
+    const message = item.message;
+    if (message?.role !== 'system') {
+      seenNonSystem = true;
+      return item;
+    }
+    if (!seenNonSystem) return item;
+    if (typeof message.content !== 'string') return item;
+    if (item.lorebook === true || item.roleFixed === true) return item;
+    return {
+      ...item,
+      message: {
+        ...message,
+        role: 'user',
+        content: `${before}${message.content}${after}`
+      }
+    };
+  });
 }
 
 function renderPersonaContent(layout, character, userName, persona) {
@@ -455,13 +500,6 @@ function roleCategory(role) {
   return 'system';
 }
 
-function mergeRendered(rendered, mode) {
-  if (mode === 'off') return rendered.map(item => ({ ...item }));
-  let items = mergeAdjacent(rendered);
-  if (mode === 'strict') items = mergeStrict(items);
-  return items;
-}
-
 function mergeAdjacent(items) {
   const output = [];
   for (const item of items) {
@@ -482,19 +520,6 @@ function mergeAdjacent(items) {
   return output;
 }
 
-function mergeStrict(items) {
-  const systems = items.filter(item => item.message.role === 'system' && item.roleFixed !== true);
-  if (systems.length === 0) return mergeAdjacent(items);
-  if (systems.some(item => typeof item.message.content !== 'string')) return mergeAdjacent(items);
-  if (systems.length === 1 && items[0] === systems[0]) return items;
-  const content = systems.map(item => item.message.content).join('\n\n');
-  const rest = items.filter(item => item.message.role !== 'system' || item.roleFixed === true);
-  return mergeAdjacent([
-    { message: { role: 'system', content }, mergeable: true },
-    ...rest
-  ]);
-}
-
 function canMerge(left, right) {
   if (!left.mergeable || !right.mergeable) return false;
   if (left.message.role !== right.message.role) return false;
@@ -502,27 +527,6 @@ function canMerge(left, right) {
   if (typeof left.message.content !== 'string' || typeof right.message.content !== 'string') return false;
   if (left.message.reasoning_content || right.message.reasoning_content) return false;
   return true;
-}
-
-function wrapLooseSystemMessages(items, systemMessage) {
-  const before = String(systemMessage?.before ?? '');
-  const after = String(systemMessage?.after ?? '');
-  let seenNonSystem = false;
-  return items.map(item => {
-    const message = item.message;
-    if (message?.role !== 'system') {
-      seenNonSystem = true;
-      return message;
-    }
-    if (!seenNonSystem) return message;
-    if (typeof message.content !== 'string') return message;
-    if (item.lorebook === true || item.roleFixed === true) return message;
-    return {
-      ...message,
-      role: 'user',
-      content: `${before}${message.content}${after}`
-    };
-  });
 }
 
 function toolResultText(part) {

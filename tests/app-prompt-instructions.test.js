@@ -25,14 +25,14 @@ test('appends included extension prompts only for generation and swipes', async 
 
   try {
     const generation = await app.assemblePrompt({ mode: 'generation' });
-    assert.equal(generation.messages.at(-1).content, '<System>APPENDED INSTRUCTION</System>');
+    assert.match(generation.messages.at(-1).content, /<System>APPENDED INSTRUCTION<\/System>$/);
     assert.deepEqual(generation.segments.at(-1), { category: 'extension', text: 'APPENDED INSTRUCTION' });
 
     const swipe = await app.assemblePrompt({ mode: 'swipe' });
-    assert.equal(swipe.messages.at(-1).content, '<System>APPENDED INSTRUCTION</System>');
+    assert.match(swipe.messages.at(-1).content, /<System>APPENDED INSTRUCTION<\/System>$/);
 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
-    assert.notEqual(inspect.messages.at(-1).content, '<System>APPENDED INSTRUCTION</System>');
+    assert.doesNotMatch(inspect.messages.at(-1).content, /APPENDED INSTRUCTION/);
   } finally {
     await harness.dispose();
     resetExtensionState();
@@ -58,11 +58,11 @@ test('prompt context view includes generation-only appended prompts', async () =
 
   try {
     const context = await app.extensionBuildMessageContext(0);
-    assert.equal(context.messages.at(-1).content, '<System>VIEW INSTRUCTION</System>');
+    assert.match(context.messages.at(-1).content, /<System>VIEW INSTRUCTION<\/System>$/);
     assert.deepEqual(context.segments.at(-1), { category: 'extension', text: 'VIEW INSTRUCTION' });
 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
-    assert.notEqual(inspect.messages.at(-1).content, '<System>VIEW INSTRUCTION</System>');
+    assert.doesNotMatch(inspect.messages.at(-1).content, /VIEW INSTRUCTION/);
   } finally {
     await harness.dispose();
     resetExtensionState();

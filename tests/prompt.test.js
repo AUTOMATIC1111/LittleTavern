@@ -346,6 +346,32 @@ test('appends lifecycle messages through the layout merge', () => {
   assert.deepEqual(built.segments.slice(-1), [{ category: 'continuation', text: 'Continue.' }]);
 });
 
+test('merges a wrapped trailing system section into the preceding user message', () => {
+  const layout = normalizeContextDocument({
+    merge: 'adjacent',
+    systemMessage: { before: '<System>', after: '</System>' },
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
+    { is_user: true, mes: 'Hi.' }
+  ], null, {
+    layout,
+    inputIndex: 0,
+    append: [{ role: 'system', text: 'Late rules.', category: 'extension' }]
+  });
+
+  assert.deepEqual(built.messages, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'user', content: 'Hi.\n\n<System>Late rules.</System>' }
+  ]);
+  assert.deepEqual(built.segments.slice(-1), [{ category: 'extension', text: 'Late rules.' }]);
+});
+
 test('wraps system sections that appear after the start of the context', () => {
   const layout = normalizeContextDocument({
     merge: 'off',
