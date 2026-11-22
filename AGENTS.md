@@ -20,9 +20,7 @@ I really don't like when elements move down in UI due to something appearing, es
 
 All SVG belong in CSS, never in HTML or JS.
 
-Restart server after making changes that rely on server.
-
-To restart the server: kill in one command, then start with the simple nohup ... & echo $! command in a separate call, or else it hangs and waits forever.
+Restart server after making changes that rely on server: `node localscripts/server.js` (this command can also be used to start it).
 
 Don't be too hasty to implement things. If something has a hidden cost that the user may not realize, it's better to talk about it to him rather than blindly start working.
 
