@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { effect } from 'vue';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { applySettingsDrafts, clearSettingsDrafts, openSettingsDraft, revertSettingsDrafts } from '../public/settings-draft.js';
+import { MacroRun } from '../public/macros.js';
 
 function storageEnvironment(initial) {
   const env = createBrowserEnvironment();
@@ -73,6 +74,30 @@ test('dirty state stays reactive after applying', async () => {
     assert.equal(seen.includes(true), true);
     assert.equal(seen.at(-1), false);
     assert.equal(settings.changed('format'), false);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('publishes applied values to getopt and hides declared secret paths', async () => {
+  const { env } = storageEnvironment({ count: 3, token: 'secret-value' });
+  try {
+    const settings = await openSettingsDraft({
+      id: 'test',
+      defaults: { count: 1, token: '' },
+      normalize: value => ({ count: value.count, token: value.token }),
+      secret: ['token']
+    });
+    const run = new MacroRun();
+
+    assert.equal(run.resolve('{{getopt::test.count}}'), '3');
+    assert.equal(run.resolve('{{getopt::test.token}}'), '');
+    assert.equal(run.resolve('{{getopt::test.constructor}}'), '');
+
+    settings.draft.count = 7;
+    await applySettingsDrafts();
+    assert.equal(run.resolve('{{getopt::test.count}}'), '7');
   } finally {
     clearSettingsDrafts();
     env.restore();

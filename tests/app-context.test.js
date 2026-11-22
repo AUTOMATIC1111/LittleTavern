@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
+import { enabledExtensionIds, registerContextBlock } from '../public/extension-core/registry.js';
 import { createDefaultContext, serializeContextTemplate } from '../public/context.js';
+import { resetExtensionState } from './support/reset.js';
 
 function contextEnvironment() {
   const env = createBrowserEnvironment();
@@ -153,6 +155,81 @@ test('imports a SillyTavern preset as a new context builder', async () => {
     assert.equal(harness.request('PUT', '/api/context').json.active, 'Marinara');
   } finally {
     await harness.dispose();
+  }
+});
+
+test('adds registered extension blocks before input and hides them when unregistered', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const unregister = registerContextBlock({
+      id: 'test.nudge',
+      label: 'Test nudge',
+      description: 'Placed by the test extension.',
+      text: 'NUDGE TEXT',
+      role: 'system',
+      place: 'beforeInput',
+      removable: false,
+      modes: ['generation']
+    });
+    await harness.settle();
+
+    const blocks = harness.app.contextDoc.blocks;
+    const nudge = blocks.find(block => block.kind === 'test.nudge');
+    assert.ok(nudge);
+    assert.equal(nudge.text, 'NUDGE TEXT');
+    assert.equal(nudge.role, 'system');
+    assert.equal(blocks.indexOf(nudge), blocks.findIndex(block => block.kind === 'input') - 1);
+    assert.equal(harness.app.contextBlockLabel(nudge), 'Test nudge');
+    assert.equal(harness.app.contextBlockDescription(nudge), 'Placed by the test extension.');
+    assert.equal(harness.app.contextBlockRemovable(nudge), false);
+    assert.equal(harness.app.contextVisibleBlocks.includes(nudge), true);
+    assert.equal(nudge.requires, 'test');
+
+    enabledExtensionIds.delete('test');
+    assert.equal(harness.app.contextVisibleBlocks.includes(nudge), false);
+    enabledExtensionIds.add('test');
+    assert.equal(harness.app.contextVisibleBlocks.includes(nudge), true);
+
+    unregister();
+    await harness.settle();
+    assert.equal(harness.app.contextVisibleBlocks.some(block => block.kind === 'test.nudge'), false);
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('updates legacy extension block text but keeps custom text', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  const register = () => registerContextBlock({
+    id: 'test.nudge',
+    label: 'Test nudge',
+    text: 'NEW TEXT',
+    role: 'system',
+    legacyTexts: ['OLD TEXT']
+  });
+  try {
+    await harness.app.loadContext();
+    const unregister = register();
+    await harness.settle();
+    const nudge = harness.app.contextDoc.blocks.find(block => block.kind === 'test.nudge');
+    nudge.text = 'OLD TEXT';
+    unregister();
+    register();
+    await harness.settle();
+    assert.equal(nudge.text, 'NEW TEXT');
+
+    nudge.text = 'CUSTOM TEXT';
+    harness.app.ensureContextBlocks(harness.app.contextDoc);
+    assert.equal(nudge.text, 'CUSTOM TEXT');
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
   }
 });
 

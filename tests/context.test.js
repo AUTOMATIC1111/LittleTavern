@@ -198,6 +198,19 @@ test('collapses persona fields into one persona block', () => {
   assert.equal(shared.FIELD_DEFINITIONS.filter(field => field.id.startsWith('persona')).length, 1);
 });
 
+test('keeps extension dependencies on blocks', () => {
+  const normalized = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'autosuggest.nudge', text: 'Nudge.' },
+      { kind: 'text', text: 'Dependent text.', requires: 'autosuggest' },
+      { kind: 'chat' },
+      { kind: 'input' }
+    ]
+  });
+  assert.equal(normalized.blocks.find(block => block.kind === 'autosuggest.nudge').requires, 'autosuggest');
+  assert.equal(normalized.blocks.find(block => block.text === 'Dependent text.').requires, 'autosuggest');
+});
+
 test('migrates character identity and name field blocks', () => {
   const normalized = shared.normalizeContextDocument({
     blocks: [
@@ -216,11 +229,15 @@ test('migrates character identity and name field blocks', () => {
   assert.equal(normalized.blocks.some(block => block.field === 'character.identity'), false);
 });
 
-test('defaults to one system identity and user fields', () => {
+test('defaults to one system identity, inline definitions, and user fields', () => {
   const context = shared.createDefaultContext();
   assert.equal(context.blocks[0].kind, 'text');
   assert.equal(context.blocks[0].role, 'system');
-  const fields = context.blocks.filter(block => block.kind === 'field');
+  const inlineDefinitions = context.blocks.find(block => block.field === shared.INLINE_DEFINITIONS_FIELD_ID);
+  assert.ok(inlineDefinitions);
+  assert.equal(inlineDefinitions.role, 'system');
+  assert.equal(context.blocks.indexOf(inlineDefinitions), 1);
+  const fields = context.blocks.filter(block => block.kind === 'field' && block.field !== shared.INLINE_DEFINITIONS_FIELD_ID);
   assert.ok(fields.length > 0);
   assert.ok(fields.every(block => block.role === 'user'));
   assert.ok(context.blocks.some(block => block.field === 'character.mes_example'));

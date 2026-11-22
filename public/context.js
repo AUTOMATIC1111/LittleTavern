@@ -36,7 +36,10 @@ export const ROLE_OPTIONS = [
   { id: 'assistant', label: 'Assistant' }
 ];
 
+export const INLINE_DEFINITIONS_FIELD_ID = 'inline.definitions';
+
 export const FIELD_DEFINITIONS = [
+  { id: INLINE_DEFINITIONS_FIELD_ID, label: 'Inline function calling definitions', description: 'Definitions for functions that extensions ask the model to call inline in its reply text.' },
   { id: 'character.description', label: 'Description', description: 'Description text from the character definition.' },
   { id: 'character.personality', label: 'Personality', description: 'Personality text from the character definition.' },
   { id: 'character.scenario', label: 'Scenario', description: 'Scenario text from the character definition.' },
@@ -106,11 +109,27 @@ const FIELD_IDS = new Set(FIELD_DEFINITIONS.map(field => field.id));
 const KIND_IDS = new Set(BLOCK_KINDS);
 const ROLE_IDS = new Set(BLOCK_ROLES);
 const MERGE_IDS = new Set(MERGE_MODES);
-const EXTENSION_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
+const EXTENSION_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_EXTENSION_PROMPTS = 32;
+
+export function isExtensionBlockKind(kind) {
+  return typeof kind === 'string' && EXTENSION_ID.test(kind);
+}
+
+export function blockRequires(block) {
+  const declared = typeof block?.requires === 'string' ? block.requires.trim() : '';
+  if (declared) return declared;
+  const kind = typeof block?.kind === 'string' ? block.kind : '';
+  const dot = kind.indexOf('.');
+  return dot > 0 ? kind.slice(0, dot) : '';
+}
 
 function textValue(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit) : '';
+}
+
+function requiresValue(value) {
+  return typeof value === 'string' ? value.trim().slice(0, 100) : '';
 }
 
 function uniqueId(value, usedIds) {
@@ -160,6 +179,7 @@ export function createDefaultContext() {
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
+      { id: 'inline-definitions', kind: 'field', enabled: true, role: 'system', label: '', field: INLINE_DEFINITIONS_FIELD_ID, before: '', after: '', text: '' },
       { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
       { id: 'scenario', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
@@ -175,7 +195,9 @@ export function createDefaultContext() {
 
 function normalizeBlock(block, usedIds) {
   if (!isPlainObject(block)) return null;
-  const kind = KIND_IDS.has(block.kind) ? block.kind : 'text';
+  const requestedKind = typeof block.kind === 'string' ? block.kind : '';
+  const kind = KIND_IDS.has(requestedKind) || isExtensionBlockKind(requestedKind) ? requestedKind : 'text';
+  const extensionKind = isExtensionBlockKind(kind);
   if (kind === 'field' && block.field === 'character.identity') {
     return normalizeBlock({ ...block, kind: 'text', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT }, usedIds);
   }
@@ -184,6 +206,7 @@ function normalizeBlock(block, usedIds) {
   const requestedField = typeof block.field === 'string' ? block.field : '';
   const mappedField = requestedField.startsWith('persona.') ? 'persona' : requestedField;
   const field = FIELD_IDS.has(mappedField) ? mappedField : '';
+  const inferredRequires = extensionKind ? kind.slice(0, kind.indexOf('.')) : '';
   const normalized = {
     id: uniqueId(block.id, usedIds),
     kind,
@@ -193,7 +216,8 @@ function normalizeBlock(block, usedIds) {
     field: kind === 'field' ? (field || 'character.description') : '',
     before: textValue(block.before, MAX_BLOCK_TEXT),
     after: textValue(block.after, MAX_BLOCK_TEXT),
-    text: textValue(block.text, MAX_BLOCK_TEXT)
+    text: textValue(block.text, MAX_BLOCK_TEXT),
+    requires: requiresValue(block.requires) || inferredRequires
   };
   if (kind === 'chat' || kind === 'input') {
     normalized.label = '';
@@ -202,11 +226,12 @@ function normalizeBlock(block, usedIds) {
     normalized.before = '';
     normalized.after = '';
   }
-  if (kind === 'text' || kind === 'comment') {
+  if (kind === 'text' || kind === 'comment' || extensionKind) {
     normalized.field = '';
     normalized.before = '';
     normalized.after = '';
   }
+  if (extensionKind) normalized.label = '';
   if (kind === 'field') {
     normalized.text = '';
   }
@@ -241,7 +266,8 @@ export function normalizeContextDocument(input) {
       field: '',
       before: '',
       after: '',
-      text: ''
+      text: '',
+      requires: ''
     });
     chatIndex = insertAt;
   }
@@ -260,7 +286,8 @@ export function normalizeContextDocument(input) {
       field: '',
       before: '',
       after: '',
-      text: ''
+      text: '',
+      requires: ''
     });
     inputIndex = insertAt;
   }
@@ -291,7 +318,7 @@ export function normalizeContextDocument(input) {
   let extensionPrompts = 0;
   for (const [key, entry] of Object.entries(sourcePrompts)) {
     if (Object.prototype.hasOwnProperty.call(prompts, key)) continue;
-    if (!EXTENSION_PROMPT_ID.test(key) || extensionPrompts >= MAX_EXTENSION_PROMPTS) continue;
+    if (!EXTENSION_ID.test(key) || extensionPrompts >= MAX_EXTENSION_PROMPTS) continue;
     if (!isPlainObject(entry)) continue;
     prompts[key] = {
       enabled: entry.enabled === true,

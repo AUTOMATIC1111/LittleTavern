@@ -3,7 +3,8 @@ import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
-import { swipeExtraKeys, promptTransforms, contextPrompts } from '../extension-core/registry.js';
+import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds } from '../extension-core/registry.js';
+import { blockRequires, isExtensionBlockKind } from '../context.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
@@ -533,10 +534,30 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       append.push({ role: resolved.role, text: resolved.text, category: 'extension' });
     }
+    const inlineDefinitions = [];
+    const inlinePrompts = contextPrompts
+      .filter(prompt => prompt.inline === true)
+      .sort((left, right) => left.order - right.order);
+    for (const prompt of inlinePrompts) {
+      let included = true;
+      if (typeof prompt.include === 'function') {
+        try {
+          included = Boolean(prompt.include(extensionContext));
+        } catch (error) {
+          console.error(`Context prompt include failed for ${prompt.id}`, error);
+          included = false;
+        }
+      }
+      if (!included) continue;
+      const resolved = this.resolveLifecyclePrompt(prompt.id);
+      if (!resolved.text.trim()) continue;
+      inlineDefinitions.push({ role: resolved.role, text: resolved.text });
+    }
     const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       inputIndex,
       append,
+      inlineDefinitions,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,
@@ -547,13 +568,21 @@ export const chatMethods = {
     return built;
   },
   promptLayout(options = {}) {
-    if (!this.effectiveContextDoc || options.skipPostHistory !== true) return this.effectiveContextDoc;
-    return {
-      ...this.effectiveContextDoc,
-      blocks: this.effectiveContextDoc.blocks.filter(block => (
-        block.kind !== 'field' || block.field !== 'character.post_history_instructions'
-      ))
-    };
+    const doc = this.effectiveContextDoc;
+    if (!doc) return doc;
+    const mode = typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : options.mode;
+    const blockMode = mode === 'inspect' || !mode ? 'generation' : mode;
+    const blocks = doc.blocks.filter(block => {
+      if (options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') return false;
+      const requires = blockRequires(block);
+      if (requires && !enabledExtensionIds.has(requires)) return false;
+      if (!isExtensionBlockKind(block.kind)) return true;
+      const definition = contextBlocks.find(item => item.id === block.kind);
+      if (!definition) return false;
+      return definition.modes.length === 0 || definition.modes.includes(blockMode);
+    });
+    if (blocks.length === doc.blocks.length && blocks.every((block, index) => block === doc.blocks[index])) return doc;
+    return { ...doc, blocks };
   },
   async extensionBuildMessageContext(index, options = {}) {
     if (!Number.isInteger(index) || index < 0) throw new Error('Invalid message index');

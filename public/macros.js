@@ -1,3 +1,5 @@
+import { getOptionValue } from './prompt-options.js';
+
 const FNV_OFFSET = 2166136261;
 const FNV_PRIME = 16777619;
 const MAX_COUNT = 10000;
@@ -26,6 +28,7 @@ export const MACRO_NAMES = new Set([
   'roll',
   'random',
   'pick',
+  'getopt',
   'user',
   'char',
   'setvar',
@@ -355,6 +358,8 @@ export class MacroRun {
       case 'random':
       case 'pick':
         return this.pick(key, args);
+      case 'getopt':
+        return stringify(getOptionValue(args[0]));
       case 'setvar':
       case 'setglobalvar':
         return this.setVariable(this.variableName(args[0]), args[1] ?? '');

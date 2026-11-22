@@ -16,6 +16,8 @@ export const generationOptions = reactive([]);
 export const chatBlockers = reactive([]);
 export const flushHandlers = reactive([]);
 export const contextPrompts = reactive([]);
+export const contextBlocks = reactive([]);
+export const enabledExtensionIds = reactive(new Set());
 export const imageTabActions = reactive([]);
 export const continuationRunners = reactive([]);
 
@@ -314,6 +316,9 @@ export function registerContextPrompt(item) {
   if (item.append !== undefined && typeof item.append !== 'boolean') {
     throw new Error('Context prompt append must be a boolean');
   }
+  if (item.inline !== undefined && typeof item.inline !== 'boolean') {
+    throw new Error('Context prompt inline must be a boolean');
+  }
   if (item.include !== undefined && typeof item.include !== 'function') {
     throw new Error('Context prompt include must be a function');
   }
@@ -330,6 +335,7 @@ export function registerContextPrompt(item) {
     order: Number.isFinite(item.order) ? item.order : 0,
     hideRole: item.hideRole === true,
     append: item.append === true,
+    inline: item.inline === true,
     include: typeof item.include === 'function' ? item.include : null
   };
   contextPrompts.push(prompt);
@@ -337,6 +343,68 @@ export function registerContextPrompt(item) {
   return () => {
     const index = contextPrompts.indexOf(prompt);
     if (index !== -1) contextPrompts.splice(index, 1);
+  };
+}
+
+export function registerContextBlock(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Context block must be an object');
+  }
+  if (typeof item.id !== 'string' || !CONTEXT_PROMPT_ID.test(item.id)) {
+    throw new Error('Context block id must use an extension.block format');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Context block label is required');
+  }
+  if (typeof item.text !== 'string') {
+    throw new Error('Context block text is required');
+  }
+  if (item.role !== 'system' && item.role !== 'user' && item.role !== 'assistant') {
+    throw new Error('Context block role is invalid');
+  }
+  if (item.description !== undefined && typeof item.description !== 'string') {
+    throw new Error('Context block description must be a string');
+  }
+  if (item.place !== undefined && typeof item.place !== 'string') {
+    throw new Error('Context block place must be a string');
+  }
+  if (item.removable !== undefined && typeof item.removable !== 'boolean') {
+    throw new Error('Context block removable must be a boolean');
+  }
+  if (item.requires !== undefined && (typeof item.requires !== 'string' || !item.requires.trim())) {
+    throw new Error('Context block requires must be an extension id');
+  }
+  if (item.modes !== undefined && (!Array.isArray(item.modes) || item.modes.some(mode => typeof mode !== 'string'))) {
+    throw new Error('Context block modes must be an array of strings');
+  }
+  if (item.legacyTexts !== undefined && (!Array.isArray(item.legacyTexts) || item.legacyTexts.some(text => typeof text !== 'string'))) {
+    throw new Error('Context block legacyTexts must be an array of strings');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Context block order must be a number');
+  }
+  if (contextBlocks.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate context block id: ${item.id}`);
+  }
+
+  const block = {
+    id: item.id,
+    label: item.label.trim(),
+    description: item.description || '',
+    text: item.text,
+    role: item.role,
+    place: typeof item.place === 'string' && item.place ? item.place : 'beforeInput',
+    requires: typeof item.requires === 'string' ? item.requires.trim() : '',
+    removable: item.removable !== false,
+    modes: Array.isArray(item.modes) ? item.modes.slice() : [],
+    legacyTexts: Array.isArray(item.legacyTexts) ? item.legacyTexts.slice() : [],
+    order: Number.isFinite(item.order) ? item.order : 0
+  };
+  contextBlocks.push(block);
+
+  return () => {
+    const index = contextBlocks.indexOf(block);
+    if (index !== -1) contextBlocks.splice(index, 1);
   };
 }
 

@@ -1,5 +1,6 @@
 import { reactive, shallowRef } from 'vue';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
+import { deleteOptionSource, setOptionSource } from './prompt-options.js';
 
 const editors = reactive([]);
 
@@ -43,7 +44,8 @@ export async function openSettingsDraft({
   defaults,
   normalize = value => value,
   save,
-  onApply
+  onApply,
+  secret
 } = {}) {
   if (typeof id !== 'string' || !id) throw new Error('Settings draft requires an id');
   if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) {
@@ -52,6 +54,9 @@ export async function openSettingsDraft({
   if (typeof normalize !== 'function') throw new Error('Settings draft normalize must be a function');
   if (save !== undefined && typeof save !== 'function') throw new Error('Settings draft save must be a function');
   if (onApply !== undefined && typeof onApply !== 'function') throw new Error('Settings draft onApply must be a function');
+  if (secret !== undefined && (!Array.isArray(secret) || secret.some(path => typeof path !== 'string' || !path.trim()))) {
+    throw new Error('Settings draft secret must be an array of paths');
+  }
 
   let stored = {};
   try {
@@ -68,6 +73,7 @@ export async function openSettingsDraft({
   const applied = reactive(normalize(initial));
   const draft = reactive(cloneValue(applied));
   const baseline = shallowRef(cloneValue(applied));
+  setOptionSource(id, applied, secret);
 
   const controller = {
     id,
@@ -101,7 +107,13 @@ export async function openSettingsDraft({
     }
   };
 
-  return registerSettingsDraft(controller);
+  const registered = registerSettingsDraft(controller);
+  const dispose = registered.dispose;
+  registered.dispose = () => {
+    deleteOptionSource(id);
+    dispose();
+  };
+  return registered;
 }
 
 export function registerSettingsDraft(editor) {

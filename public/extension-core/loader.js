@@ -1,3 +1,5 @@
+import { enabledExtensionIds } from './registry.js';
+
 export async function loadExtensions(api) {
   let data;
 
@@ -21,6 +23,7 @@ export async function loadExtensions(api) {
         throw new Error('Extension does not export setup');
       }
       const dispose = await module.setup(api, extension);
+      enabledExtensionIds.add(extension.id);
       loaded.push({ ...extension, dispose });
     } catch (error) {
       console.error(`Failed to load extension ${extension.id}`, error);

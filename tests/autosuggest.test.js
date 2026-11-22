@@ -7,6 +7,7 @@ import { setupExtension } from './support/extension-harness.js';
 import {
   actionButtons,
   anchorItems,
+  contextBlocks,
   contextPrompts,
   settingsPanels,
   swipeExtraKeys
@@ -70,22 +71,43 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(swipeExtraKeys.has('autosuggest'), true);
     assert.equal(settingsPanels[0].id, 'extension:autosuggest');
     const panel = settingsPanels[0].component;
-    assert.equal(panel.computed.mode.call({}), 'inline');
+    assert.equal(panel.computed.autoRequest.call({}), true);
+    assert.equal(panel.computed.count.call({}), 4);
     assert.equal(panel.computed.clickAction.call({}), 'none');
     assert.equal(panel.computed.showReasoning.call({}), false);
 
-    assert.equal(contextPrompts.length, 2);
-    const prompt = contextPrompts.find(item => item.id === 'autosuggest.prompt');
-    assert.equal(prompt.hideRole, true);
-    assert.equal(prompt.append, true);
-    assert.equal(prompt.include({ mode: 'generation' }), true);
-    assert.equal(prompt.include({ mode: 'swipe' }), true);
-    assert.equal(prompt.include({ mode: 'impersonate' }), false);
-    assert.equal(prompt.include({ mode: 'inspect' }), false);
-    const direction = contextPrompts.find(item => item.id === 'autosuggest.impersonate');
-    assert.equal(direction.label, 'Impersonate with direction');
-    assert.equal(direction.role, 'user');
-    assert.equal(direction.append, false);
+    assert.equal(contextPrompts.length, 3);
+    const instructions = contextPrompts.find(item => item.id === 'autosuggest.instructions');
+    assert.equal(instructions.label, 'Autosuggest instructions');
+    assert.equal(instructions.inline, true);
+    assert.equal(instructions.append, false);
+    assert.equal(instructions.include({ mode: 'generation' }), true);
+    assert.equal(instructions.include({ mode: 'swipe' }), true);
+    assert.equal(instructions.include({ mode: 'impersonate' }), false);
+    assert.equal(instructions.include({ mode: 'inspect' }), false);
+    assert.match(instructions.text, /<suggestions>/);
+
+    const directions = contextPrompts.find(item => item.id === 'autosuggest.directions');
+    assert.equal(directions.label, 'Autosuggest directions');
+    assert.equal(directions.hideRole, true);
+    assert.equal(directions.append, false);
+    assert.equal(directions.inline, false);
+    assert.match(directions.text, /Do not continue the roleplay/);
+
+    const impersonate = contextPrompts.find(item => item.id === 'autosuggest.impersonate');
+    assert.equal(impersonate.label, 'Impersonate with direction');
+    assert.equal(impersonate.role, 'user');
+    assert.equal(impersonate.append, false);
+
+    assert.equal(contextBlocks.length, 1);
+    const nudge = contextBlocks[0];
+    assert.equal(nudge.id, 'autosuggest.nudge');
+    assert.equal(nudge.label, 'Autosuggest nudge');
+    assert.equal(nudge.role, 'system');
+    assert.equal(nudge.place, 'beforeInput');
+    assert.equal(nudge.removable, false);
+    assert.deepEqual([...nudge.modes], ['generation', 'swipe']);
+    assert.match(nudge.text, /\{\{getopt::autosuggest\.count\}\}/);
   } finally {
     await handle.close();
     await harness.dispose();
@@ -100,7 +122,7 @@ test('stores inline suggestions and strips the tag from the swipe', async () => 
   app.messages = [];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
-    storage: { autoMode: 'inline' }
+    storage: { autoRequest: false }
   });
 
   try {
@@ -164,7 +186,7 @@ test('skips suggestions when the generation was stopped', async () => {
   }];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
-    storage: { autoMode: 'inline' }
+    storage: { autoRequest: false }
   });
 
   try {
@@ -222,6 +244,34 @@ test('emits composerChanged when the draft changes', async () => {
   }
 });
 
+test('leaves replies without suggestions alone when automatic requests are off', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Hello.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoRequest: false }
+  });
+
+  try {
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(harness.requests('POST', '/api/generate').length, 1);
+    assert.equal(app.messages.at(-1).mes, 'Hello.');
+    assert.equal(app.messages.at(-1).extra.autosuggest, undefined);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('waits for separate suggestions before later generationFinished hooks', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
@@ -244,7 +294,7 @@ test('waits for separate suggestions before later generationFinished hooks', asy
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
-    storage: { autoMode: 'separate' }
+    storage: { autoRequest: true }
   });
   let observed = null;
   const off = handle.api.events.on('generationFinished', () => {

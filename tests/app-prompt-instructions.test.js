@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
 import { prepareChat } from './support/chat-fixture.js';
 import { DEFAULT_LIFECYCLE_PROMPTS, createDefaultContext } from '../public/context.js';
-import { registerContextPrompt } from '../public/extension-core/registry.js';
+import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
+import { deleteOptionSource, setOptionSource } from '../public/prompt-options.js';
 import { resetExtensionState } from './support/reset.js';
 
 test('appends included extension prompts only for generation and swipes', async () => {
@@ -34,6 +35,87 @@ test('appends included extension prompts only for generation and swipes', async 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
     assert.doesNotMatch(inspect.messages.at(-1).content, /APPENDED INSTRUCTION/);
   } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('renders inline definitions at their field and falls back to the start', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  doc.merge = 'off';
+  doc.prompts['test.inline'] = { enabled: true, role: 'system', text: 'INLINE DEFINITION' };
+  app.contextDoc = doc;
+  registerContextPrompt({
+    id: 'test.inline',
+    label: 'Inline definition',
+    role: 'system',
+    text: 'DEFAULT',
+    inline: true,
+    include: context => context.mode === 'generation'
+  });
+
+  try {
+    const atField = await app.assemblePrompt({ mode: 'generation' });
+    assert.deepEqual(atField.messages.slice(0, 2), [
+      { role: 'system', content: 'You are Iris. Stay in character.' },
+      { role: 'system', content: 'INLINE DEFINITION' }
+    ]);
+
+    doc.blocks = doc.blocks.filter(block => block.field !== 'inline.definitions');
+    const fallback = await app.assemblePrompt({ mode: 'generation' });
+    assert.deepEqual(fallback.messages.slice(0, 2), [
+      { role: 'system', content: 'INLINE DEFINITION' },
+      { role: 'system', content: 'You are Iris. Stay in character.' }
+    ]);
+
+    doc.blocks.push({ id: 'definitions', kind: 'field', enabled: false, role: 'system', label: '', field: 'inline.definitions', before: '', after: '', text: '' });
+    const disabled = await app.assemblePrompt({ mode: 'generation' });
+    assert.equal(disabled.messages.some(message => message.content === 'INLINE DEFINITION'), false);
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('places required extension blocks only in their modes and resolves getopt', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('autosuggest');
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  app.contextDoc = doc;
+  setOptionSource('autosuggest', { count: 6 });
+  registerContextBlock({
+    id: 'autosuggest.nudge',
+    label: 'Autosuggest nudge',
+    text: 'Write {{getopt::autosuggest.count}} suggestions.',
+    role: 'system',
+    place: 'beforeInput',
+    removable: false,
+    modes: ['generation', 'swipe']
+  });
+  app.ensureContextBlocks(doc);
+
+  try {
+    const nudge = doc.blocks.find(block => block.kind === 'autosuggest.nudge');
+    assert.ok(nudge);
+    assert.equal(doc.blocks.indexOf(nudge), doc.blocks.findIndex(block => block.kind === 'input') - 1);
+
+    const generation = await app.assemblePrompt({ mode: 'generation' });
+    assert.ok(generation.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')));
+
+    const swipe = await app.assemblePrompt({ mode: 'swipe' });
+    assert.ok(swipe.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')));
+
+    const impersonate = await app.assemblePrompt({ mode: 'impersonate' });
+    assert.equal(impersonate.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')), false);
+  } finally {
+    deleteOptionSource('autosuggest');
     await harness.dispose();
     resetExtensionState();
   }

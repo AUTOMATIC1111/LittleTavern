@@ -1,9 +1,11 @@
 import { api } from '../../public/api.js';
+import { enabledExtensionIds } from '../../public/extension-core/registry.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { resetExtensionState } from './reset.js';
 
 export async function setupExtension(harness, id, options = {}) {
   resetExtensionState();
+  enabledExtensionIds.add(id);
   bindApp(harness.app);
   const extension = {
     id,

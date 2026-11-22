@@ -2,15 +2,21 @@ import { api as httpApi } from '../http.js';
 import {
   DEFAULT_LOREBOOK_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
+  INLINE_DEFINITIONS_FIELD_ID,
+  blockRequires,
   contextTemplateName,
   createDefaultContext,
+  isExtensionBlockKind,
   normalizeContextDocument,
   parseContextTemplate,
   serializeContextTemplate
 } from '../context.js';
 import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
-import { contextPrompts as registeredContextPrompts } from '../extension-core/registry.js';
-import { moveItem } from '../primitives.js';
+import {
+  contextBlocks as registeredContextBlocks,
+  contextPrompts as registeredContextPrompts,
+  enabledExtensionIds
+} from '../extension-core/registry.js';
 
 function cloneContext(value) {
   return JSON.parse(JSON.stringify(value));
@@ -42,10 +48,14 @@ export const contextMethods = {
     try {
       const data = await httpApi.contexts();
       const contexts = Array.isArray(data?.contexts) ? data.contexts : [];
-      this.contexts = contexts.map(entry => ({
-        name: String(entry?.name || '').trim() || 'default',
-        doc: normalizeContextDocument(entry?.context)
-      }));
+      this.contexts = contexts.map(entry => {
+        const doc = normalizeContextDocument(entry?.context);
+        this.ensureContextBlocks(doc);
+        return {
+          name: String(entry?.name || '').trim() || 'default',
+          doc
+        };
+      });
       if (typeof data?.active === 'string') this.contextActive = data.active;
     } catch (error) {
       this.contextError = error.message;
@@ -70,6 +80,8 @@ export const contextMethods = {
     this.contextNameDraft = entry.name;
     this.contextBaseline = cloneContext(entry.doc);
     this.contextDoc = cloneContext(entry.doc);
+    this.ensureContextBlocks(this.contextBaseline);
+    this.ensureContextBlocks(this.contextDoc);
     this.ensureContextPrompts(this.contextBaseline);
     this.ensureContextPrompts(this.contextDoc);
     entry.doc = cloneContext(this.contextDoc);
@@ -93,6 +105,83 @@ export const contextMethods = {
         context.prompts[entry.key] = { enabled: false, role: entry.role, text: entry.text };
       }
     }
+  },
+  ensureContextBlocks(context) {
+    if (!context || !Array.isArray(context.blocks)) return;
+    const definitions = registeredContextBlocks.slice().sort((left, right) => left.order - right.order);
+    for (const definition of definitions) {
+      const requires = definition.requires || definition.id.slice(0, definition.id.indexOf('.'));
+      const matches = context.blocks.filter(block => block.kind === definition.id);
+      if (matches.length > 1) {
+        for (const block of matches.slice(1)) {
+          const index = context.blocks.indexOf(block);
+          if (index !== -1) context.blocks.splice(index, 1);
+        }
+      }
+      if (matches.length > 0) {
+        const current = matches[0];
+        if (!current.requires) current.requires = requires;
+        if (typeof current.text === 'string' && definition.legacyTexts.includes(current.text)) {
+          current.text = definition.text;
+        }
+        continue;
+      }
+      const inputIndex = context.blocks.findIndex(block => block.kind === 'input');
+      const insertAt = inputIndex === -1 ? context.blocks.length : inputIndex;
+      let id = definition.id;
+      let counter = 2;
+      while (context.blocks.some(block => block.id === id)) {
+        id = `${definition.id}-${counter}`;
+        counter += 1;
+      }
+      context.blocks.splice(insertAt, 0, {
+        id,
+        kind: definition.id,
+        enabled: true,
+        role: definition.role,
+        label: '',
+        field: '',
+        before: '',
+        after: '',
+        text: definition.text,
+        requires
+      });
+    }
+  },
+  contextBlockDefinition(kind) {
+    return registeredContextBlocks.find(block => block.id === kind) || null;
+  },
+  contextBlockIsExtension(block) {
+    return isExtensionBlockKind(block?.kind);
+  },
+  contextBlockLabel(block) {
+    return this.contextBlockDefinition(block?.kind)?.label || block?.label || '';
+  },
+  contextBlockDescription(block) {
+    return this.contextBlockDefinition(block?.kind)?.description || '';
+  },
+  contextBlockVisible(block) {
+    const requires = blockRequires(block);
+    if (requires && !enabledExtensionIds.has(requires)) return false;
+    if (!isExtensionBlockKind(block?.kind)) return true;
+    return Boolean(this.contextBlockDefinition(block.kind));
+  },
+  contextBlockLocked(block) {
+    if (this.isFixedContextBlock(block)) return true;
+    const definition = this.contextBlockDefinition(block?.kind);
+    return definition ? definition.removable === false : false;
+  },
+  contextBlockCanToggle(block) {
+    if (block?.kind === 'text' || block?.kind === 'field') return true;
+    return Boolean(this.contextBlockDefinition(block?.kind));
+  },
+  contextBlockCanEditRole(block) {
+    if (block?.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) return false;
+    if (block?.kind === 'text' || block?.kind === 'field') return true;
+    return Boolean(this.contextBlockDefinition(block?.kind));
+  },
+  contextBlockRemovable(block) {
+    return !this.contextBlockLocked(block);
   },
   async persistContexts() {
     if (this.contextSaving) return false;
@@ -128,6 +217,7 @@ export const contextMethods = {
     }
 
     const doc = normalizeContextDocument(this.contextDoc);
+    this.ensureContextBlocks(doc);
     this.ensureContextPrompts(doc);
     const index = this.contexts.findIndex(entry => entry.name === this.contextOriginalName);
     if (index === -1) return false;
@@ -251,14 +341,25 @@ export const contextMethods = {
     });
   },
   removeContextBlock(block) {
-    if (!this.contextDoc || this.isFixedContextBlock(block)) return;
+    if (!this.contextDoc || !this.contextBlockRemovable(block)) return;
     const index = this.contextDoc.blocks.findIndex(item => item.id === block.id);
     if (index === -1) return;
     this.contextDoc.blocks.splice(index, 1);
   },
   reorderContextBlocks({ from, to }) {
     if (!this.contextDoc) return;
-    moveItem(this.contextDoc.blocks, from, to);
+    const visible = this.contextVisibleBlocks;
+    const moving = visible[from];
+    if (!moving) return;
+    const blocks = this.contextDoc.blocks;
+    const current = blocks.indexOf(moving);
+    if (current === -1) return;
+    const targetBlock = to < visible.length ? visible[to] : null;
+    let target = targetBlock ? blocks.indexOf(targetBlock) : blocks.length;
+    blocks.splice(current, 1);
+    if (target > current) target -= 1;
+    if (target < 0) target = 0;
+    blocks.splice(target, 0, moving);
   },
   revertLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
@@ -287,7 +388,8 @@ export const contextMethods = {
       || saved.field !== block.field
       || saved.before !== block.before
       || saved.after !== block.after
-      || saved.text !== block.text;
+      || saved.text !== block.text
+      || saved.requires !== block.requires;
   },
   contextPromptChanged(key) {
     const saved = this.contextBaseline?.prompts?.[key];
@@ -381,6 +483,13 @@ export const contextMethods = {
 };
 
 export const contextComputed = {
+  contextBlockDefinitions() {
+    return registeredContextBlocks.slice();
+  },
+  contextVisibleBlocks() {
+    const blocks = this.contextDoc?.blocks;
+    return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
+  },
   effectiveContextDoc() {
     const override = this.selectedCharacter?.contextOverride;
     if (!override) return this.contextDoc;
@@ -427,8 +536,12 @@ export const contextComputed = {
 };
 
 export const contextWatch = {
+  contextBlockDefinitions() {
+    this.ensureContextBlocks(this.contextDoc);
+    this.ensureContextBlocks(this.contextBaseline);
+  },
   contextPromptEntries() {
     this.ensureContextPrompts(this.contextDoc);
     this.ensureContextPrompts(this.contextBaseline);
-  },
+  }
 };

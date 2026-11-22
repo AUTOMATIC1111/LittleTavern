@@ -1056,16 +1056,16 @@
               <template v-if="contextDoc">
                 <div v-show="contextBuilderTab === 'layout'" class="context-builder-panel">
                 <reorderable-list
-                  :items="contextDoc.blocks"
+                  :items="contextVisibleBlocks"
                   item-selector=".context-block"
                   class="context-block-list"
                   @reorder="reorderContextBlocks"
                 >
                   <template #default="{ draggingIndex, wouldMove, start, end }">
-                  <article v-for="(block, index) in contextDoc.blocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), changed: contextBlockChanged(block) }">
-                    <div class="context-handle" :class="{ 'has-toggle': block.kind === 'text' || block.kind === 'field' }">
+                  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), changed: contextBlockChanged(block) }">
+                    <div class="context-handle" :class="{ 'has-toggle': contextBlockCanToggle(block) }">
                       <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
-                      <button v-if="block.kind === 'text' || block.kind === 'field'" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
+                      <button v-if="contextBlockCanToggle(block)" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
                     </div>
 
                     <div v-if="!isFixedContextBlock(block)" class="context-block-main">
@@ -1077,11 +1077,12 @@
                       </div>
                       <template v-else>
                         <div class="context-block-head">
-                          <input v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
-                          <div v-if="block.kind === 'text' || block.kind === 'field'" class="context-role-group" role="group" aria-label="Role">
+                          <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}</span>
+                          <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
+                          <div v-if="contextBlockCanEditRole(block)" class="context-role-group" role="group" aria-label="Role">
                             <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>
                           </div>
-                          <button type="button" class="context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
+                          <button v-if="contextBlockRemovable(block)" type="button" class="context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
                             <span class="icon icon-delete" aria-hidden="true"></span>
                           </button>
                         </div>
@@ -1092,7 +1093,7 @@
                           </select>
                           <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                         </template>
-                        <textarea v-else v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : 'Text'"></textarea>
+                        <textarea v-else v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
                       </template>
                     </div>
 

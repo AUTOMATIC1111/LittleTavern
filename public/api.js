@@ -40,6 +40,7 @@ import {
   registerAnchor,
   registerChatBlocker,
   registerCharacterEditTab,
+  registerContextBlock,
   registerContextPrompt,
   registerMessageBody,
   collectGenerationOptions,
@@ -634,14 +635,27 @@ export const api = Object.freeze({
      * extension.prompt format, for example imagegen-chat.prompt.
      *
      * Set append to add the prompt to the end of normal generation prompts
-     * when include() returns true. include receives { mode, chat,
-     * characterName, userName }. Set hideRole to hide the role selector in
-     * the Context Builder.
-     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number, hideRole?: boolean, append?: boolean, include?: (context: Object) => boolean}} prompt
+     * when include() returns true. Set inline to render it in an Inline
+     * function calling definitions field instead. include receives { mode,
+     * chat, characterName, userName }. Set hideRole to hide the role selector
+     * in the Context Builder.
+     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number, hideRole?: boolean, append?: boolean, inline?: boolean, include?: (context: Object) => boolean}} prompt
      * @returns {() => void} Unregister function.
      */
     registerPrompt(prompt) {
       return registerContextPrompt(prompt);
+    },
+
+    /**
+     * Register a block that this extension needs in every context builder.
+     * The app inserts it when missing, hides it when the extension is disabled,
+     * and keeps the label, lock state, and modes in memory. Its id must use the
+     * extension.block format, for example autosuggest.nudge.
+     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, modes?: string[], legacyTexts?: string[], order?: number}} block
+     * @returns {() => void} Unregister function.
+     */
+    registerBlock(block) {
+      return registerContextBlock(block);
     }
   }),
 
@@ -1263,6 +1277,9 @@ export const api = Object.freeze({
      * By default the draft is saved by merging it into the extension's stored
      * data. Pass save(value, stored) to write a different storage shape.
      *
+     * Pass secret as dot paths to keep those applied values out of the getopt
+     * prompt macro. Declaring a parent path hides its whole subtree.
+     *
      * Add the returned dispose function to the setup cleanup.
      *
      * @param {{
@@ -1270,7 +1287,8 @@ export const api = Object.freeze({
      *   defaults: Object,
      *   normalize?: (value: Object) => Object,
      *   save?: (value: Object, stored: Object) => Promise<void>,
-     *   onApply?: (value: Object) => void
+     *   onApply?: (value: Object) => void,
+     *   secret?: string[]
      * }} options
      * @returns {Promise<{
      *   draft: Object,

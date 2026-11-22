@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MacroRun } from '../public/macros.js';
+import { deleteOptionSource, setOptionSource } from '../public/prompt-options.js';
 import { normalizeContextDocument } from '../public/context.js';
 import { buildPromptWithSegments } from '../public/prompt.js';
 
@@ -12,6 +13,39 @@ test('resolves basic utility and identity macros', () => {
   assert.equal(run.resolve('a{{noop}}b'), 'ab');
   assert.equal(run.resolve('a{{// hidden}}b'), 'ab');
   assert.equal(run.resolve('a\n\n{{trim}}\n\nb'), 'ab');
+});
+
+test('resolves options registered by extensions', () => {
+  setOptionSource('autosuggest', {
+    count: 4,
+    enabled: false,
+    title: 'Pills',
+    empty: null,
+    nested: { value: 'deep', secret: 'hidden' },
+    list: ['one', 'two']
+  }, ['nested.secret']);
+  try {
+    const run = new MacroRun();
+    assert.equal(run.resolve('{{getopt::autosuggest.count}}'), '4');
+    assert.equal(run.resolve('{{getopt::autosuggest.enabled}}'), 'false');
+    assert.equal(run.resolve('{{getopt::autosuggest.title}}'), 'Pills');
+    assert.equal(run.resolve('{{getopt::autosuggest.empty}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.nested.value}}'), 'deep');
+    assert.equal(run.resolve('{{getopt::autosuggest.list.0}}'), 'one');
+    assert.equal(run.resolve('{{getopt::autosuggest.nested.secret}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.missing}}'), '');
+    assert.equal(run.resolve('{{getopt::missing.count}}'), '');
+
+    assert.equal(run.resolve('{{getopt::autosuggest.__proto__}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.constructor}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.constructor.name}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.toString}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.hasOwnProperty}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.nested}}'), '');
+    assert.equal(run.resolve('{{getopt::autosuggest.list}}'), '');
+  } finally {
+    deleteOptionSource('autosuggest');
+  }
 });
 
 test('keeps unknown macros intact', () => {

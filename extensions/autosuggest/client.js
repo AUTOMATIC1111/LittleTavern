@@ -1,13 +1,14 @@
 import { reactive } from 'vue';
 import { parseInlineSuggestions, parseStandaloneSuggestions, stripSuggestions } from './suggestions.js';
 
-const PROMPT_ID = 'autosuggest.prompt';
-const DIRECTION_PROMPT_ID = 'autosuggest.impersonate';
-const CALL_DIRECTIVE = 'Output only the suggestions for the last message now. Do not continue the roleplay.';
+const INSTRUCTIONS_PROMPT_ID = 'autosuggest.instructions';
+const DIRECTIONS_PROMPT_ID = 'autosuggest.directions';
+const IMPERSONATE_PROMPT_ID = 'autosuggest.impersonate';
+const NUDGE_BLOCK_ID = 'autosuggest.nudge';
 
-const DEFAULT_PROMPT = `Suggestions are short optional directions the user might take next, shown as pills under your reply. They help the user steer the scene without writing a full message.
+const DEFAULT_INSTRUCTIONS = `Suggestions are short optional directions the user might take next, shown as pills under your reply. They let the user steer the scene without writing a full message.
 
-After each regular reply, append a suggestions block exactly like this:
+When you write suggestions, put them at the end of your reply in a block exactly like this:
 
 <suggestions>
 - tell him to shut up
@@ -15,11 +16,15 @@ After each regular reply, append a suggestions block exactly like this:
 - pack your things and leave
 </suggestions>
 
-Write up to 4 suggestions. Keep each one short, concrete, and in the user's voice, as an imperative direction such as an action, a question, a provocation, or a retreat. Base them on the current scene and the character's most recent actions. Do not number them, explain them, or mention this instruction.
+Keep each suggestion short, concrete, and in the user's voice, as an imperative direction such as an action, a question, a provocation, or a retreat. Base them on the current scene and the character's most recent actions. Do not number them, explain them, or mention this instruction.`;
 
-When you are asked only for suggestions, do not continue the roleplay. Output only the suggestion lines, one per line, without the <suggestions> tag.`;
+const DEFAULT_NUDGE = 'After your reply, append a <suggestions> block with {{getopt::autosuggest.count}} short optional directions the user might take.';
 
-const DEFAULT_DIRECTION_PROMPT = `Write the next message as the user, following the direction below. This is not a character reply. Do not write as the character, do not continue the scene as the character, and ignore character instructions, post-history notes, and stat updates from the context. Output only the user's message text, in the user's voice and style, without role labels, speaker names, or commentary.`;
+const PREVIOUS_NUDGE = 'After each regular reply, append a <suggestions> block with {{getopt::autosuggest.count}} short optional directions the user might take.';
+
+const DEFAULT_DIRECTIONS = 'Write only the suggestions for the last message now. Do not continue the roleplay. Output only the suggestion lines, one per line, without the <suggestions> tag.';
+
+const DEFAULT_IMPERSONATE = `Write the next message as the user, following the direction below. This is not a character reply. Do not write as the character, do not continue the scene as the character, and ignore character instructions, post-history notes, and stat updates from the context. Output only the user's message text, in the user's voice and style, without role labels, speaker names, or commentary.`;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -102,14 +107,18 @@ export async function setup(api, extension) {
 
   const settingsDraft = await api.settings.createDraft({
     id: extension.id,
-    defaults: { autoMode: 'inline', clickAction: 'none', showSeparateReasoning: false },
-    normalize: value => ({
-      autoMode: value.autoMode === 'off' || value.autoMode === 'separate' ? value.autoMode : 'inline',
-      clickAction: value.clickAction === 'compose' || value.clickAction === 'composeSend' || value.clickAction === 'impersonate'
-        ? value.clickAction
-        : 'none',
-      showSeparateReasoning: value.showSeparateReasoning === true
-    })
+    defaults: { autoRequest: true, clickAction: 'none', showSeparateReasoning: false, count: 4 },
+    normalize: value => {
+      const count = Number.parseInt(String(value.count ?? ''), 10);
+      return {
+        autoRequest: value.autoRequest !== false,
+        clickAction: value.clickAction === 'compose' || value.clickAction === 'composeSend' || value.clickAction === 'impersonate'
+          ? value.clickAction
+          : 'none',
+        showSeparateReasoning: value.showSeparateReasoning === true,
+        count: Number.isFinite(count) ? Math.min(10, Math.max(1, count)) : 4
+      };
+    }
   });
 
   function clearStreaming() {
@@ -156,8 +165,8 @@ export async function setup(api, extension) {
     const message = messages[index];
     if (!api.chat.get() || !isCharacterMessage(message)) return false;
 
-    const prompt = api.context.prompt(PROMPT_ID);
-    const instruction = [String(prompt.text ?? '').trim(), CALL_DIRECTIVE].filter(Boolean).join('\n\n');
+    const prompt = api.context.prompt(DIRECTIONS_PROMPT_ID);
+    const instruction = String(prompt.text ?? '').trim();
 
     state.running = true;
     state.streaming = true;
@@ -255,7 +264,7 @@ export async function setup(api, extension) {
     const message = messages[index];
     if (!api.chat.get() || !isCharacterMessage(message)) return false;
 
-    const prompt = api.context.prompt(DIRECTION_PROMPT_ID);
+    const prompt = api.context.prompt(IMPERSONATE_PROMPT_ID);
     const instruction = [String(prompt.text ?? '').trim(), `Direction:\n${suggestion}`].filter(Boolean).join('\n\n');
     const previousDraft = api.ui.getComposerDraft();
 
@@ -438,14 +447,16 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="autosuggest-settings">
-        <label class="settings-field" :class="{ 'changed-field': modeChanged }">
-          <span class="settings-field-head"><span>Automatic suggestions</span></span>
-          <select :value="mode" aria-label="Automatic suggestions" @change="choose">
-            <option value="off">Off</option>
-            <option value="inline">Inline with the reply</option>
-            <option value="separate">Separate call</option>
-          </select>
-          <small>Inline asks the model to append suggestions to its reply and falls back to a separate call when they are missing. Separate call runs after every reply.</small>
+        <label class="settings-option" :class="{ 'changed-field': autoRequestChanged }">
+          <input type="checkbox" :checked="autoRequest" aria-label="Automatic suggestions request" @change="toggleAutoRequest">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Automatic suggestions request</span>
+            <span class="settings-option-description">When on, a reply without suggestions triggers a separate request to generate them.</span>
+          </span>
+        </label>
+        <label class="settings-field" :class="{ 'changed-field': countChanged }">
+          <span class="settings-field-head"><span>Suggestions per reply</span></span>
+          <slider-input :model-value="count" :min="1" :max="10" :step="1" input-label="Suggestions per reply" @update:model-value="setCount"></slider-input>
         </label>
         <label class="settings-field" :class="{ 'changed-field': clickChanged }">
           <span class="settings-field-head"><span>When a direction is clicked</span></span>
@@ -467,11 +478,17 @@ export async function setup(api, extension) {
       </div>
     `,
     computed: {
-      mode() {
-        return settingsDraft.draft.autoMode;
+      autoRequest() {
+        return settingsDraft.draft.autoRequest;
       },
-      modeChanged() {
-        return settingsDraft.changed('autoMode');
+      autoRequestChanged() {
+        return settingsDraft.changed('autoRequest');
+      },
+      count() {
+        return settingsDraft.draft.count;
+      },
+      countChanged() {
+        return settingsDraft.changed('count');
       },
       clickAction() {
         return settingsDraft.draft.clickAction;
@@ -487,8 +504,13 @@ export async function setup(api, extension) {
       }
     },
     methods: {
-      choose(event) {
-        settingsDraft.draft.autoMode = event.target.value;
+      toggleAutoRequest(event) {
+        settingsDraft.draft.autoRequest = event.target.checked;
+      },
+      setCount(value) {
+        const count = Number.parseInt(String(value ?? ''), 10);
+        if (!Number.isFinite(count)) return;
+        settingsDraft.draft.count = Math.min(10, Math.max(1, count));
       },
       chooseClick(event) {
         settingsDraft.draft.clickAction = event.target.value;
@@ -502,24 +524,44 @@ export async function setup(api, extension) {
   const disposers = [
     api.messages.registerSwipeExtraKey('autosuggest'),
     api.context.registerPrompt({
-      id: PROMPT_ID,
-      label: 'Autosuggest directions',
-      description: 'Instructions for writing the optional direction pills under character replies.',
+      id: INSTRUCTIONS_PROMPT_ID,
+      label: 'Autosuggest instructions',
+      description: 'Teaches the model how to write the optional suggestions block.',
       role: 'system',
-      text: DEFAULT_PROMPT,
+      text: DEFAULT_INSTRUCTIONS,
       order: 40,
-      hideRole: true,
-      append: true,
-      include: context => settingsDraft.applied.autoMode === 'inline'
-        && (context?.mode === 'generation' || context?.mode === 'swipe')
+      inline: true,
+      include: context => context?.mode === 'generation' || context?.mode === 'swipe'
     }),
     api.context.registerPrompt({
-      id: DIRECTION_PROMPT_ID,
+      id: DIRECTIONS_PROMPT_ID,
+      label: 'Autosuggest directions',
+      description: 'Instructions for the separate request that writes suggestions for a reply.',
+      role: 'system',
+      text: DEFAULT_DIRECTIONS,
+      order: 41,
+      hideRole: true
+    }),
+    api.context.registerPrompt({
+      id: IMPERSONATE_PROMPT_ID,
       label: 'Impersonate with direction',
       description: 'Added when writing a user-style reply from a clicked direction pill.',
       role: 'user',
-      text: DEFAULT_DIRECTION_PROMPT,
-      order: 41
+      text: DEFAULT_IMPERSONATE,
+      order: 42
+    }),
+    api.context.registerBlock({
+      id: NUDGE_BLOCK_ID,
+      label: 'Autosuggest nudge',
+      description: 'Placed here by the Autosuggest extension and cannot be removed. Reminds the model to write suggestions after its reply.',
+      text: DEFAULT_NUDGE,
+      role: 'system',
+      place: 'beforeInput',
+      requires: 'autosuggest',
+      removable: false,
+      modes: ['generation', 'swipe'],
+      legacyTexts: [PREVIOUS_NUDGE],
+      order: 40
     }),
     api.ui.registerActionButton({
       id: 'autosuggest.button',
@@ -573,11 +615,11 @@ export async function setup(api, extension) {
       state.generated = false;
       state.streamText = '';
       state.streamingSuggestions = [];
-      state.streaming = settingsDraft.applied.autoMode === 'inline';
+      state.streaming = true;
       state.streamingIndex = state.pendingIndex;
     }),
     api.events.on('streamDelta', payload => {
-      if (!state.pending || settingsDraft.applied.autoMode !== 'inline') return;
+      if (!state.pending) return;
       if (typeof payload?.text !== 'string' || !payload.text) return;
       state.streamText += payload.text;
       const parsed = parseInlineSuggestions(state.streamText);
@@ -590,9 +632,9 @@ export async function setup(api, extension) {
     api.events.on('generationFinished', async () => {
       const target = state.pendingIndex;
       const generated = state.generated;
-      const autoMode = settingsDraft.applied.autoMode;
+      const autoRequest = settingsDraft.applied.autoRequest;
       endGeneration();
-      if (!generated || autoMode === 'off') return;
+      if (!generated) return;
       const messages = api.messages.get();
       const index = Number.isInteger(target) && target >= 0 && target < messages.length
         ? target
@@ -600,13 +642,12 @@ export async function setup(api, extension) {
       const message = messages[index];
       if (!isCharacterMessage(message)) return;
       try {
-        if (autoMode === 'inline') {
-          const parsed = parseInlineSuggestions(message.mes);
-          if (parsed.found && parsed.suggestions.length > 0) {
-            await saveSuggestions(index, parsed.suggestions, parsed.cleaned);
-            return;
-          }
+        const parsed = parseInlineSuggestions(message.mes);
+        if (parsed.found && parsed.suggestions.length > 0) {
+          await saveSuggestions(index, parsed.suggestions, parsed.cleaned);
+          return;
         }
+        if (!autoRequest) return;
         await requestSuggestions(index);
       } catch (error) {
         api.ui.notify(error.message);

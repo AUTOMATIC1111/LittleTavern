@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { normalizeContextDocument } from '../public/context.js';
+import { INLINE_DEFINITIONS_FIELD_ID, normalizeContextDocument } from '../public/context.js';
 
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
@@ -231,6 +231,70 @@ test('renders layout fields with before and after text', () => {
     { role: 'assistant', content: 'The radio is warm.' },
     { role: 'user', content: 'Anything on the wire?' }
   ]);
+});
+
+test('renders inline function calling definitions at their field', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
+      { kind: 'field', enabled: true, role: 'user', field: INLINE_DEFINITIONS_FIELD_ID },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
+    layout,
+    inlineDefinitions: [
+      { role: 'system', text: 'Definition one.' },
+      { role: 'assistant', text: 'Definition two.' }
+    ]
+  });
+
+  assert.deepEqual(built.messages, [
+    { role: 'system', content: 'Identity.' },
+    { role: 'system', content: 'Definition one.' },
+    { role: 'assistant', content: 'Definition two.' }
+  ]);
+  assert.deepEqual(built.segments.map(segment => segment.text), ['Identity.', 'Definition one.', 'Definition two.']);
+});
+
+test('prepends inline definitions when the field is missing', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
+    layout,
+    inlineDefinitions: [{ role: 'system', text: 'Definition one.' }]
+  });
+
+  assert.deepEqual(built.messages, [
+    { role: 'system', content: 'Definition one.' },
+    { role: 'system', content: 'Identity.' }
+  ]);
+});
+
+test('omits inline definitions when the field is disabled', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
+      { kind: 'field', enabled: false, role: 'system', field: INLINE_DEFINITIONS_FIELD_ID },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
+    layout,
+    inlineDefinitions: [{ role: 'system', text: 'Definition one.' }]
+  });
+
+  assert.deepEqual(built.messages, [{ role: 'system', content: 'Identity.' }]);
 });
 
 test('removes the current input from chat history', () => {

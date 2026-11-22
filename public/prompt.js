@@ -1,5 +1,6 @@
 import {
   EMPTY_CONTINUATION_PROMPT,
+  INLINE_DEFINITIONS_FIELD_ID,
   buildPersonaText,
   fieldCategory,
   fieldValue,
@@ -339,11 +340,33 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const chatIndex = layout.blocks.findIndex(block => block.kind === 'chat');
   const deferred = [];
   const defer = preHistory => (!allowDisruptive && preHistory ? deferred : null);
+  const inlineDefinitions = Array.isArray(options.inlineDefinitions) ? options.inlineDefinitions : [];
+  const hasDefinitionsField = layout.blocks.some(block => block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID);
+  let definitionsPlaced = false;
+
+  const pushInlineDefinitions = () => {
+    if (definitionsPlaced) return;
+    definitionsPlaced = true;
+    for (const definition of inlineDefinitions) {
+      const text = run.resolve(typeof definition?.text === 'string' ? definition.text : '');
+      if (!text.trim()) continue;
+      const role = MERGE_ROLES.has(definition?.role) ? definition.role : 'system';
+      pushRendered(rendered, { role, content: text }, true);
+      segments.push({ category: 'extension', text });
+    }
+  };
+
+  if (!hasDefinitionsField) pushInlineDefinitions();
 
   for (let index = 0; index < layout.blocks.length; index += 1) {
     const block = layout.blocks[index];
     if (block.enabled === false || block.kind === 'comment') continue;
     const preHistory = index < chatIndex;
+
+    if (block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) {
+      pushInlineDefinitions();
+      continue;
+    }
 
     if (!explicitLorebook.has('before_char') && index === anchors.characterStart) {
       insertLorebookPosition(rendered, segments, groups, placed, 'before_char', defer(preHistory), run);

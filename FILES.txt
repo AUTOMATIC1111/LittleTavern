@@ -44,8 +44,8 @@ public/author-note.js: author note normalization, SillyTavern depth prompt mappi
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, cache settings, and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
-public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
+public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions, and mode-filtered extension blocks, cache settings, and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, extension settings, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
@@ -56,7 +56,8 @@ public/app/settings.js: UI settings draft apply and revert, text style previews,
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, validation, and clamping
-public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, dirty and per-path change checks, global apply and revert
+public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert
+public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
 public/session-prefs.js: per-user panel, character list, last chat, chat draft, and legacy UI settings persistence helpers
@@ -70,7 +71,7 @@ public/generation-runner.js: streamed generation rounds, first-request, unique p
 public/http.js: client HTTP helpers including per-character settings, image generation, character export, trash restore, character image upload, image deletion requests, and request prepared event emission
 public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, continuations, chat sends, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: extension anchor, action button, image tab action, context prompt with append and role flags, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, toggle, dismiss, and cancel
@@ -78,13 +79,13 @@ public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
 public/extension-core/storage.js: per-user extension data and per-character settings client
-public/extension-core/loader.js: enabled extension loader
+public/extension-core/loader.js: enabled extension loader and enabled id tracking
 public/extension-core/tools.js: tool registry with optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
-public/context.js: context builder schema, defaults, block labels, field registry, extension prompt preservation, normalization, and template import/export
-public/macros.js: execution-scoped macro resolution with utility, identity, deterministic roll and pick, and transient variable macros
-public/prompt.js: prompt assembly for generation with explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/context.js: context builder schema, defaults, block labels, inline definitions field, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
+public/macros.js: execution-scoped macro resolution with utility, identity, getopt option lookup, deterministic roll and pick, and transient variable macros
+public/prompt.js: prompt assembly for generation with inline function calling definitions placement and fallback, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -106,7 +107,7 @@ extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, 
 extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
 extensions/aiedit/style.css: AI edit tab, output, tool call, and diff styles
 extensions/autosuggest/manifest.json: autosuggest extension manifest
-extensions/autosuggest/client.js: inline and separate-call suggestion modes, click actions, direction pills, action button, optional separate-call reasoning, settings, and context prompt registration
+extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, suggestion count setting, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
 extensions/autosuggest/style.css: direction pill and autosuggest icon styles
 extensions/message-editing/manifest.json: message editing extension manifest
@@ -202,11 +203,11 @@ tests/library.test.js: character, chat, card import, author note, export, and av
 tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
-tests/prompt.test.js: prompt assembly and author note depth tests
-tests/macros.test.js: macro resolution, deterministic rolls and picks, transient variables, and cross-block prompt tests
+tests/prompt.test.js: prompt assembly, inline definitions, and author note depth tests
+tests/macros.test.js: macro resolution, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 tests/lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
-tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests
+tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, and extension block adoption tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
@@ -237,7 +238,7 @@ tests/app-generation.test.js: headless tool call, abort, stream error, and save 
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
-tests/autosuggest.test.js: suggestion parsing, autosuggest registration, and inline suggestion storage tests
+tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests
 tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
