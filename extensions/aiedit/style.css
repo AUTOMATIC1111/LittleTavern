@@ -83,6 +83,10 @@
   gap: 0.35rem 0.8rem;
 }
 
+.ai-edit-avatar-toggle {
+  margin-top: 0.15rem;
+}
+
 .ai-edit-actions {
   display: flex;
   align-items: center;

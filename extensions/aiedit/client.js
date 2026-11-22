@@ -40,6 +40,7 @@ function createComponent(api) {
       return {
         request: '',
         fieldIds: ['description', 'personality', 'scenario', 'mes_example'],
+        showAvatar: true,
         running: false,
         reasoning: '',
         reasoningOverride: null,
@@ -212,7 +213,7 @@ function createComponent(api) {
         api.activity.begin('aiedit');
         const removeCancel = api.activity.registerCancel(() => controller.abort());
         let avatarDataUrl = '';
-        if (this.avatarUrl) {
+        if (this.showAvatar && this.avatarUrl) {
           try {
             const support = await api.providers.visionSupport();
             if (support?.vision === true) avatarDataUrl = await avatarImageDataUrl(this.avatarUrl, controller.signal);
@@ -379,7 +380,7 @@ function createComponent(api) {
         </label>
         <div class="ai-edit-fields">
           <div class="ai-edit-fields-head">
-            <span class="persona-field-title">Apply to</span>
+            <span class="persona-field-title">Allow editing</span>
             <div class="ai-edit-select-actions">
               <button type="button" class="ghost" :disabled="running" @click="selectAll">Select all</button>
               <button type="button" class="ghost" :disabled="running" @click="clearSelection">Clear</button>
@@ -391,6 +392,10 @@ function createComponent(api) {
               <span>{{ field.label }}</span>
             </label>
           </div>
+          <label v-if="avatarUrl" class="checkbox ai-edit-avatar-toggle">
+            <input v-model="showAvatar" type="checkbox" :disabled="running">
+            <span>Show avatar to the model.</span>
+          </label>
         </div>
         <div class="ai-edit-actions">
           <button v-if="!running" type="button" class="secondary-button" :disabled="!canRun" @click="runEdit">Edit with AI</button>

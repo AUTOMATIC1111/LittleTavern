@@ -204,6 +204,35 @@ test('attaches the character avatar when the backend supports vision', async () 
   }
 });
 
+test('omits the character avatar when showing it is disabled', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
+  editRoutes(env, []);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = createForm();
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, {
+      form,
+      original: null,
+      reasoningMode: 'streaming',
+      avatarUrl: 'data:image/png;base64,AAAA'
+    });
+    app.showAvatar = false;
+    app.request = 'Add a detail.';
+    app.fieldIds = ['description'];
+
+    await app.runEdit();
+
+    const request = harness.requests('POST', '/api/generate')[0];
+    assert.equal(request.json.messages[1].content, 'Add a detail.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('omits the character avatar when the backend does not support vision', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'text-model', vision: false }));
