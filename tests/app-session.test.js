@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
+import { registerTool } from '../public/extension-core/tools.js';
 
 function sessionEnvironment() {
   const env = createBrowserEnvironment();
@@ -178,6 +179,55 @@ test('remembers unsent composer text per chat', async () => {
     await app.openChat({ name: 'attic' });
     assert.equal(app.draftMessage, 'Second draft');
   } finally {
+    await harness.dispose();
+  }
+});
+
+
+test('repairs mismatched inline macro parts when opening a chat', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r1',
+    messages: [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: '<inline_note>{"text":"new"}</inline_note>',
+      extra: {
+        parts: [
+          { type: 'text', text: '<inline_note>{"text":"new"}</inline_note>' },
+          { type: 'tool', inline: true, callId: 'inline-1-1', name: 'inline_note', arguments: '{"text":"old"}', result: 'note old', display: 'note old', error: '' }
+        ]
+      }
+    }],
+    warnings: []
+  }));
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    preview(args) {
+      return `note ${args.text}`;
+    },
+    execute() {
+      return '';
+    }
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+
+  try {
+    await app.openChat({ name: 'tavern' });
+    const part = app.messages[0].extra.parts.find(item => item.type === 'tool');
+    assert.equal(part.arguments, '{"text":"new"}');
+    assert.equal(part.result, 'note new');
+  } finally {
+    unregister();
     await harness.dispose();
   }
 });

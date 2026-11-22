@@ -194,7 +194,9 @@ export const extensionsMethods = {
         type: 'function',
         function: {
           name: tool.name,
-          description: tool.description,
+          description: tool.inline === true
+            ? `Fallback function form. Prefer writing the inline macro form in your reply. Use this function only if you cannot write the inline macro.\n\n${tool.description}`
+            : tool.description,
           parameters: tool.parameters
         }
       }));
@@ -205,6 +207,9 @@ export const extensionsMethods = {
       if (this.isToolEnabled(tool)) map.set(tool.name, tool);
     }
     return map;
+  },
+  enabledInlineTools() {
+    return this.availableTools.filter(tool => tool.inline === true && this.isToolEnabled(tool));
   },
   async openExtensions() {
     this.extensionsError = '';
@@ -262,6 +267,9 @@ export const extensionsComputed = {
   },
   availableTools() {
     return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));
+  },
+  inlineToolNames() {
+    return this.availableTools.filter(tool => tool.inline === true).map(tool => tool.name);
   },
   toolGroups() {
     const groups = new Map();

@@ -55,7 +55,7 @@ function textGroups(parts, deletedParts) {
       bridged = false;
       continue;
     }
-    if (part?.type === 'tool' && deletedParts[index] === true) {
+    if (part?.type === 'tool' && (deletedParts[index] === true || part.inline === true)) {
       bridged = current !== null;
       continue;
     }
@@ -307,7 +307,9 @@ export async function setup(api, extension) {
 
         nextParts.push(part);
       });
-      updatedParts = nextParts;
+      const syncedParts = api.tools.syncInlineParts(nextParts);
+      if (JSON.stringify(syncedParts) !== JSON.stringify(nextParts)) partsChanged = true;
+      updatedParts = syncedParts;
       if (textChanged) nextMes = updatedParts.filter(part => part.type === 'text').map(part => part.text || '').join('');
     } else {
       textChanged = state.draft !== (message.mes || '');
@@ -689,7 +691,7 @@ export async function setup(api, extension) {
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
     api.ui.registerToolBody({
       id: 'message-editing.tool',
-      when: (message, index, part) => isEditing(index) && state.toolEditing && part?.type === 'tool',
+      when: (message, index, part) => isEditing(index) && state.toolEditing && part?.type === 'tool' && part?.inline !== true,
       component: ToolEditor,
       order: 10
     }),

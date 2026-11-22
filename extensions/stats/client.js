@@ -173,7 +173,8 @@ export function setup(api) {
   const registerTool = api.tools.register({
     id: 'register-stat',
     name: 'register_stat',
-    description: 'Register a new stat for this chat. This is intended to replace text stat tracking that roleplay cards usually suggest - not to just add stats in a normal roleplay scenario. Call this once for each stat, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this tool over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this tool. All registered stats are automatically shown to user by the app. If stats are registered using this tool and also outputted as text, they will be shown twice and annoy the user.',
+    inline: true,
+    description: 'Register a new stat for this chat. This is intended to replace text stat tracking that roleplay cards usually suggest - not to just add stats in a normal roleplay scenario. Register each stat once, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this. All registered stats are automatically shown to user by the app. If stats are registered and also outputted as text, they will be shown twice and annoy the user.',
     summary: 'Add a new stat with an emoji id, starting value, description, and optional custom icon.',
     parameters: {
       type: 'object',
@@ -201,6 +202,14 @@ export function setup(api) {
     group: STATS_GROUP,
     hidden: true,
     validateResult: validateRegisterResult,
+    preview(args) {
+      const emoji = normalizeId(args?.emoji);
+      const value = normalizeValue(args?.value);
+      return {
+        content: `${emoji} ${value} registered`,
+        display: ''
+      };
+    },
     execute(args, context) {
       const target = requireGeneration(context);
       const emoji = normalizeId(args?.emoji);
@@ -225,7 +234,8 @@ export function setup(api) {
   const setTool = api.tools.register({
     id: 'set-stat',
     name: 'set_stat',
-    description: 'Change the value of a stat previously registered with register_stat. Call this tool at the exact point in your reply immediately after the prose that describes the change, not before the prose and not at the end of the reply. Use the stat emoji id and the new value. Prefer this tool over writing stat changes as text, even when the character card, scenario, or other instructions ask for stats in prose. Do not print a separate stat block; the change is shown inline in the message at that point.',
+    inline: true,
+    description: 'Change the value of a stat previously registered with register_stat. Write this macro at the exact point in your reply immediately after the prose that describes the change, not before the prose and not at the end of the reply. Use the stat emoji id and the new value. Prefer this over writing stat changes as text, even when the character card, scenario, or other instructions ask for stats in prose. Do not print a separate stat block; the change is shown inline in the message at that point.',
     summary: 'Change a stat value and show the change inline in the message.',
     parameters: {
       type: 'object',
@@ -245,6 +255,14 @@ export function setup(api) {
     group: STATS_GROUP,
     component: ChangeRow,
     validateResult: validateSetResult,
+    preview(args) {
+      const emoji = normalizeId(args?.emoji);
+      const value = normalizeValue(args?.value);
+      return {
+        content: `${emoji} ${value}`,
+        display: ''
+      };
+    },
     execute(args, context) {
       const target = requireGeneration(context);
       const emoji = normalizeId(args?.emoji);
@@ -273,6 +291,7 @@ export function setup(api) {
   const unregisterTool = api.tools.register({
     id: 'unregister-stat',
     name: 'unregister_stat',
+    inline: true,
     description: 'Remove a stat previously registered with register_stat. Use this when a stat no longer applies to the story. The stat stops being shown to the user from this point on. Use set_stat to change a value instead of unregistering, and register_stat to add the stat again if it becomes relevant later.',
     summary: 'Remove a registered stat and stop showing it to the user.',
     parameters: {
@@ -289,6 +308,13 @@ export function setup(api) {
     group: STATS_GROUP,
     hidden: true,
     validateResult: validateUnregisterResult,
+    preview(args) {
+      const emoji = normalizeId(args?.emoji);
+      return {
+        content: `${emoji} unregistered`,
+        display: ''
+      };
+    },
     execute(args, context) {
       const target = requireGeneration(context);
       const emoji = normalizeId(args?.emoji);

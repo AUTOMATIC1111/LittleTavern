@@ -86,6 +86,7 @@ export async function setup(api, extension) {
     return api.tools.register({
       id: 'generate_image',
       name: 'generate_image',
+      inline: true,
       description: 'Generate an image with the image generation profile configured for this chat and attach it to your reply. Use this when the user asks for a picture or when showing the scene would help. Provide a detailed visual prompt covering subject, appearance, pose, expression, clothing, setting, lighting, framing, and mood. The image is shown to the user automatically, so do not describe it as a link or mention that you are generating it.',
       summary: 'Generate an image and attach it to the reply.',
       pendingLabel: 'Generating image...',

@@ -1,5 +1,6 @@
 import { api as httpApi, streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
+import { InlineToolRunner, visibleInlineToolText } from '../inline-tools.js';
 import { runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
 import { lorebookKeywords } from '../lorebook.js';
@@ -8,6 +9,8 @@ import { begin as beginActivity, cancel as cancelExtensionActivity, end as endAc
 import { collectGenerationOptions } from '../extension-core/registry.js';
 
 let streamParser = null;
+let streamDisplayRaw = '';
+let streamDisplayEmitted = 0;
 
 export const generationMethods = {
   resetStreamState() {
@@ -20,6 +23,8 @@ export const generationMethods = {
     this.draftReasoningOverride = false;
     this.swipeTargetIndex = null;
     streamParser = null;
+    streamDisplayRaw = '';
+    streamDisplayEmitted = 0;
   },
   appendStreamingText(text) {
     let part = this.streamingParts[this.streamingParts.length - 1];
@@ -31,9 +36,15 @@ export const generationMethods = {
         html: this.uiSettings.renderChatHtml,
         imageMetadata: this.remoteImageMetadata
       });
+      streamDisplayRaw = '';
+      streamDisplayEmitted = 0;
     }
     part.text += text;
-    const result = streamParser.feed(text);
+    streamDisplayRaw += text;
+    const visible = visibleInlineToolText(streamDisplayRaw, this.inlineToolNames);
+    const visibleDelta = visible.slice(streamDisplayEmitted);
+    streamDisplayEmitted = visible.length;
+    const result = streamParser.feed(visibleDelta);
     if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
     part.draft = result.currentLineHtml;
     this.streamingText += text;
@@ -65,6 +76,7 @@ export const generationMethods = {
     if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
     if (Array.isArray(part.images) && part.images.length > 0) item.images = part.images;
     if (part.hidden === true) item.hidden = true;
+    if (part.inline === true) item.inline = true;
     if (part.pending === true) {
       item.pending = true;
       if (typeof part.pendingLabel === 'string') item.pendingLabel = part.pendingLabel;
@@ -250,6 +262,19 @@ export const generationMethods = {
     let generatedIndex = null;
     let previousSwipeMessage = null;
     let imagesBeforeGeneration = null;
+    const inlineRunner = new InlineToolRunner({
+      tools: this.enabledInlineTools(),
+      chat: this.chatInfo(),
+      signal: controller.signal,
+      onPart: part => {
+        if (part.pending) this.pushStreamingTool(part);
+        else this.replaceStreamingTool(part.callId, part);
+      },
+      onImages: images => generationState.images.push(...images),
+      onError: error => {
+        if (error?.name !== 'AbortError') this.showError(error.message, 'Inline tool failed');
+      }
+    });
     const generationMeta = () => {
       const meta = {
         model: generationState.model,
@@ -366,6 +391,7 @@ export const generationMethods = {
         state: generationState,
         onText: text => {
           this.appendStreamingText(text);
+          inlineRunner.push(text);
           emitExtensionEvent('streamDelta', { text });
           this.scrollMessagesToBottom();
         },
@@ -379,6 +405,7 @@ export const generationMethods = {
         onAbort: () => controller.abort()
       });
 
+      await inlineRunner.drain();
       const added = await finalize(this.generationSnapshot(), generationMeta());
       try {
         await this.persistChat();
@@ -390,6 +417,7 @@ export const generationMethods = {
       await this.loadChats(this.selectedCharacter);
     } catch (error) {
       aborted = error?.name === 'AbortError';
+      await inlineRunner.drain();
       const added = await finalize(finalized ? null : this.generationSnapshot(), generationMeta());
       if (added) {
         try {

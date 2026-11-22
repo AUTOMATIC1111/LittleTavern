@@ -101,8 +101,12 @@ export function registerTool(tool) {
   if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
   if (tool.hidden !== undefined && typeof tool.hidden !== 'boolean') throw new Error('Tool hidden must be a boolean');
+  if (tool.inline !== undefined && typeof tool.inline !== 'boolean') throw new Error('Tool inline must be a boolean');
   if (tool.validateResult !== undefined && typeof tool.validateResult !== 'function') {
     throw new Error('Tool validateResult must be a function');
+  }
+  if (tool.preview !== undefined && typeof tool.preview !== 'function') {
+    throw new Error('Tool preview must be a function');
   }
 
   const componentType = typeof tool.component;
@@ -133,9 +137,11 @@ export function registerTool(tool) {
     parameters: tool.parameters,
     execute: tool.execute,
     validateResult: tool.validateResult,
+    preview: tool.preview,
     component: tool.component,
     group,
-    hidden: tool.hidden === true
+    hidden: tool.hidden === true,
+    inline: tool.inline === true
   };
   registeredTools.push(item);
 

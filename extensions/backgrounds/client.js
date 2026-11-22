@@ -18,14 +18,16 @@ function keyOf(image) {
 const backgroundToolParameters = reactive({
   type: 'object',
   properties: {
-    background: {
+    scene: {
       type: 'string',
-      description: 'Background file name to show.'
+      description: 'Describe the background scene you want to show.'
     }
   },
-  required: ['background'],
+  required: ['scene'],
   additionalProperties: false
 });
+
+const BACKGROUND_SELECT_TIMEOUT_MS = 12000;
 
 function storedSelection(image) {
   return image ? { source: image.source, file: image.name } : null;
@@ -359,39 +361,108 @@ export async function setup(api, extension) {
   }
 
   function syncBackgroundTool() {
-    const names = [];
-    const seen = new Set();
-    for (const image of state.images) {
-      if (seen.has(image.label)) continue;
-      seen.add(image.label);
-      names.push(image.label);
-    }
     disposeTool?.();
     disposeTool = null;
-    if (!names.length) return;
+    if (!state.images.length) return;
     disposeTool = api.tools.register({
       id: 'set-background',
       name: 'set_background',
-      description: `Change the background image shown behind the chat. Pick one of the available backgrounds by name: ${names.join(', ')}. The change applies immediately for the user and stays until changed again.`,
+      inline: true,
+      description: 'Change the background image shown behind the chat to match the scene. Describe the scene you want, for example "a dark magical forest". The change applies immediately and stays until changed again.',
       summary: 'Change the background image shown behind the chat.',
       hidden: true,
       parameters: backgroundToolParameters,
-      async execute(args) {
-        const image = findBackground(args?.background);
-        if (!image) throw new Error(`Unknown background: ${String(args?.background ?? '')}`);
+      async execute(args, context) {
+        const scene = String(args?.scene ?? '').trim();
+        if (!scene) return { content: 'No background scene was provided.' };
+        const image = findBackground(scene) || await selectBackground(scene, context?.signal);
+        if (!image) return { content: 'No matching background was found.' };
         await choose(image);
-        return { content: `Background set to ${image.label}.`, display: '' };
+        return { content: `Background changed to ${image.label}.` };
       }
     });
+  }
+
+  function normalizedName(value) {
+    return String(value ?? '')
+      .toLowerCase()
+      .replace(/\.[^.]+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/[^\p{L}\p{N} ]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function findBackground(value) {
     const text = String(value ?? '').trim();
     if (!text) return null;
     const lower = text.toLowerCase();
+    const normalized = normalizedName(text);
     return state.images.find(image => image.name === text)
       || state.images.find(image => image.name.toLowerCase() === lower)
       || state.images.find(image => image.label.toLowerCase() === lower)
+      || state.images.find(image => normalizedName(image.name) === normalized)
+      || state.images.find(image => normalizedName(image.label) === normalized)
+      || null;
+  }
+
+  function backgroundLabels() {
+    const labels = [];
+    const seen = new Set();
+    for (const image of state.images) {
+      if (seen.has(image.label)) continue;
+      seen.add(image.label);
+      labels.push(image.label);
+    }
+    return labels;
+  }
+
+  async function selectBackground(scene, signal) {
+    const labels = backgroundLabels();
+    if (!labels.length) return null;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal?.aborted) controller.abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(() => controller.abort(), BACKGROUND_SELECT_TIMEOUT_MS);
+    const params = { temperature: 0, max_tokens: 128 };
+    try {
+      const data = await api.providers.list();
+      const provider = data.providers.find(item => item.id === data.defaultProvider);
+      if (provider?.type === 'llamacpp') params.chat_template_kwargs = { enable_thinking: false };
+    } catch {}
+    let output = '';
+    try {
+      await api.generate.stream([
+        {
+          role: 'system',
+          content: `Choose the background image that best matches the requested scene. Reply with exactly one label from the list, or NONE if none fit. Do not explain.\n\nLabels:\n${labels.map(label => `- ${label}`).join('\n')}`
+        },
+        { role: 'user', content: `Requested scene: ${scene}` }
+      ], {
+        signal: controller.signal,
+        toolChoice: 'none',
+        params,
+        onEvent(event) {
+          if (event.type === 'delta' && typeof event.text === 'string') output += event.text;
+        }
+      });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
+    const text = output.trim().replace(/^[\s"'`]+|[\s"'`]+$/g, '').trim();
+    if (!text || /^none\b/i.test(text)) return null;
+    const picked = findBackground(text);
+    if (picked) return picked;
+    const lower = text.toLowerCase();
+    return labels
+      .slice()
+      .sort((left, right) => right.length - left.length)
+      .map(label => state.images.find(image => image.label === label))
+      .find(image => image && lower.includes(image.label.toLowerCase()))
       || null;
   }
 

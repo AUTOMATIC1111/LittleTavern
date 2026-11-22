@@ -148,6 +148,25 @@ test('builds a response map from all generated parts', () => {
   ]);
 });
 
+test('omits inline macro parts from the response map', () => {
+  const parts = [
+    { type: 'text', text: 'Before <set_stat>{"emoji":"❤️","value":"4/5"}</set_stat> after' },
+    { type: 'tool', name: 'set_stat', inline: true, arguments: '{"emoji":"❤️","value":"4/5"}', result: '❤️ 4/5' },
+    { type: 'text', text: ' more' }
+  ];
+  const map = buildResponseMap(parts, {
+    '0:text': 5,
+    '1:call': 99,
+    '1:result': 99,
+    '2:text': 2
+  });
+
+  assert.equal(map.total, 7);
+  assert.deepEqual(map.legend.map(item => [item.category, item.count]), [
+    ['response', 7]
+  ]);
+});
+
 test('always counts reasoning sent back during tool rounds', () => {
   const map = buildContextMap({
     segments: [

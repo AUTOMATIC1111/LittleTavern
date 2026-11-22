@@ -239,6 +239,45 @@ test('auto-enables prompt overrides when edited and restores OFF when reverted',
   }
 });
 
+test('adopts a legacy text block with an extension block id', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    harness.app.contextDoc.blocks.push({
+      id: 'test.nudge',
+      kind: 'text',
+      enabled: true,
+      role: 'system',
+      label: '',
+      field: '',
+      before: '',
+      after: '',
+      text: 'NUDGE TEXT'
+    });
+    const unregister = registerContextBlock({
+      id: 'test.nudge',
+      label: 'Test nudge',
+      text: 'NUDGE TEXT',
+      role: 'system'
+    });
+    await harness.settle();
+
+    const nudge = harness.app.contextDoc.blocks.find(block => block.id === 'test.nudge');
+    assert.equal(nudge.kind, 'test.nudge');
+    assert.equal(nudge.requires, 'test');
+    assert.equal(harness.app.contextVisibleBlocks.includes(nudge), true);
+
+    enabledExtensionIds.delete('test');
+    assert.equal(harness.app.contextVisibleBlocks.includes(nudge), false);
+    unregister();
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('updates legacy extension block text but keeps custom text', async () => {
   resetExtensionState();
   enabledExtensionIds.add('test');

@@ -15,6 +15,7 @@ import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveA
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
+import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
@@ -499,10 +500,11 @@ export const appOptions = {
       return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName);
     },
     renderMessage(message) {
-      return this.renderMarkdown(this.substituteNames(message?.mes ?? ''));
+      const text = this.substituteNames(message?.mes ?? '');
+      return this.renderMarkdown(message?.is_user ? text : visibleInlineToolText(text, this.inlineToolNames));
     },
     renderPartText(part) {
-      return this.renderMarkdown(this.substituteNames(part?.text ?? ''));
+      return this.renderMarkdown(visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineToolNames));
     },
     renderReasoning(message) {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
@@ -513,6 +515,80 @@ export const appOptions = {
     messageParts(message) {
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
       return parts.length > 0 ? parts : null;
+    },
+    messageDisplayParts(message) {
+      const parts = this.messageParts(message);
+      if (!parts) return null;
+      const inline = [];
+      parts.forEach((part, index) => {
+        if (part?.type === 'tool' && part.inline === true) inline.push({ part, index });
+      });
+      if (inline.length === 0) return parts.map((part, index) => ({ ...part, displayIndex: index }));
+      const names = new Set(this.inlineToolNames);
+      const queues = new Map();
+      for (const entry of inline) {
+        names.add(entry.part.name);
+        if (!queues.has(entry.part.name)) queues.set(entry.part.name, []);
+        queues.get(entry.part.name).push(entry);
+      }
+      const used = new Set();
+      const output = [];
+      let buffer = '';
+      let bufferIndex = -1;
+      const pushText = (text, index) => {
+        if (!text) return;
+        const last = output[output.length - 1];
+        if (last && last.type === 'text') {
+          last.text += text;
+          return;
+        }
+        output.push({ type: 'text', text, displayIndex: index });
+      };
+      const take = name => {
+        const queue = queues.get(name);
+        const entry = queue && queue.length > 0 ? queue.shift() : null;
+        if (entry) used.add(entry);
+        return entry;
+      };
+      const flush = () => {
+        if (!buffer) {
+          bufferIndex = -1;
+          return;
+        }
+        const text = buffer;
+        const index = bufferIndex;
+        buffer = '';
+        bufferIndex = -1;
+        const calls = parseInlineToolCalls(text, names);
+        if (calls.length === 0) {
+          pushText(text, index);
+          return;
+        }
+        let cursor = 0;
+        for (const call of calls) {
+          pushText(text.slice(cursor, call.start), index);
+          const entry = take(call.name);
+          if (entry) output.push({ ...entry.part, displayIndex: entry.index });
+          cursor = call.end;
+        }
+        pushText(text.slice(cursor), index);
+      };
+      parts.forEach((part, index) => {
+        if (part?.type === 'text') {
+          if (!buffer) bufferIndex = index;
+          buffer += String(part.text ?? '');
+          return;
+        }
+        if (part?.type === 'tool' && part.inline === true) return;
+        flush();
+        output.push({ ...part, displayIndex: index });
+      });
+      flush();
+      for (const entry of inline) {
+        if (used.has(entry)) continue;
+        output.push({ ...entry.part, displayIndex: entry.index });
+      }
+      return output;
     },
     firstTextPartIndex(message) {
       const parts = this.messageParts(message);

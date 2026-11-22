@@ -688,6 +688,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     }
 
     if (part.type === 'tool') {
+      if (part.inline === true) continue;
       const calls = [];
       const results = [];
       const groupRound = Number.isInteger(part.round) ? part.round : null;

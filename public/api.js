@@ -27,6 +27,7 @@ import {
 } from './extension-core/services.js';
 import { readCharacterSettings, readExtensionData, writeCharacterSettings, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
+import { syncInlineToolParts } from './inline-tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
@@ -155,6 +156,9 @@ import {
  * @property {(result: string, args: Object) => void|boolean|string} [validateResult]
  *   Optional check for edited tool results. Throw or return a message to reject a result.
  *   It may be used when tool calls are edited in chat.
+ * @property {(args: Object, part: Object) => Object|string} [preview]
+ *   Optional result for an inline macro edited in chat. Used to rebuild the stored
+ *   result when the macro arguments change without running side effects.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
  * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
@@ -712,7 +716,7 @@ export const api = Object.freeze({
      * Stream a raw prompt through the default provider. The callback receives
      * the same normalized events as normal chat generation.
      * @param {Object[]} messages
-     * @param {{signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', onEvent?: (event: Object) => void}} [options]
+     * @param {{signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -731,10 +735,19 @@ export const api = Object.freeze({
       if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
         throw new Error('options.toolChoice must be auto, none, or required');
       }
+      if (options.params !== undefined && (options.params === null || typeof options.params !== 'object' || Array.isArray(options.params))) {
+        throw new Error('options.params must be an object');
+      }
       const requestOptions = collectGenerationOptions({
         chat: getChat(),
         mode: 'extension'
       });
+      if (options.params !== undefined) {
+        requestOptions.params = {
+          ...(requestOptions.params && typeof requestOptions.params === 'object' && !Array.isArray(requestOptions.params) ? requestOptions.params : {}),
+          ...options.params
+        };
+      }
       if (Array.isArray(options.tools) && options.tools.length > 0) {
         requestOptions.tools = options.tools;
         if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
@@ -758,6 +771,7 @@ export const api = Object.freeze({
      * @param {{
      *   signal?: AbortSignal,
      *   tools?: Object[],
+     *   inlineTools?: Object[],
      *   toolChoice?: 'auto'|'none'|'required',
      *   maxRounds?: number,
      *   onText?: (text: string) => void,
@@ -797,6 +811,9 @@ export const api = Object.freeze({
       }
       if (options.tools !== undefined && !Array.isArray(options.tools)) {
         throw new Error('options.tools must be an array');
+      }
+      if (options.inlineTools !== undefined && !Array.isArray(options.inlineTools)) {
+        throw new Error('options.inlineTools must be an array');
       }
       if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
         throw new Error('options.toolChoice must be auto, none, or required');
@@ -853,6 +870,7 @@ export const api = Object.freeze({
           getTool: name => toolMap.get(name),
           chat: getChat(),
           state,
+          inlineTools: options.inlineTools,
           maxRounds: options.maxRounds,
           onText: options.onText,
           onReasoning: options.onReasoning,
@@ -964,6 +982,11 @@ export const api = Object.freeze({
      * Register a tool the model can call. Tools are disabled until the user
      * selects them in the Tools tab. Results are shown in the chat and sent
      * back to the model as tool output.
+     *
+     * Set inline to true for a macro written as <name>{JSON arguments}</name>
+     * in the reply text. Inline macros execute as soon as they arrive and do
+     * not send results back to the model. They are also offered as fallback
+     * function tools, whose descriptions prefer the inline macro form.
      * @param {Tool} tool
      * @returns {() => void} Unregister function.
      */
@@ -977,6 +1000,17 @@ export const api = Object.freeze({
      */
     list() {
       return registeredTools.map(tool => ({ ...tool }));
+    },
+
+    /**
+     * Rebuild inline macro tool parts from the macro tags in message text
+     * parts, preserving stored results for calls that did not change.
+     * @param {Object[]} parts Message parts.
+     * @returns {Object[]} Parts with inline tool entries matched to the text.
+     */
+    syncInlineParts(parts) {
+      if (!Array.isArray(parts)) throw new Error('parts must be an array');
+      return syncInlineToolParts(parts, registeredTools);
     }
   }),
 

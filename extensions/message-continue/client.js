@@ -20,6 +20,7 @@ function cleanToolPart(part) {
   };
   if (isPlainObject(part.data)) item.data = clonePlain(part.data);
   if (part.hidden === true) item.hidden = true;
+  if (part.inline === true) item.inline = true;
   if (Number.isInteger(part.round)) item.round = part.round;
   return item;
 }
@@ -238,7 +239,8 @@ export function setup(api) {
       }
       const context = await api.context.forMessage(index, contextOptions);
       if (isPlainObject(context.generationExtra)) generationExtra = context.generationExtra;
-      if (!target.is_user && context.tools.length > 0) {
+      const inlineTools = Array.isArray(context.inlineTools) ? context.inlineTools : [];
+      if (!target.is_user && (context.tools.length > 0 || inlineTools.length > 0)) {
         const hint = 'If you need to use tools in the continuation, use them.';
         const last = context.messages[context.messages.length - 1];
         if (last && typeof last.content === 'string') {
@@ -292,6 +294,7 @@ export function setup(api) {
         runOptions.tools = context.tools;
         runOptions.toolChoice = target.is_user ? 'none' : 'auto';
       }
+      if (inlineTools.length > 0) runOptions.inlineTools = inlineTools;
       outcome = await api.generate.rounds(context.messages, runOptions);
     } catch (error) {
       if (error?.generation) outcome = error.generation;

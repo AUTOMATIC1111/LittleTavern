@@ -5,6 +5,8 @@ import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds } from '../extension-core/registry.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
+import { generateInlineToolDefinitions, syncInlineToolParts } from '../inline-tools.js';
+import { registeredTools } from '../extension-core/tools.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
@@ -13,6 +15,14 @@ import { scrollIntent } from '../scroll-intent.js';
 
 let messagesContentObserver = null;
 let messagesObservedContent = null;
+
+function withSyncedInlineParts(message) {
+  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
+  if (!parts) return message;
+  const synced = syncInlineToolParts(parts, registeredTools);
+  if (JSON.stringify(synced) === JSON.stringify(parts)) return message;
+  return { ...message, extra: { ...message.extra, parts: synced } };
+}
 
 function applyPromptTransforms(messages, context) {
   let result = messages;
@@ -236,7 +246,7 @@ export const chatMethods = {
       this.restoreChatDraft();
       this.chatHeader = data.header;
       this.chatRevision = data.revision;
-      this.messages = data.messages;
+      this.messages = data.messages.map(withSyncedInlineParts);
       this.persistedImages = collectMessageImages(this.messages);
       this.serverImages = new Set(this.persistedImages.keys());
       if (this.persistedImages.size > 0) this.ensureVisionSupport();
@@ -553,6 +563,10 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
+    if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue') {
+      const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools());
+      if (toolDefinitions) inlineDefinitions.push({ role: 'system', text: toolDefinitions });
+    }
     const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       inputIndex,
@@ -602,6 +616,7 @@ export const chatMethods = {
         messages: JSON.parse(JSON.stringify(stored.messages)),
         segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
         tools: Array.isArray(stored.tools) ? JSON.parse(JSON.stringify(stored.tools)) : [],
+        inlineTools: this.enabledInlineTools(),
         lorebook: stored.lorebook && typeof stored.lorebook === 'object' ? JSON.parse(JSON.stringify(stored.lorebook)) : null,
         extra,
         userName: typeof stored.userName === 'string' ? stored.userName : this.activeUserName,
@@ -652,6 +667,7 @@ export const chatMethods = {
       segments: built.segments,
       lorebook: built.lorebook || null,
       tools,
+      inlineTools: this.enabledInlineTools(),
       extra,
       userName: this.activeUserName,
       characterName: this.selectedCharacter.name,

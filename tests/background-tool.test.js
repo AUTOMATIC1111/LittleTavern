@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { setupExtension } from './support/extension-harness.js';
 import { registeredTools } from '../public/extension-core/tools.js';
 
-test('background tool lists available backgrounds and sets one', async () => {
+test('background tool matches scenes locally and with a selector request', async () => {
   const env = createBrowserEnvironment();
   const images = [
     {
@@ -22,6 +22,11 @@ test('background tool lists available backgrounds and sets one', async () => {
   env.route('GET', '/api/extensions/backgrounds/images', () => ({ images }));
   env.route('GET', '/api/imagegen/connections', () => ({ connections: [] }));
   env.route('GET', '/api/imagegen/profiles', () => ({ profiles: [] }));
+  let selector = 'Tavern day';
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: selector },
+    { type: 'done', finishReason: 'stop' }
+  ]));
 
   const harness = createAppHarness({ environment: env, mount: false });
   const handle = await setupExtension(harness, 'backgrounds', { name: 'Backgrounds' });
@@ -29,13 +34,12 @@ test('background tool lists available backgrounds and sets one', async () => {
   try {
     const tool = registeredTools.find(item => item.name === 'set_background');
     assert.ok(tool);
-    assert.match(tool.description, /available backgrounds by name: Black, Tavern day/i);
-    assert.doesNotMatch(tool.description, /\.(?:jpg|jpeg|png|webp|gif|avif)\b/i);
-    assert.equal(tool.parameters.properties.background.enum, undefined);
-    assert.doesNotMatch(tool.parameters.properties.background.description, /Black|Tavern day/i);
+    assert.equal(tool.inline, true);
+    assert.doesNotMatch(tool.description, /Black|Tavern day/i);
+    assert.equal(tool.parameters.properties.scene.type, 'string');
+    assert.equal(tool.parameters.properties.background, undefined);
 
-    const result = await tool.execute({ background: 'Tavern day' });
-    assert.match(result.content, /Background set to Tavern day/);
+    await tool.execute({ scene: 'Tavern day' });
     assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'tavern day.jpg' });
     assert.equal(
       env.document.documentElement.style['--tavern-background-image'],
@@ -43,7 +47,16 @@ test('background tool lists available backgrounds and sets one', async () => {
     );
     assert.equal(env.document.documentElement.classList.contains('tavern-has-background'), true);
 
-    await assert.rejects(tool.execute({ background: 'missing.jpg' }), /Unknown background/);
+    handle.storage.data.background = null;
+    await tool.execute({ scene: 'a cozy inn at night' });
+    assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'tavern day.jpg' });
+    assert.equal(harness.requests('POST', '/api/generate').length, 1);
+
+    selector = 'NONE';
+    handle.storage.data.background = null;
+    await tool.execute({ scene: 'the surface of the moon' });
+    assert.equal(handle.storage.data.background, null);
+    assert.equal(harness.requests('POST', '/api/generate').length, 2);
   } finally {
     await handle.close();
     await harness.dispose();

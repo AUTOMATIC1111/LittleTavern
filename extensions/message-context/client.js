@@ -18,6 +18,74 @@ const CATEGORIES = {
 };
 
 const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
+const INLINE_NAME = /[A-Za-z0-9_-]/;
+
+function inlineClosingIndex(text, start, closeTag) {
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') {
+      inString = true;
+      continue;
+    }
+    if (text.startsWith(closeTag, index)) return index;
+  }
+  return -1;
+}
+
+function stripInlineMacros(text, names) {
+  const known = new Set(names);
+  const source = String(text ?? '');
+  if (known.size === 0) return source;
+  let output = '';
+  let fence = '';
+  let index = 0;
+  while (index < source.length) {
+    if (!fence && (source.startsWith('```', index) || source.startsWith('~~~', index))) {
+      fence = source.slice(index, index + 3);
+      output += fence;
+      index += 3;
+      continue;
+    }
+    if (fence && source.startsWith(fence, index)) {
+      const marker = fence;
+      fence = '';
+      output += marker;
+      index += marker.length;
+      continue;
+    }
+    if (!fence && source[index] === '<') {
+      let cursor = index + 1;
+      const start = cursor;
+      while (cursor < source.length && INLINE_NAME.test(source[cursor])) cursor += 1;
+      const name = source.slice(start, cursor);
+      if (known.has(name)) {
+        while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
+        if (source[cursor] === '>') {
+          const closeTag = `</${name}>`;
+          const close = inlineClosingIndex(source, cursor + 1, closeTag);
+          if (close !== -1) {
+            index = close + closeTag.length;
+            continue;
+          }
+        } else if (source[cursor] === '/' && source[cursor + 1] === '>') {
+          index = cursor + 2;
+          continue;
+        }
+      }
+    }
+    output += source[index];
+    index += 1;
+  }
+  return output;
+}
 const CACHE_COLOR = '#8b93a7';
 const CELL_TOKENS = 100;
 export const TOKEN_CACHE_LIMIT = 500;
@@ -440,6 +508,7 @@ export function buildResponseMap(parts, exactCounts = {}) {
     }
 
     if (part.type === 'tool') {
+      if (part.inline === true) continue;
       const callText = `${part.name || ''}(${part.arguments || ''})`;
       const callWords = countWords(callText);
       const callExact = Number.isFinite(exactCounts[`${index}:call`]) ? exactCounts[`${index}:call`] : null;
@@ -598,40 +667,47 @@ export async function setup(api, extension) {
         <details v-if="outputParts.length" class="context-raw">
           <summary>Model output <span v-if="outputTotal > 0" class="context-token-count">{{ outputTotal }} tok</span></summary>
           <div class="context-messages">
-            <template v-for="(part, partIndex) in outputParts" :key="partIndex">
-              <template v-if="part.type === 'tool'">
+            <template v-for="(entry, entryIndex) in outputView" :key="entryIndex">
+              <template v-if="entry.type === 'tool'">
                 <article class="context-message context-part tool-call">
                   <div class="context-part-head">
-                    <span class="context-role">tool call {{ part.name }}</span>
-                    <span v-if="partCountLabel(partIndex, 'call')" class="context-token-count">{{ partCountLabel(partIndex, 'call') }}</span>
+                    <span class="context-role">tool call {{ entry.part.name }}</span>
+                    <span v-if="partCountLabel(entry.index, 'call')" class="context-token-count">{{ partCountLabel(entry.index, 'call') }}</span>
                   </div>
-                  <pre v-if="part.arguments" class="context-content">{{ part.arguments }}</pre>
+                  <pre v-if="entry.part.arguments" class="context-content">{{ entry.part.arguments }}</pre>
                 </article>
                 <article class="context-message context-part tool">
                   <div class="context-part-head">
                     <span class="context-role">result</span>
-                    <span v-if="partCountLabel(partIndex, 'result')" class="context-token-count">{{ partCountLabel(partIndex, 'result') }}</span>
+                    <span v-if="partCountLabel(entry.index, 'result')" class="context-token-count">{{ partCountLabel(entry.index, 'result') }}</span>
                   </div>
-                  <pre class="context-content">{{ part.display || part.result || part.error }}</pre>
+                  <pre class="context-content">{{ entry.part.display || entry.part.result || entry.part.error }}</pre>
                 </article>
               </template>
-              <article v-else class="context-message context-part" :class="part.type === 'text' ? 'response' : part.type">
+              <article v-else class="context-message context-part" :class="entry.type === 'text' ? 'response' : entry.type">
                 <div class="context-part-head">
-                  <span class="context-role">{{ partLabel(part) }}</span>
-                  <span v-if="partCountLabel(partIndex, 'text')" class="context-token-count">{{ partCountLabel(partIndex, 'text') }}</span>
+                  <span class="context-role">{{ entry.type === 'text' ? 'response' : partLabel(entry.part) }}</span>
+                  <span v-if="outputViewCount(entry)" class="context-token-count">{{ outputViewCount(entry) }} tok</span>
                 </div>
-                <pre class="context-content">{{ part.text }}</pre>
+                <pre class="context-content">{{ entry.type === 'text' ? entry.text : entry.part.text }}</pre>
               </article>
             </template>
           </div>
         </details>
 
         <details v-if="rawResponse !== null" class="context-raw">
-          <summary>Model response</summary>
+          <summary>Final response text <span v-if="rawTotal > 0" class="context-token-count">{{ rawTotal }} tok</span></summary>
           <div class="context-messages">
             <article class="context-message assistant">
-              <span class="context-role">assistant</span>
+              <div v-if="rawReasoning" class="context-part-head">
+                <span class="context-role">reasoning</span>
+                <span v-if="rawCounts.reasoning !== null" class="context-token-count">{{ rawCounts.reasoning }} tok</span>
+              </div>
               <pre v-if="rawReasoning" class="context-reasoning">{{ rawReasoning }}</pre>
+              <div class="context-part-head">
+                <span class="context-role">response</span>
+                <span v-if="rawCounts.response !== null" class="context-token-count">{{ rawCounts.response }} tok</span>
+              </div>
               <pre class="context-content">{{ rawResponse }}</pre>
             </article>
           </div>
@@ -649,12 +725,14 @@ export async function setup(api, extension) {
         exactStatus: 'pending',
         outputCounts: {},
         outputStatus: 'pending',
+        rawCounts: { reasoning: null, response: null },
         disposed: false
       };
     },
     mounted() {
       this.refineCounts();
       this.refineOutputCounts();
+      this.refineRawCounts();
     },
     beforeUnmount() {
       this.disposed = true;
@@ -682,6 +760,33 @@ export async function setup(api, extension) {
       outputParts() {
         const parts = this.context?.extra?.parts;
         return Array.isArray(parts) ? parts : [];
+      },
+      inlineToolNames() {
+        try {
+          return api.tools.list().filter(tool => tool.inline === true).map(tool => tool.name);
+        } catch {
+          return [];
+        }
+      },
+      outputView() {
+        const view = [];
+        this.outputParts.forEach((part, index) => {
+          if (!part || typeof part !== 'object') return;
+          if (part.type === 'tool' && part.inline === true) return;
+          if (part.type === 'text') {
+            const text = stripInlineMacros(String(part.text ?? ''), this.inlineToolNames);
+            const last = view[view.length - 1];
+            if (last && last.type === 'text') {
+              last.text += text;
+              last.indices.push(index);
+              return;
+            }
+            if (text) view.push({ type: 'text', text, indices: [index] });
+            return;
+          }
+          view.push({ type: part.type, part, index, indices: [index] });
+        });
+        return view;
       },
       outputTotal() {
         let total = 0;
@@ -712,6 +817,13 @@ export async function setup(api, extension) {
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
       },
+      rawTotal() {
+        let total = 0;
+        for (const value of Object.values(this.rawCounts)) {
+          if (Number.isFinite(value)) total += value;
+        }
+        return total;
+      },
       toolNames() {
         const tools = Array.isArray(this.context.tools) ? this.context.tools : [];
         return tools
@@ -721,7 +833,7 @@ export async function setup(api, extension) {
     },
     methods: {
       partLabel(part) {
-        if (part.type === 'tool') return `tool call ${part.name || ''}`.trim();
+        if (part.type === 'tool') return `${part.inline ? 'inline macro' : 'tool call'} ${part.name || ''}`.trim();
         if (part.type === 'reasoning') return 'reasoning';
         if (part.type === 'text') return 'response';
         return part.type || 'output';
@@ -729,6 +841,17 @@ export async function setup(api, extension) {
       partCountLabel(partIndex, key) {
         const value = this.outputCounts[`${partIndex}:${key}`];
         return Number.isFinite(value) ? `${value} tok` : '';
+      },
+      outputViewCount(entry) {
+        let total = 0;
+        let count = 0;
+        for (const index of entry.indices) {
+          const value = this.outputCounts[`${index}:text`];
+          if (!Number.isFinite(value)) continue;
+          total += value;
+          count += 1;
+        }
+        return count > 0 ? total : '';
       },
       imagePartLabel(part) {
         const size = formatBytes(imageByteSize(part?.image_url?.url));
@@ -749,6 +872,17 @@ ${text}`;
           return null;
         }
       },
+      async refineRawCounts() {
+        const targets = [];
+        if (this.rawReasoning) targets.push({ key: 'reasoning', text: this.rawReasoning });
+        if (this.rawResponse) targets.push({ key: 'response', text: this.rawResponse });
+        if (targets.length === 0) return;
+        await Promise.all(targets.map(async ({ key, text }) => {
+          const count = await this.countExact(text);
+          if (this.disposed || count === null) return;
+          this.rawCounts[key] = count;
+        }));
+      },
       async refineOutputCounts() {
         const parts = Array.isArray(this.context?.extra?.parts) ? this.context.extra.parts : [];
         if (parts.length === 0) {
@@ -764,6 +898,7 @@ ${text}`;
             return;
           }
           if (part.type === 'tool') {
+            if (part.inline === true) return;
             const callText = `${part.name || ''} ${part.arguments || ''}`.trim();
             if (callText) targets.push({ key: `${index}:call`, text: callText });
             const resultText = String(part.result || part.display || part.error || '');

@@ -89,6 +89,67 @@ test('runs a tool call and feeds the result back into the model', async () => {
   }
 });
 
+test('runs inline tools during generation and keeps the call in history', async () => {
+  const executions = [];
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+      additionalProperties: false
+    },
+    execute(args) {
+      executions.push(args);
+      return { content: 'not sent', display: 'not sent' };
+    }
+  });
+
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Hello <inline_note>{"text":"wave"}</inline_note>' },
+    { type: 'delta', text: ' world.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { inline_note: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.deepEqual(executions, [{ text: 'wave' }]);
+    const message = app.messages[1];
+    assert.equal(message.mes, 'Hello <inline_note>{"text":"wave"}</inline_note> world.');
+    const parts = message.extra.parts;
+    assert.deepEqual(parts.map(part => part.type), ['text', 'tool', 'text']);
+    assert.equal(parts[1].inline, true);
+    assert.equal(parts[1].name, 'inline_note');
+    assert.equal(parts[1].arguments, '{"text":"wave"}');
+    assert.equal(parts[1].result, 'not sent');
+
+    const generation = harness.requests('POST', '/api/generate')[0];
+    assert.equal(generation.json.tools.length, 1);
+    assert.equal(generation.json.tools[0].function.name, 'inline_note');
+    assert.match(generation.json.tools[0].function.description, /Prefer writing the inline macro form/);
+
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    const serialized = JSON.stringify(built.messages);
+    assert.match(serialized, /<inline_note>/);
+    assert.doesNotMatch(serialized, /not sent/);
+  } finally {
+    await harness.dispose();
+    unregister();
+  }
+});
+
 test('places a tool-generated image at the tool call position', async () => {
   const unregister = registerTool({
     id: 'paint',
@@ -391,6 +452,46 @@ test('rolls back generated content and images when the assistant save fails', as
     assert.equal(toast.title, 'Save failed');
     assert.match(toast.message, /disk full/);
     assert.equal(harness.requests('DELETE', '/api/characters/iris/images/img-unsaved').length, 1);
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});
+
+test('places inline macro results at their positions in message text', async () => {
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return '';
+    }
+  });
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    const message = {
+      mes: 'One <inline_note>{"text":"a"}</inline_note> two <inline_note>{"text":"b"}</inline_note> three',
+      extra: {
+        parts: [
+          { type: 'text', text: 'One <inline_note>{"text":"a"}</inline_note> two <inl' },
+          { type: 'tool', inline: true, callId: 'a', name: 'inline_note', arguments: '{"text":"a"}', result: 'a', display: 'a', error: '' },
+          { type: 'text', text: 'ine_note>{"text":"b"}</inline_note> three' },
+          { type: 'tool', inline: true, callId: 'b', name: 'inline_note', arguments: '{"text":"b"}', result: 'b', display: 'b', error: '' }
+        ]
+      }
+    };
+    app.messages = [message];
+
+    const view = app.messageDisplayParts(message);
+    assert.deepEqual(view.map(part => part.type), ['text', 'tool', 'text', 'tool', 'text']);
+    assert.equal(view[0].text, 'One ');
+    assert.equal(view[1].callId, 'a');
+    assert.equal(view[2].text, ' two ');
+    assert.equal(view[3].callId, 'b');
+    assert.equal(view[4].text, ' three');
   } finally {
     unregister();
     await harness.dispose();

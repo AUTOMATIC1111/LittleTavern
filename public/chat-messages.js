@@ -69,6 +69,7 @@ export function cleanParts(parts) {
       };
       if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
       if (part.hidden === true) item.hidden = true;
+      if (part.inline === true) item.inline = true;
       if (Number.isInteger(part.round)) item.round = part.round;
       result.push(item);
     }

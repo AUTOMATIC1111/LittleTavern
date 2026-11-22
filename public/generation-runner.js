@@ -1,4 +1,5 @@
 import { mergeNumericObjects, mergeTimings, normalizeToolOutput } from './chat-messages.js';
+import { InlineToolRunner } from './inline-tools.js';
 
 const DEFAULT_MAX_ROUNDS = 8;
 
@@ -11,6 +12,7 @@ export async function runGenerationRounds(options) {
     getTool,
     chat,
     state,
+    inlineTools,
     maxRounds = DEFAULT_MAX_ROUNDS,
     onText,
     onReasoning,
@@ -40,6 +42,20 @@ export async function runGenerationRounds(options) {
   let hasTimingPrompt = false;
   let hasTimingPrediction = false;
   let hasTimingCache = false;
+  const inlineRunner = Array.isArray(inlineTools) && inlineTools.length > 0
+    ? new InlineToolRunner({
+      tools: inlineTools,
+      chat,
+      signal,
+      onPart(part) {
+        if (part.pending) onToolPending?.(part);
+        else onToolPart?.(part);
+      },
+      onImages(images) {
+        state.images.push(...images);
+      }
+    })
+    : null;
 
   function currentUsage() {
     if (!hasPrompt) return usageTotal;
@@ -81,6 +97,7 @@ export async function runGenerationRounds(options) {
       if (event.type === 'delta') {
         roundText += event.text;
         onText?.(event.text);
+        inlineRunner?.push(event.text);
         return;
       }
       if (event.type === 'reasoning') {
@@ -261,5 +278,6 @@ export async function runGenerationRounds(options) {
     }
   }
 
+  await inlineRunner?.drain();
   return rounds;
 }

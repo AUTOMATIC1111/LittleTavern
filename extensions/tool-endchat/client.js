@@ -61,7 +61,8 @@ export function setup(api) {
     api.tools.register({
       id: TOOL_ID,
       name: TOOL_NAME,
-      description: 'Stops further replies by user in th chat after this message. Give an optional short reason shown to the user.',
+      inline: true,
+      description: 'Stops further replies by the user in the chat after this message. Give an optional short reason shown to the user.',
       summary: 'End the chat and stop further messages.',
       parameters: {
         type: 'object',
@@ -74,6 +75,7 @@ export function setup(api) {
         additionalProperties: false
       },
       component: EndChatCard,
+      preview: endChat,
       execute(args) {
         return endChat(args);
       }

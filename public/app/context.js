@@ -113,7 +113,7 @@ export const contextMethods = {
     const definitions = registeredContextBlocks.slice().sort((left, right) => left.order - right.order);
     for (const definition of definitions) {
       const requires = definition.requires || definition.id.slice(0, definition.id.indexOf('.'));
-      const matches = context.blocks.filter(block => block.kind === definition.id);
+      const matches = context.blocks.filter(block => block.kind === definition.id || block.id === definition.id);
       if (matches.length > 1) {
         for (const block of matches.slice(1)) {
           const index = context.blocks.indexOf(block);
@@ -122,6 +122,13 @@ export const contextMethods = {
       }
       if (matches.length > 0) {
         const current = matches[0];
+        if (current.kind !== definition.id) {
+          current.kind = definition.id;
+          current.label = '';
+          current.field = '';
+          current.before = '';
+          current.after = '';
+        }
         if (!current.requires) current.requires = requires;
         if (typeof current.text === 'string' && definition.legacyTexts.includes(current.text)) {
           current.text = definition.text;
