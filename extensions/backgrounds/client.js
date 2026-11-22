@@ -84,12 +84,14 @@ export async function setup(api, extension) {
   const root = document.documentElement;
   const apiBase = `/api/extensions/${encodeURIComponent(extension.id)}/images`;
   const MAX_BLUR_CANVAS = 1600;
+  const BACKGROUND_FADE_MS = 400;
   let selectedBackground = null;
   let backgroundKey = '';
   let backgroundRender = 0;
   let backgroundUrl = '';
   let bakedSourceUrl = '';
   let backgroundTimer = 0;
+  let backgroundFadeTimer = 0;
   let disposeTool = null;
 
   const disposeImageTabAction = api.ui.registerImageTabAction({
@@ -133,6 +135,17 @@ export async function setup(api, extension) {
     }
   }
 
+  function restartBackgroundFade() {
+    root.classList.remove('tavern-background-fade');
+    void root.offsetWidth;
+    root.classList.add('tavern-background-fade');
+    if (backgroundFadeTimer) clearTimeout(backgroundFadeTimer);
+    backgroundFadeTimer = setTimeout(() => {
+      backgroundFadeTimer = 0;
+      root.classList.remove('tavern-background-fade');
+    }, BACKGROUND_FADE_MS);
+  }
+
   function releaseBackgroundUrl() {
     if (!backgroundUrl) return;
     URL.revokeObjectURL(backgroundUrl);
@@ -144,6 +157,9 @@ export async function setup(api, extension) {
     bakedSourceUrl = '';
     setBlurredBackgroundImage('');
     root.classList.remove('tavern-panes-baked');
+    root.classList.remove('tavern-background-fade');
+    if (backgroundFadeTimer) clearTimeout(backgroundFadeTimer);
+    backgroundFadeTimer = 0;
   }
 
   function clampBlurStrength(value) {
@@ -293,6 +309,7 @@ export async function setup(api, extension) {
       bakedSourceUrl = image.url;
       setBlurredBackgroundImage(url);
       root.classList.add('tavern-panes-baked');
+      restartBackgroundFade();
     } catch (error) {
       if (token === backgroundRender && !keepBaked) clearBakedBackground();
       console.error('Failed to render blurred background', error);
@@ -696,6 +713,7 @@ export async function setup(api, extension) {
     offBackgroundsChanged();
     window.removeEventListener('resize', onWindowResize);
     if (backgroundTimer) clearTimeout(backgroundTimer);
+    if (backgroundFadeTimer) clearTimeout(backgroundFadeTimer);
     backgroundRender += 1;
     clearBakedBackground();
     root.classList.remove('tavern-has-background');

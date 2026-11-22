@@ -588,23 +588,56 @@ button[type="submit"]:disabled {
   background: rgba(26, 31, 39, 0.6);
 }
 
+html.tavern-panes-baked .main-pane,
+html.tavern-panes-baked .chat-sidebar,
+html.tavern-panes-baked .character-sidebar {
+  position: relative;
+  isolation: isolate;
+}
+
 html.tavern-panes-baked .main-pane {
   background-color: rgba(15, 17, 21, 0.7);
-  background-image: linear-gradient(rgba(15, 17, 21, 0.7), rgba(15, 17, 21, 0.7)), var(--tavern-blurred-background-image);
+}
+
+html.tavern-panes-baked .chat-sidebar,
+html.tavern-panes-baked .character-sidebar {
+  background-color: rgba(26, 31, 39, 0.6);
+}
+
+html.tavern-panes-baked .main-pane::before,
+html.tavern-panes-baked .chat-sidebar::before,
+html.tavern-panes-baked .character-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
 
-html.tavern-panes-baked .chat-sidebar,
-html.tavern-panes-baked .character-sidebar {
-  background-color: rgba(26, 31, 39, 0.6);
+html.tavern-panes-baked .main-pane::before {
+  background-image: linear-gradient(rgba(15, 17, 21, 0.7), rgba(15, 17, 21, 0.7)), var(--tavern-blurred-background-image);
+}
+
+html.tavern-panes-baked .chat-sidebar::before,
+html.tavern-panes-baked .character-sidebar::before {
   background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+}
+
+@keyframes tavern-background-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+html.tavern-background-fade .main-pane::before,
+html.tavern-background-fade .chat-sidebar::before,
+html.tavern-background-fade .character-sidebar::before,
+html.tavern-background-fade .chat-column::before {
+  animation: tavern-background-fade 400ms ease;
 }
 
 .chat-column {
@@ -4074,7 +4107,17 @@ small {
   }
 
   html.tavern-panes-baked .chat-column {
+    position: relative;
+    isolation: isolate;
     background-color: rgba(26, 31, 39, 0.6);
+  }
+
+  html.tavern-panes-baked .chat-column::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
     background-position: center;
     background-size: cover;
