@@ -500,7 +500,7 @@ export const chatMethods = {
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
     const extensionContext = {
-      mode,
+      mode: typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : mode,
       chat: this.chatInfo(),
       characterName: this.selectedCharacter?.name || '',
       userName: this.activeUserName
@@ -596,6 +596,7 @@ export const chatMethods = {
       appendPrompt: options.appendPrompt,
       appendRole: options.appendRole,
       appendCategory: options.appendCategory,
+      appendMode: mode === 'inspect' ? 'generation' : mode,
       skipPostHistory: options.skipPostHistory === true
     });
     let tools = [];

@@ -39,6 +39,36 @@ test('appends included extension prompts only for generation and swipes', async 
   }
 });
 
+test('prompt context view includes generation-only appended prompts', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  doc.prompts['test.view'] = { enabled: true, role: 'system', text: 'VIEW INSTRUCTION' };
+  app.contextDoc = doc;
+  registerContextPrompt({
+    id: 'test.view',
+    label: 'View instructions',
+    role: 'system',
+    text: 'DEFAULT',
+    append: true,
+    include: context => context.mode === 'generation' || context.mode === 'swipe'
+  });
+
+  try {
+    const context = await app.extensionBuildMessageContext(0);
+    assert.equal(context.messages.at(-1).content, '<System>VIEW INSTRUCTION</System>');
+    assert.deepEqual(context.segments.at(-1), { category: 'extension', text: 'VIEW INSTRUCTION' });
+
+    const inspect = await app.assemblePrompt({ mode: 'inspect' });
+    assert.notEqual(inspect.messages.at(-1).content, '<System>VIEW INSTRUCTION</System>');
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('uses the default lifecycle prompt while the override is off', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
