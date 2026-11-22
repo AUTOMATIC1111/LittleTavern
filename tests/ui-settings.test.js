@@ -27,6 +27,8 @@ test('parses fractional text colors', () => {
 test('returns defaults when nothing is stored', async () => {
   const result = await uiSettings.loadUiSettings(user);
   assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
+  assert.equal(result.settings.allowDisruptiveContext, false);
+  assert.equal(result.settings.maxContextDepth, 4);
 });
 
 test('saves, merges, and reloads UI settings', async () => {
@@ -37,6 +39,8 @@ test('saves, merges, and reloads UI settings', async () => {
     allowImages: false,
     hideMessageButtons: false,
     lorebooksEnabled: false,
+    allowDisruptiveContext: true,
+    maxContextDepth: 8,
     reasoningMode: 'always',
     textStyles: {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
@@ -63,6 +67,8 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
   assert.equal(saved.lorebooksEnabled, false);
+  assert.equal(saved.allowDisruptiveContext, true);
+  assert.equal(saved.maxContextDepth, 8);
   assert.equal(saved.reasoningMode, 'always');
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
@@ -93,18 +99,21 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.hideMessageButtons, true);
   assert.equal(partial.fontScale, 1.2);
   assert.equal(partial.chatWidth, 62);
+  assert.equal(partial.allowDisruptiveContext, true);
+  assert.equal(partial.maxContextDepth, 8);
   assert.equal(partial.reasoningMode, 'always');
 });
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, customCss: 42, toastDuration: 90, toastAnimation: 5 }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, customCss: 42, toastDuration: 90, toastAnimation: 5 }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.chatWidth, 80);
   assert.equal(loaded.settings.characterPageSize, 200);
+  assert.equal(loaded.settings.maxContextDepth, 1000);
   assert.equal(loaded.settings.customCss, '');
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
@@ -145,6 +154,10 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { allowImages: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { lorebooksEnabled: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { allowDisruptiveContext: 1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: -1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 1001 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 4.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));

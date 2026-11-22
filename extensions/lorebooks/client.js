@@ -48,7 +48,8 @@ const component = {
   props: {
     lorebook: { type: Object, default: null },
     original: { type: Object, default: null },
-    setLorebook: { type: Function, required: true }
+    setLorebook: { type: Function, required: true },
+    maxContextDepth: { type: Number, default: 4 }
   },
   data() {
     return {
@@ -154,7 +155,7 @@ const component = {
               </label>
               <label class="lorebook-field">
                 <span>Word budget</span>
-                <input v-model.number="lorebook.wordBudget" type="number" min="0" step="1" aria-label="Word budget" title="Maximum words this lorebook can add to the prompt. Leave blank for no limit.">
+                <input v-model.number="lorebook.wordBudget" type="number" min="0" step="1" aria-label="Word budget" title="Maximum words keyword-activated entries can add to the prompt. Constant entries are always included and do not use the budget. Leave blank for no limit.">
               </label>
               <label class="checkbox lorebook-checkbox" title="Allow activated entries to trigger other entries through their content.">
                 <input v-model="lorebook.recursiveScanning" type="checkbox" aria-label="Recursive scanning">
@@ -182,6 +183,7 @@ const component = {
                     <option v-for="option in positionOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
                   </select>
                   <input v-if="isDepthPosition(entry)" v-model.number="entry.depth" type="number" min="0" step="1" class="lorebook-depth-input" placeholder="Depth" aria-label="Depth" title="Insertion depth in messages from the end of the chat">
+                  <span v-if="isDepthPosition(entry) && entry.depth > maxContextDepth" class="muted lorebook-depth-hint">using {{ maxContextDepth }}</span>
                   <button type="button" class="lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
                   <button type="button" class="context-remove" title="Delete entry" aria-label="Delete entry" @click="deleteEntry(entry)">
                     <span class="icon icon-delete" aria-hidden="true"></span>

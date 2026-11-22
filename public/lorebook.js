@@ -220,9 +220,12 @@ export function activateLorebook(book, messages, options = {}) {
     .sort((left, right) => left.index - right.index);
   const activated = [];
   let totalWords = 0;
+  let budgetWords = 0;
 
   for (const item of ordered) {
-    if (budget !== null && totalWords + item.words > budget) continue;
+    const constant = item.entry?.constant === true;
+    if (!constant && budget !== null && budgetWords + item.words > budget) continue;
+    if (!constant) budgetWords += item.words;
     totalWords += item.words;
     activated.push(activeEntry(item.entry, item.reason, item.words, item.matchedKeys, item.matchedSecondaryKeys));
   }

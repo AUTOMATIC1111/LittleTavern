@@ -15,7 +15,7 @@ import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveA
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
-import { DEFAULT_TEXT_STYLES } from './ui-settings-schema.js';
+import { DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -64,6 +64,8 @@ export const appOptions = {
       renderNotesHtml: true,
       hideMessageButtons: true,
       lorebooksEnabled: true,
+      allowDisruptiveContext: false,
+      maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
       reasoningMode: 'streaming',
       textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
       characterPageSize: 20,
@@ -225,7 +227,7 @@ export const appOptions = {
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
-        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks' },
+        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', group: 'imagegen', label: 'Profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }

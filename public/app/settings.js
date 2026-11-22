@@ -33,6 +33,8 @@ function uiSettingsPayload(settings) {
     renderNotesHtml: settings.renderNotesHtml,
     hideMessageButtons: settings.hideMessageButtons,
     lorebooksEnabled: settings.lorebooksEnabled !== false,
+    allowDisruptiveContext: settings.allowDisruptiveContext === true,
+    maxContextDepth: settings.maxContextDepth,
     reasoningMode: settings.reasoningMode,
     textStyles: settings.textStyles,
     characterPageSize: settings.characterPageSize,

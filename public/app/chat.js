@@ -528,6 +528,8 @@ export const chatMethods = {
       inputIndex,
       append,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
+      allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
+      maxContextDepth: this.uiSettings.maxContextDepth,
       continuation: this.effectiveContextDoc ? false : continuation,
       imageUrls
     });

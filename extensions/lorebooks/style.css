@@ -103,6 +103,12 @@
   font-size: 0.72rem;
 }
 
+.lorebook-depth-hint {
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
 .lorebook-logic-select {
   flex: 0 0 auto;
   width: auto;

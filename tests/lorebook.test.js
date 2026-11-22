@@ -97,15 +97,17 @@ test('recursively activates entries through content only when enabled', () => {
   assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: true }), messages)), ['First', 'Second']);
 });
 
-test('enforces the word budget in insertion order', () => {
+test('applies the word budget only to keyword-activated entries', () => {
   const entries = [
-    entry({ id: 1, name: 'Large', content: 'one two three four five', constant: true, insertionOrder: 0 }),
-    entry({ id: 2, name: 'Small', content: 'one two', constant: true, insertionOrder: 10 }),
-    entry({ id: 3, name: 'Later', content: 'one', constant: true, insertionOrder: 20 })
+    entry({ id: 1, name: 'Constant large', content: 'one two three four five', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Keyed two', content: 'one two', keys: ['gate'], insertionOrder: 10 }),
+    entry({ id: 3, name: 'Keyed one', content: 'one', keys: ['gate'], insertionOrder: 20 }),
+    entry({ id: 4, name: 'Keyed later', content: 'one', keys: ['gate'], insertionOrder: 30 })
   ];
-  const result = activateLorebook(book(entries, { wordBudget: 3 }), []);
-  assert.deepEqual(names(result), ['Small', 'Later']);
-  assert.equal(result.totalWords, 3);
+  const result = activateLorebook(book(entries, { wordBudget: 3 }), [{ is_user: false, mes: 'gate' }]);
+  assert.deepEqual(names(result), ['Constant large', 'Keyed two', 'Keyed one']);
+  assert.equal(result.totalWords, 8);
+  assert.equal(result.wordBudget, 3);
 });
 
 test('labels positions and depths', () => {
@@ -324,4 +326,87 @@ test('places depth entries at the same conversation depth as author notes', () =
   assert.ok(loreOne < noteOne);
   assert.ok(noteOne < latest);
   assert.ok(latest < loreZero);
+});
+
+test('defers dynamic entries from explicit lorebook fields when cache protection is on', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Stable', content: 'Stable.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Dynamic', content: 'Dynamic.', position: 'before_char', keys: ['gate'], insertionOrder: 10 })
+  ]);
+  const layout = normalizeContextDocument({
+    ...createDefaultContext(),
+    merge: 'off',
+    lorebookMessage: { before: '', after: '' },
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'lorebook.before_char', before: '<B>', after: '</B>' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const contents = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
+    layout,
+    inputIndex: -1
+  }).messages.map(message => message.content);
+  assert.equal(contents.filter(text => text === '<B>Stable.</B>').length, 1);
+  assert.equal(contents.filter(text => text === 'Dynamic.').length, 1);
+  assert.ok(contents.indexOf('<B>Stable.</B>') < contents.indexOf('A radio operator.'));
+  assert.ok(contents.indexOf('Dynamic.') > contents.indexOf('The gate.'));
+
+  const disruptive = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
+    layout,
+    inputIndex: -1,
+    allowDisruptiveContext: true
+  }).messages.map(message => message.content);
+  assert.ok(disruptive.indexOf('<B>Dynamic.</B>') < disruptive.indexOf('A radio operator.'));
+});
+
+test('moves dynamic pre-history entries after history when cache protection is on', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Stable', content: 'Stable lore.', position: 'before_char', constant: true, insertionOrder: 0 }),
+    entry({ id: 2, name: 'Dynamic', content: 'Dynamic lore.', position: 'before_char', keys: ['gate'], insertionOrder: 10 })
+  ]);
+  const messages = [{ is_user: false, mes: 'The gate.' }];
+  const layout = layoutWithLorebook('', '');
+
+  const protectedContents = buildPromptWithSegments(character, 'Master', messages, null, {
+    layout,
+    inputIndex: -1
+  }).messages.map(message => message.content);
+  assert.ok(protectedContents.indexOf('Stable lore.') < protectedContents.indexOf('A radio operator.'));
+  assert.ok(protectedContents.indexOf('Dynamic lore.') > protectedContents.indexOf('The gate.'));
+
+  const disruptiveContents = buildPromptWithSegments(character, 'Master', messages, null, {
+    layout,
+    inputIndex: -1,
+    allowDisruptiveContext: true
+  }).messages.map(message => message.content);
+  assert.ok(disruptiveContents.indexOf('Stable lore.') < disruptiveContents.indexOf('A radio operator.'));
+  assert.ok(disruptiveContents.indexOf('Dynamic lore.') < disruptiveContents.indexOf('A radio operator.'));
+});
+
+test('clamps author notes and depth entries to the max context depth', () => {
+  const character = characterWithLorebook([
+    entry({ id: 1, name: 'Deep', content: 'Deep lore.', position: 'depth:system', depth: 8, constant: true })
+  ]);
+  character.authorNote = { enabled: true, text: 'Deep note.', depth: 8, role: 'system' };
+
+  const contents = buildPromptWithSegments(character, 'Master', [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' },
+    { is_user: false, mes: 'Three.' },
+    { is_user: true, mes: 'Four.' }
+  ], null, {
+    layout: layoutWithLorebook('', ''),
+    inputIndex: -1,
+    maxContextDepth: 2
+  }).messages.map(message => message.content);
+
+  const lore = contents.indexOf('Deep lore.');
+  const note = contents.indexOf('Deep note.');
+  assert.ok(lore > contents.indexOf('Two.'));
+  assert.ok(lore < contents.indexOf('Three.'));
+  assert.ok(note > contents.indexOf('Two.'));
+  assert.ok(note < contents.indexOf('Three.'));
 });

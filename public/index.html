@@ -670,6 +670,7 @@
                           </div>
                           <span class="author-note-depth-label">at depth</span>
                           <input v-model.number="characterEditForm.author_note_depth" class="author-note-depth" :class="{ 'changed-field': characterFieldChanged('author_note_depth') }" type="number" min="0" max="1000" step="1" aria-label="Author's note depth">
+                          <span v-if="characterEditForm.author_note_depth > uiSettings.maxContextDepth" class="muted depth-hint">using {{ uiSettings.maxContextDepth }}</span>
                         </div>
                         <span class="field-count">{{ characterFieldCount('author_note') }}</span>
                       </div>
@@ -698,6 +699,7 @@
                       :lorebook="characterLorebook"
                       :original="characterLorebookOriginal"
                       :set-lorebook="setCharacterLorebook"
+                      :max-context-depth="uiSettings.maxContextDepth"
                     ></extension-anchor>
                   </div>
                   <div v-show="characterEditTab === 'metadata'" class="form-grid">
@@ -1412,6 +1414,21 @@
                         <span class="settings-option-title">Enable Lorebooks</span>
                         <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
                       </span>
+                    </label>
+                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
+                      <input type="checkbox" v-model="settingsDraft.allowDisruptiveContext" aria-label="Allow disruptive context positioning">
+                      <span class="settings-option-text">
+                        <span class="settings-option-title">Allow disruptive context positioning</span>
+                        <span class="settings-option-description">When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.</span>
+                      </span>
+                    </label>
+                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('maxContextDepth') }">
+                      <span class="settings-field-head">
+                        <span>Max insertion depth</span>
+                        <span class="muted">Using {{ settingsDraft.maxContextDepth }}</span>
+                      </span>
+                      <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
+                      <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
                     </label>
                     <label v-if="contextDoc" class="settings-field" :class="{ 'changed-field': contextMergeChanged() }">
                       <span class="settings-field-head">

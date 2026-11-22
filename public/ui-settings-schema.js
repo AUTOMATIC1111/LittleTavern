@@ -1,9 +1,12 @@
+export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
+
 export const NUMERIC_UI_SETTINGS = Object.freeze({
   fontScale: { min: 0.8, max: 1.4 },
   chatWidth: { min: 30, max: 80, integer: true },
   toastDuration: { min: 1, max: 30 },
   toastAnimation: { min: 40, max: 1000 },
-  characterPageSize: { min: 5, max: 200, integer: true }
+  characterPageSize: { min: 5, max: 200, integer: true },
+  maxContextDepth: { min: 0, max: 1000, integer: true }
 });
 
 

@@ -20,7 +20,7 @@ lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
 lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
 lib/settings.js: per-user settings read, write, and serialized updates
-lib/ui-settings.js: per-user UI settings defaults, validation, and persistence
+lib/ui-settings.js: per-user UI settings defaults, validation, persistence, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
@@ -44,7 +44,7 @@ public/author-note.js: author note normalization, SillyTavern depth prompt mappi
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, cache settings, and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, lifecycle prompts, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, extension settings, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, generation rounds, message finalization, send, continue, and stop methods
@@ -55,7 +55,7 @@ public/app/providers.js: provider connections, parameters, model listing, testin
 public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/greetings.js: shared greeting list normalization and greeting message shape
-public/ui-settings-schema.js: shared numeric UI setting bounds, validation, and clamping
+public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, validation, and clamping
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, dirty and per-path change checks, global apply and revert
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
@@ -83,8 +83,8 @@ public/extension-core/tools.js: tool registry with optional groups, pending labe
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, block labels, field registry, extension prompt preservation, normalization, and template import/export
-public/prompt.js: prompt assembly for generation with explicit and anchored lorebook insertion, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
-public/lorebook.js: lorebook activation by keys, scan depth, recursion, word budget, position metadata, and activated keyword groups
+public/prompt.js: prompt assembly for generation with explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
@@ -198,7 +198,7 @@ tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 tests/prompt.test.js: prompt assembly and author note depth tests
-tests/lorebook.test.js: lorebook activation, word budget, position insertion, grouping, and depth tests
+tests/lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, and import tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
