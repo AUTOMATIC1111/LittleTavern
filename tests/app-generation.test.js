@@ -497,3 +497,104 @@ test('places inline macro results at their positions in message text', async () 
     await harness.dispose();
   }
 });
+
+test('runs inline macros after a tool call that follows an unclosed fence', async () => {
+  const executions = [];
+  const unregisterInline = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute(args) {
+      executions.push(args);
+      return { content: 'noted', display: 'noted' };
+    }
+  });
+  const unregisterLookup = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return { content: 'ok', display: 'ok' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'delta', text: 'Code:\n```\nunclosed\n' },
+        { type: 'tool_call', index: 0, id: 'call_lookup', name: 'lookup', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'After <inline_note>{"text":"x"}</inline_note>' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { inline_note: true, lookup: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Go.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.deepEqual(executions, [{ text: 'x' }]);
+    const parts = app.messages[1].extra.parts;
+    assert.equal(parts.some(part => part.type === 'tool' && part.name === 'inline_note' && part.inline === true), true);
+  } finally {
+    unregisterInline();
+    unregisterLookup();
+    await harness.dispose();
+  }
+});
+
+test('executes inline macros even when their tool toggle is off', async () => {
+  const executions = [];
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute(args) {
+      executions.push(args);
+      return { content: 'noted', display: 'noted' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Hi <inline_note>{"text":"x"}</inline_note>' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = {};
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Go.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.deepEqual(executions, [{ text: 'x' }]);
+    const parts = app.messages[1].extra.parts;
+    assert.equal(parts.some(part => part.type === 'tool' && part.name === 'inline_note' && part.inline === true), true);
+
+    const generation = harness.requests('POST', '/api/generate')[0];
+    assert.equal(generation.json.tools, undefined);
+    assert.doesNotMatch(JSON.stringify(generation.json.messages), /A macro is a plain text tag/);
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});

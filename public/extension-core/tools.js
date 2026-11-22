@@ -69,14 +69,20 @@ export function toolOverridesFromSettings(settings) {
   return normalizeToolOverrides(settings?.tools?.overrides);
 }
 
-export function toolDefinitionViews(tools) {
+export function toolDefinitionViews(tools, sources) {
+  const inlineNames = new Set();
+  for (const source of Array.isArray(sources) ? sources : []) {
+    if (source?.inline === true && typeof source.name === 'string') inlineNames.add(source.name);
+  }
   return (Array.isArray(tools) ? tools : []).map(tool => {
     const fn = isPlainObject(tool?.function) ? tool.function : {};
+    const name = typeof fn.name === 'string' ? fn.name : '';
     return {
-      name: typeof fn.name === 'string' ? fn.name : '',
+      name,
       type: typeof tool?.type === 'string' ? tool.type : '',
       description: typeof fn.description === 'string' ? fn.description : '',
-      parameters: toolParameterRows(fn.parameters)
+      parameters: toolParameterRows(fn.parameters),
+      inline: inlineNames.has(name)
     };
   });
 }

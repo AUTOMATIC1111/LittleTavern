@@ -276,6 +276,7 @@ export async function runGenerationRounds(options) {
       if (images.length > 0) part.images = images;
       onToolPart?.(part);
     }
+    inlineRunner?.markBoundary();
   }
 
   await inlineRunner?.drain();

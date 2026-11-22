@@ -27,7 +27,7 @@ import {
 } from './extension-core/services.js';
 import { readCharacterSettings, readExtensionData, writeCharacterSettings, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
-import { syncInlineToolParts } from './inline-tools.js';
+import { syncInlineToolParts, visibleInlineToolText } from './inline-tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
@@ -158,7 +158,9 @@ import {
  *   It may be used when tool calls are edited in chat.
  * @property {(args: Object, part: Object) => Object|string} [preview]
  *   Optional result for an inline macro edited in chat. Used to rebuild the stored
- *   result when the macro arguments change without running side effects.
+ *   result when the macro arguments change without running side effects. When omitted,
+ *   an edit keeps the stored result as it was. That is the intended choice for heavy
+ *   tools whose calls must not run again after an edit; the user can redo them manually.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
  * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
@@ -1011,6 +1013,17 @@ export const api = Object.freeze({
     syncInlineParts(parts) {
       if (!Array.isArray(parts)) throw new Error('parts must be an array');
       return syncInlineToolParts(parts, registeredTools);
+    },
+
+    /**
+     * Remove inline macro tags from reply text, leaving fenced and unknown
+     * tags untouched.
+     * @param {string} text Reply text.
+     * @returns {string} Text with registered inline macro tags removed.
+     */
+    stripInline(text) {
+      const names = registeredTools.filter(tool => tool.inline === true).map(tool => tool.name);
+      return visibleInlineToolText(text, names);
     }
   }),
 

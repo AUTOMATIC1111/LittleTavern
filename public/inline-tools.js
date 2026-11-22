@@ -99,11 +99,12 @@ function nameSet(names) {
   return names instanceof Set ? names : new Set(Array.isArray(names) ? names : []);
 }
 
-export function parseInlineToolCalls(text, names) {
+function scanInlineToolText(text, names) {
   const source = String(text ?? '');
   const known = nameSet(names);
-  if (known.size === 0) return [];
   const calls = [];
+  if (known.size === 0) return { calls, visible: source };
+  let visible = '';
   let fence = '';
   let index = 0;
   while (index < source.length) {
@@ -111,12 +112,14 @@ export function parseInlineToolCalls(text, names) {
       const marker = fenceAt(source, index);
       if (marker) {
         fence = marker;
+        visible += marker;
         index += marker.length;
         continue;
       }
     } else if (source.startsWith(fence, index)) {
       const marker = fence;
       fence = '';
+      visible += marker;
       index += marker.length;
       continue;
     }
@@ -143,53 +146,18 @@ export function parseInlineToolCalls(text, names) {
         continue;
       }
     }
+    visible += source[index];
     index += 1;
   }
-  return calls;
+  return { calls, visible };
+}
+
+export function parseInlineToolCalls(text, names) {
+  return scanInlineToolText(text, names).calls;
 }
 
 export function visibleInlineToolText(text, names) {
-  const source = String(text ?? '');
-  const known = nameSet(names);
-  if (known.size === 0) return source;
-  let output = '';
-  let fence = '';
-  let index = 0;
-  while (index < source.length) {
-    if (!fence) {
-      const marker = fenceAt(source, index);
-      if (marker) {
-        fence = marker;
-        output += marker;
-        index += marker.length;
-        continue;
-      }
-    } else if (source.startsWith(fence, index)) {
-      const marker = fence;
-      fence = '';
-      output += marker;
-      index += marker.length;
-      continue;
-    }
-    if (!fence && source[index] === '<') {
-      const opening = readOpeningTag(source, index);
-      if (opening && opening.incomplete) break;
-      if (opening && known.has(opening.name)) {
-        if (opening.selfClosing) {
-          index = opening.end;
-          continue;
-        }
-        const closeTag = `</${opening.name}>`;
-        const close = closingIndex(source, opening.bodyStart, closeTag);
-        if (close === -1) break;
-        index = close + closeTag.length;
-        continue;
-      }
-    }
-    output += source[index];
-    index += 1;
-  }
-  return output;
+  return scanInlineToolText(text, names).visible;
 }
 
 function previewPart(tool, args, part) {
@@ -286,10 +254,20 @@ export class InlineToolRunner {
     this.queues = new Map();
     this.pending = new Set();
     this.counter = 0;
+    this.resetPending = false;
+  }
+
+  markBoundary() {
+    this.resetPending = true;
   }
 
   push(text) {
     if (typeof text !== 'string' || !text) return;
+    if (this.resetPending) {
+      this.resetPending = false;
+      this.text = '';
+      this.seen.clear();
+    }
     this.text += text;
     for (const call of parseInlineToolCalls(this.text, this.names)) {
       const key = `${call.start}:${call.end}:${call.name}`;

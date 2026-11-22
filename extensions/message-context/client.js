@@ -18,74 +18,6 @@ const CATEGORIES = {
 };
 
 const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
-const INLINE_NAME = /[A-Za-z0-9_-]/;
-
-function inlineClosingIndex(text, start, closeTag) {
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const character = text[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') inString = false;
-      continue;
-    }
-    if (character === '"') {
-      inString = true;
-      continue;
-    }
-    if (text.startsWith(closeTag, index)) return index;
-  }
-  return -1;
-}
-
-function stripInlineMacros(text, names) {
-  const known = new Set(names);
-  const source = String(text ?? '');
-  if (known.size === 0) return source;
-  let output = '';
-  let fence = '';
-  let index = 0;
-  while (index < source.length) {
-    if (!fence && (source.startsWith('```', index) || source.startsWith('~~~', index))) {
-      fence = source.slice(index, index + 3);
-      output += fence;
-      index += 3;
-      continue;
-    }
-    if (fence && source.startsWith(fence, index)) {
-      const marker = fence;
-      fence = '';
-      output += marker;
-      index += marker.length;
-      continue;
-    }
-    if (!fence && source[index] === '<') {
-      let cursor = index + 1;
-      const start = cursor;
-      while (cursor < source.length && INLINE_NAME.test(source[cursor])) cursor += 1;
-      const name = source.slice(start, cursor);
-      if (known.has(name)) {
-        while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
-        if (source[cursor] === '>') {
-          const closeTag = `</${name}>`;
-          const close = inlineClosingIndex(source, cursor + 1, closeTag);
-          if (close !== -1) {
-            index = close + closeTag.length;
-            continue;
-          }
-        } else if (source[cursor] === '/' && source[cursor + 1] === '>') {
-          index = cursor + 2;
-          continue;
-        }
-      }
-    }
-    output += source[index];
-    index += 1;
-  }
-  return output;
-}
 const CACHE_COLOR = '#8b93a7';
 const CELL_TOKENS = 100;
 export const TOKEN_CACHE_LIMIT = 500;
@@ -761,20 +693,13 @@ export async function setup(api, extension) {
         const parts = this.context?.extra?.parts;
         return Array.isArray(parts) ? parts : [];
       },
-      inlineToolNames() {
-        try {
-          return api.tools.list().filter(tool => tool.inline === true).map(tool => tool.name);
-        } catch {
-          return [];
-        }
-      },
       outputView() {
         const view = [];
         this.outputParts.forEach((part, index) => {
           if (!part || typeof part !== 'object') return;
           if (part.type === 'tool' && part.inline === true) return;
           if (part.type === 'text') {
-            const text = stripInlineMacros(String(part.text ?? ''), this.inlineToolNames);
+            const text = api.tools.stripInline(String(part.text ?? ''));
             const last = view[view.length - 1];
             if (last && last.type === 'text') {
               last.text += text;

@@ -240,7 +240,7 @@ export function setup(api) {
       const context = await api.context.forMessage(index, contextOptions);
       if (isPlainObject(context.generationExtra)) generationExtra = context.generationExtra;
       const inlineTools = Array.isArray(context.inlineTools) ? context.inlineTools : [];
-      if (!target.is_user && (context.tools.length > 0 || inlineTools.length > 0)) {
+      if (!target.is_user && context.tools.length > 0) {
         const hint = 'If you need to use tools in the continuation, use them.';
         const last = context.messages[context.messages.length - 1];
         if (last && typeof last.content === 'string') {

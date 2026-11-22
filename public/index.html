@@ -964,7 +964,7 @@
               <div v-if="toolGroups.length" class="extension-list">
                 <div v-for="group in toolGroups" :key="group.id" class="extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
                   <div class="tool-group-head">
-                    <span class="extension-name">{{ group.name }}</span>
+                    <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
                     <div class="action-button-placement tool-state-picker" :class="{ saving: toolsSaving }" role="group" :aria-label="'Availability for ' + group.name">
                       <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="action-placement-button" :class="{ active: group.selection === option.id }" :disabled="toolsSaving || ((option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted))" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
                     </div>
@@ -972,7 +972,7 @@
                   <span class="extension-divider" aria-hidden="true"></span>
                   <span v-if="!group.grouped" class="extension-description">{{ group.summary }}</span>
                   <span v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry">
-                    <span class="extension-tool-name">{{ tool.name }}</span>
+                    <span class="extension-tool-name">{{ tool.name }}<span v-if="tool.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
                     <span class="extension-tool-summary">{{ tool.summary || tool.description }}</span>
                   </span>
                 </div>
@@ -985,7 +985,7 @@
                   <div class="tool-definitions-list">
                     <article v-for="tool in enabledToolDefinitionViews" :key="tool.name" class="tool-definition">
                       <header class="tool-definition-head">
-                        <span class="tool-definition-name">{{ tool.name }}</span>
+                        <span class="tool-definition-name">{{ tool.name }}<span v-if="tool.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
                         <span v-if="tool.type" class="tool-definition-type">{{ tool.type }}</span>
                       </header>
                       <p v-if="tool.description" class="tool-definition-description">{{ tool.description }}</p>

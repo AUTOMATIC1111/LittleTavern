@@ -372,6 +372,44 @@ test('runs tools and stores their parts when continuing a character message', as
   }
 });
 
+test('does not hint at tools when only unadvertised inline tools exist', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' Continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = {};
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, send_date: 's0', mes: 'Hello.', extra: {} }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return '';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const request = harness.requests('POST', '/api/generate')[0];
+    assert.equal(request.json.tools, undefined);
+    assert.doesNotMatch(request.json.messages.at(-1).content, /use tools in the continuation/);
+    assert.equal(app.messages[0].mes, 'Hello. Continued.');
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('lets a character continuation call end_chat', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

@@ -218,3 +218,25 @@ test('drops removed inline macros and creates previews for added ones', () => {
   assert.equal(inline[0].arguments, '{"text":"added"}');
   assert.equal(inline[0].result, 'note added');
 });
+
+test('resets fence state at tool boundaries', async () => {
+  const executions = [];
+  const runner = new InlineToolRunner({
+    tools: [{
+      id: 'note',
+      name: 'note',
+      inline: true,
+      execute(args) {
+        executions.push(args);
+        return 'ok';
+      }
+    }]
+  });
+
+  runner.push('```\n<note>{"text":"fenced"}</note>\nmore');
+  runner.markBoundary();
+  runner.push(' outside <note>{"text":"outside"}</note>');
+  await runner.drain();
+
+  assert.deepEqual(executions, [{ text: 'outside' }]);
+});

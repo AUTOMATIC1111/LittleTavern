@@ -209,7 +209,7 @@ export const extensionsMethods = {
     return map;
   },
   enabledInlineTools() {
-    return this.availableTools.filter(tool => tool.inline === true && this.isToolEnabled(tool));
+    return this.inlineTools.filter(tool => this.isToolEnabled(tool));
   },
   async openExtensions() {
     this.extensionsError = '';
@@ -268,8 +268,14 @@ export const extensionsComputed = {
   availableTools() {
     return [...registeredTools].sort((a, b) => a.name.localeCompare(b.name));
   },
+  inlineTools() {
+    return this.availableTools.filter(tool => tool.inline === true);
+  },
+  inlineMacroTooltip() {
+    return 'Inline macro. Model writes it directly in the reply text instead of making a full tool call. It keeps working even when the tool is disabled; disabling only stops the tool being advertised to the model.';
+  },
   inlineToolNames() {
-    return this.availableTools.filter(tool => tool.inline === true).map(tool => tool.name);
+    return this.inlineTools.map(tool => tool.name);
   },
   toolGroups() {
     const groups = new Map();
@@ -280,6 +286,7 @@ export const extensionsComputed = {
         group = {
           id,
           grouped: Boolean(tool.group),
+          inline: !tool.group && tool.inline === true,
           name: tool.group?.name || tool.name,
           summary: tool.group ? (tool.group.summary || '') : (tool.summary || tool.description),
           tools: []
@@ -301,7 +308,7 @@ export const extensionsComputed = {
     });
   },
   enabledToolDefinitionViews() {
-    return toolDefinitionViews(this.enabledToolDefinitions());
+    return toolDefinitionViews(this.enabledToolDefinitions(), this.availableTools);
   },
   enabledToolDefinitionJson() {
     return JSON.stringify(this.enabledToolDefinitions(), null, 2);

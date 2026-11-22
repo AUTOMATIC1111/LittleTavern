@@ -263,7 +263,7 @@ export const generationMethods = {
     let previousSwipeMessage = null;
     let imagesBeforeGeneration = null;
     const inlineRunner = new InlineToolRunner({
-      tools: this.enabledInlineTools(),
+      tools: this.inlineTools,
       chat: this.chatInfo(),
       signal: controller.signal,
       onPart: part => {
@@ -399,8 +399,14 @@ export const generationMethods = {
           this.appendStreamingReasoning(text);
           this.scrollMessagesToBottom();
         },
-        onToolPending: part => this.pushStreamingTool(part),
-        onToolPart: part => this.replaceStreamingTool(part.callId, part),
+        onToolPending: part => {
+          this.pushStreamingTool(part);
+          inlineRunner.markBoundary();
+        },
+        onToolPart: part => {
+          this.replaceStreamingTool(part.callId, part);
+          inlineRunner.markBoundary();
+        },
         onToolLimit: () => this.showError('Tool call limit reached', 'Generation stopped'),
         onAbort: () => controller.abort()
       });
