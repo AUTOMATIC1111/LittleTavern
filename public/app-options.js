@@ -370,7 +370,7 @@ export const appOptions = {
       this.saveChatDraft(value);
     }
   },
-  created() {
+  beforeCreate() {
     bindApp(this);
   },
   async mounted() {
