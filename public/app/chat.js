@@ -3,7 +3,7 @@ import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
-import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds } from '../extension-core/registry.js';
+import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
 import { generateInlineToolDefinitions, syncInlineToolParts } from '../inline-tools.js';
 import { registeredTools } from '../extension-core/tools.js';
@@ -173,7 +173,8 @@ export const chatMethods = {
     const data = await httpApi.createChat(this.selectedCharacter.id, {
       name: chatNameFromFile(file.name),
       header: parsed.header,
-      messages: parsed.messages
+      messages: parsed.messages,
+      data: parsed.data
     });
     await this.loadChats(this.selectedCharacter);
     if (!(await this.openChat({ name: data.chat.name }))) {
@@ -526,6 +527,11 @@ export const chatMethods = {
       characterName: this.selectedCharacter?.name || '',
       userName: this.activeUserName
     };
+    const authorNotePlan = collectAuthorNoteNotes({
+      ...extensionContext,
+      character: card,
+      chatMetadata: isPlainObjectValue(this.chatHeader?.chat_metadata) ? this.chatHeader.chat_metadata : {}
+    });
     const instructionPrompts = contextPrompts
       .filter(prompt => prompt.append === true)
       .sort((left, right) => left.order - right.order);
@@ -572,6 +578,8 @@ export const chatMethods = {
       inputIndex,
       append,
       inlineDefinitions,
+      authorNotes: authorNotePlan.notes,
+      suppressCharacterAuthorNote: authorNotePlan.suppressCharacter,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,

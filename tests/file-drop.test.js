@@ -250,6 +250,16 @@ test('chat jsonl parsing keeps the header and messages and ignores a truncated f
   assert.throws(() => parseChatJsonl('{"a":1}\nnot json\n{"b":2}'), /line 2/);
 });
 
+test('chat jsonl parsing extracts chat data from the header', () => {
+  const parsed = parseChatJsonl([
+    '{"chat_metadata":{"note":"keep"},"chat_data":{"authorsNote":{"text":"Rule."}}}',
+    '{"name":"A","mes":"hello"}'
+  ].join('\n'));
+  assert.deepEqual(parsed.header, { chat_metadata: { note: 'keep' } });
+  assert.deepEqual(parsed.data, { authorsNote: { text: 'Rule.' } });
+  assert.deepEqual(parsed.messages, [{ name: 'A', mes: 'hello' }]);
+});
+
 test('dropped files show the handler toast or an unsupported file toast', async () => {
   const harness = createAppHarness();
   try {

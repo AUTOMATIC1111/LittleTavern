@@ -299,3 +299,23 @@ test('deletes a chat file', async () => {
   await assert.rejects(storage.loadChat(alice, 'Mira', 'to delete'), storage.ChatNotFoundError);
   await assert.rejects(storage.deleteChat(alice, 'Mira', 'to delete'), storage.ChatNotFoundError);
 });
+
+test('stores chat data separately and moves it with the chat', async () => {
+  await storage.saveChat(alice, 'Mira', 'data chat', {
+    messages: [{ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} }]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+  const before = await storage.readChatFile(alice, 'Mira', 'data chat');
+
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'data chat'), {});
+  await storage.saveChatData(alice, 'Mira', 'data chat', { authorsNote: { text: 'Rule.' } });
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'data chat'), { authorsNote: { text: 'Rule.' } });
+  assert.equal(await storage.readChatFile(alice, 'Mira', 'data chat'), before);
+
+  await storage.renameChat(alice, 'Mira', 'data chat', 'renamed data chat');
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'renamed data chat'), { authorsNote: { text: 'Rule.' } });
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'data chat'), {});
+
+  await storage.deleteChat(alice, 'Mira', 'renamed data chat');
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'renamed data chat'), {});
+  await assert.rejects(storage.saveChatData(alice, 'Mira', 'missing', {}), storage.ChatNotFoundError);
+});

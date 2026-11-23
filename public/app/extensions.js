@@ -41,6 +41,10 @@ export const extensionsMethods = {
     if (this.chatHeader === null || this.chatHeader === undefined) return null;
     return cloneMessages(this.chatHeader);
   },
+  extensionGetCharacterCard() {
+    if (!this.characterCard) return null;
+    return cloneMessages(this.characterCard);
+  },
   extensionGetComposerDraft() {
     return this.draftMessage;
   },

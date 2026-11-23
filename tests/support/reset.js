@@ -1,6 +1,7 @@
 import {
   actionButtons,
   anchorItems,
+  authorNoteSources,
   characterEditTabs,
   chatBlockers,
   contextBlocks,
@@ -32,6 +33,7 @@ import { clearSettingsDrafts } from '../../public/settings-draft.js';
 const lists = [
   anchorItems,
   actionButtons,
+  authorNoteSources,
   characterEditTabs,
   settingsPanels,
   messageBodyRenderers,

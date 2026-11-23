@@ -1,0 +1,63 @@
+.icon-authors-note { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M11.3%202.5v6.8a1.6%201.6%200%201%200%201.4%200V2.5l5%209.2-2.6%205.5H8.9l-2.6-5.5%205-9.2Z%22%2F%3E%3Crect%20opacity%3D%220.4%22%20x%3D%228.2%22%20y%3D%2218.5%22%20width%3D%227.6%22%20height%3D%222.8%22%20rx%3D%220.8%22%2F%3E%3C%2Fsvg%3E"); }
+
+.authors-note-body {
+  gap: 0.9rem;
+}
+
+.authors-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.authors-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.authors-note-label {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.authors-note-count {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.authors-note-input {
+  min-height: 8rem;
+  line-height: 1.55;
+}
+
+.authors-note-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.authors-note-choice .action-button-placement {
+  margin-left: auto;
+}
+
+.authors-note-static {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.authors-note-static-text {
+  padding: 0.6rem 0.7rem;
+  background: rgba(15, 17, 21, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

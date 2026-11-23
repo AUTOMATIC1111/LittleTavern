@@ -5,6 +5,7 @@ import {
   getChat,
   getChatBlocker,
   getChatHeader,
+  getCharacterCard,
   createChat,
   openChat,
   replaceMessages,
@@ -39,6 +40,7 @@ import { runGenerationRounds } from './generation-runner.js';
 import {
   registerActionButton,
   registerAnchor,
+  registerAuthorNoteSource,
   registerChatBlocker,
   registerCharacterEditTab,
   registerContextBlock,
@@ -546,6 +548,44 @@ export const api = Object.freeze({
     },
 
     /**
+     * Return a copy of the character card for the open chat, or null.
+     * @returns {Object|null}
+     */
+    character() {
+      return getCharacterCard();
+    },
+
+    /**
+     * Read extension data stored alongside the open chat.
+     * Returns an empty object for a draft chat.
+     * @returns {Promise<Object>}
+     */
+    async data() {
+      const chat = getChat();
+      if (!chat) throw new Error('No chat is open');
+      if (chat.draft) return {};
+      const result = await httpApi.chatData(chat.characterId, chat.name);
+      return result?.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : {};
+    },
+
+    /**
+     * Replace the extension data stored alongside the open chat.
+     * Draft chats must be saved first.
+     * @param {Object} value
+     * @returns {Promise<Object>}
+     */
+    async setData(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('Chat data must be an object');
+      }
+      const chat = getChat();
+      if (!chat) throw new Error('No chat is open');
+      if (chat.draft) throw new Error('Save the chat before changing its data');
+      const result = await httpApi.saveChatData(chat.characterId, chat.name, value);
+      return result?.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : value;
+    },
+
+    /**
      * Create a chat for the selected character and open it.
      * @param {{name?: string, header?: Object, messages?: MessageLike[]}} [options]
      * @returns {Promise<ChatInfo>}
@@ -687,6 +727,20 @@ export const api = Object.freeze({
   }),
 
   prompt: Object.freeze({
+    /**
+     * Register a provider that contributes author notes to assembled prompts.
+     * The provider receives the same context as prompt transforms plus the
+     * current character card and chat metadata. Return an object with notes,
+     * each shaped like an author note ({text, depth, role}), and optionally
+     * suppressCharacter to skip the character's own author note.
+     * @param {(context: Object) => ({notes?: Object[], suppressCharacter?: boolean}|null|undefined)} provider
+     * @returns {() => void} Unregister function.
+     */
+    registerAuthorNote(provider) {
+      if (typeof provider !== 'function') throw new Error('Author note provider must be a function');
+      return registerAuthorNoteSource(provider);
+    },
+
     /**
      * Register a transform that rewrites the chat history before a prompt is built.
      * The returned array is passed to the next transform and then to prompt assembly.

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
 import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
+import { isPlainObject } from './lib/objects.js';
 import {
   createCharacter,
   createChat,
@@ -36,9 +37,11 @@ import {
   deleteChat,
   listChats,
   loadChat,
+  loadChatData,
   readChatFile,
   renameChat,
-  saveChat
+  saveChat,
+  saveChatData
 } from './lib/storage.js';
 import {
   deleteProvider,
@@ -396,6 +399,25 @@ async function handleTrashRoutes(request, response, pathname) {
   return false;
 }
 
+function chatContentWithData(content, data) {
+  if (!isPlainObject(data) || Object.keys(data).length === 0) return content;
+  const newline = content.indexOf('\n');
+  const line = newline === -1 ? content : content.slice(0, newline);
+  const bom = line.charCodeAt(0) === 0xFEFF ? '\uFEFF' : '';
+  const clean = bom ? line.slice(1) : line;
+  if (!clean.trim()) return content;
+  let header;
+  try {
+    header = JSON.parse(clean);
+  } catch {
+    return content;
+  }
+  if (!isPlainObject(header)) return content;
+  header.chat_data = data;
+  const rest = newline === -1 ? '' : content.slice(newline);
+  return `${bom}${JSON.stringify(header)}${rest}`;
+}
+
 async function handleCharacterRoutes(request, response, pathname) {
   const avatarMatch = pathname.match(/^\/api\/characters\/([^/]+)\/avatar$/);
   const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
@@ -405,14 +427,15 @@ async function handleCharacterRoutes(request, response, pathname) {
   const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
+  const chatDataMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/data$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatDataMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
-  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
+  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatDataMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
   if (characterId === null) return true;
 
   if (exportMatch) {
@@ -581,8 +604,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   let chatName = null;
-  if (chatMatch || downloadMatch) {
-    chatName = decodePathPart((chatMatch || downloadMatch)[2], response, 'Invalid chat name');
+  if (chatMatch || downloadMatch || chatDataMatch) {
+    chatName = decodePathPart((chatMatch || downloadMatch || chatDataMatch)[2], response, 'Invalid chat name');
     if (chatName === null) return true;
   }
 
@@ -598,6 +621,13 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendError(response, error);
       return true;
     }
+    let data = {};
+    try {
+      data = await loadChatData(user, characterId, chatName);
+    } catch (error) {
+      console.error('Failed to load chat data for export', error);
+    }
+    content = chatContentWithData(content, data);
     const body = Buffer.from(content, 'utf8');
     response.writeHead(200, {
       'Content-Type': 'application/jsonl; charset=utf-8',
@@ -607,6 +637,29 @@ async function handleCharacterRoutes(request, response, pathname) {
       'X-Content-Type-Options': 'nosniff'
     });
     response.end(request.method === 'HEAD' ? undefined : body);
+    return true;
+  }
+
+  if (chatDataMatch) {
+    if (request.method === 'GET') {
+      try {
+        sendJson(response, 200, { data: await loadChatData(user, characterId, chatName) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'PUT') {
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      try {
+        sendJson(response, 200, { data: await saveChatData(user, characterId, chatName, parsed.body.data) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
     return true;
   }
 
@@ -644,7 +697,16 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     try {
-      sendJson(response, 201, { chat: await createChat(user, characterId, body) });
+      const chat = await createChat(user, characterId, body);
+      if (isPlainObject(body.data) && Object.keys(body.data).length > 0) {
+        try {
+          await saveChatData(user, characterId, chat.name, body.data);
+        } catch (error) {
+          await deleteChat(user, characterId, chat.name).catch(() => {});
+          throw error;
+        }
+      }
+      sendJson(response, 201, { chat });
     } catch (error) {
       sendError(response, error);
     }

@@ -72,6 +72,19 @@ function preparedAuthorNote(note, name, userName, maxDepth, run) {
   };
 }
 
+function preparedAuthorNotes(sourceNotes, extraNotes, name, userName, maxDepth, run) {
+  const notes = [
+    ...(Array.isArray(sourceNotes) ? sourceNotes : []),
+    ...(Array.isArray(extraNotes) ? extraNotes : [])
+  ];
+  const result = [];
+  for (const note of notes) {
+    const prepared = preparedAuthorNote(note, name, userName, maxDepth, run);
+    if (prepared) result.push(prepared);
+  }
+  return result;
+}
+
 function authorNoteIndex(groups, depth) {
   if (groups.length === 0) return null;
   if (depth <= 0) return groups[groups.length - 1].end + 1;
@@ -79,14 +92,20 @@ function authorNoteIndex(groups, depth) {
   return target < 0 ? groups[0].start : groups[target].start;
 }
 
-function insertAuthorNoteMessages(history, groups, note) {
-  if (!note) return;
-  const index = authorNoteIndex(groups, note.depth);
-  if (index === null) {
-    history.push({ role: note.role, content: note.text });
-    return;
+function orderedAuthorNotes(groups, notes, end) {
+  return notes.map((note, order) => {
+    const index = authorNoteIndex(groups, note.depth);
+    return { note, index: index === null ? end : index, order };
+  }).sort((left, right) => left.index - right.index || left.order - right.order);
+}
+
+function insertAuthorNotesMessages(history, groups, notes) {
+  if (!Array.isArray(notes) || notes.length === 0) return;
+  let offset = 0;
+  for (const item of orderedAuthorNotes(groups, notes, history.length)) {
+    history.splice(item.index + offset, 0, { role: item.note.role, content: item.note.text });
+    offset += 1;
   }
-  history.splice(index, 0, { role: note.role, content: note.text });
 }
 
 function conversationGroups(rendered) {
@@ -107,16 +126,18 @@ function conversationGroups(rendered) {
   return groups;
 }
 
-function insertAuthorNoteRendered(rendered, note) {
-  if (!note) return;
-  const index = authorNoteIndex(conversationGroups(rendered), note.depth);
-  const item = {
-    message: { role: note.role, content: note.text },
-    mergeable: false,
-    roleFixed: true
-  };
-  if (index === null) rendered.push(item);
-  else rendered.splice(index, 0, item);
+function insertAuthorNotesRendered(rendered, notes) {
+  if (!Array.isArray(notes) || notes.length === 0) return;
+  const groups = conversationGroups(rendered);
+  let offset = 0;
+  for (const item of orderedAuthorNotes(groups, notes, rendered.length)) {
+    rendered.splice(item.index + offset, 0, {
+      message: { role: item.note.role, content: item.note.text },
+      mergeable: false,
+      roleFixed: true
+    });
+    offset += 1;
+  }
 }
 
 export function buildPrompt(character, userName, messages, persona, options = {}) {
@@ -199,9 +220,16 @@ function buildLegacyPrompt(character, userName, messages, persona, options, run)
     if (history.length > start) conversation.push({ start, end: history.length - 1 });
   }
 
-  const authorNote = preparedAuthorNote(authorNoteFromCard(character), name, userName, maxDepth, run);
-  insertAuthorNoteMessages(history, conversation, authorNote);
-  if (authorNote) segments.push({ category: 'author-note', text: authorNote.text });
+  const authorNotes = preparedAuthorNotes(
+    options.suppressCharacterAuthorNote === true ? [] : [authorNoteFromCard(character)],
+    options.authorNotes,
+    name,
+    userName,
+    maxDepth,
+    run
+  );
+  insertAuthorNotesMessages(history, conversation, authorNotes);
+  for (const note of authorNotes) segments.push({ category: 'author-note', text: note.text });
 
   const prompt = [
     { role: 'system', content: systemParts.map(part => part.text).join('\n\n') },
@@ -454,9 +482,16 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     pushLorebookGroup(rendered, segments, group, run);
   }
 
-  const authorNote = preparedAuthorNote(authorNoteFromCard(character), name, userName, maxDepth, run);
-  insertAuthorNoteRendered(rendered, authorNote);
-  if (authorNote) segments.push({ category: 'author-note', text: authorNote.text });
+  const authorNotes = preparedAuthorNotes(
+    options.suppressCharacterAuthorNote === true ? [] : [authorNoteFromCard(character)],
+    options.authorNotes,
+    name,
+    userName,
+    maxDepth,
+    run
+  );
+  insertAuthorNotesRendered(rendered, authorNotes);
+  for (const note of authorNotes) segments.push({ category: 'author-note', text: note.text });
 
   appendMessagesToRendered(rendered, segments, options.append);
 

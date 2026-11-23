@@ -2,7 +2,7 @@ TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
-server.js: HTTP server, API routes including character trash, health check, graceful shutdown, and static file serving
+server.js: HTTP server, API routes including chat data, character trash, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading and JSON response helpers
@@ -24,7 +24,7 @@ lib/extension-server.js: server-side extension request dispatch, handler loading
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, and card asset cleanup
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
-lib/storage.js: character chat JSONL under characters/<id>/chats, atomic writes, backups, revisions
+lib/storage.js: character chat JSONL under characters/<id>/chats, per-chat data sidecars, atomic writes, backups, revisions
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, deletion, and restore
@@ -40,9 +40,9 @@ public/author-note.js: author note normalization, SillyTavern depth prompt mappi
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods including inline macro display splitting, and assembled computed, watch, and method groups
 public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
+public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts with edit auto-enable, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros, extension settings, and left and right UI registry methods and computed state
+public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros, extension settings, character card access, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
@@ -64,10 +64,10 @@ public/card-files.js: dropped file checks for PNG character card metadata, JSON 
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
-public/http.js: client HTTP helpers including per-character settings, image generation, character export, trash restore, character image upload, image deletion requests, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
+public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, character image upload, image deletion requests, and request prepared event emission
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, toggle, dismiss, and cancel
@@ -82,7 +82,7 @@ public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, block labels, inline definitions field, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
 public/macros.js: execution-scoped macro resolution with utility, identity, getopt option lookup, deterministic roll and pick, and transient variable macros
 public/inline-tools.js: single fence-aware macro scanner with generated macro definitions, fallback placeholder examples, JSON and bare one-value call parsing, visible text filtering, edited text part sync with result previews, and per-tool queued execution
-public/prompt.js: prompt assembly for generation with inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/prompt.js: prompt assembly for generation with inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, character and extension author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -110,6 +110,7 @@ extensions/message-massdelete/client.js: chatbox menu action, hover range select
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, default style settings, blur saving, delete, prompt filtering, and right sidebar panel
+extensions/authors-note/client.js: chat author note left sidebar panel with depth and role controls, chat and character note push choice, read-only character note display, per-chat sidecar storage, and prompt author note provider
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
@@ -180,6 +181,7 @@ tests/stats-history.test.js: stat state derivation from chat tool call history t
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
 tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests
+tests/authors-note.test.js: chat author note normalization, mode selection, registration, metadata saving, and prompt assembly tests
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests

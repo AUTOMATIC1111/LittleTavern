@@ -8,6 +8,7 @@ export const toolBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
+export const authorNoteSources = reactive([]);
 export const uiTabs = reactive([]);
 export const characterEditTabs = reactive([]);
 export const sidebarTabs = reactive([]);
@@ -174,6 +175,34 @@ export function registerSwipeExtraKey(key) {
   if (typeof key !== 'string' || !key) throw new Error('Swipe extra key is required');
   swipeExtraKeys.add(key);
   return () => swipeExtraKeys.delete(key);
+}
+
+export function registerAuthorNoteSource(provider) {
+  if (typeof provider !== 'function') throw new Error('Author note provider must be a function');
+  authorNoteSources.push(provider);
+  return () => {
+    const index = authorNoteSources.indexOf(provider);
+    if (index !== -1) authorNoteSources.splice(index, 1);
+  };
+}
+
+export function collectAuthorNoteNotes(context) {
+  const notes = [];
+  let suppressCharacter = false;
+  for (const provider of authorNoteSources) {
+    try {
+      const result = provider(context);
+      if (!result || typeof result !== 'object' || Array.isArray(result)) continue;
+      if (result.suppressCharacter === true) suppressCharacter = true;
+      if (!Array.isArray(result.notes)) continue;
+      for (const note of result.notes) {
+        if (note && typeof note === 'object' && !Array.isArray(note)) notes.push(note);
+      }
+    } catch (error) {
+      console.error('Author note provider failed', error);
+    }
+  }
+  return { notes, suppressCharacter };
 }
 
 export function registerUiTab(item) {

@@ -49,9 +49,14 @@ export function parseChatJsonl(text) {
     }
   }
 
+  const header = { ...entries[0].record };
+  const data = isPlainObject(header.chat_data) ? header.chat_data : {};
+  delete header.chat_data;
+
   return {
-    header: entries[0].record,
+    header,
     messages: entries.slice(1, lastValid + 1).map(entry => entry.record),
+    data,
     warnings
   };
 }

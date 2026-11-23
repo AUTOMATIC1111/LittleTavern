@@ -309,3 +309,80 @@ test('serializes concurrent user creation', async () => {
     assert.equal(users.json.users.filter(user => user.role === 'admin').length, 1);
   });
 });
+
+test('stores chat data beside the chat without rewriting messages', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Chat Data' } });
+    assert.equal(user.status, 201);
+
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Chat Data Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+    const base = `/api/characters/${characterId}/chats`;
+
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: {
+        name: 'data chat',
+        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi.', extra: {} }]
+      }
+    });
+    assert.equal(chat.status, 201);
+    const chatPath = `${base}/${encodeURIComponent('data chat')}`;
+
+    const empty = await api(server, `${chatPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(empty.json.data, {});
+
+    const saved = await api(server, `${chatPath}/data`, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: { data: { authorsNote: { text: 'Rule.' } } }
+    });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.data, { authorsNote: { text: 'Rule.' } });
+
+    const loaded = await api(server, `${chatPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(loaded.json.data, { authorsNote: { text: 'Rule.' } });
+
+    const download = await api(server, `${chatPath}/download`, { cookie: user.cookie });
+    const exportedLines = download.text.split('\n');
+    assert.deepEqual(JSON.parse(exportedLines[0]).chat_data, { authorsNote: { text: 'Rule.' } });
+    assert.equal(JSON.parse(exportedLines[1]).mes, 'Hi.');
+
+    const messages = await api(server, chatPath, { cookie: user.cookie });
+    assert.equal(messages.json.messages.length, 1);
+    assert.equal(messages.json.messages[0].mes, 'Hi.');
+
+    const renamed = await api(server, chatPath, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { name: 'renamed data chat' }
+    });
+    assert.equal(renamed.status, 200);
+    const renamedPath = `${base}/${encodeURIComponent('renamed data chat')}`;
+    const moved = await api(server, `${renamedPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(moved.json.data, { authorsNote: { text: 'Rule.' } });
+
+    const imported = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: {
+        name: 'imported data chat',
+        header: { chat_metadata: {} },
+        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Imported.', extra: {} }],
+        data: { authorsNote: { text: 'Imported rule.' } }
+      }
+    });
+    assert.equal(imported.status, 201);
+    const importedPath = `${base}/${encodeURIComponent('imported data chat')}`;
+    const importedData = await api(server, `${importedPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(importedData.json.data, { authorsNote: { text: 'Imported rule.' } });
+    const importedChat = await api(server, importedPath, { cookie: user.cookie });
+    assert.equal(importedChat.json.header.chat_data, undefined);
+  });
+});

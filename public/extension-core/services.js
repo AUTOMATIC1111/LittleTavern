@@ -25,6 +25,10 @@ export function getChatHeader() {
   return requireApp().extensionGetChatHeader();
 }
 
+export function getCharacterCard() {
+  return requireApp().extensionGetCharacterCard();
+}
+
 export function createChat(options) {
   return requireApp().extensionCreateChat(options);
 }

@@ -102,6 +102,8 @@ export const api = {
   chats: characterId => request(characterPath(characterId, '/chats')),
   createChat: (characterId, payload = {}) => jsonRequest(characterPath(characterId, '/chats'), 'POST', payload),
   chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),
+  chatData: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/data`)),
+  saveChatData: (characterId, chatName, data) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/data`), 'PUT', { data }),
   saveImageMetadata: images => jsonRequest('/api/image-metadata', 'POST', { images }),
   saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
   renameChat: (characterId, chatName, name) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PATCH', { name }),

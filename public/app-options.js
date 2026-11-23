@@ -37,6 +37,7 @@ const TAB_SHORT_LABELS = {
   'context builder': 'CNTX',
   extensions: 'EXT',
   backgrounds: 'BCGR',
+  "author's note": 'AUTH',
   context: 'CTX',
   logprobs: 'PROBS',
   personas: 'PERS',
