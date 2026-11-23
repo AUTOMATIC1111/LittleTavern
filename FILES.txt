@@ -1,12 +1,7 @@
-FILES.txt: this file, short code index for agents
-AGENTS.md: text that gets placed in agent's context by harness automatically
 TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies, scripts, and c8 coverage configuration
-package-lock.json: locked development dependency versions for c8, oxlint, and their packages
 .oxlintrc.json: oxlint rules and ignored paths
-.gitattributes: line ending and binary file declarations
-.editorconfig: shared editor whitespace and line ending settings
 server.js: HTTP server, API routes including character trash, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
@@ -99,107 +94,55 @@ public/components/imagegen-helpers.js: shared image generation editor cloning, f
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
-public/style.css: application styling
-public/fonts/noto-sans.woff2: vendored Noto Sans variable weight font used by the app interface
-public/fonts/noto-sans-italic.woff2: vendored Noto Sans italic variable weight font used for rendered italics
-public/vendor/vue.esm-browser.prod.js: vendored Vue 3 runtime and compiler
-extensions/aiedit/manifest.json: AI character card edit extension manifest
+extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, and assets
+extensions/*/style.css: per-extension styles
 extensions/aiedit/client.js: AI edit tab component, generation rounds, optional avatar image context, tool calls, diff review, and change application
 extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, and read, set, and replace tools
 extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
-extensions/aiedit/style.css: AI edit tab, output, tool call, and diff styles
-extensions/autosuggest/manifest.json: autosuggest extension manifest
 extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, suggestion count setting, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
-extensions/autosuggest/style.css: direction pill and autosuggest icon styles
-extensions/message-editing/manifest.json: message editing extension manifest
 extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion, text merging, and inline macro part sync on save
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
-extensions/message-editing/style.css: message editing extension styles
-extensions/message-continue/manifest.json: message continue extension manifest
 extensions/message-continue/client.js: message continue extension client, real and inline tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
-extensions/message-continue/style.css: message continue extension styles
-extensions/message-branch/manifest.json: message branch extension manifest
 extensions/message-branch/client.js: per-message branch creation and parent chat return
-extensions/message-branch/style.css: message branch extension styles
-extensions/message-copy/manifest.json: message copy extension manifest
 extensions/message-copy/client.js: message copying with markdown and plain text settings
-extensions/message-copy/style.css: message copy extension styles
-extensions/message-massdelete/manifest.json: message mass delete extension manifest
 extensions/message-massdelete/client.js: chatbox menu action, hover range selection overlay, and single-change range deletion
-extensions/message-massdelete/style.css: mass delete cursor, selection rectangle, and X mark styles
-extensions/message-impersonate/manifest.json: message impersonate extension manifest
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
-extensions/message-impersonate/style.css: message impersonate extension styles
-extensions/message-ghost/manifest.json: message ghost extension manifest
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
-extensions/message-ghost/style.css: message ghost extension styles
-extensions/notes/manifest.json: notes extension manifest
 extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, default style settings, blur saving, delete, prompt filtering, and right sidebar panel
-extensions/notes/style.css: note paper styles, folded corner, shared controls, style picker previews, and notes panel and settings styles
-extensions/stats/manifest.json: stats tool extension manifest
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
-extensions/stats/style.css: per-message stat row styles
-extensions/tarot/manifest.json: tarot deck tool extension manifest
 extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
-extensions/tarot/style.css: card style rules, deck layout, and tarot settings styles
 extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
 extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
-extensions/tool-endchat/manifest.json: end chat tool extension manifest
 extensions/tool-endchat/client.js: inline end chat tool definition, end state detection, send and swipe blocker, and end card renderer
-extensions/tool-endchat/style.css: end of chat card styles
-extensions/tool-roll/manifest.json: dice roller tool extension manifest
 extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
-extensions/tool-roll/style.css: roll card and dice styles
-extensions/tool-js/manifest.json: JavaScript tool extension manifest
 extensions/tool-js/client.js: sandboxed JavaScript tool definition, iframe and worker bootstrap, output truncation, and timeout
-extensions/tool-web/manifest.json: web tools extension manifest
 extensions/tool-web/client.js: web_search and web_fetch tool definitions and extension server calls
 extensions/tool-web/server.js: search and fetch routes, public address checks, redirect following, page cache, and chunk pagination
 extensions/tool-web/html.js: tolerant HTML parser, entity decoding, and readable text extraction with markdown links and tables
 extensions/tool-web/search.js: DuckDuckGo and Bing result parsing, redirect unwrapping, and markdown formatting
 extensions/tool-web/response.js: bounded response body reading, stream decompression, and HTTP response wrapping
-extensions/logprobs/manifest.json: logprobs extension manifest
 extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
-extensions/logprobs/style.css: logprobs extension styles
-extensions/backend-llamacpp/manifest.json: llama.cpp backend extension manifest
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
-extensions/backend-vllm/manifest.json: vLLM backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
-extensions/backend-opencode-go/manifest.json: OpenCode Go backend extension manifest
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting, and session headers
-extensions/imagegen-a1111/manifest.json: AUTOMATIC1111 image generation provider manifest
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
-extensions/imagegen-chat/manifest.json: chat image generation extension manifest
 extensions/imagegen-chat/client.js: Generate Image composer button, inline generate_image tool, profile settings, and Context Builder prompt registration
-extensions/imagegen-chat/style.css: chat image button, tool progress, and settings styles
-extensions/local-history/manifest.json: local history extension manifest
 extensions/local-history/client.js: local history extension client
-extensions/local-history/style.css: local history extension styles
-extensions/message-context/manifest.json: message context extension manifest
 extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, and impersonation context action
-extensions/message-context/style.css: message context extension styles
-extensions/lorebooks/manifest.json: lorebooks extension manifest
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
-extensions/lorebooks/style.css: lorebook editor and added-entry tab styles
-extensions/cache-alert/manifest.json: cache alert extension manifest
 extensions/cache-alert/client.js: request watcher, cache break alerts, visual diff tab, and settings panel
 extensions/cache-alert/logic.js: request line building, similarity, shared prefix, break calculation, registry replacement, and multi-hunk line diff
-extensions/cache-alert/style.css: cache alert summary, meter, legend, and line diff styles
-extensions/context-compaction/manifest.json: context compaction extension manifest
 extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, settings, and streaming UI
 extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
-extensions/context-compaction/style.css: context compaction summary and settings styles
-extensions/backgrounds/manifest.json: backgrounds extension manifest and downloadable embedding model declaration
 extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
 extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
 extensions/backgrounds/metadata.js: background filename labels, text normalization, and non-scene background set
 extensions/backgrounds/synonyms.js: synonym index construction and longest-phrase text expansion
 extensions/backgrounds/synonyms.json: generated visual synonym groups used by background matching
 extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
-extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests
 tests/storage.test.js: storage format, revision, backup, and path tests
