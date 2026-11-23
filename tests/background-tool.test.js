@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
+import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { setupExtension } from './support/extension-harness.js';
 import { registeredTools } from '../public/extension-core/tools.js';
 
-test('background tool matches scenes locally and with a selector request', async () => {
+test('background tool matches scenes locally and with a semantic request', async () => {
   const env = createBrowserEnvironment();
   const images = [
     {
@@ -22,11 +22,12 @@ test('background tool matches scenes locally and with a selector request', async
   env.route('GET', '/api/extensions/backgrounds/images', () => ({ images }));
   env.route('GET', '/api/imagegen/connections', () => ({ connections: [] }));
   env.route('GET', '/api/imagegen/profiles', () => ({ profiles: [] }));
-  let selector = 'Tavern day';
-  env.route('POST', '/api/generate', () => streamResponse([
-    { type: 'delta', text: selector },
-    { type: 'done', finishReason: 'stop' }
-  ]));
+  env.route('POST', '/api/extensions/backgrounds/match', request => {
+    if (request.json?.scene === 'a cozy inn at night') {
+      return { image: { source: 'bundled', file: 'tavern day.jpg' } };
+    }
+    return { image: null };
+  });
 
   const harness = createAppHarness({ environment: env, mount: false });
   const handle = await setupExtension(harness, 'backgrounds', { name: 'Backgrounds' });
@@ -50,13 +51,13 @@ test('background tool matches scenes locally and with a selector request', async
     handle.storage.data.background = null;
     await tool.execute({ scene: 'a cozy inn at night' });
     assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'tavern day.jpg' });
-    assert.equal(harness.requests('POST', '/api/generate').length, 1);
+    assert.equal(harness.requests('POST', '/api/extensions/backgrounds/match').length, 1);
 
-    selector = 'NONE';
     handle.storage.data.background = null;
     await tool.execute({ scene: 'the surface of the moon' });
     assert.equal(handle.storage.data.background, null);
-    assert.equal(harness.requests('POST', '/api/generate').length, 2);
+    assert.equal(harness.requests('POST', '/api/extensions/backgrounds/match').length, 2);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
   } finally {
     await handle.close();
     await harness.dispose();

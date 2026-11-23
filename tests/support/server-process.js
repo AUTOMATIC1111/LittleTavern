@@ -15,6 +15,7 @@ export async function spawnServerProcess(options = {}) {
       HOST: '127.0.0.1',
       PORT: '0',
       TAVERN_STORAGE: storage,
+      TAVERN_NO_ASSET_DOWNLOADS: '1',
       ...(options.env || {})
     },
     stdio: ['ignore', 'pipe', 'pipe']

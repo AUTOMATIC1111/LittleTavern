@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NON_SCENE_BACKGROUNDS, descriptionFor } from './metadata.js';
+import { StaticModel, similarity } from './vendor/mini-semantic-search/model.js';
 
 const BUNDLED_ROOT = fileURLToPath(new URL('./backgrounds/', import.meta.url));
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
+const MAX_SCENE_LENGTH = 1000;
+const MATCH_THRESHOLD = 0.5;
 const IMAGE_TYPES = new Map([
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
@@ -158,13 +162,79 @@ async function deleteImage(context, name) {
   return { deleted: name };
 }
 
+async function allImages(context) {
+  const bundled = await listImages(BUNDLED_ROOT, 'bundled', `/extensions/${context.extension.id}/backgrounds`);
+  const user = await listImages(userRoot(context), 'user', userBase(context));
+  return [...bundled, ...user];
+}
+
+let matcherPromise = null;
+
+function matcher(context) {
+  if (!matcherPromise) {
+    matcherPromise = (async () => {
+      if (typeof context.asset !== 'function') throw httpError(503, 'Semantic matching is unavailable');
+      const file = await context.asset('embeddings');
+      return { model: StaticModel.fromBytes(await fs.readFile(file)), vectors: new Map() };
+    })().catch(error => {
+      matcherPromise = null;
+      throw error;
+    });
+  }
+  return matcherPromise;
+}
+
+function imageKey(image) {
+  return `${image.source}:${image.name}`;
+}
+
+async function matchBackground(context) {
+  const body = await context.readJson(16 * 1024);
+  const scene = String(body?.scene ?? '').trim();
+  if (!scene) throw httpError(400, 'Scene is required');
+  if (scene.length > MAX_SCENE_LENGTH) throw httpError(400, 'Scene is too long');
+
+  const candidates = (await allImages(context)).filter(image => !NON_SCENE_BACKGROUNDS.has(image.name));
+  if (!candidates.length) return { image: null };
+
+  const { model, vectors } = await matcher(context);
+  const query = model.embed(scene);
+  let best = null;
+  let bestScore = -Infinity;
+
+  for (const image of candidates) {
+    const key = imageKey(image);
+    const text = descriptionFor(image);
+    const cached = vectors.get(key);
+    let vector = cached && cached.text === text ? cached.vector : null;
+    if (!vector) {
+      vector = model.embed(text);
+      vectors.set(key, { text, vector });
+    }
+    const score = similarity(query, vector);
+    if (score > bestScore) {
+      bestScore = score;
+      best = image;
+    }
+  }
+
+  if (!best || bestScore < MATCH_THRESHOLD) return { image: null };
+  return {
+    image: { source: best.source, file: best.name },
+    score: Number(bestScore.toFixed(4))
+  };
+}
+
 export default async function handle(context) {
+  if (context.path === '/match' || context.path === '/match/') {
+    if (context.method === 'POST') return matchBackground(context);
+    throw httpError(405, 'Method not allowed');
+  }
+
   if (context.path === '/images' || context.path === '/images/') {
     if (context.method === 'GET') {
-      const bundled = await listImages(BUNDLED_ROOT, 'bundled', `/extensions/${context.extension.id}/backgrounds`);
-      const user = await listImages(userRoot(context), 'user', userBase(context));
       return {
-        images: [...bundled, ...user].sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name))
+        images: (await allImages(context)).sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name))
       };
     }
     if (context.method === 'POST') return uploadImage(context);

@@ -1,5 +1,12 @@
 {
   "name": "Backgrounds",
-  "version": "1.4.0",
-  "description": "Pick a background image for the tavern, manage your own uploads, generate new backgrounds, let the model change the background, and tune blur."
+  "version": "1.5.0",
+  "description": "Pick a background image for the tavern, manage your own uploads, generate new backgrounds, let the model change the background, and tune blur.",
+  "assets": {
+    "embeddings": {
+      "url": "https://cdn.jsdelivr.net/npm/mini-semantic-search@0.3.0/models/potion-base-8M.bin",
+      "sha256": "64467c23c78e6b2ad9eaa1704c3c786db60a49f1aa4cc19b743afc0b6bd35ee0",
+      "bytes": 2169608
+    }
+  }
 }

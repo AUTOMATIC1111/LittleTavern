@@ -14,6 +14,7 @@ lib/http.js: shared request body reading and JSON response helpers
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/serialize.js: serialized async task queue keyed by string
+lib/asset-cache.js: extension-declared asset download, sha256 verification, cache paths, and background prefetch
 lib/assets.js: asset revision, etag, and file removal helpers
 lib/normalize.js: unique-by-name and option-list normalization helpers
 lib/errors.js: HTTP status error helper for domain errors
@@ -23,8 +24,8 @@ lib/settings.js: per-user settings read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, validation, persistence, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
-lib/extensions.js: extension manifests, client/backend/imagegen/server module discovery, enablement, and style aggregation
-lib/extension-server.js: server-side extension request dispatch and handler loading
+lib/extensions.js: extension manifests including declared assets, client/backend/imagegen/server module discovery, enablement, and style aggregation
+lib/extension-server.js: server-side extension request dispatch, handler loading, asset prefetch, and cached asset access
 lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, and card asset cleanup
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
@@ -191,9 +192,11 @@ extensions/context-compaction/manifest.json: context compaction extension manife
 extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, settings, and streaming UI
 extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
 extensions/context-compaction/style.css: context compaction summary and settings styles
-extensions/backgrounds/manifest.json: backgrounds extension manifest
-extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, inline background scene tool with local and LLM selection, profile settings, and Context Builder prompt registration
-extensions/backgrounds/server.js: backgrounds image listing, upload, and per-user image serving
+extensions/backgrounds/manifest.json: backgrounds extension manifest and downloadable embedding model declaration
+extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
+extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed scene matching
+extensions/backgrounds/metadata.js: background labels, semantic descriptions, and non-scene background set
+extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
 extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests
@@ -210,6 +213,7 @@ tests/lorebook.test.js: lorebook activation, keyword-only word budget, position 
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, and extension block adoption tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
+tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/character-settings.test.js: per-character settings read, save, and serialized update tests

@@ -8,6 +8,7 @@
     "coverage/**",
     "storage/**",
     "public/vendor/**",
+    "extensions/backgrounds/vendor/**",
     "tmp-tarot/**",
     "cards-in/**"
   ],

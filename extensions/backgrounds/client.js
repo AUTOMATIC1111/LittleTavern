@@ -1,15 +1,7 @@
 import { reactive } from 'vue';
+import { labelFor } from './metadata.js';
 
 const DEFAULT_PROMPT = 'Describe a background scene as a concise image generation prompt. Focus on the setting, architecture, landscape, lighting, weather, time of day, colors, and mood. Avoid characters, text, dialogue, and close-up subjects. Use comma-separated visual phrases. Do not include explanations, markdown, or quotation marks.';
-
-function labelFor(file) {
-  return file
-    .replace(/\.[^.]+$/, '')
-    .replace(/_/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^./, character => character.toUpperCase());
-}
 
 function keyOf(image) {
   return `${image.source}:${image.name}`;
@@ -26,8 +18,6 @@ const backgroundToolParameters = reactive({
   required: ['scene'],
   additionalProperties: false
 });
-
-const BACKGROUND_SELECT_TIMEOUT_MS = 12000;
 
 function storedSelection(image) {
   return image ? { source: image.source, file: image.name } : null;
@@ -84,7 +74,9 @@ export async function setup(api, extension) {
     strength: 12
   });
   const root = document.documentElement;
-  const apiBase = `/api/extensions/${encodeURIComponent(extension.id)}/images`;
+  const extensionBase = `/api/extensions/${encodeURIComponent(extension.id)}`;
+  const apiBase = `${extensionBase}/images`;
+  const matchUrl = `${extensionBase}/match`;
   const MAX_BLUR_CANVAS = 1600;
   const BACKGROUND_FADE_MS = 400;
   let selectedBackground = null;
@@ -375,7 +367,7 @@ export async function setup(api, extension) {
       async execute(args, context) {
         const scene = String(args?.scene ?? '').trim();
         if (!scene) return { content: 'No background scene was provided.' };
-        const image = findBackground(scene) || await selectBackground(scene, context?.signal);
+        const image = findBackground(scene) || await matchBackground(scene, context?.signal);
         if (!image) return { content: 'No matching background was found.' };
         await choose(image);
         return { content: `Background changed to ${image.label}.` };
@@ -406,64 +398,20 @@ export async function setup(api, extension) {
       || null;
   }
 
-  function backgroundLabels() {
-    const labels = [];
-    const seen = new Set();
-    for (const image of state.images) {
-      if (seen.has(image.label)) continue;
-      seen.add(image.label);
-      labels.push(image.label);
-    }
-    return labels;
-  }
-
-  async function selectBackground(scene, signal) {
-    const labels = backgroundLabels();
-    if (!labels.length) return null;
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    if (signal?.aborted) controller.abort();
-    else signal?.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(() => controller.abort(), BACKGROUND_SELECT_TIMEOUT_MS);
-    const params = { temperature: 0, max_tokens: 128 };
+  async function matchBackground(scene, signal) {
     try {
-      const data = await api.providers.list();
-      const provider = data.providers.find(item => item.id === data.defaultProvider);
-      if (provider?.type === 'llamacpp') params.chat_template_kwargs = { enable_thinking: false };
-    } catch {}
-    let output = '';
-    try {
-      await api.generate.stream([
-        {
-          role: 'system',
-          content: `Choose the background image that best matches the requested scene. Reply with exactly one label from the list, or NONE if none fit. Do not explain.\n\nLabels:\n${labels.map(label => `- ${label}`).join('\n')}`
-        },
-        { role: 'user', content: `Requested scene: ${scene}` }
-      ], {
-        signal: controller.signal,
-        toolChoice: 'none',
-        params,
-        onEvent(event) {
-          if (event.type === 'delta' && typeof event.text === 'string') output += event.text;
-        }
+      const response = await fetch(matchUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scene }),
+        signal
       });
+      if (!response.ok) return null;
+      const data = await response.json().catch(() => null);
+      return data?.image ? findSelection(data.image) : null;
     } catch {
       return null;
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
     }
-    const text = output.trim().replace(/^[\s"'`]+|[\s"'`]+$/g, '').trim();
-    if (!text || /^none\b/i.test(text)) return null;
-    const picked = findBackground(text);
-    if (picked) return picked;
-    const lower = text.toLowerCase();
-    return labels
-      .slice()
-      .sort((left, right) => right.length - left.length)
-      .map(label => state.images.find(image => image.label === label))
-      .find(image => image && lower.includes(image.label.toLowerCase()))
-      || null;
   }
 
   function findSelection(stored) {
