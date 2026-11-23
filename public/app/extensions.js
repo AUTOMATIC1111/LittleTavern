@@ -14,6 +14,15 @@ function fallbackToolDescription(tool) {
   return `${tool.summary || tool.description}\n\nThis is a fallback tool, only used as a last resort. Instead, prefer writing ${inlineMacroPlaceholder(tool)} inline in your reply text.`;
 }
 
+let toolSaveVersion = 0;
+let toolSaveQueue = Promise.resolve();
+
+function queueToolSave(tools, options) {
+  const run = toolSaveQueue.then(() => httpApi.saveTools(tools, options));
+  toolSaveQueue = run.catch(() => {});
+  return run;
+}
+
 export const extensionsMethods = {
   extensionGetMessages() {
     return cloneMessages(this.messages);
@@ -151,25 +160,25 @@ export const extensionsMethods = {
     }
   },
   async saveToolSelection(tools, overrides, characterId) {
+    const version = ++toolSaveVersion;
     const previousTools = { ...this.toolsDraft };
     const previousOverrides = { ...this.toolOverrides };
     this.toolsDraft = { ...tools };
     this.toolOverrides = { ...overrides };
     this.toolsError = '';
-    this.toolsSaving = true;
     try {
-      const data = await httpApi.saveTools(tools, { characterId, overrides });
+      const data = await queueToolSave(tools, { characterId, overrides });
+      if (version !== toolSaveVersion) return;
       this.toolsDraft = { ...(data.tools || {}) };
       if (data.overrides && typeof data.overrides === 'object') {
         this.toolOverrides = normalizeToolOverrides(data.overrides);
         this.toolOverridesCharacterId = characterId ?? null;
       }
     } catch (error) {
+      if (version !== toolSaveVersion) return;
       this.toolsDraft = previousTools;
       this.toolOverrides = previousOverrides;
       this.toolsError = error.message;
-    } finally {
-      this.toolsSaving = false;
     }
   },
   async setToolGroupSelection(groupId, selection) {

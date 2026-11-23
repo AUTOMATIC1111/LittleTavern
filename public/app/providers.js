@@ -83,6 +83,14 @@ export const providersMethods = {
     this.providerTestError = '';
     this.providerError = '';
   },
+  onProviderApiKeyInput(event) {
+    if (document.activeElement !== event.target) {
+      event.target.value = this.providerForm.apiKey;
+      return;
+    }
+    this.providerForm.apiKey = event.target.value;
+    this.providerApiKeyDirty = true;
+  },
   onProviderTypeChange() {
     const backend = this.selectedBackend;
     this.providerApiKeyDirty = false;

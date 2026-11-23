@@ -463,8 +463,8 @@
                   </template>
                 </div>
                 <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict || chatBlocked)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
-                  <span v-if="!isGenerating && !extensionCanCancel" class="icon icon-send composer-icon" aria-hidden="true"></span>
-                  <span v-else class="icon icon-stop" aria-hidden="true"></span>
+                  <span class="icon icon-send composer-icon" aria-hidden="true"></span>
+                  <span class="icon icon-stop" aria-hidden="true"></span>
                 </button>
               </form>
             </div>
@@ -831,7 +831,7 @@
                 <label :class="{ 'changed-field': providerFieldChanges.apiKey }">
                   <span>API key</span>
                   <div class="secret-field">
-                    <input v-model="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : (selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers')" aria-label="API key" @input="providerApiKeyDirty = true">
+                    <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : (selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers')" aria-label="API key" @input="onProviderApiKeyInput">
                     <button
                       v-if="selectedProviderHasKey"
                       type="button"
@@ -945,8 +945,8 @@
                 <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
                   <div class="tool-group-head">
                     <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
-                    <div class="segmented tool-state-picker" :class="{ saving: toolsSaving }" role="group" :aria-label="'Availability for ' + group.name">
-                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: group.selection === option.id }" :disabled="toolsSaving || ((option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted))" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
+                    <div class="segmented tool-state-picker" role="group" :aria-label="'Availability for ' + group.name">
+                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: group.selection === option.id }" :disabled="(option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted)" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
                     </div>
                   </div>
                   <span class="extension-divider" aria-hidden="true"></span>

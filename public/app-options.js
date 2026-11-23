@@ -217,7 +217,6 @@ export const appOptions = {
       ],
       toolsLoaded: false,
       toolsError: '',
-      toolsSaving: false,
       settingsSearch: '',
       settingsCategory: 'interface',
       settingsGroups: [

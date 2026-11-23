@@ -55,6 +55,13 @@ export const ImagegenField = {
       const value = event.target.value;
       const option = (this.field.options || []).find(item => String(item.value) === value);
       this.$emit('update:modelValue', option ? option.value : value);
+    },
+    onTextInput(event) {
+      if (document.activeElement !== event.target) {
+        event.target.value = this.modelValue ?? '';
+        return;
+      }
+      this.$emit('update:modelValue', event.target.value);
     }
   },
   template: `
@@ -94,10 +101,16 @@ export const ImagegenField = {
       >
       <input
         v-else
-        v-model="value"
+        :value="modelValue"
         :type="inputType"
+        :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
+        data-lpignore="true"
+        data-1p-ignore
+        data-bwignore
+        data-form-type="other"
         :placeholder="secretHint || field.placeholder || ''"
         :aria-label="field.label"
+        @input="onTextInput"
       >
       <button v-if="showSecretClear" type="button" class="btn btn-ghost btn-sm imagegen-clear-secret" @click="$emit('clear')">Clear</button>
       <small v-if="field.description">{{ field.description }}</small>
