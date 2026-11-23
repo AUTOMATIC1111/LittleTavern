@@ -58,6 +58,17 @@ test('creates and maps character forms', () => {
   assert.equal(CHARACTER_EDIT_FIELDS.includes('post_history_instructions'), true);
 });
 
+test('normalizes line endings in character form text', () => {
+  const form = characterFormFromCard({
+    description: 'One.\r\nTwo.',
+    first_mes: 'Three.\rFour.',
+    alternate_greetings: ['Five.\r\nSix.']
+  });
+  assert.equal(form.description, 'One.\nTwo.');
+  assert.equal(form.first_mes, 'Three.\nFour.');
+  assert.deepEqual(form.alternate_greetings, ['Five.\nSix.']);
+});
+
 test('creates a blank provider form', () => {
   assert.deepEqual(emptyProviderForm(), {
     id: 'local',

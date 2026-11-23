@@ -26,6 +26,10 @@ export const CHARACTER_EDIT_FIELDS = [
   'context_override'
 ];
 
+function formText(value) {
+  return String(value ?? '').replace(/\r\n?/g, '\n');
+}
+
 export function emptyCharacterForm() {
   return {
     name: '',
@@ -53,21 +57,21 @@ export function emptyCharacterForm() {
 
 export function characterFormFromCard(card) {
   return {
-    name: card?.name ?? '',
-    creator: card?.creator ?? '',
-    character_version: card?.character_version ?? '',
-    description: card?.description ?? '',
-    personality: card?.personality ?? '',
-    scenario: card?.scenario ?? '',
-    first_mes: card?.first_mes ?? '',
-    mes_example: card?.mes_example ?? '',
-    alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(greeting => String(greeting)) : [],
-    system_prompt: card?.system_prompt ?? '',
-    post_history_instructions: card?.post_history_instructions ?? '',
-    author_note: card?.authorNote?.text ?? '',
+    name: formText(card?.name),
+    creator: formText(card?.creator),
+    character_version: formText(card?.character_version),
+    description: formText(card?.description),
+    personality: formText(card?.personality),
+    scenario: formText(card?.scenario),
+    first_mes: formText(card?.first_mes),
+    mes_example: formText(card?.mes_example),
+    alternate_greetings: Array.isArray(card?.alternate_greetings) ? card.alternate_greetings.map(formText) : [],
+    system_prompt: formText(card?.system_prompt),
+    post_history_instructions: formText(card?.post_history_instructions),
+    author_note: formText(card?.authorNote?.text),
     author_note_depth: card?.authorNote?.depth ?? AUTHOR_NOTE_DEFAULT_DEPTH,
     author_note_role: card?.authorNote?.role ?? AUTHOR_NOTE_DEFAULT_ROLE,
-    creator_notes: card?.creator_notes ?? '',
+    creator_notes: formText(card?.creator_notes),
     tags: Array.isArray(card?.tags) ? card.tags.join(', ') : '',
     persona: Boolean(card?.persona),
     persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],

@@ -142,7 +142,7 @@ extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, 
 extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
 extensions/backgrounds/metadata.js: background filename labels, text normalization, and non-scene background set
 extensions/backgrounds/synonyms.js: plural-aware synonym index construction from generated groups and word lists, and longest-phrase text expansion
-extensions/backgrounds/synonyms.json: generated synonym groups plus inflection word lists used by background matching
+extensions/backgrounds/synonyms.json: generated synonym groups keyed by meaning plus inflection word lists used by background matching
 extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests

@@ -3180,6 +3180,40 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--muted);
 }
 
+.greeting-count {
+  margin-left: auto;
+}
+
+.greeting-edit-surface {
+  min-height: 1.5em;
+  cursor: text;
+}
+
+.greeting-edit-input {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.greeting-edit-input:focus-visible {
+  outline: 0;
+}
+
 .field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

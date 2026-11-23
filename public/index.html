@@ -617,16 +617,6 @@
                         <button type="button" class="btn btn-dashed" @click="addGreeting">Add greeting</button>
                       </template>
                     </reorderable-list>
-                    <label class="ui-card" :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
-                      <div class="field-head">
-                        <span>Greeting</span>
-                        <span class="field-count">{{ characterFieldCount('greeting') }}</span>
-                      </div>
-                      <textarea v-autosize v-model="selectedGreetingText" rows="2" aria-label="Greeting"></textarea>
-                    </label>
-                    <div class="field-head">
-                      <span>Preview</span>
-                    </div>
                     <div class="greeting-preview">
                       <article class="message">
                         <div class="message-gutter">
@@ -640,8 +630,10 @@
                           <header class="message-header">
                             <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
                             <span class="message-time">{{ greetingPreviewDate() }}</span>
+                            <span class="field-count greeting-count">{{ characterFieldCount('greeting') }}</span>
                           </header>
-                          <div class="markdown-content message-body" v-html="greetingPreviewHtml"></div>
+                          <textarea v-if="characterGreetingEditing" ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
+                          <div v-else class="markdown-content message-body greeting-edit-surface" v-html="greetingPreviewHtml" @click="startGreetingEdit"></div>
                         </div>
                       </article>
                     </div>

@@ -108,11 +108,26 @@ export const charactersMethods = {
   selectCharacterEditTab(tab) {
     if (this.characterEditTab === tab) return;
     this.characterEditTab = tab;
+    if (tab !== 'greetings') this.characterGreetingEditing = false;
     this.$nextTick(() => this.resizeAutosizeTextareas());
   },
   selectGreeting(index) {
     if (index < 0 || index >= this.characterGreetingList.length) return;
     this.characterGreetingIndex = index;
+  },
+  startGreetingEdit() {
+    if (this.characterGreetingEditing) return;
+    this.characterGreetingEditing = true;
+    this.$nextTick(() => {
+      const input = this.$refs.greetingEditInput;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      const length = input.value.length;
+      input.setSelectionRange(length, length);
+    });
+  },
+  stopGreetingEdit() {
+    this.characterGreetingEditing = false;
   },
   greetingSnippet(text) {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
@@ -347,6 +362,7 @@ export const charactersMethods = {
       persona_fields: [...form.persona_fields]
     };
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
+    this.characterGreetingEditing = false;
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
@@ -360,6 +376,7 @@ export const charactersMethods = {
     };
     this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
+    this.characterGreetingEditing = false;
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;

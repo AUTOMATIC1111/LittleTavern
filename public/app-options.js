@@ -165,6 +165,7 @@ export const appOptions = {
       characterExporting: false,
       characterEditTab: 'main',
       characterGreetingIndex: 0,
+      characterGreetingEditing: false,
       characterTokenCounts: {},
       characterTokenPending: {},
       characterTokenProvider: null,
