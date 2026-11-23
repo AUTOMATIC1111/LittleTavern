@@ -535,7 +535,7 @@ export async function setup(api, extension) {
             <h3>Legend</h3>
             <div v-if="contextMap.legend.length || contextMap.cache || responseMap.legend.length" class="context-legend">
               <template v-if="contextMap.legend.length || contextMap.cache">
-                <div class="context-section-title">Context</div>
+                <div class="context-map-title">Context</div>
                 <div v-for="item in contextMap.legend" :key="item.category" class="context-legend-item">
                   <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
                   <span class="context-legend-label">{{ item.label }}</span>
@@ -555,7 +555,7 @@ export async function setup(api, extension) {
                 </template>
               </template>
               <template v-if="responseMap.legend.length">
-                <div class="context-section-title context-section-title-spaced">Response</div>
+                <div class="context-map-title context-map-title-spaced">Response</div>
                 <div v-for="item in responseMap.legend" :key="item.category" class="context-legend-item">
                   <span class="context-legend-swatch" :style="{ backgroundColor: item.color }"></span>
                   <span class="context-legend-label">{{ item.label }}</span>

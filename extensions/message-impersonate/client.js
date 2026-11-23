@@ -163,7 +163,7 @@ export function setup(api) {
 
   const ImpersonateButton = {
     template: `
-      <button type="button" class="message-impersonate-button" :disabled="disabled" title="Impersonate user" aria-label="Impersonate user" @click="run">
+      <button type="button" class="action-btn message-impersonate-button" :disabled="disabled" title="Impersonate user" aria-label="Impersonate user" @click="run">
         <span class="icon icon-impersonate" aria-hidden="true"></span>
       </button>
     `,

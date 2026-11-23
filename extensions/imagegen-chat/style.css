@@ -1,35 +1,3 @@
-.imagegen-chat-button {
-  position: absolute;
-  right: 6.7rem;
-  bottom: 0.9rem;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
-}
-
-.imagegen-chat-button .icon {
-  width: 24px;
-  height: 24px;
-}
-
-.imagegen-chat-button:hover:not(:disabled) {
-  background: rgba(122, 162, 247, 0.12);
-  color: var(--accent-strong);
-}
-
-.imagegen-chat-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .imagegen-chat-settings {
   display: flex;
   flex-direction: column;

@@ -145,7 +145,7 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1.45;
 }
@@ -199,11 +199,11 @@
 }
 
 .cache-alert-line.cache-alert-add {
-  background: rgba(34, 197, 94, 0.14);
+  background: var(--diff-add-bg);
 }
 
 .cache-alert-line.cache-alert-del {
-  background: rgba(239, 68, 68, 0.14);
+  background: var(--diff-del-bg);
 }
 
 .cache-alert-line.cache-alert-same {
@@ -239,7 +239,7 @@
 }
 
 .cache-alert-marker .cache-alert-text {
-  color: #7aa2f7;
+  color: var(--accent);
   font-weight: 600;
 }
 

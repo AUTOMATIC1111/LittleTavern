@@ -140,7 +140,7 @@ export async function setup(api, extension) {
 
   const GenerateImageButton = {
     template: `
-      <button type="button" class="imagegen-chat-button" :disabled="disabled" title="Generate image" aria-label="Generate image" @click="run">
+      <button type="button" class="action-btn imagegen-chat-button" :disabled="disabled" title="Generate image" aria-label="Generate image" @click="run">
         <span class="icon icon-tab-imagegen" aria-hidden="true"></span>
       </button>
     `,

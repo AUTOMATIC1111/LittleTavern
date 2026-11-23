@@ -131,7 +131,7 @@
 .ai-tool > summary {
   color: var(--text);
   cursor: pointer;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
 }
 
@@ -158,7 +158,7 @@
   background: rgba(8, 10, 14, 0.45);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.4;
   white-space: pre-wrap;
@@ -190,7 +190,7 @@
   max-height: 320px;
   overflow: auto;
   padding: 0.35rem 0;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.45;
 }
@@ -206,11 +206,11 @@
 }
 
 .ai-diff-add {
-  background: rgba(86, 182, 102, 0.16);
+  background: var(--diff-add-bg);
 }
 
 .ai-diff-del {
-  background: rgba(223, 73, 73, 0.16);
+  background: var(--diff-del-bg);
 }
 
 .ai-diff-gap {

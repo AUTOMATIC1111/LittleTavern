@@ -137,7 +137,7 @@
                       <span class="icon icon-chat-import" aria-hidden="true"></span>
                     </button>
                   </div>
-                  <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden-file" @change="importChatFile">
+                  <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
                   <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
                     <button type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                       <span class="item-title">{{ chat.name }}</span>
@@ -484,7 +484,7 @@
                       </button>
                       <button v-if="avatarCanRemove && !selectedCharacter.deleted" type="button" class="avatar-remove" title="Remove avatar" aria-label="Remove avatar" :disabled="extensionBusy" @click.stop="requestAvatarRemoval">&times;</button>
                     </div>
-                    <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden-file" @change="uploadAvatar">
+                    <input ref="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="uploadAvatar">
                   </div>
                   <div class="character-edit-info" :inert="selectedCharacter.deleted">
                     <div class="field-row three character-edit-fields">
@@ -812,13 +812,7 @@
                       aria-label="Delete connection"
                       @click="deleteProvider"
                     >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 6h18"></path>
-                        <path d="M8 6V4h8v2"></path>
-                        <path d="M19 6l-1 14H6L5 6"></path>
-                        <path d="M10 11v5"></path>
-                        <path d="M14 11v5"></path>
-                      </svg>
+                      <span class="icon icon-delete" aria-hidden="true"></span>
                     </button>
                   </div>
                 </div>
@@ -856,13 +850,7 @@
                       aria-label="Clear stored key"
                       @click="providerForm.clearApiKey = !providerForm.clearApiKey"
                     >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 6h18"></path>
-                        <path d="M8 6V4h8v2"></path>
-                        <path d="M19 6l-1 14H6L5 6"></path>
-                        <path d="M10 11v5"></path>
-                        <path d="M14 11v5"></path>
-                      </svg>
+                      <span class="icon icon-delete" aria-hidden="true"></span>
                     </button>
                   </div>
                 </label>
@@ -1037,7 +1025,7 @@
                     <button type="button" class="secondary-button" :disabled="contextSaving" @click="revertContext">Revert</button>
                   </div>
                 </div>
-                <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden-input" @change="importContextFile">
+                <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden" @change="importContextFile">
               </header>
 
               <p v-if="contextError" class="error">{{ contextError }}</p>
@@ -1475,7 +1463,7 @@
                 <span class="icon icon-delete" aria-hidden="true"></span>
               </button>
               <template v-if="characterSource !== 'deleted'">
-                <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden-file" @change="importCard">
+                <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden" @change="importCard">
                 <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
                   <span class="icon icon-import" aria-hidden="true"></span>
                 </button>

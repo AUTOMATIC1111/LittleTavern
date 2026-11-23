@@ -32,7 +32,7 @@
 }
 
 .context-column h3,
-.context-section-title {
+.context-map-title {
   margin-bottom: 0.45rem;
   color: var(--muted);
   font-size: 0.68rem;
@@ -40,11 +40,11 @@
   text-transform: uppercase;
 }
 
-.context-section-title {
+.context-map-title {
   margin-top: 0.2rem;
 }
 
-.context-section-title-spaced {
+.context-map-title-spaced {
   margin-top: 0.55rem;
 }
 
@@ -373,7 +373,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.45;
 }

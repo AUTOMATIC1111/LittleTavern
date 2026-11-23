@@ -133,7 +133,7 @@
 .logprobs-cell-token {
   min-width: 0;
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 600;
   overflow-wrap: anywhere;
