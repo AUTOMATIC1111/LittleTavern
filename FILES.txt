@@ -194,8 +194,10 @@ extensions/context-compaction/history.js: compacted message tokenization, BM25 s
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest and downloadable embedding model declaration
 extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
-extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed scene matching
-extensions/backgrounds/metadata.js: background labels, semantic descriptions, and non-scene background set
+extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
+extensions/backgrounds/metadata.js: background filename labels, text normalization, and non-scene background set
+extensions/backgrounds/synonyms.js: synonym index construction and longest-phrase text expansion
+extensions/backgrounds/synonyms.json: generated visual synonym groups used by background matching
 extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
 extensions/backgrounds/style.css: backgrounds extension styles
 extensions/backgrounds/backgrounds/: background images from SillyTavern
@@ -214,6 +216,7 @@ tests/context.test.js: context builder normalization, multi-builder storage, act
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, and extension block adoption tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
+tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/character-settings.test.js: per-character settings read, save, and serialized update tests
@@ -269,4 +272,4 @@ tests/support/reset.js: test isolation for extension registries, tools, events, 
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
 tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
-.gitignore: ignores storage and node_modules
+.gitignore: ignores storage, cache, and node_modules

@@ -1,13 +1,16 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NON_SCENE_BACKGROUNDS, descriptionFor } from './metadata.js';
+import { NON_SCENE_BACKGROUNDS, labelFor, normalizeText } from './metadata.js';
+import { createSynonymIndex, expandText } from './synonyms.js';
 import { StaticModel, similarity } from './vendor/mini-semantic-search/model.js';
 
 const BUNDLED_ROOT = fileURLToPath(new URL('./backgrounds/', import.meta.url));
+const SYNONYMS_FILE = fileURLToPath(new URL('./synonyms.json', import.meta.url));
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 const MAX_SCENE_LENGTH = 1000;
-const MATCH_THRESHOLD = 0.5;
+const MATCH_THRESHOLD = 0.45;
+const EXPANSION_THRESHOLD = 0.55;
 const IMAGE_TYPES = new Map([
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
@@ -168,6 +171,20 @@ async function allImages(context) {
   return [...bundled, ...user];
 }
 
+let synonymIndexPromise = null;
+
+function synonymIndex() {
+  if (!synonymIndexPromise) {
+    synonymIndexPromise = fs.readFile(SYNONYMS_FILE, 'utf8')
+      .then(text => createSynonymIndex(JSON.parse(text)))
+      .catch(error => {
+        console.error('Failed to load background synonyms', error);
+        return createSynonymIndex([]);
+      });
+  }
+  return synonymIndexPromise;
+}
+
 let matcherPromise = null;
 
 function matcher(context) {
@@ -188,6 +205,19 @@ function imageKey(image) {
   return `${image.source}:${image.name}`;
 }
 
+function contentWords(value) {
+  return normalizeText(value).split(' ').filter(word => word.length >= 4);
+}
+
+function lexicalSupport(sceneWords, label) {
+  const labelWords = contentWords(label);
+  let matches = 0;
+  for (const word of sceneWords) {
+    if (labelWords.some(candidate => candidate.startsWith(word) || word.startsWith(candidate))) matches += 1;
+  }
+  return { matches, bonus: Math.min(0.08, matches * 0.04) };
+}
+
 async function matchBackground(context) {
   const body = await context.readJson(16 * 1024);
   const scene = String(body?.scene ?? '').trim();
@@ -198,27 +228,36 @@ async function matchBackground(context) {
   if (!candidates.length) return { image: null };
 
   const { model, vectors } = await matcher(context);
-  const query = model.embed(scene);
+  const index = await synonymIndex();
+  const sceneWords = contentWords(scene);
+  const baseQuery = model.embed(scene);
+  const expandedQuery = model.embed(expandText(scene, index));
   let best = null;
   let bestScore = -Infinity;
 
   for (const image of candidates) {
     const key = imageKey(image);
-    const text = descriptionFor(image);
+    const label = labelFor(image.name);
+    const expanded = expandText(label, index);
     const cached = vectors.get(key);
-    let vector = cached && cached.text === text ? cached.vector : null;
-    if (!vector) {
-      vector = model.embed(text);
-      vectors.set(key, { text, vector });
+    let entry = cached && cached.label === label && cached.expanded === expanded ? cached : null;
+    if (!entry) {
+      entry = { label, expanded, base: model.embed(label), vector: model.embed(expanded) };
+      vectors.set(key, entry);
     }
-    const score = similarity(query, vector);
+    const baseScore = similarity(baseQuery, entry.base);
+    const expandedScore = 0.4 * baseScore + 0.6 * similarity(expandedQuery, entry.vector);
+    const support = lexicalSupport(sceneWords, label);
+    const score = Math.max(baseScore, expandedScore) + support.bonus;
+    const threshold = support.matches > 0 ? MATCH_THRESHOLD : EXPANSION_THRESHOLD;
+    if (score < threshold) continue;
     if (score > bestScore) {
       bestScore = score;
       best = image;
     }
   }
 
-  if (!best || bestScore < MATCH_THRESHOLD) return { image: null };
+  if (!best) return { image: null };
   return {
     image: { source: best.source, file: best.name },
     score: Number(bestScore.toFixed(4))
