@@ -3,6 +3,7 @@ import { api as httpApi, streamGenerate } from '../http.js';
 import { begin, end } from '../extension-core/activity.js';
 import { imagegenStatus, refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 import { collectGenerationOptions, imageTabActions } from '../extension-core/registry.js';
+import { parseInlineToolCalls, visibleInlineToolText } from '../inline-tools.js';
 import {
   attachMessageImage,
   buildMessageContext,
@@ -15,12 +16,37 @@ import {
 
 const ROLES = new Set(['system', 'user', 'assistant']);
 
-function cleanPrompt(value) {
+export function cleanImagePrompt(value, tools = []) {
+  const known = Array.isArray(tools) ? tools : [];
   let text = String(value ?? '').trim();
   text = text.replace(/^```[a-z]*\s*/i, '').replace(/```$/i, '').trim();
+  const calls = parseInlineToolCalls(text, known);
+  const extracted = inlinePromptValue(calls);
+  if (extracted) text = extracted;
+  else if (calls.length > 0) text = visibleInlineToolText(text, known).trim();
   text = text.replace(/^(?:image\s+)?prompt\s*:\s*/i, '').trim();
   text = text.replace(/^["'“”`]+|["'“”`]+$/g, '').trim();
   return text.replace(/\s+/g, ' ').slice(0, 2000);
+}
+
+function inlinePromptValue(calls) {
+  for (const call of calls) {
+    const value = firstStringArgument(call.arguments);
+    if (value) return value;
+  }
+  return '';
+}
+
+function firstStringArgument(args) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return '';
+  for (const key of ['prompt', 'scene', 'text', 'description']) {
+    const value = args[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  for (const value of Object.values(args)) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
 }
 
 function promptRole(value) {
@@ -312,7 +338,7 @@ export function openImageTab(options = {}) {
           if (streamError) throw new Error(streamError);
           if (controller.signal.aborted) return;
 
-          const prompt = cleanPrompt(generated);
+          const prompt = cleanImagePrompt(generated, context.inlineTools);
           view.promptText = prompt;
           view.textEditable = true;
           if (!prompt) throw new Error('The model returned an empty image prompt.');

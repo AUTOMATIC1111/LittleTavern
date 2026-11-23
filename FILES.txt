@@ -183,7 +183,7 @@ tests/notes.test.js: note message shape, style catalog and fallbacks, registrati
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
-tests/image-tab.test.js: image prompt request tool options tests
+tests/image-tab.test.js: image prompt request tool options and inline prompt cleanup tests
 tests/background-tool.test.js: inline background scene matching and selector request tests
 tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests
