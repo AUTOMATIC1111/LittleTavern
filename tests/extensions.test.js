@@ -126,14 +126,14 @@ test('applies multiple extension changes in one write', async () => {
 });
 
 test('stores extension data per user', async () => {
-  const saved = await extensions.saveExtensionData(user, 'backgrounds', { background: 'tavern day.jpg' });
-  assert.deepEqual(saved, { background: 'tavern day.jpg' });
+  const saved = await extensions.saveExtensionData(user, 'backgrounds', { background: 'warm tavern interior with wooden tables and a fireplace.jpg' });
+  assert.deepEqual(saved, { background: 'warm tavern interior with wooden tables and a fireplace.jpg' });
 
   const loaded = await extensions.loadExtensionData(user, 'backgrounds');
-  assert.deepEqual(loaded, { background: 'tavern day.jpg' });
+  assert.deepEqual(loaded, { background: 'warm tavern interior with wooden tables and a fireplace.jpg' });
 
   const stored = await settings.loadSettings(user);
-  assert.deepEqual(stored.extensionData.backgrounds, { background: 'tavern day.jpg' });
+  assert.deepEqual(stored.extensionData.backgrounds, { background: 'warm tavern interior with wooden tables and a fireplace.jpg' });
 
   await assert.rejects(extensions.saveExtensionData(user, 'missing', {}));
   await assert.rejects(extensions.saveExtensionData(user, 'backgrounds', null));

@@ -193,6 +193,7 @@ export const appOptions = {
       providerOriginalId: null,
       providerForm: emptyProviderForm(),
       providerApiKeyDirty: false,
+      providerApiKeyFocused: false,
       providerSaving: false,
       providerError: '',
       providerTesting: false,

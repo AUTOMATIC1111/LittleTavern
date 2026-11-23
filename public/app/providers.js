@@ -58,6 +58,7 @@ export const providersMethods = {
     this.providerOriginalId = null;
     this.providerForm = emptyProviderForm();
     this.providerApiKeyDirty = false;
+    this.providerApiKeyFocused = false;
     this.parameterDialogOpen = false;
     this.providerTesting = false;
     this.providerTestResult = null;
@@ -77,6 +78,7 @@ export const providersMethods = {
       clearApiKey: false
     };
     this.providerApiKeyDirty = false;
+    this.providerApiKeyFocused = false;
     this.parameterDialogOpen = false;
     this.providerTesting = false;
     this.providerTestResult = null;
@@ -84,7 +86,7 @@ export const providersMethods = {
     this.providerError = '';
   },
   onProviderApiKeyInput(event) {
-    if (document.activeElement !== event.target) {
+    if (!this.providerApiKeyFocused) {
       event.target.value = this.providerForm.apiKey;
       return;
     }

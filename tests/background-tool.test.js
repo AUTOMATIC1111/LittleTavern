@@ -14,9 +14,9 @@ test('background tool matches scenes locally and with a semantic request', async
       url: '/extensions/backgrounds/backgrounds/_black.jpg?v=1'
     },
     {
-      name: 'tavern day.jpg',
+      name: 'warm tavern interior with wooden tables and a fireplace.jpg',
       source: 'bundled',
-      url: '/extensions/backgrounds/backgrounds/tavern%20day.jpg?v=1'
+      url: '/extensions/backgrounds/backgrounds/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1'
     }
   ];
   env.route('GET', '/api/extensions/backgrounds/images', () => ({ images }));
@@ -24,7 +24,7 @@ test('background tool matches scenes locally and with a semantic request', async
   env.route('GET', '/api/imagegen/profiles', () => ({ profiles: [] }));
   env.route('POST', '/api/extensions/backgrounds/match', request => {
     if (request.json?.scene === 'a cozy inn at night') {
-      return { image: { source: 'bundled', file: 'tavern day.jpg' } };
+      return { image: { source: 'bundled', file: 'warm tavern interior with wooden tables and a fireplace.jpg' } };
     }
     return { image: null };
   });
@@ -36,21 +36,21 @@ test('background tool matches scenes locally and with a semantic request', async
     const tool = registeredTools.find(item => item.name === 'set_background');
     assert.ok(tool);
     assert.equal(tool.inline, true);
-    assert.doesNotMatch(tool.description, /Black|Tavern day/i);
+    assert.doesNotMatch(tool.description, /Black|warm tavern interior with wooden tables and a fireplace/i);
     assert.equal(tool.parameters.properties.scene.type, 'string');
     assert.equal(tool.parameters.properties.background, undefined);
 
-    await tool.execute({ scene: 'Tavern day' });
-    assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'tavern day.jpg' });
+    await tool.execute({ scene: 'warm tavern interior with wooden tables and a fireplace' });
+    assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'warm tavern interior with wooden tables and a fireplace.jpg' });
     assert.equal(
       env.document.documentElement.style['--tavern-background-image'],
-      'url("/extensions/backgrounds/backgrounds/tavern%20day.jpg?v=1")'
+      'url("/extensions/backgrounds/backgrounds/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1")'
     );
     assert.equal(env.document.documentElement.classList.contains('tavern-has-background'), true);
 
     handle.storage.data.background = null;
     await tool.execute({ scene: 'a cozy inn at night' });
-    assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'tavern day.jpg' });
+    assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'warm tavern interior with wooden tables and a fireplace.jpg' });
     assert.equal(harness.requests('POST', '/api/extensions/backgrounds/match').length, 1);
 
     handle.storage.data.background = null;
