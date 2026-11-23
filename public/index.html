@@ -427,6 +427,9 @@
             <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
 
             <div class="composer-dock">
+              <button v-if="showScrollToBottom" type="button" class="scroll-to-bottom" title="Scroll to bottom" aria-label="Scroll to bottom" @click="scrollToBottomFromButton">
+                <span class="icon icon-arrow-down" aria-hidden="true"></span>
+              </button>
               <reasoning-panel></reasoning-panel>
               <extension-anchor name="chat.composer.before"></extension-anchor>
               <form class="composer" :style="{ '--composer-actions-count': composerActionEntries.length }" @submit.prevent="submitComposer">

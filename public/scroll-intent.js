@@ -1,4 +1,5 @@
 const BOTTOM_THRESHOLD = 8;
+export const SCROLL_TO_BOTTOM_DISTANCE = 120;
 const UP_INPUT_WINDOW = 300;
 const PROGRAMMATIC_WINDOW = 400;
 const UP_KEYS = new Set(['PageUp', 'ArrowUp', 'Home']);

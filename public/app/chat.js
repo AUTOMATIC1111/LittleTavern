@@ -11,7 +11,7 @@ import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
 import { assertChatOpen } from './guards.js';
-import { scrollIntent } from '../scroll-intent.js';
+import { scrollIntent, SCROLL_TO_BOTTOM_DISTANCE } from '../scroll-intent.js';
 
 let messagesContentObserver = null;
 let messagesObservedContent = null;
@@ -51,8 +51,12 @@ export const chatMethods = {
     if (messagesContentObserver && messagesObservedContent === content) return;
     this.disconnectMessagesObserver();
     messagesContentObserver = new ResizeObserver(() => {
-      if (!this.followChatEnd) return;
-      this.pinMessagesToBottom(this.$refs.messagesEl);
+      const element = this.$refs.messagesEl;
+      if (!this.followChatEnd) {
+        this.updateChatScrollDistance(element);
+        return;
+      }
+      this.pinMessagesToBottom(element);
     });
     messagesObservedContent = content;
     messagesContentObserver.observe(content);
@@ -72,14 +76,31 @@ export const chatMethods = {
   },
   pinMessagesToBottom(element) {
     if (!element) return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight <= 1) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight <= 1) {
+      this.chatScrollDistance = 0;
+      return;
+    }
     element.scrollTop = element.scrollHeight;
+    this.chatScrollDistance = 0;
     scrollIntent.noteProgrammatic(element.scrollTop);
+  },
+  updateChatScrollDistance(element = this.$refs.messagesEl) {
+    if (!element) {
+      this.chatScrollDistance = 0;
+      return;
+    }
+    this.chatScrollDistance = Math.max(0, element.scrollHeight - element.scrollTop - element.clientHeight);
+  },
+  scrollToBottomFromButton() {
+    this.followChatEnd = true;
+    this.chatScrollDistance = 0;
+    this.scrollMessagesToBottom(true);
   },
   resetChatState(clearList = true) {
     this.disconnectMessagesObserver();
     scrollIntent.detach();
     scrollIntent.setUpIntentHandler(null);
+    this.chatScrollDistance = 0;
     this.selectedChat = null;
     this.chatHeader = null;
     this.chatRevision = null;
@@ -305,12 +326,14 @@ export const chatMethods = {
   scrollMessagesToBottom(force = false) {
     if (!this.followChatEnd && !force) return;
     this.followChatEnd = true;
+    this.chatScrollDistance = 0;
     this.$nextTick(() => {
       if (!this.followChatEnd && !force) return;
       const element = this.$refs.messagesEl;
       if (!element) return;
       this.ensureMessagesObserver();
       element.scrollTop = element.scrollHeight;
+      this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(element.scrollTop);
     });
   },
@@ -329,12 +352,14 @@ export const chatMethods = {
       element.scrollTop = Math.min(maxScroll, Math.max(0, lastMessageTop));
       scrollIntent.noteProgrammatic(element.scrollTop);
       this.followChatEnd = maxScroll - element.scrollTop <= 8;
+      this.updateChatScrollDistance(element);
     });
   },
   onMessagesScroll(event) {
     const element = event.target;
     if (!element) return;
     this.ensureScrollIntent();
+    this.updateChatScrollDistance(element);
     const outcome = scrollIntent.classify(element);
     if (outcome === 'programmatic') return;
     if (outcome === 'unfollow') {
@@ -353,6 +378,7 @@ export const chatMethods = {
       this.ensureScrollIntent();
       scrollIntent.noteProgrammatic(scroller.scrollTop);
       this.followChatEnd = false;
+      this.updateChatScrollDistance(scroller);
     });
   },
   refreshChatSummary(messages = this.messages) {
@@ -839,5 +865,8 @@ export const chatComputed = {
   },
   isDraftChat() {
     return Boolean(this.selectedChat && this.selectedChat.draft);
+  },
+  showScrollToBottom() {
+    return Boolean(this.selectedChat) && this.chatScrollDistance > SCROLL_TO_BOTTOM_DISTANCE;
   },
 };

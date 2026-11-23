@@ -164,3 +164,32 @@ test('wheel down does not count as scroll-up intent', () => {
   assert.equal(intent.classify(element), 'ignore');
   intent.detach();
 });
+
+test('scrolling far from the bottom reveals a button that returns and follows', async () => {
+  const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
+  try {
+    const app = harness.app;
+    const messagesEl = fakeMessagesElement({ scrollTop: 400, scrollHeight: 500, clientHeight: 100 });
+    app.$refs.messagesEl = messagesEl;
+    app.selectedChat = { name: 'test' };
+    app.ensureScrollIntent();
+    app.onMessagesScroll({ target: messagesEl });
+    assert.equal(app.showScrollToBottom, false);
+
+    messagesEl.fire('wheel', { deltaY: -1 });
+    messagesEl.scrollTop = 100;
+    app.onMessagesScroll({ target: messagesEl });
+
+    assert.equal(app.followChatEnd, false);
+    assert.equal(app.showScrollToBottom, true);
+
+    app.scrollToBottomFromButton();
+    assert.equal(app.followChatEnd, true);
+    assert.equal(app.showScrollToBottom, false);
+    await harness.nextTick();
+    assert.equal(messagesEl.scrollTop, 500);
+  } finally {
+    harness.app.resetChatState();
+    await harness.dispose();
+  }
+});
