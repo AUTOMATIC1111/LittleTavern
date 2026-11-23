@@ -2,6 +2,8 @@ export const NON_SCENE_BACKGROUNDS = new Set(['_black.jpg', '_white.jpg', '__tra
 
 export function normalizeText(value) {
   return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/['\u2019]/g, '')

@@ -179,7 +179,8 @@ function synonymIndex() {
       .then(text => {
         const data = JSON.parse(text);
         if (Array.isArray(data)) return createSynonymIndex(data);
-        return createSynonymIndex(data.groups, data.words);
+        const groups = Array.isArray(data.groups) ? data.groups : Object.values(data.groups || {});
+        return createSynonymIndex(groups, data.words);
       })
       .catch(error => {
         console.error('Failed to load background synonyms', error);

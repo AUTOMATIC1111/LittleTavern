@@ -303,7 +303,7 @@ export async function setup(api, extension) {
       bakedSourceUrl = image.url;
       setBlurredBackgroundImage(url);
       root.classList.add('tavern-panes-baked');
-      restartBackgroundFade();
+      if (!keepBaked) restartBackgroundFade();
     } catch (error) {
       if (token === backgroundRender && !keepBaked) clearBakedBackground();
       console.error('Failed to render blurred background', error);

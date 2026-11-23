@@ -17,8 +17,8 @@ function singularWord(word, rules) {
   if (rules.pluralOnly.has(word) || rules.singularExceptions.has(word)) return word;
   const irregular = rules.irregular.get(word);
   if (irregular) return irregular;
-  if (word.endsWith('lves')) return `${word.slice(0, -3)}f`;
-  if (word.endsWith('rves')) return `${word.slice(0, -3)}f`;
+  if (word.endsWith('ics')) return word;
+  if (/[^aeiou]ies$/.test(word) && word.length > 4) return word.slice(0, -3) + 'y';
   if (/(ch|sh|x|z|ss)es$/.test(word)) return word.slice(0, -2);
   if (word.endsWith('oes') && word.length > 3) return word.slice(0, -2);
   if (word.endsWith('s') && !/(ss|us|is|ous)$/.test(word)) return word.slice(0, -1);
@@ -30,6 +30,7 @@ function pluralWord(word, rules) {
   if (rules.pluralOnly.has(word) || rules.singularExceptions.has(word)) return word;
   const irregular = rules.pluralIrregular.get(word);
   if (irregular) return irregular;
+  if (word.endsWith('ics')) return word;
   if (/(s|x|z|ch|sh)$/.test(word)) return `${word}es`;
   if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
   if (/[^aeiou]o$/.test(word)) return `${word}es`;
@@ -52,7 +53,11 @@ export function createSynonymIndex(groups, words) {
   const normalized = [];
   const termSet = new Set();
 
-  for (const value of Array.isArray(groups) ? groups : []) {
+  const source = Array.isArray(groups)
+    ? groups
+    : Object.values(groups && typeof groups === 'object' ? groups : {});
+
+  for (const value of source) {
     if (!Array.isArray(value)) continue;
     const terms = [];
     for (const item of value) {

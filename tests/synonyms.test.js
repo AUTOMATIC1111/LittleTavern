@@ -41,6 +41,15 @@ test('normalizes hyphens and case in groups and text', () => {
   assert.match(expanded, /postapoc/);
 });
 
+test('accepts object-shaped generated groups', () => {
+  const index = createSynonymIndex({
+    'historic inns and taverns': ['tavern', 'inn'],
+    forest: ['forest', 'woods']
+  });
+  assert.match(expandText('a cozy inn', index), /tavern/);
+  assert.match(expandText('a forest', index), /woods/);
+});
+
 test('ignores invalid groups and returns text unchanged without a match', () => {
   const index = createSynonymIndex([
     ['tavern'],
@@ -83,4 +92,13 @@ test('does not merge a generated plural into a distinct existing term', () => {
   const wood = expandText('a wood cabin', index);
   assert.match(wood, /timber/);
   assert.doesNotMatch(wood, /forest/);
+});
+
+test('folds accents and handles regular plurals without corrupting stems', () => {
+  const index = createSynonymIndex([
+    ['cafe', 'bistro'],
+    ['valve', 'cask']
+  ]);
+  assert.match(expandText('café', index), /bistro/);
+  assert.match(expandText('valves', index), /cask/);
 });
