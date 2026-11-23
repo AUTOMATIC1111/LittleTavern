@@ -2,9 +2,55 @@ import { normalizeText } from './metadata.js';
 
 const TERM = /^[a-z]+(?: [a-z]+)*$/;
 
-export function createSynonymIndex(groups) {
-  const map = new Map();
-  let maxWords = 1;
+function createRules(words = {}) {
+  const singularExceptions = new Set(words.singularExceptions || []);
+  const pluralOnly = new Set(words.pluralOnly || []);
+  const irregular = new Map(Object.entries(words.irregularPlurals || {}));
+  const pluralIrregular = new Map(
+    [...irregular].map(([plural, singular]) => [singular, plural])
+  );
+  return { singularExceptions, pluralOnly, irregular, pluralIrregular };
+}
+
+function singularWord(word, rules) {
+  if (!word || word.length <= 2) return word;
+  if (rules.pluralOnly.has(word) || rules.singularExceptions.has(word)) return word;
+  const irregular = rules.irregular.get(word);
+  if (irregular) return irregular;
+  if (word.endsWith('lves')) return `${word.slice(0, -3)}f`;
+  if (word.endsWith('rves')) return `${word.slice(0, -3)}f`;
+  if (/(ch|sh|x|z|ss)es$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('oes') && word.length > 3) return word.slice(0, -2);
+  if (word.endsWith('s') && !/(ss|us|is|ous)$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+function pluralWord(word, rules) {
+  if (!word || word.length <= 2) return word;
+  if (rules.pluralOnly.has(word) || rules.singularExceptions.has(word)) return word;
+  const irregular = rules.pluralIrregular.get(word);
+  if (irregular) return irregular;
+  if (/(s|x|z|ch|sh)$/.test(word)) return `${word}es`;
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
+  if (/[^aeiou]o$/.test(word)) return `${word}es`;
+  return `${word}s`;
+}
+
+function termVariants(term, rules) {
+  const words = term.split(' ');
+  const last = words.pop();
+  const prefix = words.length ? `${words.join(' ')} ` : '';
+  const lemma = singularWord(last, rules);
+  const variants = new Set([term, prefix + lemma]);
+  variants.add(prefix + pluralWord(lemma, rules));
+  if (/[^aeiou]o$/.test(lemma)) variants.add(prefix + `${lemma}s`);
+  return [...variants].filter(Boolean);
+}
+
+export function createSynonymIndex(groups, words) {
+  const rules = createRules(words);
+  const normalized = [];
+  const termSet = new Set();
 
   for (const value of Array.isArray(groups) ? groups : []) {
     if (!Array.isArray(value)) continue;
@@ -17,14 +63,26 @@ export function createSynonymIndex(groups) {
     }
     const unique = [...new Set(terms)];
     if (unique.length < 2) continue;
+    normalized.push(unique);
+    for (const term of unique) termSet.add(term);
+  }
+
+  const map = new Map();
+  let maxWords = 1;
+
+  for (const unique of normalized) {
     for (const term of unique) {
-      let linked = map.get(term);
-      if (!linked) {
-        linked = new Set();
-        map.set(term, linked);
+      for (const variant of termVariants(term, rules)) {
+        if (!variant) continue;
+        if (variant !== term && termSet.has(variant)) continue;
+        let linked = map.get(variant);
+        if (!linked) {
+          linked = new Set();
+          map.set(variant, linked);
+        }
+        for (const other of unique) if (other !== term) linked.add(other);
+        maxWords = Math.max(maxWords, variant.split(' ').length);
       }
-      for (const other of unique) if (other !== term) linked.add(other);
-      maxWords = Math.max(maxWords, term.split(' ').length);
     }
   }
 

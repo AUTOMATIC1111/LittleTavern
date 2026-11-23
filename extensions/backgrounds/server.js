@@ -176,7 +176,11 @@ let synonymIndexPromise = null;
 function synonymIndex() {
   if (!synonymIndexPromise) {
     synonymIndexPromise = fs.readFile(SYNONYMS_FILE, 'utf8')
-      .then(text => createSynonymIndex(JSON.parse(text)))
+      .then(text => {
+        const data = JSON.parse(text);
+        if (Array.isArray(data)) return createSynonymIndex(data);
+        return createSynonymIndex(data.groups, data.words);
+      })
       .catch(error => {
         console.error('Failed to load background synonyms', error);
         return createSynonymIndex([]);

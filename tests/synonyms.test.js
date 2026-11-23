@@ -49,3 +49,38 @@ test('ignores invalid groups and returns text unchanged without a match', () => 
   ]);
   assert.equal(expandText('a quiet street', index), 'a quiet street');
 });
+
+test('matches plural text against singular synonym terms', () => {
+  const index = createSynonymIndex([['barrel', 'cask', 'keg']]);
+  assert.match(expandText('oak barrels', index), /cask/);
+  assert.match(expandText('casks', index), /keg/);
+  assert.match(expandText('barrel', index), /keg/);
+});
+
+test('matches plural multi-word synonyms stored in singular form', () => {
+  const index = createSynonymIndex([['wooden barrel', 'oak cask']]);
+  assert.match(expandText('wooden barrels', index), /oak cask/);
+  assert.match(expandText('oak casks', index), /wooden barrel/);
+});
+
+test('uses inflection word lists supplied with the generated data', () => {
+  const index = createSynonymIndex([['shelf', 'bookcase']], {
+    irregularPlurals: { shelves: 'shelf' }
+  });
+  assert.match(expandText('shelves', index), /bookcase/);
+  assert.match(expandText('shelf', index), /bookcase/);
+});
+
+test('does not merge a generated plural into a distinct existing term', () => {
+  const index = createSynonymIndex([
+    ['wood', 'timber'],
+    ['woods', 'forest']
+  ]);
+  const woods = expandText('the woods', index);
+  assert.match(woods, /forest/);
+  assert.doesNotMatch(woods, /timber/);
+
+  const wood = expandText('a wood cabin', index);
+  assert.match(wood, /timber/);
+  assert.doesNotMatch(wood, /forest/);
+});
