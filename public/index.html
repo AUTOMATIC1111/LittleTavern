@@ -636,7 +636,7 @@
                             <span class="field-count greeting-count">{{ characterFieldCount('greeting') }}</span>
                           </header>
                           <textarea v-if="characterGreetingEditing" ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
-                          <div v-else class="markdown-content message-body greeting-edit-surface" v-html="greetingPreviewHtml" @mousedown.prevent @click="startGreetingEdit"></div>
+                          <div v-else class="markdown-content message-body greeting-edit-surface" v-html="greetingPreviewHtml" @mousedown.prevent @click="startGreetingEdit($event)"></div>
                         </div>
                       </article>
                     </div>

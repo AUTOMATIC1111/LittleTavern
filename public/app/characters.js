@@ -7,6 +7,7 @@ import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
+import { caretLineTop, greetingClickTarget } from '../greeting-caret.js';
 
 function preloadImage(url) {
   if (!url) return Promise.resolve();
@@ -16,6 +17,16 @@ function preloadImage(url) {
     image.onerror = () => resolve();
     image.src = url;
   });
+}
+
+function scrollParent(element) {
+  let parent = element?.parentElement;
+  while (parent) {
+    const style = getComputedStyle(parent);
+    if (style.overflowY === 'auto' || style.overflowY === 'scroll') return parent;
+    parent = parent.parentElement;
+  }
+  return null;
 }
 
 function cloneLorebook(value) {
@@ -115,15 +126,27 @@ export const charactersMethods = {
     if (index < 0 || index >= this.characterGreetingList.length) return;
     this.characterGreetingIndex = index;
   },
-  startGreetingEdit() {
+  startGreetingEdit(event) {
     if (this.characterGreetingEditing) return;
+    const container = scrollParent(event?.currentTarget);
+    const scrollTop = container?.scrollTop ?? 0;
+    const target = event
+      ? greetingClickTarget(event.currentTarget, event.clientX, event.clientY, this.selectedGreetingText ?? '')
+      : null;
     this.characterGreetingEditing = true;
     this.$nextTick(() => {
-      const input = this.$refs.greetingEditInput;
-      if (!input) return;
-      input.focus({ preventScroll: true });
-      const length = input.value.length;
-      input.setSelectionRange(length, length);
+      requestAnimationFrame(() => {
+        const input = this.$refs.greetingEditInput;
+        if (!input) return;
+        if (container) container.scrollTop = scrollTop;
+        const caret = target === null ? input.value.length : Math.min(target.offset, input.value.length);
+        if (container && target && target.top !== null) {
+          const lineTop = caretLineTop(input, caret);
+          if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
+        }
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(caret, caret);
+      });
     });
   },
   stopGreetingEdit() {
