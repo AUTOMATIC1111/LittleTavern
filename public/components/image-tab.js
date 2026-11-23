@@ -63,6 +63,15 @@ export function suggestBackgroundName(prompt) {
   return words.slice(0, base + 1).join(' ');
 }
 
+export function imageTabPromptRequestOptions(context, chat) {
+  const options = collectGenerationOptions({ chat, mode: 'extension' });
+  if (Array.isArray(context?.tools) && context.tools.length > 0) {
+    options.tools = context.tools;
+    options.tool_choice = 'none';
+  }
+  return options;
+}
+
 export function openImageTab(options = {}) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     throw new Error('Image tab options must be an object');
@@ -278,6 +287,7 @@ export function openImageTab(options = {}) {
           });
           if (disposed) return;
 
+          const requestOptions = imageTabPromptRequestOptions(context, chat);
           let generated = '';
           await streamGenerate(context.messages, controller.signal, event => {
             if (disposed) return;
@@ -297,7 +307,7 @@ export function openImageTab(options = {}) {
               streamError = typeof event.error === 'string' ? event.error : 'Prompt generation failed.';
               controller.abort();
             }
-          }, collectGenerationOptions({ chat, mode: 'extension' }));
+          }, requestOptions);
           if (disposed) return;
           if (streamError) throw new Error(streamError);
           if (controller.signal.aborted) return;

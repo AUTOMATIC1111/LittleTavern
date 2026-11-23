@@ -4,6 +4,7 @@ import { createAppHarness } from './support/app-harness.js';
 import { prepareChat } from './support/chat-fixture.js';
 import { DEFAULT_LIFECYCLE_PROMPTS, createDefaultContext } from '../public/context.js';
 import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
+import { registerTool } from '../public/extension-core/tools.js';
 import { deleteOptionSource, setOptionSource } from '../public/prompt-options.js';
 import { resetExtensionState } from './support/reset.js';
 
@@ -180,6 +181,39 @@ test('uses the default lifecycle prompt while the override is off', async () => 
     assert.equal(doc.prompts.impersonate.text, DEFAULT_LIFECYCLE_PROMPTS.impersonate.text);
     assert.equal(app.contextPromptRevertable('impersonate'), false);
   } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('keeps inline tool definitions in impersonation prompts', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.contextDoc = createDefaultContext();
+  app.toolsDraft = { inline_note: true };
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return 'noted';
+    }
+  });
+
+  try {
+    const generation = await app.assemblePrompt({ mode: 'generation' });
+    const impersonate = await app.assemblePrompt({ mode: 'impersonate' });
+    const definitions = generation.messages.find(message => (
+      typeof message.content === 'string' && message.content.includes('inline_note: Take an inline note.')
+    ));
+    assert.ok(definitions);
+    assert.ok(impersonate.messages.some(message => message.content === definitions.content));
+  } finally {
+    unregister();
     await harness.dispose();
     resetExtensionState();
   }

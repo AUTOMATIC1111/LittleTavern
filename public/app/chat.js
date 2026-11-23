@@ -563,7 +563,7 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
-    if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue') {
+    if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue' || extensionContext.mode === 'impersonate') {
       const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools());
       if (toolDefinitions) inlineDefinitions.push({ role: 'system', text: toolDefinitions });
     }
