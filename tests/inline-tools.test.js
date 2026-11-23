@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   InlineToolRunner,
   generateInlineToolDefinitions,
+  inlineMacroPlaceholder,
   parseInlineToolCalls,
   syncInlineToolParts,
   visibleInlineToolText
@@ -31,6 +32,29 @@ test('does not split on a closing tag inside a JSON string', () => {
   assert.equal(calls[0].arguments.summary, 'closing </log_event> inside');
 });
 
+test('parses bare one-value macros and canonicalizes them with the JSON form', () => {
+  const tools = [{
+    name: 'speaker',
+    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
+  }];
+  const bare = parseInlineToolCalls('A <speaker>Aria</speaker> B', tools);
+  const json = parseInlineToolCalls('A <speaker>{"name":"Aria"}</speaker> B', tools);
+  assert.deepEqual(bare[0].arguments, { name: 'Aria' });
+  assert.deepEqual(json[0].arguments, { name: 'Aria' });
+  assert.equal(visibleInlineToolText('A <speaker>Aria</speaker> B', tools), 'A  B');
+
+  const optional = [{ name: 'end_chat', parameters: { properties: { reason: { type: 'string' } } } }];
+  assert.deepEqual(parseInlineToolCalls('<end_chat>done</end_chat>', optional)[0].arguments, { reason: 'done' });
+  assert.deepEqual(parseInlineToolCalls('<end_chat></end_chat>', optional)[0].arguments, {});
+
+  const numeric = [{ name: 'set_count', parameters: { properties: { value: { type: 'integer' } } } }];
+  assert.deepEqual(parseInlineToolCalls('<set_count>5</set_count>', numeric)[0].arguments, { value: 5 });
+
+  const multi = [{ name: 'move', parameters: { properties: { x: { type: 'integer' }, y: { type: 'integer' } } } }];
+  assert.equal(parseInlineToolCalls('<move>5</move>', multi).length, 0);
+  assert.deepEqual(parseInlineToolCalls('<move>{"x":5,"y":6}</move>', multi)[0].arguments, { x: 5, y: 6 });
+});
+
 test('keeps incomplete or unknown inline tags out of visible text only when known', () => {
   const complete = 'One <note>{"text":"hi"}</note> two.';
   assert.equal(visibleInlineToolText(complete, ['note']), 'One  two.');
@@ -45,6 +69,12 @@ test('keeps incomplete or unknown inline tags out of visible text only when know
   assert.equal(visibleInlineToolText(partial, ['note']), 'One ');
 });
 
+test('builds placeholder macro examples for fallback descriptions', () => {
+  assert.equal(inlineMacroPlaceholder({ name: 'speaker', parameters: { properties: { name: { type: 'string' } } } }), '<speaker>NAME</speaker>');
+  assert.equal(inlineMacroPlaceholder({ name: 'move', parameters: { properties: { x: { type: 'integer' }, y: { type: 'integer' } } } }), '<move>{"x":"X","y":"Y"}</move>');
+  assert.equal(inlineMacroPlaceholder({ name: 'end_chat', parameters: { properties: {} } }), '<end_chat></end_chat>');
+});
+
 test('generates macro definitions only for inline tools', () => {
   const text = generateInlineToolDefinitions([
     {
@@ -57,10 +87,25 @@ test('generates macro definitions only for inline tools', () => {
       name: 'lookup',
       description: 'Not inline.',
       parameters: { type: 'object', properties: {} }
+    },
+    {
+      name: 'move',
+      inline: true,
+      description: 'Move somewhere.',
+      parameters: { type: 'object', properties: { x: { type: 'integer' }, y: { type: 'integer' } }, required: ['x', 'y'] }
+    },
+    {
+      name: 'end_chat',
+      inline: true,
+      description: 'End the chat.',
+      parameters: { type: 'object', properties: {} }
     }
   ]);
   assert.match(text, /A macro is a plain text tag/);
-  assert.match(text, /<set_background>\{"scene":"example"\}<\/set_background>/);
+  assert.match(text, /<set_background>example<\/set_background>/);
+  assert.match(text, /<move>\{"x":0,"y":0\}<\/move>/);
+  assert.match(text, /<end_chat><\/end_chat>/);
+  assert.match(text, /Never use a JSON object for a one-value macro/);
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
   assert.match(text, /set_background: Change the background\./);
   assert.doesNotMatch(text, /lookup/);
@@ -93,6 +138,27 @@ test('runs inline tools immediately and keeps the call out of execution order', 
   assert.equal(parts[1].inline, true);
   assert.equal(parts[1].result, 'not sent');
   assert.equal(parts[1].display, 'shown');
+});
+
+test('runs bare one-value inline macros', async () => {
+  const executions = [];
+  const runner = new InlineToolRunner({
+    tools: [{
+      id: 'speaker',
+      name: 'speaker',
+      inline: true,
+      parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+      execute(args) {
+        executions.push(args);
+        return { content: 'ok', display: 'ok' };
+      }
+    }]
+  });
+
+  runner.push('Hello <speaker>Aria</speaker>');
+  await runner.drain();
+
+  assert.deepEqual(executions, [{ name: 'Aria' }]);
 });
 
 test('serializes the same tool but runs different tools in parallel', async () => {
@@ -186,6 +252,24 @@ test('rebuilds inline tool parts from edited macro text and previews changed arg
   assert.equal(inline[1].arguments, '{"emoji":"❤️","value":"4/5"}');
   assert.equal(inline[1].result, '❤️ 4/5');
   assert.equal(inline[1].callId, 'inline-60-2');
+});
+
+test('syncs bare macro text to canonical JSON arguments', () => {
+  const tools = [{
+    id: 'speaker',
+    name: 'speaker',
+    inline: true,
+    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+    preview(args) {
+      return `said ${args.name}`;
+    }
+  }];
+  const parts = [{ type: 'text', text: 'Hi <speaker>Aria</speaker>' }];
+
+  const next = syncInlineToolParts(parts, tools);
+  const inline = next.find(part => part.type === 'tool');
+  assert.equal(inline.arguments, '{"name":"Aria"}');
+  assert.equal(inline.result, 'said Aria');
 });
 
 test('drops removed inline macros and creates previews for added ones', () => {

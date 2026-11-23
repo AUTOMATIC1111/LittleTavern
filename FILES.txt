@@ -85,7 +85,7 @@ public/parser.js: markdown parser and one-shot renderer with streaming HTML bloc
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, block labels, inline definitions field, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
 public/macros.js: execution-scoped macro resolution with utility, identity, getopt option lookup, deterministic roll and pick, and transient variable macros
-public/inline-tools.js: single fence-aware macro scanner with generated macro definitions and fallback preference text, macro call parsing, visible text filtering, edited text part sync with result previews, and per-tool queued execution
+public/inline-tools.js: single fence-aware macro scanner with generated macro definitions, fallback placeholder examples, JSON and bare one-value call parsing, visible text filtering, edited text part sync with result previews, and per-tool queued execution
 public/prompt.js: prompt assembly for generation with inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
@@ -234,7 +234,7 @@ tests/message-context.test.js: context and response maps, first-request totals, 
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
 tests/background-tool.test.js: inline background scene matching and selector request tests
-tests/inline-tools.test.js: macro definition generation, named-tag JSON parsing, visible text filtering, queued execution, and parallel and serial execution tests
+tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-generation.test.js: headless real and inline tool calls, abort, stream error, and save conflict tests
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests

@@ -138,7 +138,9 @@ test('runs inline tools during generation and keeps the call in history', async 
     const generation = harness.requests('POST', '/api/generate')[0];
     assert.equal(generation.json.tools.length, 1);
     assert.equal(generation.json.tools[0].function.name, 'inline_note');
-    assert.match(generation.json.tools[0].function.description, /Prefer writing the inline macro form/);
+    assert.match(generation.json.tools[0].function.description, /Take an inline note\./);
+    assert.match(generation.json.tools[0].function.description, /prefer writing <inline_note>TEXT<\/inline_note> inline/);
+    assert.doesNotMatch(generation.json.tools[0].function.description, /Fallback function form/);
 
     const built = await app.assemblePrompt({ mode: 'generation' });
     const serialized = JSON.stringify(built.messages);

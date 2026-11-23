@@ -41,7 +41,7 @@ export const generationMethods = {
     }
     part.text += text;
     streamDisplayRaw += text;
-    const visible = visibleInlineToolText(streamDisplayRaw, this.inlineToolNames);
+    const visible = visibleInlineToolText(streamDisplayRaw, this.inlineTools);
     const visibleDelta = visible.slice(streamDisplayEmitted);
     streamDisplayEmitted = visible.length;
     const result = streamParser.feed(visibleDelta);

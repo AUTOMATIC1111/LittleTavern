@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
+import { inlineMacroPlaceholder } from '../inline-tools.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
@@ -7,6 +8,10 @@ import { assertChatOpen, assertChatWritable } from './guards.js';
 
 function byOrder(list) {
   return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+function fallbackToolDescription(tool) {
+  return `${tool.summary || tool.description}\n\nThis is a fallback tool, only used as a last resort. Instead, prefer writing ${inlineMacroPlaceholder(tool)} inline in your reply text.`;
 }
 
 export const extensionsMethods = {
@@ -194,9 +199,7 @@ export const extensionsMethods = {
         type: 'function',
         function: {
           name: tool.name,
-          description: tool.inline === true
-            ? `Fallback function form. Prefer writing the inline macro form in your reply. Use this function only if you cannot write the inline macro.\n\n${tool.description}`
-            : tool.description,
+          description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
           parameters: tool.parameters
         }
       }));
@@ -273,9 +276,6 @@ export const extensionsComputed = {
   },
   inlineMacroTooltip() {
     return 'Inline macro. Model writes it directly in the reply text instead of making a full tool call. It keeps working even when the tool is disabled; disabling only stops the tool being advertised to the model.';
-  },
-  inlineToolNames() {
-    return this.inlineTools.map(tool => tool.name);
   },
   toolGroups() {
     const groups = new Map();

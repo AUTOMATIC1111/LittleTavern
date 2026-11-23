@@ -1022,8 +1022,7 @@ export const api = Object.freeze({
      * @returns {string} Text with registered inline macro tags removed.
      */
     stripInline(text) {
-      const names = registeredTools.filter(tool => tool.inline === true).map(tool => tool.name);
-      return visibleInlineToolText(text, names);
+      return visibleInlineToolText(text, registeredTools.filter(tool => tool.inline === true));
     }
   }),
 

@@ -12,12 +12,46 @@ function exampleValue(schema) {
   return 'example';
 }
 
-function exampleArguments(tool) {
+function parameterEntries(tool) {
   const properties = tool?.parameters && typeof tool.parameters === 'object' ? tool.parameters.properties : null;
-  if (!properties || typeof properties !== 'object') return '{}';
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return [];
+  return Object.entries(properties);
+}
+
+function singleParameter(tool) {
+  const entries = parameterEntries(tool);
+  return entries.length === 1 ? { key: entries[0][0], schema: entries[0][1] } : null;
+}
+
+function exampleArguments(tool) {
+  const entries = parameterEntries(tool);
+  if (entries.length === 0) return '{}';
   const value = {};
-  for (const [key, schema] of Object.entries(properties)) value[key] = exampleValue(schema);
+  for (const [key, schema] of entries) value[key] = exampleValue(schema);
   return JSON.stringify(value);
+}
+
+function exampleBareValue(schema) {
+  const value = exampleValue(schema);
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function macroExample(tool) {
+  const entries = parameterEntries(tool);
+  if (entries.length === 0) return `<${tool.name}></${tool.name}>`;
+  if (entries.length === 1) return `<${tool.name}>${exampleBareValue(entries[0][1])}</${tool.name}>`;
+  return `<${tool.name}>${exampleArguments(tool)}</${tool.name}>`;
+}
+
+export function inlineMacroPlaceholder(tool) {
+  const entries = parameterEntries(tool);
+  if (entries.length === 0) return `<${tool.name}></${tool.name}>`;
+  if (entries.length === 1) return `<${tool.name}>${entries[0][0].toUpperCase()}</${tool.name}>`;
+  const value = {};
+  for (const [key] of entries) value[key] = key.toUpperCase();
+  return `<${tool.name}>${JSON.stringify(value)}</${tool.name}>`;
 }
 
 export function generateInlineToolDefinitions(tools) {
@@ -25,17 +59,20 @@ export function generateInlineToolDefinitions(tools) {
     .filter(tool => tool?.inline === true && typeof tool.name === 'string' && tool.name)
     .sort((left, right) => left.name.localeCompare(right.name));
   if (inlineTools.length === 0) return '';
-  const example = inlineTools.find(tool => Object.keys(tool.parameters?.properties || {}).length > 0) || inlineTools[0];
+  const example = inlineTools.find(tool => parameterEntries(tool).length === 1)
+    || inlineTools.find(tool => parameterEntries(tool).length === 0)
+    || inlineTools.find(tool => parameterEntries(tool).length > 1)
+    || inlineTools[0];
   const lines = [
     'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
     'Write exactly like this:',
-    `<${example.name}>${exampleArguments(example)}</${example.name}>`,
-    'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>{JSON arguments}</MACRO_NAME>. Always put the arguments as a JSON object inside the tag. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.',
+    macroExample(example),
+    'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.',
     ''
   ];
   for (const tool of inlineTools) {
     lines.push(`${tool.name}: ${tool.description || tool.summary || ''}`);
-    lines.push(`Example: <${tool.name}>${exampleArguments(tool)}</${tool.name}>`);
+    lines.push(`Example: ${macroExample(tool)}`);
     lines.push(`Arguments: ${tool.parameters ? JSON.stringify(tool.parameters) : 'none'}`);
   }
   return lines.join('\n').trim();
@@ -88,6 +125,23 @@ function parseArguments(body) {
   }
 }
 
+function bareValue(schema, text) {
+  const type = schema?.type;
+  if (type === 'integer' && /^-?\d+$/.test(text)) return Number(text);
+  if (type === 'number' && text !== '' && Number.isFinite(Number(text))) return Number(text);
+  if (type === 'boolean' && text === 'true') return true;
+  if (type === 'boolean' && text === 'false') return false;
+  return text;
+}
+
+function parseBareArguments(tool, body) {
+  const text = body.trim();
+  if (!text) return null;
+  const property = singleParameter(tool);
+  if (!property) return null;
+  return { [property.key]: bareValue(property.schema, text) };
+}
+
 function fenceAt(text, index) {
   for (const marker of FENCE_MARKERS) {
     if (text.startsWith(marker, index)) return marker;
@@ -95,13 +149,30 @@ function fenceAt(text, index) {
   return '';
 }
 
-function nameSet(names) {
-  return names instanceof Set ? names : new Set(Array.isArray(names) ? names : []);
+function toolRegistry(tools) {
+  const registry = new Map();
+  if (tools instanceof Map) {
+    for (const [name, tool] of tools) {
+      if (typeof name === 'string' && name) registry.set(name, tool && typeof tool === 'object' ? tool : null);
+    }
+    return registry;
+  }
+  const list = tools instanceof Set ? [...tools] : Array.isArray(tools) ? tools : [];
+  for (const entry of list) {
+    if (typeof entry === 'string' && entry) {
+      if (!registry.has(entry)) registry.set(entry, null);
+      continue;
+    }
+    if (entry && typeof entry === 'object' && typeof entry.name === 'string' && entry.name) {
+      registry.set(entry.name, entry);
+    }
+  }
+  return registry;
 }
 
-function scanInlineToolText(text, names) {
+function scanInlineToolText(text, tools) {
   const source = String(text ?? '');
-  const known = nameSet(names);
+  const known = toolRegistry(tools);
   const calls = [];
   if (known.size === 0) return { calls, visible: source };
   let visible = '';
@@ -132,17 +203,31 @@ function scanInlineToolText(text, names) {
           index = opening.end;
           continue;
         }
+        const tool = known.get(opening.name);
         const closeTag = `</${opening.name}>`;
-        const close = closingIndex(source, opening.bodyStart, closeTag);
+        const bodyStart = opening.bodyStart;
+        let first = bodyStart;
+        while (first < source.length && /\s/.test(source[first])) first += 1;
+        const close = source[first] === '{'
+          ? closingIndex(source, bodyStart, closeTag)
+          : source.indexOf(closeTag, bodyStart);
         if (close === -1) break;
-        const argumentsValue = parseArguments(source.slice(opening.bodyStart, close));
-        if (argumentsValue) {
-          const end = close + closeTag.length;
-          calls.push({ name: opening.name, arguments: argumentsValue, raw: source.slice(index, end), start: index, end });
+        const body = source.slice(bodyStart, close);
+        const end = close + closeTag.length;
+        const argumentsValue = parseArguments(body);
+        const bareArguments = argumentsValue ? null : parseBareArguments(tool, body);
+        if (argumentsValue || bareArguments) {
+          calls.push({
+            name: opening.name,
+            arguments: argumentsValue || bareArguments,
+            raw: source.slice(index, end),
+            start: index,
+            end
+          });
           index = end;
           continue;
         }
-        index = close + closeTag.length;
+        index = end;
         continue;
       }
     }
@@ -152,12 +237,12 @@ function scanInlineToolText(text, names) {
   return { calls, visible };
 }
 
-export function parseInlineToolCalls(text, names) {
-  return scanInlineToolText(text, names).calls;
+export function parseInlineToolCalls(text, tools) {
+  return scanInlineToolText(text, tools).calls;
 }
 
-export function visibleInlineToolText(text, names) {
-  return scanInlineToolText(text, names).visible;
+export function visibleInlineToolText(text, tools) {
+  return scanInlineToolText(text, tools).visible;
 }
 
 function previewPart(tool, args, part) {
@@ -190,10 +275,12 @@ export function syncInlineToolParts(parts, tools) {
   for (const part of source) {
     if (part?.type === 'tool' && part.inline === true) candidates.push({ part, used: false });
   }
-  const names = new Set(byName.keys());
-  for (const item of candidates) names.add(item.part.name);
+  const registry = new Map(byName);
+  for (const item of candidates) {
+    if (!registry.has(item.part.name)) registry.set(item.part.name, null);
+  }
   const text = textParts.map(part => String(part.text ?? '')).join('');
-  const calls = parseInlineToolCalls(text, names);
+  const calls = parseInlineToolCalls(text, registry);
   let created = 0;
   const inlineParts = calls.map(call => {
     const argumentsText = JSON.stringify(call.arguments);
@@ -243,7 +330,6 @@ export class InlineToolRunner {
     for (const tool of Array.isArray(options.tools) ? options.tools : []) {
       if (tool?.inline === true && typeof tool.name === 'string' && tool.name) this.tools.set(tool.name, tool);
     }
-    this.names = new Set(this.tools.keys());
     this.chat = options.chat ?? null;
     this.signal = options.signal ?? null;
     this.onPart = options.onPart;
@@ -269,7 +355,7 @@ export class InlineToolRunner {
       this.seen.clear();
     }
     this.text += text;
-    for (const call of parseInlineToolCalls(this.text, this.names)) {
+    for (const call of parseInlineToolCalls(this.text, this.tools)) {
       const key = `${call.start}:${call.end}:${call.name}`;
       if (this.seen.has(key)) continue;
       this.seen.add(key);

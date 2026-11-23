@@ -501,10 +501,10 @@ export const appOptions = {
     },
     renderMessage(message) {
       const text = this.substituteNames(message?.mes ?? '');
-      return this.renderMarkdown(message?.is_user ? text : visibleInlineToolText(text, this.inlineToolNames));
+      return this.renderMarkdown(message?.is_user ? text : visibleInlineToolText(text, this.inlineTools));
     },
     renderPartText(part) {
-      return this.renderMarkdown(visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineToolNames));
+      return this.renderMarkdown(visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools));
     },
     renderReasoning(message) {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
@@ -524,10 +524,10 @@ export const appOptions = {
         if (part?.type === 'tool' && part.inline === true) inline.push({ part, index });
       });
       if (inline.length === 0) return parts.map((part, index) => ({ ...part, displayIndex: index }));
-      const names = new Set(this.inlineToolNames);
+      const tools = new Map(this.inlineTools.map(tool => [tool.name, tool]));
       const queues = new Map();
       for (const entry of inline) {
-        names.add(entry.part.name);
+        if (!tools.has(entry.part.name)) tools.set(entry.part.name, null);
         if (!queues.has(entry.part.name)) queues.set(entry.part.name, []);
         queues.get(entry.part.name).push(entry);
       }
@@ -559,7 +559,7 @@ export const appOptions = {
         const index = bufferIndex;
         buffer = '';
         bufferIndex = -1;
-        const calls = parseInlineToolCalls(text, names);
+        const calls = parseInlineToolCalls(text, tools);
         if (calls.length === 0) {
           pushText(text, index);
           return;
