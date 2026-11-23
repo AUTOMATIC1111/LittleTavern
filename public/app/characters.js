@@ -128,6 +128,8 @@ export const charactersMethods = {
   },
   stopGreetingEdit() {
     this.characterGreetingEditing = false;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) selection.removeAllRanges();
   },
   greetingSnippet(text) {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
