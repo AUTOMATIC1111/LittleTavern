@@ -543,9 +543,9 @@ export async function setup(api, extension) {
   const NotesSettings = {
     template: `
       <div class="notes-settings">
-        <div class="settings-field notes-settings-head" :class="{ 'changed-field': changed }">
+        <div class="ui-card settings-field settings-panel-head" :class="{ 'changed-field': changed }">
           <h3>Default note style</h3>
-          <p class="notes-current">Currently selected: {{ selectedName }}</p>
+          <p class="settings-panel-current">Currently selected: {{ selectedName }}</p>
           <div class="note-style-grid">
             <div
               v-for="item in styles"

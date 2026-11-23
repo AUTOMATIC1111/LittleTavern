@@ -263,16 +263,16 @@ export default {
             <option value="">New connection</option>
             <option v-for="connection in state.connections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
           </select>
-          <button type="button" class="secondary-button" @click="newConnection">New</button>
+          <button type="button" class="btn btn-secondary" @click="newConnection">New</button>
         </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Connection name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Connection name">
             </label>
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.provider') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.provider') }">
               <span class="settings-field-head"><span>Provider</span></span>
               <select :value="state.draft.provider" aria-label="Provider" @change="changeProvider">
                 <option v-for="provider in state.providers" :key="provider.id" :value="provider.id">{{ provider.name }}</option>
@@ -281,7 +281,7 @@ export default {
           </div>
 
           <template v-if="configFields.length">
-            <h3 class="imagegen-section-title">Connection</h3>
+            <h3 class="section-heading imagegen-section-title">Connection</h3>
             <div class="imagegen-grid">
               <imagegen-field
                 v-for="field in configFields"
@@ -298,7 +298,7 @@ export default {
           </template>
 
           <div class="imagegen-actions">
-            <button v-if="state.originalName" type="button" class="danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
+            <button v-if="state.originalName" type="button" class="btn btn-danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
           </div>
         </template>
       </template>

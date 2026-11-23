@@ -516,9 +516,9 @@ export async function setup(api, extension) {
 
   const BackgroundsPanel = {
     template: `
-      <div class="backgrounds-panel">
+      <div class="tab-scroll backgrounds-panel">
         <div class="backgrounds-toolbar">
-          <label class="backgrounds-upload" :class="{ busy: state.uploading }">
+          <label class="btn btn-primary backgrounds-upload" :class="{ busy: state.uploading }">
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
@@ -545,7 +545,7 @@ export async function setup(api, extension) {
               @click="choose(background)"
             >
               <span class="backgrounds-label">{{ background.label }}</span>
-              <span v-if="background.source === 'user'" class="backgrounds-source">Yours</span>
+              <span v-if="background.source === 'user'" class="badge badge-filled badge-upper backgrounds-source">Yours</span>
             </button>
             <button
               v-if="background.source === 'user'"
@@ -570,18 +570,18 @@ export async function setup(api, extension) {
   const BackgroundsSettings = {
     template: `
       <div class="backgrounds-settings">
-        <label class="settings-option" :class="{ 'changed-field': changed('blur') }">
+        <label class="option-card settings-option" :class="{ 'changed-field': changed('blur') }">
           <input type="checkbox" :checked="draft.blur" aria-label="Enable Blur" @change="updateBlur">
           <span class="settings-option-text">
             <span class="settings-option-title">Enable Blur</span>
             <span class="settings-option-description">Apply a blurred background behind the chat and sidebars.</span>
           </span>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': changed('blurStrength') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('blurStrength') }">
           <span class="settings-field-head"><span>Blur Strength (px)</span></span>
           <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': changed('profile') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('profile') }">
           <span class="settings-field-head"><span>Image generation profile</span></span>
           <select :value="draft.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
             <option value="">Select a profile</option>

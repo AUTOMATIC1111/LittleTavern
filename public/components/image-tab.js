@@ -435,7 +435,7 @@ export function openImageTab(options = {}) {
       };
     },
     template: `
-      <div class="image-tab">
+      <div class="tab-scroll image-tab">
         <section class="image-tab-image">
           <div class="image-tab-image-row">
             <button type="button" class="image-tab-nav image-tab-nav-prev" :disabled="!canGoPrevious" title="Previous image" aria-label="Previous image" @click="previous">
@@ -447,7 +447,7 @@ export function openImageTab(options = {}) {
                 <p v-else-if="!view.imageGenerating" class="muted">No image yet.</p>
                 <div v-if="view.imageGenerating" class="image-tab-generating">
                   <span>Generating...</span>
-                  <button type="button" class="image-tab-stop" @click="stopImage">Stop</button>
+                  <button type="button" class="btn btn-danger btn-sm" @click="stopImage">Stop</button>
                 </div>
               </div>
             </div>
@@ -467,7 +467,7 @@ export function openImageTab(options = {}) {
           </div>
           <div class="image-tab-prompt-panel">
             <div v-if="view.reasoningOpen && view.reasoningText" class="reasoning-block image-tab-reasoning">
-              <div class="reasoning-body" v-html="renderedReasoning"></div>
+              <div class="markdown-content reasoning-body" v-html="renderedReasoning"></div>
             </div>
             <textarea
               id="image-tab-prompt"
@@ -481,8 +481,8 @@ export function openImageTab(options = {}) {
             ></textarea>
           </div>
           <div v-if="canAttach || availableActions.length" class="image-tab-actions">
-            <button v-if="canAttach" type="button" class="image-tab-action" :disabled="view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
-            <button v-for="action in availableActions" :key="action.id" type="button" class="image-tab-action secondary" :disabled="actionBusy[action.id]" @click="runAction(action)">{{ actionBusy[action.id] ? (action.busyLabel || action.label) : action.label }}</button>
+            <button v-if="canAttach" type="button" class="btn btn-primary" :disabled="view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
+            <button v-for="action in availableActions" :key="action.id" type="button" class="btn btn-secondary" :disabled="actionBusy[action.id]" @click="runAction(action)">{{ actionBusy[action.id] ? (action.busyLabel || action.label) : action.label }}</button>
           </div>
           <p v-if="view.error" class="error">{{ view.error }}</p>
         </section>

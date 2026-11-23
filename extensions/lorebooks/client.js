@@ -136,14 +136,14 @@ const component = {
   template: `
     <div class="lorebook-editor">
       <template v-if="lorebook">
-        <article class="context-prompt lorebook-book" :class="{ changed: bookChanged }">
+        <article class="context-prompt lorebook-book" :class="{ 'changed-field': bookChanged }">
           <div class="context-handle">
             <button type="button" class="context-toggle" :class="{ on: lorebook.enabled !== false }" :aria-pressed="lorebook.enabled !== false" :title="lorebook.enabled === false ? 'Enable lorebook' : 'Disable lorebook'" @click="lorebook.enabled = lorebook.enabled === false">{{ lorebook.enabled === false ? 'OFF' : 'ON' }}</button>
           </div>
           <div class="context-prompt-main">
             <div class="lorebook-book-row">
               <input v-model.trim="lorebook.name" type="text" class="lorebook-book-name" placeholder="Lorebook name" aria-label="Lorebook name" title="Name shown for this lorebook in editors and exports">
-              <button type="button" class="context-remove" title="Delete lorebook" aria-label="Delete lorebook" @click="deleteBook">
+              <button type="button" class="icon-button is-bordered is-danger lorebook-remove" title="Delete lorebook" aria-label="Delete lorebook" @click="deleteBook">
                 <span class="icon icon-delete" aria-hidden="true"></span>
               </button>
             </div>
@@ -171,9 +171,9 @@ const component = {
           @reorder="reorderEntries"
         >
           <template #default="{ draggingIndex, wouldMove, start, end }">
-            <article v-for="(entry, index) in lorebook.entries" :key="entry.id ?? index" class="context-block lorebook-entry" :class="{ disabled: entry.enabled === false, changed: entryChanged(entry), dragging: wouldMove && draggingIndex === index }">
+            <article v-for="(entry, index) in lorebook.entries" :key="entry.id ?? index" class="context-block lorebook-entry" :class="{ disabled: entry.enabled === false, 'changed-field': entryChanged(entry), 'is-dragging': wouldMove && draggingIndex === index }">
               <div class="context-handle has-toggle">
-                <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                 <button type="button" class="context-toggle" :class="{ on: entry.enabled !== false }" :aria-pressed="entry.enabled !== false" :title="entry.enabled === false ? 'Enable entry' : 'Disable entry'" @click="entry.enabled = entry.enabled === false">{{ entry.enabled === false ? 'OFF' : 'ON' }}</button>
               </div>
               <div class="context-block-main lorebook-entry-main">
@@ -184,8 +184,8 @@ const component = {
                   </select>
                   <input v-if="isDepthPosition(entry)" v-model.number="entry.depth" type="number" min="0" step="1" class="lorebook-depth-input" placeholder="Depth" aria-label="Depth" title="Insertion depth in messages from the end of the chat">
                   <span v-if="isDepthPosition(entry) && entry.depth > maxContextDepth" class="muted lorebook-depth-hint">using {{ maxContextDepth }}</span>
-                  <button type="button" class="lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
-                  <button type="button" class="context-remove" title="Delete entry" aria-label="Delete entry" @click="deleteEntry(entry)">
+                  <button type="button" class="segmented-btn lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
+                  <button type="button" class="icon-button is-bordered is-danger lorebook-remove" title="Delete entry" aria-label="Delete entry" @click="deleteEntry(entry)">
                     <span class="icon icon-delete" aria-hidden="true"></span>
                   </button>
                 </div>
@@ -195,20 +195,20 @@ const component = {
                     <option v-for="option in logicOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
                   </select>
                   <input v-model="entry.secondaryKeysText" type="text" placeholder="Secondary keys (optional filter)" aria-label="Secondary keys" title="Comma-separated filter keys. Empty means no secondary filtering.">
-                  <button type="button" class="lorebook-option-button" :class="{ active: entry.caseSensitive === true, unset: entry.caseSensitive === null }" :aria-pressed="entry.caseSensitive === true" :title="caseTitle(entry)" @click="cycleCase(entry)">Cc</button>
+                  <button type="button" class="segmented-btn lorebook-option-button" :class="{ active: entry.caseSensitive === true, unset: entry.caseSensitive === null }" :aria-pressed="entry.caseSensitive === true" :title="caseTitle(entry)" @click="cycleCase(entry)">Cc</button>
                 </div>
                 <textarea v-autosize v-model="entry.content" rows="3" class="lorebook-content-input" placeholder="Content inserted when this entry activates" aria-label="Entry content" title="Text inserted into the prompt when this entry activates"></textarea>
               </div>
             </article>
             <div class="context-add-row">
-              <button type="button" class="context-add-block" title="Add a new lorebook entry" @click="addEntry">+ Entry</button>
+              <button type="button" class="btn btn-dashed context-add-block" title="Add a new lorebook entry" @click="addEntry">+ Entry</button>
             </div>
           </template>
         </reorderable-list>
       </template>
       <div v-else class="lorebook-empty">
         <p class="muted">No lorebook.</p>
-        <button type="button" class="secondary-button" title="Create a lorebook with one entry" @click="addEntry">Add lorebook</button>
+        <button type="button" class="btn btn-secondary" title="Create a lorebook with one entry" @click="addEntry">Add lorebook</button>
       </div>
     </div>
   `
@@ -253,16 +253,16 @@ const LorebookTab = {
     }
   },
   template: `
-    <div class="lorebook-tab">
+    <div class="tab-scroll lorebook-tab">
       <header class="lorebook-tab-head">
         <h2>{{ bookTitle }}</h2>
         <p>{{ characterName }} · {{ entries.length === 1 ? '1 entry added' : entries.length + ' entries added' }}<template v-if="lorebook && lorebook.totalWords !== undefined"> · {{ lorebook.totalWords }} words</template></p>
       </header>
       <template v-if="entries.length">
         <details v-if="constantEntries.length" class="lorebook-tab-group">
-          <summary>Always on ({{ constantEntries.length }})</summary>
+          <summary class="section-heading">Always on ({{ constantEntries.length }})</summary>
           <div class="lorebook-tab-list">
-            <article v-for="(entry, entryIndex) in constantEntries" :key="entry.id ?? entryIndex" class="lorebook-tab-entry">
+            <article v-for="(entry, entryIndex) in constantEntries" :key="entry.id ?? entryIndex" class="ui-card lorebook-tab-entry">
               <header class="lorebook-tab-entry-head">
                 <span class="lorebook-tab-entry-title">{{ entryTitle(entry) }}</span>
                 <span class="lorebook-tab-entry-meta">{{ positionLabel(entry) }}</span>
@@ -275,9 +275,9 @@ const LorebookTab = {
           </div>
         </details>
         <details v-if="keyedEntries.length" class="lorebook-tab-group" open>
-          <summary>Triggered by keys ({{ keyedEntries.length }})</summary>
+          <summary class="section-heading">Triggered by keys ({{ keyedEntries.length }})</summary>
           <div class="lorebook-tab-list">
-            <article v-for="(entry, entryIndex) in keyedEntries" :key="entry.id ?? entryIndex" class="lorebook-tab-entry">
+            <article v-for="(entry, entryIndex) in keyedEntries" :key="entry.id ?? entryIndex" class="ui-card lorebook-tab-entry">
               <header class="lorebook-tab-entry-head">
                 <span class="lorebook-tab-entry-title">{{ entryTitle(entry) }}</span>
                 <span class="lorebook-tab-entry-meta">{{ positionLabel(entry) }}</span>

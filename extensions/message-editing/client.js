@@ -448,7 +448,7 @@ export async function setup(api, extension) {
     props: ['message', 'index'],
     template: `
       <button v-if="!editing" type="button" class="message-action" title="Delete message" aria-label="Delete message" data-message-delete :disabled="busy" @click="remove">
-        <span class="icon icon-trash" aria-hidden="true"></span>
+        <span class="icon icon-delete" aria-hidden="true"></span>
       </button>
     `,
     computed: {
@@ -535,8 +535,8 @@ export async function setup(api, extension) {
         <div class="message-tool-editor-head">
           <span class="message-tool-name">{{ part.name }}</span>
           <span class="message-tool-call-id">{{ part.callId }}</span>
-          <button type="button" class="tool-edit-delete" title="Delete tool call" aria-label="Delete tool call" data-tool-delete :disabled="saving" @click="remove">
-            <span class="icon icon-trash" aria-hidden="true"></span>
+          <button type="button" class="icon-button is-sm is-danger tool-edit-delete" title="Delete tool call" aria-label="Delete tool call" data-tool-delete :disabled="saving" @click="remove">
+            <span class="icon icon-delete" aria-hidden="true"></span>
           </button>
         </div>
         <label class="tool-edit-field">
@@ -631,7 +631,7 @@ export async function setup(api, extension) {
   const MessageEditingSettings = {
     template: `
       <div class="message-editing-settings">
-        <label class="settings-option" :class="{ 'changed-field': changed }">
+        <label class="option-card settings-option" :class="{ 'changed-field': changed }">
           <input type="checkbox" :checked="toolEditing" aria-label="Edit tool calls" @change="setToolEditing">
           <span class="settings-option-text">
             <span class="settings-option-title">Edit tool calls and results</span>
@@ -687,7 +687,7 @@ export async function setup(api, extension) {
 
   const disposers = [
     api.ui.registerActionButton({ id: 'message-editing.edit', component: MessageEditActions, scope: 'message', menu: false, label: 'Edit', icon: 'icon-edit', order: 10 }),
-    api.ui.registerActionButton({ id: 'message-editing.delete', component: MessageDeleteAction, scope: 'message', menu: false, label: 'Delete', icon: 'icon-trash', order: 11 }),
+    api.ui.registerActionButton({ id: 'message-editing.delete', component: MessageDeleteAction, scope: 'message', menu: false, label: 'Delete', icon: 'icon-delete', order: 11 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
     api.ui.registerToolBody({
       id: 'message-editing.tool',

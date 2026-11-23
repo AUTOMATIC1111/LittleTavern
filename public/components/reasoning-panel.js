@@ -33,11 +33,11 @@ export default {
           <span>{{ title }}</span>
         </button>
         <extension-anchor name="chat.composer.reasoning.actions"></extension-anchor>
-        <button type="button" class="icon-button extension-reasoning-close" title="Close reasoning" aria-label="Close reasoning" @click="dismiss">
+        <button type="button" class="icon-button is-sm extension-reasoning-close" title="Close reasoning" aria-label="Close reasoning" @click="dismiss">
           <span class="icon icon-close" aria-hidden="true"></span>
         </button>
       </div>
-      <div v-if="open" class="reasoning-body extension-reasoning-body" v-html="html"></div>
+      <div v-if="open" class="markdown-content reasoning-body extension-reasoning-body" v-html="html"></div>
     </div>
   `
 };

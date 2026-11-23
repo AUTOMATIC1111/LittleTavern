@@ -68,7 +68,7 @@ export async function setup(api, extension) {
 
   const CopySettings = {
     template: `
-      <label class="settings-field" :class="{ 'changed-field': changed }">
+      <label class="ui-card settings-field" :class="{ 'changed-field': changed }">
         <span class="settings-field-head">
           <span>Copy format</span>
         </span>

@@ -447,18 +447,18 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="autosuggest-settings">
-        <label class="settings-option" :class="{ 'changed-field': autoRequestChanged }">
+        <label class="option-card settings-option" :class="{ 'changed-field': autoRequestChanged }">
           <input type="checkbox" :checked="autoRequest" aria-label="Automatic suggestions request" @change="toggleAutoRequest">
           <span class="settings-option-text">
             <span class="settings-option-title">Automatic suggestions request</span>
             <span class="settings-option-description">When on, a reply without suggestions triggers a separate request to generate them.</span>
           </span>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': countChanged }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': countChanged }">
           <span class="settings-field-head"><span>Suggestions per reply</span></span>
           <slider-input :model-value="count" :min="1" :max="10" :step="1" input-label="Suggestions per reply" @update:model-value="setCount"></slider-input>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': clickChanged }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': clickChanged }">
           <span class="settings-field-head"><span>When a direction is clicked</span></span>
           <select :value="clickAction" aria-label="Direction click action" @change="chooseClick">
             <option value="none">Nothing</option>
@@ -468,7 +468,7 @@ export async function setup(api, extension) {
           </select>
           <small>Nothing leaves the pills static. Impersonate writes a user-style reply from the direction and leaves it in the chatbox without sending.</small>
         </label>
-        <label class="settings-option" :class="{ 'changed-field': reasoningChanged }">
+        <label class="option-card settings-option" :class="{ 'changed-field': reasoningChanged }">
           <input type="checkbox" :checked="showReasoning" aria-label="Show separate suggestion reasoning" @change="toggleReasoning">
           <span class="settings-option-text">
             <span class="settings-option-title">Show reasoning for separate suggestions</span>

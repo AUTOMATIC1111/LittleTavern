@@ -1177,13 +1177,7 @@ body.no-lift .tcard:hover .art-wrap{
   min-width: 0;
 }
 
-.tarot-sheet .tcard {
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
-}
 
-.tarot-sheet[data-src="gptluna"] .card-art {
-  display: block;
-}
 
 .tarot-draw {
   display: flex;
@@ -1195,31 +1189,6 @@ body.no-lift .tcard:hover .art-wrap{
 .tarot-draw .tarot-sheet {
   width: clamp(132px, 20vw, 196px);
   flex: 0 0 auto;
-}
-
-.tarot-settings-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.9rem 1rem;
-}
-
-.tarot-settings-head h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.tarot-settings-head p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.tarot-current {
-  color: var(--text) !important;
 }
 
 .tarot-style-grid {

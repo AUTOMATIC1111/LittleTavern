@@ -107,7 +107,7 @@ export async function setup(api, extension) {
     template: `
       <div class="logprobs-panel">
         <div class="logprobs-scroll">
-          <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><button v-if="hasPrefix && index === firstTokenIndex" type="button" class="logprobs-redo" title="Redo generation from here" aria-label="Redo generation from here" :disabled="!canRedo" @click="redo"><span class="icon icon-regenerate" aria-hidden="true"></span></button><span
+          <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><button v-if="hasPrefix && index === firstTokenIndex" type="button" class="icon-button is-sm logprobs-redo" title="Redo generation from here" aria-label="Redo generation from here" :disabled="!canRedo" @click="redo"><span class="icon icon-regenerate" aria-hidden="true"></span></button><span
             v-if="token.prefix"
             class="logprobs-prefix"
           >{{ token.token }}</span><span
@@ -253,14 +253,14 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="logprobs-settings">
-        <label class="settings-option" :class="{ 'changed-field': changedReasoning }">
+        <label class="option-card settings-option" :class="{ 'changed-field': changedReasoning }">
           <input type="checkbox" :checked="showReasoning" aria-label="Show reasoning tokens" @change="setShowReasoning">
           <span class="settings-option-text">
             <span class="settings-option-title">Show reasoning tokens</span>
             <span class="settings-option-description">Include reasoning tokens in the logprobs view.</span>
           </span>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': changedCount }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changedCount }">
           <span class="settings-field-head">
             <span>Alternatives per token</span>
             <span class="muted">{{ count }}</span>

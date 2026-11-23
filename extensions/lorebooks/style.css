@@ -22,7 +22,7 @@
   line-height: 1.45;
 }
 
-.lorebook-book-row .context-remove {
+.lorebook-remove {
   width: 32px;
   height: 32px;
 }
@@ -83,11 +83,6 @@
   height: 32px;
 }
 
-.lorebook-entry-head .context-remove {
-  width: 32px;
-  height: 32px;
-}
-
 .lorebook-head-select {
   flex: 0 0 auto;
   width: auto;
@@ -115,33 +110,6 @@
   max-width: 92px;
   padding: 0.3rem 0.35rem;
   font-size: 0.68rem;
-}
-
-.lorebook-option-button {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25rem 0.5rem;
-  background: var(--panel-raised);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.lorebook-option-button:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-.lorebook-option-button.active {
-  background: #2f3f5c;
-  border-color: rgba(122, 162, 247, 0.5);
-  color: var(--accent-strong);
 }
 
 .lorebook-option-button.unset {
@@ -173,21 +141,11 @@
   padding: 0.9rem;
   background: var(--panel-raised);
   border: 1px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .lorebook-empty .muted {
   margin: 0;
-}
-
-.lorebook-tab {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
 }
 
 .lorebook-tab-head h2 {
@@ -205,13 +163,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-.lorebook-tab-entry {
-  background: var(--panel-raised);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.7rem 0.8rem;
 }
 
 .lorebook-tab-entry-head {
@@ -232,14 +183,6 @@
   font-size: 0.72rem;
 }
 
-.lorebook-tab-entry-flag {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--muted);
-  font-size: 0.68rem;
-}
-
 .lorebook-tab-content {
   margin: 0;
   white-space: pre-wrap;
@@ -256,18 +199,13 @@
 
 .lorebook-tab-group {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--panel);
   padding: 0 0.65rem 0.65rem;
 }
 
 .lorebook-tab-group > summary {
   padding: 0.6rem 0.1rem;
-  color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 

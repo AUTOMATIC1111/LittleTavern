@@ -33,7 +33,7 @@
         <p v-else class="empty">No profiles yet. Create one below.</p>
         <form class="create-profile" @submit.prevent="createUser">
           <input v-model.trim="newUserName" type="text" maxlength="64" placeholder="New profile name" aria-label="New profile name">
-          <button type="submit" :disabled="!newUserName">Create</button>
+          <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create</button>
         </form>
         <p v-if="error" class="error">{{ error }}</p>
       </section>
@@ -45,77 +45,77 @@
       </div>
       <header class="topbar">
         <div class="topbar-side">
-          <button type="button" class="tab" :class="{ active: chatPanelOpen && sidebarTab === 'chats' }" :aria-pressed="chatPanelOpen && sidebarTab === 'chats'" title="Chats" aria-label="Toggle chat list" @click="toggleChats">
+          <button type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === 'chats' }" :aria-pressed="chatPanelOpen && sidebarTab === 'chats'" title="Chats" aria-label="Toggle chat list" @click="toggleChats">
             <span class="icon tab-icon icon-chats" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Chats') }}</span>
           </button>
-          <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
+          <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
             <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
           </button>
         </div>
         <div class="topbar-main">
           <nav class="tabs" role="tablist" aria-label="Main views">
-            <button type="button" class="tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" title="Chat" @click="selectTab('chat')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" title="Chat" @click="selectTab('chat')">
               <span class="icon tab-icon icon-tab-chat" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Chat') }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" title="Character" @click="selectTab('character')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" title="Character" @click="selectTab('character')">
               <span class="icon tab-icon icon-tab-character" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Character') }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" title="Connections" @click="selectTab('connections')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" title="Connections" @click="selectTab('connections')">
               <span class="icon tab-icon icon-tab-connections" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Connections') }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" title="Extensions" @click="selectTab('extensions')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" title="Extensions" @click="selectTab('extensions')">
               <span class="icon tab-icon icon-tab-extensions" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Extensions') }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'tools' }" role="tab" :aria-selected="activeTab === 'tools'" title="Tools" @click="selectTab('tools')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'tools' }" role="tab" :aria-selected="activeTab === 'tools'" title="Tools" @click="selectTab('tools')">
               <span class="icon tab-icon icon-tab-tools" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Tools') }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'context-builder' }" role="tab" :aria-selected="activeTab === 'context-builder'" title="Context Builder" @click="selectTab('context-builder')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'context-builder' }" role="tab" :aria-selected="activeTab === 'context-builder'" title="Context Builder" @click="selectTab('context-builder')">
               <span class="icon tab-icon icon-tab-context" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Context Builder') }}</span>
             </button>
-            <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
+            <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
               <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
             </button>
-            <button type="button" class="tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" title="Settings" @click="selectTab('settings')">
+            <button type="button" class="selectable tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" title="Settings" @click="selectTab('settings')">
               <span class="icon tab-icon icon-tab-settings" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Settings') }}</span>
             </button>
           </nav>
           <div v-if="temporaryTab" class="temporary-tabs">
-            <button type="button" class="tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" :title="temporaryTab.label" @click="closeTemporaryTab">
+            <button type="button" class="selectable tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" :title="temporaryTab.label" @click="closeTemporaryTab">
               <span v-if="temporaryTab.icon" class="icon tab-icon" :class="temporaryTab.icon" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel(temporaryTab.label) }}</span>
             </button>
           </div>
           <div class="topbar-account">
             <span class="profile-chip">{{ user.name }}</span>
-            <button type="button" class="topbar-button" title="Log out" aria-label="Log out" :disabled="extensionBusy" @click="switchProfile">
+            <button type="button" class="selectable topbar-button" title="Log out" aria-label="Log out" :disabled="extensionBusy" @click="switchProfile">
               <span class="icon icon-switch" aria-hidden="true"></span>
             </button>
           </div>
         </div>
         <div class="topbar-side topbar-side-right">
-          <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
+          <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
             <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
           </button>
-          <button type="button" class="tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
+          <button type="button" class="selectable tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
             <span class="icon tab-icon icon-toasts" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Toasts') }}</span>
           </button>
-          <button type="button" class="tab" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Characters" aria-label="Toggle character list" @click="toggleCharacters">
+          <button type="button" class="selectable tab" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Characters" aria-label="Toggle character list" @click="toggleCharacters">
             <span class="icon tab-icon icon-characters" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Characters') }}</span>
           </button>
-          <button type="button" class="tab" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Personas" aria-label="Toggle persona list" @click="togglePersonas">
+          <button type="button" class="selectable tab" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Personas" aria-label="Toggle persona list" @click="togglePersonas">
             <span class="icon tab-icon icon-persona" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Personas') }}</span>
           </button>
@@ -129,33 +129,33 @@
               <template v-if="selectedCharacter">
                 <div class="list">
                   <div class="new-chat-row">
-                    <button type="button" class="list-item chat-item new-chat-item" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+                    <button type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
                       <span class="item-title">New chat</span>
                       <span class="chat-preview">Start a fresh conversation</span>
                     </button>
-                    <button type="button" class="list-item new-chat-item new-chat-import" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
+                    <button type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
                       <span class="icon icon-chat-import" aria-hidden="true"></span>
                     </button>
                   </div>
                   <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
                   <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
-                    <button type="button" class="list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+                    <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
                       <span class="item-title">{{ chat.name }}</span>
                       <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
                       <span class="chat-meta">
                         {{ chat.messageCount }} messages
                         <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
                       </span>
-                      <span v-if="chat.error" class="tag error-tag">unreadable</span>
+                      <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
                     </button>
                     <div class="chat-item-actions">
-                      <button type="button" class="icon-button chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
+                      <button type="button" class="icon-button is-sm chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
                         <span class="icon icon-rename" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="icon-button chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
+                      <button type="button" class="icon-button is-sm chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
                         <span class="icon icon-export" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="icon-button chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
+                      <button type="button" class="icon-button is-sm chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
                         <span class="icon icon-delete" aria-hidden="true"></span>
                       </button>
                     </div>
@@ -183,8 +183,8 @@
               <span>{{ chatConflict.message }}</span>
             </div>
             <div class="conflict-actions">
-              <button type="button" class="secondary-button" :disabled="conflictSaving" @click="overwriteConflict">Keep mine</button>
-              <button type="button" class="secondary-button" :disabled="conflictSaving" @click="reloadConflict">Reload chat</button>
+              <button type="button" class="btn btn-secondary" :disabled="conflictSaving" @click="overwriteConflict">Keep mine</button>
+              <button type="button" class="btn btn-secondary" :disabled="conflictSaving" @click="reloadConflict">Reload chat</button>
             </div>
           </div>
 
@@ -196,8 +196,8 @@
             <div class="empty-chat">
               <p class="muted" v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</p>
               <p class="muted" v-else>Select a character from the character list.</p>
-              <button v-if="selectedCharacter" type="button" class="secondary-button" @click="startNewChat">Start a chat</button>
-              <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="secondary-button" @click="toggleCharacters">Show characters</button>
+              <button v-if="selectedCharacter" type="button" class="btn btn-secondary" @click="startNewChat">Start a chat</button>
+              <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
             </div>
           </div>
 
@@ -278,9 +278,9 @@
                       <template v-if="streamingParts.length">
                         <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
                           <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                            <div class="reasoning-body" v-html="renderPartText(part)"></div>
+                            <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                           </div>
-                          <div v-else-if="part.type === 'text'" class="message-body">
+                          <div v-else-if="part.type === 'text'" class="markdown-content message-body">
                             <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                             <div v-if="part.draft" v-html="part.draft"></div>
                           </div>
@@ -290,7 +290,7 @@
                               <span class="message-tool-name">{{ part.name }}</span>
                               <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                             </div>
-                            <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                            <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                           </div>
                           <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
                             <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
@@ -308,7 +308,7 @@
                     <template v-else-if="resolveMessageBody(message, index)">
                       <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
                         <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
-                        <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
+                        <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(message)"></div>
                       </div>
                       <template v-if="messageBodyPartAware(message, index) && messageParts(message)">
                         <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
@@ -319,7 +319,7 @@
                               <span class="message-tool-name">{{ part.name }}</span>
                               <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                             </div>
-                            <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                            <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                           </div>
                           <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                         </template>
@@ -333,7 +333,7 @@
                               <span class="message-tool-name">{{ part.name }}</span>
                               <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                             </div>
-                            <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                            <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                           </div>
                           <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                         </template>
@@ -343,16 +343,16 @@
                     <template v-else-if="messageParts(message)">
                       <template v-for="(part, partIndex) in messageDisplayParts(message)" :key="partIndex">
                         <div v-if="part.type === 'reasoning' && isReasoningOpen(index)" class="reasoning-block">
-                          <div class="reasoning-body" v-html="renderPartText(part)"></div>
+                          <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                         </div>
-                        <div v-else-if="part.type === 'text'" class="message-body" v-html="renderPartText(part)"></div>
+                        <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="renderPartText(part)"></div>
                         <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
                         <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                           <div class="message-tool-head">
                             <span class="message-tool-name">{{ part.name }}</span>
                             <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                           </div>
-                          <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                          <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                         </div>
                         <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
                       </template>
@@ -360,9 +360,9 @@
                     <template v-else>
                       <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
                         <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
-                        <div v-else class="reasoning-body" v-html="renderReasoning(message)"></div>
+                        <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(message)"></div>
                       </div>
-                      <div class="message-body" v-html="renderMessage(message)"></div>
+                      <div class="markdown-content message-body" v-html="renderMessage(message)"></div>
                     </template>
                     <extension-anchor name="message.body.after" :message="message" :index="index"></extension-anchor>
                     <message-images v-if="messageBottomImages(message).length" :images="messageBottomImages(message)" :message-index="index"></message-images>
@@ -389,9 +389,9 @@
                     <template v-if="streamingParts.length">
                       <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
                         <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                          <div class="reasoning-body" v-html="renderPartText(part)"></div>
+                          <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                         </div>
-                        <div v-else-if="part.type === 'text'" class="message-body">
+                        <div v-else-if="part.type === 'text'" class="markdown-content message-body">
                           <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                           <div v-if="part.draft" v-html="part.draft"></div>
                         </div>
@@ -401,7 +401,7 @@
                             <span class="message-tool-name">{{ part.name }}</span>
                             <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
                           </div>
-                          <div class="message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                          <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
                         </div>
                         <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
                           <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
@@ -472,7 +472,7 @@
           </section>
 
           <section v-show="activeTab === 'character'" class="tab-panel settings-tab">
-            <div class="settings-scroll always-scroll">
+            <div class="tab-scroll always-scroll">
               <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
               <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading }" @submit.prevent="saveCharacterEditor">
                 <div class="character-edit-head">
@@ -510,25 +510,25 @@
                     </div>
                   </div>
                   <div class="character-edit-actions">
-                    <span class="character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
+                    <span class="badge badge-filled character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
                     <template v-if="!selectedCharacter.deleted">
-                      <button v-if="characterEditDirty" type="button" class="ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
-                      <button v-if="characterEditDirty" type="submit" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
-                      <button type="button" class="secondary-button character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
+                      <button v-if="characterEditDirty" type="button" class="btn btn-ghost btn-sm" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                      <button v-if="characterEditDirty" type="submit" class="btn btn-primary" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
+                      <button type="button" class="btn btn-secondary character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
                         PNG
                         <span class="icon icon-character-export" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="secondary-button character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
+                      <button type="button" class="btn btn-secondary character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
                         JSON
                         <span class="icon icon-character-export" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="icon-button character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
+                      <button type="button" class="icon-button is-danger character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
                         <span class="icon icon-delete" aria-hidden="true"></span>
                       </button>
                     </template>
                     <template v-else>
-                      <button type="button" class="secondary-button" :disabled="characterEditSaving" @click="restoreSelectedCharacter">Restore</button>
-                      <button type="button" class="icon-button character-delete" title="Delete permanently" aria-label="Delete permanently" :disabled="characterEditSaving" @click="purgeSelectedCharacter">
+                      <button type="button" class="btn btn-secondary" :disabled="characterEditSaving" @click="restoreSelectedCharacter">Restore</button>
+                      <button type="button" class="icon-button is-danger character-delete" title="Delete permanently" aria-label="Delete permanently" :disabled="characterEditSaving" @click="purgeSelectedCharacter">
                         <span class="icon icon-delete" aria-hidden="true"></span>
                       </button>
                     </template>
@@ -537,59 +537,59 @@
                 <p v-if="avatarError" class="error">{{ avatarError }}</p>
                 <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
                 <div class="edit-tabs" role="tablist" aria-label="Character edit sections">
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" title="Core definitions for the character and scenario." @click="selectCharacterEditTab('main')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" title="Core definitions for the character and scenario." @click="selectCharacterEditTab('main')">
                     <span class="icon icon-char-main" aria-hidden="true"></span>
                     Main
                   </button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" title="Starting messages for new chats." @click="selectCharacterEditTab('greetings')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" title="Starting messages for new chats." @click="selectCharacterEditTab('greetings')">
                     <span class="icon icon-char-greetings" aria-hidden="true"></span>
                     Greetings
                   </button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" title="Card-specific instructions that take priority over your global prompt setup." @click="selectCharacterEditTab('overrides')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" title="Card-specific instructions that take priority over your global prompt setup." @click="selectCharacterEditTab('overrides')">
                     <span class="icon icon-char-overrides" aria-hidden="true"></span>
                     Overrides
                   </button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" title="Details the character recalls when they become relevant." @click="selectCharacterEditTab('lorebook')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" title="Details the character recalls when they become relevant." @click="selectCharacterEditTab('lorebook')">
                     <span class="icon icon-char-lorebook" aria-hidden="true"></span>
                     Lorebook
                   </button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" title="Reference information for organizing, crediting, and identifying the card." @click="selectCharacterEditTab('metadata')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" title="Reference information for organizing, crediting, and identifying the card." @click="selectCharacterEditTab('metadata')">
                     <span class="icon icon-char-metadata" aria-hidden="true"></span>
                     Metadata
                   </button>
-                  <button type="button" class="edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" title="Control who you are when speaking with this character." @click="selectCharacterEditTab('persona')">
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" title="Control who you are when speaking with this character." @click="selectCharacterEditTab('persona')">
                     <span class="icon icon-persona" aria-hidden="true"></span>
                     Persona
                   </button>
-                  <button v-for="tab in characterExtensionTabs" :key="tab.id" type="button" class="edit-tab" :class="{ active: characterEditTab === tab.id }" role="tab" :aria-selected="characterEditTab === tab.id" :title="tab.description" @click="selectCharacterEditTab(tab.id)">
+                  <button v-for="tab in characterExtensionTabs" :key="tab.id" type="button" class="selectable edit-tab" :class="{ active: characterEditTab === tab.id }" role="tab" :aria-selected="characterEditTab === tab.id" :title="tab.description" @click="selectCharacterEditTab(tab.id)">
                     <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
                     {{ tab.label }}
                   </button>
                 </div>
                 <div class="edit-tab-content" :inert="selectedCharacter.deleted">
                   <div v-show="characterEditTab === 'main'" class="form-grid">
-                    <label :class="{ 'changed-field': characterFieldChanged('description') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('description') }">
                       <div class="field-head">
                         <span>Description</span>
                         <span class="field-count">{{ characterFieldCount('description') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.description" rows="2" aria-label="Description"></textarea>
                     </label>
-                    <label :class="{ 'changed-field': characterFieldChanged('personality') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('personality') }">
                       <div class="field-head">
                         <span>Personality</span>
                         <span class="field-count">{{ characterFieldCount('personality') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.personality" rows="2" aria-label="Personality"></textarea>
                     </label>
-                    <label :class="{ 'changed-field': characterFieldChanged('scenario') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('scenario') }">
                       <div class="field-head">
                         <span>Scenario</span>
                         <span class="field-count">{{ characterFieldCount('scenario') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.scenario" rows="2" aria-label="Scenario"></textarea>
                     </label>
-                    <label :class="{ 'changed-field': characterFieldChanged('mes_example') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('mes_example') }">
                       <div class="field-head">
                         <span>Example messages</span>
                         <span class="field-count">{{ characterFieldCount('mes_example') }}</span>
@@ -606,18 +606,18 @@
                       @reorder="moveGreeting($event.from, $event.to)"
                     >
                       <template #default="{ draggingIndex, dropMarker, wouldMove, start, end }">
-                        <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), dragging: wouldMove && draggingIndex === index, 'drop-before': dropMarker && dropMarker.index === index && dropMarker.side === 'before', 'drop-after': dropMarker && dropMarker.index === index && dropMarker.side === 'after' }">
-                          <span class="greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                        <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), 'is-dragging': wouldMove && draggingIndex === index, 'drop-before': dropMarker && dropMarker.index === index && dropMarker.side === 'before', 'drop-after': dropMarker && dropMarker.index === index && dropMarker.side === 'after' }">
+                          <span class="drag-handle greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <button type="button" class="greeting-select" @click="selectGreeting(index)">
                             <span class="greeting-number">#{{ index + 1 }}:</span>
                             <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
                           </button>
                           <button type="button" class="greeting-delete" title="Delete greeting" aria-label="Delete greeting" @click="deleteGreeting(index)">&times;</button>
                         </div>
-                        <button type="button" class="greeting-add" @click="addGreeting">Add greeting</button>
+                        <button type="button" class="btn btn-dashed" @click="addGreeting">Add greeting</button>
                       </template>
                     </reorderable-list>
-                    <label :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
+                    <label class="ui-card" :class="{ 'changed-field': greetingChanged(characterGreetingIndex) }">
                       <div class="field-head">
                         <span>Greeting</span>
                         <span class="field-count">{{ characterFieldCount('greeting') }}</span>
@@ -641,32 +641,32 @@
                             <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
                             <span class="message-time">{{ greetingPreviewDate() }}</span>
                           </header>
-                          <div class="message-body" v-html="greetingPreviewHtml"></div>
+                          <div class="markdown-content message-body" v-html="greetingPreviewHtml"></div>
                         </div>
                       </article>
                     </div>
                   </div>
                   <div v-show="characterEditTab === 'overrides'" class="form-grid">
-                    <label :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
                       <div class="field-head">
                         <span>System prompt</span>
                         <span class="field-count">{{ characterFieldCount('system_prompt') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.system_prompt" rows="2" aria-label="System prompt"></textarea>
                     </label>
-                    <label :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
                       <div class="field-head">
                         <span title="Sent after the chat history, near the end of the prompt. This is the card's official post-history instructions field.">Post-history instructions</span>
                         <span class="field-count">{{ characterFieldCount('post_history_instructions') }}</span>
                       </div>
                       <textarea v-autosize v-model="characterEditForm.post_history_instructions" rows="2" aria-label="Post-history instructions"></textarea>
                     </label>
-                    <div class="author-note-default" :class="{ 'changed-field': characterFieldChanged('author_note') }">
+                    <div class="ui-card author-note-default" :class="{ 'changed-field': characterFieldChanged('author_note') }">
                       <div class="field-head author-note-head">
                         <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's Note</span>
                         <div class="author-note-controls">
-                          <div class="context-role-group" :class="{ 'changed-field': characterFieldChanged('author_note_role') }" role="group" aria-label="Author's note role">
-                            <button v-for="role in contextRoleOptions" :key="role.id" type="button" class="context-role-button" :class="{ active: characterEditForm.author_note_role === role.id }" :aria-pressed="characterEditForm.author_note_role === role.id" @click="characterEditForm.author_note_role = role.id">{{ role.label }}</button>
+                          <div class="segmented" :class="{ 'changed-field': characterFieldChanged('author_note_role') }" role="group" aria-label="Author's note role">
+                            <button v-for="role in contextRoleOptions" :key="role.id" type="button" class="segmented-btn" :class="{ active: characterEditForm.author_note_role === role.id }" :aria-pressed="characterEditForm.author_note_role === role.id" @click="characterEditForm.author_note_role = role.id">{{ role.label }}</button>
                           </div>
                           <span class="author-note-depth-label">at depth</span>
                           <input v-model.number="characterEditForm.author_note_depth" class="author-note-depth" :class="{ 'changed-field': characterFieldChanged('author_note_depth') }" type="number" min="0" max="1000" step="1" aria-label="Author's note depth">
@@ -676,15 +676,15 @@
                       </div>
                       <textarea v-autosize v-model="characterEditForm.author_note" rows="2" aria-label="Author's note"></textarea>
                     </div>
-                    <div class="context-override" :class="{ 'changed-field': characterFieldChanged('context_override') }">
+                    <div class="override-card context-override" :class="{ 'changed-field': characterFieldChanged('context_override') }">
                       <div class="context-override-head">
                         <span class="context-override-title">Context builder override</span>
                         <small>When speaking to this character, ignore the active context builder and use this one instead.</small>
                       </div>
                       <div class="context-override-body">
                         <span class="context-override-name">{{ contextOverrideInfo ? contextOverrideInfo.name : 'None' }}</span>
-                        <button type="button" class="ghost" :disabled="!contextActive" @click="setContextOverride">Set</button>
-                        <button type="button" class="ghost" :disabled="!characterEditForm.context_override" @click="clearContextOverride">Unset</button>
+                        <button type="button" class="btn btn-ghost btn-sm" :disabled="!contextActive" @click="setContextOverride">Set</button>
+                        <button type="button" class="btn btn-ghost btn-sm" :disabled="!characterEditForm.context_override" @click="clearContextOverride">Unset</button>
                       </div>
                     </div>
                   </div>
@@ -703,13 +703,13 @@
                     ></extension-anchor>
                   </div>
                   <div v-show="characterEditTab === 'metadata'" class="form-grid">
-                    <label :class="{ 'changed-field': characterFieldChanged('tags') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('tags') }">
                       <div class="field-head">
                         <span>Tags to Embed</span>
                       </div>
                       <input v-model="characterEditForm.tags" type="text" placeholder="tag one, tag two" aria-label="Tags to embed">
                     </label>
-                    <label :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
+                    <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
                       <div class="field-head">
                         <span>Creator's Notes</span>
                       </div>
@@ -722,18 +722,18 @@
                   </div>
                   <div v-show="characterEditTab === 'persona'" class="form-grid">
                     <p class="muted persona-help">Personas represent you in chats and prompts.</p>
-                    <label class="checkbox" :class="{ 'changed-field': characterFieldChanged('persona') }">
+                    <label class="ui-card checkbox" :class="{ 'changed-field': characterFieldChanged('persona') }">
                       <input v-model="characterEditForm.persona" type="checkbox" aria-label="Allow using this card as a persona">
                       <span>Allow using this card as a persona</span>
                     </label>
-                    <div class="persona-field-options">
+                    <div class="ui-card persona-field-options">
                       <span class="persona-field-title">When used as persona, put those in context:</span>
                       <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox" :class="{ 'changed-field': personaFieldChanged(field.id) }">
                         <input v-model="characterEditForm.persona_fields" type="checkbox" :value="field.id" :aria-label="field.label">
                         <span>{{ field.label }}</span>
                       </label>
                     </div>
-                    <div class="persona-override" :class="{ 'changed-field': characterFieldChanged('persona_override') }">
+                    <div class="override-card persona-override" :class="{ 'changed-field': characterFieldChanged('persona_override') }">
                       <div class="persona-override-head">
                         <span class="persona-field-title">Persona override</span>
                         <small>When speaking to this character, ignore the active persona and use this one instead.</small>
@@ -745,8 +745,8 @@
                           <template v-else>?</template>
                         </span>
                         <span class="persona-override-name">{{ personaOverrideInfo ? personaOverrideInfo.name : 'None' }}</span>
-                        <button type="button" class="ghost" :disabled="!uiSettings.personaId" @click="setPersonaOverride">Set</button>
-                        <button type="button" class="ghost" :disabled="!characterEditForm.persona_override" @click="clearPersonaOverride">Unset</button>
+                        <button type="button" class="btn btn-ghost btn-sm" :disabled="!uiSettings.personaId" @click="setPersonaOverride">Set</button>
+                        <button type="button" class="btn btn-ghost btn-sm" :disabled="!characterEditForm.persona_override" @click="clearPersonaOverride">Unset</button>
                       </div>
                     </div>
                   </div>
@@ -754,39 +754,39 @@
               </form>
               <div v-else class="empty-state">
                 <p class="empty">Select a character to edit.</p>
-                <button v-if="!characterPanelOpen" type="button" class="secondary-button" @click="toggleCharacters">Show characters</button>
+                <button v-if="!characterPanelOpen" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
               </div>
             </div>
           </section>
 
           <section v-show="activeTab === 'connections'" class="tab-panel settings-tab">
-            <div class="connections-layout">
-              <aside class="connection-list">
+            <div class="split-layout connections-layout">
+              <aside class="split-nav connection-list">
                 <div v-if="providers.length" class="list">
-                  <button v-for="provider in providers" :key="provider.id" type="button" class="list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
+                  <button v-for="provider in providers" :key="provider.id" type="button" class="selectable list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
                     <span class="item-title">{{ provider.id }}</span>
                     <span class="chat-meta">{{ provider.baseUrl }}</span>
                     <span class="connection-tags">
-                      <span v-if="provider.id === activeProviderId" class="tag">active</span>
-                      <span v-if="provider.hasApiKey" class="tag">key stored</span>
-                      <span v-if="provider.defaultModel" class="tag model">{{ provider.defaultModel }}</span>
+                      <span v-if="provider.id === activeProviderId" class="badge badge-filled badge-upper">active</span>
+                      <span v-if="provider.hasApiKey" class="badge badge-filled badge-upper">key stored</span>
+                      <span v-if="provider.defaultModel" class="badge badge-filled">{{ provider.defaultModel }}</span>
                     </span>
                   </button>
                 </div>
                 <p v-else class="empty">No connections yet.</p>
-                <button type="button" class="list-item new-connection-item" @click="startNewProvider">
+                <button type="button" class="selectable list-item new-connection-item btn-dashed" @click="startNewProvider">
                   <span class="item-title">New connection</span>
                   <span class="chat-preview">Add an endpoint</span>
                 </button>
               </aside>
 
-              <form class="connection-form" @submit.prevent="saveProvider">
+              <form class="split-body connection-form" @submit.prevent="saveProvider">
                 <div class="connection-actions">
                   <div class="connection-actions-left">
                     <button
                       v-if="providerOriginalId !== null && !providerIsActive"
                       type="button"
-                      class="secondary-button"
+                      class="btn btn-secondary"
                       :disabled="providerSaving"
                       title="Use this connection for requests"
                       @click="activateProvider"
@@ -797,16 +797,16 @@
                     <button
                       v-if="providerHasChanges && providerOriginalId !== null"
                       type="button"
-                      class="secondary-button"
+                      class="btn btn-secondary"
                       :disabled="providerSaving"
                       title="Revert unsaved changes"
                       @click="revertProviderChanges"
                     >Revert</button>
-                    <button v-if="providerHasChanges" type="submit" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
+                    <button v-if="providerHasChanges" type="submit" class="btn btn-primary" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
                     <button
                       v-if="providerOriginalId !== null"
                       type="button"
-                      class="icon-button connection-delete"
+                      class="icon-button is-danger connection-delete"
                       :disabled="providerSaving"
                       title="Delete connection"
                       aria-label="Delete connection"
@@ -871,7 +871,7 @@
                   <label
                     v-for="option in providerConnectionOptions"
                     :key="option.name"
-                    class="settings-option"
+                    class="option-card settings-option"
                     :class="{ 'changed-field': providerFieldChanges.options }"
                   >
                     <input v-model="providerForm.options[option.name]" type="checkbox" :aria-label="option.label">
@@ -885,13 +885,13 @@
                 <label :class="{ 'changed-field': providerFieldChanges.defaultParams }">
                   <div class="field-head">
                     <span>Request parameters</span>
-                    <button v-if="providerParameterFields.length" type="button" class="ghost parameter-edit-button" @click="openParameterDialog">Edit...</button>
+                    <button v-if="providerParameterFields.length" type="button" class="btn btn-ghost btn-sm parameter-edit-button" @click="openParameterDialog">Edit...</button>
                   </div>
                   <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
                 </label>
 
                 <div class="connection-test-actions">
-                  <button type="button" class="secondary-button" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
+                  <button type="button" class="btn btn-secondary" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
                 </div>
 
                 <div v-if="providerError || providerTestError" class="connection-test error">
@@ -928,9 +928,9 @@
           </section>
 
           <section v-show="activeTab === 'extensions'" class="tab-panel settings-tab">
-            <div class="settings-scroll">
+            <div class="tab-scroll">
               <div v-if="extensionsList.length" class="extension-list">
-                <label v-for="extension in extensionsList" :key="extension.id" class="extension-item">
+                <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item">
                   <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
                   <span class="extension-info">
                     <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
@@ -942,19 +942,19 @@
               <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
               <p class="muted">Apply saves changes and reloads the page.</p>
               <div class="modal-footer">
-                <button type="button" class="context-apply" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
+                <button type="button" class="btn btn-primary" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
               </div>
             </div>
           </section>
 
           <section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
-            <div class="settings-scroll">
+            <div class="tab-scroll">
               <div v-if="toolGroups.length" class="extension-list">
-                <div v-for="group in toolGroups" :key="group.id" class="extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
+                <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
                   <div class="tool-group-head">
                     <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
-                    <div class="action-button-placement tool-state-picker" :class="{ saving: toolsSaving }" role="group" :aria-label="'Availability for ' + group.name">
-                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="action-placement-button" :class="{ active: group.selection === option.id }" :disabled="toolsSaving || ((option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted))" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
+                    <div class="segmented tool-state-picker" :class="{ saving: toolsSaving }" role="group" :aria-label="'Availability for ' + group.name">
+                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: group.selection === option.id }" :disabled="toolsSaving || ((option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted))" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
                     </div>
                   </div>
                   <span class="extension-divider" aria-hidden="true"></span>
@@ -969,12 +969,12 @@
               <p v-if="toolsError" class="error">{{ toolsError }}</p>
               <div v-if="enabledToolDefinitionViews.length" class="tool-definition-block">
                 <details class="tool-definitions">
-                  <summary>Tool definitions <span class="tool-definitions-count">{{ enabledToolDefinitionViews.length }}</span></summary>
+                  <summary>Tool definitions <span class="badge badge-plain">{{ enabledToolDefinitionViews.length }}</span></summary>
                   <div class="tool-definitions-list">
-                    <article v-for="tool in enabledToolDefinitionViews" :key="tool.name" class="tool-definition">
+                    <article v-for="tool in enabledToolDefinitionViews" :key="tool.name" class="ui-card tool-definition">
                       <header class="tool-definition-head">
                         <span class="tool-definition-name">{{ tool.name }}<span v-if="tool.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
-                        <span v-if="tool.type" class="tool-definition-type">{{ tool.type }}</span>
+                        <span v-if="tool.type" class="badge badge-plain badge-upper">{{ tool.type }}</span>
                       </header>
                       <p v-if="tool.description" class="tool-definition-description">{{ tool.description }}</p>
                       <div v-if="tool.parameters.length" class="tool-definition-params">
@@ -1002,7 +1002,7 @@
           </section>
 
           <section v-show="activeTab === 'context-builder'" class="tab-panel settings-tab">
-            <div class="settings-scroll context-builder">
+            <div class="tab-scroll context-builder">
               <header class="context-builder-head">
                 <h2>Context Builder</h2>
                 <div class="context-toolbar">
@@ -1010,19 +1010,19 @@
                     <select class="context-select" :value="contextOriginalName" aria-label="Context builder" @change="changeContext">
                       <option v-for="entry in contexts" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
                     </select>
-                    <button type="button" class="context-icon-button" title="Add context builder" aria-label="Add context builder" :disabled="contextSaving" @click="createContext">+</button>
-                    <button type="button" class="context-icon-button" title="Rename context builder" aria-label="Rename context builder" :disabled="contextSaving || !contextOriginalName" @click="renameContext">
+                    <button type="button" class="icon-button is-bordered context-icon-button" title="Add context builder" aria-label="Add context builder" :disabled="contextSaving" @click="createContext">+</button>
+                    <button type="button" class="icon-button is-bordered context-icon-button" title="Rename context builder" aria-label="Rename context builder" :disabled="contextSaving || !contextOriginalName" @click="renameContext">
                       <span class="icon icon-rename" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="context-icon-button" title="Delete context builder" aria-label="Delete context builder" :disabled="contextSaving || !contextOriginalName" @click="deleteContext">
+                    <button type="button" class="icon-button is-bordered context-icon-button" title="Delete context builder" aria-label="Delete context builder" :disabled="contextSaving || !contextOriginalName" @click="deleteContext">
                       <span class="icon icon-delete" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="secondary-button" @click="triggerContextImport">Import</button>
-                    <button type="button" class="secondary-button" @click="exportContext">Export</button>
+                    <button type="button" class="btn btn-secondary" @click="triggerContextImport">Import</button>
+                    <button type="button" class="btn btn-secondary" @click="exportContext">Export</button>
                   </div>
                   <div v-if="contextHasChanges" class="context-toolbar-right">
-                    <button type="button" class="context-apply" :disabled="contextSaving" @click="applyContext">Apply</button>
-                    <button type="button" class="secondary-button" :disabled="contextSaving" @click="revertContext">Revert</button>
+                    <button type="button" class="btn btn-primary" :disabled="contextSaving" @click="applyContext">Apply</button>
+                    <button type="button" class="btn btn-secondary" :disabled="contextSaving" @click="revertContext">Revert</button>
                   </div>
                 </div>
                 <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden" @change="importContextFile">
@@ -1031,11 +1031,11 @@
               <p v-if="contextError" class="error">{{ contextError }}</p>
 
               <div class="edit-tabs" role="tablist" aria-label="Context builder sections">
-                <button type="button" class="edit-tab" :class="{ active: contextBuilderTab === 'layout' }" role="tab" :aria-selected="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @click="selectContextBuilderTab('layout')">
+                <button type="button" class="selectable edit-tab" :class="{ active: contextBuilderTab === 'layout' }" role="tab" :aria-selected="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @click="selectContextBuilderTab('layout')">
                   <span class="icon icon-context-layout" aria-hidden="true"></span>
                   Context Layout
                 </button>
-                <button type="button" class="edit-tab" :class="{ active: contextBuilderTab === 'prompts' }" role="tab" :aria-selected="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @click="selectContextBuilderTab('prompts')">
+                <button type="button" class="selectable edit-tab" :class="{ active: contextBuilderTab === 'prompts' }" role="tab" :aria-selected="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @click="selectContextBuilderTab('prompts')">
                   <span class="icon icon-context-prompts" aria-hidden="true"></span>
                   Prompt Overrides
                 </button>
@@ -1050,16 +1050,16 @@
                   @reorder="reorderContextBlocks"
                 >
                   <template #default="{ draggingIndex, wouldMove, start, end }">
-                  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), dragging: wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), changed: contextBlockChanged(block) }">
+                  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
                     <div class="context-handle" :class="{ 'has-toggle': contextBlockCanToggle(block) }">
-                      <span class="context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                      <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                       <button v-if="contextBlockCanToggle(block)" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
                     </div>
 
                     <div v-if="!isFixedContextBlock(block)" class="context-block-main">
                       <div v-if="block.kind === 'comment' && !block.label" class="context-comment-row">
                         <textarea v-autosize v-model="block.text" rows="1" class="context-block-text" placeholder="Comment" aria-label="Comment"></textarea>
-                        <button type="button" class="context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
+                        <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
                           <span class="icon icon-delete" aria-hidden="true"></span>
                         </button>
                       </div>
@@ -1067,10 +1067,10 @@
                         <div class="context-block-head">
                           <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}</span>
                           <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
-                          <div v-if="contextBlockCanEditRole(block)" class="context-role-group" role="group" aria-label="Role">
-                            <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>
+                          <div v-if="contextBlockCanEditRole(block)" class="segmented" role="group" aria-label="Role">
+                            <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>
                           </div>
-                          <button v-if="contextBlockRemovable(block)" type="button" class="context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
+                          <button v-if="contextBlockRemovable(block)" type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
                             <span class="icon icon-delete" aria-hidden="true"></span>
                           </button>
                         </div>
@@ -1091,9 +1091,9 @@
                   </article>
 
                   <div class="context-add-row">
-                    <button type="button" class="context-add-block" @click="addContextBlock('text')">+ Text</button>
-                    <button type="button" class="context-add-block" @click="addContextBlock('comment')">+ Comment</button>
-                    <button type="button" class="context-add-block" @click="addContextBlock('field')">+ Field</button>
+                    <button type="button" class="btn btn-dashed context-add-block" @click="addContextBlock('text')">+ Text</button>
+                    <button type="button" class="btn btn-dashed context-add-block" @click="addContextBlock('comment')">+ Comment</button>
+                    <button type="button" class="btn btn-dashed context-add-block" @click="addContextBlock('field')">+ Field</button>
                   </div>
 
                   </template>
@@ -1103,32 +1103,32 @@
                 <div v-show="contextBuilderTab === 'prompts'" class="context-builder-panel">
                 <div class="context-prompt-list">
                   <template v-for="entry in contextPromptEntries" :key="entry.key">
-                  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ changed: contextPromptChanged(entry.key) }">
+                  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ 'changed-field': contextPromptChanged(entry.key) }">
                     <div class="context-handle">
                       <button type="button" class="context-toggle" :class="{ on: contextDoc.prompts[entry.key].enabled === true }" :aria-pressed="contextDoc.prompts[entry.key].enabled === true" :title="contextDoc.prompts[entry.key].enabled === true ? 'Use this prompt override' : 'Use the default prompt'" @click="toggleContextPrompt(entry.key)">{{ contextDoc.prompts[entry.key].enabled === true ? 'ON' : 'OFF' }}</button>
                     </div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
                         <span class="context-prompt-title" :title="entry.description">{{ entry.label }}</span>
-                        <button v-if="contextPromptRevertable(entry.key)" type="button" class="context-revert" title="Revert to default" aria-label="Revert to default" @click="revertLifecyclePrompt(entry.key)">
+                        <button v-if="contextPromptRevertable(entry.key)" type="button" class="icon-button is-sm context-revert" title="Revert to default" aria-label="Revert to default" @click="revertLifecyclePrompt(entry.key)">
                           <span class="icon icon-refresh" aria-hidden="true"></span>
                         </button>
                         <span class="spacer"></span>
-                        <div v-if="!entry.hideRole" class="context-role-group" role="group" aria-label="Role">
-                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
+                        <div v-if="!entry.hideRole" class="segmented" role="group" aria-label="Role">
+                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
                         </div>
                       </div>
                       <textarea v-autosize :value="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label" @input="setContextPromptText(entry.key, $event.target.value)"></textarea>
                     </div>
                   </article>
                   </template>
-                  <article v-if="contextDoc.systemMessage" class="context-prompt" :class="{ changed: contextSystemMessageChanged() }">
+                  <article v-if="contextDoc.systemMessage" class="context-prompt" :class="{ 'changed-field': contextSystemMessageChanged() }">
                     <div class="context-handle" aria-hidden="true"></div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
                         <span class="context-prompt-title" title="Wraps system messages that appear after the start of the context, so they can be sent with the user role.">System Message</span>
                         <span class="spacer"></span>
-                        <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetSystemMessage">
+                        <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Reset to default" aria-label="Reset to default" @click="resetSystemMessage">
                           <span class="icon icon-delete" aria-hidden="true"></span>
                         </button>
                       </div>
@@ -1137,16 +1137,16 @@
                       <textarea v-autosize v-model="contextDoc.systemMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                     </div>
                   </article>
-                  <article v-if="contextDoc.lorebookMessage" class="context-prompt" :class="{ changed: contextLorebookMessageChanged() }">
+                  <article v-if="contextDoc.lorebookMessage" class="context-prompt" :class="{ 'changed-field': contextLorebookMessageChanged() }">
                     <div class="context-handle" aria-hidden="true"></div>
                     <div class="context-prompt-main">
                       <div class="context-prompt-head">
                         <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook Message</span>
                         <span class="spacer"></span>
-                        <div class="context-role-group" role="group" aria-label="Lorebook message role">
-                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="context-role-button" :class="{ active: contextDoc.lorebookMessage.role === option.id }" :aria-pressed="contextDoc.lorebookMessage.role === option.id" title="Role used for lorebook entries" @click="contextDoc.lorebookMessage.role = option.id">{{ option.label }}</button>
+                        <div class="segmented" role="group" aria-label="Lorebook message role">
+                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.lorebookMessage.role === option.id }" :aria-pressed="contextDoc.lorebookMessage.role === option.id" title="Role used for lorebook entries" @click="contextDoc.lorebookMessage.role = option.id">{{ option.label }}</button>
                         </div>
-                        <button type="button" class="context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLorebookMessage">
+                        <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLorebookMessage">
                           <span class="icon icon-delete" aria-hidden="true"></span>
                         </button>
                       </div>
@@ -1171,80 +1171,80 @@
           </section>
 
           <section v-show="activeTab === 'settings'" class="tab-panel settings-tab">
-            <div class="settings-layout">
-              <aside class="settings-nav">
+            <div class="split-layout settings-layout">
+              <aside class="split-nav settings-nav">
                 <input v-model="settingsSearch" type="search" class="settings-search" placeholder="Search settings" aria-label="Search settings">
                 <nav class="settings-categories">
                   <div v-for="group in visibleSettingsGroups" :key="group.id" class="settings-category-group">
-                    <span class="settings-category-heading">{{ group.label }}</span>
-                    <button v-for="category in group.categories" :key="category.id" type="button" class="settings-category" :class="{ active: settingsCategory === category.id }" @click="selectSettingsCategory(category.id)">{{ category.label }}</button>
+                    <span class="section-heading settings-category-heading">{{ group.label }}</span>
+                    <button v-for="category in group.categories" :key="category.id" type="button" class="selectable settings-category" :class="{ active: settingsCategory === category.id }" @click="selectSettingsCategory(category.id)">{{ category.label }}</button>
                   </div>
                   <p v-if="!visibleSettingsGroups.length" class="empty">No settings found.</p>
                 </nav>
               </aside>
-              <div class="settings-body">
+              <div class="split-body settings-body">
                 <p v-if="uiSettingsError" class="error">{{ uiSettingsError }}</p>
                 <header class="settings-head">
                   <h2>{{ activeSettingsCategory && settingsCategoryVisible ? activeSettingsCategory.label : 'Settings' }}</h2>
                   <div v-if="settingsHasChanges" class="settings-head-actions">
-                    <button type="button" class="context-apply" :disabled="settingsSaving" @click="applySettings">Apply</button>
-                    <button type="button" class="secondary-button" :disabled="settingsSaving" @click="revertSettings">Revert</button>
+                    <button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="applySettings">Apply</button>
+                    <button type="button" class="btn btn-secondary" :disabled="settingsSaving" @click="revertSettings">Revert</button>
                   </div>
                 </header>
                 <template v-if="activeSettingsCategory && settingsCategoryVisible">
                   <div v-if="settingsCategory === 'interface'" class="settings-options">
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('fontScale') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('fontScale') }">
                       <span class="settings-field-head">
                         <span>Font Scale (x)</span>
                       </span>
                       <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale"></slider-input>
                     </label>
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
                       <span>Custom CSS</span>
                       <small>Applied to the whole app.</small>
                       <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
                     </label>
                   </div>
                   <div v-else-if="settingsCategory === 'chat'" class="settings-options">
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">
                       <input type="checkbox" v-model="settingsDraft.autoLoadLastChat" aria-label="Restore Last Chat">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Restore Last Chat</span>
                         <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
                       </span>
                     </label>
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
                       <input type="checkbox" v-model="settingsDraft.allowImages" aria-label="Show Images">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Show Images</span>
                         <span class="settings-option-description">Render image links in messages and previews.</span>
                       </span>
                     </label>
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
                       <input type="checkbox" v-model="settingsDraft.renderChatHtml" aria-label="Render HTML in Chat">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Render HTML in Chat</span>
                         <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
                       </span>
                     </label>
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('chatWidth') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('chatWidth') }">
                       <span class="settings-field-head">
                         <span>Chat Width (%)</span>
                         <span class="muted">{{ settingsDraft.chatWidth }}%</span>
                       </span>
                       <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
                     </label>
-                    <div class="settings-field" :class="{ 'changed-field': settingsFieldChanged('reasoningMode') }">
+                    <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('reasoningMode') }">
                       <span class="settings-field-head">
                         <span>Show reasoning</span>
                       </span>
-                      <div class="action-button-placement reasoning-mode-group" role="group" aria-label="Show reasoning">
-                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
-                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
-                        <button type="button" class="action-placement-button" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
+                      <div class="segmented reasoning-mode-group" role="group" aria-label="Show reasoning">
+                        <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
+                        <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
+                        <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
                       </div>
                     </div>
-                    <div class="settings-field">
+                    <div class="ui-card settings-field">
                       <span class="settings-field-head">
                         <span>Text Styles</span>
                       </span>
@@ -1260,7 +1260,7 @@
                         <tbody>
                           <tr v-for="row in textStyleRows" :key="row.key">
                             <th scope="row">
-                              <div class="message-body text-style-sample" :style="textStylePreviewStyle(row.key)">
+                              <div class="markdown-content message-body text-style-sample" :style="textStylePreviewStyle(row.key)">
                                 <span v-if="row.key === 'plain'">Plain</span>
                                 <span v-else-if="row.key === 'quoted'" class="quoted">"Quoted"</span>
                                 <template v-else-if="row.key === 'italic'"><span>*</span><em>Italic</em><span>*</span></template>
@@ -1312,8 +1312,8 @@
                             <span class="text-style-alpha-label">Alpha</span>
                           </div>
                           <div class="text-style-picker-actions">
-                            <button type="button" class="secondary-button" @click="clearTextStylePickerColor">Clear</button>
-                            <button type="button" class="secondary-button" @click="closeTextStylePicker">Done</button>
+                            <button type="button" class="btn btn-secondary" @click="clearTextStylePickerColor">Clear</button>
+                            <button type="button" class="btn btn-secondary" @click="closeTextStylePicker">Done</button>
                           </div>
                         </div>
                       </div>
@@ -1323,14 +1323,14 @@
                     </div>
                   </div>
                   <div v-else-if="settingsCategory === 'buttons'" class="settings-options">
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('hideMessageButtons') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('hideMessageButtons') }">
                       <input type="checkbox" v-model="settingsDraft.hideMessageButtons" aria-label="Hide Message Buttons Until Hover">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Hide Message Buttons Until Hover</span>
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
                     </label>
-                    <div class="settings-field">
+                    <div class="ui-card settings-field">
                       <span class="settings-field-head">
                         <span>Message Buttons</span>
                       </span>
@@ -1342,14 +1342,14 @@
                         @reorder="reorderActionButtons"
                       >
                         <template #default="{ draggingIndex, wouldMove, start, end }">
-                        <div v-for="(item, index) in settingsActionButtonCatalog" :key="item.id" class="action-button-row" :class="{ dragging: wouldMove && draggingIndex === index, 'changed-field': settingsActionButtonChanged(item) }">
-                          <span class="action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                        <div v-for="(item, index) in settingsActionButtonCatalog" :key="item.id" class="action-button-row" :class="{ 'is-dragging': wouldMove && draggingIndex === index, 'changed-field': settingsActionButtonChanged(item) }">
+                          <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
-                          <div v-if="item.kind !== 'dropdown'" class="action-button-placement" role="group" :aria-label="`${item.label} placement`">
-                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="action-placement-button is-mini" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
+                          <div v-if="item.kind !== 'dropdown'" class="segmented" role="group" :aria-label="`${item.label} placement`">
+                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
                               <span v-if="option.label">{{ option.label }}</span>
-                              <span v-if="option.icon" class="icon action-placement-icon" :class="option.icon" aria-hidden="true"></span>
+                              <span v-if="option.icon" class="icon segmented-icon" :class="option.icon" aria-hidden="true"></span>
                             </button>
                           </div>
                         </div>
@@ -1358,7 +1358,7 @@
                     </div>
                   </div>
                   <div v-else-if="settingsCategory === 'characters'" class="settings-options">
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('characterPageSize') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('characterPageSize') }">
                       <span class="settings-field-head">
                         <span>Characters Per Page</span>
                         <span class="muted">{{ settingsDraft.characterPageSize }}</span>
@@ -1366,7 +1366,7 @@
                       <input type="number" min="5" max="200" step="1" v-model.number="settingsDraft.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
                       <small>How many characters the character list shows on each page.</small>
                     </label>
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('renderNotesHtml') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderNotesHtml') }">
                       <input type="checkbox" v-model="settingsDraft.renderNotesHtml" aria-label="Render HTML in Creator's Notes">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Render HTML in Creator's Notes</span>
@@ -1376,10 +1376,10 @@
                   </div>
                   <div v-else-if="settingsCategory === 'toast'" class="settings-options">
                     <div class="toast-demo-actions">
-                      <button type="button" class="ghost" @click="showErrorToast">Show error toast</button>
-                      <button type="button" class="ghost" @click="showInfoToast">Show info toast</button>
+                      <button type="button" class="btn btn-ghost btn-sm" @click="showErrorToast">Show error toast</button>
+                      <button type="button" class="btn btn-ghost btn-sm" @click="showInfoToast">Show info toast</button>
                     </div>
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('toastDuration') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('toastDuration') }">
                       <span class="settings-field-head">
                         <span>Toast Duration (s)</span>
                         <span class="muted">{{ settingsDraft.toastDuration }}</span>
@@ -1387,7 +1387,7 @@
                       <slider-input :model-value="settingsDraft.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration"></slider-input>
                       <small>How long a toast stays on screen before it leaves.</small>
                     </label>
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('toastAnimation') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('toastAnimation') }">
                       <span class="settings-field-head">
                         <span>Animation Speed (ms)</span>
                         <span class="muted">{{ settingsDraft.toastAnimation }}</span>
@@ -1397,21 +1397,21 @@
                     </label>
                   </div>
                   <div v-else-if="settingsCategory === 'context'" class="settings-options">
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('lorebooksEnabled') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('lorebooksEnabled') }">
                       <input type="checkbox" v-model="settingsDraft.lorebooksEnabled" aria-label="Enable Lorebooks">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Enable Lorebooks</span>
                         <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
                       </span>
                     </label>
-                    <label class="settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
+                    <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
                       <input type="checkbox" v-model="settingsDraft.allowDisruptiveContext" aria-label="Allow disruptive context positioning">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Allow disruptive context positioning</span>
                         <span class="settings-option-description">When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.</span>
                       </span>
                     </label>
-                    <label class="settings-field" :class="{ 'changed-field': settingsFieldChanged('maxContextDepth') }">
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('maxContextDepth') }">
                       <span class="settings-field-head">
                         <span>Max insertion depth</span>
                         <span class="muted">Using {{ settingsDraft.maxContextDepth }}</span>
@@ -1419,7 +1419,7 @@
                       <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
                       <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
                     </label>
-                    <label v-if="contextDoc" class="settings-field" :class="{ 'changed-field': contextMergeChanged() }">
+                    <label v-if="contextDoc" class="ui-card settings-field" :class="{ 'changed-field': contextMergeChanged() }">
                       <span class="settings-field-head">
                         <span>Merge Mode</span>
                         <span class="muted">{{ contextMergeDescription }}</span>
@@ -1491,7 +1491,7 @@
               </select>
             </div>
             <div v-if="characters.length" class="character-list">
-              <button v-for="character in characters" :key="character.id" type="button" class="character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
+              <button v-for="character in characters" :key="character.id" type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
                 <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
                   <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
                   <template v-else>{{ initial(character.name) }}</template>
@@ -1499,7 +1499,7 @@
                 <span class="character-info">
                   <span class="item-title">{{ character.name }}</span>
                   <span v-if="character.creatorNotes" class="character-sub" :title="character.creatorNotes">{{ character.creatorNotes }}</span>
-                  <span v-if="!character.hasCard" class="tag">chats only</span>
+                  <span v-if="!character.hasCard" class="badge badge-filled badge-upper">chats only</span>
                   <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
                 </span>
               </button>
@@ -1512,9 +1512,9 @@
               <p>Create one with the plus button above.</p>
             </div>
             <div v-if="characterPageCount > 1" class="character-pager">
-              <button type="button" class="ghost" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">Prev</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">Prev</button>
               <span class="muted">{{ characterPage }} / {{ characterPageCount }}</span>
-              <button type="button" class="ghost" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">Next</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">Next</button>
             </div>
           </div>
         </aside>
@@ -1528,14 +1528,14 @@
           </header>
           <div class="panel-body">
             <div v-if="personas.length" class="character-list">
-              <button v-for="persona in personas" :key="persona.id" type="button" class="character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
+              <button v-for="persona in personas" :key="persona.id" type="button" class="selectable character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
                 <span class="avatar" :class="{ 'avatar-image': persona.hasAvatar }" aria-hidden="true">
                   <img v-if="persona.hasAvatar" :src="persona.avatarUrl" alt="">
                   <template v-else>{{ initial(persona.name) }}</template>
                 </span>
                 <span class="character-info">
                   <span class="item-title">{{ persona.name }}</span>
-                  <span v-if="uiSettings.personaId === persona.id" class="tag">active</span>
+                  <span v-if="uiSettings.personaId === persona.id" class="badge badge-filled badge-upper">active</span>
                 </span>
               </button>
             </div>
@@ -1599,8 +1599,8 @@
             </label>
             <p v-if="characterError" class="error">{{ characterError }}</p>
             <div class="modal-footer">
-              <button type="button" class="ghost" @click="closeCharacterModal">Cancel</button>
-              <button type="submit" :disabled="characterSaving || !newCharacterName">Create character</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="closeCharacterModal">Cancel</button>
+              <button type="submit" class="btn btn-primary" :disabled="characterSaving || !newCharacterName">Create character</button>
             </div>
           </form>
         </section>
@@ -1616,7 +1616,7 @@
           </header>
           <div class="modal-body">
             <section v-for="group in providerParameterGroups" :key="group.name" class="parameter-group">
-              <h3 class="parameter-group-title">{{ group.name }}</h3>
+              <h3 class="section-heading parameter-group-title">{{ group.name }}</h3>
               <div class="parameter-grid">
                 <label v-for="field in group.fields" :key="field.name" class="parameter-field" :class="{ 'parameter-field-wide': isWideParameter(field) }" :title="field.description || null">
                   <div class="field-head">
@@ -1639,15 +1639,15 @@
               </div>
             </section>
             <section class="parameter-group">
-              <h3 class="parameter-group-title">Extra parameters</h3>
+              <h3 class="section-heading parameter-group-title">Extra parameters</h3>
               <textarea v-model="parameterDialogExtra" rows="8" spellcheck="false" aria-label="Extra parameters JSON"></textarea>
             </section>
             <p v-if="parameterDialogError" class="error">{{ parameterDialogError }}</p>
           </div>
           <div class="modal-footer parameter-dialog-footer">
             <span class="spacer"></span>
-            <button type="button" class="ghost" @click="closeParameterDialog">Cancel</button>
-            <button type="button" class="context-apply" @click="saveParameterDialog">Apply</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="closeParameterDialog">Cancel</button>
+            <button type="button" class="btn btn-primary" @click="saveParameterDialog">Apply</button>
           </div>
         </section>
       </div>

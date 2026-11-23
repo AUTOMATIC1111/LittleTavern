@@ -485,7 +485,7 @@ export async function setup(api, extension) {
   const ContextTab = {
     props: ['context'],
     template: `
-      <div class="context-tab">
+      <div class="tab-scroll context-tab">
         <header class="context-head">
           <h2>{{ targetTitle }}</h2>
           <p>{{ context.characterName }} · {{ context.userName }} · {{ context.messages.length }} prompt messages</p>
@@ -507,7 +507,7 @@ export async function setup(api, extension) {
             <div class="context-map-block">
               <div class="context-map-head">
                 <h3>Context map</h3>
-                <span class="context-token-count">{{ contextMap.total }} {{ contextMap.unit }}</span>
+                <span class="badge badge-plain context-token-count">{{ contextMap.total }} {{ contextMap.unit }}</span>
               </div>
               <div v-if="contextMap.matrix.length" class="context-matrix">
                 <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :class="{ 'context-cell-uncached': cell.cache === 'uncached' }" :style="cell.cache === 'uncached' ? { borderColor: cell.cacheColor } : null" :title="cell.tooltip">
@@ -520,7 +520,7 @@ export async function setup(api, extension) {
             <div class="context-map-block">
               <div class="context-map-head">
                 <h3>Response map</h3>
-                <span class="context-token-count">{{ responseMap.total }} {{ responseMap.unit }}</span>
+                <span class="badge badge-plain context-token-count">{{ responseMap.total }} {{ responseMap.unit }}</span>
               </div>
               <div v-if="responseMap.matrix.length" class="context-matrix">
                 <div v-for="cell in responseMap.matrix" :key="cell.index" class="context-cell" :title="cell.tooltip">
@@ -570,13 +570,13 @@ export async function setup(api, extension) {
         <details class="context-raw">
           <summary>Request</summary>
           <div class="context-messages">
-            <article v-if="toolNames.length" class="context-message tools">
+            <article v-if="toolNames.length" class="ui-card context-message tools">
               <span class="context-role">Tools</span>
               <ul class="context-tool-names">
                 <li v-for="name in toolNames" :key="name">{{ name }}</li>
               </ul>
             </article>
-            <article v-for="(entry, index) in context.messages" :key="index" class="context-message" :class="entry.role">
+            <article v-for="(entry, index) in context.messages" :key="index" class="ui-card context-message" :class="entry.role">
               <span class="context-role">{{ entry.role }}</span>
               <pre v-if="entry.reasoning_content" class="context-reasoning">{{ entry.reasoning_content }}</pre>
               <template v-if="Array.isArray(entry.content)">
@@ -597,29 +597,29 @@ export async function setup(api, extension) {
         </details>
 
         <details v-if="outputParts.length" class="context-raw">
-          <summary>Model output <span v-if="outputTotal > 0" class="context-token-count">{{ outputTotal }} tok</span></summary>
+          <summary>Model output <span v-if="outputTotal > 0" class="badge badge-plain context-token-count">{{ outputTotal }} tok</span></summary>
           <div class="context-messages">
             <template v-for="(entry, entryIndex) in outputView" :key="entryIndex">
               <template v-if="entry.type === 'tool'">
-                <article class="context-message context-part tool-call">
+                <article class="ui-card context-message context-part tool-call">
                   <div class="context-part-head">
                     <span class="context-role">tool call {{ entry.part.name }}</span>
-                    <span v-if="partCountLabel(entry.index, 'call')" class="context-token-count">{{ partCountLabel(entry.index, 'call') }}</span>
+                    <span v-if="partCountLabel(entry.index, 'call')" class="badge badge-plain context-token-count">{{ partCountLabel(entry.index, 'call') }}</span>
                   </div>
                   <pre v-if="entry.part.arguments" class="context-content">{{ entry.part.arguments }}</pre>
                 </article>
-                <article class="context-message context-part tool">
+                <article class="ui-card context-message context-part tool">
                   <div class="context-part-head">
                     <span class="context-role">result</span>
-                    <span v-if="partCountLabel(entry.index, 'result')" class="context-token-count">{{ partCountLabel(entry.index, 'result') }}</span>
+                    <span v-if="partCountLabel(entry.index, 'result')" class="badge badge-plain context-token-count">{{ partCountLabel(entry.index, 'result') }}</span>
                   </div>
                   <pre class="context-content">{{ entry.part.display || entry.part.result || entry.part.error }}</pre>
                 </article>
               </template>
-              <article v-else class="context-message context-part" :class="entry.type === 'text' ? 'response' : entry.type">
+              <article v-else class="ui-card context-message context-part" :class="entry.type === 'text' ? 'response' : entry.type">
                 <div class="context-part-head">
                   <span class="context-role">{{ entry.type === 'text' ? 'response' : partLabel(entry.part) }}</span>
-                  <span v-if="outputViewCount(entry)" class="context-token-count">{{ outputViewCount(entry) }} tok</span>
+                  <span v-if="outputViewCount(entry)" class="badge badge-plain context-token-count">{{ outputViewCount(entry) }} tok</span>
                 </div>
                 <pre class="context-content">{{ entry.type === 'text' ? entry.text : entry.part.text }}</pre>
               </article>
@@ -628,17 +628,17 @@ export async function setup(api, extension) {
         </details>
 
         <details v-if="rawResponse !== null" class="context-raw">
-          <summary>Final response text <span v-if="rawTotal > 0" class="context-token-count">{{ rawTotal }} tok</span></summary>
+          <summary>Final response text <span v-if="rawTotal > 0" class="badge badge-plain context-token-count">{{ rawTotal }} tok</span></summary>
           <div class="context-messages">
-            <article class="context-message assistant">
+            <article class="ui-card context-message assistant">
               <div v-if="rawReasoning" class="context-part-head">
                 <span class="context-role">reasoning</span>
-                <span v-if="rawCounts.reasoning !== null" class="context-token-count">{{ rawCounts.reasoning }} tok</span>
+                <span v-if="rawCounts.reasoning !== null" class="badge badge-plain context-token-count">{{ rawCounts.reasoning }} tok</span>
               </div>
               <pre v-if="rawReasoning" class="context-reasoning">{{ rawReasoning }}</pre>
               <div class="context-part-head">
                 <span class="context-role">response</span>
-                <span v-if="rawCounts.response !== null" class="context-token-count">{{ rawCounts.response }} tok</span>
+                <span v-if="rawCounts.response !== null" class="badge badge-plain context-token-count">{{ rawCounts.response }} tok</span>
               </div>
               <pre class="context-content">{{ rawResponse }}</pre>
             </article>
@@ -979,7 +979,7 @@ ${text}`;
 
   const ContextSettings = {
     template: `
-      <label class="settings-option" :class="{ 'changed-field': changed }">
+      <label class="option-card settings-option" :class="{ 'changed-field': changed }">
         <input
           type="checkbox"
           :checked="countReasoning"

@@ -28,11 +28,11 @@ function isHeaderLine(text) {
 const BreakTab = {
   props: ['comparison'],
   template: `
-    <div class="cache-alert-tab">
+    <div class="tab-scroll cache-alert-tab">
       <header class="cache-alert-head">
         <div class="cache-alert-title-row">
           <h2>Prompt cache break</h2>
-          <span class="cache-alert-badge" :title="'The previous request was seen at ' + formatTime(comparison.previousSeen)">
+          <span class="badge badge-filled cache-alert-badge" :title="'The previous request was seen at ' + formatTime(comparison.previousSeen)">
             Previous: {{ formatTime(comparison.previousSeen) }}
           </span>
         </div>
@@ -206,7 +206,7 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="cache-alert-settings">
-        <label class="settings-option" :class="{ 'changed-field': changed('enabled') }">
+        <label class="option-card settings-option" :class="{ 'changed-field': changed('enabled') }">
           <input type="checkbox" :checked="draft.enabled" aria-label="Enable cache alerts" @change="setEnabled">
           <span class="settings-option-text">
             <span class="settings-option-title">Enable cache alerts</span>
@@ -214,7 +214,7 @@ export async function setup(api, extension) {
           </span>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('maxRequests') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('maxRequests') }">
           <span class="settings-field-head">
             <span>Requests kept</span>
             <span class="muted">{{ draft.maxRequests }}</span>
@@ -223,7 +223,7 @@ export async function setup(api, extension) {
           <small>How many recent requests to keep in memory for comparison.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('minChars') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('minChars') }">
           <span class="settings-field-head">
             <span>Minimum context characters</span>
             <span class="muted">{{ draft.minChars.toLocaleString() }}</span>
@@ -232,7 +232,7 @@ export async function setup(api, extension) {
           <small>Ignore requests shorter than this. Applies to both the new request and stored baselines.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('breakPercent') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('breakPercent') }">
           <span class="settings-field-head">
             <span>Minimum cache loss</span>
             <span class="muted">{{ draft.breakPercent }}%</span>
@@ -241,7 +241,7 @@ export async function setup(api, extension) {
           <small>Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('similarityPercent') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('similarityPercent') }">
           <span class="settings-field-head">
             <span>Minimum similarity</span>
             <span class="muted">{{ draft.similarityPercent }}%</span>
@@ -250,7 +250,7 @@ export async function setup(api, extension) {
           <small>Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('ttlMinutes') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('ttlMinutes') }">
           <span class="settings-field-head">
             <span>Request lifetime</span>
             <span class="muted">{{ draft.ttlMinutes }} min</span>

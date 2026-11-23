@@ -77,7 +77,7 @@ export async function setup(api, extension) {
       <div v-if="part.pending" class="imagegen-chat-progress" role="status">
         <span class="imagegen-chat-spinner" aria-hidden="true"></span>
         <span>{{ part.pendingLabel || 'Generating image...' }}</span>
-        <button type="button" class="imagegen-chat-progress-cancel" :disabled="cancelling" @click="cancel">{{ cancelling ? 'Cancelling...' : 'Cancel' }}</button>
+        <button type="button" class="btn btn-danger btn-sm" :disabled="cancelling" @click="cancel">{{ cancelling ? 'Cancelling...' : 'Cancel' }}</button>
       </div>
     `
   };
@@ -167,7 +167,7 @@ export async function setup(api, extension) {
   const ProfileSettingsPanel = {
     template: `
       <div class="imagegen-chat-settings">
-        <label class="settings-field" :class="{ 'changed-field': changed('profile') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('profile') }">
           <span class="settings-field-head"><span>Profile</span></span>
           <select :value="draft.profile" :disabled="loading" aria-label="Chat image generation profile" @change="choose">
             <option value="">Select a profile</option>
@@ -175,7 +175,7 @@ export async function setup(api, extension) {
           </select>
           <small>Used by the Generate Image button in the chat composer.</small>
         </label>
-        <label class="settings-field" :class="{ 'changed-field': changed('toolProfile') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('toolProfile') }">
           <span class="settings-field-head"><span>Tool profile</span></span>
           <select :value="draft.toolProfile" :disabled="loading" aria-label="Image tool profile" @change="chooseTool">
             <option value="">Use profile above</option>

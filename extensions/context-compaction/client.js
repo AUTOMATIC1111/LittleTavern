@@ -742,7 +742,7 @@ export async function setup(api, extension) {
             </div>
           </header>
           <div v-if="streamState.reasoningOpen && streamState.reasoning" class="reasoning-block">
-            <div class="reasoning-body compaction-reasoning">{{ streamState.reasoning }}</div>
+            <div class="markdown-content reasoning-body compaction-reasoning">{{ streamState.reasoning }}</div>
           </div>
           <div class="compaction-body">
             <div v-if="streamState.text" class="compaction-text">{{ streamState.text }}</div>
@@ -801,7 +801,7 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="compaction-settings">
-        <label class="settings-option" :class="{ 'changed-field': changed('automatic') }">
+        <label class="option-card settings-option" :class="{ 'changed-field': changed('automatic') }">
           <input type="checkbox" :checked="draft.automatic" aria-label="Enable context compaction" @change="setAutomatic">
           <span class="settings-option-text">
             <span class="settings-option-title">Automatic compaction</span>
@@ -809,7 +809,7 @@ export async function setup(api, extension) {
           </span>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('triggerMode') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('triggerMode') }">
           <span class="settings-field-head"><span>Trigger mode</span></span>
           <select :value="draft.triggerMode" aria-label="Trigger mode" @change="setMode">
             <option value="percent">Percentage of context window</option>
@@ -818,7 +818,7 @@ export async function setup(api, extension) {
           </select>
         </label>
 
-        <label v-if="draft.triggerMode === 'percent'" class="settings-field" :class="{ 'changed-field': changed('percentThreshold') }">
+        <label v-if="draft.triggerMode === 'percent'" class="ui-card settings-field" :class="{ 'changed-field': changed('percentThreshold') }">
           <span class="settings-field-head">
             <span>Compact at</span>
             <span class="muted">{{ draft.percentThreshold }}%</span>
@@ -826,31 +826,31 @@ export async function setup(api, extension) {
           <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
         </label>
 
-        <label v-else-if="draft.triggerMode === 'tokens'" class="settings-field" :class="{ 'changed-field': changed('tokenThreshold') }">
+        <label v-else-if="draft.triggerMode === 'tokens'" class="ui-card settings-field" :class="{ 'changed-field': changed('tokenThreshold') }">
           <span class="settings-field-head"><span>Compact at token count</span></span>
           <slider-input :model-value="draft.tokenThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction token threshold" @update:model-value="setTokens"></slider-input>
           <small>Includes the system prompt, summary, and recent messages.</small>
         </label>
 
-        <label v-else class="settings-field" :class="{ 'changed-field': changed('wordThreshold') }">
+        <label v-else class="ui-card settings-field" :class="{ 'changed-field': changed('wordThreshold') }">
           <span class="settings-field-head"><span>Compact at word count</span></span>
           <slider-input :model-value="draft.wordThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction word threshold" @update:model-value="setWords"></slider-input>
           <small>Counts words in the prompt that would be sent to the model.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('keepMessages') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('keepMessages') }">
           <span class="settings-field-head"><span>Keep recent character messages</span></span>
           <slider-input :model-value="draft.keepMessages" :min="1" :max="200" :step="1" input-label="Character messages kept outside the summary" @update:model-value="setKeep"></slider-input>
           <small>Latest character replies kept outside the summary, along with the user messages leading into them.</small>
         </label>
 
-        <label class="settings-field" :class="{ 'changed-field': changed('minCharacterResponses') }">
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('minCharacterResponses') }">
           <span class="settings-field-head"><span>Minimum character replies before compacting</span></span>
           <slider-input :model-value="draft.minCharacterResponses" :min="0" :max="2000" :step="1" input-label="Minimum character replies since the previous summary" @update:model-value="setMinCharacterResponses"></slider-input>
           <small>Do not create a new summary until this many character replies have appeared after the previous summary. Set to 0 to disable.</small>
         </label>
 
-        <div class="settings-field compaction-window" :class="{ 'changed-field': changed('contextWindowOverride') }">
+        <div class="ui-card settings-field compaction-window" :class="{ 'changed-field': changed('contextWindowOverride') }">
           <span class="settings-field-head">
             <span>Context length fallback</span>
             <span class="compaction-window-status">

@@ -372,18 +372,18 @@ function createComponent(api) {
     },
     template: `
       <div class="ai-edit">
-        <label>
+        <label class="ui-card">
           <div class="field-head">
             <span>Request</span>
           </div>
           <textarea v-autosize v-model="request" rows="3" aria-label="AI edit request" placeholder="Describe what should change..." :disabled="running"></textarea>
         </label>
-        <div class="ai-edit-fields">
+        <div class="ui-card ai-edit-fields">
           <div class="ai-edit-fields-head">
             <span class="persona-field-title">Allow editing</span>
             <div class="ai-edit-select-actions">
-              <button type="button" class="ghost" :disabled="running" @click="selectAll">Select all</button>
-              <button type="button" class="ghost" :disabled="running" @click="clearSelection">Clear</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="running" @click="selectAll">Select all</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="running" @click="clearSelection">Clear</button>
             </div>
           </div>
           <div class="ai-edit-field-list">
@@ -398,12 +398,12 @@ function createComponent(api) {
           </label>
         </div>
         <div class="ai-edit-actions">
-          <button v-if="!running" type="button" class="secondary-button" :disabled="!canRun" @click="runEdit">Edit with AI</button>
-          <button v-if="running" type="button" class="ghost" @click="stopEdit">Stop</button>
+          <button v-if="!running" type="button" class="btn btn-secondary" :disabled="!canRun" @click="runEdit">Edit with AI</button>
+          <button v-if="running" type="button" class="btn btn-ghost btn-sm" @click="stopEdit">Stop</button>
         </div>
         <p v-if="error" class="error">{{ error }}</p>
         <details open class="ai-edit-section">
-          <summary>Output</summary>
+          <summary class="section-heading">Output</summary>
           <div class="ai-edit-section-body">
             <button v-if="hasReasoning" type="button" class="message-action reasoning-toggle ai-edit-reasoning-toggle" :class="{ open: reasoningOpen }" :aria-expanded="reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">
               <span class="icon icon-chevron" aria-hidden="true"></span>
@@ -413,9 +413,9 @@ function createComponent(api) {
               <template v-for="(item, index) in visibleTimeline" :key="index">
                 <div v-if="item.type === 'reasoning'" class="reasoning-block">
                   <div class="reasoning-header"><span>Reasoning</span></div>
-                  <div class="reasoning-body" v-html="renderMarkdown(item.text)"></div>
+                  <div class="markdown-content reasoning-body" v-html="renderMarkdown(item.text)"></div>
                 </div>
-                <div v-else-if="item.type === 'text'" class="ai-edit-response" v-html="renderMarkdown(item.text)"></div>
+                <div v-else-if="item.type === 'text'" class="markdown-content ai-edit-response" v-html="renderMarkdown(item.text)"></div>
                 <details v-else class="ai-tool" :class="{ 'tool-error': item.error }">
                   <summary>{{ item.name }}{{ item.argumentsPreview ? ' (' + item.argumentsPreview + ')' : '' }}</summary>
                   <div class="ai-tool-body">
@@ -430,7 +430,7 @@ function createComponent(api) {
           </div>
         </details>
         <details open class="ai-edit-section">
-          <summary>Results</summary>
+          <summary class="section-heading">Results</summary>
           <div class="ai-edit-section-body">
             <p v-if="notice" class="muted">{{ notice }}</p>
             <div v-if="changes" class="ai-edit-diff">
@@ -443,8 +443,8 @@ function createComponent(api) {
                   </div>
                 </div>
                 <div class="ai-diff-actions">
-                  <button type="button" class="primary-button" @click="acceptChanges">Accept</button>
-                  <button type="button" class="ghost" @click="rejectChanges">Reject</button>
+                  <button type="button" class="btn btn-primary" @click="acceptChanges">Accept</button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="rejectChanges">Reject</button>
                 </div>
               </template>
             </div>

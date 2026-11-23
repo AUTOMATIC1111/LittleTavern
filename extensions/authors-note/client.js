@@ -171,12 +171,12 @@ export async function setup(api) {
     },
     emits: ['update:modelValue'],
     template: `
-      <div class="action-button-placement" role="group" :aria-label="label">
+      <div class="segmented" role="group" :aria-label="label">
         <button
           v-for="option in options"
           :key="option.id"
           type="button"
-          class="action-placement-button"
+          class="segmented-btn"
           :class="{ active: option.id === modelValue }"
           :aria-pressed="option.id === modelValue"
           @click="choose(option.id)"
@@ -213,12 +213,12 @@ export async function setup(api) {
             @blur="save"
           ></textarea>
           <div class="author-note-controls">
-            <div class="context-role-group" role="group" aria-label="Chat author's note role">
+            <div class="segmented" role="group" aria-label="Chat author's note role">
               <button
                 v-for="role in roles"
                 :key="role.id"
                 type="button"
-                class="context-role-button"
+                class="segmented-btn"
                 :class="{ active: noteRole === role.id }"
                 :aria-pressed="noteRole === role.id"
                 @click="chooseRole(role.id)"

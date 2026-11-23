@@ -58,7 +58,7 @@ export const ImagegenField = {
     }
   },
   template: `
-    <div class="imagegen-field" :class="{ 'changed-field': changed }">
+    <div class="ui-card imagegen-field" :class="{ 'changed-field': changed }">
       <div class="settings-field-head">
         <span>{{ field.label }}</span>
         <span v-if="showSecretClear" class="muted">Configured</span>
@@ -99,7 +99,7 @@ export const ImagegenField = {
         :placeholder="secretHint || field.placeholder || ''"
         :aria-label="field.label"
       >
-      <button v-if="showSecretClear" type="button" class="imagegen-clear-secret" @click="$emit('clear')">Clear</button>
+      <button v-if="showSecretClear" type="button" class="btn btn-ghost btn-sm imagegen-clear-secret" @click="$emit('clear')">Clear</button>
       <small v-if="field.description">{{ field.description }}</small>
     </div>
   `
@@ -376,16 +376,16 @@ export default {
             <option value="">New profile</option>
             <option v-for="profile in state.profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
-          <button type="button" class="secondary-button" @click="newProfile">New</button>
+          <button type="button" class="btn btn-secondary" @click="newProfile">New</button>
         </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
         <template v-if="state.draft">
           <div class="imagegen-profile-row">
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Profile name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Profile name">
             </label>
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.connection') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.connection') }">
               <span class="settings-field-head"><span>Connection</span></span>
               <select :value="state.draft.connection" aria-label="Connection" @change="changeConnection">
                 <option v-for="connection in availableConnections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
@@ -393,14 +393,14 @@ export default {
             </label>
           </div>
 
-          <h3 class="imagegen-section-title">Prompt</h3>
+          <h3 class="section-heading imagegen-section-title">Prompt</h3>
           <div class="imagegen-grid">
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
               <span class="settings-field-head"><span>Prompt prefix</span></span>
               <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
               <small>Added before the generated image prompt.</small>
             </label>
-            <label class="imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
+            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
               <span class="settings-field-head"><span>Prompt suffix</span></span>
               <textarea v-model="state.draft.promptSuffix" rows="3" placeholder="Text appended to every prompt" aria-label="Prompt suffix"></textarea>
               <small>Added after the generated image prompt.</small>
@@ -408,7 +408,7 @@ export default {
           </div>
 
           <template v-for="group in parameterGroups" :key="group.name">
-            <h3 class="imagegen-section-title">{{ group.name }}</h3>
+            <h3 class="section-heading imagegen-section-title">{{ group.name }}</h3>
             <div class="imagegen-grid">
               <imagegen-field
                 v-for="field in group.fields"
@@ -421,7 +421,7 @@ export default {
           </template>
 
           <div class="imagegen-actions">
-            <button v-if="state.originalName" type="button" class="danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
+            <button v-if="state.originalName" type="button" class="btn btn-danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
           </div>
         </template>
       </template>

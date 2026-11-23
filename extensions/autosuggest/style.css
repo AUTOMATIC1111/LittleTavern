@@ -22,7 +22,7 @@
 .autosuggest-pill {
   padding: 0.28rem 0.72rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(122, 162, 247, 0.08);
   color: var(--text);
   font: inherit;

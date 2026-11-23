@@ -356,9 +356,9 @@ export function setup(api) {
     props: ['message', 'index'],
     template: `
       <div v-if="reasoningHtml" class="reasoning-block">
-        <div class="reasoning-body" v-html="reasoningHtml"></div>
+        <div class="markdown-content reasoning-body" v-html="reasoningHtml"></div>
       </div>
-      <div class="message-body" v-html="messageHtml"></div>
+      <div class="markdown-content message-body" v-html="messageHtml"></div>
       <div v-if="pendingLabel" class="message-tool message-tool-pending">
         <div class="message-tool-head">
           <span class="message-tool-name">{{ pendingLabel }}</span>

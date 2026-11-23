@@ -326,9 +326,9 @@ export async function setup(api, extension) {
     components: { TarotCard },
     template: `
       <div class="tarot-settings">
-        <div class="settings-field tarot-settings-head" :class="{ 'changed-field': changed }">
+        <div class="ui-card settings-field settings-panel-head" :class="{ 'changed-field': changed }">
           <h3>Card style</h3>
-          <p class="tarot-current">Currently selected: {{ selectedStyle.name }}</p>
+          <p class="settings-panel-current">Currently selected: {{ selectedStyle.name }}</p>
           <div class="tarot-style-grid">
             <div
               v-for="(item, index) in styles"

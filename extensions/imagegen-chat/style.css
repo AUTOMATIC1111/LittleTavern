@@ -14,7 +14,7 @@
   font-size: 0.78rem;
   background: var(--panel-raised);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .imagegen-chat-spinner {
@@ -24,26 +24,6 @@
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: imagegen-chat-spin 0.8s linear infinite;
-}
-
-.imagegen-chat-progress-cancel {
-  padding: 0.2rem 0.45rem;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  color: var(--danger);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.imagegen-chat-progress-cancel:hover:not(:disabled) {
-  background: rgba(247, 118, 142, 0.14);
-}
-
-.imagegen-chat-progress-cancel:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 @keyframes imagegen-chat-spin {
