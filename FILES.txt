@@ -188,7 +188,7 @@ extensions/cache-alert/client.js: request watcher, cache break alerts, visual di
 extensions/cache-alert/logic.js: request line building, similarity, shared prefix, break calculation, registry replacement, and multi-hunk line diff
 extensions/cache-alert/style.css: cache alert summary, meter, legend, and line diff styles
 extensions/context-compaction/manifest.json: context compaction extension manifest
-extensions/context-compaction/client.js: context compaction summary messages, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, settings, and streaming UI
+extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, settings, and streaming UI
 extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
 extensions/context-compaction/style.css: context compaction summary and settings styles
 extensions/backgrounds/manifest.json: backgrounds extension manifest

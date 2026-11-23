@@ -381,13 +381,13 @@ async function thresholdStatus(api, size) {
   return { reached: Number.isFinite(size.words) && size.words >= settings.wordThreshold };
 }
 
-function planCompaction(messages) {
+function planCompaction(messages, options = {}) {
   const summaryIndex = findSummaryIndex(messages);
   const regionStart = summaryIndex + 1;
   const region = messages.slice(regionStart);
 
   const minCharacterResponses = Math.max(0, Math.round(settings.minCharacterResponses));
-  if (minCharacterResponses > 0) {
+  if (!options.ignoreMinimum && minCharacterResponses > 0) {
     let available = 0;
     for (const message of region) {
       if (isCharacterMessage(message)) available += 1;
@@ -676,6 +676,33 @@ async function handleGenerationFinished(api) {
   }
 }
 
+async function manualCompact(api) {
+  if (running || api.activity.isBusy()) return;
+  const chat = api.chat.get();
+  if (!chat) return;
+  const messages = api.messages.get();
+  if (messages.length === 0) return;
+
+  const plan = planCompaction(messages, { ignoreMinimum: true });
+  if (!plan) {
+    api.ui.notify('There are not enough older messages to compact yet.');
+    return;
+  }
+
+  running = true;
+  api.activity.begin('context-compaction');
+  try {
+    await generateCompaction(api, plan, messages, chat);
+  } catch (error) {
+    if (error?.name !== 'AbortError') {
+      api.ui.notify(`Context compaction failed: ${error.message}`);
+    }
+  } finally {
+    running = false;
+    api.activity.end('context-compaction');
+  }
+}
+
 export async function setup(api, extension) {
   clearCompactedHistory();
   const settingsState = await api.settings.createDraft({
@@ -749,6 +776,24 @@ export async function setup(api, extension) {
           const container = this.$el?.closest?.('.messages');
           if (container) container.scrollTop = container.scrollHeight;
         });
+      }
+    }
+  };
+
+  const CompactButton = {
+    template: `
+      <button type="button" class="message-action compaction-action-button" :disabled="disabled" title="Compact context" aria-label="Compact context" @click.stop="run">
+        <span class="icon icon-compaction" aria-hidden="true"></span>
+      </button>
+    `,
+    computed: {
+      disabled() {
+        return stream.active || api.activity.busy.value || Boolean(api.chat.blocker());
+      }
+    },
+    methods: {
+      run() {
+        return manualCompact(api);
       }
     }
   };
@@ -872,6 +917,17 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.ui.registerActionButton({
+      id: 'context-compaction.compact',
+      component: CompactButton,
+      scope: 'last',
+      menu: true,
+      defaultPlacement: 'chatboxMenu',
+      label: 'Compact context',
+      icon: 'icon-compaction',
+      order: 35,
+      when: () => Boolean(api.chat.get())
+    }),
     api.ui.registerMessageBody({
       id: 'context-compaction.body',
       component: SummaryBody,

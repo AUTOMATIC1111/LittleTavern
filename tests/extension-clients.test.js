@@ -61,6 +61,7 @@ test('sets up context compaction and rewrites prompt summaries', async () => {
   });
 
   try {
+    assert.deepEqual(actionButtons.map(item => item.id), ['context-compaction.compact']);
     assert.deepEqual(messageBodyRenderers.map(item => item.id), ['context-compaction.body']);
     assert.deepEqual(anchorItems.map(item => item.id), ['context-compaction.stream']);
     assert.equal(anchorItems[0].anchor, 'chat.messages.after');
@@ -101,8 +102,62 @@ test('sets up context compaction and rewrites prompt summaries', async () => {
   assert.equal(anchorItems.length, 0);
   assert.equal(settingsPanels.length, 0);
   assert.equal(promptTransforms.length, 0);
+  assert.equal(actionButtons.length, 0);
   assert.equal(swipeExtraKeys.has('contextCompaction'), false);
   await harness.dispose();
+});
+
+test('manually compacts context from the chatbox action', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Manual summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's1', mes: 'Old question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's2', mes: 'Old answer.', extra: {} },
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's3', mes: 'Recent question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's4', mes: 'Recent answer.', extra: {} }
+  ];
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: false,
+      triggerMode: 'words',
+      wordThreshold: 100000,
+      keepMessages: 1,
+      minCharacterResponses: 5
+    }
+  });
+
+  try {
+    const button = actionButtons.find(item => item.id === 'context-compaction.compact');
+    assert.equal(button.scope, 'last');
+    assert.equal(button.menu, true);
+    assert.equal(button.defaultPlacement, 'chatboxMenu');
+    assert.equal(button.icon, 'icon-compaction');
+    assert.equal(button.when({}), true);
+
+    await button.component.methods.run.call({});
+    await harness.settle();
+
+    assert.deepEqual(app.messages.map(message => message.mes), [
+      'Old question.',
+      'Old answer.',
+      'Manual summary text.',
+      'Recent question.',
+      'Recent answer.'
+    ]);
+    const summary = app.messages[2];
+    assert.equal(summary.extra.contextCompaction.summary, true);
+    assert.equal(summary.is_system, true);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
 });
 
 test('sets up stats tools and executes them against an active generation', async () => {
