@@ -6,6 +6,8 @@ Run all tests:
 npm test
 ```
 
+The runner discovers `*.test.js` files and runs them concurrently in separate Node processes. Only failing tests are printed, followed by a summary. Set `TEST_CONCURRENCY` to change the parallelism (default is the CPU count, capped at 12). Each file must be safe to run alongside others, which means using unique temporary storage roots and `PORT=0` for child servers.
+
 Coverage report:
 
 ```sh

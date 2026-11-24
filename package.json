@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --experimental-loader=./tests/support/vue-loader.mjs --test",
+    "test": "node tests/support/run-tests.js",
     "test:coverage": "c8 npm test",
     "lint": "oxlint public lib extensions server.js tests",
     "check": "npm run lint && npm test"

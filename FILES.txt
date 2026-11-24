@@ -222,6 +222,7 @@ tests/support/chat-fixture.js: shared chat harness state and save route fixtures
 tests/support/extension-harness.js: extension client setup, extension data routes, and teardown helper
 tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
+tests/support/run-tests.js: concurrent test file discovery, per-file process scheduling, output capture, and aggregated summary
 tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage, cache, and node_modules
