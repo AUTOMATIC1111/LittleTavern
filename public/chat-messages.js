@@ -188,7 +188,7 @@ export function applyGenerationMetadata(extra, meta) {
   if (isPlainObjectValue(meta.timingsTotal)) extra.timingsTotal = meta.timingsTotal;
   if (isPlainObjectValue(meta.startTimings)) extra.startTimings = meta.startTimings;
   if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
-  if (meta.continuation) extra.continuation = true;
+  if (typeof meta.continuation === 'boolean') extra.continuation = meta.continuation;
   return extra;
 }
 

@@ -22,6 +22,8 @@ All SVG belong in CSS, never in HTML or JS.
 
 Restart server after making changes that rely on server: `node localscripts/server.js` (this command can also be used to start it).
 
+When adding features that affect LLM context generation, be extra careful that they integrate properly with `message-context` extension.
+
 Don't be too hasty to implement things. If something has a hidden cost that the user may not realize, it's better to talk about it to him rather than blindly start working.
 
 Do not report about following any of those rules above, just follow them.

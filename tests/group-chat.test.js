@@ -1522,6 +1522,25 @@ test('context view ignores ghosted messages when deciding continuation', async (
   }
 });
 
+test('context view trusts an explicit continuation decision', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [
+      { name: 'Iris', is_user: false, is_system: false, mes: 'One.' },
+      { name: 'Iris', is_user: false, is_system: false, mes: 'Two.', extra: { continuation: false } }
+    ];
+    const context = await app.extensionBuildMessageContext(1);
+    assert.ok(!context.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
+
+    app.messages[1].extra.continuation = true;
+    const continued = await app.extensionBuildMessageContext(1);
+    assert.ok(continued.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('opens a group dummy chat without switching away from the viewing participant', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters/bob/chats/group%20dummy', () => ({

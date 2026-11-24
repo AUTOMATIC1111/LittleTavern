@@ -187,6 +187,20 @@ test('builds generation extras and lets generation options override metadata', (
   assert.equal('logprobs' in extra, false);
 });
 
+test('records the empty continuation decision on generated extras and swipes', () => {
+  assert.equal(buildGenerationExtra('', { continuation: false }).continuation, false);
+  assert.equal(buildGenerationExtra('', { continuation: true }).continuation, true);
+  assert.equal('continuation' in buildGenerationExtra('', {}), false);
+
+  const message = { mes: 'First.', extra: {}, swipes: ['First.'], swipe_id: 0, swipe_info: [{ extra: {} }] };
+  const snapshot = { text: 'Second.', reasoning: '', parts: [], startedAt: 'start', finishedAt: 'finish' };
+  const next = withSwipeMessage(message, snapshot, { continuation: false }, null);
+  assert.equal(next.extra.continuation, false);
+  assert.equal(next.swipe_info[1].extra.continuation, false);
+  assert.equal(withSwipeIndex(next, 0).extra.continuation, undefined);
+  assert.equal(withSwipeIndex(next, 1).extra.continuation, false);
+});
+
 test('appends a generated swipe without copying chat images into swipe info', () => {
   const message = {
     mes: 'First.',
