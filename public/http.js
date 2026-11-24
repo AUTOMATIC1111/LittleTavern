@@ -108,6 +108,15 @@ export const api = {
   saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
   renameChat: (characterId, chatName, name) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PATCH', { name }),
   deleteChat: (characterId, chatName) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'DELETE'),
+  addGroupCharacter: (characterId, chatName, addedId, expectedRevision) => jsonRequest(
+    characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/group`),
+    'POST',
+    { characterId: addedId, expectedRevision }
+  ),
+  removeGroupCharacter: (characterId, chatName, removeId) => jsonRequest(
+    characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/group/${encodeURIComponent(removeId)}`),
+    'DELETE'
+  ),
   chatDownloadUrl: (characterId, chatName) => characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/download`),
   providers: () => request('/api/providers'),
   visionSupport: () => request('/api/vision-support'),

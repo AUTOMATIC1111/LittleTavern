@@ -37,6 +37,7 @@ export const ROLE_OPTIONS = [
 ];
 
 export const INLINE_DEFINITIONS_FIELD_ID = 'inline.definitions';
+export const GROUP_FIELD_ID = 'group';
 
 export const FIELD_DEFINITIONS = [
   { id: INLINE_DEFINITIONS_FIELD_ID, label: 'Inline function calling definitions', description: 'Definitions for functions that extensions ask the model to call inline in its reply text.' },
@@ -48,6 +49,7 @@ export const FIELD_DEFINITIONS = [
   { id: 'character.post_history_instructions', label: 'Post-history instructions', description: 'Instructions from the character definition, sent where this section is placed.' },
   { id: 'lorebook.before_char', label: 'Lorebooks: Before character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
   { id: 'lorebook.after_char', label: 'Lorebooks: After character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
+  { id: GROUP_FIELD_ID, label: 'Group chat participants', description: 'Renders every group chat character definition, including the chat origin character. Used only in group chats.' },
   { id: 'persona', label: 'Persona description', description: 'Renders the persona fields using the character sections, in their order and before/after text.' }
 ];
 
@@ -72,7 +74,25 @@ export const DEFAULT_LOREBOOK_MESSAGE = Object.freeze({
   role: 'system'
 });
 
+export const DEFAULT_GROUP_CHARACTER_MESSAGE = Object.freeze({
+  before: '',
+  after: '',
+  role: 'system'
+});
+
 export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
+  group_preamble: {
+    label: 'Group chat',
+    description: 'Added to group chat prompts. Placeholders: {{group}}, {{user}}.',
+    role: 'system',
+    text: 'This is a group chat with multiple characters: {{group}}. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character\'s speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for {{user}}.'
+  },
+  group_current_speaker: {
+    label: 'Group chat current speaker',
+    description: 'Added near the end of group chat prompts. Placeholder: {{speaker}}.',
+    role: 'system',
+    text: 'Current speaker: {{speaker}}. Continue as {{speaker}} unless you switch with <speaker>.'
+  },
   impersonate: {
     label: 'Impersonate',
     description: 'Added when generating a message as the user.',
@@ -168,6 +188,15 @@ function normalizeLorebookMessage(input) {
   };
 }
 
+function normalizeGroupCharacterMessage(input) {
+  const source = isPlainObject(input) ? input : {};
+  return {
+    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_GROUP_CHARACTER_MESSAGE.before,
+    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_GROUP_CHARACTER_MESSAGE.after,
+    role: ROLE_IDS.has(source.role) ? source.role : DEFAULT_GROUP_CHARACTER_MESSAGE.role
+  };
+}
+
 export function createDefaultContext() {
   const prompts = {};
   for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
@@ -177,12 +206,14 @@ export function createDefaultContext() {
     merge: 'adjacent',
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
+    groupCharacterMessage: { ...DEFAULT_GROUP_CHARACTER_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
       { id: 'inline-definitions', kind: 'field', enabled: true, role: 'system', label: '', field: INLINE_DEFINITIONS_FIELD_ID, before: '', after: '', text: '' },
       { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
       { id: 'scenario', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
+      { id: 'group', kind: 'field', enabled: true, role: 'user', label: '', field: GROUP_FIELD_ID, before: '', after: '', text: '' },
       { id: 'persona', kind: 'field', enabled: true, role: 'user', label: '', field: 'persona', before: '', after: '', text: '' },
       { id: 'example-messages', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.mes_example', before: '', after: '', text: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '' },
@@ -296,10 +327,17 @@ export function normalizeContextDocument(input) {
   if (inputBlock) inputBlock.enabled = true;
 
   let personaSeen = false;
+  let groupSeen = false;
   blocks = blocks.filter(block => {
-    if (block.kind !== 'field' || block.field !== 'persona') return true;
-    if (personaSeen) return false;
-    personaSeen = true;
+    if (block.kind !== 'field') return true;
+    if (block.field === 'persona') {
+      if (personaSeen) return false;
+      personaSeen = true;
+    }
+    if (block.field === GROUP_FIELD_ID) {
+      if (groupSeen) return false;
+      groupSeen = true;
+    }
     return true;
   });
 
@@ -334,6 +372,7 @@ export function normalizeContextDocument(input) {
     merge,
     systemMessage: normalizeSystemMessage(source.systemMessage),
     lorebookMessage: normalizeLorebookMessage(source.lorebookMessage),
+    groupCharacterMessage: normalizeGroupCharacterMessage(source.groupCharacterMessage),
     blocks,
     prompts
   };
@@ -348,6 +387,7 @@ export function serializeContextTemplate(context, name = '') {
     merge: normalized.merge,
     systemMessage: normalized.systemMessage,
     lorebookMessage: normalized.lorebookMessage,
+    groupCharacterMessage: normalized.groupCharacterMessage,
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };
@@ -448,6 +488,7 @@ export function fieldValue(fieldId, character, userName, persona, run) {
 }
 
 export function fieldCategory(fieldId) {
+  if (fieldId === GROUP_FIELD_ID) return 'group';
   return String(fieldId ?? '').startsWith('persona') ? 'persona' : 'card';
 }
 

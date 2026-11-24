@@ -116,6 +116,29 @@ test('defaults the lorebook message wrappers and preserves overrides', () => {
   assert.deepEqual(imported.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
 });
 
+test('defaults the group character wrapper and preserves overrides', () => {
+  const context = shared.createDefaultContext();
+  assert.deepEqual(context.groupCharacterMessage, { before: '', after: '', role: 'system' });
+
+  const normalized = shared.normalizeContextDocument({
+    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' }
+  });
+  assert.deepEqual(normalized.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+
+  const template = shared.serializeContextTemplate(normalized);
+  assert.deepEqual(template.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.deepEqual(imported.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+});
+
+test('places the group field before the persona field in a new builder', () => {
+  const context = shared.createDefaultContext();
+  const groupIndex = context.blocks.findIndex(block => block.field === shared.GROUP_FIELD_ID);
+  const personaIndex = context.blocks.findIndex(block => block.field === 'persona');
+  assert.ok(groupIndex >= 0);
+  assert.ok(personaIndex > groupIndex);
+});
+
 test('writes the LittleTavern format near the top of the stored template', async () => {
   const raw = await fs.readFile(contextStore.contextPath(user), 'utf8');
   const parsed = JSON.parse(raw);

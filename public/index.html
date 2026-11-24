@@ -147,12 +147,16 @@
                         <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
                       </span>
                       <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
+                      <span v-else-if="chat.group || chat.groupRef" class="chat-group-meta">
+                        <span class="chat-group-label">Group chat:</span>
+                        <span v-for="participant in (chat.groupCharacters || [])" :key="participant.id" class="badge badge-filled">{{ participant.name }}</span>
+                      </span>
                     </button>
                     <div class="chat-item-actions">
-                      <button type="button" class="icon-button is-sm chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
+                      <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
                         <span class="icon icon-rename" aria-hidden="true"></span>
                       </button>
-                      <button type="button" class="icon-button is-sm chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
+                      <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
                         <span class="icon icon-export" aria-hidden="true"></span>
                       </button>
                       <button type="button" class="icon-button is-sm chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
@@ -203,80 +207,225 @@
 
           <template v-else>
             <div class="chat-header-actions">
+              <button v-if="selectedChat" type="button" class="icon-button group-chat-button" :class="{ active: groupAddMode }" :aria-pressed="groupAddMode" title="Add character to chat" aria-label="Add character to chat" :disabled="isGenerating || extensionBusy || chatLoading" @click="toggleGroupAddMode">
+                <span class="icon icon-group-add" aria-hidden="true"></span>
+              </button>
               <extension-anchor name="chat.header.actions"></extension-anchor>
             </div>
 
             <div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': initialScrollPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
               <div class="messages-inner" ref="messagesContentEl">
-                <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system }">
-                  <div class="message-gutter">
-                    <button v-if="isCharacterMessage(message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                      <img v-if="messageAvatar(message)" :src="messageAvatar(message)" alt="">
-                      <template v-else>{{ initial(messageName(message)) }}</template>
-                    </button>
-                    <button v-else-if="isUserMessage(message) && activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
-                      <img v-if="userMessageAvatar(message)" :src="userMessageAvatar(message)" alt="">
-                      <template v-else>{{ initial(messageName(message)) }}</template>
-                    </button>
-                    <span v-else-if="!isUserMessage(message)" class="avatar" aria-hidden="true">{{ initial(messageName(message)) }}</span>
-                    <span class="message-number">#{{ messageNumber(index) }}</span>
-                    <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
-                    <div v-if="message.swipes && message.swipes.length > 1" class="swipe-nav">
-                      <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                      </button>
-                      <div class="swipes" :aria-label="`${(message.swipe_id || 0) + 1} of ${message.swipes.length}`">
-                        <span>{{ (message.swipe_id || 0) + 1 }}</span>
-                        <hr class="swipe-rule" aria-hidden="true">
-                        <span>{{ message.swipes.length }}</span>
-                      </div>
-                      <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                      </button>
-                      <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
-                        <span class="icon icon-delete" aria-hidden="true"></span>
-                      </button>
+                <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system, 'group-message': isGroupChat && isCharacterMessage(message) }">
+                  <template v-for="(segment, segmentIndex) in messageRenderSegments(message, index)" :key="segmentIndex">
+                    <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+                      <template v-if="segment.speaker">
+                        <button v-if="segmentIsPrimary(segment)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                          <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                          <template v-else>{{ initial(segment.speaker.name) }}</template>
+                        </button>
+                        <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="toggleSpeakerPortrait(segment.speaker)">
+                          <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                          <template v-else>{{ initial(segment.speaker.name) }}</template>
+                        </button>
+                      </template>
+                      <template v-else>
+                        <button v-if="isCharacterMessage(segment.message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(segment.message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                          <img v-if="messageAvatar(segment.message)" :src="messageAvatar(segment.message)" alt="">
+                          <template v-else>{{ initial(messageName(segment.message)) }}</template>
+                        </button>
+                        <button v-else-if="isUserMessage(segment.message) && activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(segment.message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
+                          <img v-if="userMessageAvatar(segment.message)" :src="userMessageAvatar(segment.message)" alt="">
+                          <template v-else>{{ initial(messageName(segment.message)) }}</template>
+                        </button>
+                        <span v-else-if="!isUserMessage(segment.message)" class="avatar" aria-hidden="true">{{ initial(messageName(segment.message)) }}</span>
+                      </template>
+                      <template v-if="segment.isLast">
+                        <span class="message-number">#{{ messageNumber(index) }}</span>
+                        <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
+                        <div v-if="message.swipes && message.swipes.length > 1" class="swipe-nav">
+                          <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
+                            <span class="icon icon-chevron" aria-hidden="true"></span>
+                          </button>
+                          <div class="swipes" :aria-label="`${(message.swipe_id || 0) + 1} of ${message.swipes.length}`">
+                            <span>{{ (message.swipe_id || 0) + 1 }}</span>
+                            <hr class="swipe-rule" aria-hidden="true">
+                            <span>{{ message.swipes.length }}</span>
+                          </div>
+                          <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
+                            <span class="icon icon-chevron" aria-hidden="true"></span>
+                          </button>
+                          <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
+                            <span class="icon icon-delete" aria-hidden="true"></span>
+                          </button>
+                        </div>
+                      </template>
                     </div>
-                  </div>
-                  <div class="message-main">
-                    <header class="message-header" :title="messageModel(message) || null">
-                      <extension-anchor name="message.header.before" :message="message" :index="index"></extension-anchor>
-                      <span class="message-name">{{ messageName(message) }}</span>
-                      <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
-                      <span class="message-time">{{ formatDate(message.send_date) }}</span>
-                      <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
-                      <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                        <span>Reasoning</span>
-                      </button>
-                      <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
-                        <template v-for="item in messageActionEntries(message, index)" :key="item.id">
-                          <div v-if="item.kind === 'dropdown'" class="action-dropdown">
-                            <button type="button" class="message-action action-dropdown-toggle" :class="{ open: messageMenuIndex === index }" :aria-expanded="messageMenuIndex === index" title="More actions" aria-label="More actions" @click.stop="toggleMessageMenu(index)">
-                              <span class="icon icon-actions-dropdown" aria-hidden="true"></span>
-                            </button>
-                            <div v-if="messageMenuIndex === index" class="action-dropdown-menu" @click.stop>
-                              <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
-                                <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index); closeActionMenus()">
-                                  <span class="icon icon-regenerate" aria-hidden="true"></span>
+                    <div class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+                      <header class="message-header" :title="segmentIndex === 0 ? messageModel(message) || null : null">
+                        <template v-if="segmentIndex === 0">
+                          <extension-anchor name="message.header.before" :message="message" :index="index"></extension-anchor>
+                        </template>
+                        <span class="message-name">{{ segmentName(segment) }}</span>
+                        <template v-if="segmentIndex === 0">
+                          <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
+                          <span class="message-time">{{ formatDate(message.send_date) }}</span>
+                          <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
+                          <button v-if="hasMessageReasoning(index)" type="button" class="message-action reasoning-toggle" :class="{ open: isMessageReasoningOpen(index) }" :aria-expanded="isMessageReasoningOpen(index)" title="Toggle reasoning" @click="toggleMessageReasoning(index)">
+                            <span class="icon icon-chevron" aria-hidden="true"></span>
+                            <span>Reasoning</span>
+                          </button>
+                          <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
+                            <template v-for="item in messageActionEntries(message, index)" :key="item.id">
+                              <div v-if="item.kind === 'dropdown'" class="action-dropdown">
+                                <button type="button" class="message-action action-dropdown-toggle" :class="{ open: messageMenuIndex === index }" :aria-expanded="messageMenuIndex === index" title="More actions" aria-label="More actions" @click.stop="toggleMessageMenu(index)">
+                                  <span class="icon icon-actions-dropdown" aria-hidden="true"></span>
                                 </button>
-                                <component v-else :is="child.component" :message="message" :index="index" @click="closeActionMenus"></component>
-                                <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
+                                <div v-if="messageMenuIndex === index" class="action-dropdown-menu" @click.stop>
+                                  <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
+                                    <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index); closeActionMenus()">
+                                      <span class="icon icon-regenerate" aria-hidden="true"></span>
+                                    </button>
+                                    <component v-else :is="child.component" :message="message" :index="index" @click="closeActionMenus"></component>
+                                    <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <button v-else-if="item.core" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index)">
+                                <span class="icon icon-regenerate" aria-hidden="true"></span>
+                              </button>
+                              <component v-else :is="item.component" :message="message" :index="index"></component>
+                            </template>
+                          </div>
+                        </template>
+                      </header>
+
+                      <extension-anchor v-if="segmentIndex === 0" name="message.body.before" :message="message" :index="index"></extension-anchor>
+                      <template v-if="swipeTargetIndex === index">
+                        <template v-if="segment.parts.length">
+                          <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
+                            <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
+                              <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
+                            </div>
+                            <div v-else-if="part.type === 'text'" class="markdown-content message-body">
+                              <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
+                              <div v-if="part.draft" v-html="part.draft"></div>
+                            </div>
+                            <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
+                            <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                              <div class="message-tool-head">
+                                <span class="message-tool-name">{{ part.name }}</span>
+                                <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                              </div>
+                              <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                            </div>
+                            <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
+                              <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
+                                <button type="button" class="message-image-open" title="Open image" aria-label="Open image" @click="openStreamingImage(image)">
+                                  <img :src="streamingImageSrc(image)" alt="Generated image">
+                                </button>
                               </div>
                             </div>
-                          </div>
-                          <button v-else-if="item.core" type="button" class="message-action" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(index)">
-                            <span class="icon icon-regenerate" aria-hidden="true"></span>
-                          </button>
-                          <component v-else :is="item.component" :message="message" :index="index"></component>
+                          </template>
                         </template>
-                      </div>
-                    </header>
+                        <div v-else-if="segmentIndex === 0 && !streamingParts.length" class="message-thinking" role="status" aria-label="Thinking">
+                          <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <template v-if="resolveMessageBody(segment.message, index)">
+                          <div v-if="segmentIndex === 0 && isReasoningOpen(index) && messageReasoning(segment.message)" class="reasoning-block">
+                            <component v-if="resolveReasoningBody(segment.message, index)" :is="resolveReasoningBody(segment.message, index)" :message="segment.message" :index="index"></component>
+                            <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(segment.message)"></div>
+                          </div>
+                          <template v-if="messageBodyPartAware(segment.message, index) && messageParts(segment.message)">
+                            <template v-for="(part, partIndex) in messageParts(segment.message)" :key="partIndex">
+                              <component v-if="part.type === 'text'" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index" :part="part" :part-index="partIndex"></component>
+                              <component v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                              <div v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                                <div class="message-tool-head">
+                                  <span class="message-tool-name">{{ part.name }}</span>
+                                  <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                                </div>
+                                <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                              </div>
+                              <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
+                            </template>
+                          </template>
+                          <template v-else-if="messageParts(segment.message)">
+                            <template v-for="(part, partIndex) in messageParts(segment.message)" :key="partIndex">
+                              <component v-if="part.type === 'text' && partIndex === firstTextPartIndex(segment.message)" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index"></component>
+                              <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                              <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                                <div class="message-tool-head">
+                                  <span class="message-tool-name">{{ part.name }}</span>
+                                  <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                                </div>
+                                <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                              </div>
+                              <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
+                            </template>
+                          </template>
+                          <component v-if="firstTextPartIndex(segment.message) < 0" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index"></component>
+                        </template>
+                        <template v-else-if="messageParts(segment.message)">
+                          <template v-for="(part, partIndex) in messageDisplayParts(segment.message)" :key="partIndex">
+                            <div v-if="part.type === 'reasoning' && isReasoningOpen(index)" class="reasoning-block">
+                              <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
+                            </div>
+                            <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="renderPartText(part)"></div>
+                            <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                            <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                              <div class="message-tool-head">
+                                <span class="message-tool-name">{{ part.name }}</span>
+                                <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                              </div>
+                              <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                            </div>
+                            <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
+                          </template>
+                        </template>
+                        <template v-else>
+                          <div v-if="segmentIndex === 0 && isReasoningOpen(index) && messageReasoning(segment.message)" class="reasoning-block">
+                            <component v-if="resolveReasoningBody(segment.message, index)" :is="resolveReasoningBody(segment.message, index)" :message="segment.message" :index="index"></component>
+                            <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(segment.message)"></div>
+                          </div>
+                          <div class="markdown-content message-body" v-html="renderMessage(segment.message)"></div>
+                        </template>
+                      </template>
+                      <extension-anchor v-if="segment.isLast" name="message.body.after" :message="message" :index="index"></extension-anchor>
+                      <message-images v-if="segment.isLast && messageBottomImages(message).length" :images="messageBottomImages(message)" :message-index="index"></message-images>
+                    </div>
+                  </template>
+                </article>
 
-                    <extension-anchor name="message.body.before" :message="message" :index="index"></extension-anchor>
-                    <template v-if="swipeTargetIndex === index">
-                      <template v-if="streamingParts.length">
-                        <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
+                <article v-if="(isGenerating && !streamingSettled || streamingText) && swipeTargetIndex === null" class="message draft">
+                  <template v-for="(segment, segmentIndex) in streamingSpeakerSegments" :key="segmentIndex">
+                    <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+                      <button v-if="segment.speaker && segment.speaker.id === selectedCharacter.id" type="button" class="avatar avatar-button" :class="{ 'avatar-image': Boolean(segment.speaker && segment.speaker.hasAvatar) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                        <img v-if="segment.speaker && segment.speaker.hasAvatar" :src="segment.speaker.avatarUrl" alt="">
+                        <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
+                      </button>
+                      <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': Boolean(segment.speaker && segment.speaker.hasAvatar) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
+                        <img v-if="segment.speaker && segment.speaker.hasAvatar" :src="segment.speaker.avatarUrl" alt="">
+                        <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
+                      </button>
+                      <template v-if="segment.isLast">
+                        <span class="message-number">#{{ messageNumber(messages.length) }}</span>
+                      </template>
+                    </div>
+                    <div class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+                      <header class="message-header">
+                        <span class="message-name">{{ segment.speaker ? segment.speaker.name : selectedCharacter.name }}</span>
+                        <template v-if="segmentIndex === 0">
+                          <span class="message-time">{{ formatDate(draftStartedAt) }}</span>
+                          <button v-if="hasStreamingReasoning()" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="toggleStreamingReasoning">
+                            <span class="icon icon-chevron" aria-hidden="true"></span>
+                            <span>Reasoning</span>
+                          </button>
+                        </template>
+                      </header>
+                      <template v-if="segment.parts.length">
+                        <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
                           <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
                             <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                           </div>
@@ -284,7 +433,7 @@
                             <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                             <div v-if="part.draft" v-html="part.draft"></div>
                           </div>
-                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
+                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="partIndex" :message-number="messages.length"></component>
                           <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                             <div class="message-tool-head">
                               <span class="message-tool-name">{{ part.name }}</span>
@@ -301,121 +450,11 @@
                           </div>
                         </template>
                       </template>
-                      <div v-else class="message-thinking" role="status" aria-label="Thinking">
+                      <div v-else-if="segmentIndex === 0 && !streamingParts.length" class="message-thinking" role="status" aria-label="Thinking">
                         <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
                       </div>
-                    </template>
-                    <template v-else-if="resolveMessageBody(message, index)">
-                      <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
-                        <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
-                        <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(message)"></div>
-                      </div>
-                      <template v-if="messageBodyPartAware(message, index) && messageParts(message)">
-                        <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
-                          <component v-if="part.type === 'text'" :is="resolveMessageBody(message, index)" :message="message" :index="index" :part="part" :part-index="partIndex"></component>
-                          <component v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
-                          <div v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
-                            <div class="message-tool-head">
-                              <span class="message-tool-name">{{ part.name }}</span>
-                              <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
-                            </div>
-                            <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
-                          </div>
-                          <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
-                        </template>
-                      </template>
-                      <template v-else-if="messageParts(message)">
-                        <template v-for="(part, partIndex) in messageParts(message)" :key="partIndex">
-                          <component v-if="part.type === 'text' && partIndex === firstTextPartIndex(message)" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
-                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
-                          <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
-                            <div class="message-tool-head">
-                              <span class="message-tool-name">{{ part.name }}</span>
-                              <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
-                            </div>
-                            <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
-                          </div>
-                          <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
-                        </template>
-                      </template>
-                      <component v-if="firstTextPartIndex(message) < 0" :is="resolveMessageBody(message, index)" :message="message" :index="index"></component>
-                    </template>
-                    <template v-else-if="messageParts(message)">
-                      <template v-for="(part, partIndex) in messageDisplayParts(message)" :key="partIndex">
-                        <div v-if="part.type === 'reasoning' && isReasoningOpen(index)" class="reasoning-block">
-                          <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
-                        </div>
-                        <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="renderPartText(part)"></div>
-                        <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
-                        <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
-                          <div class="message-tool-head">
-                            <span class="message-tool-name">{{ part.name }}</span>
-                            <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
-                          </div>
-                          <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
-                        </div>
-                        <message-images v-if="part.type === 'tool' && inlineImages(part, message).length" :images="inlineImages(part, message)" :message-index="index"></message-images>
-                      </template>
-                    </template>
-                    <template v-else>
-                      <div v-if="isReasoningOpen(index) && messageReasoning(message)" class="reasoning-block">
-                        <component v-if="resolveReasoningBody(message, index)" :is="resolveReasoningBody(message, index)" :message="message" :index="index"></component>
-                        <div v-else class="markdown-content reasoning-body" v-html="renderReasoning(message)"></div>
-                      </div>
-                      <div class="markdown-content message-body" v-html="renderMessage(message)"></div>
-                    </template>
-                    <extension-anchor name="message.body.after" :message="message" :index="index"></extension-anchor>
-                    <message-images v-if="messageBottomImages(message).length" :images="messageBottomImages(message)" :message-index="index"></message-images>
-                  </div>
-                </article>
-
-                <article v-if="(isGenerating && !streamingSettled || streamingText) && swipeTargetIndex === null" class="message draft">
-                  <div class="message-gutter">
-                    <button type="button" class="avatar avatar-button" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                      <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
-                      <template v-else>{{ initial(selectedCharacter.name) }}</template>
-                    </button>
-                    <span class="message-number">#{{ messageNumber(messages.length) }}</span>
-                  </div>
-                  <div class="message-main">
-                    <header class="message-header">
-                      <span class="message-name">{{ selectedCharacter.name }}</span>
-                      <span class="message-time">{{ formatDate(draftStartedAt) }}</span>
-                      <button v-if="hasStreamingReasoning()" type="button" class="message-action reasoning-toggle" :class="{ open: draftReasoningOpen }" :aria-expanded="draftReasoningOpen" title="Toggle reasoning" @click="toggleStreamingReasoning">
-                        <span class="icon icon-chevron" aria-hidden="true"></span>
-                        <span>Reasoning</span>
-                      </button>
-                    </header>
-                    <template v-if="streamingParts.length">
-                      <template v-for="(part, partIndex) in streamingParts" :key="partIndex">
-                        <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                          <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
-                        </div>
-                        <div v-else-if="part.type === 'text'" class="markdown-content message-body">
-                          <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
-                          <div v-if="part.draft" v-html="part.draft"></div>
-                        </div>
-                        <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="partIndex" :message-number="messages.length"></component>
-                        <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
-                          <div class="message-tool-head">
-                            <span class="message-tool-name">{{ part.name }}</span>
-                            <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
-                          </div>
-                          <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
-                        </div>
-                        <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
-                          <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
-                            <button type="button" class="message-image-open" title="Open image" aria-label="Open image" @click="openStreamingImage(image)">
-                              <img :src="streamingImageSrc(image)" alt="Generated image">
-                            </button>
-                          </div>
-                        </div>
-                      </template>
-                    </template>
-                    <div v-else class="message-thinking" role="status" aria-label="Thinking">
-                      <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
                     </div>
-                  </div>
+                  </template>
                 </article>
 
                 <extension-anchor name="chat.messages.after"></extension-anchor>
@@ -1150,6 +1189,24 @@
                       <textarea v-autosize v-model="contextDoc.lorebookMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                     </div>
                   </article>
+                  <article v-if="contextDoc.groupCharacterMessage" class="context-prompt" :class="{ 'changed-field': contextGroupCharacterMessageChanged() }">
+                    <div class="context-handle" aria-hidden="true"></div>
+                    <div class="context-prompt-main">
+                      <div class="context-prompt-head">
+                        <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group Character</span>
+                        <span class="spacer"></span>
+                        <div class="segmented" role="group" aria-label="Group character role">
+                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.groupCharacterMessage.role === option.id }" :aria-pressed="contextDoc.groupCharacterMessage.role === option.id" title="Role used for each group character definition" @click="contextDoc.groupCharacterMessage.role = option.id">{{ option.label }}</button>
+                        </div>
+                        <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Reset to default" aria-label="Reset to default" @click="resetGroupCharacterMessage">
+                          <span class="icon icon-delete" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                      <textarea v-autosize v-model="contextDoc.groupCharacterMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
+                      <div class="context-system-message-label">Single character definition</div>
+                      <textarea v-autosize v-model="contextDoc.groupCharacterMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
+                    </div>
+                  </article>
                   <extension-anchor name="context.prompts.after"></extension-anchor>
                 </div>
                 </div>
@@ -1486,7 +1543,9 @@
               </select>
             </div>
             <div v-if="characters.length" class="character-list">
-              <button v-for="character in characters" :key="character.id" type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id }" :disabled="extensionBusy" @click="selectCharacter(character, true)">
+              <div v-for="character in characters" :key="character.id" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" role="button" tabindex="0" :aria-disabled="extensionBusy" @click="handleCharacterCardClick(character)" @keydown.enter.prevent="handleCharacterCardClick(character)">
+                <button v-if="canAddToGroup(character)" type="button" class="character-group-add" title="Add to chat" aria-label="Add to chat" :disabled="groupAdding" @click.stop="addGroupCharacter(character)">+</button>
+                <button v-else-if="groupAddMode && isGroupParticipant(character.id) && character.id !== selectedCharacter.id" type="button" class="character-group-remove" title="Remove from chat" aria-label="Remove from chat" :disabled="groupAdding" @click.stop="removeGroupCharacter(character)">&minus;</button>
                 <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
                   <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
                   <template v-else>{{ initial(character.name) }}</template>
@@ -1497,7 +1556,7 @@
                   <span v-if="!character.hasCard" class="badge badge-filled badge-upper">chats only</span>
                   <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
                 </span>
-              </button>
+              </div>
             </div>
             <div v-else-if="characterAllTotal" class="empty">
               <p>No characters match your search.</p>

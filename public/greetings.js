@@ -6,8 +6,12 @@ export function normalizeGreetings(firstMes, alternateGreetings) {
   return greetings.filter(greeting => greeting.trim());
 }
 
-export function createGreetingMessage(characterName, greetings) {
+export function createGreetingMessage(characterName, greetings, speaker = null) {
   const sendDate = new Date().toISOString();
+  const info = greetings.map(() => ({
+    send_date: sendDate,
+    extra: speaker ? { speaker: { id: speaker.id, name: speaker.name } } : {}
+  }));
   return {
     name: characterName,
     is_user: false,
@@ -17,6 +21,6 @@ export function createGreetingMessage(characterName, greetings) {
     extra: {},
     swipes: [...greetings],
     swipe_id: 0,
-    swipe_info: greetings.map(() => ({ send_date: sendDate, extra: {} }))
+    swipe_info: info
   };
 }

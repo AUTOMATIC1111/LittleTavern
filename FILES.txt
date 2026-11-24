@@ -25,6 +25,7 @@ lib/characters.js: character card discovery, cached metadata index, paging, crea
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, per-chat data sidecars, atomic writes, backups, revisions
+lib/group-chats.js: group participant metadata, dummy chat links, group listing decoration, add/remove/rename/delete synchronization
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, deletion, and restore
@@ -59,7 +60,8 @@ public/primitives.js: shared plain object guard, message reasoning lookup, and l
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
 public/session-prefs.js: per-user panel, character list, last chat, chat draft, and legacy UI settings persistence helpers
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, prompt labels, comment sections, and context builder conversion
-public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, and swipe and greeting message shapes
+public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, swipe and greeting message shapes, and group greeting swipe merging
+public/group-chat.js: group header metadata, speaker resolution and tool registration, speaker chain derivation, and message speaker segment splitting
 public/chat-file.js: chat jsonl file detection, filename to chat name, and jsonl header and message parsing for import
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
@@ -80,10 +82,10 @@ public/extension-core/loader.js: enabled extension loader and enabled id trackin
 public/extension-core/tools.js: tool registry with inline mode, edit previews, optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
-public/context.js: context builder schema, defaults, block labels, inline definitions field, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
+public/context.js: context builder schema, defaults, block labels, inline definitions and group participant fields, group character wrapper, group prompt defaults, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
 public/macros.js: execution-scoped macro resolution with utility, identity, getopt option lookup, deterministic roll and pick, and transient variable macros
 public/inline-tools.js: single fence-aware macro scanner with generated macro definitions, fallback placeholder examples, JSON and bare one-value call parsing, visible text filtering, edited text part sync with result previews, and per-tool queued execution
-public/prompt.js: prompt assembly for generation with inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, character and extension author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
+public/prompt.js: prompt assembly for generation with group participant and per-character wrapper placement, inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, character and extension author note depth insertion, on-demand message image parts, and appending stored message parts for context inspection
 public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-only word budget, position metadata, and activated keyword groups
 public/components/editable-picker.js: reusable editable picker with options loaded through a callback
 public/components/slider-input.js: reusable number input paired with a range slider
@@ -148,6 +150,8 @@ extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static e
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests
 tests/storage.test.js: storage format, revision, backup, and path tests
+tests/group-storage.test.js: group participant storage, dummy link decoration, rename, removal, and deletion tests
+tests/group-chat.test.js: speaker resolution, persistence, segments, group prompt assembly, group add flow, and group generation tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, author note, export, and avatar tests

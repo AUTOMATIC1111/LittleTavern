@@ -3,6 +3,7 @@ import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
 import { api as extensionApi } from './api.js';
 import { loadExtensions } from './extension-core/loader.js';
+import { registerSpeakerTool } from './group-chat.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
 import ExtensionAnchor from './components/extension-anchor.js';
@@ -213,6 +214,7 @@ export function mountApp() {
   app.component('imagegen-connections', ImagegenConnections);
   app.component('message-images', MessageImages);
   app.component('reasoning-panel', ReasoningPanel);
+  registerSpeakerTool();
 
   loadExtensions(extensionApi)
     .catch(error => console.error('Failed to load extensions', error))

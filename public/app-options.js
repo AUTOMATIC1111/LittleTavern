@@ -16,6 +16,7 @@ import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
+import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
@@ -109,6 +110,11 @@ export const appOptions = {
       selectedChat: null,
       chatHeader: null,
       chatRevision: null,
+      groupCards: {},
+      groupAddMode: false,
+      groupAdding: false,
+      draftSpeaker: null,
+      draftStartSpeaker: null,
       chatWarnings: [],
       messages: [],
       chatLoading: false,
@@ -143,6 +149,7 @@ export const appOptions = {
       rightExtensionPanelId: '',
       portraitOpen: true,
       portraitTarget: 'character',
+      portraitSpeaker: null,
       wasSmall: !wide,
       characterModalOpen: false,
       characterSaving: false,
@@ -490,7 +497,14 @@ export const appOptions = {
     },
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
-      if (this.characterModalOpen) this.closeCharacterModal();
+      if (this.characterModalOpen) {
+        this.closeCharacterModal();
+        return;
+      }
+      if (this.groupAddMode) {
+        this.groupAddMode = false;
+        return;
+      }
     },
     renderMarkdown(text) {
       return parseMarkdown(text, {
@@ -528,6 +542,7 @@ export const appOptions = {
       });
       if (inline.length === 0) return parts.map((part, index) => ({ ...part, displayIndex: index }));
       const tools = new Map(this.inlineTools.map(tool => [tool.name, tool]));
+      if (!tools.has('speaker')) tools.set('speaker', speakerToolSchema);
       const queues = new Map();
       for (const entry of inline) {
         if (!tools.has(entry.part.name)) tools.set(entry.part.name, null);
@@ -592,6 +607,73 @@ export const appOptions = {
         output.push({ ...entry.part, displayIndex: entry.index });
       }
       return output;
+    },
+    messageSpeakerEntry(index) {
+      return this.messageSpeakerChain[index] || null;
+    },
+    messageRenderSegments(message, index) {
+      if (this.swipeTargetIndex === index) return this.streamingSpeakerSegments;
+      return this.messageSegments(message, index);
+    },
+    messageSegments(message, index) {
+      if (!this.isGroupChat || !message || message.is_user || message.is_system) {
+        return [{ speaker: null, parts: null, message, isLast: true }];
+      }
+      const entry = this.messageSpeakerEntry(index);
+      if (this.messageBodyPartAware(message, index)) {
+        return [{
+          speaker: this.speakerInfo(entry?.first || entry?.start || this.groupParticipants[0] || null),
+          parts: null,
+          message,
+          isLast: true
+        }];
+      }
+      const display = this.messageDisplayParts(message);
+      const parts = display || splitTextOnSpeaker(message.mes);
+      const hadStoredParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
+      const segments = speakerSegments(parts, entry?.first || entry?.start || this.groupParticipants[0] || null, this.groupParticipants);
+      return segments.map((segment, segmentIndex) => {
+        const isLast = segmentIndex === segments.length - 1;
+        const text = segment.parts
+          .filter(part => part?.type === 'text')
+          .map(part => String(part.text ?? ''))
+          .join('');
+        return {
+          speaker: this.speakerInfo(segment.speaker),
+          parts: segment.parts,
+          isLast,
+          message: {
+            ...message,
+            name: segment.speaker?.name || message.name,
+            mes: text,
+            extra: {
+              ...(message.extra || {}),
+              ...(hadStoredParts ? { parts: segment.parts } : {}),
+              ...(segmentIndex === 0 ? {} : { reasoning: undefined })
+            }
+          }
+        };
+      });
+    },
+    segmentAvatarUrl(segment) {
+      if (!segment) return null;
+      if (segment.speaker) return segment.speaker.avatarUrl;
+      if (this.isUserMessage(segment.message)) return this.userMessageAvatar(segment.message);
+      return null;
+    },
+    segmentHasAvatar(segment) {
+      return Boolean(this.segmentAvatarUrl(segment));
+    },
+    segmentName(segment) {
+      if (!segment) return '';
+      if (segment.speaker) return segment.speaker.name;
+      return this.messageName(segment.message);
+    },
+    segmentIsUser(segment) {
+      return this.isUserMessage(segment?.message);
+    },
+    segmentIsPrimary(segment) {
+      return Boolean(segment?.speaker && segment.speaker.id === this.selectedCharacter?.id);
     },
     firstTextPartIndex(message) {
       const parts = this.messageParts(message);
@@ -702,7 +784,11 @@ export const appOptions = {
       return this.openChatAvatarUrl;
     },
     chatPreview(chat) {
-      return substitute(chat?.lastMessage ?? '', this.selectedCharacter?.name || 'Character', this.activeUserName);
+      const text = substitute(chat?.lastMessage ?? '', this.selectedCharacter?.name || 'Character', this.activeUserName);
+      const tools = this.inlineTools.some(tool => tool.name === 'speaker')
+        ? this.inlineTools
+        : [...this.inlineTools, speakerToolSchema];
+      return visibleInlineToolText(text, tools);
     },
     formatDate(value) {
       if (!value) return '';

@@ -89,8 +89,8 @@ export const settingsMethods = {
       personas: this.personaPanelOpen,
       toasts: this.toastPanelOpen,
       extensionRight: this.rightExtensionPanelId,
-      portrait: this.portraitOpen,
-      portraitTarget: this.portraitTarget,
+      portrait: this.portraitTarget === 'speaker' ? false : this.portraitOpen,
+      portraitTarget: this.portraitTarget === 'speaker' ? 'character' : this.portraitTarget,
       settingsCategory: this.settingsCategory
     });
   },
@@ -478,6 +478,16 @@ export const settingsMethods = {
   },
   togglePersonaPortrait() {
     this.togglePortrait('persona');
+  },
+  toggleSpeakerPortrait(speaker) {
+    if (!speaker || this.extensionBusy) return;
+    if (this.portraitOpen && this.portraitTarget === 'speaker' && this.portraitSpeaker?.id === speaker.id) {
+      this.portraitOpen = false;
+      return;
+    }
+    this.portraitSpeaker = speaker;
+    this.portraitTarget = 'speaker';
+    this.portraitOpen = true;
   },
   async selectTab(tab) {
     if (tab === 'temporary') {

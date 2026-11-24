@@ -207,7 +207,7 @@ export const extensionsMethods = {
   },
   enabledToolDefinitions() {
     return this.availableTools
-      .filter(tool => this.isToolEnabled(tool))
+      .filter(tool => tool.core !== true && this.isToolEnabled(tool))
       .map(tool => ({
         type: 'function',
         function: {
@@ -225,7 +225,12 @@ export const extensionsMethods = {
     return map;
   },
   enabledInlineTools() {
-    return this.inlineTools.filter(tool => this.isToolEnabled(tool));
+    const tools = this.inlineTools.filter(tool => tool.core !== true && this.isToolEnabled(tool));
+    if (this.isGroupChat) {
+      const speaker = this.inlineTools.find(tool => tool.name === 'speaker');
+      if (speaker) tools.push(speaker);
+    }
+    return tools;
   },
   async openExtensions() {
     this.extensionsError = '';
@@ -293,6 +298,7 @@ export const extensionsComputed = {
   toolGroups() {
     const groups = new Map();
     for (const tool of this.availableTools) {
+      if (tool.core === true) continue;
       const id = tool.group ? `group:${tool.group.id}` : `tool:${tool.id}`;
       let group = groups.get(id);
       if (!group) {

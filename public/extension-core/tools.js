@@ -108,6 +108,7 @@ export function registerTool(tool) {
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
   if (tool.hidden !== undefined && typeof tool.hidden !== 'boolean') throw new Error('Tool hidden must be a boolean');
   if (tool.inline !== undefined && typeof tool.inline !== 'boolean') throw new Error('Tool inline must be a boolean');
+  if (tool.core !== undefined && typeof tool.core !== 'boolean') throw new Error('Tool core must be a boolean');
   if (tool.validateResult !== undefined && typeof tool.validateResult !== 'function') {
     throw new Error('Tool validateResult must be a function');
   }
@@ -147,7 +148,8 @@ export function registerTool(tool) {
     component: tool.component,
     group,
     hidden: tool.hidden === true,
-    inline: tool.inline === true
+    inline: tool.inline === true,
+    core: tool.core === true
   };
   registeredTools.push(item);
 

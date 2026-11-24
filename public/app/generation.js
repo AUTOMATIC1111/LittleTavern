@@ -10,6 +10,7 @@ import { collectGenerationOptions } from '../extension-core/registry.js';
 
 let streamParser = null;
 let streamDisplayRaw = '';
+let streamDisplayVisible = '';
 let streamDisplayEmitted = 0;
 
 export const generationMethods = {
@@ -22,8 +23,11 @@ export const generationMethods = {
     this.draftReasoningOpen = false;
     this.draftReasoningOverride = false;
     this.swipeTargetIndex = null;
+    this.draftSpeaker = null;
+    this.draftStartSpeaker = null;
     streamParser = null;
     streamDisplayRaw = '';
+    streamDisplayVisible = '';
     streamDisplayEmitted = 0;
   },
   appendStreamingText(text) {
@@ -37,16 +41,28 @@ export const generationMethods = {
         imageMetadata: this.remoteImageMetadata
       });
       streamDisplayRaw = '';
+      streamDisplayVisible = '';
       streamDisplayEmitted = 0;
     }
     part.text += text;
     streamDisplayRaw += text;
     const visible = visibleInlineToolText(streamDisplayRaw, this.inlineTools);
-    const visibleDelta = visible.slice(streamDisplayEmitted);
+    if (visible.startsWith(streamDisplayVisible)) {
+      const result = streamParser.feed(visible.slice(streamDisplayEmitted));
+      if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
+      part.draft = result.currentLineHtml;
+    } else {
+      streamParser = new MarkdownStreamParser({
+        images: this.uiSettings.allowImages,
+        html: this.uiSettings.renderChatHtml,
+        imageMetadata: this.remoteImageMetadata
+      });
+      const result = streamParser.feed(visible);
+      part.blocks = result.newHtmlLines;
+      part.draft = result.currentLineHtml;
+    }
+    streamDisplayVisible = visible;
     streamDisplayEmitted = visible.length;
-    const result = streamParser.feed(visibleDelta);
-    if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
-    part.draft = result.currentLineHtml;
     this.streamingText += text;
     if (!this.streamingHasContent) {
       this.streamingHasContent = true;
@@ -110,13 +126,13 @@ export const generationMethods = {
   },
   finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
     if (!snapshot) return false;
-    const { text, reasoning, startedAt, finishedAt } = snapshot;
+    const { text, reasoning, startedAt, finishedAt, speaker } = snapshot;
     const extra = buildGenerationExtra(reasoning, meta, generationExtra);
     if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
     else delete extra.parts;
     const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
     this.messages.push({
-      name: this.selectedCharacter.name,
+      name: speaker?.name || this.selectedCharacter.name,
       is_user: false,
       is_system: false,
       send_date: finishedAt,
@@ -155,7 +171,8 @@ export const generationMethods = {
       reasoning,
       parts: needsStoredParts(parts) ? parts : [],
       startedAt: this.generationStartedAt || finishedAt,
-      finishedAt
+      finishedAt,
+      speaker: this.draftStartSpeaker || this.draftSpeaker
     };
   },
   stopGeneration() {
@@ -182,7 +199,7 @@ export const generationMethods = {
     this.error = '';
     if (!text) {
       this.draftMessage = '';
-      const last = this.messages[this.messages.length - 1];
+      const last = [...this.messages].reverse().find(message => message && !message.is_system && !this.skippedFromSpeakerFlow(message));
       const continuation = !last || !last.is_user;
       await this.generateReply({ continuation });
       return;
@@ -231,6 +248,8 @@ export const generationMethods = {
     beginActivity('generating');
     this.resetStreamState();
     streamParser = null;
+    this.draftSpeaker = this.speakerForGeneration(swipeIndex, continuation);
+    this.draftStartSpeaker = this.draftSpeaker;
     this.swipeTargetIndex = swipeIndex;
     this.draftStartedAt = swipeIndex === null ? new Date().toISOString() : null;
     this.generationStartedAt = null;
@@ -267,6 +286,7 @@ export const generationMethods = {
       chat: this.chatInfo(),
       signal: controller.signal,
       onPart: part => {
+        if (part.name === 'speaker') this.applySpeakerPart(part);
         if (part.pending) this.pushStreamingTool(part);
         else this.replaceStreamingTool(part.callId, part);
       },

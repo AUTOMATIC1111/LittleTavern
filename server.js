@@ -44,6 +44,16 @@ import {
   saveChatData
 } from './lib/storage.js';
 import {
+  addGroupCharacter,
+  decorateGroupChats,
+  deleteGroupChat,
+  ensureGroupDummies,
+  groupMetadata,
+  groupRefMetadata,
+  removeGroupCharacter,
+  renameGroupChat
+} from './lib/group-chats.js';
+import {
   deleteProvider,
   countTokens,
   getProviderVisionSupport,
@@ -428,14 +438,16 @@ async function handleCharacterRoutes(request, response, pathname) {
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatDataMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/data$/);
+  const groupMemberMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group\/([^/]+)$/);
+  const groupMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatDataMatch && !chatMatch && !listMatch) return false;
+  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatDataMatch && !groupMemberMatch && !groupMatch && !chatMatch && !listMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
-  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatDataMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
+  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
   if (characterId === null) return true;
 
   if (exportMatch) {
@@ -604,8 +616,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   let chatName = null;
-  if (chatMatch || downloadMatch || chatDataMatch) {
-    chatName = decodePathPart((chatMatch || downloadMatch || chatDataMatch)[2], response, 'Invalid chat name');
+  if (chatMatch || downloadMatch || chatDataMatch || groupMatch || groupMemberMatch) {
+    chatName = decodePathPart((chatMatch || downloadMatch || chatDataMatch || groupMatch || groupMemberMatch)[2], response, 'Invalid chat name');
     if (chatName === null) return true;
   }
 
@@ -663,6 +675,44 @@ async function handleCharacterRoutes(request, response, pathname) {
     return true;
   }
 
+  if (groupMatch) {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    const body = parsed.body;
+    const addedId = typeof body?.characterId === 'string' ? body.characterId : '';
+    if (!addedId) {
+      sendJson(response, 400, { error: 'Character id is required' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, await addGroupCharacter(user, characterId, chatName, addedId, {
+        expectedRevision: body?.expectedRevision
+      }));
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
+  if (groupMemberMatch) {
+    if (request.method !== 'DELETE') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const removeId = decodePathPart(groupMemberMatch[3], response, 'Invalid character id');
+    if (removeId === null) return true;
+    try {
+      sendJson(response, 200, await removeGroupCharacter(user, characterId, chatName, removeId));
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
   if (chatMatch && request.method === 'PATCH') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
@@ -672,7 +722,9 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     try {
-      sendJson(response, 200, { chat: await renameChat(user, characterId, chatName, body.name) });
+      const group = await renameGroupChat(user, characterId, chatName, body.name);
+      const chat = await renameChat(user, characterId, chatName, body.name);
+      sendJson(response, 200, { chat, group });
     } catch (error) {
       sendError(response, error);
     }
@@ -681,7 +733,9 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (chatMatch && request.method === 'DELETE') {
     try {
-      sendJson(response, 200, await deleteChat(user, characterId, chatName));
+      const group = await deleteGroupChat(user, characterId, chatName);
+      if (!group.dummy) await deleteChat(user, characterId, chatName);
+      sendJson(response, 200, { name: chatName, group });
     } catch (error) {
       sendError(response, error);
     }
@@ -698,6 +752,13 @@ async function handleCharacterRoutes(request, response, pathname) {
     }
     try {
       const chat = await createChat(user, characterId, body);
+      if (groupMetadata(chat.header)) {
+        try {
+          await ensureGroupDummies(user, characterId, chat.name, chat.header);
+        } catch (error) {
+          console.error('Failed to create group chat links', error);
+        }
+      }
       if (isPlainObject(body.data) && Object.keys(body.data).length > 0) {
         try {
           await saveChatData(user, characterId, chat.name, body.data);
@@ -739,7 +800,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (listMatch) {
-    sendJson(response, 200, { chats: await listChats(user, characterId) });
+    const chats = await listChats(user, characterId);
+    sendJson(response, 200, { chats: await decorateGroupChats(user, characterId, chats) });
     return true;
   }
 
@@ -751,7 +813,13 @@ async function handleCharacterRoutes(request, response, pathname) {
     } catch (error) {
       console.error('Failed to load image metadata', error);
     }
-    sendJson(response, 200, { ...chat, imageMetadata });
+    const ref = groupRefMetadata(chat.header);
+    sendJson(response, 200, {
+      ...chat,
+      ...(ref ? { groupRef: ref } : {}),
+      ...(groupMetadata(chat.header) ? { group: groupMetadata(chat.header) } : {}),
+      imageMetadata
+    });
   } catch (error) {
     sendError(response, error);
   }

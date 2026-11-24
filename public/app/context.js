@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import {
+  DEFAULT_GROUP_CHARACTER_MESSAGE,
   DEFAULT_LOREBOOK_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
@@ -97,6 +98,9 @@ export const contextMethods = {
     }
     if (!context.lorebookMessage || typeof context.lorebookMessage !== 'object') {
       context.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
+    }
+    if (!context.groupCharacterMessage || typeof context.groupCharacterMessage !== 'object') {
+      context.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
     }
     if (!context.prompts || typeof context.prompts !== 'object') {
       context.prompts = {};
@@ -418,6 +422,10 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     this.contextDoc.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
   },
+  resetGroupCharacterMessage() {
+    if (!this.contextDoc) return;
+    this.contextDoc.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
+  },
   contextBaselineBlock(block) {
     return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
   },
@@ -456,6 +464,12 @@ export const contextMethods = {
   contextLorebookMessageChanged() {
     const saved = this.contextBaseline?.lorebookMessage;
     const current = this.contextDoc?.lorebookMessage;
+    if (!saved || !current) return true;
+    return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
+  },
+  contextGroupCharacterMessageChanged() {
+    const saved = this.contextBaseline?.groupCharacterMessage;
+    const current = this.contextDoc?.groupCharacterMessage;
     if (!saved || !current) return true;
     return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
   },

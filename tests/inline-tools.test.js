@@ -34,14 +34,14 @@ test('does not split on a closing tag inside a JSON string', () => {
 
 test('parses bare one-value macros and canonicalizes them with the JSON form', () => {
   const tools = [{
-    name: 'speaker',
+    name: 'rename',
     parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
   }];
-  const bare = parseInlineToolCalls('A <speaker>Aria</speaker> B', tools);
-  const json = parseInlineToolCalls('A <speaker>{"name":"Aria"}</speaker> B', tools);
+  const bare = parseInlineToolCalls('A <rename>Aria</rename> B', tools);
+  const json = parseInlineToolCalls('A <rename>{"name":"Aria"}</rename> B', tools);
   assert.deepEqual(bare[0].arguments, { name: 'Aria' });
   assert.deepEqual(json[0].arguments, { name: 'Aria' });
-  assert.equal(visibleInlineToolText('A <speaker>Aria</speaker> B', tools), 'A  B');
+  assert.equal(visibleInlineToolText('A <rename>Aria</rename> B', tools), 'A  B');
 
   const optional = [{ name: 'end_chat', parameters: { properties: { reason: { type: 'string' } } } }];
   assert.deepEqual(parseInlineToolCalls('<end_chat>done</end_chat>', optional)[0].arguments, { reason: 'done' });

@@ -707,7 +707,7 @@ export const charactersMethods = {
         }
       }
       if (!opened && openFirst && this.uiSettings.autoLoadLastChat) {
-        const latest = this.chats.find(chat => !chat.error);
+        const latest = this.chats.find(chat => !chat.error && !chat.groupRef);
         if (latest) {
           await this.openChat(latest);
           opened = Boolean(this.selectedChat && this.selectedChat.name === latest.name);
@@ -839,6 +839,7 @@ export const charactersComputed = {
   },
   portraitEntity() {
     if (this.portraitTarget === 'persona' && this.activePersona) return this.activePersona;
+    if (this.portraitTarget === 'speaker' && this.portraitSpeaker) return this.portraitSpeaker;
     return this.selectedCharacter;
   },
   characterGreetingList() {

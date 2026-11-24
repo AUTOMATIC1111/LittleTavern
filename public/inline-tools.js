@@ -178,6 +178,13 @@ function scanInlineToolText(text, tools) {
   let visible = '';
   let fence = '';
   let index = 0;
+  const appendSpeakerBreak = () => {
+    visible = visible.replace(/\s+$/, '');
+    if (visible && !visible.endsWith('\n')) visible += '\n';
+  };
+  const skipWhitespace = () => {
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+  };
   while (index < source.length) {
     if (!fence) {
       const marker = fenceAt(source, index);
@@ -201,6 +208,10 @@ function scanInlineToolText(text, tools) {
         if (opening.selfClosing) {
           calls.push({ name: opening.name, arguments: {}, raw: source.slice(index, opening.end), start: index, end: opening.end });
           index = opening.end;
+          if (opening.name === 'speaker') {
+            appendSpeakerBreak();
+            skipWhitespace();
+          }
           continue;
         }
         const tool = known.get(opening.name);
@@ -225,9 +236,17 @@ function scanInlineToolText(text, tools) {
             end
           });
           index = end;
+          if (opening.name === 'speaker') {
+            appendSpeakerBreak();
+            skipWhitespace();
+          }
           continue;
         }
         index = end;
+        if (opening.name === 'speaker') {
+          appendSpeakerBreak();
+          skipWhitespace();
+        }
         continue;
       }
     }

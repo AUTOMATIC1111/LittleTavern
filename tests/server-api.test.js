@@ -386,3 +386,65 @@ test('stores chat data beside the chat without rewriting messages', async () => 
     assert.equal(importedChat.json.header.chat_data, undefined);
   });
 });
+
+test('creates group chat links and removes them cleanly', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Group User' } });
+    assert.equal(user.status, 201);
+    const alice = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Alice Group' }
+    });
+    const bob = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Bob Group' }
+    });
+    assert.equal(alice.status, 201);
+    assert.equal(bob.status, 201);
+    const aliceId = alice.json.character.id;
+    const bobId = bob.json.character.id;
+    const base = `/api/characters/${aliceId}/chats`;
+
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'group chat', messages: [{ name: 'Alice Group', is_user: false, mes: 'Hello.' }] }
+    });
+    assert.equal(chat.status, 201);
+
+    const added = await api(server, `${base}/${encodeURIComponent('group chat')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
+    });
+    assert.equal(added.status, 200);
+    assert.equal(added.json.header.chat_metadata.group.characters.length, 2);
+
+    const bobChats = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
+    assert.equal(bobChats.status, 200);
+    assert.equal(bobChats.json.chats.length, 1);
+    assert.equal(bobChats.json.chats[0].groupRef.characterId, aliceId);
+    assert.equal(bobChats.json.chats[0].groupRef.chatName, 'group chat');
+    assert.deepEqual(bobChats.json.chats[0].groupCharacters.map(item => item.name), ['Alice Group', 'Bob Group']);
+
+    const dummyName = bobChats.json.chats[0].name;
+    const dummy = await api(server, `/api/characters/${bobId}/chats/${encodeURIComponent(dummyName)}`, { cookie: user.cookie });
+    assert.equal(dummy.status, 200);
+    assert.equal(dummy.json.messages.length, 0);
+    assert.equal(dummy.json.groupRef.characterId, aliceId);
+
+    const removed = await api(server, `/api/characters/${bobId}/chats/${encodeURIComponent(dummyName)}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(removed.status, 200);
+    assert.equal(removed.json.group.dummy, true);
+
+    const primary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
+    assert.equal(primary.json.header.chat_metadata.group, undefined);
+    const bobAfter = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
+    assert.deepEqual(bobAfter.json.chats, []);
+  });
+});

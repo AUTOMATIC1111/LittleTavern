@@ -209,7 +209,7 @@ export function buildGenerationExtra(reasoning, meta, generationExtra) {
 }
 
 export function withSwipeMessage(message, snapshot, meta, generationExtra) {
-  const { text, reasoning, startedAt, finishedAt } = snapshot;
+  const { text, reasoning, startedAt, finishedAt, speaker } = snapshot;
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
     : [typeof message.mes === 'string' ? message.mes : ''];
@@ -226,6 +226,9 @@ export function withSwipeMessage(message, snapshot, meta, generationExtra) {
   else delete extra.parts;
   const infoExtra = { ...extra };
   delete infoExtra.images;
+  if (speaker && (speaker.id || speaker.name)) {
+    infoExtra.speaker = { id: speaker.id || '', name: speaker.name || '' };
+  }
 
   swipeInfo.push({
     send_date: finishedAt,
@@ -236,6 +239,7 @@ export function withSwipeMessage(message, snapshot, meta, generationExtra) {
 
   return {
     ...message,
+    ...(speaker?.name ? { name: speaker.name } : {}),
     send_date: finishedAt,
     mes: text,
     extra,
@@ -261,6 +265,10 @@ export function withSwipeIndex(message, index, extraKeys = []) {
   }
 
   const infoExtra = isPlainObjectValue(info?.extra) ? info.extra : null;
+  if (infoExtra?.speaker && typeof infoExtra.speaker === 'object') {
+    const speakerName = typeof infoExtra.speaker.name === 'string' ? infoExtra.speaker.name.trim() : '';
+    if (speakerName) updated.name = speakerName;
+  }
   const extra = { ...(message.extra || {}) };
   const reasoning = typeof infoExtra?.reasoning === 'string'
     ? infoExtra.reasoning
@@ -314,6 +322,70 @@ export function withGreetingSwipes(messages, card) {
 
   return [{
     ...message,
+    mes: swipes[current],
+    swipes,
+    swipe_id: current,
+    swipe_info: info
+  }];
+}
+
+export function withGroupGreetingSwipes(messages, groups) {
+  if (messages.length !== 1) return null;
+  const message = messages[0];
+  if (!message || message.is_user || message.is_system || message.gen_started) return null;
+
+  const sources = (Array.isArray(groups) ? groups : [])
+    .map(group => ({
+      speaker: group?.speaker && typeof group.speaker === 'object' ? group.speaker : null,
+      greetings: Array.isArray(group?.greetings) ? group.greetings.map(text => String(text ?? '')) : []
+    }))
+    .filter(group => group.greetings.some(text => text.trim()));
+
+  const swipes = [];
+  const info = [];
+  const seen = new Set();
+  const push = (text, speaker, previous) => {
+    const value = String(text ?? '');
+    if (!value.trim()) return;
+    const key = `${speaker?.id || speaker?.name || ''}\u0000${value}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    swipes.push(value);
+    const source = previous && typeof previous === 'object' ? { ...previous } : {};
+    const extra = source.extra && typeof source.extra === 'object' && !Array.isArray(source.extra) ? { ...source.extra } : {};
+    if (speaker && (speaker.id || speaker.name)) extra.speaker = { id: speaker.id || '', name: speaker.name || '' };
+    info.push({ ...source, extra });
+  };
+
+  const existing = Array.isArray(message.swipes) && message.swipes.length
+    ? message.swipes
+    : [String(message.mes ?? '')];
+  existing.forEach((text, index) => {
+    let speaker = null;
+    const previous = Array.isArray(message.swipe_info) ? message.swipe_info[index] : null;
+    if (previous?.extra?.speaker && typeof previous.extra.speaker === 'object') {
+      speaker = previous.extra.speaker;
+    } else {
+      const matched = sources.find(group => group.greetings.includes(text));
+      if (matched) speaker = matched.speaker;
+      else if (message.name) speaker = { id: '', name: message.name };
+    }
+    push(text, speaker, previous);
+  });
+
+  for (const source of sources) {
+    for (const greeting of source.greetings) push(greeting, source.speaker, null);
+  }
+  if (swipes.length === 0) return null;
+
+  const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
+    ? message.swipe_id
+    : 0;
+  const currentInfo = info[current];
+  const speaker = currentInfo?.extra?.speaker;
+  return [{
+    ...message,
+    ...(speaker?.name ? { name: speaker.name } : {}),
     mes: swipes[current],
     swipes,
     swipe_id: current,
