@@ -762,7 +762,7 @@ export const appOptions = {
       return this.messageBodyRenderer(message, index)?.component || null;
     },
     resolveToolBody(part, message, index) {
-      if (!part || part.hidden) return null;
+      if (!part || (part.hidden && !part.pending)) return null;
       const renderer = this.extensionToolBodyRenderers.find(item => item.when(message, index, part));
       if (renderer) return renderer.component;
       if (part.error) return null;

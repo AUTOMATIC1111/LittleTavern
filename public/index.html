@@ -310,7 +310,7 @@
                               <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                               <div v-if="part.draft" v-html="part.draft"></div>
                             </div>
-                            <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
+                            <component v-else-if="part.type === 'tool' && (!part.hidden || part.pending) && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
                             <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                               <div class="message-tool-head">
                                 <span class="message-tool-name">{{ part.name }}</span>
@@ -433,7 +433,7 @@
                             <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                             <div v-if="part.draft" v-html="part.draft"></div>
                           </div>
-                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message-number="messages.length"></component>
+                          <component v-else-if="part.type === 'tool' && (!part.hidden || part.pending) && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message-number="messages.length"></component>
                           <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                             <div class="message-tool-head">
                               <span class="message-tool-name">{{ part.name }}</span>

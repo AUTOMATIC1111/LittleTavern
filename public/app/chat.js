@@ -1231,7 +1231,8 @@ export const chatComputed = {
           || Boolean(visibleInlineToolText(part.text, this.inlineTools).trim());
       }
       if (part?.type === 'reasoning') return Boolean(String(part.text ?? '').trim());
-      return part?.type === 'tool' ? part.hidden !== true : true;
+      if (part?.type === 'tool') return part.hidden !== true || part.pending === true;
+      return true;
     });
     const hasSpeakingContent = parts => parts.some(part => {
       if (part?.type === 'text') {
