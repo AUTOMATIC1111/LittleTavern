@@ -47,6 +47,12 @@ test('adds participants, creates dummy chats, and keeps references in sync', asy
   assert.equal(dummy.messages.length, 0);
   assert.equal(group.groupRefMetadata(dummy.header).characterId, 'Alice');
 
+  const target = await group.resolveChatTarget(user, 'Bob', added.dummyName);
+  assert.equal(target.characterId, 'Alice');
+  assert.equal(target.chatName, 'round table');
+  assert.equal(target.source.characterId, 'Bob');
+  assert.equal(target.chat.header.chat_metadata.title, 'Round table');
+
   const renamedDummies = await group.renameGroupChat(user, 'Alice', 'round table', 'new table');
   const renamed = await storage.renameChat(user, 'Alice', 'round table', 'new table');
   assert.equal(renamed.name, 'new table');
@@ -60,7 +66,7 @@ test('adds participants, creates dummy chats, and keeps references in sync', asy
   assert.deepEqual(await storage.listChats(user, 'Bob'), []);
 });
 
-test('deleting a dummy removes the participant from the primary chat', async () => {
+test('deleting through a dummy removes the group and all of its links', async () => {
   await writeCard('Carol', 'Carol');
   await writeCard('Dave', 'Dave');
   const created = await storage.saveChat(user, 'Carol', 'fireside', {
@@ -71,9 +77,30 @@ test('deleting a dummy removes the participant from the primary chat', async () 
     expectedRevision: created.revision
   });
 
-  const deleted = await group.deleteGroupChat(user, 'Dave', added.dummyName);
-  assert.equal(deleted.dummy, true);
-  const primary = await storage.loadChat(user, 'Carol', 'fireside');
+  const deleted = await group.deleteChatAggregate(user, 'Dave', added.dummyName);
+  assert.equal(deleted.name, 'fireside');
+  assert.equal(deleted.deletedPrimary, true);
+  assert.deepEqual(deleted.deletedDummies, [added.dummyName]);
+  await assert.rejects(storage.loadChat(user, 'Carol', 'fireside'), storage.ChatNotFoundError);
+  assert.deepEqual(await storage.listChats(user, 'Dave'), []);
+});
+
+test('removing the viewing participant keeps the primary group chat intact', async () => {
+  await writeCard('Erin', 'Erin');
+  await writeCard('Frank', 'Frank');
+  const created = await storage.saveChat(user, 'Erin', 'campfire', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Erin', 'campfire', 'Frank', {
+    expectedRevision: created.revision
+  });
+  const dummyTarget = await group.resolveChatTarget(user, 'Frank', added.dummyName);
+
+  const removed = await group.removeGroupCharacter(user, dummyTarget.characterId, dummyTarget.chatName, 'Frank');
+  assert.equal(removed.removed, true);
+  assert.equal(removed.header.chat_metadata.group, undefined);
+  assert.deepEqual(await storage.listChats(user, 'Frank'), []);
+  const primary = await storage.loadChat(user, 'Erin', 'campfire');
   assert.equal(primary.header.chat_metadata.group, undefined);
-  assert.equal(primary.header.chat_metadata.group_ref, undefined);
 });

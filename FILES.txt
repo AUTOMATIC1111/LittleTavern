@@ -25,7 +25,7 @@ lib/characters.js: character card discovery, cached metadata index, paging, crea
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, per-chat data sidecars, atomic writes, backups, revisions
-lib/group-chats.js: group participant metadata, dummy chat links, group listing decoration, add/remove/rename/delete synchronization
+lib/group-chats.js: group participant metadata, dummy chat links, chat handle resolution to the primary, group listing decoration, add/remove/rename synchronization, and aggregate chat deletion
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, deletion, and restore
@@ -40,14 +40,14 @@ public/app.js: Vue app creation, global error reporting, component registration,
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods including inline macro display splitting, and assembled computed, watch, and method groups
-public/app/characters.js: character and trash list selection, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
+public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
+public/app/chat.js: chat selection including group dummy handles and self-removal fallback, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts with edit auto-enable, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros, extension settings, character card access, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, message finalization, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
-public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, and avatar image methods and computed state
+public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, chat-scoped image URLs, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
@@ -67,7 +67,7 @@ public/card-files.js: dropped file checks for PNG character card metadata, JSON 
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
-public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, character image upload, image deletion requests, and request prepared event emission
+public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
 public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
@@ -150,8 +150,8 @@ extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static e
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests
 tests/storage.test.js: storage format, revision, backup, and path tests
-tests/group-storage.test.js: group participant storage, dummy link decoration, rename, removal, and deletion tests
-tests/group-chat.test.js: speaker resolution, persistence, segments, group prompt assembly, group add flow, and group generation tests
+tests/group-storage.test.js: group participant storage, dummy link decoration, resolve, rename, removal, and aggregate deletion tests
+tests/group-chat.test.js: speaker resolution, persistence, segments, group prompt assembly, group add flow, dummy opening, self removal, and group generation tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, author note, export, and avatar tests
@@ -203,7 +203,7 @@ tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dis
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests
-tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, and corrupt registry startup tests
+tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, group handle resolution, group image access, and corrupt registry startup tests
 tests/users-integrity.test.js: user registry validation tests
 tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, author note mapping, and change detection tests

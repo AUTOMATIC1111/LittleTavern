@@ -334,7 +334,7 @@ test('generates in a group with the current speaker and group definitions', asyn
   }
 });
 
-test('selecting a group participant does not auto-open its dummy chat', async () => {
+test('selecting a group participant auto-opens its group dummy chat', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters/bob/chats', () => ({
     chats: [{
@@ -344,21 +344,37 @@ test('selecting a group participant does not auto-open its dummy chat', async ()
       groupRef: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
     }]
   }));
+  env.route('GET', '/api/characters/bob/chats/group%20dummy', () => ({
+    header: {
+      chat_metadata: {
+        group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] }
+      }
+    },
+    revision: 'r1',
+    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    imageMetadata: {},
+    warnings: []
+  }));
   env.route('GET', '/api/characters/bob', () => ({
     character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, first_mes: 'Bob waves.' }
+  }));
+  env.route('GET', '/api/characters/alice', () => ({
+    character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, first_mes: '' }
   }));
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
+    app.user = { id: 'u1', name: 'Master' };
     app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
     app.selectedChat = { characterId: 'alice', characterName: 'Alice', name: 'tavern' };
     app.chatHeader = { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } };
     app.messages = [{ name: 'Alice', is_user: false, mes: 'Hello.' }];
     await app.selectCharacter({ id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }, true);
     assert.equal(app.selectedCharacter.id, 'bob');
-    assert.equal(app.isGroupChat, false);
-    assert.equal(app.selectedChat.characterId, 'bob');
-    assert.equal(app.selectedChat.draft, true);
+    assert.equal(app.isGroupChat, true);
+    assert.equal(app.selectedChat.name, 'group dummy');
+    assert.equal(app.selectedChat.draft, undefined);
+    assert.equal(app.selectedChat.groupSource.characterId, 'alice');
   } finally {
     await harness.dispose();
   }
@@ -790,6 +806,101 @@ test('context view ignores ghosted messages when deciding continuation', async (
     const context = await app.extensionBuildMessageContext(2);
     assert.ok(!context.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
     assert.ok(context.messages.some(message => message.role === 'user' && message.content === 'Hi.'));
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('opens a group dummy chat without switching away from the viewing participant', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/bob/chats/group%20dummy', () => ({
+    header: {
+      chat_metadata: {
+        group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] }
+      }
+    },
+    revision: 'r1',
+    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    imageMetadata: {},
+    warnings: [],
+    groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+  }));
+  env.route('GET', '/api/characters/alice', () => ({
+    character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, first_mes: '' }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.user = { id: 'u1', name: 'Master' };
+    app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'bob', name: 'Bob', description: '' };
+    await app.openChat({ name: 'group dummy' });
+    assert.equal(app.selectedCharacter.id, 'bob');
+    assert.equal(app.selectedChat.name, 'group dummy');
+    assert.equal(app.selectedChat.groupSource.characterId, 'alice');
+    assert.equal(app.selectedChat.groupSource.chatName, 'tavern');
+    assert.equal(app.isGroupChat, true);
+    assert.equal(app.groupOwnerId, 'alice');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('removing the viewing participant switches to the group owner', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/characters/bob/chats/group%20dummy/group/bob/remove', () => ({
+    header: {
+      chat_metadata: {
+        group: { characters: [{ id: 'alice', name: 'Alice' }] }
+      }
+    },
+    revision: 'r2',
+    removed: true
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.user = { id: 'u1', name: 'Master' };
+    app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
+    app.selectedChat = {
+      characterId: 'bob',
+      name: 'group dummy',
+      groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    };
+    app.chatHeader = {
+      chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
+    };
+    let switched = null;
+    app.characterById = async id => (id === 'alice'
+      ? { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null }
+      : null);
+    app.selectCharacter = async (character, openFirst, options) => {
+      switched = { characterId: character.id, openFirst, options };
+    };
+
+    await app.removeGroupCharacter({ id: 'bob', name: 'Bob' });
+
+    assert.deepEqual(switched, {
+      characterId: 'alice',
+      openFirst: false,
+      options: { chatName: 'tavern', keepEmpty: true }
+    });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('the group owner cannot remove itself through the participant action', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.selectedChat = { characterId: 'alice', name: 'tavern' };
+    let switched = false;
+    app.selectCharacter = async () => { switched = true; };
+    await app.removeGroupCharacter({ id: 'alice', name: 'Alice' });
+    assert.equal(switched, false);
+    assert.equal(harness.env.requests.length, 0);
   } finally {
     await harness.dispose();
   }

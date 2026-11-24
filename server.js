@@ -36,7 +36,6 @@ import { loadCharacterSettings, saveCharacterSettings } from './lib/character-se
 import {
   deleteChat,
   listChats,
-  loadChat,
   loadChatData,
   readChatFile,
   renameChat,
@@ -46,12 +45,12 @@ import {
 import {
   addGroupCharacter,
   decorateGroupChats,
-  deleteGroupChat,
+  deleteChatAggregate,
   ensureGroupDummies,
   groupMetadata,
-  groupRefMetadata,
   removeGroupCharacter,
-  renameGroupChat
+  renameGroupChat,
+  resolveChatTarget
 } from './lib/group-chats.js';
 import {
   deleteProvider,
@@ -438,7 +437,7 @@ async function handleCharacterRoutes(request, response, pathname) {
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
   const chatDataMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/data$/);
-  const groupMemberMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group\/([^/]+)$/);
+  const groupMemberMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group\/([^/]+)\/remove$/);
   const groupMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
@@ -545,11 +544,21 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
+    const chatName = new URL(request.url, 'http://localhost').searchParams.get('chat') || '';
+    let targetId = characterId;
+    if (chatName) {
+      try {
+        targetId = (await resolveChatTarget(user, characterId, chatName)).characterId;
+      } catch (error) {
+        sendError(response, error);
+        return true;
+      }
+    }
     const parsed = await readBytesOrSend(request, response, MAX_CHAT_IMAGE_BYTES, 'Image is too large');
     if (!parsed.ok) return true;
     const body = parsed.body;
     try {
-      const image = await saveCharacterImage(user, characterId, body, request.headers['x-image-id']);
+      const image = await saveCharacterImage(user, targetId, body, request.headers['x-image-id']);
       sendJson(response, 201, { image });
     } catch (error) {
       sendError(response, error);
@@ -560,10 +569,20 @@ async function handleCharacterRoutes(request, response, pathname) {
   if (imageMatch) {
     const fileName = decodePathPart(imageMatch[2], response, 'Invalid image name');
     if (fileName === null) return true;
+    const chatName = new URL(request.url, 'http://localhost').searchParams.get('chat') || '';
+    let targetId = characterId;
+    if (chatName) {
+      try {
+        targetId = (await resolveChatTarget(user, characterId, chatName)).characterId;
+      } catch (error) {
+        sendError(response, error);
+        return true;
+      }
+    }
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       try {
-        const image = await readCharacterImage(user, characterId, fileName);
+        const image = await readCharacterImage(user, targetId, fileName);
         sendAsset(request, response, image, {
           'Cache-Control': 'private, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff'
@@ -576,7 +595,7 @@ async function handleCharacterRoutes(request, response, pathname) {
 
     if (request.method === 'DELETE') {
       try {
-        sendJson(response, 200, await deleteCharacterImage(user, characterId, fileName));
+        sendJson(response, 200, await deleteCharacterImage(user, targetId, fileName));
       } catch (error) {
         sendError(response, error);
       }
@@ -626,25 +645,28 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
+    let target;
     let content;
     try {
-      content = await readChatFile(user, characterId, chatName);
+      target = await resolveChatTarget(user, characterId, chatName);
+      content = await readChatFile(user, target.characterId, target.chatName);
     } catch (error) {
       sendError(response, error);
       return true;
     }
     let data = {};
     try {
-      data = await loadChatData(user, characterId, chatName);
+      data = await loadChatData(user, target.characterId, target.chatName);
     } catch (error) {
       console.error('Failed to load chat data for export', error);
     }
     content = chatContentWithData(content, data);
+    const exportName = target.chatName;
     const body = Buffer.from(content, 'utf8');
     response.writeHead(200, {
       'Content-Type': 'application/jsonl; charset=utf-8',
       'Content-Length': body.length,
-      'Content-Disposition': `attachment; filename="${chatName.replace(/["\\\r\n]/g, '_')}.jsonl"; filename*=UTF-8''${encodeURIComponent(chatName)}.jsonl`,
+      'Content-Disposition': `attachment; filename="${exportName.replace(/["\\\r\n]/g, '_')}.jsonl"; filename*=UTF-8''${encodeURIComponent(exportName)}.jsonl`,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff'
     });
@@ -655,7 +677,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   if (chatDataMatch) {
     if (request.method === 'GET') {
       try {
-        sendJson(response, 200, { data: await loadChatData(user, characterId, chatName) });
+        const target = await resolveChatTarget(user, characterId, chatName);
+        sendJson(response, 200, { data: await loadChatData(user, target.characterId, target.chatName) });
       } catch (error) {
         sendError(response, error);
       }
@@ -665,7 +688,8 @@ async function handleCharacterRoutes(request, response, pathname) {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
       try {
-        sendJson(response, 200, { data: await saveChatData(user, characterId, chatName, parsed.body.data) });
+        const target = await resolveChatTarget(user, characterId, chatName);
+        sendJson(response, 200, { data: await saveChatData(user, target.characterId, target.chatName, parsed.body.data) });
       } catch (error) {
         sendError(response, error);
       }
@@ -689,7 +713,8 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     try {
-      sendJson(response, 200, await addGroupCharacter(user, characterId, chatName, addedId, {
+      const target = await resolveChatTarget(user, characterId, chatName);
+      sendJson(response, 200, await addGroupCharacter(user, target.characterId, target.chatName, addedId, {
         expectedRevision: body?.expectedRevision
       }));
     } catch (error) {
@@ -699,14 +724,15 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (groupMemberMatch) {
-    if (request.method !== 'DELETE') {
+    if (request.method !== 'POST') {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
     const removeId = decodePathPart(groupMemberMatch[3], response, 'Invalid character id');
     if (removeId === null) return true;
     try {
-      sendJson(response, 200, await removeGroupCharacter(user, characterId, chatName, removeId));
+      const target = await resolveChatTarget(user, characterId, chatName);
+      sendJson(response, 200, await removeGroupCharacter(user, target.characterId, target.chatName, removeId));
     } catch (error) {
       sendError(response, error);
     }
@@ -733,9 +759,7 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (chatMatch && request.method === 'DELETE') {
     try {
-      const group = await deleteGroupChat(user, characterId, chatName);
-      if (!group.dummy) await deleteChat(user, characterId, chatName);
-      sendJson(response, 200, { name: chatName, group });
+      sendJson(response, 200, await deleteChatAggregate(user, characterId, chatName));
     } catch (error) {
       sendError(response, error);
     }
@@ -783,7 +807,8 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     try {
-      const saved = await saveChat(user, characterId, chatName, {
+      const target = await resolveChatTarget(user, characterId, chatName);
+      const saved = await saveChat(user, target.characterId, target.chatName, {
         header: body.header,
         messages: body.messages
       }, { expectedRevision: body.expectedRevision, force: body.force === true });
@@ -806,18 +831,28 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   try {
-    const chat = await loadChat(user, characterId, chatName);
+    const target = await resolveChatTarget(user, characterId, chatName);
+    const chat = target.chat;
     let imageMetadata = {};
     try {
       imageMetadata = await imageMetadataForChat(chat.messages);
     } catch (error) {
       console.error('Failed to load image metadata', error);
     }
-    const ref = groupRefMetadata(chat.header);
+    const group = groupMetadata(chat.header);
+    const groupSource = target.source
+      ? {
+        characterId: target.characterId,
+        chatName: target.chatName,
+        characterName: group?.characters.find(item => item.id === target.characterId)?.name
+          || target.ref?.characterName
+          || target.characterId
+      }
+      : null;
     sendJson(response, 200, {
       ...chat,
-      ...(ref ? { groupRef: ref } : {}),
-      ...(groupMetadata(chat.header) ? { group: groupMetadata(chat.header) } : {}),
+      ...(group ? { group } : {}),
+      ...(groupSource ? { groupSource } : {}),
       imageMetadata
     });
   } catch (error) {

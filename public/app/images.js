@@ -6,12 +6,13 @@ const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
 const reportedRemoteImageMetadata = new Set();
 
-function chatImageUrl(characterId, imagePath) {
+function chatImageUrl(characterId, imagePath, chatName) {
   if (!characterId || typeof imagePath !== 'string' || !imagePath) return '';
   if (/^https?:\/\//i.test(imagePath) || imagePath.startsWith('//')) return imagePath;
   if (imagePath.startsWith('/api/')) return imagePath;
   const suffix = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
-  return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
+  const query = chatName ? `?chat=${encodeURIComponent(chatName)}` : '';
+  return `/api/characters/${encodeURIComponent(characterId)}${suffix}${query}`;
 }
 
 function remoteImageKey(value) {
@@ -42,6 +43,11 @@ function rememberImage(id, blob, dataUrl) {
 }
 
 export const imagesMethods = {
+  chatImageChatName() {
+    const chat = this.selectedChat;
+    if (!chat || chat.draft || !chat.groupSource || !chat.name) return '';
+    return chat.name;
+  },
   trackRemoteImageMetadata() {
     const handler = event => {
       const target = event.target;
@@ -65,7 +71,7 @@ export const imagesMethods = {
   async cacheChatImage(record) {
     if (!record || imageMemory.has(record.id)) return;
     try {
-      const response = await fetch(chatImageUrl(this.selectedCharacter.id, record.path), { cache: 'no-store' });
+      const response = await fetch(chatImageUrl(this.selectedCharacter.id, record.path, this.chatImageChatName()), { cache: 'no-store' });
       if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
       const blob = await response.blob();
       const dataUrl = await blobToDataUrl(blob);
@@ -86,7 +92,7 @@ export const imagesMethods = {
       await this.cacheChatImage(record);
       if (!server.has(id)) continue;
       try {
-        await httpApi.deleteCharacterImage(characterId, id);
+        await httpApi.deleteCharacterImage(characterId, id, { chat: this.chatImageChatName() });
       } catch (error) {
         console.error('Failed to delete chat image', error);
       }
@@ -102,7 +108,7 @@ export const imagesMethods = {
         continue;
       }
       try {
-        await httpApi.uploadCharacterImage(characterId, cached.blob, { id });
+        await httpApi.uploadCharacterImage(characterId, cached.blob, { id, chat: this.chatImageChatName() });
         server.add(id);
       } catch (error) {
         console.error('Failed to restore chat image', error);
@@ -118,7 +124,7 @@ export const imagesMethods = {
     const blob = base64ToBlob(image.base64, mime);
     let upload;
     try {
-      const data = await httpApi.uploadCharacterImage(this.selectedCharacter.id, blob);
+      const data = await httpApi.uploadCharacterImage(this.selectedCharacter.id, blob, { chat: this.chatImageChatName() });
       upload = data?.image;
       if (!upload?.id || !upload?.path) throw new Error('Image upload failed');
     } catch (error) {
@@ -172,7 +178,7 @@ export const imagesMethods = {
         this.serverImages.delete(record.id);
         imageMemory.delete(record.id);
         try {
-          await httpApi.deleteCharacterImage(this.selectedCharacter.id, record.id);
+          await httpApi.deleteCharacterImage(this.selectedCharacter.id, record.id, { chat: this.chatImageChatName() });
         } catch (cleanupError) {
           console.error('Failed to remove unused chat image', cleanupError);
         }
@@ -194,7 +200,7 @@ export const imagesMethods = {
     if (!image || typeof image !== 'object') return '';
     const cached = imageMemory.get(image.id);
     if (cached?.dataUrl) return cached.dataUrl;
-    const url = chatImageUrl(this.selectedCharacter?.id, image.path);
+    const url = chatImageUrl(this.selectedCharacter?.id, image.path, this.chatImageChatName());
     if (!url) return '';
     try {
       const response = await fetch(url, { cache: 'no-store' });
@@ -290,7 +296,7 @@ export const imagesMethods = {
     this.imageDialogOpen = true;
   },
   messageImageSrc(image) {
-    return imageMemory.get(image?.id)?.dataUrl || chatImageUrl(this.selectedCharacter?.id, image?.path);
+    return imageMemory.get(image?.id)?.dataUrl || chatImageUrl(this.selectedCharacter?.id, image?.path, this.chatImageChatName());
   },
   openImageDialog(image) {
     const src = this.messageImageSrc(image);

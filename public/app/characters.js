@@ -707,7 +707,7 @@ export const charactersMethods = {
         }
       }
       if (!opened && openFirst && this.uiSettings.autoLoadLastChat) {
-        const latest = this.chats.find(chat => !chat.error && !chat.groupRef);
+        const latest = this.chats.find(chat => !chat.error);
         if (latest) {
           await this.openChat(latest);
           opened = Boolean(this.selectedChat && this.selectedChat.name === latest.name);

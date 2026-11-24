@@ -387,7 +387,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
   });
 });
 
-test('creates group chat links and removes them cleanly', async () => {
+test('resolves group chat handles, saves through them, and deletes the aggregate', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Group User' } });
     assert.equal(user.status, 201);
@@ -401,10 +401,17 @@ test('creates group chat links and removes them cleanly', async () => {
       cookie: user.cookie,
       body: { name: 'Bob Group' }
     });
+    const carol = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Carol Group' }
+    });
     assert.equal(alice.status, 201);
     assert.equal(bob.status, 201);
+    assert.equal(carol.status, 201);
     const aliceId = alice.json.character.id;
     const bobId = bob.json.character.id;
+    const carolId = carol.json.character.id;
     const base = `/api/characters/${aliceId}/chats`;
 
     const chat = await api(server, base, {
@@ -414,37 +421,106 @@ test('creates group chat links and removes them cleanly', async () => {
     });
     assert.equal(chat.status, 201);
 
-    const added = await api(server, `${base}/${encodeURIComponent('group chat')}/group`, {
+    const addedBob = await api(server, `${base}/${encodeURIComponent('group chat')}/group`, {
       method: 'POST',
       cookie: user.cookie,
       body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
     });
-    assert.equal(added.status, 200);
-    assert.equal(added.json.header.chat_metadata.group.characters.length, 2);
+    assert.equal(addedBob.status, 200);
+    assert.equal(addedBob.json.header.chat_metadata.group.characters.length, 2);
+
+    const addedCarol = await api(server, `${base}/${encodeURIComponent('group chat')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: carolId, expectedRevision: addedBob.json.revision }
+    });
+    assert.equal(addedCarol.status, 200);
+    assert.equal(addedCarol.json.header.chat_metadata.group.characters.length, 3);
 
     const bobChats = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
     assert.equal(bobChats.status, 200);
     assert.equal(bobChats.json.chats.length, 1);
     assert.equal(bobChats.json.chats[0].groupRef.characterId, aliceId);
     assert.equal(bobChats.json.chats[0].groupRef.chatName, 'group chat');
-    assert.deepEqual(bobChats.json.chats[0].groupCharacters.map(item => item.name), ['Alice Group', 'Bob Group']);
+    assert.deepEqual(bobChats.json.chats[0].groupCharacters.map(item => item.name), ['Alice Group', 'Bob Group', 'Carol Group']);
 
-    const dummyName = bobChats.json.chats[0].name;
-    const dummy = await api(server, `/api/characters/${bobId}/chats/${encodeURIComponent(dummyName)}`, { cookie: user.cookie });
-    assert.equal(dummy.status, 200);
-    assert.equal(dummy.json.messages.length, 0);
-    assert.equal(dummy.json.groupRef.characterId, aliceId);
+    const bobDummyName = bobChats.json.chats[0].name;
+    const bobDummyPath = `/api/characters/${bobId}/chats/${encodeURIComponent(bobDummyName)}`;
+    const bobDummy = await api(server, bobDummyPath, { cookie: user.cookie });
+    assert.equal(bobDummy.status, 200);
+    assert.equal(bobDummy.json.messages.length, 1);
+    assert.equal(bobDummy.json.messages[0].mes, 'Hello.');
+    assert.equal(bobDummy.json.groupRef, undefined);
+    assert.equal(bobDummy.json.groupSource.characterId, aliceId);
+    assert.equal(bobDummy.json.groupSource.chatName, 'group chat');
 
-    const removed = await api(server, `/api/characters/${bobId}/chats/${encodeURIComponent(dummyName)}`, {
+    const savedThroughDummy = await api(server, bobDummyPath, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        header: bobDummy.json.header,
+        messages: [...bobDummy.json.messages, { name: 'Bob Group', is_user: false, mes: 'Hi.' }],
+        expectedRevision: bobDummy.json.revision
+      }
+    });
+    assert.equal(savedThroughDummy.status, 200);
+    const primary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
+    assert.equal(primary.json.messages.length, 2);
+    assert.equal(primary.json.messages[1].mes, 'Hi.');
+
+    const savedData = await api(server, `${bobDummyPath}/data`, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: { data: { from: 'bob' } }
+    });
+    assert.equal(savedData.status, 200);
+    const primaryData = await api(server, `${base}/${encodeURIComponent('group chat')}/data`, { cookie: user.cookie });
+    assert.deepEqual(primaryData.json.data, { from: 'bob' });
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const uploaded = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(bobDummyName)}`, {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: png,
+      headers: { 'content-type': 'image/png' }
+    });
+    assert.equal(uploaded.status, 201);
+    const imagePath = uploaded.json.image.path;
+    const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
+    assert.equal(ownerImage.status, 200);
+    const dummyImage = await api(server, `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(bobDummyName)}`, { cookie: user.cookie });
+    assert.equal(dummyImage.status, 200);
+    const deletedImage = await api(server, `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(bobDummyName)}`, {
       method: 'DELETE',
       cookie: user.cookie
     });
-    assert.equal(removed.status, 200);
-    assert.equal(removed.json.group.dummy, true);
+    assert.equal(deletedImage.status, 200);
+    assert.equal(deletedImage.json.found, true);
 
-    const primary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
-    assert.equal(primary.json.header.chat_metadata.group, undefined);
+    const removedBob = await api(server, `${bobDummyPath}/group/${bobId}/remove`, {
+      method: 'POST',
+      cookie: user.cookie
+    });
+    assert.equal(removedBob.status, 200);
+    assert.equal(removedBob.json.removed, true);
+    assert.deepEqual(removedBob.json.header.chat_metadata.group.characters.map(item => item.id), [aliceId, carolId]);
     const bobAfter = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
     assert.deepEqual(bobAfter.json.chats, []);
+
+    const carolChats = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
+    const carolDummyName = carolChats.json.chats[0].name;
+    const deleted = await api(server, `/api/characters/${carolId}/chats/${encodeURIComponent(carolDummyName)}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.json.deletedPrimary, true);
+    assert.equal(deleted.json.name, 'group chat');
+    assert.ok(deleted.json.deletedDummies.includes(carolDummyName));
+
+    const missingPrimary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
+    assert.equal(missingPrimary.status, 404);
+    const carolAfter = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
+    assert.deepEqual(carolAfter.json.chats, []);
   });
 });

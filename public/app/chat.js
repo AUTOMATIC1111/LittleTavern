@@ -260,13 +260,27 @@ export const chatMethods = {
   async removeGroupCharacter(participant) {
     if (!this.selectedChat || this.selectedChat.draft || this.groupAdding) return;
     const id = typeof participant === 'string' ? participant : participant?.id;
-    if (!id || id === this.selectedCharacter?.id) return;
+    if (!id) return;
+    const self = id === this.selectedCharacter?.id;
+    if (self && id === this.groupOwnerId) return;
     const name = typeof participant === 'object' && participant?.name ? participant.name : id;
     if (!window.confirm(`Remove ${name} from this group chat?`)) return;
     this.groupAdding = true;
     this.error = '';
     try {
       const data = await httpApi.removeGroupCharacter(this.selectedCharacter.id, this.selectedChat.name, id);
+      if (self) {
+        const source = this.selectedChat?.groupSource;
+        const owner = source?.characterId ? await this.characterById(source.characterId) : null;
+        this.groupAddMode = false;
+        if (!owner || !source?.chatName) {
+          this.resetChatState(false);
+          this.showError('The group chat owner was not found.');
+          return;
+        }
+        await this.selectCharacter(owner, false, { chatName: source.chatName, keepEmpty: true });
+        return;
+      }
       this.chatHeader = data.header || this.chatHeader;
       this.chatRevision = data.revision || this.chatRevision;
       await this.loadChats(this.selectedCharacter);
@@ -277,19 +291,6 @@ export const chatMethods = {
     } finally {
       this.groupAdding = false;
     }
-  },
-  async openChatReference(ref) {
-    if (!ref || !ref.characterId || !ref.chatName) return false;
-    if (this.selectedCharacter && ref.characterId === this.selectedCharacter.id) {
-      return this.openChat({ name: ref.chatName });
-    }
-    const character = await this.characterById(ref.characterId);
-    if (!character) {
-      this.showError(`The group chat owner ${ref.characterName || ref.characterId} was not found.`);
-      return false;
-    }
-    await this.selectCharacter(character, false, { chatName: ref.chatName, keepEmpty: true });
-    return Boolean(this.selectedChat && this.selectedChat.name === ref.chatName);
   },
   speakerInfo(speaker) {
     if (!speaker) return null;
@@ -374,8 +375,8 @@ export const chatMethods = {
   },
   async deleteChat(chat) {
     if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    const label = chat.groupRef
-      ? `Remove ${this.selectedCharacter.name} from this group chat?`
+    const label = chat.group || chat.groupRef
+      ? `Delete group chat "${chat.name}" for all participants?`
       : `Delete chat "${chat.name}"?`;
     if (!window.confirm(label)) return;
     await this.runExtensionFlushes();
@@ -483,7 +484,6 @@ export const chatMethods = {
   },
   async openChat(chat) {
     if (this.extensionBusy) return false;
-    if (chat?.groupRef) return this.openChatReference(chat.groupRef);
     await this.runExtensionFlushes();
     if (this.extensionBusy) return false;
     this.lastErrorMessage = '';
@@ -499,12 +499,19 @@ export const chatMethods = {
     this.error = '';
     try {
       const data = await httpApi.chat(this.selectedCharacter.id, chat.name);
-      if (data.groupRef) return this.openChatReference(data.groupRef);
+      const groupSource = data.groupSource || (chat.groupRef
+        ? {
+          characterId: chat.groupRef.characterId,
+          chatName: chat.groupRef.chatName,
+          characterName: chat.groupRef.characterName
+        }
+        : null);
       this.selectedChat = {
         characterId: this.selectedCharacter.id,
         characterName: this.selectedCharacter.name,
         characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
-        name: chat.name
+        name: chat.name,
+        ...(groupSource ? { groupSource } : {})
       };
       this.restoreChatDraft();
       this.chatHeader = data.header;
@@ -1161,6 +1168,9 @@ export const chatComputed = {
   },
   isGroupChat() {
     return Boolean(groupFromHeader(this.chatHeader));
+  },
+  groupOwnerId() {
+    return this.selectedChat?.groupSource?.characterId || this.selectedCharacter?.id || null;
   },
   groupParticipantIds() {
     return new Set(this.groupParticipants.map(participant => participant.id));
