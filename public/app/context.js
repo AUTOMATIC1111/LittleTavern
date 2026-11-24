@@ -549,7 +549,7 @@ export const contextComputed = {
     return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
   },
   effectiveContextDoc() {
-    const override = this.selectedCharacter?.contextOverride;
+    const override = (this.promptCharacter || this.selectedCharacter)?.contextOverride;
     if (!override) return this.contextDoc;
     if (override === this.contextOriginalName || override === this.contextActive) return this.contextDoc;
     return this.contexts.find(entry => entry.name === override)?.doc || this.contextDoc;

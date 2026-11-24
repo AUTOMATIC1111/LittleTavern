@@ -333,6 +333,7 @@ export function withGroupGreetingSwipes(messages, groups) {
   if (messages.length !== 1) return null;
   const message = messages[0];
   if (!message || message.is_user || message.is_system || message.gen_started) return null;
+  if (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0) return null;
 
   const sources = (Array.isArray(groups) ? groups : [])
     .map(group => ({
@@ -360,6 +361,7 @@ export function withGroupGreetingSwipes(messages, groups) {
   const existing = Array.isArray(message.swipes) && message.swipes.length
     ? message.swipes
     : [String(message.mes ?? '')];
+  const existingInfo = Array.isArray(message.swipe_info) ? message.swipe_info : [];
   existing.forEach((text, index) => {
     let speaker = null;
     const previous = Array.isArray(message.swipe_info) ? message.swipe_info[index] : null;
@@ -383,12 +385,19 @@ export function withGroupGreetingSwipes(messages, groups) {
     : 0;
   const currentInfo = info[current];
   const speaker = currentInfo?.extra?.speaker;
-  return [{
+  const next = {
     ...message,
     ...(speaker?.name ? { name: speaker.name } : {}),
     mes: swipes[current],
     swipes,
     swipe_id: current,
     swipe_info: info
-  }];
+  };
+  const unchanged = swipes.length === existing.length
+    && swipes.every((text, index) => text === existing[index])
+    && JSON.stringify(info) === JSON.stringify(existingInfo)
+    && next.mes === message.mes
+    && next.swipe_id === message.swipe_id
+    && next.name === message.name;
+  return unchanged ? null : [next];
 }

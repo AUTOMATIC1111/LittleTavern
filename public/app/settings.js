@@ -489,6 +489,13 @@ export const settingsMethods = {
     this.portraitTarget = 'speaker';
     this.portraitOpen = true;
   },
+  closeSpeakerPortrait(speakerId = null) {
+    if (this.portraitTarget !== 'speaker') return;
+    if (speakerId && this.portraitSpeaker?.id !== speakerId) return;
+    this.portraitTarget = 'character';
+    this.portraitSpeaker = null;
+    this.portraitOpen = false;
+  },
   async selectTab(tab) {
     if (tab === 'temporary') {
       this.closeTemporaryTab();

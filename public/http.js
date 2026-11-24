@@ -116,9 +116,10 @@ export const api = {
     'POST',
     { characterId: addedId, expectedRevision }
   ),
-  removeGroupCharacter: (characterId, chatName, removeId) => jsonRequest(
+  removeGroupCharacter: (characterId, chatName, removeId, expectedRevision) => jsonRequest(
     characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/group/${encodeURIComponent(removeId)}/remove`),
-    'POST'
+    'POST',
+    { expectedRevision }
   ),
   chatDownloadUrl: (characterId, chatName) => characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/download`),
   providers: () => request('/api/providers'),

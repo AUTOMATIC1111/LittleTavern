@@ -33,6 +33,31 @@ test('resolves speaker names with normalization and typo tolerance', () => {
   assert.equal(resolveSpeaker('Unknown', participants).id, '');
 });
 
+test('resolves non-Latin speaker names and aliases', () => {
+  assert.equal(resolveSpeaker('Вера', [{ id: 'vera', name: 'Вера' }]).id, 'vera');
+  assert.equal(resolveSpeaker('小春', [{ id: 'haru', name: '小春' }]).id, 'haru');
+  const aliases = [{ id: 'bob', name: 'Robert', aliases: ['Bob'] }];
+  assert.equal(resolveSpeaker('Bob', aliases).id, 'bob');
+  assert.equal(resolveSpeaker('Rovert', aliases).id, 'bob');
+});
+
+test('matches speaker names by whole tokens and rejects partial tokens', () => {
+  assert.equal(resolveSpeaker('A', [{ id: 'bo', name: 'Bo' }]).id, '');
+  assert.equal(resolveSpeaker('Narrator', [{ id: 'ra', name: 'Ra' }, { id: 'bob', name: 'Bob' }]).id, '');
+  assert.equal(resolveSpeaker('Robot', [{ id: 'bo', name: 'Bo' }, { id: 'bob', name: 'Bob' }]).id, '');
+  assert.equal(resolveSpeaker('O', [{ id: 'bob', name: 'Bob' }]).id, '');
+  assert.equal(resolveSpeaker('Rob', [{ id: 'robert', name: 'Robert' }]).id, '');
+  assert.equal(resolveSpeaker('Sir Robert', [{ id: 'robert', name: 'Robert' }]).id, 'robert');
+  assert.equal(resolveSpeaker('Bob', [{ id: 'sirbob', name: 'Sir Bob' }]).id, 'sirbob');
+  for (const name of ['Ben', 'Tom', 'Don', 'Doc']) {
+    assert.equal(resolveSpeaker(name, [{ id: 'bob', name: 'Bob' }]).id, '');
+  }
+  for (const [tag, name] of [['Art', 'Bartender'], ['Eve', 'Stevie'], ['Ben', 'Benjamin'], ['Ann', 'Nanny']]) {
+    assert.equal(resolveSpeaker(tag, [{ id: name.toLowerCase(), name }]).id, '');
+  }
+  assert.equal(resolveSpeaker('bbo', [{ id: 'bob', name: 'Bob' }]).id, 'bob');
+});
+
 test('registers the speaker tool with resolved participant data', async () => {
   const unregister = registerSpeakerTool();
   try {
@@ -73,11 +98,25 @@ test('lets a speaker tag change the speaker inside a message', () => {
   assert.deepEqual(segments.map(segment => segment.parts.map(part => part.text).join('')), ['One.', 'Two.']);
 });
 
+test('keeps leading reasoning with the next speaker in stored parts', () => {
+  const parts = [
+    { type: 'reasoning', text: 'Thinking.' },
+    { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Bob"}' },
+    { type: 'text', text: 'Hi.' }
+  ];
+  const segments = speakerSegments(parts, { id: 'alice', name: 'Alice' }, participants);
+  assert.equal(segments.length, 1);
+  assert.equal(segments[0].speaker.name, 'Bob');
+  assert.ok(segments[0].parts.some(part => part.type === 'reasoning'));
+  assert.equal(segments[0].parts.filter(part => part.type === 'text').map(part => part.text).join(''), 'Hi.');
+});
+
 test('cleans whitespace around speaker tags for display', () => {
   const tools = new Map([['speaker', speakerToolSchema]]);
   assert.equal(visibleInlineToolText('Hello\n\n<speaker>Bob</speaker>\n\nWorld', tools), 'Hello\nWorld');
   assert.equal(visibleInlineToolText('\n\n<speaker>Bob</speaker>\n\nHello.', tools), 'Hello.');
   assert.equal(visibleInlineToolText('One.<speaker>Bob</speaker>Two.', tools), 'One.\nTwo.');
+  assert.equal(visibleInlineToolText('Hello <speaker>Bob</speaker>', tools), 'Hello');
 });
 
 test('merges repeated speakers and drops whitespace-only lead segments', () => {
@@ -119,6 +158,38 @@ test('builds group definitions and per-speaker character macros', () => {
   assert.equal(assistant.content, 'Bob waves.');
 });
 
+test('uses the active speaker for stored message parts', () => {
+  const messages = [{
+    name: 'Bob',
+    is_user: false,
+    mes: '{{char}} waves.',
+    extra: {
+      parts: [
+        { type: 'tool', inline: true, name: 'speaker', arguments: '{"name":"Bob"}' },
+        { type: 'text', text: '{{char}} waves.' }
+      ]
+    }
+  }];
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {
+      alice: { id: 'alice', name: 'Alice' },
+      bob: { id: 'bob', name: 'Bob' }
+    },
+    chain: speakerChain(messages, { participants })
+  };
+  const built = buildPromptWithSegments(
+    { name: 'Alice' },
+    'Master',
+    messages,
+    null,
+    { group }
+  );
+  const assistant = built.messages[built.messages.length - 1];
+  assert.equal(assistant.content, 'Bob waves.');
+});
+
 test('splits a group app message into speaker segments', async () => {
   const harness = createAppHarness({ mount: false });
   try {
@@ -147,6 +218,96 @@ test('splits a group app message into speaker segments', async () => {
     assert.equal(segments[0].isLast, false);
     assert.equal(segments[1].isLast, true);
     assert.deepEqual(app.messageSpeakerChain[0].end, { id: 'bob', name: 'Bob', raw: 'Bob' });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('splits stored text speaker tags without inline tool parts', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.messages = [{
+      name: 'Alice',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>Bob</speaker> Bob speaks.',
+      extra: {
+        parts: [
+          { type: 'text', text: '<speaker>Bob</speaker> Bob speaks.' },
+          { type: 'tool', inline: false, hidden: true, name: 'note', arguments: '', result: '', display: '', error: '' }
+        ]
+      }
+    }];
+
+    const display = app.messageDisplayParts(app.messages[0]);
+    assert.ok(display.some(part => part.type === 'tool' && part.name === 'speaker'));
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].speaker.name, 'Bob');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('does not let the stored speaker override text before the first speaker tag', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.messages = [
+      {
+        name: 'Alice',
+        is_user: false,
+        is_system: false,
+        mes: 'Alice was here.',
+        swipes: ['Alice was here.'],
+        swipe_id: 0,
+        swipe_info: [{ extra: { speaker: { id: 'alice', name: 'Alice' } } }]
+      },
+      {
+        name: 'Bob',
+        is_user: false,
+        is_system: false,
+        mes: 'Alice waves. <speaker>Bob</speaker> Hi.',
+        swipes: ['Alice waves. <speaker>Bob</speaker> Hi.'],
+        swipe_id: 0,
+        swipe_info: [{ extra: { speaker: { id: 'bob', name: 'Bob' } } }]
+      }
+    ];
+
+    const chain = app.messageSpeakerChain;
+    assert.equal(chain[1].start.name, 'Alice');
+    assert.equal(chain[1].first.name, 'Alice');
+    assert.equal(chain[1].end.name, 'Bob');
+
+    const segments = app.messageSegments(app.messages[1], 1);
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
+    assert.deepEqual(
+      segments.map(segment => segment.parts.filter(part => part.type === 'text').map(part => part.text).join('')),
+      ['Alice waves.', 'Hi.']
+    );
   } finally {
     await harness.dispose();
   }
@@ -288,6 +449,48 @@ test('adds a character through the group endpoint and merges greetings', async (
 });
 
 
+test('persists the first greeting when adding a participant to an empty group chat', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));
+  env.route('GET', '/api/characters/alice', () => ({ character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, first_mes: '' } }));
+  env.route('GET', '/api/characters/bob', () => ({ character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, first_mes: 'Bob says hi.', alternate_greetings: ['Bob again.'] } }));
+  env.route('POST', '/api/characters/alice/chats/tavern/group', () => ({
+    header: {
+      chat_metadata: {
+        group: {
+          characters: [
+            { id: 'alice', name: 'Alice' },
+            { id: 'bob', name: 'Bob' }
+          ]
+        }
+      }
+    },
+    revision: 'r2',
+    participant: { id: 'bob', name: 'Bob' },
+    dummyName: 'tavern'
+  }));
+  let saved = null;
+  env.route('PUT', '/api/characters/alice/chats/tavern', request => {
+    saved = request.json;
+    return { revision: 'r3' };
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = { chat_metadata: {} };
+    app.groupAddMode = true;
+    app.messages = [];
+    await app.addGroupCharacter({ id: 'bob', name: 'Bob', hasCard: true, hasAvatar: false, avatarUrl: null });
+    assert.equal(app.messages.length, 1);
+    assert.deepEqual([...app.messages[0].swipes], ['Bob says hi.', 'Bob again.']);
+    assert.ok(saved);
+    assert.deepEqual(saved.messages[0].swipes, ['Bob says hi.', 'Bob again.']);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('generates in a group with the current speaker and group definitions', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));
@@ -329,6 +532,89 @@ test('generates in a group with the current speaker and group definitions', asyn
     assert.ok(systemText.includes('This is a group chat'));
     assert.ok(systemText.includes('Character: Bob'));
     assert.ok(systemText.includes('Current speaker: Bob'));
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('records the first speaking character when the reply starts with a speaker switch', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));
+  env.route('GET', '/api/characters/alice', () => ({ character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, description: 'The host.' } }));
+  env.route('GET', '/api/characters/bob', () => ({ character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, description: 'The guest.' } }));
+  env.route('PUT', '/api/characters/alice/chats/tavern', () => ({ revision: 'r2' }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: '<speaker>Bob</speaker> Bob answers.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'alice', name: 'Alice', description: 'The host.' };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: [
+            { id: 'alice', name: 'Alice' },
+            { id: 'bob', name: 'Bob' }
+          ]
+        }
+      }
+    };
+    app.groupCards = {};
+    app.messages = [
+      { name: 'Alice', is_user: false, mes: 'Alice was here.' },
+      { name: 'Master', is_user: true, mes: 'Hello.' }
+    ];
+    await app.generateReply();
+    await harness.settle();
+    assert.equal(app.error, '');
+    assert.equal(app.messages.length, 3);
+    assert.equal(app.messages[2].name, 'Bob');
+    assert.deepEqual(app.messages[2].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('records the switched speaker when reasoning precedes the reply', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));
+  env.route('GET', '/api/characters/alice', () => ({ character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, description: 'The host.' } }));
+  env.route('GET', '/api/characters/bob', () => ({ character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, description: 'The guest.' } }));
+  env.route('PUT', '/api/characters/alice/chats/tavern', () => ({ revision: 'r2' }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'reasoning', text: 'Thinking.' },
+    { type: 'delta', text: '<speaker>Bob</speaker> Bob answers.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'alice', name: 'Alice', description: 'The host.' };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: [
+            { id: 'alice', name: 'Alice' },
+            { id: 'bob', name: 'Bob' }
+          ]
+        }
+      }
+    };
+    app.groupCards = {};
+    app.messages = [
+      { name: 'Alice', is_user: false, mes: 'Alice was here.' },
+      { name: 'Master', is_user: true, mes: 'Hello.' }
+    ];
+    await app.generateReply();
+    await harness.settle();
+    assert.equal(app.error, '');
+    assert.equal(app.messages.length, 3);
+    assert.equal(app.messages[2].name, 'Bob');
+    assert.deepEqual(app.messages[2].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
   } finally {
     await harness.dispose();
   }
@@ -459,6 +745,251 @@ test('streaming speaker cleanup keeps the rendered text stable', async () => {
   }
 });
 
+test('keeps streaming whitespace consistent with finalized speaker segments', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    const setupStream = () => {
+      app.resetStreamState();
+      app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+      app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    };
+    const textOf = segment => segment.parts
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('');
+
+    setupStream();
+    app.appendStreamingText('Hello');
+    app.pushStreamingTool({ type: 'tool', inline: false, callId: 'c1', name: 'note', arguments: '{}' });
+    app.appendStreamingText(' world<speaker>Bob</speaker> Hi.');
+    let segments = app.streamingSpeakerSegments;
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
+    assert.equal(textOf(segments[0]), 'Hello world');
+    assert.equal(textOf(segments[1]), 'Hi.');
+
+    setupStream();
+    app.appendStreamingText('<speaker>Bob</speaker>');
+    app.pushStreamingTool({
+      type: 'tool',
+      inline: true,
+      hidden: true,
+      callId: 'speaker-1',
+      name: 'speaker',
+      arguments: '{"name":"Bob"}'
+    });
+    app.appendStreamingText('\n\nHello');
+    segments = app.streamingSpeakerSegments;
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Bob']);
+    assert.equal(textOf(segments[0]), 'Hello');
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
+test('keeps newlines between repeated same-speaker tags while streaming', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+    app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    app.appendStreamingText('One.<speaker>Alice</speaker> Two.<speaker>Alice</speaker> Three.');
+
+    const segments = app.streamingSpeakerSegments;
+    assert.equal(segments.length, 1);
+    const text = segments[0].parts
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('');
+    assert.equal(text, 'One.\nTwo.\nThree.');
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
+test('uses the selected character as the streaming speaker in single-character chats', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl: '/api/characters/iris/avatar' };
+    app.resetStreamState();
+    app.appendStreamingText('Hello');
+    const segments = app.streamingSpeakerSegments;
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].speaker.id, 'iris');
+    assert.equal(segments[0].speaker.name, 'Iris');
+    assert.equal(segments[0].speaker.hasAvatar, true);
+    assert.equal(segments[0].speaker.avatarUrl, '/api/characters/iris/avatar');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps incremental text rendering when a thinking block precedes the reply', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+    app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    let renders = 0;
+    const renderMarkdown = app.renderMarkdown.bind(app);
+    app.renderMarkdown = text => {
+      renders += 1;
+      return renderMarkdown(text);
+    };
+    app.appendStreamingReasoning('Thinking');
+    app.appendStreamingText('Hello');
+    const first = app.streamingSpeakerSegments;
+    assert.equal(first[0].parts[0].type, 'reasoning');
+    assert.equal(first[0].parts[1].type, 'text');
+    assert.ok(first[0].parts[1].draft.includes('Hello'));
+    app.appendStreamingText(' world');
+    const second = app.streamingSpeakerSegments;
+    assert.ok(second[0].parts[1].draft.includes('Hello world'));
+    assert.equal(renders, 0);
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
+test('clears the streaming render cache when stream state resets', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    let cleared = 0;
+    app.resetStreamingRenderCache = () => {
+      cleared += 1;
+    };
+    app.resetStreamState();
+    assert.equal(cleared, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('invalidates the streaming render cache when render settings change', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.uiSettings = { ...app.uiSettings, allowImages: true, renderChatHtml: false };
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+    app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    app.appendStreamingText('<speaker>Alice</speaker> See ![](https://example.com/image.png)');
+
+    const html = segments => segments
+      .flatMap(segment => segment.parts)
+      .filter(part => part.type === 'text')
+      .map(part => [...(part.blocks || []), part.draft || ''].join(''))
+      .join('');
+    assert.ok(html(app.streamingSpeakerSegments).includes('<img'));
+    app.uiSettings = { ...app.uiSettings, allowImages: false };
+    const withoutImages = html(app.streamingSpeakerSegments);
+    assert.ok(!withoutImages.includes('<img'));
+    assert.ok(withoutImages.includes('![]('));
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
+test('keeps leading reasoning with the first speaking character while streaming', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+    app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    app.appendStreamingReasoning('Thinking.');
+    app.appendStreamingText('<speaker>Bob</speaker> Hi.');
+
+    const segments = app.streamingSpeakerSegments;
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].speaker.name, 'Bob');
+    assert.ok(segments[0].parts.some(part => part.type === 'reasoning'));
+    assert.ok(segments[0].parts.some(part => part.type === 'text'));
+    assert.equal(app.generationSnapshot().speaker.name, 'Bob');
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
 test('streaming builds live speaker segments around hidden speaker parts', async () => {
   const unregister = registerSpeakerTool();
   setSpeakerParticipants(participants);
@@ -510,6 +1041,44 @@ test('streaming builds live speaker segments around hidden speaker parts', async
     assert.equal(segments[0].parts.filter(part => part.type === 'text').length, 1);
     assert.ok(segments[0].parts[0].draft.includes('Hello world'));
     assert.ok(segments[1].parts.some(part => part.type === 'text' && String(part.draft).includes('Again.')));
+  } finally {
+    await harness.dispose();
+    unregister();
+    setSpeakerParticipants([]);
+  }
+});
+
+test('keeps streaming tool indexes tied to streaming parts across speaker segments', async () => {
+  const unregister = registerSpeakerTool();
+  setSpeakerParticipants(participants);
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = Object.fromEntries(
+      participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
+    );
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'alice', name: 'Alice' };
+    app.draftSpeaker = { id: 'alice', name: 'Alice' };
+    app.appendStreamingText('Alice speaks.');
+    app.pushStreamingTool({ type: 'tool', inline: false, callId: 'c1', name: 'note', arguments: '{}' });
+    app.appendStreamingText('<speaker>Bob</speaker> Bob speaks.');
+    app.pushStreamingTool({ type: 'tool', inline: false, callId: 'c2', name: 'note', arguments: '{}' });
+
+    const segments = app.streamingSpeakerSegments;
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
+    const aliceTool = segments[0].parts.find(part => part.type === 'tool');
+    const bobTool = segments[1].parts.find(part => part.type === 'tool');
+    assert.equal(aliceTool.streamingIndex, 1);
+    assert.equal(bobTool.streamingIndex, 3);
   } finally {
     await harness.dispose();
     unregister();
@@ -673,6 +1242,148 @@ test('renders the group field with every character and the group character wrapp
   assert.ok(contents.includes('<GC>Character: Bob\nDescription: The guest.</GC>'));
   const text = contents.join('\n');
   assert.equal((text.match(/Description: The host\./g) || []).length, 1);
+});
+
+test('merges adjacent group definitions into one system message', () => {
+  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const cards = {
+    alice: { id: 'alice', name: 'Alice', description: 'The host.' },
+    bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
+  };
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards,
+    chain: speakerChain(messages, { participants })
+  };
+  const layout = {
+    merge: 'adjacent',
+    systemMessage: { before: '', after: '' },
+    lorebookMessage: { before: '', after: '', role: 'system' },
+    blocks: [
+      { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: 'Identity.' },
+      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
+    ],
+    prompts: {}
+  };
+  const built = buildPromptWithSegments({ name: 'Alice', description: 'The host.' }, 'Master', messages, null, { group, layout });
+  const systems = built.messages.filter(message => message.role === 'system');
+  assert.equal(systems.length, 1);
+  assert.ok(systems[0].content.includes('Identity.'));
+  assert.ok(systems[0].content.includes('This is a group chat'));
+  assert.ok(systems[0].content.includes('Character: Alice'));
+  assert.ok(systems[0].content.includes('Character: Bob'));
+});
+
+test('honors enabled, disabled, and deleted character blocks in group definitions', () => {
+  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const cards = {
+    alice: {
+      id: 'alice',
+      name: 'Alice',
+      system_prompt: 'Be Alice.',
+      description: 'The host.',
+      personality: 'Warm.',
+      scenario: 'A tavern.'
+    }
+  };
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards,
+    chain: speakerChain(messages, { participants })
+  };
+  const layout = {
+    merge: 'off',
+    systemMessage: { before: '', after: '' },
+    lorebookMessage: { before: '', after: '', role: 'system' },
+    blocks: [
+      { id: 'description', kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '', after: '', label: '', text: '' },
+      { id: 'personality', kind: 'field', enabled: true, role: 'system', field: 'character.personality', before: '', after: '', label: '', text: '' },
+      { id: 'scenario', kind: 'field', enabled: false, role: 'system', field: 'character.scenario', before: '', after: '', label: '', text: '' },
+      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
+    ],
+    prompts: {}
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout });
+  const text = built.messages.map(message => message.content).join('\n');
+  assert.ok(text.includes('Description: The host.'));
+  assert.ok(text.includes('Personality: Warm.'));
+  assert.ok(!text.includes('Scenario: A tavern.'));
+  assert.ok(!text.includes('System prompt: Be Alice.'));
+});
+
+test('renders group post-history instructions at their block instead of in definitions', () => {
+  const messages = [
+    { name: 'Alice', is_user: false, mes: 'Hello.' },
+    { name: 'Master', is_user: true, mes: 'Hi.' }
+  ];
+  const cards = {
+    alice: { id: 'alice', name: 'Alice', description: 'The host.', post_history_instructions: 'Stay as Alice.' },
+    bob: { id: 'bob', name: 'Bob', description: 'The guest.', post_history_instructions: 'Stay as Bob.' }
+  };
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards,
+    chain: speakerChain(messages, { participants })
+  };
+  const layout = {
+    merge: 'off',
+    systemMessage: { before: '', after: '' },
+    lorebookMessage: { before: '', after: '', role: 'system' },
+    blocks: [
+      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' },
+      { id: 'post-history', kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions', before: '', after: '', label: '', text: '' }
+    ],
+    prompts: {}
+  };
+  const built = buildPromptWithSegments(cards.alice, 'Master', messages, null, { group, layout });
+
+  assert.ok(!built.messages.some(message => message.content.includes('Post-history instructions:')));
+  const postHistory = built.messages.filter(message => message.content.includes('Stay as'));
+  assert.equal(postHistory.length, 1);
+  assert.equal(postHistory[0].content, 'Stay as Alice.');
+  assert.equal(built.messages[built.messages.length - 1], postHistory[0]);
+});
+
+test('respects an empty group preamble but keeps the default when it is omitted', () => {
+  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const layout = {
+    merge: 'off',
+    systemMessage: { before: '', after: '' },
+    lorebookMessage: { before: '', after: '', role: 'system' },
+    blocks: [
+      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
+      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
+    ],
+    prompts: {}
+  };
+  const build = preamble => {
+    const group = {
+      participants,
+      primaryId: 'alice',
+      cards: {},
+      preamble,
+      chain: speakerChain(messages, { participants })
+    };
+    return buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout });
+  };
+
+  const empty = build({ role: 'system', text: '' });
+  const emptyText = empty.messages.map(message => message.content).join('\n');
+  assert.ok(!emptyText.includes('This is a group chat'));
+
+  const omitted = build(undefined);
+  const omittedText = omitted.messages.map(message => message.content).join('\n');
+  assert.ok(omittedText.includes('This is a group chat'));
 });
 
 test('falls back to the group field right before chat history when it is missing', () => {
@@ -841,6 +1552,7 @@ test('opens a group dummy chat without switching away from the viewing participa
     assert.equal(app.selectedChat.groupSource.chatName, 'tavern');
     assert.equal(app.isGroupChat, true);
     assert.equal(app.groupOwnerId, 'alice');
+    assert.equal(app.promptCharacter.id, 'alice');
   } finally {
     await harness.dispose();
   }
@@ -890,6 +1602,122 @@ test('removing the viewing participant switches to the group owner', async () =>
   }
 });
 
+test('closes the speaker portrait when the displayed participant is removed', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/characters/alice/chats/tavern/group/bob/remove', () => ({
+    header: { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }] } } },
+    revision: 'r2',
+    removed: true
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.selectedChat = { characterId: 'alice', name: 'tavern' };
+    app.chatHeader = {
+      chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
+    };
+    app.chatRevision = 'r1';
+    app.loadChats = async () => {};
+    app.loadGroupChats = async () => {};
+    app.scrollMessagesToBottom = () => {};
+    app.toggleSpeakerPortrait({ id: 'bob', name: 'Bob', hasAvatar: true, avatarUrl: '/bob.png' });
+    assert.equal(app.portraitOpen, true);
+
+    await app.removeGroupCharacter({ id: 'bob', name: 'Bob' });
+
+    assert.equal(app.portraitTarget, 'character');
+    assert.equal(app.portraitSpeaker, null);
+    assert.equal(app.portraitOpen, false);
+    assert.equal(harness.env.requests.at(-1).json.expectedRevision, 'r1');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps group cards in sync when the selected character card changes', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
+    };
+    app.groupCards = {
+      alice: { id: 'alice', name: 'Alice', description: 'Old.', hasAvatar: false, avatarUrl: null },
+      bob: { id: 'bob', name: 'Bob', description: 'Guest.', hasAvatar: false, avatarUrl: null }
+    };
+    app.characterCard = {
+      id: 'alice',
+      name: 'Alicia',
+      description: 'New.',
+      hasAvatar: true,
+      avatarUrl: '/alicia.png'
+    };
+    await harness.settle();
+
+    assert.equal(app.groupCards.alice.name, 'Alicia');
+    assert.equal(app.groupCards.alice.description, 'New.');
+    assert.equal(app.speakerInfo({ id: 'alice' }).name, 'Alicia');
+    assert.equal(app.speakerInfo({ id: 'alice' }).hasAvatar, true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('retries transient group card fetch failures', async () => {
+  const env = createBrowserEnvironment();
+  let bobCalls = 0;
+  env.route('GET', '/api/characters/bob', () => {
+    bobCalls += 1;
+    if (bobCalls === 1) return env.json({ error: 'temporary' }, { status: 500 });
+    return {
+      character: { id: 'bob', name: 'Bob', description: 'The guest.', hasAvatar: false, avatarUrl: null }
+    };
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'alice', name: 'Alice', description: 'The host.', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
+    };
+    app.groupCards = {};
+
+    const first = await app.ensureGroupCards();
+    assert.equal(first.find(card => card.id === 'bob').description, '');
+    assert.equal(app.groupCards.bob, undefined);
+
+    const second = await app.ensureGroupCards();
+    assert.equal(second.find(card => card.id === 'bob').description, 'The guest.');
+    assert.equal(app.groupCards.bob.description, 'The guest.');
+    assert.equal(bobCalls, 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('blocks participant removal while the chat is generating', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.selectedChat = { characterId: 'alice', name: 'tavern' };
+    app.chatHeader = {
+      chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
+    };
+    app.isGenerating = true;
+
+    await app.removeGroupCharacter({ id: 'bob', name: 'Bob' });
+
+    assert.equal(harness.env.requests.length, 0);
+    assert.equal(app.groupAdding, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('the group owner cannot remove itself through the participant action', async () => {
   const harness = createAppHarness({ mount: false });
   try {
@@ -901,6 +1729,26 @@ test('the group owner cannot remove itself through the participant action', asyn
     await app.removeGroupCharacter({ id: 'alice', name: 'Alice' });
     assert.equal(switched, false);
     assert.equal(harness.env.requests.length, 0);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('records the initial speaker in the first swipe info', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.messages = [];
+    app.finalizeAssistantMessage({
+      text: 'Bob speaks.',
+      reasoning: '',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      parts: [],
+      speaker: { id: 'bob', name: 'Bob' }
+    });
+    assert.deepEqual(app.messages[0].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
   } finally {
     await harness.dispose();
   }

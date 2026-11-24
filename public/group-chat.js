@@ -8,6 +8,7 @@ export const speakerToolSchema = {
   name: 'speaker',
   inline: true,
   hidden: true,
+  blockBreak: true,
   parameters: {
     type: 'object',
     properties: {
@@ -27,7 +28,11 @@ export function setSpeakerParticipants(participants) {
   activeParticipants = Array.isArray(participants)
     ? participants
       .filter(item => item && typeof item === 'object')
-      .map(item => ({ id: String(item.id ?? ''), name: String(item.name ?? '') }))
+      .map(item => ({
+        id: String(item.id ?? ''),
+        name: String(item.name ?? ''),
+        aliases: Array.isArray(item.aliases) ? item.aliases.map(String).filter(Boolean) : []
+      }))
       .filter(item => item.id || item.name)
     : [];
 }
@@ -83,7 +88,7 @@ export function normalizeSpeakerName(value) {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
 }
@@ -92,22 +97,29 @@ function editDistance(left, right) {
   if (left === right) return 0;
   if (!left) return right.length;
   if (!right) return left.length;
-  const previous = Array.from({ length: right.length + 1 });
-  const current = Array.from({ length: right.length + 1 });
-  for (let index = 0; index <= right.length; index += 1) previous[index] = index;
+  const rows = Array.from({ length: left.length + 1 }, () => Array.from({ length: right.length + 1 }, () => 0));
+  for (let row = 0; row <= left.length; row += 1) rows[row][0] = row;
+  for (let column = 0; column <= right.length; column += 1) rows[0][column] = column;
   for (let row = 1; row <= left.length; row += 1) {
-    current[0] = row;
     for (let column = 1; column <= right.length; column += 1) {
       const cost = left[row - 1] === right[column - 1] ? 0 : 1;
-      current[column] = Math.min(
-        previous[column] + 1,
-        current[column - 1] + 1,
-        previous[column - 1] + cost
+      let value = Math.min(
+        rows[row - 1][column] + 1,
+        rows[row][column - 1] + 1,
+        rows[row - 1][column - 1] + cost
       );
+      if (
+        row > 1
+        && column > 1
+        && left[row - 1] === right[column - 2]
+        && left[row - 2] === right[column - 1]
+      ) {
+        value = Math.min(value, rows[row - 2][column - 2] + 1);
+      }
+      rows[row][column] = value;
     }
-    for (let column = 0; column <= right.length; column += 1) previous[column] = current[column];
   }
-  return previous[right.length];
+  return rows[left.length][right.length];
 }
 
 export function resolveSpeaker(value, participants) {
@@ -132,15 +144,13 @@ export function resolveSpeaker(value, participants) {
   const exact = normalized.find(item => item.name === target || item.id === target || item.names.includes(target));
   if (exact) return { id: exact.participant.id, name: exact.participant.name, raw };
 
-  const prefixes = normalized.filter(item => item.names.some(name => name.startsWith(target) || target.startsWith(name)));
-  if (prefixes.length === 1) {
-    const match = prefixes[0];
-    return { id: match.participant.id, name: match.participant.name, raw };
-  }
-
-  const contains = normalized.filter(item => item.names.some(name => name.includes(target) || target.includes(name)));
-  if (contains.length === 1) {
-    const match = contains[0];
+  const targetTokens = target.split(' ');
+  const tokens = normalized.filter(item => item.names.some(name => {
+    const nameTokens = name.split(' ');
+    return targetTokens.some(token => nameTokens.includes(token));
+  }));
+  if (tokens.length === 1) {
+    const match = tokens[0];
     return { id: match.participant.id, name: match.participant.name, raw };
   }
 
@@ -148,7 +158,8 @@ export function resolveSpeaker(value, participants) {
   let bestDistance = Infinity;
   let bestCount = 0;
   for (const item of normalized) {
-    const distance = editDistance(target, item.name);
+    const candidates = item.names.length > 0 ? item.names : [item.name];
+    const distance = candidates.reduce((best, name) => Math.min(best, editDistance(target, name)), Infinity);
     if (distance < bestDistance) {
       best = item;
       bestDistance = distance;
@@ -157,7 +168,7 @@ export function resolveSpeaker(value, participants) {
       bestCount += 1;
     }
   }
-  const threshold = Math.max(2, Math.floor(target.length / 3));
+  const threshold = target.length < 3 ? 0 : (target.length <= 5 ? 1 : 2);
   if (best && bestCount === 1 && bestDistance <= threshold) {
     return { id: best.participant.id, name: best.participant.name, raw };
   }
@@ -235,8 +246,9 @@ function speakerRefsForMessage(message, participants) {
   if (refs.length === 0) {
     const explicit = explicitSpeakerFor(message, participants);
     if (explicit) refs.push(explicit);
+    return { refs, fromExplicit: Boolean(explicit) };
   }
-  return refs;
+  return { refs, fromExplicit: false };
 }
 
 export function speakerChain(messages, options = {}) {
@@ -250,15 +262,14 @@ export function speakerChain(messages, options = {}) {
       entries.push({ start: null, end: null, speakers: [], active: current });
       continue;
     }
-    const refs = speakerRefsForMessage(message, participants);
-    const explicit = explicitSpeakerFor(message, participants);
+    const { refs, fromExplicit } = speakerRefsForMessage(message, participants);
     const start = current;
     let local = current;
     for (const ref of refs) local = ref;
     const skipped = options.skip?.(message) === true;
     entries.push({
       start,
-      first: explicit || start,
+      first: fromExplicit ? (refs[0] || start) : start,
       end: skipped ? current : local,
       speakers: refs,
       active: skipped ? current : local,
@@ -292,7 +303,19 @@ function trimTrailingWhitespace(parts) {
 }
 
 function hasSegmentContent(parts) {
-  return parts.some(part => part?.type !== 'text' || String(part?.text ?? '').trim());
+  return parts.some(part => {
+    if (part?.type === 'text') return Boolean(String(part?.text ?? '').trim());
+    if (part?.type === 'reasoning') return Boolean(String(part?.text ?? '').trim());
+    return part?.type === 'tool' ? part.hidden !== true : true;
+  });
+}
+
+function hasSpeakingContent(parts) {
+  return parts.some(part => {
+    if (part?.type === 'text') return Boolean(String(part?.text ?? '').trim());
+    if (part?.type === 'reasoning') return false;
+    return part?.type === 'tool' ? part.hidden !== true : true;
+  });
 }
 
 export function speakerSegments(parts, initialSpeaker, participants) {
@@ -316,11 +339,16 @@ export function speakerSegments(parts, initialSpeaker, participants) {
       const same = resolved && sameSpeaker(current, resolved);
       if (resolved) current = resolved;
       if (!same) {
-        finishSegment();
+        if (hasSpeakingContent(segment.parts)) {
+          finishSegment();
+        } else {
+          trimTrailingWhitespace(segment.parts);
+          segment.speaker = current;
+        }
       } else {
         trimTrailingWhitespace(segment.parts);
         segment.speaker = current;
-        if (hasSegmentContent(segment.parts)) {
+        if (hasSpeakingContent(segment.parts)) {
           const last = segment.parts[segment.parts.length - 1];
           if (last?.type === 'text') last.text += '\n';
           else segment.parts.push({ type: 'text', text: '\n' });
@@ -391,6 +419,7 @@ export function registerSpeakerTool() {
     name: 'speaker',
     inline: true,
     hidden: true,
+    blockBreak: true,
     core: true,
     description: 'Mark which character is speaking. Write <speaker>Character Name</speaker> immediately before that character starts speaking. You only need to write it when the speaker changes. Use one of the character names from the group.',
     summary: 'Mark the character who starts speaking.',

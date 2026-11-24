@@ -310,7 +310,7 @@
                               <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                               <div v-if="part.draft" v-html="part.draft"></div>
                             </div>
-                            <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="partIndex" :message="message" :index="index" :message-number="index"></component>
+                            <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
                             <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                               <div class="message-tool-head">
                                 <span class="message-tool-name">{{ part.name }}</span>
@@ -368,7 +368,7 @@
                           <component v-if="firstTextPartIndex(segment.message) < 0" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index"></component>
                         </template>
                         <template v-else-if="messageParts(segment.message)">
-                          <template v-for="(part, partIndex) in messageDisplayParts(segment.message)" :key="partIndex">
+                          <template v-for="(part, partIndex) in (segment.parts && segment.parts.length ? segment.parts : messageDisplayParts(segment.message))" :key="partIndex">
                             <div v-if="part.type === 'reasoning' && isReasoningOpen(index)" class="reasoning-block">
                               <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                             </div>
@@ -433,7 +433,7 @@
                             <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                             <div v-if="part.draft" v-html="part.draft"></div>
                           </div>
-                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="partIndex" :message-number="messages.length"></component>
+                          <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message-number="messages.length"></component>
                           <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
                             <div class="message-tool-head">
                               <span class="message-tool-name">{{ part.name }}</span>
@@ -1543,19 +1543,21 @@
               </select>
             </div>
             <div v-if="characters.length" class="character-list">
-              <div v-for="character in characters" :key="character.id" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" role="button" tabindex="0" :aria-disabled="extensionBusy" @click="handleCharacterCardClick(character)" @keydown.enter.prevent="handleCharacterCardClick(character)">
+              <div v-for="character in characters" :key="character.id" class="character-card-wrap">
+                <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy" @click="handleCharacterCardClick(character)">
+                  <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
+                    <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
+                    <template v-else>{{ initial(character.name) }}</template>
+                  </span>
+                  <span class="character-info">
+                    <span class="item-title">{{ character.name }}</span>
+                    <span v-if="character.creatorNotes" class="character-sub" :title="character.creatorNotes">{{ character.creatorNotes }}</span>
+                    <span v-if="!character.hasCard" class="badge badge-filled badge-upper">chats only</span>
+                    <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
+                  </span>
+                </button>
                 <button v-if="canAddToGroup(character)" type="button" class="character-group-add" title="Add to chat" aria-label="Add to chat" :disabled="groupAdding" @click.stop="addGroupCharacter(character)">+</button>
-                <button v-else-if="groupAddMode && isGroupParticipant(character.id) && character.id !== groupOwnerId" type="button" class="character-group-remove" title="Remove from chat" aria-label="Remove from chat" :disabled="groupAdding" @click.stop="removeGroupCharacter(character)">&minus;</button>
-                <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
-                  <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
-                  <template v-else>{{ initial(character.name) }}</template>
-                </span>
-                <span class="character-info">
-                  <span class="item-title">{{ character.name }}</span>
-                  <span v-if="character.creatorNotes" class="character-sub" :title="character.creatorNotes">{{ character.creatorNotes }}</span>
-                  <span v-if="!character.hasCard" class="badge badge-filled badge-upper">chats only</span>
-                  <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
-                </span>
+                <button v-else-if="groupAddMode && isGroupParticipant(character.id) && character.id !== groupOwnerId" type="button" class="character-group-remove" title="Remove from chat" aria-label="Remove from chat" :disabled="groupAdding || isGenerating || extensionBusy || chatLoading" @click.stop="removeGroupCharacter(character)">&minus;</button>
               </div>
             </div>
             <div v-else-if="characterAllTotal" class="empty">

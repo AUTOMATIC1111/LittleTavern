@@ -524,3 +524,233 @@ test('resolves group chat handles, saves through them, and deletes the aggregate
     assert.deepEqual(carolAfter.json.chats, []);
   });
 });
+
+test('rejects stale dummy image routes', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Stale Images' } });
+    const create = async name => {
+      const result = await api(server, '/api/characters', {
+        method: 'POST',
+        cookie: user.cookie,
+        body: { name }
+      });
+      return result.json.character.id;
+    };
+    const aliceId = await create('Image Alice');
+    const bobId = await create('Image Bob');
+    const base = `/api/characters/${aliceId}/chats`;
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'stale images', messages: [] }
+    });
+    await api(server, `${base}/${encodeURIComponent('stale images')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
+    });
+    const bobChats = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
+    const dummyName = bobChats.json.chats[0].name;
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const uploaded = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(dummyName)}`, {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: png,
+      headers: { 'content-type': 'image/png' }
+    });
+    assert.equal(uploaded.status, 201);
+    const imagePath = uploaded.json.image.path;
+
+    const primaryPath = path.join(
+      server.storage,
+      user.json.user.handle,
+      'characters',
+      aliceId,
+      'chats',
+      'stale images.jsonl'
+    );
+    const text = await fs.readFile(primaryPath, 'utf8');
+    const lines = text.split('\n');
+    const header = JSON.parse(lines[0]);
+    header.chat_metadata.group.characters = header.chat_metadata.group.characters
+      .filter(participant => participant.id !== bobId);
+    lines[0] = JSON.stringify(header);
+    await fs.writeFile(primaryPath, lines.join('\n'), 'utf8');
+
+    const dummyImagePath = `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(dummyName)}`;
+    const readStale = await api(server, dummyImagePath, { cookie: user.cookie });
+    assert.equal(readStale.status, 404);
+    const deleteStale = await api(server, dummyImagePath, { method: 'DELETE', cookie: user.cookie });
+    assert.equal(deleteStale.status, 404);
+    const uploadStale = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(dummyName)}`, {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: png,
+      headers: { 'content-type': 'image/png' }
+    });
+    assert.equal(uploadStale.status, 404);
+
+    const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
+    assert.equal(ownerImage.status, 200);
+  });
+});
+
+test('rejects a stale group participant removal', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Stale Removal' } });
+    const create = async name => {
+      const result = await api(server, '/api/characters', {
+        method: 'POST',
+        cookie: user.cookie,
+        body: { name }
+      });
+      return result.json.character.id;
+    };
+    const aliceId = await create('Stale Alice');
+    const bobId = await create('Stale Bob');
+    const base = `/api/characters/${aliceId}/chats`;
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'stale room', messages: [] }
+    });
+    const added = await api(server, `${base}/${encodeURIComponent('stale room')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
+    });
+    assert.equal(added.status, 200);
+
+    const stale = await api(server, `${base}/${encodeURIComponent('stale room')}/group/${bobId}/remove`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { expectedRevision: chat.json.chat.revision }
+    });
+    assert.equal(stale.status, 409);
+
+    const current = await api(server, `${base}/${encodeURIComponent('stale room')}`, { cookie: user.cookie });
+    assert.ok(current.json.header.chat_metadata.group.characters.some(item => item.id === bobId));
+
+    const fresh = await api(server, `${base}/${encodeURIComponent('stale room')}/group/${bobId}/remove`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { expectedRevision: added.json.revision }
+    });
+    assert.equal(fresh.status, 200);
+    assert.equal(fresh.json.removed, true);
+  });
+});
+
+test('purges deleted character references from groups', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Purge Groups' } });
+    const create = async name => {
+      const result = await api(server, '/api/characters', {
+        method: 'POST',
+        cookie: user.cookie,
+        body: { name }
+      });
+      return result.json.character.id;
+    };
+    const aliceId = await create('Purge Alice');
+    const bobId = await create('Purge Bob');
+    const carolId = await create('Purge Carol');
+    const daveId = await create('Purge Dave');
+
+    const aliceBase = `/api/characters/${aliceId}/chats`;
+    const chat = await api(server, aliceBase, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'purge room', messages: [] }
+    });
+    await api(server, `${aliceBase}/${encodeURIComponent('purge room')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
+    });
+
+    const deletedBob = await api(server, `/api/characters/${bobId}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    await api(server, `/api/trash/characters/${encodeURIComponent(deletedBob.json.deleted)}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+
+    const aliceChat = await api(server, `${aliceBase}/${encodeURIComponent('purge room')}`, { cookie: user.cookie });
+    assert.equal(aliceChat.status, 200);
+    assert.equal(aliceChat.json.header.chat_metadata.group, undefined);
+
+    const carolBase = `/api/characters/${carolId}/chats`;
+    const camp = await api(server, carolBase, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'purge camp', messages: [] }
+    });
+    await api(server, `${carolBase}/${encodeURIComponent('purge camp')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: daveId, expectedRevision: camp.json.chat.revision }
+    });
+
+    const deletedCarol = await api(server, `/api/characters/${carolId}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    await api(server, `/api/trash/characters/${encodeURIComponent(deletedCarol.json.deleted)}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+
+    const daveChats = await api(server, `/api/characters/${daveId}/chats`, { cookie: user.cookie });
+    assert.deepEqual(daveChats.json.chats, []);
+  });
+});
+
+test('keeps a reused character id in groups when purging an older trash record', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Reuse Groups' } });
+    const create = async name => {
+      const result = await api(server, '/api/characters', {
+        method: 'POST',
+        cookie: user.cookie,
+        body: { name }
+      });
+      return result.json.character.id;
+    };
+    const aliceId = await create('Reuse Alice');
+    const bobId = await create('Reuse Bob');
+    const base = `/api/characters/${aliceId}/chats`;
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'reuse room', messages: [] }
+    });
+    await api(server, `${base}/${encodeURIComponent('reuse room')}/group`, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
+    });
+
+    const deletedBob = await api(server, `/api/characters/${bobId}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    const newBobId = await create('Reuse Bob');
+    assert.equal(newBobId, bobId);
+
+    await api(server, `/api/trash/characters/${encodeURIComponent(deletedBob.json.deleted)}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+
+    const aliceChat = await api(server, `${base}/${encodeURIComponent('reuse room')}`, { cookie: user.cookie });
+    assert.equal(aliceChat.status, 200);
+    assert.deepEqual(
+      aliceChat.json.header.chat_metadata.group.characters.map(item => item.id),
+      [aliceId, bobId]
+    );
+  });
+});

@@ -563,6 +563,7 @@ export const charactersMethods = {
         };
       }
       this.characterCard = character;
+      this.syncGroupCharacterCard(character);
       await this.loadCharacters();
       const updated = await this.characterById(this.selectedCharacter.id);
       if (updated) this.selectedCharacter = updated;
@@ -876,6 +877,9 @@ export const charactersComputed = {
 };
 
 export const charactersWatch = {
+  characterCard(card) {
+    this.syncGroupCharacterCard(card);
+  },
   characterSearch() {
     this.characterPage = 1;
     this.scheduleCharacterLoad();

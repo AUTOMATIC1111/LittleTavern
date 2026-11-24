@@ -175,6 +175,15 @@ test('returns an empty chat list for an unknown character', async () => {
   assert.deepEqual(await storage.listChats(user, 'Nobody'), []);
 });
 
+test('lists chat names without reading summaries', async () => {
+  await storage.saveChat(user, 'NameOnly', 'first', { messages: [] }, { expectedRevision: null });
+  await storage.saveChat(user, 'NameOnly', 'second', { messages: [] }, { expectedRevision: null });
+  await writeFile('characters/NameOnly/chats/broken.jsonl', '{not json');
+
+  assert.deepEqual(await storage.listChatNames(user, 'NameOnly'), ['broken', 'first', 'second']);
+  assert.deepEqual(await storage.listChatNames(user, 'Nobody'), []);
+});
+
 test('creates a character card and keeps ids unique', async () => {
   const created = await characters.createCharacter(user, {
     name: 'Mira',
@@ -241,6 +250,34 @@ test('updates greeting-only chats when the character greeting changes', async ()
   const untouched = await storage.loadChat(user, 'Greeting Sync', withHistory.name);
   assert.equal(untouched.messages[0].mes, 'Old greeting.');
   assert.equal(untouched.messages.length, 2);
+});
+
+test('updates greeting speaker names when the character is renamed', async () => {
+  await characters.createCharacter(user, {
+    name: 'Speaker Rename',
+    first_mes: 'Hello.',
+    alternate_greetings: ['Second.']
+  });
+  const chat = await characters.createChat(user, 'Speaker Rename');
+  const before = await storage.loadChat(user, 'Speaker Rename', chat.name);
+  assert.equal(before.messages[0].name, 'Speaker Rename');
+  assert.deepEqual(
+    before.messages[0].swipe_info.map(info => info.extra.speaker.name),
+    ['Speaker Rename', 'Speaker Rename']
+  );
+
+  await characters.updateCharacter(user, 'Speaker Rename', {
+    name: 'Renamed Speaker',
+    first_mes: 'Hello.',
+    alternate_greetings: ['Second.']
+  });
+
+  const after = await storage.loadChat(user, 'Speaker Rename', chat.name);
+  assert.equal(after.messages[0].name, 'Renamed Speaker');
+  assert.deepEqual(
+    after.messages[0].swipe_info.map(info => info.extra.speaker.name),
+    ['Renamed Speaker', 'Renamed Speaker']
+  );
 });
 
 test('adds a greeting to an empty chat when the character gains one', async () => {

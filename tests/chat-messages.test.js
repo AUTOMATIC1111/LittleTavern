@@ -12,6 +12,7 @@ import {
   normalizeToolOutput,
   removeMessageImageRecord,
   withGreetingSwipes,
+  withGroupGreetingSwipes,
   withSwipeIndex,
   withSwipeMessage
 } from '../public/chat-messages.js';
@@ -280,6 +281,40 @@ test('moves greeting variants into swipes', () => {
   assert.equal(withGreetingSwipes([message, message], { first_mes: 'First.' }), null);
   assert.equal(withGreetingSwipes([{ ...message, is_user: true }], { first_mes: 'First.' }), null);
   assert.equal(withGreetingSwipes([message], { first_mes: 'First.' }), null);
+});
+
+test('merges group greeting swipes only when they add or change swipes', () => {
+  const groups = [
+    { speaker: { id: 'alice', name: 'Alice' }, greetings: ['One.'] },
+    { speaker: { id: 'bob', name: 'Bob' }, greetings: ['Two.'] }
+  ];
+  const message = {
+    name: 'Alice',
+    is_user: false,
+    is_system: false,
+    mes: 'One.',
+    swipes: ['One.'],
+    swipe_id: 0,
+    swipe_info: [{ extra: { speaker: { id: 'alice', name: 'Alice' } } }]
+  };
+  const merged = withGroupGreetingSwipes([message], groups);
+  assert.deepEqual(merged[0].swipes, ['One.', 'Two.']);
+  assert.deepEqual(merged[0].swipe_info[1].extra.speaker, { id: 'bob', name: 'Bob' });
+  assert.equal(withGroupGreetingSwipes(merged, groups), null);
+});
+
+test('skips group greeting merging when the message has stored parts', () => {
+  const groups = [{ speaker: { id: 'bob', name: 'Bob' }, greetings: ['Two.'] }];
+  const message = {
+    is_user: false,
+    is_system: false,
+    mes: 'One.',
+    swipes: ['One.'],
+    swipe_id: 0,
+    swipe_info: [{ extra: {} }],
+    extra: { parts: [{ type: 'text', text: 'One.' }] }
+  };
+  assert.equal(withGroupGreetingSwipes([message], groups), null);
 });
 
 test('creates a draft greeting message with swipe metadata', () => {

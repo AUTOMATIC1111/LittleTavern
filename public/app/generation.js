@@ -29,6 +29,7 @@ export const generationMethods = {
     streamDisplayRaw = '';
     streamDisplayVisible = '';
     streamDisplayEmitted = 0;
+    this.resetStreamingRenderCache();
   },
   appendStreamingText(text) {
     let part = this.streamingParts[this.streamingParts.length - 1];
@@ -131,6 +132,9 @@ export const generationMethods = {
     if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
     else delete extra.parts;
     const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
+    if (speaker && (speaker.id || speaker.name)) {
+      info.extra.speaker = { id: speaker.id || '', name: speaker.name || '' };
+    }
     this.messages.push({
       name: speaker?.name || this.selectedCharacter.name,
       is_user: false,
@@ -166,13 +170,14 @@ export const generationMethods = {
     const hasTool = parts.some(part => part.type === 'tool');
     if ((!text && !reasoning && !hasTool) || !this.selectedCharacter) return null;
     const finishedAt = new Date().toISOString();
+    const firstSegment = this.streamingSpeakerSegments.find(segment => segment.parts.length > 0);
     return {
       text,
       reasoning,
       parts: needsStoredParts(parts) ? parts : [],
       startedAt: this.generationStartedAt || finishedAt,
       finishedAt,
-      speaker: this.draftStartSpeaker || this.draftSpeaker
+      speaker: firstSegment?.speaker || this.draftStartSpeaker || this.draftSpeaker
     };
   },
   stopGeneration() {
@@ -286,7 +291,6 @@ export const generationMethods = {
       chat: this.chatInfo(),
       signal: controller.signal,
       onPart: part => {
-        if (part.name === 'speaker') this.applySpeakerPart(part);
         if (part.pending) this.pushStreamingTool(part);
         else this.replaceStreamingTool(part.callId, part);
       },
@@ -352,7 +356,7 @@ export const generationMethods = {
         this.serverImages.delete(id);
         if (!this.selectedCharacter) continue;
         try {
-          await httpApi.deleteCharacterImage(this.selectedCharacter.id, id);
+          await httpApi.deleteCharacterImage(this.selectedCharacter.id, id, { chat: this.chatImageChatName() });
         } catch (error) {
           console.error('Failed to remove unsaved generated image', error);
         }

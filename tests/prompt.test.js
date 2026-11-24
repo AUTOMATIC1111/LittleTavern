@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { INLINE_DEFINITIONS_FIELD_ID, normalizeContextDocument } from '../public/context.js';
+import { GROUP_FIELD_ID, INLINE_DEFINITIONS_FIELD_ID, normalizeContextDocument } from '../public/context.js';
 
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
@@ -295,6 +295,62 @@ test('omits inline definitions when the field is disabled', () => {
   });
 
   assert.deepEqual(built.messages, [{ role: 'system', content: 'Identity.' }]);
+});
+
+test('omits group inline definitions when their field is disabled', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
+      { kind: 'field', enabled: false, role: 'system', field: INLINE_DEFINITIONS_FIELD_ID },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const group = {
+    participants: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
+    primaryId: 'alice',
+    cards: {},
+    chain: []
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
+    { name: 'Alice', is_user: false, mes: 'Hello.' },
+    { name: 'Master', is_user: true, mes: 'Hi.' }
+  ], null, {
+    layout,
+    inlineDefinitions: [{ role: 'system', text: 'Definition one.' }],
+    group
+  });
+
+  assert.ok(!built.messages.some(message => message.content === 'Definition one.'));
+  assert.equal(built.messages[built.messages.length - 1].content, 'Hi.');
+});
+
+test('omits the group field when its block is disabled', () => {
+  const layout = normalizeContextDocument({
+    merge: 'off',
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
+      { kind: 'field', enabled: false, role: 'system', field: GROUP_FIELD_ID },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const group = {
+    participants: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
+    primaryId: 'alice',
+    cards: {},
+    chain: []
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
+    { name: 'Alice', is_user: false, mes: 'Hello.' },
+    { name: 'Master', is_user: true, mes: 'Hi.' }
+  ], null, { layout, group });
+
+  const text = built.messages.map(message => message.content).join('\n');
+  assert.ok(!text.includes('This is a group chat'));
+  assert.ok(!text.includes('Character: Bob'));
+  assert.equal(built.messages[built.messages.length - 1].content, 'Hi.');
 });
 
 test('removes the current input from chat history', () => {

@@ -23,9 +23,23 @@ import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
 import { assertChatOpen } from './guards.js';
 import { scrollIntent, SCROLL_TO_BOTTOM_DISTANCE } from '../scroll-intent.js';
+import { MarkdownStreamParser } from '../parser.js';
 
 let messagesContentObserver = null;
 let messagesObservedContent = null;
+let streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
+
+function streamRenderSettings(app) {
+  return {
+    images: app.uiSettings?.allowImages !== false,
+    html: app.uiSettings?.renderChatHtml !== false,
+    imageMetadata: app.remoteImageMetadata
+  };
+}
+
+function createStreamingParser(app) {
+  return new MarkdownStreamParser(streamRenderSettings(app));
+}
 
 function withSyncedInlineParts(message) {
   const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
@@ -121,11 +135,7 @@ export const chatMethods = {
     this.groupAdding = false;
     this.groupCards = {};
     this.draftSpeaker = null;
-    if (this.portraitTarget === 'speaker') {
-      this.portraitTarget = 'character';
-      this.portraitSpeaker = null;
-      this.portraitOpen = false;
-    }
+    this.closeSpeakerPortrait();
     setSpeakerParticipants([]);
     if (clearList) this.chats = [];
   },
@@ -155,6 +165,8 @@ export const chatMethods = {
       setSpeakerParticipants(participants);
       return participants.map(participant => this.groupCards[participant.id]);
     }
+    const header = this.chatHeader;
+    const characterId = this.selectedCharacter?.id;
     const cards = { ...(this.groupCards || {}) };
     for (const participant of missing) {
       try {
@@ -164,19 +176,29 @@ export const chatMethods = {
           const data = await httpApi.character(participant.id);
           cards[participant.id] = data.character;
         }
-      } catch {
-        cards[participant.id] = {
-          id: participant.id,
-          name: participant.name,
-          description: '',
-          hasAvatar: false,
-          avatarUrl: null
-        };
+      } catch (error) {
+        if (error?.status === 404) {
+          cards[participant.id] = {
+            id: participant.id,
+            name: participant.name,
+            description: '',
+            hasAvatar: false,
+            avatarUrl: null
+          };
+        }
       }
+      if (this.chatHeader !== header || this.selectedCharacter?.id !== characterId) return [];
     }
+    if (this.chatHeader !== header || this.selectedCharacter?.id !== characterId) return [];
     this.groupCards = cards;
     setSpeakerParticipants(this.groupParticipants);
-    return this.groupParticipants.map(participant => cards[participant.id]);
+    return this.groupParticipants.map(participant => cards[participant.id] || {
+      id: participant.id,
+      name: participant.name,
+      description: '',
+      hasAvatar: false,
+      avatarUrl: null
+    });
   },
   async loadGroupChats(header) {
     this.loadGroupState(header);
@@ -184,6 +206,12 @@ export const chatMethods = {
   },
   isGroupParticipant(characterId) {
     return this.groupParticipants.some(participant => participant.id === characterId);
+  },
+  syncGroupCharacterCard(card) {
+    const id = card?.id;
+    if (!id || !this.groupCards?.[id] || this.groupCards[id] === card) return;
+    this.groupCards = { ...this.groupCards, [id]: card };
+    setSpeakerParticipants(this.groupParticipants);
   },
   canAddToGroup(character) {
     if (!this.groupAddMode || !this.selectedChat || this.isGenerating || this.extensionBusy || this.chatLoading) return false;
@@ -215,16 +243,18 @@ export const chatMethods = {
   },
   async mergeGroupGreetings() {
     if (!this.isGroupChat || this.messages.length > 1) return false;
+    let changed = false;
     if (this.messages.length === 0) {
       const source = this.groupGreetingSources().find(item => item.greetings.length > 0);
       if (!source) return false;
       this.messages = [createGreetingMessage(source.speaker.name, source.greetings, source.speaker)];
+      changed = true;
     }
     const message = this.messages[0];
-    if (!message || message.is_user || message.is_system || message.gen_started) return false;
-    if (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0) return false;
+    if (!message || message.is_user || message.is_system || message.gen_started) return changed;
+    if (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0) return changed;
     const merged = withGroupGreetingSwipes(this.messages, this.groupGreetingSources());
-    if (!merged) return false;
+    if (!merged) return changed;
     this.messages = merged;
     return true;
   },
@@ -259,6 +289,7 @@ export const chatMethods = {
   },
   async removeGroupCharacter(participant) {
     if (!this.selectedChat || this.selectedChat.draft || this.groupAdding) return;
+    if (this.isGenerating || this.extensionBusy || this.chatLoading) return;
     const id = typeof participant === 'string' ? participant : participant?.id;
     if (!id) return;
     const self = id === this.selectedCharacter?.id;
@@ -268,7 +299,7 @@ export const chatMethods = {
     this.groupAdding = true;
     this.error = '';
     try {
-      const data = await httpApi.removeGroupCharacter(this.selectedCharacter.id, this.selectedChat.name, id);
+      const data = await httpApi.removeGroupCharacter(this.selectedCharacter.id, this.selectedChat.name, id, this.chatRevision);
       if (self) {
         const source = this.selectedChat?.groupSource;
         const owner = source?.characterId ? await this.characterById(source.characterId) : null;
@@ -283,6 +314,7 @@ export const chatMethods = {
       }
       this.chatHeader = data.header || this.chatHeader;
       this.chatRevision = data.revision || this.chatRevision;
+      this.closeSpeakerPortrait(id);
       await this.loadChats(this.selectedCharacter);
       await this.loadGroupChats(this.chatHeader);
       this.$nextTick(() => this.scrollMessagesToBottom());
@@ -326,20 +358,8 @@ export const chatMethods = {
       skip: message => this.skippedFromSpeakerFlow(message)
     }), fallback);
   },
-  applySpeakerPart(part) {
-    if (!part || part.name !== 'speaker') return;
-    let speaker = null;
-    if (part.data && typeof part.data === 'object') {
-      speaker = { id: String(part.data.id ?? ''), name: String(part.data.name ?? '') };
-    }
-    if (!speaker || (!speaker.id && !speaker.name)) {
-      let args = null;
-      try {
-        args = JSON.parse(part.arguments || '{}');
-      } catch {}
-      speaker = resolveSpeaker(args?.name, this.groupParticipants);
-    }
-    if (speaker && (speaker.id || speaker.name)) this.draftSpeaker = speaker;
+  resetStreamingRenderCache() {
+    streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
   },
   resetGenerationState() {
     this.openReasoning = [];
@@ -767,11 +787,16 @@ export const chatMethods = {
     const targetMessage = options.targetMessage ?? null;
     const continuation = options.continuation === true;
     const history = this.messages.slice(0, end);
+    if (this.isGroupChat) await this.ensureGroupCards();
     const card = await this.ensureCharacterCard();
+    const promptCharacter = this.isGroupChat
+      ? (this.groupCards?.[this.groupOwnerId] || card)
+      : card;
+    const promptName = promptCharacter?.name || this.selectedCharacter.name;
     const persona = await this.resolvePersona();
     const promptMessages = applyPromptTransforms(history, {
       chat: this.chatInfo(),
-      characterName: this.selectedCharacter.name,
+      characterName: promptName,
       userName: this.activeUserName,
       mode,
       targetIndex: options.targetIndex,
@@ -780,7 +805,6 @@ export const chatMethods = {
       end,
       generationExtra: options.generationExtra
     });
-    if (this.isGroupChat) await this.ensureGroupCards();
     const historyChain = this.isGroupChat
       ? speakerChain(history, {
         participants: this.groupParticipants,
@@ -793,7 +817,7 @@ export const chatMethods = {
     const group = this.isGroupChat
       ? {
         participants: this.groupParticipants,
-        primaryId: this.selectedCharacter.id,
+        primaryId: this.groupOwnerId,
         cards: this.groupCards || {},
         chain: speakerChain(promptMessages, {
           participants: this.groupParticipants,
@@ -832,12 +856,12 @@ export const chatMethods = {
     const extensionContext = {
       mode: typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : mode,
       chat: this.chatInfo(),
-      characterName: this.selectedCharacter?.name || '',
+      characterName: promptName,
       userName: this.activeUserName
     };
     const authorNotePlan = collectAuthorNoteNotes({
       ...extensionContext,
-      character: card,
+      character: promptCharacter,
       chatMetadata: isPlainObjectValue(this.chatHeader?.chat_metadata) ? this.chatHeader.chat_metadata : {}
     });
     const instructionPrompts = contextPrompts
@@ -889,7 +913,7 @@ export const chatMethods = {
       const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools());
       if (toolDefinitions) inlineDefinitions.push({ role: 'system', text: toolDefinitions });
     }
-    const built = buildPromptWithSegments(card, this.activeUserName, promptMessages, persona, {
+    const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       inputIndex,
       append,
@@ -1001,7 +1025,7 @@ export const chatMethods = {
       inlineTools: this.inlineTools,
       extra,
       userName: this.activeUserName,
-      characterName: this.selectedCharacter.name,
+      characterName: this.promptCharacter?.name || this.selectedCharacter.name,
       targetIndex: index,
       targetIsUser: Boolean(message.is_user),
       totalMessages: this.messages.length,
@@ -1172,6 +1196,12 @@ export const chatComputed = {
   groupOwnerId() {
     return this.selectedChat?.groupSource?.characterId || this.selectedCharacter?.id || null;
   },
+  promptCharacter() {
+    if (!this.isGroupChat) return this.selectedCharacter;
+    const ownerId = this.groupOwnerId;
+    if (!ownerId) return this.selectedCharacter;
+    return this.groupCards?.[ownerId] || this.selectedCharacter;
+  },
   groupParticipantIds() {
     return new Set(this.groupParticipants.map(participant => participant.id));
   },
@@ -1188,10 +1218,8 @@ export const chatComputed = {
   currentSpeaker() {
     return lastSpeakerFromChain(this.messageSpeakerChain, this.groupParticipants[0] || null);
   },
-  draftSpeakerInfo() {
-    return this.speakerInfo(this.draftSpeaker || this.currentSpeaker);
-  },
   streamingSpeakerSegments() {
+    if (!this.isGroupChat) return [{ speaker: this.selectedCharacter, parts: this.streamingParts, isLast: true }];
     const initialSpeaker = this.speakerInfo(this.draftStartSpeaker || this.draftSpeaker || this.currentSpeaker);
     let speaker = initialSpeaker;
     const segments = [];
@@ -1203,6 +1231,15 @@ export const chatComputed = {
           || Boolean(visibleInlineToolText(part.text, this.inlineTools).trim());
       }
       if (part?.type === 'reasoning') return Boolean(String(part.text ?? '').trim());
+      return part?.type === 'tool' ? part.hidden !== true : true;
+    });
+    const hasSpeakingContent = parts => parts.some(part => {
+      if (part?.type === 'text') {
+        return Boolean(part.blocks?.length)
+          || Boolean(String(part.draft ?? '').trim())
+          || Boolean(visibleInlineToolText(part.text, this.inlineTools).trim());
+      }
+      if (part?.type === 'reasoning') return false;
       return part?.type === 'tool' ? part.hidden !== true : true;
     });
     const finish = () => {
@@ -1225,37 +1262,61 @@ export const chatComputed = {
         segment.speaker = next;
         return false;
       }
-      finish();
+      if (hasSpeakingContent(segment.parts)) {
+        finish();
+      } else {
+        segment = { speaker: next, parts: segment.parts };
+      }
       speaker = next;
       segment.speaker = next;
       return true;
     };
+    let sourceIndex = -1;
+    let skipLeadingWhitespace = false;
     for (const part of this.streamingParts) {
+      sourceIndex += 1;
       if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') continue;
       if (part?.type !== 'text') {
-        segment.parts.push(part);
+        skipLeadingWhitespace = false;
+        segment.parts.push({ ...part, streamingIndex: sourceIndex });
         continue;
       }
       const calls = parseInlineToolCalls(part.text, new Map([['speaker', speakerToolSchema]]));
       if (calls.length === 0) {
-        segment.parts.push(part);
+        let text = String(part.text ?? '');
+        if (skipLeadingWhitespace) {
+          text = text.replace(/^\s+/, '');
+          if (text) skipLeadingWhitespace = false;
+        }
+        if (!text) continue;
+        segment.parts.push(text === part.text ? part : { ...part, text });
         continue;
       }
       let cursor = 0;
       let pendingBreak = false;
       for (const call of calls) {
         let before = part.text.slice(cursor, call.start);
+        if (skipLeadingWhitespace) {
+          before = before.replace(/^\s+/, '');
+          if (before) skipLeadingWhitespace = false;
+        }
+        before = before.replace(/\s+$/, '');
         if (pendingBreak && before) {
           before = `\n${before}`;
           pendingBreak = false;
         }
-        addText(before.replace(/^\s+/, '').replace(/\s+$/, ''));
+        addText(before);
         const changed = switchSpeaker(this.resolveMessageSpeaker(call.arguments?.name));
         if (changed) pendingBreak = false;
-        else if (hasContent(segment.parts)) pendingBreak = true;
+        else if (hasSpeakingContent(segment.parts)) pendingBreak = true;
+        skipLeadingWhitespace = true;
         cursor = call.end;
       }
-      let rest = part.text.slice(cursor).replace(/^\s+/, '');
+      let rest = part.text.slice(cursor);
+      if (skipLeadingWhitespace) {
+        rest = rest.replace(/^\s+/, '');
+        if (rest) skipLeadingWhitespace = false;
+      }
       if (rest) {
         if (pendingBreak) rest = `\n${rest}`;
         addText(rest);
@@ -1263,28 +1324,82 @@ export const chatComputed = {
     }
     finish();
     if (segments.length === 0) segments.push({ speaker, parts: [] });
+    const renderSettings = streamRenderSettings(this);
+    if (
+      streamingRenderCache.parts !== this.streamingParts
+      || streamingRenderCache.images !== renderSettings.images
+      || streamingRenderCache.html !== renderSettings.html
+      || streamingRenderCache.imageMetadata !== renderSettings.imageMetadata
+    ) {
+      streamingRenderCache = {
+        parts: this.streamingParts,
+        images: renderSettings.images,
+        html: renderSettings.html,
+        imageMetadata: renderSettings.imageMetadata,
+        entries: []
+      };
+    }
+    const renderTextRun = (segmentIndex, runKey, raw) => {
+      const visible = visibleInlineToolText(raw, this.inlineTools);
+      let entries = streamingRenderCache.entries[segmentIndex];
+      if (!Array.isArray(entries)) {
+        entries = [];
+        streamingRenderCache.entries[segmentIndex] = entries;
+      }
+      let entry = entries[runKey];
+      if (!entry || entry.raw !== raw || entry.visible !== visible) {
+        if (entry && entry.visible && visible.startsWith(entry.visible)) {
+          const result = entry.parser.feed(visible.slice(entry.emitted));
+          entry.blocks = entry.blocks.concat(result.newHtmlLines);
+          entry.draft = result.currentLineHtml;
+        } else {
+          const parser = createStreamingParser(this);
+          const result = parser.feed(visible);
+          entry = { parser, blocks: result.newHtmlLines, draft: result.currentLineHtml };
+        }
+        entry.raw = raw;
+        entry.visible = visible;
+        entry.emitted = visible.length;
+        entries[runKey] = entry;
+      }
+      return entry;
+    };
     return segments.map((item, index) => {
-      const textParts = item.parts.filter(part => part?.type === 'text');
-      let parts = item.parts;
-      if (!(textParts.length === 1 && textParts[0].raw !== true)) {
-        parts = [];
-        let buffer = '';
-        const flush = () => {
-          if (!buffer) return;
-          const visible = visibleInlineToolText(buffer, this.inlineTools);
-          parts.push({ type: 'text', text: buffer, blocks: [], draft: this.renderMarkdown(visible) });
-          buffer = '';
-        };
-        for (const part of item.parts) {
-          if (part?.type === 'text') {
-            buffer += String(part.text ?? '');
-            continue;
+      const parts = [];
+      let buffer = '';
+      let runKey = -1;
+      let onlyPart = null;
+      const flush = () => {
+        if (runKey === -1) return;
+        const key = runKey;
+        const raw = buffer;
+        const only = onlyPart;
+        buffer = '';
+        runKey = -1;
+        onlyPart = null;
+        if (only && only.raw !== true) {
+          parts.push(only);
+          return;
+        }
+        if (!raw) return;
+        const entry = renderTextRun(index, key, raw);
+        parts.push({ type: 'text', text: raw, blocks: entry.blocks, draft: entry.draft });
+      };
+      item.parts.forEach((part, partIndex) => {
+        if (part?.type === 'text') {
+          if (runKey === -1) {
+            runKey = partIndex;
+            onlyPart = part;
+          } else {
+            onlyPart = null;
           }
-          flush();
-          parts.push(part);
+          buffer += String(part.text ?? '');
+          return;
         }
         flush();
-      }
+        parts.push(part);
+      });
+      flush();
       return { ...item, parts, isLast: index === segments.length - 1 };
     });
   },

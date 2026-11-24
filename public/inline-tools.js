@@ -178,9 +178,18 @@ function scanInlineToolText(text, tools) {
   let visible = '';
   let fence = '';
   let index = 0;
-  const appendSpeakerBreak = () => {
+  let pendingBlockBreak = false;
+  const markBlockBreak = () => {
     visible = visible.replace(/\s+$/, '');
-    if (visible && !visible.endsWith('\n')) visible += '\n';
+    pendingBlockBreak = true;
+  };
+  const appendVisible = text => {
+    if (!text) return;
+    if (pendingBlockBreak) {
+      pendingBlockBreak = false;
+      if (visible && !visible.endsWith('\n')) visible += '\n';
+    }
+    visible += text;
   };
   const skipWhitespace = () => {
     while (index < source.length && /\s/.test(source[index])) index += 1;
@@ -190,14 +199,14 @@ function scanInlineToolText(text, tools) {
       const marker = fenceAt(source, index);
       if (marker) {
         fence = marker;
-        visible += marker;
+        appendVisible(marker);
         index += marker.length;
         continue;
       }
     } else if (source.startsWith(fence, index)) {
       const marker = fence;
       fence = '';
-      visible += marker;
+      appendVisible(marker);
       index += marker.length;
       continue;
     }
@@ -205,16 +214,17 @@ function scanInlineToolText(text, tools) {
       const opening = readOpeningTag(source, index);
       if (opening && opening.incomplete) break;
       if (opening && known.has(opening.name)) {
+        const tool = known.get(opening.name);
+        const blockBreak = tool?.blockBreak === true;
         if (opening.selfClosing) {
           calls.push({ name: opening.name, arguments: {}, raw: source.slice(index, opening.end), start: index, end: opening.end });
           index = opening.end;
-          if (opening.name === 'speaker') {
-            appendSpeakerBreak();
+          if (blockBreak) {
+            markBlockBreak();
             skipWhitespace();
           }
           continue;
         }
-        const tool = known.get(opening.name);
         const closeTag = `</${opening.name}>`;
         const bodyStart = opening.bodyStart;
         let first = bodyStart;
@@ -236,21 +246,21 @@ function scanInlineToolText(text, tools) {
             end
           });
           index = end;
-          if (opening.name === 'speaker') {
-            appendSpeakerBreak();
+          if (blockBreak) {
+            markBlockBreak();
             skipWhitespace();
           }
           continue;
         }
         index = end;
-        if (opening.name === 'speaker') {
-          appendSpeakerBreak();
+        if (blockBreak) {
+          markBlockBreak();
           skipWhitespace();
         }
         continue;
       }
     }
-    visible += source[index];
+    appendVisible(source[index]);
     index += 1;
   }
   return { calls, visible };

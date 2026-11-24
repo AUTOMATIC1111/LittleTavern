@@ -38,7 +38,6 @@ import {
   listChats,
   loadChatData,
   readChatFile,
-  renameChat,
   saveChat,
   saveChatData
 } from './lib/storage.js';
@@ -48,8 +47,10 @@ import {
   deleteChatAggregate,
   ensureGroupDummies,
   groupMetadata,
+  removeCharacterFromGroups,
   removeGroupCharacter,
   renameGroupChat,
+  resolveChatOwner,
   resolveChatTarget
 } from './lib/group-chats.js';
 import {
@@ -395,7 +396,16 @@ async function handleTrashRoutes(request, response, pathname) {
     }
     if (request.method === 'DELETE') {
       try {
-        sendJson(response, 200, await purgeDeletedCharacter(user, record));
+        const deleted = await getDeletedCharacterCard(user, record);
+        const purged = await purgeDeletedCharacter(user, record);
+        try {
+          if (!(await getCharacterMeta(user, deleted.originalId))) {
+            await removeCharacterFromGroups(user, deleted.originalId);
+          }
+        } catch (error) {
+          console.error('Failed to clean up group references', error);
+        }
+        sendJson(response, 200, purged);
       } catch (error) {
         sendError(response, error);
       }
@@ -548,7 +558,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     let targetId = characterId;
     if (chatName) {
       try {
-        targetId = (await resolveChatTarget(user, characterId, chatName)).characterId;
+        targetId = await resolveChatOwner(user, characterId, chatName);
       } catch (error) {
         sendError(response, error);
         return true;
@@ -573,7 +583,7 @@ async function handleCharacterRoutes(request, response, pathname) {
     let targetId = characterId;
     if (chatName) {
       try {
-        targetId = (await resolveChatTarget(user, characterId, chatName)).characterId;
+        targetId = await resolveChatOwner(user, characterId, chatName);
       } catch (error) {
         sendError(response, error);
         return true;
@@ -728,11 +738,16 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    const body = parsed.body;
     const removeId = decodePathPart(groupMemberMatch[3], response, 'Invalid character id');
     if (removeId === null) return true;
     try {
       const target = await resolveChatTarget(user, characterId, chatName);
-      sendJson(response, 200, await removeGroupCharacter(user, target.characterId, target.chatName, removeId));
+      sendJson(response, 200, await removeGroupCharacter(user, target.characterId, target.chatName, removeId, {
+        expectedRevision: body?.expectedRevision
+      }));
     } catch (error) {
       sendError(response, error);
     }
@@ -748,9 +763,8 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     try {
-      const group = await renameGroupChat(user, characterId, chatName, body.name);
-      const chat = await renameChat(user, characterId, chatName, body.name);
-      sendJson(response, 200, { chat, group });
+      const result = await renameGroupChat(user, characterId, chatName, body.name);
+      sendJson(response, 200, { chat: result.chat, group: { dummies: result.dummies } });
     } catch (error) {
       sendError(response, error);
     }

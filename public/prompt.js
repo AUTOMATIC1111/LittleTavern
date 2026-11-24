@@ -86,27 +86,36 @@ function groupPreambleText(group, userName, run) {
   const names = group.participants.map(participant => participant.name || participant.id);
   const primary = group.participants.find(participant => participant.id === group.primaryId) || group.participants[0];
   const primaryName = primary?.name || primary?.id || 'Character';
-  const template = typeof group.preamble?.text === 'string' && group.preamble.text.trim()
-    ? group.preamble.text
-    : `This is a group chat with multiple characters: {{group}}. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character's speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for {{user}}.`;
+  const template = group.preamble === undefined
+    ? `This is a group chat with multiple characters: {{group}}. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character's speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for {{user}}.`
+    : String(group.preamble?.text ?? '');
   const filled = template.replaceAll('{{group}}', names.join(', '));
   return substituteAs(filled, primaryName, userName, run);
 }
 
-function characterDefinitionText(card, participant, userName, run) {
+function enabledCharacterFields(layout) {
+  const enabled = new Set();
+  for (const block of layout.blocks) {
+    if (block.kind !== 'field' || block.enabled === false) continue;
+    if (String(block.field).startsWith('character.')) enabled.add(block.field);
+  }
+  return enabled;
+}
+
+function characterDefinitionText(card, participant, userName, run, enabled = null) {
   const name = card?.name || participant.name || participant.id;
+  const include = field => !enabled || enabled.has(field);
   const fields = [];
   const push = (label, value) => {
     const raw = substituteAs(String(value ?? ''), name, userName, run).trim();
     if (!raw) return;
     fields.push(`${label}${raw}`);
   };
-  if (card?.system_prompt) push('System prompt: ', card.system_prompt);
-  push('Description: ', card?.description);
-  push('Personality: ', card?.personality);
-  push('Scenario: ', card?.scenario);
-  if (card?.mes_example) push('Example messages:\n', card.mes_example);
-  if (card?.post_history_instructions) push('Post-history instructions: ', card.post_history_instructions);
+  if (card?.system_prompt && include('character.system_prompt')) push('System prompt: ', card.system_prompt);
+  if (include('character.description')) push('Description: ', card?.description);
+  if (include('character.personality')) push('Personality: ', card?.personality);
+  if (include('character.scenario')) push('Scenario: ', card?.scenario);
+  if (card?.mes_example && include('character.mes_example')) push('Example messages:\n', card.mes_example);
   if (fields.length === 0) return `Character: ${name}\nNo further details are available.`;
   return `Character: ${name}\n${fields.join('\n')}`;
 }
@@ -121,7 +130,7 @@ function groupCharacterMessage(options) {
   };
 }
 
-function groupCharacterEntries(options, userName, run) {
+function groupCharacterEntries(options, userName, run, enabled = null) {
   const group = groupContext(options);
   if (!group) return [];
   const wrapper = groupCharacterMessage(options);
@@ -132,33 +141,34 @@ function groupCharacterEntries(options, userName, run) {
     const after = substituteAs(wrapper.after, name, userName, run);
     return {
       role: wrapper.role,
-      text: `${before}${characterDefinitionText(card, participant, userName, run)}${after}`
+      text: `${before}${characterDefinitionText(card, participant, userName, run, enabled)}${after}`
     };
   });
 }
 
-function pushGroupField(rendered, segments, options, userName, run, block = null) {
+function pushGroupField(rendered, segments, options, userName, run, block = null, enabled = null) {
   const group = groupContext(options);
   if (!group) return;
   const blockRole = MERGE_ROLES.has(block?.role) ? block.role : 'user';
   const before = substituteAs(block?.before ?? '', group.participants[0]?.name || 'Character', userName, run);
   const after = substituteAs(block?.after ?? '', group.participants[0]?.name || 'Character', userName, run);
+  const groupMergeable = role => role === 'system';
   if (before.trim()) {
-    rendered.push({ message: { role: blockRole, content: before }, mergeable: false, roleFixed: true });
+    rendered.push({ message: { role: blockRole, content: before }, mergeable: groupMergeable(blockRole), roleFixed: true });
     segments.push({ category: 'group', text: before });
   }
   const preamble = groupPreambleText(group, userName, run);
   const preambleRole = MERGE_ROLES.has(group.preamble?.role) ? group.preamble.role : 'system';
   if (preamble.trim()) {
-    rendered.push({ message: { role: preambleRole, content: preamble }, mergeable: false, roleFixed: true });
+    rendered.push({ message: { role: preambleRole, content: preamble }, mergeable: groupMergeable(preambleRole), roleFixed: true });
     segments.push({ category: 'group', text: preamble });
   }
-  for (const entry of groupCharacterEntries(options, userName, run)) {
-    rendered.push({ message: { role: entry.role, content: entry.text }, mergeable: false, roleFixed: true });
+  for (const entry of groupCharacterEntries(options, userName, run, enabled)) {
+    rendered.push({ message: { role: entry.role, content: entry.text }, mergeable: groupMergeable(entry.role), roleFixed: true });
     segments.push({ category: 'group', text: entry.text });
   }
   if (after.trim()) {
-    rendered.push({ message: { role: blockRole, content: after }, mergeable: false, roleFixed: true });
+    rendered.push({ message: { role: blockRole, content: after }, mergeable: groupMergeable(blockRole), roleFixed: true });
     segments.push({ category: 'group', text: after });
   }
 }
@@ -512,7 +522,10 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const explicitLorebook = explicitLorebookPositions(layout.blocks);
   const chatIndex = layout.blocks.findIndex(block => block.kind === 'chat');
   const groupInfo = groupContext(options);
-  const hasGroupFieldBlock = layout.blocks.some(block => block.kind === 'field' && block.field === GROUP_FIELD_ID);
+  const enabledCharacterFieldSet = enabledCharacterFields(layout);
+  const hasGroupFieldBlock = layout.blocks.some(block => (
+    block.kind === 'field' && block.field === GROUP_FIELD_ID
+  ));
   let groupDefsPlaced = false;
   const deferred = [];
   const defer = preHistory => (!allowDisruptive && preHistory ? deferred : null);
@@ -556,7 +569,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
 
     if (block.kind === 'chat') {
       if (groupInfo && !hasGroupFieldBlock && !groupDefsPlaced) {
-        pushGroupField(rendered, segments, options, userName, run);
+        pushGroupField(rendered, segments, options, userName, run, null, enabledCharacterFieldSet);
         groupDefsPlaced = true;
       }
       if (anchors.characterStart === -1 && !explicitLorebook.has('before_char')) {
@@ -581,7 +594,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
       appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls, run);
     } else if (block.kind === 'field' && block.field === GROUP_FIELD_ID) {
       if (groupInfo) {
-        pushGroupField(rendered, segments, options, userName, run, block);
+        pushGroupField(rendered, segments, options, userName, run, block, enabledCharacterFieldSet);
         groupDefsPlaced = true;
       }
     } else if (block.kind === 'field') {
@@ -602,7 +615,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
         }
         continue;
       }
-      if (!(groupInfo && String(block.field).startsWith('character.'))) {
+      if (!(groupInfo && String(block.field).startsWith('character.') && block.field !== 'character.post_history_instructions')) {
         const raw = block.field === 'persona'
           ? renderPersonaContent(layout, character, userName, persona, run)
           : fieldValue(block.field, character, userName, persona, run);
@@ -631,8 +644,6 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   }
 
   for (const group of deferred) pushLorebookGroup(rendered, segments, group, run);
-
-  if (!definitionsPlaced && groupContext(options)) pushInlineDefinitions();
 
   insertDepthLorebook(rendered, segments, groups, placed, run);
 
@@ -879,14 +890,25 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     if (part.type === 'text') {
       const value = String(part.text ?? '');
       if (!value.trim()) continue;
-      const replaced = substitute(value, name, userName, run);
-      text = text ? `${text}\n\n${replaced}` : replaced;
-      segments.push({ category: 'character', text: replaced });
+      const chunk = substituteMessageChunk(value, speakerName, options, userName, run);
+      speakerName = chunk.currentName;
+      text = text ? `${text}\n\n${chunk.text}` : chunk.text;
+      segments.push({ category: 'character', text: chunk.text });
       continue;
     }
 
     if (part.type === 'tool') {
-      if (part.inline === true) continue;
+      if (part.inline === true) {
+        if (part.name === 'speaker') {
+          let args = null;
+          try {
+            args = JSON.parse(part.arguments || '{}');
+          } catch {}
+          const resolved = resolveSpeaker(args?.name, options.group?.participants || []);
+          if (resolved?.name) speakerName = resolved.name;
+        }
+        continue;
+      }
       const calls = [];
       const results = [];
       const groupRound = Number.isInteger(part.round) ? part.round : null;

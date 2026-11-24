@@ -8,6 +8,7 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-group-'));
 process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const group = await import('../lib/group-chats.js');
+const characters = await import('../lib/characters.js');
 
 const user = { handle: 'alice' };
 
@@ -46,6 +47,7 @@ test('adds participants, creates dummy chats, and keeps references in sync', asy
   const dummy = await storage.loadChat(user, 'Bob', added.dummyName);
   assert.equal(dummy.messages.length, 0);
   assert.equal(group.groupRefMetadata(dummy.header).characterId, 'Alice');
+  assert.equal(group.groupRefMetadata(dummy.header).characterName, 'Alice');
 
   const target = await group.resolveChatTarget(user, 'Bob', added.dummyName);
   assert.equal(target.characterId, 'Alice');
@@ -53,17 +55,44 @@ test('adds participants, creates dummy chats, and keeps references in sync', asy
   assert.equal(target.source.characterId, 'Bob');
   assert.equal(target.chat.header.chat_metadata.title, 'Round table');
 
-  const renamedDummies = await group.renameGroupChat(user, 'Alice', 'round table', 'new table');
-  const renamed = await storage.renameChat(user, 'Alice', 'round table', 'new table');
-  assert.equal(renamed.name, 'new table');
-  assert.equal(renamedDummies.dummies.length, 1);
-  const renamedDummy = await storage.loadChat(user, 'Bob', renamedDummies.dummies[0]);
+  const renamed = await group.renameGroupChat(user, 'Alice', 'round table', 'new table');
+  assert.equal(renamed.chat.name, 'new table');
+  assert.equal(renamed.dummies.length, 1);
+  const renamedDummy = await storage.loadChat(user, 'Bob', renamed.dummies[0]);
   assert.equal(group.groupRefMetadata(renamedDummy.header).chatName, 'new table');
+  assert.equal(group.groupRefMetadata(renamedDummy.header).characterName, 'Alice');
 
   const removed = await group.removeGroupCharacter(user, 'Alice', 'new table', 'Bob');
   assert.equal(removed.removed, true);
   assert.equal(removed.header.chat_metadata.group, undefined);
   assert.deepEqual(await storage.listChats(user, 'Bob'), []);
+});
+
+test('rolls back a dummy filename when its ref update fails', async () => {
+  await writeCard('Sable', 'Sable');
+  await writeCard('Tarin', 'Tarin');
+  const created = await storage.saveChat(user, 'Sable', 'old table', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Sable', 'old table', 'Tarin', {
+    expectedRevision: created.revision
+  });
+  const dummyPath = storage.chatFilePath(user, 'Tarin', added.dummyName);
+  await fs.chmod(dummyPath, 0o444);
+  try {
+    await assert.rejects(group.renameGroupChat(user, 'Sable', 'old table', 'new table'));
+  } finally {
+    await fs.chmod(dummyPath, 0o666).catch(() => {});
+    await fs.chmod(storage.chatFilePath(user, 'Tarin', 'new table'), 0o666).catch(() => {});
+  }
+
+  assert.deepEqual(await storage.listChatNames(user, 'Tarin'), ['old table']);
+  const dummy = await storage.loadChat(user, 'Tarin', 'old table');
+  assert.equal(group.groupRefMetadata(dummy.header).chatName, 'old table');
+  await assert.rejects(storage.loadChat(user, 'Tarin', 'new table'), storage.ChatNotFoundError);
+  const primary = await storage.loadChat(user, 'Sable', 'old table');
+  assert.equal(primary.header.chat_metadata.group.characters.length, 2);
 });
 
 test('deleting through a dummy removes the group and all of its links', async () => {
@@ -103,4 +132,275 @@ test('removing the viewing participant keeps the primary group chat intact', asy
   assert.deepEqual(await storage.listChats(user, 'Frank'), []);
   const primary = await storage.loadChat(user, 'Erin', 'campfire');
   assert.equal(primary.header.chat_metadata.group, undefined);
+});
+
+test('deletes only the dummy when its participant was removed from the group', async () => {
+  await writeCard('Kara', 'Kara');
+  await writeCard('Liam', 'Liam');
+  await writeCard('Mona', 'Mona');
+  const created = await storage.saveChat(user, 'Kara', 'stale delete', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const withLiam = await group.addGroupCharacter(user, 'Kara', 'stale delete', 'Liam', {
+    expectedRevision: created.revision
+  });
+  const withMona = await group.addGroupCharacter(user, 'Kara', 'stale delete', 'Mona', {
+    expectedRevision: withLiam.revision
+  });
+
+  const primary = await storage.loadChat(user, 'Kara', 'stale delete');
+  primary.header.chat_metadata.group = {
+    characters: [
+      { id: 'Kara', name: 'Kara' },
+      { id: 'Mona', name: 'Mona' }
+    ]
+  };
+  await storage.saveChat(user, 'Kara', 'stale delete', {
+    header: primary.header,
+    messages: primary.messages
+  }, { expectedRevision: primary.revision });
+
+  const deleted = await group.deleteChatAggregate(user, 'Liam', withLiam.dummyName);
+  assert.equal(deleted.deletedPrimary, false);
+  assert.deepEqual(await storage.listChatNames(user, 'Liam'), []);
+
+  const primaryAfter = await storage.loadChat(user, 'Kara', 'stale delete');
+  assert.ok(primaryAfter.header.chat_metadata.group.characters.some(participant => participant.id === 'Mona'));
+  const monaChats = await group.decorateGroupChats(user, 'Mona', await storage.listChats(user, 'Mona'));
+  assert.equal(monaChats.length, 1);
+  assert.equal(withMona.dummyName, monaChats[0].name);
+});
+
+test('reuses an orphaned dummy when adding the same participant again', async () => {
+  await writeCard('Gale', 'Gale');
+  await writeCard('Hale', 'Hale');
+  const created = await storage.saveChat(user, 'Gale', 'orphan dupe', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Gale', 'orphan dupe', 'Hale', {
+    expectedRevision: created.revision
+  });
+
+  const primary = await storage.loadChat(user, 'Gale', 'orphan dupe');
+  primary.header.chat_metadata.group = { characters: [{ id: 'Gale', name: 'Gale' }] };
+  const orphaned = await storage.saveChat(user, 'Gale', 'orphan dupe', {
+    header: primary.header,
+    messages: primary.messages
+  }, { expectedRevision: primary.revision });
+
+  const readded = await group.addGroupCharacter(user, 'Gale', 'orphan dupe', 'Hale', {
+    expectedRevision: orphaned.revision
+  });
+  assert.equal(readded.dummyName, added.dummyName);
+  assert.deepEqual(await storage.listChatNames(user, 'Hale'), [added.dummyName]);
+});
+
+test('checks the revision when the participant is already in the group', async () => {
+  await writeCard('Irisa', 'Irisa');
+  await writeCard('Juno', 'Juno');
+  const created = await storage.saveChat(user, 'Irisa', 'already there', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Irisa', 'already there', 'Juno', {
+    expectedRevision: created.revision
+  });
+
+  await assert.rejects(
+    group.addGroupCharacter(user, 'Irisa', 'already there', 'Juno', { expectedRevision: created.revision }),
+    error => error.name === 'RevisionConflictError'
+  );
+  const noop = await group.addGroupCharacter(user, 'Irisa', 'already there', 'Juno', {
+    expectedRevision: added.revision
+  });
+  assert.equal(noop.dummyName, null);
+  assert.equal(noop.revision, added.revision);
+});
+
+test('hides and rejects stale dummy pointers for removed participants', async () => {
+  await writeCard('Dara', 'Dara');
+  await writeCard('Ewan', 'Ewan');
+  await writeCard('Fenn', 'Fenn');
+  const created = await storage.saveChat(user, 'Dara', 'stale pointers', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const withEwan = await group.addGroupCharacter(user, 'Dara', 'stale pointers', 'Ewan', {
+    expectedRevision: created.revision
+  });
+  const withFenn = await group.addGroupCharacter(user, 'Dara', 'stale pointers', 'Fenn', {
+    expectedRevision: withEwan.revision
+  });
+
+  const primary = await storage.loadChat(user, 'Dara', 'stale pointers');
+  primary.header.chat_metadata.group = {
+    characters: [
+      { id: 'Dara', name: 'Dara' },
+      { id: 'Fenn', name: 'Fenn' }
+    ]
+  };
+  await storage.saveChat(user, 'Dara', 'stale pointers', {
+    header: primary.header,
+    messages: primary.messages
+  }, { expectedRevision: primary.revision });
+
+  assert.deepEqual(await storage.listChatNames(user, 'Ewan'), [withEwan.dummyName]);
+  await assert.rejects(
+    group.resolveChatTarget(user, 'Ewan', withEwan.dummyName),
+    error => error.status === 404
+  );
+  assert.deepEqual(await group.decorateGroupChats(user, 'Ewan', await storage.listChats(user, 'Ewan')), []);
+  const fennChats = await group.decorateGroupChats(user, 'Fenn', await storage.listChats(user, 'Fenn'));
+  assert.equal(fennChats.length, 1);
+  assert.equal(await group.resolveChatOwner(user, 'Fenn', withFenn.dummyName), 'Dara');
+  await assert.rejects(
+    group.resolveChatOwner(user, 'Ewan', withEwan.dummyName),
+    error => error.status === 404
+  );
+
+  const solo = await storage.loadChat(user, 'Dara', 'stale pointers');
+  delete solo.header.chat_metadata.group;
+  await storage.saveChat(user, 'Dara', 'stale pointers', {
+    header: solo.header,
+    messages: solo.messages
+  }, { expectedRevision: solo.revision });
+
+  await assert.rejects(
+    group.resolveChatTarget(user, 'Fenn', withFenn.dummyName),
+    error => error.status === 404
+  );
+  await assert.rejects(
+    group.resolveChatOwner(user, 'Fenn', withFenn.dummyName),
+    error => error.status === 404
+  );
+  assert.deepEqual(await group.decorateGroupChats(user, 'Fenn', await storage.listChats(user, 'Fenn')), []);
+});
+
+test('rejects removing a participant with a stale revision', async () => {
+  await writeCard('Quinn', 'Quinn');
+  await writeCard('Rhea', 'Rhea');
+  const created = await storage.saveChat(user, 'Quinn', 'stale room', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Quinn', 'stale room', 'Rhea', {
+    expectedRevision: created.revision
+  });
+
+  await assert.rejects(
+    group.removeGroupCharacter(user, 'Quinn', 'stale room', 'Rhea', { expectedRevision: created.revision }),
+    error => error.name === 'RevisionConflictError'
+  );
+  const current = await group.primaryGroupInfo(user, 'Quinn', 'stale room');
+  assert.ok(current.group.characters.some(participant => participant.id === 'Rhea'));
+
+  await group.removeGroupCharacter(user, 'Quinn', 'stale room', 'Rhea', { expectedRevision: added.revision });
+  const after = await storage.loadChat(user, 'Quinn', 'stale room');
+  assert.equal(after.header.chat_metadata.group, undefined);
+});
+
+test('rejects adding a missing character without creating a directory', async () => {
+  await writeCard('Helen', 'Helen');
+  const created = await storage.saveChat(user, 'Helen', 'empty room', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  await assert.rejects(
+    group.addGroupCharacter(user, 'Helen', 'empty room', 'Ghost', { expectedRevision: created.revision }),
+    /Character not found/
+  );
+  await assert.rejects(fs.access(path.join(root, 'alice', 'characters', 'Ghost')), { code: 'ENOENT' });
+});
+
+test('skips dummies for missing participants when linking a group header', async () => {
+  await writeCard('Nora', 'Nora');
+  await writeCard('Owen', 'Owen');
+  const header = storage.createChatHeader({
+    group: {
+      characters: [
+        { id: 'Nora', name: 'Nora' },
+        { id: 'Owen', name: 'Owen' },
+        { id: 'Phantom', name: 'Phantom' }
+      ]
+    }
+  });
+  const created = await storage.saveChat(user, 'Nora', 'haunted', {
+    header,
+    messages: []
+  }, { expectedRevision: null });
+
+  const linked = await group.ensureGroupDummies(user, 'Nora', 'haunted', created.header);
+  assert.deepEqual(linked, ['Owen']);
+  assert.deepEqual((await storage.listChats(user, 'Owen')).map(chat => chat.name), ['haunted']);
+  await assert.rejects(fs.access(path.join(root, 'alice', 'characters', 'Phantom')), { code: 'ENOENT' });
+});
+
+test('hides group dummy chats while the owner character is in trash', async () => {
+  await writeCard('Owner', 'Owner');
+  await writeCard('Viewer', 'Viewer');
+  const created = await storage.saveChat(user, 'Owner', 'orphan room', {
+    header: storage.createChatHeader(),
+    messages: [{ name: 'Owner', is_user: false, mes: 'Hello.' }]
+  }, { expectedRevision: null });
+  await group.addGroupCharacter(user, 'Owner', 'orphan room', 'Viewer', {
+    expectedRevision: created.revision
+  });
+
+  const deleted = await characters.deleteCharacter(user, 'Owner');
+  const hidden = await group.decorateGroupChats(user, 'Viewer', await storage.listChats(user, 'Viewer'));
+  assert.deepEqual(hidden, []);
+
+  await characters.restoreDeletedCharacter(user, deleted.deleted);
+  const restored = await group.decorateGroupChats(user, 'Viewer', await storage.listChats(user, 'Viewer'));
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].groupRef.characterId, 'Owner');
+  assert.equal(restored[0].groupRef.chatName, 'orphan room');
+});
+
+test('editing a participant card leaves group dummies empty', async () => {
+  await writeCard('Ivan', 'Ivan');
+  await writeCard('June', 'June');
+  const cardFile = path.join(root, 'alice', 'characters', 'June', 'card.json');
+  await fs.writeFile(cardFile, JSON.stringify({ data: { name: 'June', first_mes: 'Old hello.' } }), 'utf8');
+  const created = await storage.saveChat(user, 'Ivan', 'workbench', {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Ivan', 'workbench', 'June', {
+    expectedRevision: created.revision
+  });
+
+  await characters.updateCharacter(user, 'June', { name: 'June', first_mes: 'New hello.' });
+
+  const dummy = await storage.loadChat(user, 'June', added.dummyName);
+  assert.equal(dummy.messages.length, 0);
+});
+
+test('orders group dummies by the primary chat file time', async () => {
+  await writeCard('Karl', 'Karl');
+  await writeCard('Lena', 'Lena');
+  const created = await storage.saveChat(user, 'Karl', 'night watch', {
+    header: storage.createChatHeader(),
+    messages: [{ name: 'Karl', is_user: false, mes: 'Late.', send_date: '2099-01-01T00:00:00.000Z' }]
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Karl', 'night watch', 'Lena', {
+    expectedRevision: created.revision
+  });
+  await storage.saveChat(user, 'Lena', 'morning walk', {
+    header: storage.createChatHeader(),
+    messages: [{ name: 'Lena', is_user: false, mes: 'Early.', send_date: '2000-01-01T00:00:00.000Z' }]
+  }, { expectedRevision: null });
+
+  const primaryFile = storage.chatFilePath(user, 'Karl', 'night watch');
+  const otherFile = storage.chatFilePath(user, 'Lena', 'morning walk');
+  const primaryTime = new Date('1990-01-01T00:00:00.000Z');
+  const otherTime = new Date('2000-01-01T00:00:00.000Z');
+  await fs.utimes(primaryFile, primaryTime, primaryTime);
+  await fs.utimes(otherFile, otherTime, otherTime);
+
+  const chats = await group.decorateGroupChats(user, 'Lena', await storage.listChats(user, 'Lena'));
+  assert.equal(chats[0].name, 'morning walk');
+  assert.equal(chats[1].name, added.dummyName);
 });

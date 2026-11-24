@@ -540,7 +540,9 @@ export const appOptions = {
       parts.forEach((part, index) => {
         if (part?.type === 'tool' && part.inline === true) inline.push({ part, index });
       });
-      if (inline.length === 0) return parts.map((part, index) => ({ ...part, displayIndex: index }));
+      if (inline.length === 0 && !parts.some(part => part?.type === 'text' && String(part.text ?? '').includes('<speaker'))) {
+        return parts.map((part, index) => ({ ...part, displayIndex: index }));
+      }
       const tools = new Map(this.inlineTools.map(tool => [tool.name, tool]));
       if (!tools.has('speaker')) tools.set('speaker', speakerToolSchema);
       const queues = new Map();
@@ -586,7 +588,18 @@ export const appOptions = {
         for (const call of calls) {
           pushText(text.slice(cursor, call.start), index);
           const entry = take(call.name);
-          if (entry) output.push({ ...entry.part, displayIndex: entry.index });
+          if (entry) {
+            output.push({ ...entry.part, displayIndex: entry.index });
+          } else if (call.name === 'speaker') {
+            output.push({
+              type: 'tool',
+              inline: true,
+              hidden: true,
+              name: 'speaker',
+              arguments: JSON.stringify(call.arguments),
+              displayIndex: index
+            });
+          }
           cursor = call.end;
         }
         pushText(text.slice(cursor), index);
@@ -620,7 +633,7 @@ export const appOptions = {
         return [{ speaker: null, parts: null, message, isLast: true }];
       }
       const entry = this.messageSpeakerEntry(index);
-      if (this.messageBodyPartAware(message, index)) {
+      if (this.resolveMessageBody(message, index)) {
         return [{
           speaker: this.speakerInfo(entry?.first || entry?.start || this.groupParticipants[0] || null),
           parts: null,

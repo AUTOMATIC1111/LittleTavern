@@ -55,6 +55,18 @@ test('parses bare one-value macros and canonicalizes them with the JSON form', (
   assert.deepEqual(parseInlineToolCalls('<move>{"x":5,"y":6}</move>', multi)[0].arguments, { x: 5, y: 6 });
 });
 
+test('applies block breaks only for tools that request them', () => {
+  const tools = [{
+    name: 'break',
+    blockBreak: true,
+    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
+  }];
+  assert.equal(visibleInlineToolText('Hello <break>Bob</break> world', tools), 'Hello\nworld');
+  assert.equal(visibleInlineToolText('<break>Bob</break> Hello', tools), 'Hello');
+  assert.equal(visibleInlineToolText('Hello <break>Bob</break>world', tools), 'Hello\nworld');
+  assert.equal(visibleInlineToolText('Hello <break>Bob</break>', tools), 'Hello');
+});
+
 test('keeps incomplete or unknown inline tags out of visible text only when known', () => {
   const complete = 'One <note>{"text":"hi"}</note> two.';
   assert.equal(visibleInlineToolText(complete, ['note']), 'One  two.');
