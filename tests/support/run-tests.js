@@ -43,7 +43,7 @@ const running = new Set();
 
 function runFile(file) {
   return new Promise(resolve => {
-    const child = spawn(process.execPath, [`--experimental-loader=${loader}`, file], {
+    const child = spawn(process.execPath, ['--test-reporter=tap', `--experimental-loader=${loader}`, file], {
       cwd: root,
       stdio: ['ignore', 'pipe', 'pipe']
     });

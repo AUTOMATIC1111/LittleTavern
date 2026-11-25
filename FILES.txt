@@ -1,6 +1,6 @@
 TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
-package.json: Node project metadata, engines, dependencies, scripts, and c8 coverage configuration
+package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
 server.js: HTTP server, API routes including chat data, character trash with group reference cleanup, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
@@ -21,7 +21,8 @@ lib/context.js: per-user context builder collection read and write, names, activ
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets, client/backend/imagegen/server module discovery, enablement, batched data listing, and cached style aggregation
 lib/extension-server.js: server-side extension request dispatch, handler loading, asset prefetch, and cached asset access
-lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
+lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage with optional resizing, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
+lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box with format, orientation, and metadata preservation, and graceful fallback when sharp is missing
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic writes, backups, revisions
@@ -155,6 +156,7 @@ tests/group-chat.test.js: speaker resolution with non-Latin names and aliases, p
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, author note, export, and avatar tests
+tests/avatar-resize.test.js: avatar resize limits, orientation, format, metadata, and fallback tests
 tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
 tests/html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
@@ -223,7 +225,7 @@ tests/support/chat-fixture.js: shared chat harness state and save route fixtures
 tests/support/extension-harness.js: extension client setup, extension data routes, and teardown helper
 tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
-tests/support/run-tests.js: concurrent test file discovery, per-file process scheduling, output capture, and aggregated summary
+tests/support/run-tests.js: concurrent test file discovery, per-file TAP reporter process scheduling, output capture, and aggregated summary
 tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage, cache, and node_modules
