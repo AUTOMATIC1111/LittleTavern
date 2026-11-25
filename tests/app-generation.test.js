@@ -496,6 +496,48 @@ test('places inline macro results at their positions in message text', async () 
   }
 });
 
+test('keeps text joined around hidden inline macros that render nothing', async () => {
+  const unregister = registerTool({
+    id: 'quiet_note',
+    name: 'quiet_note',
+    inline: true,
+    hidden: true,
+    description: 'Change state without showing anything.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return '';
+    }
+  });
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    const message = {
+      mes: 'One <quiet_note>{"text":"a"}</quiet_note> two',
+      extra: {
+        parts: [
+          { type: 'text', text: 'One <quiet_note>{"text":"a"}</quiet_note> two' },
+          { type: 'tool', inline: true, hidden: true, callId: 'a', name: 'quiet_note', arguments: '{"text":"a"}', result: '', display: '', error: '' }
+        ]
+      }
+    };
+    app.messages = [message];
+
+    const view = app.messageDisplayParts(message);
+    assert.deepEqual(view.map(part => part.type), ['text']);
+    assert.equal(view[0].text, 'One  two');
+
+    app.resetStreamState();
+    app.appendStreamingText('One ');
+    app.pushStreamingTool({ type: 'tool', inline: true, hidden: true, callId: 'b', name: 'quiet_note', arguments: '{"text":"b"}', pending: true });
+    app.appendStreamingText(' two');
+    assert.deepEqual(app.streamingParts.map(part => part.type), ['text', 'tool']);
+    assert.equal(app.streamingParts[0].text, 'One  two');
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});
+
 test('runs inline macros after a tool call that follows an unclosed fence', async () => {
   const executions = [];
   const unregisterInline = registerTool({

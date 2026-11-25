@@ -33,6 +33,17 @@ export const generationMethods = {
   },
   appendStreamingText(text) {
     let part = this.streamingParts[this.streamingParts.length - 1];
+    if (part && part.type === 'tool' && !this.inlineToolPartShowsContent(part)) {
+      for (let index = this.streamingParts.length - 2; index >= 0; index -= 1) {
+        const candidate = this.streamingParts[index];
+        if (candidate?.type === 'text') {
+          part = candidate;
+          break;
+        }
+        if (candidate?.type === 'tool' && !this.inlineToolPartShowsContent(candidate)) continue;
+        break;
+      }
+    }
     if (!part || part.type !== 'text') {
       part = { type: 'text', text: '', blocks: [], draft: '' };
       this.streamingParts.push(part);

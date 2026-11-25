@@ -536,6 +536,14 @@ export const appOptions = {
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
       return parts.length > 0 ? parts : null;
     },
+    inlineToolPartShowsContent(part) {
+      if (!part || part.type !== 'tool' || part.inline !== true) return true;
+      if (part.hidden !== true) return true;
+      if (part.error) return true;
+      if (Array.isArray(part.images) && part.images.length > 0) return true;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      return Boolean(tool && tool.component);
+    },
     messageDisplayParts(message) {
       const parts = this.messageParts(message);
       if (!parts) return null;
@@ -592,7 +600,9 @@ export const appOptions = {
           pushText(text.slice(cursor, call.start), index);
           const entry = take(call.name);
           if (entry) {
-            output.push({ ...entry.part, displayIndex: entry.index });
+            if (this.inlineToolPartShowsContent(entry.part)) {
+              output.push({ ...entry.part, displayIndex: entry.index });
+            }
           } else if (call.name === 'speaker') {
             output.push({
               type: 'tool',

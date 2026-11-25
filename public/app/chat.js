@@ -1307,7 +1307,10 @@ export const chatComputed = {
     let skipLeadingWhitespace = false;
     for (const part of this.streamingParts) {
       sourceIndex += 1;
-      if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') continue;
+      if (part?.type === 'tool' && part.inline === true) {
+        if (part.name === 'speaker') continue;
+        if (!this.inlineToolPartShowsContent(part)) continue;
+      }
       if (part?.type !== 'text') {
         skipLeadingWhitespace = false;
         segment.parts.push({ ...part, streamingIndex: sourceIndex });
