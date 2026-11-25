@@ -121,3 +121,39 @@ test('character selection writes an override without changing global state', asy
     await harness.dispose();
   }
 });
+
+test('skips fallback tool definitions when every enabled tool is inline', async () => {
+  registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    description: 'Write a note.',
+    inline: true,
+    parameters: { type: 'object', properties: { text: { type: 'string' } } },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look something up.',
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsLoaded = true;
+    app.toolsDraft = { inline_note: true, lookup: false };
+    assert.deepEqual(app.enabledToolDefinitions(), []);
+
+    app.toolsDraft = { inline_note: true, lookup: true };
+    assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['inline_note', 'lookup']);
+    assert.match(app.enabledToolDefinitions()[0].function.description, /fallback tool/);
+  } finally {
+    await harness.dispose();
+  }
+});

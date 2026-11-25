@@ -112,7 +112,7 @@ test('generates macro definitions only for inline tools', () => {
       description: 'End the chat.',
       parameters: { type: 'object', properties: {} }
     }
-  ]);
+  ], { functionTools: true });
   assert.match(text, /A macro is a plain text tag/);
   assert.match(text, /<set_background>example<\/set_background>/);
   assert.match(text, /<move>\{"x":0,"y":0\}<\/move>/);
@@ -121,6 +121,20 @@ test('generates macro definitions only for inline tools', () => {
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
   assert.match(text, /set_background: Change the background\./);
   assert.doesNotMatch(text, /lookup/);
+});
+
+test('does not mention fallback function calls when no function tools exist', () => {
+  const text = generateInlineToolDefinitions([
+    {
+      name: 'set_background',
+      inline: true,
+      description: 'Change the background.',
+      parameters: { type: 'object', properties: { scene: { type: 'string' } }, required: ['scene'] }
+    }
+  ], { functionTools: false });
+  assert.match(text, /Do not call a function for these macros\./);
+  assert.doesNotMatch(text, /fallback function form/);
+  assert.doesNotMatch(text, /function API/);
 });
 
 test('runs inline tools immediately and keeps the call out of execution order', async () => {

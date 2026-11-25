@@ -939,7 +939,9 @@ export const chatMethods = {
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
     if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue' || extensionContext.mode === 'impersonate') {
-      const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools());
+      const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(), {
+        functionTools: this.enabledToolDefinitions().length > 0
+      });
       if (toolDefinitions) inlineDefinitions.push({ role: 'system', text: toolDefinitions });
     }
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {

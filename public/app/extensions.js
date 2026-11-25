@@ -206,16 +206,17 @@ export const extensionsMethods = {
     return Boolean(group?.enabled);
   },
   enabledToolDefinitions() {
-    return this.availableTools
-      .filter(tool => tool.core !== true && this.isToolEnabled(tool))
-      .map(tool => ({
-        type: 'function',
-        function: {
-          name: tool.name,
-          description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
-          parameters: tool.parameters
-        }
-      }));
+    const tools = this.availableTools
+      .filter(tool => tool.core !== true && this.isToolEnabled(tool));
+    if (!tools.some(tool => tool.inline !== true)) return [];
+    return tools.map(tool => ({
+      type: 'function',
+      function: {
+        name: tool.name,
+        description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
+        parameters: tool.parameters
+      }
+    }));
   },
   enabledToolMap() {
     const map = new Map();

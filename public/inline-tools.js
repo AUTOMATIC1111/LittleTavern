@@ -54,20 +54,25 @@ export function inlineMacroPlaceholder(tool) {
   return `<${tool.name}>${JSON.stringify(value)}</${tool.name}>`;
 }
 
-export function generateInlineToolDefinitions(tools) {
+export function generateInlineToolDefinitions(tools, options = {}) {
   const inlineTools = (Array.isArray(tools) ? tools : [])
     .filter(tool => tool?.inline === true && typeof tool.name === 'string' && tool.name)
     .sort((left, right) => left.name.localeCompare(right.name));
   if (inlineTools.length === 0) return '';
+  const functionTools = options.functionTools === true;
   const example = inlineTools.find(tool => parameterEntries(tool).length === 1)
     || inlineTools.find(tool => parameterEntries(tool).length === 0)
     || inlineTools.find(tool => parameterEntries(tool).length > 1)
     || inlineTools[0];
+  const usage = 'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes.';
+  const fallback = functionTools
+    ? 'Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed.'
+    : 'Do not call a function for these macros.';
   const lines = [
     'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
     'Write exactly like this:',
     macroExample(example),
-    'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.',
+    `${usage} ${fallback} Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.`,
     ''
   ];
   for (const tool of inlineTools) {
