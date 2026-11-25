@@ -239,24 +239,26 @@
                         </button>
                         <span v-else-if="!isUserMessage(segment.message)" class="avatar" aria-hidden="true">{{ initial(messageName(segment.message)) }}</span>
                       </template>
-                      <template v-if="segment.isLast">
-                        <span class="message-number">#{{ messageNumber(index) }}</span>
-                        <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
-                        <div v-if="message.swipes && message.swipes.length > 1" class="swipe-nav">
-                          <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
-                            <span class="icon icon-chevron" aria-hidden="true"></span>
-                          </button>
-                          <div class="swipes" :aria-label="`${(message.swipe_id || 0) + 1} of ${message.swipes.length}`">
-                            <span>{{ (message.swipe_id || 0) + 1 }}</span>
-                            <hr class="swipe-rule" aria-hidden="true">
-                            <span>{{ message.swipes.length }}</span>
+                      <template v-if="segmentIndex === 0">
+                        <div class="message-gutter-meta">
+                          <span class="message-number">#{{ messageNumber(index) }}</span>
+                          <span v-if="messageDuration(message)" class="message-duration">{{ messageDuration(message) }}</span>
+                          <div v-if="message.swipes && message.swipes.length > 1" class="swipe-nav">
+                            <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, -1)">
+                              <span class="icon icon-chevron" aria-hidden="true"></span>
+                            </button>
+                            <div class="swipes" :aria-label="`${(message.swipe_id || 0) + 1} of ${message.swipes.length}`">
+                              <span>{{ (message.swipe_id || 0) + 1 }}</span>
+                              <hr class="swipe-rule" aria-hidden="true">
+                              <span>{{ message.swipes.length }}</span>
+                            </div>
+                            <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
+                              <span class="icon icon-chevron" aria-hidden="true"></span>
+                            </button>
+                            <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
+                              <span class="icon icon-delete" aria-hidden="true"></span>
+                            </button>
                           </div>
-                          <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
-                            <span class="icon icon-chevron" aria-hidden="true"></span>
-                          </button>
-                          <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
-                            <span class="icon icon-delete" aria-hidden="true"></span>
-                          </button>
                         </div>
                       </template>
                     </div>
@@ -409,8 +411,10 @@
                         <img v-if="segment.speaker && segment.speaker.hasAvatar" :src="segment.speaker.avatarUrl" alt="">
                         <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
                       </button>
-                      <template v-if="segment.isLast">
-                        <span class="message-number">#{{ messageNumber(messages.length) }}</span>
+                      <template v-if="segmentIndex === 0">
+                        <div class="message-gutter-meta">
+                          <span class="message-number">#{{ messageNumber(messages.length) }}</span>
+                        </div>
                       </template>
                     </div>
                     <div class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
