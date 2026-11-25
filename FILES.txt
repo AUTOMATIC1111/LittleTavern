@@ -35,7 +35,7 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images, character author note fields, HTML settings, isolated Creator's Notes preview, settings including image generation profiles, and extension views
+public/index.html: Vue shell and profile picker, tabbed chat with message images, character author note fields, HTML settings, isolated click-to-edit Creator's Notes preview, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
@@ -51,7 +51,7 @@ public/app/images.js: message image memory, attach, remove, fullsize and model v
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
-public/greeting-caret.js: rendered greeting click position to raw markdown offset mapping with markdown and macro aware word alignment, and editor caret line measurement
+public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, validation, and clamping
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert

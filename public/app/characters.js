@@ -7,7 +7,7 @@ import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
-import { caretLineTop, greetingClickTarget } from '../greeting-caret.js';
+import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 
 function preloadImage(url) {
   if (!url) return Promise.resolve();
@@ -120,6 +120,7 @@ export const charactersMethods = {
     if (this.characterEditTab === tab) return;
     this.characterEditTab = tab;
     if (tab !== 'greetings') this.characterGreetingEditing = false;
+    this.characterCreatorNotesEditing = false;
     this.$nextTick(() => this.resizeAutosizeTextareas());
   },
   selectGreeting(index) {
@@ -131,7 +132,7 @@ export const charactersMethods = {
     const container = scrollParent(event?.currentTarget);
     const scrollTop = container?.scrollTop ?? 0;
     const target = event
-      ? greetingClickTarget(event.currentTarget, event.clientX, event.clientY, this.selectedGreetingText ?? '')
+      ? renderedClickTarget(event.currentTarget, event.clientX, event.clientY, this.selectedGreetingText ?? '')
       : null;
     this.characterGreetingEditing = true;
     this.$nextTick(() => {
@@ -151,6 +152,38 @@ export const charactersMethods = {
   },
   stopGreetingEdit() {
     this.characterGreetingEditing = false;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+  },
+  startCreatorNotesEdit(event) {
+    if (this.characterCreatorNotesEditing) return;
+    const host = event?.currentTarget;
+    const shadowRoot = host?.shadowRoot ?? null;
+    const content = shadowRoot ? shadowRoot.querySelector('.notes-preview-content') : host;
+    const container = scrollParent(host);
+    const scrollTop = container?.scrollTop ?? 0;
+    const rawText = String(this.characterEditForm.creator_notes ?? '');
+    const target = event && content
+      ? renderedClickTarget(content, event.clientX, event.clientY, rawText, { shadowRoot })
+      : null;
+    this.characterCreatorNotesEditing = true;
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        const input = this.$refs.creatorNotesEditInput;
+        if (!input) return;
+        if (container) container.scrollTop = scrollTop;
+        const caret = target === null ? input.value.length : Math.min(target.offset, input.value.length);
+        if (container && target && target.top !== null) {
+          const lineTop = caretLineTop(input, caret);
+          if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
+        }
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(caret, caret);
+      });
+    });
+  },
+  stopCreatorNotesEdit() {
+    this.characterCreatorNotesEditing = false;
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) selection.removeAllRanges();
   },
@@ -388,6 +421,7 @@ export const charactersMethods = {
     };
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
     this.characterGreetingEditing = false;
+    this.characterCreatorNotesEditing = false;
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
@@ -402,6 +436,7 @@ export const charactersMethods = {
     this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
     this.characterGreetingEditing = false;
+    this.characterCreatorNotesEditing = false;
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;

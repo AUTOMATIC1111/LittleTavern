@@ -622,6 +622,7 @@ export const chatMethods = {
     this.avatarRemovePending = false;
     this.characterGreetingIndex = 0;
     this.characterGreetingEditing = false;
+    this.characterCreatorNotesEditing = false;
     this.avatarError = '';
     this.draftMessage = '';
     this.resetGenerationState();

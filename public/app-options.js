@@ -176,6 +176,7 @@ export const appOptions = {
       characterEditTab: 'main',
       characterGreetingIndex: 0,
       characterGreetingEditing: false,
+      characterCreatorNotesEditing: false,
       characterTokenCounts: {},
       characterTokenPending: {},
       characterTokenProvider: null,

@@ -112,6 +112,7 @@ app.directive('notes-preview', {
     style.textContent = NOTES_PREVIEW_STYLES;
     root.appendChild(style);
     element.notesPreviewContent = document.createElement('div');
+    element.notesPreviewContent.className = 'notes-preview-content';
     root.appendChild(element.notesPreviewContent);
     element.notesPreviewUpdate = value => {
       element.notesPreviewContent.innerHTML = value || '';

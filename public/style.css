@@ -3013,6 +3013,16 @@ input[type="color"]::-webkit-color-swatch {
   overflow: visible;
 }
 
+.notes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.notes-edit-surface {
+  cursor: text;
+}
+
 .form-loading {
   pointer-events: none;
 }

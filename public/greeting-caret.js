@@ -5,6 +5,8 @@ const BLOCK_TAGS = new Set([
   'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul'
 ]);
 
+const SKIP_TAGS = new Set(['script', 'style', 'template']);
+
 const WORD = /[\p{L}\p{N}_]+/gu;
 const ALIGN_WINDOW = 80;
 
@@ -132,6 +134,7 @@ function flattenRendered(container) {
     }
     if (node.nodeType !== 1) return;
     const tag = node.tagName.toLowerCase();
+    if (SKIP_TAGS.has(tag)) return;
     if (tag === 'br' || tag === 'img') {
       text += '\n';
       return;
@@ -145,12 +148,19 @@ function flattenRendered(container) {
   return { text, starts, nodes };
 }
 
-function pointPosition(clientX, clientY) {
+function pointPosition(clientX, clientY, shadowRoot) {
   if (document.caretPositionFromPoint) {
-    const position = document.caretPositionFromPoint(clientX, clientY);
+    let position = null;
+    try {
+      position = shadowRoot
+        ? document.caretPositionFromPoint(clientX, clientY, { shadowRoots: [shadowRoot] })
+        : document.caretPositionFromPoint(clientX, clientY);
+    } catch {
+      position = null;
+    }
     if (position) return { node: position.offsetNode, offset: position.offset };
   }
-  if (document.caretRangeFromPoint) {
+  if (!shadowRoot && document.caretRangeFromPoint) {
     const range = document.caretRangeFromPoint(clientX, clientY);
     if (range) return { node: range.startContainer, offset: range.startOffset };
   }
@@ -249,15 +259,18 @@ function rawImageOffset(rawText, source) {
   return at;
 }
 
-export function greetingClickTarget(container, clientX, clientY, rawText) {
-  const element = document.elementFromPoint ? document.elementFromPoint(clientX, clientY) : null;
+export function renderedClickTarget(container, clientX, clientY, rawText, options = {}) {
+  const shadowRoot = options.shadowRoot || null;
+  const element = shadowRoot && shadowRoot.elementFromPoint
+    ? shadowRoot.elementFromPoint(clientX, clientY)
+    : document.elementFromPoint ? document.elementFromPoint(clientX, clientY) : null;
   const image = element && container.contains(element) && element.closest ? element.closest('img') : null;
   if (image) {
     const offset = rawImageOffset(rawText, image.getAttribute('src'));
     if (offset !== null) return { offset, top: image.getBoundingClientRect().top };
   }
-  const position = pointPosition(clientX, clientY);
-  if (!position) return { offset: rawText.length, top: null };
+  const position = pointPosition(clientX, clientY, shadowRoot);
+  if (!position || !container.contains(position.node)) return { offset: rawText.length, top: null };
   const flat = flattenRendered(container);
   const offset = renderedOffsetToRaw(flatOffsetAt(flat, position), flat.text, rawText);
   return { offset, top: lineTopAt(position) };
