@@ -1131,10 +1131,10 @@ export const api = Object.freeze({
   ui: Object.freeze({
     /**
      * Register a component at a named extension anchor.
-     * Anchors: chat.header.actions, chat.messages.after, chat.composer.before,
-     * chat.composer.reasoning.actions, context.prompts.after,
-     * message.header.before, message.name.after, message.time.after,
-     * message.body.before, message.body.after.
+     * Anchors: character.greetings, chat.header.actions, chat.messages.after,
+     * chat.composer.before, chat.composer.reasoning.actions,
+     * context.prompts.after, message.header.before, message.name.after,
+     * message.time.after, message.body.before, message.body.after.
      * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */

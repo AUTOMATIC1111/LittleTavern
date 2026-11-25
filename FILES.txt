@@ -105,6 +105,9 @@ extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, 
 extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
 extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, suggestion count setting, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
+extensions/dialogue-format/client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, and immediate card form updates
+extensions/dialogue-format/format.js: dialogue span scanning, format detection, strict action and speech conversion, thought markers, emphasis removal, and raw region protection
+extensions/dialogue-format/examples.js: example message speaker block splitting and conversion with preserved speaker prefixes
 extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion, text merging, and inline macro part sync on save
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-continue/client.js: message continue extension client, real and inline tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
@@ -202,6 +205,7 @@ tests/aiedit-extension.test.js: headless AI edit extension registration, tool ca
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests
+tests/dialogue-format.test.js: dialogue format detection and conversion, thoughts, emphasis, example speaker blocks, anchor registration, and card form mutation tests
 tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests

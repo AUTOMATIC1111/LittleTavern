@@ -1,0 +1,74 @@
+.dialogue-format-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.8rem;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.dialogue-format-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.dialogue-format-scope {
+  position: relative;
+}
+
+.dialogue-format-scope-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 0.35rem;
+  height: 0.35rem;
+  margin-left: 0.4rem;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-0.12rem) rotate(45deg);
+}
+
+.dialogue-format-scope-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  display: grid;
+  min-width: 100%;
+  padding: 0.25rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.dialogue-format-scope-menu button {
+  padding: 0.35rem 0.5rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dialogue-format-scope-menu button:hover,
+.dialogue-format-scope-menu button.active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dialogue-format-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.dialogue-format-error {
+  min-height: 1.2em;
+  color: var(--danger);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}

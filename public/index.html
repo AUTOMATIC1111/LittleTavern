@@ -644,6 +644,12 @@
                     </label>
                   </div>
                   <div v-show="characterEditTab === 'greetings'" class="form-grid">
+                    <extension-anchor
+                      name="character.greetings"
+                      :form="characterEditForm"
+                      :original="characterEditOriginal"
+                      :greeting-index="characterGreetingIndex"
+                    ></extension-anchor>
                     <reorderable-list
                       :items="characterGreetingList"
                       item-selector=".greeting-card"
