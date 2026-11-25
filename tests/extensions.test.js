@@ -140,6 +140,19 @@ test('stores extension data per user', async () => {
   await assert.rejects(extensions.loadExtensionData(user, 'Bad Id'));
 });
 
+test('includes stored data only for enabled extensions in the list', async () => {
+  const data = { background: 'warm tavern interior with wooden tables and a fireplace.jpg' };
+  await extensions.saveExtensionData(user, 'backgrounds', data);
+  const enabledList = await extensions.listExtensions(user);
+  assert.deepEqual(enabledList.find(item => item.id === 'backgrounds').data, data);
+
+  await extensions.setExtensionEnabled(user, 'backgrounds', false);
+  const disabledList = await extensions.listExtensions(user);
+  assert.equal(Object.hasOwn(disabledList.find(item => item.id === 'backgrounds'), 'data'), false);
+
+  await extensions.setExtensionEnabled(user, 'backgrounds', true);
+});
+
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();

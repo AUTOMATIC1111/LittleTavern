@@ -17,7 +17,23 @@ function plainObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
 
+const primedData = new Map();
+
+export function primeExtensionData(extensions) {
+  if (!Array.isArray(extensions)) return;
+  for (const extension of extensions) {
+    if (!extension || typeof extension.id !== 'string') continue;
+    if (!Object.hasOwn(extension, 'data')) continue;
+    primedData.set(extension.id, plainObject(extension.data));
+  }
+}
+
+export function resetExtensionDataCache() {
+  primedData.clear();
+}
+
 export async function readExtensionData(id) {
+  if (primedData.has(id)) return primedData.get(id);
   const data = await responseData(await fetch(dataPath(id)));
   return plainObject(data?.data);
 }
@@ -28,7 +44,9 @@ export async function writeExtensionData(id, value) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value)
   }));
-  return plainObject(data?.data);
+  const saved = plainObject(data?.data);
+  primedData.delete(id);
+  return saved;
 }
 
 export async function readCharacterSettings(id) {

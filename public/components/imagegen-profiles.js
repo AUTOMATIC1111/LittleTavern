@@ -337,7 +337,7 @@ export default {
           ? await httpApi.updateImagegenProfile(state.originalName, payload)
           : await httpApi.createImagegenProfile(payload);
         await loadProfiles();
-        refreshImagegenStatus().catch(() => {});
+        refreshImagegenStatus({ force: true }).catch(() => {});
         if (data?.profile?.name) selectProfile(data.profile.name);
       } catch (error) {
         state.error = error.message;
@@ -355,7 +355,7 @@ export default {
       try {
         await httpApi.deleteImagegenProfile(state.originalName);
         await loadProfiles();
-        refreshImagegenStatus().catch(() => {});
+        refreshImagegenStatus({ force: true }).catch(() => {});
         if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
         else newProfile();
       } catch (error) {

@@ -87,6 +87,35 @@ test('content growth keeps a following chat pinned to the bottom', async () => {
   }
 });
 
+test('opening a chat reveals it already scrolled to the bottom', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r1',
+    messages: [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }],
+    imageMetadata: {},
+    warnings: []
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'iris', name: 'Iris', first_mes: '', alternate_greetings: [] };
+    const messagesEl = fakeMessagesElement({ scrollTop: 0, scrollHeight: 1200, clientHeight: 400 });
+    app.$refs.messagesEl = messagesEl;
+
+    await app.openChat({ name: 'tavern' });
+    await harness.settle();
+
+    assert.equal(app.initialScrollPending, false);
+    assert.equal(messagesEl.scrollTop, 1200);
+    assert.equal(app.followChatEnd, true);
+  } finally {
+    harness.app.resetChatState();
+    await harness.dispose();
+  }
+});
+
 test('a scroll without scroll-up input does not unpin a following chat', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   try {

@@ -14,6 +14,7 @@ import {
   speakerToolSchema
 } from '../group-chat.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { extensionsReady } from '../extension-core/loader.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
@@ -28,6 +29,21 @@ import { MarkdownStreamParser } from '../parser.js';
 let messagesContentObserver = null;
 let messagesObservedContent = null;
 let streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
+let chatFontsPromise = null;
+
+function ensureChatFonts() {
+  if (!chatFontsPromise) {
+    chatFontsPromise = (async () => {
+      if (!document.fonts) return;
+      try {
+        await document.fonts.load('16px "Noto Sans"');
+        await document.fonts.load('italic 16px "Noto Sans"');
+        await document.fonts.ready;
+      } catch {}
+    })();
+  }
+  return chatFontsPromise;
+}
 
 function streamRenderSettings(app) {
   return {
@@ -125,6 +141,8 @@ export const chatMethods = {
     this.disconnectMessagesObserver();
     scrollIntent.detach();
     scrollIntent.setUpIntentHandler(null);
+    this.chatOpenSeq += 1;
+    this.initialScrollPending = false;
     this.chatScrollDistance = 0;
     this.selectedChat = null;
     this.chatHeader = null;
@@ -167,29 +185,31 @@ export const chatMethods = {
     }
     const header = this.chatHeader;
     const characterId = this.selectedCharacter?.id;
-    const cards = { ...(this.groupCards || {}) };
-    for (const participant of missing) {
+    const results = await Promise.all(missing.map(async participant => {
       try {
         if (this.selectedCharacter && participant.id === this.selectedCharacter.id) {
-          cards[participant.id] = await this.ensureCharacterCard();
-        } else {
-          const data = await httpApi.character(participant.id);
-          cards[participant.id] = data.character;
+          return [participant.id, await this.ensureCharacterCard()];
         }
+        const data = await httpApi.character(participant.id);
+        return [participant.id, data.character];
       } catch (error) {
         if (error?.status === 404) {
-          cards[participant.id] = {
+          return [participant.id, {
             id: participant.id,
             name: participant.name,
             description: '',
             hasAvatar: false,
             avatarUrl: null
-          };
+          }];
         }
+        return [participant.id, null];
       }
-      if (this.chatHeader !== header || this.selectedCharacter?.id !== characterId) return [];
-    }
+    }));
     if (this.chatHeader !== header || this.selectedCharacter?.id !== characterId) return [];
+    const cards = { ...(this.groupCards || {}) };
+    for (const [id, card] of results) {
+      if (card) cards[id] = card;
+    }
     this.groupCards = cards;
     setSpeakerParticipants(this.groupParticipants);
     return this.groupParticipants.map(participant => cards[participant.id] || {
@@ -467,10 +487,13 @@ export const chatMethods = {
     this.closeTemporaryTab();
     this.error = '';
     this.chatLoading = true;
+    const openSeq = ++this.chatOpenSeq;
     this.clearGroupState();
     try {
       const card = await this.ensureCharacterCard();
+      if (openSeq !== this.chatOpenSeq) return;
       const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
+      this.initialScrollPending = true;
       this.draftSpeaker = null;
       this.selectedChat = {
         characterId: this.selectedCharacter.id,
@@ -494,9 +517,10 @@ export const chatMethods = {
         chat: this.chatInfo(),
         messages: cloneMessages(this.messages)
       });
-      this.scrollMessagesToLastMessage();
+      this.finishChatLoad(openSeq);
       this.$nextTick(() => this.$refs.composerInput?.focus());
     } catch (error) {
+      if (openSeq === this.chatOpenSeq) this.initialScrollPending = false;
       this.showError(error.message);
     } finally {
       this.chatLoading = false;
@@ -504,6 +528,7 @@ export const chatMethods = {
   },
   async openChat(chat) {
     if (this.extensionBusy) return false;
+    await extensionsReady();
     await this.runExtensionFlushes();
     if (this.extensionBusy) return false;
     this.lastErrorMessage = '';
@@ -517,8 +542,11 @@ export const chatMethods = {
     this.closeTemporaryTab();
     this.chatLoading = true;
     this.error = '';
+    const openSeq = ++this.chatOpenSeq;
     try {
       const data = await httpApi.chat(this.selectedCharacter.id, chat.name);
+      if (openSeq !== this.chatOpenSeq) return false;
+      this.initialScrollPending = true;
       const groupSource = data.groupSource || (chat.groupRef
         ? {
           characterId: chat.groupRef.characterId,
@@ -561,10 +589,11 @@ export const chatMethods = {
       });
       if (this.isSmallScreen()) this.chatPanelOpen = false;
       this.rememberLastChat();
-      this.scrollMessagesToLastMessage();
+      this.finishChatLoad(openSeq);
       this.$nextTick(() => this.$refs.composerInput?.focus());
       return true;
     } catch (error) {
+      if (openSeq === this.chatOpenSeq) this.initialScrollPending = false;
       this.lastErrorMessage = error.message;
       this.showError(error.message);
       return false;
@@ -598,6 +627,23 @@ export const chatMethods = {
     this.resetGenerationState();
     if (hadChat) emitExtensionEvent('chatClosed', {});
   },
+  async finishChatLoad(seq) {
+    await this.$nextTick();
+    if (seq !== this.chatOpenSeq) return;
+    await ensureChatFonts();
+    if (seq !== this.chatOpenSeq) return;
+    await this.$nextTick();
+    if (seq !== this.chatOpenSeq) return;
+    const element = this.$refs.messagesEl;
+    if (element) {
+      this.ensureMessagesObserver();
+      element.scrollTop = element.scrollHeight;
+      this.followChatEnd = true;
+      this.chatScrollDistance = 0;
+      scrollIntent.noteProgrammatic(element.scrollTop);
+    }
+    this.initialScrollPending = false;
+  },
   scrollMessagesToBottom(force = false) {
     if (!this.followChatEnd && !force) return;
     this.followChatEnd = true;
@@ -610,24 +656,6 @@ export const chatMethods = {
       element.scrollTop = element.scrollHeight;
       this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(element.scrollTop);
-    });
-  },
-  scrollMessagesToLastMessage() {
-    this.$nextTick(() => {
-      const element = this.$refs.messagesEl;
-      if (!element) return;
-      this.ensureMessagesObserver();
-      const containerTop = element.getBoundingClientRect().top;
-      const messages = element.querySelectorAll('.message[data-message-index]');
-      const lastMessage = messages[messages.length - 1];
-      const maxScroll = Math.max(0, element.scrollHeight - element.clientHeight);
-      const lastMessageTop = lastMessage
-        ? lastMessage.getBoundingClientRect().top - containerTop + element.scrollTop
-        : 0;
-      element.scrollTop = Math.min(maxScroll, Math.max(0, lastMessageTop));
-      scrollIntent.noteProgrammatic(element.scrollTop);
-      this.followChatEnd = maxScroll - element.scrollTop <= 8;
-      this.updateChatScrollDistance(element);
     });
   },
   onMessagesScroll(event) {

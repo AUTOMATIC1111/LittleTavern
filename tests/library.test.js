@@ -469,6 +469,22 @@ test('stores creator notes as plain text for character subtitles', async () => {
   assert.equal(updatedRaw.data.extensions.little_tavern.creator_notes_plain, 'New plain note');
 });
 
+test('truncates creator notes in list results while searching the full text', async () => {
+  const longNotes = `${'a'.repeat(characters.CREATOR_NOTES_PREVIEW_LIMIT + 100)} needle`;
+  await writeFile('characters/Long Notes/card.json', JSON.stringify({
+    data: { name: 'Long Notes', creator_notes: longNotes }
+  }));
+
+  const found = await characters.queryCharacters(user, { query: 'needle', pageSize: 100 });
+  const listed = found.characters.find(character => character.id === 'Long Notes');
+  assert.ok(listed);
+  assert.equal(listed.creatorNotes, longNotes.slice(0, characters.CREATOR_NOTES_PREVIEW_LIMIT));
+  assert.equal(
+    (await characters.listCharacters(user)).find(character => character.id === 'Long Notes').creatorNotes,
+    longNotes
+  );
+});
+
 test('exports the stored card unchanged', async () => {
   const source = {
     spec: 'chara_card_v2',

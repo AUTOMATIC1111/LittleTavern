@@ -65,6 +65,19 @@ test('serves an unauthenticated health check', async () => {
   });
 });
 
+test('compresses compressible responses when the client asks for it', async () => {
+  await withServer(async server => {
+    const response = await fetch(`${server.url}/app.js`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-encoding'), 'gzip');
+    assert.equal(response.headers.get('vary'), 'Accept-Encoding');
+    assert.match(await response.text(), /createApp/);
+
+    const image = await fetch(`${server.url}/favicon-small.png`, { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(image.headers.get('content-encoding'), null);
+  });
+});
+
 test('requires a user for protected routes', async () => {
   await withServer(async server => {
     const settings = await api(server, '/api/ui-settings');

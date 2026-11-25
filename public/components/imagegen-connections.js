@@ -211,7 +211,7 @@ export default {
           ? await httpApi.updateImagegenConnection(state.originalName, payload)
           : await httpApi.createImagegenConnection(payload);
         await loadConnections(state);
-        refreshImagegenStatus().catch(() => {});
+        refreshImagegenStatus({ force: true }).catch(() => {});
         if (data?.connection?.name) selectConnection(data.connection.name);
       } catch (error) {
         state.error = error.message;
@@ -229,7 +229,7 @@ export default {
       try {
         await httpApi.deleteImagegenConnection(state.originalName);
         await loadConnections(state);
-        refreshImagegenStatus().catch(() => {});
+        refreshImagegenStatus({ force: true }).catch(() => {});
         if (state.connections.length > 0) selectConnection(state.connections[0].name);
         else newConnection();
       } catch (error) {

@@ -9,6 +9,7 @@ import {
   substitute
 } from './context.js';
 import { bindApp } from './extension-core/services.js';
+import { extensionsReady } from './extension-core/loader.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { actionButtons as registeredActionButtons } from './extension-core/registry.js';
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
@@ -119,6 +120,7 @@ export const appOptions = {
       messages: [],
       chatLoading: false,
       initialScrollPending: false,
+      chatOpenSeq: 0,
       followChatEnd: true,
       chatScrollDistance: 0,
       characterCard: null,
@@ -837,38 +839,26 @@ export const appOptions = {
         this.users = users.users;
         if (this.user) {
           await this.loadUiSettings();
-          await this.loadContext();
-          await this.loadTools();
           this.restorePanelState();
           this.restoreCharacterListPrefs();
-          await this.loadCharacters();
-          if (this.uiSettings.autoLoadLastChat) await this.restoreLastChat();
+          const restoreChat = this.uiSettings.autoLoadLastChat && Boolean(this.readLastChat());
+          this.chatLoading = restoreChat;
+          this.loading = false;
+          try {
+            await Promise.all([this.loadContext(), this.loadTools(), this.loadCharacters()]);
+            if (restoreChat) {
+              await extensionsReady();
+              await this.restoreLastChat();
+            }
+          } finally {
+            if (restoreChat) this.chatLoading = false;
+          }
         }
       } catch (error) {
         this.error = error.message;
       } finally {
-        if (this.selectedChat) this.initialScrollPending = true;
         this.loading = false;
       }
-      if (this.selectedChat) this.settleInitialChatScroll();
-    },
-    async settleInitialChatScroll() {
-      await this.$nextTick();
-      if (document.fonts) {
-        try {
-          await document.fonts.load('16px "Noto Sans"');
-          await document.fonts.load('italic 16px "Noto Sans"');
-          await document.fonts.ready;
-        } catch {}
-      }
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (!this.selectedChat) {
-        this.initialScrollPending = false;
-        return;
-      }
-      this.scrollMessagesToBottom(true);
-      await this.$nextTick();
-      this.initialScrollPending = false;
     },
     async createUser() {
       if (!this.newUserName) return;

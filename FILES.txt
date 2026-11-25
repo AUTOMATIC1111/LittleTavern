@@ -5,7 +5,7 @@ package.json: Node project metadata, engines, dependencies, scripts, and c8 cove
 server.js: HTTP server, API routes including chat data, character trash with group reference cleanup, health check, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
-lib/http.js: shared request body reading and JSON response helpers
+lib/http.js: shared request body reading, JSON and buffer response helpers, and response compression
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/serialize.js: serialized async task queue keyed by string
@@ -15,13 +15,13 @@ lib/normalize.js: unique-by-name and option-list normalization helpers
 lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
 lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
-lib/settings.js: per-user settings read, write, and serialized updates
+lib/settings.js: per-user settings cached read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, validation, persistence, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
-lib/extensions.js: extension manifests including declared assets, client/backend/imagegen/server module discovery, enablement, and style aggregation
+lib/extensions.js: extension manifests including declared assets, client/backend/imagegen/server module discovery, enablement, batched data listing, and cached style aggregation
 lib/extension-server.js: server-side extension request dispatch, handler loading, asset prefetch, and cached asset access
-lib/characters.js: character card discovery, cached metadata index, paging, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
+lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic writes, backups, revisions
@@ -75,10 +75,10 @@ public/extension-core/buttons.js: action button scopes, placement catalog, menu 
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, toggle, dismiss, and cancel
 public/extension-core/services.js: bridge from extension API to the Vue app
-public/extension-core/imagegen-status.js: shared image generation connection and profile availability state
+public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
-public/extension-core/storage.js: per-user extension data and per-character settings client
-public/extension-core/loader.js: enabled extension loader and enabled id tracking
+public/extension-core/storage.js: per-user extension data and per-character settings client with primed startup data cache
+public/extension-core/loader.js: enabled extension loader with parallel import, batched data priming, and enabled id tracking
 public/extension-core/tools.js: tool registry with inline mode, block-break flag, edit previews, optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks and inline HTML support
 public/html.js: HTML sanitizer plus URL and CSS filtering
@@ -167,6 +167,7 @@ tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
 tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
+tests/imagegen-status.test.js: client image generation status freshness and forced refresh tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/character-settings.test.js: per-character settings read, save, and serialized update tests
 tests/app-tools.test.js: tool group four-state selection and override request tests
@@ -203,7 +204,7 @@ tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dis
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests
-tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, traversal, group handle resolution, group image access, purged group reference cleanup, and corrupt registry startup tests
+tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, response compression, traversal, group handle resolution, group image access, purged group reference cleanup, and corrupt registry startup tests
 tests/users-integrity.test.js: user registry validation tests
 tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, author note mapping, and change detection tests

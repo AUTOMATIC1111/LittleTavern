@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
@@ -28,7 +29,7 @@ import {
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { handleExtensionRequest } from './lib/extension-server.js';
-import { readBody, readJson, sendJson } from './lib/http.js';
+import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.js';
@@ -90,6 +91,19 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 32 * 1024 * 1024;
+
+let baseStylesCache = null;
+
+async function readBaseStyles() {
+  const target = path.join(PUBLIC_ROOT, 'style.css');
+  const stats = await fs.stat(target);
+  if (baseStylesCache && baseStylesCache.mtimeMs === stats.mtimeMs && baseStylesCache.size === stats.size) {
+    return baseStylesCache.css;
+  }
+  const css = await fs.readFile(target, 'utf8');
+  baseStylesCache = { mtimeMs: stats.mtimeMs, size: stats.size, css };
+  return css;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -153,6 +167,17 @@ function sendAsset(request, response, asset, headers) {
     ...headers
   });
   response.end(request.method === 'HEAD' ? undefined : asset.data);
+}
+
+function entityEtag(stats) {
+  return `W/"${stats.size.toString(36)}-${Math.floor(stats.mtimeMs).toString(36)}"`;
+}
+
+function etagMatches(request, etag) {
+  const header = request.headers['if-none-match'];
+  if (!header) return false;
+  if (header.trim() === '*') return true;
+  return header.split(',').some(value => value.trim() === etag);
 }
 
 function sendError(response, error, fallbackStatus = 500) {
@@ -845,7 +870,7 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   try {
-    const target = await resolveChatTarget(user, characterId, chatName);
+    const target = await resolveChatTarget(user, characterId, chatName, { withChat: true });
     const chat = target.chat;
     let imageMetadata = {};
     try {
@@ -1078,7 +1103,7 @@ async function handleProviderRoutes(request, response, pathname) {
 async function serveStyles(request, response) {
   let css;
   try {
-    css = await fs.readFile(path.join(PUBLIC_ROOT, 'style.css'), 'utf8');
+    css = await readBaseStyles();
   } catch (error) {
     if (error.code === 'ENOENT') {
       sendJson(response, 404, { error: 'Not found' });
@@ -1092,12 +1117,20 @@ async function serveStyles(request, response) {
     css += `\n\n/* ${style.source} */\n${style.content}\n`;
   }
 
-  response.writeHead(200, {
+  const etag = `W/"${createHash('sha1').update(css).digest('base64url')}"`;
+  const headers = {
     'Content-Type': 'text/css; charset=utf-8',
     'Cache-Control': 'no-cache',
+    Vary: 'Cookie, Accept-Encoding',
+    ETag: etag,
     'X-Content-Type-Options': 'nosniff'
-  });
-  response.end(css);
+  };
+  if (etagMatches(request, etag)) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+  sendBuffer(response, 200, Buffer.from(css, 'utf8'), headers);
 }
 
 async function serveStaticFile(request, response, root, relative) {
@@ -1113,14 +1146,24 @@ async function serveStaticFile(request, response, root, relative) {
       sendJson(response, 404, { error: 'Not found' });
       return;
     }
-    const data = await fs.readFile(target);
-    response.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': data.length,
+    const etag = entityEtag(stats);
+    const headers = {
       'Cache-Control': 'no-cache',
+      ETag: etag,
+      'Last-Modified': stats.mtime.toUTCString(),
+      Vary: 'Accept-Encoding',
       'X-Content-Type-Options': 'nosniff'
+    };
+    if (etagMatches(request, etag)) {
+      response.writeHead(304, headers);
+      response.end();
+      return;
+    }
+    const data = await fs.readFile(target);
+    sendBuffer(response, 200, data, {
+      ...headers,
+      'Content-Type': MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream'
     });
-    response.end(request.method === 'HEAD' ? undefined : data);
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
       sendJson(response, 404, { error: 'Not found' });

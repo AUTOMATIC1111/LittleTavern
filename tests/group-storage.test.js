@@ -49,11 +49,16 @@ test('adds participants, creates dummy chats, and keeps references in sync', asy
   assert.equal(group.groupRefMetadata(dummy.header).characterId, 'Alice');
   assert.equal(group.groupRefMetadata(dummy.header).characterName, 'Alice');
 
-  const target = await group.resolveChatTarget(user, 'Bob', added.dummyName);
+  const target = await group.resolveChatTarget(user, 'Bob', added.dummyName, { withChat: true });
   assert.equal(target.characterId, 'Alice');
   assert.equal(target.chatName, 'round table');
   assert.equal(target.source.characterId, 'Bob');
   assert.equal(target.chat.header.chat_metadata.title, 'Round table');
+
+  const idsOnly = await group.resolveChatTarget(user, 'Bob', added.dummyName);
+  assert.equal(idsOnly.characterId, 'Alice');
+  assert.equal(idsOnly.chatName, 'round table');
+  assert.equal(idsOnly.chat, null);
 
   const renamed = await group.renameGroupChat(user, 'Alice', 'round table', 'new table');
   assert.equal(renamed.chat.name, 'new table');

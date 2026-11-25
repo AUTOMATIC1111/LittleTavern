@@ -2,7 +2,7 @@ import { createApp } from 'vue';
 import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
 import { api as extensionApi } from './api.js';
-import { loadExtensions } from './extension-core/loader.js';
+import { startExtensions } from './extension-core/loader.js';
 import { registerSpeakerTool } from './group-chat.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
@@ -216,9 +216,9 @@ export function mountApp() {
   app.component('reasoning-panel', ReasoningPanel);
   registerSpeakerTool();
 
-  loadExtensions(extensionApi)
-    .catch(error => console.error('Failed to load extensions', error))
-    .finally(() => app.mount('#app'));
+  startExtensions(extensionApi)
+    .catch(error => console.error('Failed to load extensions', error));
+  app.mount('#app');
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') mountApp();

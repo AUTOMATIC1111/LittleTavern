@@ -17,7 +17,7 @@
 <body>
   <div id="app" v-cloak>
     <div v-if="loading" class="center-screen">
-      <p class="muted">Loading...</p>
+      <p class="muted loading-message">Loading...</p>
     </div>
 
     <div v-else-if="!user" class="center-screen">
@@ -193,7 +193,7 @@
           </div>
 
           <div v-if="chatLoading && !selectedChat" class="center-screen">
-            <p class="muted">Loading chat...</p>
+            <p class="muted loading-message">Loading chat...</p>
           </div>
 
           <div v-else-if="!selectedChat" class="center-screen">

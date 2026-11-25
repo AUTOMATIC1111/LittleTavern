@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { effect } from 'vue';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { applySettingsDrafts, clearSettingsDrafts, openSettingsDraft, revertSettingsDrafts } from '../public/settings-draft.js';
+import { primeExtensionData, resetExtensionDataCache } from '../public/extension-core/storage.js';
 import { MacroRun } from '../public/macros.js';
 
 function storageEnvironment(initial) {
@@ -128,6 +129,24 @@ test('uses a custom save and runs onApply after saving', async () => {
     assert.equal(settings.applied.count, 3);
   } finally {
     clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('uses primed extension data without requesting it', async () => {
+  const { env } = storageEnvironment({ count: 1 });
+  primeExtensionData([{ id: 'test', data: { count: 9 } }]);
+  try {
+    const settings = await openSettingsDraft({
+      id: 'test',
+      defaults: { count: 0 },
+      normalize: value => ({ count: value.count })
+    });
+    assert.equal(settings.applied.count, 9);
+    assert.equal(env.requests.filter(request => request.path === '/api/extensions/test/data').length, 0);
+  } finally {
+    clearSettingsDrafts();
+    resetExtensionDataCache();
     env.restore();
   }
 });

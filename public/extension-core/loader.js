@@ -1,4 +1,16 @@
 import { enabledExtensionIds } from './registry.js';
+import { primeExtensionData } from './storage.js';
+
+let extensionsLoadPromise = null;
+
+export function startExtensions(api) {
+  if (!extensionsLoadPromise) extensionsLoadPromise = loadExtensions(api);
+  return extensionsLoadPromise;
+}
+
+export function extensionsReady() {
+  return extensionsLoadPromise || Promise.resolve([]);
+}
 
 export async function loadExtensions(api) {
   let data;
@@ -12,13 +24,24 @@ export async function loadExtensions(api) {
     return [];
   }
 
-  const loaded = [];
+  primeExtensionData(data.extensions);
 
-  for (const extension of data.extensions || []) {
-    if (!extension.enabled || !extension.clientUrl) continue;
+  const targets = (data.extensions || []).filter(extension => extension.enabled && extension.clientUrl);
+  const imported = await Promise.all(targets.map(async extension => {
     try {
       const url = `${extension.clientUrl}?v=${encodeURIComponent(extension.version || '0')}`;
-      const module = await import(url);
+      return { extension, module: await import(url) };
+    } catch (error) {
+      console.error(`Failed to load extension ${extension.id}`, error);
+      return { extension, module: null };
+    }
+  }));
+
+  const loaded = [];
+
+  for (const { extension, module } of imported) {
+    if (!module) continue;
+    try {
       if (typeof module.setup !== 'function') {
         throw new Error('Extension does not export setup');
       }
