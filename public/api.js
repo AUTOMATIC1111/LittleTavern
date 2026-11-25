@@ -1267,7 +1267,8 @@ export const api = Object.freeze({
 
     /**
      * Open a temporary tab at the top right. Replaces any existing temporary tab.
-     * It closes when another tab is selected or its own label is clicked.
+     * It stays available when another tab is selected and closes only through its
+     * close button or closeTemporaryTab.
      * @param {TemporaryTab} tab
      * @returns {{close: () => void}}
      */
@@ -1288,7 +1289,7 @@ export const api = Object.freeze({
     },
 
     /**
-     * Close the active temporary tab and return to chat.
+     * Close the temporary tab, returning to the previous tab when it was active.
      */
     closeTemporaryTab() {
       closeTemporaryTabService();

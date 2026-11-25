@@ -603,6 +603,12 @@ select:focus-visible {
   height: 18px;
 }
 
+.tab-temporary-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+
 .tab-temporary {
   border: 1px dashed rgba(122, 162, 247, 0.45);
   border-bottom: 0;
@@ -610,15 +616,59 @@ select:focus-visible {
   color: var(--accent-strong);
 }
 
-.tab-temporary:hover {
+.tab-temporary-wrap:hover .tab-temporary {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.tab-temporary.active {
+.tab-temporary.active,
+.tab-temporary-wrap:hover .tab-temporary.active {
   border-color: rgba(122, 162, 247, 0.45);
   border-style: dashed;
   background: var(--bg);
+}
+
+.tab-temporary-wrap .tab-icon {
+  transition: opacity 0.1s ease;
+}
+
+.tab-temporary-wrap:hover .tab-icon {
+  opacity: 0;
+}
+
+.tab-temporary-close {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent-strong);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.1s ease, background-color 0.1s ease;
+}
+
+.tab-temporary-wrap:hover .tab-temporary-close,
+.tab-temporary-close:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tab-temporary-close:hover {
+  background: var(--accent-soft);
+}
+
+.tab-temporary-close .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .temporary-tab {

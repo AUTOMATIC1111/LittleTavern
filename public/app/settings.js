@@ -498,12 +498,14 @@ export const settingsMethods = {
   },
   async selectTab(tab) {
     if (tab === 'temporary') {
-      this.closeTemporaryTab();
+      if (!this.temporaryTab || this.activeTab === 'temporary') return;
+      this.temporaryTabPrevious = this.activeTab;
+      this.activeTab = 'temporary';
+      await this.$nextTick();
+      this.resizeAutosizeTextareas();
       return;
     }
-    if (this.activeTab === tab && !this.temporaryTab) return;
-    this.temporaryTab = null;
-    this.temporaryTabPrevious = 'chat';
+    if (this.activeTab === tab) return;
     this.activeTab = tab;
     await this.$nextTick();
     this.resizeAutosizeTextareas();

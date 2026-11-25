@@ -200,6 +200,7 @@ tests/image-tab.test.js: image prompt request tool options and inline prompt cle
 tests/background-tool.test.js: inline background scene matching and selector request tests
 tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests
+tests/temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 tests/app-generation.test.js: headless real and inline tool calls, abort, stream error, and save conflict tests
 tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
