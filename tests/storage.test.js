@@ -23,11 +23,9 @@ async function writeChat(user, character, chatName, content) {
   return target;
 }
 
-test('creates an ST-shaped header', () => {
+test('creates a chat header with metadata', () => {
   assert.deepEqual(storage.createChatHeader({ title: 'First' }), {
-    chat_metadata: { title: 'First' },
-    user_name: 'unused',
-    character_name: 'unused'
+    chat_metadata: { title: 'First' }
   });
   assert.throws(() => storage.createChatHeader(null), storage.InvalidChatError);
 });
@@ -53,8 +51,6 @@ test('saves a new chat in SillyTavern JSONL shape', async () => {
   const lines = raw.split('\n');
   assert.equal(lines.length, 3);
   const savedHeader = JSON.parse(lines[0]);
-  assert.equal(savedHeader.user_name, 'unused');
-  assert.equal(savedHeader.character_name, 'unused');
   assert.equal(savedHeader.chat_metadata.title, 'First');
   assert.equal(savedHeader.chat_metadata.integrity, result.revision);
   assert.deepEqual(lines.slice(1).map(line => JSON.parse(line)), messages);
@@ -79,7 +75,135 @@ test('round-trips a SillyTavern fixture without losing unknown fields', async ()
   assert.deepEqual(reloaded.messages, fixtureMessages);
   assert.equal(reloaded.header.chat_metadata.note, 'preserve me');
   assert.equal(reloaded.header.chat_metadata.tainted, true);
+  assert.equal('user_name' in reloaded.header, false);
+  assert.equal('character_name' in reloaded.header, false);
   assert.equal(reloaded.revision, result.revision);
+});
+
+test('appends messages in place and only replaces the header revision', async () => {
+  const firstMessages = [
+    { name: 'Mira', is_user: false, mes: 'One.', extra: {} },
+    { name: 'Traveler', is_user: true, mes: 'Two.', extra: {} }
+  ];
+  const header = storage.createChatHeader({ note: 'keep' });
+  const first = await storage.saveChat(alice, 'Mira', 'append chat', { header, messages: firstMessages }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+  const before = await fs.readFile(first.path, 'utf8');
+
+  const second = await storage.saveChat(alice, 'Mira', 'append chat', {
+    header,
+    messages: [...firstMessages, { name: 'Mira', is_user: false, mes: 'Three.', extra: {} }]
+  }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0
+  });
+
+  assert.equal(second.appended, true);
+  assert.notEqual(second.revision, first.revision);
+
+  const after = await fs.readFile(second.path, 'utf8');
+  const beforeBreak = before.indexOf('\n');
+  const afterBreak = after.indexOf('\n');
+  assert.equal(afterBreak, beforeBreak);
+
+  const beforeHeader = JSON.parse(before.slice(0, beforeBreak));
+  const afterHeader = JSON.parse(after.slice(0, afterBreak));
+  assert.equal(afterHeader.chat_metadata.integrity, second.revision);
+  delete beforeHeader.chat_metadata.integrity;
+  delete afterHeader.chat_metadata.integrity;
+  assert.deepEqual(afterHeader, beforeHeader);
+
+  const beforeBody = before.slice(beforeBreak + 1);
+  const afterBody = after.slice(afterBreak + 1);
+  assert.ok(afterBody.startsWith(`${beforeBody}\n`));
+
+  const loaded = await storage.loadChat(alice, 'Mira', 'append chat');
+  assert.deepEqual(loaded.messages.map(message => message.mes), ['One.', 'Two.', 'Three.']);
+  assert.equal(loaded.revision, second.revision);
+
+  const backupDir = path.join(root, 'alice', 'backups');
+  const backups = await Promise.all(
+    (await fs.readdir(backupDir))
+      .filter(name => name.startsWith('chat_'))
+      .map(name => fs.readFile(path.join(backupDir, name), 'utf8'))
+  );
+  assert.ok(backups.includes(after));
+});
+
+test('updates only the revision when messages are unchanged', async () => {
+  const messages = [{ name: 'Mira', is_user: false, mes: 'One.', extra: {} }];
+  const header = storage.createChatHeader({ note: 'keep' });
+  const first = await storage.saveChat(alice, 'Mira', 'revision only', { header, messages }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+  const before = await fs.readFile(first.path, 'utf8');
+
+  const second = await storage.saveChat(alice, 'Mira', 'revision only', { header, messages }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0
+  });
+
+  assert.equal(second.appended, true);
+  const after = await fs.readFile(second.path, 'utf8');
+  const beforeBreak = before.indexOf('\n');
+  const afterBreak = after.indexOf('\n');
+  assert.equal(afterBreak, beforeBreak);
+  assert.equal(after.slice(afterBreak + 1), before.slice(beforeBreak + 1));
+});
+
+test('rewrites the whole file when header metadata changes', async () => {
+  const messages = [{ name: 'Mira', is_user: false, mes: 'One.', extra: {} }];
+  const first = await storage.saveChat(alice, 'Mira', 'metadata chat', {
+    header: storage.createChatHeader({ note: 'one' }),
+    messages
+  }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+
+  const second = await storage.saveChat(alice, 'Mira', 'metadata chat', {
+    header: storage.createChatHeader({ note: 'two' }),
+    messages
+  }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0
+  });
+
+  assert.equal(second.appended, false);
+  const loaded = await storage.loadChat(alice, 'Mira', 'metadata chat');
+  assert.equal(loaded.header.chat_metadata.note, 'two');
+  assert.deepEqual(loaded.messages, messages);
+});
+
+test('rewrites the whole file when an earlier message changes', async () => {
+  const firstMessages = [
+    { name: 'Mira', is_user: false, mes: 'One.', extra: {} },
+    { name: 'Traveler', is_user: true, mes: 'Two.', extra: {} }
+  ];
+  const first = await storage.saveChat(alice, 'Mira', 'edited chat', {
+    messages: firstMessages
+  }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+
+  const second = await storage.saveChat(alice, 'Mira', 'edited chat', {
+    messages: [
+      { name: 'Mira', is_user: false, mes: 'One changed.', extra: {} },
+      { name: 'Traveler', is_user: true, mes: 'Two.', extra: {} },
+      { name: 'Mira', is_user: false, mes: 'Three.', extra: {} }
+    ]
+  }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0
+  });
+
+  assert.equal(second.appended, false);
+  const loaded = await storage.loadChat(alice, 'Mira', 'edited chat');
+  assert.deepEqual(loaded.messages.map(message => message.mes), ['One changed.', 'Two.', 'Three.']);
 });
 
 test('serializes concurrent saves so only one revision wins', async () => {

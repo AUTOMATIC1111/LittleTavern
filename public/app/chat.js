@@ -503,7 +503,7 @@ export const chatMethods = {
         draft: true
       };
       this.draftMessage = '';
-      this.chatHeader = { chat_metadata: { macro_seed: this.newMacroSeed() }, user_name: 'unused', character_name: 'unused' };
+      this.chatHeader = { chat_metadata: { macro_seed: this.newMacroSeed() } };
       this.chatRevision = null;
       this.chatWarnings = [];
       this.messages = available.length > 0

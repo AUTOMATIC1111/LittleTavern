@@ -336,7 +336,7 @@ test('creates a chat from provided draft messages and header', async () => {
 
   const created = await characters.createChat(user, 'Draft Card', {
     messages,
-    header: { chat_metadata: { note: 'keep' }, user_name: 'unused', character_name: 'unused' }
+    header: { chat_metadata: { note: 'keep' } }
   });
 
   assert.equal(created.messageCount, 1);
