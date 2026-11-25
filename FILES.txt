@@ -132,7 +132,7 @@ extensions/tool-web/response.js: bounded response body reading, stream decompres
 extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
 extensions/backend-vllm/backend.js: vLLM backend type
-extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting, and session headers
+extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting with a cached per-model message-envelope probe, and session headers
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
 extensions/imagegen-chat/client.js: Generate Image composer button, inline generate_image tool, profile settings, and Context Builder prompt registration
 extensions/local-history/client.js: local history extension client

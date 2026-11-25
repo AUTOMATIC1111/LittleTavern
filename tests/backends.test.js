@@ -471,8 +471,10 @@ test('counts OpenCode Go tokens through the Anthropic endpoint', async () => {
 
   const calls = [];
   const fakeFetch = async (url, options) => {
-    calls.push({ url, options });
-    return jsonResponse({ input_tokens: 42 });
+    const body = JSON.parse(options.body);
+    calls.push({ url, options, body });
+    const empty = body.messages?.length === 1 && body.messages[0].content === '';
+    return jsonResponse({ input_tokens: empty ? 10 : 42 });
   };
 
   const textResult = await providers.countTokens(user, {
@@ -484,14 +486,30 @@ test('counts OpenCode Go tokens through the Anthropic endpoint', async () => {
     provider: 'go',
     backend: 'opencode-go',
     model: 'deepseek-v4.1-flash',
-    count: 42
+    count: 32
   });
-  assert.equal(calls[0].url, 'https://opencode.ai/inference/go/anthropic/v1/messages/count_tokens');
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer go-secret');
-  assert.deepEqual(JSON.parse(calls[0].options.body), {
+
+  const textCall = calls.find(call => call.body.messages?.[0]?.content === 'Hello, world!');
+  const probeCall = calls.find(call => call.body.messages?.[0]?.content === '');
+  assert.equal(textCall.url, 'https://opencode.ai/inference/go/anthropic/v1/messages/count_tokens');
+  assert.equal(textCall.options.headers.Authorization, 'Bearer go-secret');
+  assert.deepEqual(textCall.body, {
     model: 'deepseek-v4.1-flash',
     messages: [{ role: 'user', content: 'Hello, world!' }]
   });
+  assert.equal(probeCall.url, textCall.url);
+  assert.deepEqual(probeCall.body, {
+    model: 'deepseek-v4.1-flash',
+    messages: [{ role: 'user', content: '' }]
+  });
+
+  const beforeCached = calls.length;
+  const cachedResult = await providers.countTokens(user, {
+    provider: 'go',
+    text: 'Hi'
+  }, { fetch: fakeFetch });
+  assert.equal(cachedResult.count, 32);
+  assert.equal(calls.length, beforeCached + 1);
 
   await providers.countTokens(user, {
     provider: 'go',
@@ -501,9 +519,49 @@ test('counts OpenCode Go tokens through the Anthropic endpoint', async () => {
     ]
   }, { fetch: fakeFetch });
 
-  assert.deepEqual(JSON.parse(calls[1].options.body), {
+  assert.deepEqual(calls.at(-1).body, {
     model: 'deepseek-v4.1-flash',
     system: 'Be terse.',
     messages: [{ role: 'user', content: 'Hi' }]
   });
+});
+
+test('shares one OpenCode Go envelope probe across concurrent counts', async () => {
+  const user = { handle: 'opencode-envelope-user' };
+  await providers.saveProvider(user, 'go', {
+    type: 'opencode-go',
+    baseUrl: 'https://probe.test/inference/go/openai/v1',
+    apiKey: 'go-secret',
+    defaultModel: 'probe-model',
+    makeDefault: true
+  });
+
+  let releaseProbe;
+  let probeCalls = 0;
+  let actualCalls = 0;
+  let onActual;
+  const bothActual = new Promise(resolve => { onActual = resolve; });
+
+  const fakeFetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    const empty = body.messages?.length === 1 && body.messages[0].content === '';
+    if (empty) {
+      probeCalls += 1;
+      await new Promise(resolve => { releaseProbe = resolve; });
+      return jsonResponse({ input_tokens: 10 });
+    }
+    actualCalls += 1;
+    if (actualCalls === 2) onActual();
+    return jsonResponse({ input_tokens: 30 });
+  };
+
+  const first = providers.countTokens(user, { provider: 'go', text: 'Hi' }, { fetch: fakeFetch });
+  const second = providers.countTokens(user, { provider: 'go', text: 'Hello' }, { fetch: fakeFetch });
+  await bothActual;
+  assert.equal(probeCalls, 1);
+  releaseProbe();
+
+  const results = await Promise.all([first, second]);
+  assert.deepEqual(results.map(result => result.count), [20, 20]);
+  assert.equal(probeCalls, 1);
 });

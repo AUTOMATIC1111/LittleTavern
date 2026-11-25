@@ -83,6 +83,65 @@ function countTokensUrl(baseUrl) {
   return url.toString();
 }
 
+const PROBE_TIMEOUT_MS = 15000;
+const envelopeCounts = new Map();
+const envelopeProbes = new Map();
+
+function countHeaders(config) {
+  return {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    Authorization: `Bearer ${config.apiKey ?? ''}`,
+    'User-Agent': 'LittleTavern/0.1.0'
+  };
+}
+
+async function requestCount({ config, payload, fetchImpl, signal }) {
+  const data = await fetchJson(fetchImpl, countTokensUrl(config.baseUrl), {
+    method: 'POST',
+    headers: countHeaders(config),
+    body: JSON.stringify(payload),
+    signal
+  });
+
+  if (!Number.isFinite(data?.input_tokens)) {
+    throw new Error('Token count response did not include input_tokens');
+  }
+  return data.input_tokens;
+}
+
+function envelopeKey(config, model) {
+  return `${countTokensUrl(config.baseUrl)}|${model}`;
+}
+
+async function measureEnvelope({ config, model, fetchImpl }) {
+  return requestCount({
+    config,
+    payload: { model, messages: [{ role: 'user', content: '' }] },
+    fetchImpl,
+    signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
+  });
+}
+
+function envelopeTokens({ config, model, fetchImpl }) {
+  const key = envelopeKey(config, model);
+  if (envelopeCounts.has(key)) return Promise.resolve(envelopeCounts.get(key));
+
+  let probe = envelopeProbes.get(key);
+  if (!probe) {
+    probe = measureEnvelope({ config, model, fetchImpl })
+      .then(value => {
+        envelopeCounts.set(key, value);
+        return value;
+      })
+      .finally(() => {
+        envelopeProbes.delete(key);
+      });
+    envelopeProbes.set(key, probe);
+  }
+  return probe;
+}
+
 function textContent(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
@@ -117,22 +176,13 @@ async function countTokens({ config, model, text, messages, fetchImpl, signal })
     payload.messages = converted.messages;
   }
 
-  const data = await fetchJson(fetchImpl, countTokensUrl(config.baseUrl), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: `Bearer ${config.apiKey ?? ''}`,
-      'User-Agent': 'LittleTavern/0.1.0'
-    },
-    body: JSON.stringify(payload),
-    signal
-  });
+  const count = requestCount({ config, payload, fetchImpl, signal });
+  if (typeof text !== 'string') return count;
 
-  if (!Number.isFinite(data?.input_tokens)) {
-    throw new Error('Token count response did not include input_tokens');
-  }
-  return data.input_tokens;
+  const envelope = envelopeTokens({ config, model, fetchImpl }).catch(() => 0);
+  const [value, overhead] = await Promise.all([count, envelope]);
+  const content = Math.max(0, value - overhead);
+  return text.trim() ? Math.max(1, content) : content;
 }
 
 function sessionId(messages) {
