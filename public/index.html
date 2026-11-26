@@ -486,7 +486,7 @@
                   v-model="draftMessage"
                   v-autosize="{ maxLines: 10 }"
                   rows="1"
-                  placeholder="Message..."
+                  :placeholder="composerPlaceholder"
                   aria-label="Message"
                   :disabled="extensionBusy || chatLoading || chatConflict || chatBlocked"
                   @keydown.enter.exact.prevent="sendMessage"

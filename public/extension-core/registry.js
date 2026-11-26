@@ -15,6 +15,7 @@ export const sidebarTabs = reactive([]);
 export const rightSidebarTabs = reactive([]);
 export const generationOptions = reactive([]);
 export const chatBlockers = reactive([]);
+export const composerPlaceholders = reactive([]);
 export const flushHandlers = reactive([]);
 export const contextPrompts = reactive([]);
 export const contextBlocks = reactive([]);
@@ -314,6 +315,15 @@ export function registerChatBlocker(blocker) {
   return () => {
     const index = chatBlockers.indexOf(item);
     if (index !== -1) chatBlockers.splice(index, 1);
+  };
+}
+
+export function registerComposerPlaceholder(provider) {
+  if (typeof provider !== 'function') throw new Error('Composer placeholder provider must be a function');
+  composerPlaceholders.push(provider);
+  return () => {
+    const index = composerPlaceholders.indexOf(provider);
+    if (index !== -1) composerPlaceholders.splice(index, 1);
   };
 }
 

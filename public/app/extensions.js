@@ -2,7 +2,7 @@ import { api as httpApi } from '../http.js';
 import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { inlineMacroPlaceholder } from '../inline-tools.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
-import { characterEditTabs, chatBlockers, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
+import { characterEditTabs, chatBlockers, composerPlaceholders, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
 import { assertChatOpen, assertChatWritable } from './guards.js';
 
@@ -356,6 +356,17 @@ export const extensionsComputed = {
   },
   activeExtensionSettingsPanel() {
     return this.extensionSettingsCategories.find(panel => panel.id === this.settingsCategory) || null;
+  },
+  composerPlaceholder() {
+    for (const provider of composerPlaceholders) {
+      try {
+        const value = provider(this.messages, this.chatInfo());
+        if (typeof value === 'string' && value.trim()) return value;
+      } catch (error) {
+        console.error('Composer placeholder provider failed', error);
+      }
+    }
+    return 'Message...';
   },
   chatBlocked() {
     return Boolean(this.chatBlocker);

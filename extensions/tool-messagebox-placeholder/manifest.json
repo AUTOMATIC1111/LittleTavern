@@ -1,0 +1,5 @@
+{
+  "name": "Messagebox placeholder tool",
+  "version": "1.0.0",
+  "description": "Lets the model set a one-turn placeholder for the message input, such as a final line before the chat ends."
+}

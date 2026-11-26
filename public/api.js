@@ -42,6 +42,7 @@ import {
   registerAnchor,
   registerAuthorNoteSource,
   registerChatBlocker,
+  registerComposerPlaceholder,
   registerCharacterEditTab,
   registerContextBlock,
   registerContextPrompt,
@@ -1333,6 +1334,20 @@ export const api = Object.freeze({
      */
     setComposerDraft(text) {
       setComposerDraft(text);
+    },
+
+    /**
+     * Register a provider for the composer placeholder. The provider receives
+     * the current messages and chat, and returns a non-empty string to replace
+     * the default "Message..." placeholder. Return anything else to keep the
+     * default. Providers are reactive: reading messages makes the placeholder
+     * update on edits and swipes.
+     * @param {(messages: MessageLike[], chat: ChatInfo|null) => string|null} provider
+     * @returns {() => void} Unregister function.
+     */
+    registerComposerPlaceholder(provider) {
+      if (typeof provider !== 'function') throw new Error('Composer placeholder provider must be a function');
+      return registerComposerPlaceholder(provider);
     },
 
     /**
