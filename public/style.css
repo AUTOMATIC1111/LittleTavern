@@ -3799,24 +3799,49 @@ small {
   margin-left: auto;
 }
 
-.tool-definition-block {
+.extension-tool-line {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.45rem;
 }
 
-.tool-definitions summary {
+.tool-detail-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: 0.45rem;
+  vertical-align: middle;
+}
+
+.tool-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--muted);
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 500;
+  line-height: 1.6;
   cursor: pointer;
-  font-size: 0.78rem;
 }
 
-.tool-definitions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin-top: 0.5rem;
+.tool-pill:hover {
+  color: var(--text);
+  border-color: var(--accent-border);
+}
+
+.tool-pill.active {
+  color: var(--accent-strong);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.tool-detail-reveal {
+  margin-top: 0.45rem;
 }
 
 .tool-definition {
@@ -3827,13 +3852,6 @@ small {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-}
-
-.tool-definition-name {
-  color: #89ddff;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
 }
 
 .tool-definition-description {
@@ -3902,7 +3920,8 @@ small {
   background: var(--surface-input);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 0.78rem;
   line-height: 1.5;
 }

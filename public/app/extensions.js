@@ -198,6 +198,10 @@ export const extensionsMethods = {
     delete overrides[group.id];
     await this.saveToolSelection(tools, overrides, characterId);
   },
+  toggleToolDetails(toolId, kind) {
+    const key = `${kind}:${toolId}`;
+    this.toolDetailsOpen[key] = !this.toolDetailsOpen[key];
+  },
   isToolEnabled(tool) {
     const override = this.toolOverrides[toolSelectionKey(tool)];
     if (typeof override === 'boolean') return override;
@@ -327,11 +331,24 @@ export const extensionsComputed = {
       };
     });
   },
-  enabledToolDefinitionViews() {
-    return toolDefinitionViews(this.enabledToolDefinitions(), this.availableTools);
-  },
-  enabledToolDefinitionJson() {
-    return JSON.stringify(this.enabledToolDefinitions(), null, 2);
+  toolDetails() {
+    const details = {};
+    for (const tool of this.availableTools) {
+      if (tool.core === true) continue;
+      const definition = {
+        type: 'function',
+        function: {
+          name: tool.name,
+          description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
+          parameters: tool.parameters
+        }
+      };
+      details[tool.id] = {
+        view: toolDefinitionViews([definition], [tool])[0],
+        json: JSON.stringify(definition, null, 2)
+      };
+    }
+    return details;
   },
   extensionSidebarTabs() {
     return byOrder(sidebarTabs);

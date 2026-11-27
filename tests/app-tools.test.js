@@ -122,6 +122,30 @@ test('character selection writes an override without changing global state', asy
   }
 });
 
+test('builds per-tool definition details and toggles them', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsLoaded = true;
+    app.toolsDraft = { stats_read: true, stats_write: false, roll: false };
+
+    const details = app.toolDetails;
+    assert.equal(details.stats_read.view.name, 'stats_read');
+    assert.equal(details.roll.view.name, 'roll');
+    assert.match(details.roll.json, /"name": "roll"/);
+
+    assert.equal(app.toolDetailsOpen['json:roll'], undefined);
+    app.toggleToolDetails('roll', 'json');
+    assert.equal(app.toolDetailsOpen['json:roll'], true);
+    app.toggleToolDetails('roll', 'json');
+    assert.equal(app.toolDetailsOpen['json:roll'], false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('skips fallback tool definitions when every enabled tool is inline', async () => {
   registerTool({
     id: 'inline_note',
