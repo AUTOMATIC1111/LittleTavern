@@ -72,9 +72,10 @@ export function generateInlineToolDefinitions(tools, options = {}) {
     'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
     'Write exactly like this:',
     macroExample(example),
-    `${usage} ${fallback} Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.`,
-    ''
+    `${usage} ${fallback} Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.`
   ];
+  if (functionTools) lines.push('All other tools cannot be used as macros because their results must be returned to you. Call them as tools.');
+  lines.push('');
   for (const tool of inlineTools) {
     lines.push(`${tool.name}: ${tool.description || tool.summary || ''}`);
     lines.push(`Example: ${macroExample(tool)}`);

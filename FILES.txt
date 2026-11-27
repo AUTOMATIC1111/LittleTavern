@@ -2,7 +2,7 @@ TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
-server.js: HTTP server, API routes including chat data, character trash with group reference cleanup, health check, graceful shutdown, and static file serving
+server.js: HTTP server, API routes including chat data, character trash with group reference cleanup, health check, extension asset prefetch at startup, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading, JSON and buffer response helpers, and response compression
@@ -20,7 +20,7 @@ lib/ui-settings.js: per-user UI settings defaults, validation, persistence, and 
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets, client/backend/imagegen/server module discovery, enablement, batched data listing, and cached style aggregation
-lib/extension-server.js: server-side extension request dispatch, handler loading, asset prefetch, and cached asset access
+lib/extension-server.js: server-side extension request dispatch, handler loading, and cached asset access
 lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage with optional resizing, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
 lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box with format, orientation, and metadata preservation, and graceful fallback when sharp is missing
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
@@ -124,6 +124,10 @@ extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arc
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
 extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
 extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
+extensions/tool-ask/client.js: ask tool definition with optional style names and typo-tolerant matching, pending clickable answer state, frozen timer results, lazy theme stylesheet loading, timeout and cancellation results, and ask card component that swaps the timer for the terminal status in place
+extensions/tool-ask/style.css: shared ask card style wrapper and muted answered timer base styles
+extensions/tool-ask/styles.css: 90 scoped ask card theme styles across haiku, fable, opus, muse, neon, carbon, and earlier collections, self-hosted font face declarations, and terminal status placement in the timer slot
+extensions/tool-ask/server.js: font asset route for self-hosted ask card theme fonts
 extensions/tool-endchat/client.js: inline end chat tool definition, end state detection, send and swipe blocker, and end card renderer
 extensions/tool-messagebox-placeholder/client.js: inline hidden placeholder tool definition and last-turn composer placeholder provider
 extensions/tool-roll/client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
@@ -185,6 +189,7 @@ tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, rev
 tests/image-tab-actions.test.js: image tab action registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state and per-character override tests
+tests/tool-ask.test.js: ask tool registration, style name resolution, argument normalization, clicked answers, frozen timers, timeout, cancellation, and font route tests
 tests/tool-roll.test.js: dice result formatting and parsing tests
 tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
 tests/tool-js.test.js: sandbox document, script escaping, and JavaScript tool registration tests

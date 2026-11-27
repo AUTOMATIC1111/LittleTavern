@@ -198,6 +198,36 @@ test('executes tools and continues the conversation', async () => {
   assert.deepEqual(conversation.map(message => message.role), ['user', 'assistant', 'tool']);
 });
 
+test('forwards the abort signal to tool execution', async () => {
+  const conversation = [{ role: 'user', content: 'Wait.' }];
+  const state = generationState();
+  const controller = new AbortController();
+  let received = null;
+
+  const rounds = await runGenerationRounds({
+    conversation,
+    requestOptions: {},
+    signal: controller.signal,
+    stream: streaming(call => (call === 1
+      ? [
+        { type: 'tool_call', index: 0, id: 'call_1', name: 'ask', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]
+      : [{ type: 'delta', text: 'Done.' }, { type: 'done', finishReason: 'stop' }])),
+    getTool: () => ({
+      async execute(args, context) {
+        received = context.signal;
+        return 'ok';
+      }
+    }),
+    chat: null,
+    state
+  });
+
+  assert.equal(rounds, 1);
+  assert.equal(received, controller.signal);
+});
+
 test('reports unknown tools as failed tool results', async () => {
   const conversation = [{ role: 'user', content: 'Call it.' }];
   const state = generationState();

@@ -247,7 +247,9 @@ export async function runGenerationRounds(options) {
       } else {
         try {
           const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
-          const output = await tool.execute(args, { chat, callId: call.id, name: call.name });
+          const toolContext = { chat, callId: call.id, name: call.name };
+          if (signal) toolContext.signal = signal;
+          const output = await tool.execute(args, toolContext);
           const normalized = normalizeToolOutput(output);
           result = normalized.content;
           display = normalized.display;

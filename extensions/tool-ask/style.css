@@ -1,0 +1,7 @@
+.ask-style-wrap {
+  display: contents;
+}
+
+.ask-timer-row.is-muted {
+  opacity: 0.42;
+}

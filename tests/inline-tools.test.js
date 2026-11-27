@@ -119,6 +119,7 @@ test('generates macro definitions only for inline tools', () => {
   assert.match(text, /<end_chat><\/end_chat>/);
   assert.match(text, /Never use a JSON object for a one-value macro/);
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
+  assert.match(text, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
   assert.match(text, /set_background: Change the background\./);
   assert.doesNotMatch(text, /lookup/);
 });
@@ -135,6 +136,7 @@ test('does not mention fallback function calls when no function tools exist', ()
   assert.match(text, /Do not call a function for these macros\./);
   assert.doesNotMatch(text, /fallback function form/);
   assert.doesNotMatch(text, /function API/);
+  assert.doesNotMatch(text, /cannot be used as macros/);
 });
 
 test('runs inline tools immediately and keeps the call out of execution order', async () => {

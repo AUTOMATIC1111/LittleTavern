@@ -27,7 +27,8 @@ import {
   updateCharacter,
   warmCharacterIndexes
 } from './lib/characters.js';
-import { EXTENSIONS_ROOT, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { prefetchExtensionAssets } from './lib/asset-cache.js';
 import { handleExtensionRequest } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
@@ -1620,5 +1621,13 @@ server.listen(PORT, HOST, async () => {
     await warmCharacterIndexes(await listUsers());
   } catch (error) {
     console.error('Failed to warm character index', error);
+  }
+  try {
+    const manifests = await listExtensionManifests();
+    for (const manifest of manifests) {
+      if (Object.keys(manifest.assets || {}).length > 0) prefetchExtensionAssets(manifest);
+    }
+  } catch (error) {
+    console.error('Failed to prefetch extension assets', error);
   }
 });
