@@ -605,7 +605,7 @@ export const appOptions = {
           pushText(text.slice(cursor, call.start), index);
           const entry = take(call.name);
           if (entry) {
-            if (this.inlineToolPartShowsContent(entry.part)) {
+            if (this.inlineToolPartShowsContent(entry.part) || entry.part.name === 'speaker') {
               output.push({ ...entry.part, displayIndex: entry.index });
             }
           } else if (call.name === 'speaker') {

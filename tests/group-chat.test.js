@@ -261,6 +261,46 @@ test('splits stored text speaker tags without inline tool parts', async () => {
   }
 });
 
+test('keeps hidden stored speaker parts so portraits follow each speaker', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: true, avatarUrl: '/alice.png' };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = {
+      alice: { id: 'alice', name: 'Alice', hasAvatar: true, avatarUrl: '/alice.png' },
+      bob: { id: 'bob', name: 'Bob', hasAvatar: true, avatarUrl: '/bob.png' },
+      cara: { id: 'cara', name: 'Cara', hasAvatar: false, avatarUrl: null }
+    };
+    app.messages = [{
+      name: 'Alice',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.',
+      extra: {
+        parts: [
+          { type: 'text', text: '<speaker>Alice</speaker> One. ' },
+          { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Alice"}' },
+          { type: 'text', text: '<speaker>Bob</speaker> Two.' },
+          { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Bob"}' }
+        ]
+      }
+    }];
+
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
+    assert.deepEqual(segments.map(segment => app.segmentAvatarUrl(segment)), ['/alice.png', '/bob.png']);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('does not let the stored speaker override text before the first speaker tag', async () => {
   const harness = createAppHarness({ mount: false });
   try {
