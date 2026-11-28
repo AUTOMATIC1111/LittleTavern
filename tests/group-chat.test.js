@@ -13,6 +13,8 @@ import {
 } from '../public/group-chat.js';
 import { visibleInlineToolText } from '../public/inline-tools.js';
 import { MarkdownStreamParser } from '../public/parser.js';
+
+const KEEP_MERGE = { adjacent: 'keep' };
 import { registeredTools } from '../public/extension-core/tools.js';
 import { createAppHarness } from './support/app-harness.js';
 import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
@@ -1263,7 +1265,6 @@ test('renders the group field with every character and the group character wrapp
     chain: speakerChain(messages, { participants })
   };
   const layout = {
-    merge: 'off',
     systemMessage: { before: '<System>', after: '</System>' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1275,7 +1276,7 @@ test('renders the group field with every character and the group character wrapp
     ],
     prompts: {}
   };
-  const built = buildPromptWithSegments({ name: 'Alice', description: 'The host.' }, 'Master', messages, null, { group, layout });
+  const built = buildPromptWithSegments({ name: 'Alice', description: 'The host.' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const contents = built.messages.map(message => message.content);
   assert.ok(contents.includes('Custom group instructions.'));
   assert.ok(contents.includes('<GC>Character: Alice\nDescription: The host.</GC>'));
@@ -1297,7 +1298,6 @@ test('merges adjacent group definitions into one system message', () => {
     chain: speakerChain(messages, { participants })
   };
   const layout = {
-    merge: 'adjacent',
     systemMessage: { before: '', after: '' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1336,7 +1336,6 @@ test('honors enabled, disabled, and deleted character blocks in group definition
     chain: speakerChain(messages, { participants })
   };
   const layout = {
-    merge: 'off',
     systemMessage: { before: '', after: '' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1349,7 +1348,7 @@ test('honors enabled, disabled, and deleted character blocks in group definition
     ],
     prompts: {}
   };
-  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout });
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const text = built.messages.map(message => message.content).join('\n');
   assert.ok(text.includes('Description: The host.'));
   assert.ok(text.includes('Personality: Warm.'));
@@ -1373,7 +1372,6 @@ test('renders group post-history instructions at their block instead of in defin
     chain: speakerChain(messages, { participants })
   };
   const layout = {
-    merge: 'off',
     systemMessage: { before: '', after: '' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1384,7 +1382,7 @@ test('renders group post-history instructions at their block instead of in defin
     ],
     prompts: {}
   };
-  const built = buildPromptWithSegments(cards.alice, 'Master', messages, null, { group, layout });
+  const built = buildPromptWithSegments(cards.alice, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
 
   assert.ok(!built.messages.some(message => message.content.includes('Post-history instructions:')));
   const postHistory = built.messages.filter(message => message.content.includes('Stay as'));
@@ -1396,7 +1394,6 @@ test('renders group post-history instructions at their block instead of in defin
 test('respects an empty group preamble but keeps the default when it is omitted', () => {
   const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
   const layout = {
-    merge: 'off',
     systemMessage: { before: '', after: '' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1414,7 +1411,7 @@ test('respects an empty group preamble but keeps the default when it is omitted'
       preamble,
       chain: speakerChain(messages, { participants })
     };
-    return buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout });
+    return buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   };
 
   const empty = build({ role: 'system', text: '' });
@@ -1440,7 +1437,6 @@ test('falls back to the group field right before chat history when it is missing
     chain: speakerChain(messages, { participants })
   };
   const layout = {
-    merge: 'off',
     systemMessage: { before: '<System>', after: '</System>' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
@@ -1450,7 +1446,7 @@ test('falls back to the group field right before chat history when it is missing
     ],
     prompts: {}
   };
-  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout });
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const contents = built.messages.map(message => message.content);
   const groupIndex = contents.indexOf('Group instructions.');
   const historyIndex = contents.indexOf('Hi.');

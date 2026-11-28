@@ -121,7 +121,6 @@ test('resolves random deterministically and validates rolls', () => {
 
 test('shares variables across blocks in one prompt build', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { id: 'set', kind: 'text', role: 'system', text: '{{setvar::mood::calm}}' },
       { id: 'read', kind: 'text', role: 'system', text: 'Mood: {{getvar::mood}}' },
@@ -130,7 +129,7 @@ test('shares variables across blocks in one prompt build', () => {
     ]
   });
 
-  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, { layout });
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, { layout, merge: { adjacent: 'keep' } });
   assert.deepEqual(built.messages, [{ role: 'system', content: 'Mood: calm' }]);
 
   const withoutSet = {

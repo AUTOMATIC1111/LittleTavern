@@ -11,6 +11,7 @@ import {
   substitute
 } from './context.js';
 import { MacroRun } from './macros.js';
+import { normalizeMergeSettings } from './merge-settings.js';
 import { activateLorebook } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH } from './ui-settings-schema.js';
@@ -506,6 +507,7 @@ function insertDepthLorebook(rendered, segments, groups, placed, run) {
 
 function buildLayoutPrompt(character, userName, messages, persona, options, run) {
   const layout = normalizeContextDocument(options.layout);
+  const merge = normalizeMergeSettings(options.merge);
   const name = character?.name || 'Character';
   const list = Array.isArray(messages) ? messages : [];
   const inputIndex = Number.isInteger(options.inputIndex) && options.inputIndex >= 0 && options.inputIndex < list.length
@@ -668,31 +670,29 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   appendMessagesToRendered(rendered, segments, options.append);
 
   return {
-    messages: finalizeRenderedMessages(rendered, layout),
+    messages: finalizeRenderedMessages(rendered, layout, merge),
     segments,
     lorebook
   };
 }
 
-function finalizeRenderedMessages(rendered, layout) {
-  const prepared = layout.merge === 'strict'
-    ? hoistStrictSystems(rendered)
-    : { items: rendered, merge: layout.merge !== 'off' };
-  const wrapped = wrapLooseSystemItems(prepared.items, layout.systemMessage);
-  const merged = prepared.merge ? mergeAdjacent(wrapped) : wrapped;
+function finalizeRenderedMessages(rendered, layout, merge) {
+  const ordered = merge.system === 'top' ? hoistSystemItems(rendered) : rendered;
+  const wrapped = merge.system === 'user' ? wrapLooseSystemItems(ordered, layout.systemMessage) : ordered;
+  const merged = merge.adjacent === 'merge' ? mergeAdjacent(wrapped) : wrapped;
   return merged.map(item => item.message);
 }
 
-function hoistStrictSystems(items) {
-  const systems = items.filter(item => item.message.role === 'system' && item.roleFixed !== true);
-  if (systems.length === 0) return { items, merge: true };
-  if (systems.some(item => typeof item.message.content !== 'string')) return { items, merge: true };
-  const content = systems.map(item => item.message.content).join('\n\n');
-  const rest = items.filter(item => item.message.role !== 'system' || item.roleFixed === true);
-  return {
-    items: [{ message: { role: 'system', content }, mergeable: true }, ...rest],
-    merge: true
-  };
+function hoistSystemItems(items) {
+  const hoisted = [];
+  const rest = [];
+  for (const item of items) {
+    const message = item.message;
+    const movable = message?.role === 'system' && item.roleFixed !== true && typeof message.content === 'string';
+    if (movable) hoisted.push(item);
+    else rest.push(item);
+  }
+  return hoisted.length > 0 ? [...hoisted, ...rest] : items;
 }
 
 function wrapLooseSystemItems(items, systemMessage) {

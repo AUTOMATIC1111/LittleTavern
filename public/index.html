@@ -809,40 +809,27 @@
           </section>
 
           <section v-show="activeTab === 'connections'" class="tab-panel settings-tab">
-            <div class="split-layout connections-layout">
-              <aside class="split-nav connection-list">
-                <div v-if="providers.length" class="list">
-                  <button v-for="provider in providers" :key="provider.id" type="button" class="selectable list-item connection-item" :class="{ active: providerOriginalId === provider.id }" @click="editProvider(provider)">
-                    <span class="item-title">{{ provider.id }}</span>
-                    <span class="chat-meta">{{ provider.baseUrl }}</span>
-                    <span class="connection-tags">
-                      <span v-if="provider.id === activeProviderId" class="badge badge-filled badge-upper">active</span>
-                      <span v-if="provider.hasApiKey" class="badge badge-filled badge-upper">key stored</span>
-                      <span v-if="provider.defaultModel" class="badge badge-filled">{{ provider.defaultModel }}</span>
-                    </span>
-                  </button>
-                </div>
-                <p v-else class="empty">No connections yet.</p>
+            <div class="split-layout settings-layout">
+              <aside class="split-nav settings-nav connection-list">
+                <span class="section-heading settings-category-heading">Connections</span>
                 <button type="button" class="selectable list-item new-connection-item btn-dashed" @click="startNewProvider">
                   <span class="item-title">New connection</span>
-                  <span class="chat-preview">Add an endpoint</span>
                 </button>
+                <nav v-if="providers.length" class="settings-categories">
+                  <div class="settings-category-group">
+                    <button v-for="provider in providers" :key="provider.id" type="button" class="selectable settings-category connection-category" :class="{ active: providerOriginalId === provider.id }" :title="provider.baseUrl" @click="selectProviderConnection(provider)">
+                      <span class="connection-category-name">{{ provider.id }}</span>
+                      <span v-if="provider.id === activeProviderId" class="badge badge-filled badge-upper">active</span>
+                    </button>
+                  </div>
+                </nav>
+                <p v-else class="empty">No connections yet.</p>
               </aside>
 
-              <form class="split-body connection-form" @submit.prevent="saveProvider">
-                <div class="connection-actions">
-                  <div class="connection-actions-left">
-                    <button
-                      v-if="providerOriginalId !== null && !providerIsActive"
-                      type="button"
-                      class="btn btn-secondary"
-                      :disabled="providerSaving"
-                      title="Use this connection for requests"
-                      @click="activateProvider"
-                    >Activate</button>
-                  </div>
-                  <span class="spacer"></span>
-                  <div class="connection-actions-right">
+              <form class="split-body settings-body connection-form" @submit.prevent="saveProvider">
+                <header class="settings-head">
+                  <h2>{{ providerOriginalId === null ? 'New connection' : providerOriginalId }}</h2>
+                  <div class="settings-head-actions">
                     <button
                       v-if="providerHasChanges && providerOriginalId !== null"
                       type="button"
@@ -864,29 +851,37 @@
                       <span class="icon icon-delete" aria-hidden="true"></span>
                     </button>
                   </div>
-                </div>
+                </header>
 
-                <label>
-                  <span>Connection id</span>
+                <label class="ui-card settings-field">
+                  <span class="settings-field-head">
+                    <span>Connection id</span>
+                  </span>
                   <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
                 </label>
 
-                <label :class="{ 'changed-field': providerFieldChanges.type }">
-                  <span>Backend type</span>
+                <label class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.type }">
+                  <span class="settings-field-head">
+                    <span>Backend type</span>
+                  </span>
                   <select v-model="providerForm.type" aria-label="Backend type" @change="onProviderTypeChange">
                     <option v-for="backend in backends" :key="backend.id" :value="backend.id">{{ backend.name }}</option>
                     <option v-if="providerForm.type && !selectedBackend" :value="providerForm.type">{{ providerForm.type }} (unavailable)</option>
                   </select>
                 </label>
 
-                <label :class="{ 'changed-field': providerFieldChanges.baseUrl }">
-                  <span>Base URL</span>
+                <label class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.baseUrl }">
+                  <span class="settings-field-head">
+                    <span>Base URL</span>
+                  </span>
                   <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
                   <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
                 </label>
 
-                <label :class="{ 'changed-field': providerFieldChanges.apiKey }">
-                  <span>API key</span>
+                <label class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.apiKey }">
+                  <span class="settings-field-head">
+                    <span>API key</span>
+                  </span>
                   <div class="secret-field">
                     <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : (selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers')" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="providerApiKeyFocused = false">
                     <button
@@ -904,8 +899,10 @@
                   </div>
                 </label>
 
-                <label :class="{ 'changed-field': providerFieldChanges.defaultModel }">
-                  <span>Model</span>
+                <label class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.defaultModel }">
+                  <span class="settings-field-head">
+                    <span>Model</span>
+                  </span>
                   <editable-picker
                     v-model="providerForm.defaultModel"
                     :load-options="loadProviderModelOptions"
@@ -915,6 +912,24 @@
                     @error="handleProviderPickerError"
                   ></editable-picker>
                 </label>
+
+                <div class="ui-card settings-field connection-merge-card" :class="{ 'changed-field': providerMergeFieldChanges.adjacent }">
+                  <span class="settings-field-head">
+                    <span>Adjacent messages from same role</span>
+                  </span>
+                  <div class="segmented large connection-merge-options" role="group" aria-label="Adjacent messages from same role">
+                    <button v-for="option in mergeAdjacentOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.adjacent === option.id }" :aria-pressed="providerForm.merge.adjacent === option.id" :title="option.description" @click="providerForm.merge.adjacent = option.id">{{ option.label }}</button>
+                  </div>
+                </div>
+
+                <div class="ui-card settings-field connection-merge-card" :class="{ 'changed-field': providerMergeFieldChanges.system }">
+                  <span class="settings-field-head">
+                    <span>System message in the middle of chat</span>
+                  </span>
+                  <div class="segmented large connection-merge-options" role="group" aria-label="System message in the middle of chat">
+                    <button v-for="option in mergeSystemOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.system === option.id }" :aria-pressed="providerForm.merge.system === option.id" :title="option.description" @click="providerForm.merge.system = option.id">{{ option.label }}</button>
+                  </div>
+                </div>
 
                 <div v-if="providerConnectionOptions.length" class="settings-options">
                   <label
@@ -931,13 +946,13 @@
                   </label>
                 </div>
 
-                <label :class="{ 'changed-field': providerFieldChanges.defaultParams }">
-                  <div class="field-head">
+                <div class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.defaultParams }">
+                  <div class="settings-field-head">
                     <span>Request parameters</span>
                     <button v-if="providerParameterFields.length" type="button" class="btn btn-ghost btn-sm parameter-edit-button" @click="openParameterDialog">Edit...</button>
                   </div>
                   <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
-                </label>
+                </div>
 
                 <div class="connection-test-actions">
                   <button type="button" class="btn btn-secondary" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
@@ -1382,7 +1397,7 @@
                       <span class="settings-field-head">
                         <span>Show reasoning</span>
                       </span>
-                      <div class="segmented reasoning-mode-group" role="group" aria-label="Show reasoning">
+                      <div class="segmented large reasoning-mode-group" role="group" aria-label="Show reasoning">
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
@@ -1490,7 +1505,7 @@
                           <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
-                          <div v-if="item.kind !== 'dropdown'" class="segmented" role="group" :aria-label="`${item.label} placement`">
+                          <div v-if="item.kind !== 'dropdown'" class="segmented large" role="group" :aria-label="`${item.label} placement`">
                             <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
                               <span v-if="option.label">{{ option.label }}</span>
                               <span v-if="option.icon" class="icon segmented-icon" :class="option.icon" aria-hidden="true"></span>
@@ -1563,18 +1578,6 @@
                       <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
                       <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
                     </label>
-                    <label v-if="contextDoc" class="ui-card settings-field" :class="{ 'changed-field': contextMergeChanged() }">
-                      <span class="settings-field-head">
-                        <span>Merge Mode</span>
-                        <span class="muted">{{ contextMergeDescription }}</span>
-                      </span>
-                      <select v-model="contextDoc.merge" class="context-merge-select" aria-label="Merge mode">
-                        <option v-for="option in contextMergeOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
-                      </select>
-                      <small>Controls how consecutive roles are combined before the prompt is sent.</small>
-                      <small v-if="contextHasChanges" class="muted">Apply unsaved context changes in the Context Builder tab.</small>
-                    </label>
-                    <p v-else class="muted">Context settings are loading.</p>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
                     <div v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" class="extension-settings-panel">
                       <component :is="panel.component"></component>

@@ -959,6 +959,7 @@ export const chatMethods = {
     }
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
+      merge: this.activeProviderMerge,
       inputIndex,
       append,
       inlineDefinitions,

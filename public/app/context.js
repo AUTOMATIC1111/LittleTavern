@@ -679,9 +679,6 @@ export const contextComputed = {
     }
     return entries;
   },
-  contextMergeDescription() {
-    return this.contextMergeOptions.find(option => option.id === this.contextDoc?.merge)?.description || '';
-  },
   contextNameChanged() {
     return Boolean(this.contextBaseline) && this.contextNameDraft.trim() !== this.contextOriginalName;
   },

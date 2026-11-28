@@ -22,7 +22,6 @@ function blockKinds(context) {
 test('loads the default context when nothing is stored', async () => {
   const context = await contextStore.loadContext(user);
   assert.equal(context.format, shared.CONTEXT_FORMAT);
-  assert.equal(context.merge, 'adjacent');
   assert.equal(blockKinds(context).filter(kind => kind === 'chat').length, 1);
   assert.equal(blockKinds(context).filter(kind => kind === 'input').length, 1);
   assert.equal(context.prompts.impersonate.enabled, false);
@@ -31,7 +30,6 @@ test('loads the default context when nothing is stored', async () => {
 
 test('saves and reloads a normalized context', async () => {
   const saved = await contextStore.saveContext(user, {
-    merge: 'strict',
     blocks: [
       { id: 'description', kind: 'field', enabled: true, role: 'system', label: 'Description', field: 'character.description', before: '<description>', after: '</description>' },
       { id: 'chat', kind: 'chat', enabled: false },
@@ -46,7 +44,6 @@ test('saves and reloads a normalized context', async () => {
     }
   });
 
-  assert.equal(saved.merge, 'strict');
   assert.equal(blockKinds(saved).filter(kind => kind === 'chat').length, 1);
   assert.equal(blockKinds(saved).filter(kind => kind === 'input').length, 1);
   assert.equal(saved.blocks.find(block => block.kind === 'chat').enabled, true);
@@ -188,8 +185,8 @@ test('saves multiple named contexts and the active selection', async () => {
   const saved = await contextStore.saveContexts(user, {
     active: 'compact',
     contexts: [
-      { name: 'default', context: { merge: 'adjacent' } },
-      { name: 'compact', context: { merge: 'off' } }
+      { name: 'default', context: { systemMessage: { before: '<System>', after: '</System>' } } },
+      { name: 'compact', context: { systemMessage: { before: '<Compact>', after: '</Compact>' } } }
     ]
   });
   assert.equal(saved.active, 'compact');
@@ -198,8 +195,8 @@ test('saves multiple named contexts and the active selection', async () => {
   const loaded = await contextStore.loadContexts(user);
   assert.equal(loaded.active, 'compact');
   assert.deepEqual(loaded.contexts.map(entry => entry.name), ['default', 'compact']);
-  assert.equal(loaded.contexts[1].context.merge, 'off');
-  assert.equal((await contextStore.loadContext(user)).merge, 'off');
+  assert.equal(loaded.contexts[1].context.systemMessage.before, '<Compact>');
+  assert.equal((await contextStore.loadContext(user)).systemMessage.before, '<Compact>');
 });
 
 test('rejects duplicate context names', async () => {
@@ -229,8 +226,7 @@ test('imports only LittleTavern context templates', () => {
 });
 
 test('keeps fixed blocks when a template has no blocks', () => {
-  const normalized = shared.normalizeContextDocument({ blocks: [], merge: 'off' });
-  assert.equal(normalized.merge, 'off');
+  const normalized = shared.normalizeContextDocument({ blocks: [] });
   assert.deepEqual(blockKinds(normalized), ['chat', 'input']);
 });
 

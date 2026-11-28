@@ -218,10 +218,6 @@ export const settingsMethods = {
   settingsFieldChanged(path) {
     return !valuesEqual(valueAtPath(this.settingsDraft, path), valueAtPath(this.settingsBaseline, path));
   },
-  contextMergeChanged() {
-    if (!this.contextDoc || !this.contextBaseline) return false;
-    return this.contextDoc.merge !== this.contextBaseline.merge;
-  },
   async applyCoreSettings() {
     if (!this.settingsDraft) return;
     const previousPageSize = this.uiSettings.characterPageSize;

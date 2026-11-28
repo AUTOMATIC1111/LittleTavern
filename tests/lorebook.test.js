@@ -4,6 +4,8 @@ import { activateLorebook, lorebookPositionLabel } from '../public/lorebook.js';
 import { buildPromptWithSegments } from '../public/prompt.js';
 import { createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
+const KEEP_MERGE = { adjacent: 'keep' };
+
 function book(entries, overrides = {}) {
   return {
     name: 'Tome',
@@ -131,7 +133,6 @@ function characterWithLorebook(entries, overrides = {}) {
 function layoutWithLorebook(before = '<LORE>', after = '</LORE>') {
   return normalizeContextDocument({
     ...createDefaultContext(),
-    merge: 'off',
     lorebookMessage: { before, after }
   });
 }
@@ -146,7 +147,7 @@ test('inserts lorebook groups at their layout positions', () => {
   const built = buildPromptWithSegments(character, 'Master', [
     { is_user: false, mes: 'The radio is warm.' },
     { is_user: true, mes: 'Anything on the wire?' }
-  ], null, { layout: layoutWithLorebook(), inputIndex: 1 });
+  ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(built.messages.map(message => message.content), [
     'You are Iris. Stay in character.',
@@ -177,7 +178,6 @@ test('inserts lorebook groups through explicit lorebook fields', () => {
   ]);
   const layout = normalizeContextDocument({
     ...createDefaultContext(),
-    merge: 'off',
     lorebookMessage: { before: '', after: '' },
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'lorebook.before_char', before: '<B>', after: '</B>' },
@@ -189,7 +189,7 @@ test('inserts lorebook groups through explicit lorebook fields', () => {
   });
   const built = buildPromptWithSegments(character, 'Master', [
     { is_user: false, mes: 'The radio is warm.' }
-  ], null, { layout, inputIndex: -1 });
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(built.messages.map(message => message.content), [
     '<B>Before text.</B>',
@@ -209,7 +209,6 @@ test('omits lorebook entries when an explicit lorebook field is disabled', () =>
   ]);
   const layout = normalizeContextDocument({
     ...createDefaultContext(),
-    merge: 'off',
     blocks: [
       { kind: 'field', enabled: false, role: 'system', field: 'lorebook.before_char' },
       { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
@@ -217,7 +216,7 @@ test('omits lorebook entries when an explicit lorebook field is disabled', () =>
       { kind: 'input', enabled: true, role: 'user' }
     ]
   });
-  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, inputIndex: -1 });
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.equal(built.messages.some(message => message.content === 'Before text.'), false);
 });
@@ -227,7 +226,7 @@ test('combines entries at the same position into one wrapped block', () => {
     entry({ id: 1, name: 'One', content: 'First.', position: 'before_char', constant: true, insertionOrder: 0 }),
     entry({ id: 2, name: 'Two', content: 'Second.', position: 'before_char', constant: true, insertionOrder: 10 })
   ]);
-  const built = buildPromptWithSegments(character, 'Master', [], null, { layout: layoutWithLorebook('[', ']'), inputIndex: -1 });
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout: layoutWithLorebook('[', ']'), merge: KEEP_MERGE, inputIndex: -1 });
   const lorebookMessages = built.messages.filter(message => message.content.startsWith('['));
   assert.deepEqual(lorebookMessages, [{ role: 'system', content: '[First.\nSecond.]' }]);
 });
@@ -248,6 +247,7 @@ test('global option disables lorebook activation', () => {
   ]);
   const built = buildPromptWithSegments(character, 'Master', [], null, {
     layout: layoutWithLorebook(),
+    merge: KEEP_MERGE,
     inputIndex: -1,
     lorebookEnabled: false
   });
@@ -262,10 +262,9 @@ test('uses the context lorebook role for non-depth entries', () => {
   ]);
   const layout = normalizeContextDocument({
     ...createDefaultContext(),
-    merge: 'off',
     lorebookMessage: { before: '', after: '', role: 'user' }
   });
-  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, inputIndex: -1 });
+  const built = buildPromptWithSegments(character, 'Master', [], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
   const before = built.messages.find(message => message.content === 'Before text.');
   const depth = built.messages.find(message => message.content === 'Depth text.');
   assert.equal(before.role, 'user');
@@ -280,7 +279,7 @@ test('inserts depth entries into chat history', () => {
   const built = buildPromptWithSegments(character, 'Master', [
     { is_user: false, mes: 'First.' },
     { is_user: false, mes: 'Second.' }
-  ], null, { layout: layoutWithLorebook(), inputIndex: -1 });
+  ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(built.messages.slice(-5), [
     { role: 'assistant', content: 'First.' },
@@ -312,7 +311,7 @@ test('places depth entries at the same conversation depth as author notes', () =
       }
     },
     { is_user: true, mes: 'Latest.' }
-  ], null, { layout: layoutWithLorebook(), inputIndex: 2 });
+  ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: 2 });
 
   const content = built.messages.map(message => message.content);
   const afterTool = content.indexOf('After tool.');
@@ -335,7 +334,6 @@ test('defers dynamic entries from explicit lorebook fields when cache protection
   ]);
   const layout = normalizeContextDocument({
     ...createDefaultContext(),
-    merge: 'off',
     lorebookMessage: { before: '', after: '' },
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'lorebook.before_char', before: '<B>', after: '</B>' },
@@ -347,6 +345,7 @@ test('defers dynamic entries from explicit lorebook fields when cache protection
 
   const contents = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
     layout,
+    merge: KEEP_MERGE,
     inputIndex: -1
   }).messages.map(message => message.content);
   assert.equal(contents.filter(text => text === '<B>Stable.</B>').length, 1);
@@ -356,6 +355,7 @@ test('defers dynamic entries from explicit lorebook fields when cache protection
 
   const disruptive = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
     layout,
+    merge: KEEP_MERGE,
     inputIndex: -1,
     allowDisruptiveContext: true
   }).messages.map(message => message.content);
@@ -372,6 +372,7 @@ test('moves dynamic pre-history entries after history when cache protection is o
 
   const protectedContents = buildPromptWithSegments(character, 'Master', messages, null, {
     layout,
+    merge: KEEP_MERGE,
     inputIndex: -1
   }).messages.map(message => message.content);
   assert.ok(protectedContents.indexOf('Stable lore.') < protectedContents.indexOf('A radio operator.'));
@@ -379,6 +380,7 @@ test('moves dynamic pre-history entries after history when cache protection is o
 
   const disruptiveContents = buildPromptWithSegments(character, 'Master', messages, null, {
     layout,
+    merge: KEEP_MERGE,
     inputIndex: -1,
     allowDisruptiveContext: true
   }).messages.map(message => message.content);
@@ -399,6 +401,7 @@ test('clamps author notes and depth entries to the max context depth', () => {
     { is_user: true, mes: 'Four.' }
   ], null, {
     layout: layoutWithLorebook('', ''),
+    merge: KEEP_MERGE,
     inputIndex: -1,
     maxContextDepth: 2
   }).messages.map(message => message.content);

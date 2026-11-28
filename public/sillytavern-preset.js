@@ -209,7 +209,6 @@ export function convertSillyTavernPreset(raw) {
   if (impersonation) contextPrompts.impersonate = { enabled: true, role: 'user', text: impersonation };
 
   return normalizeContextDocument({
-    merge: 'adjacent',
     blocks,
     prompts: contextPrompts
   });

@@ -974,8 +974,7 @@ html.tavern-background-fade .chat-column::before {
   color: var(--text);
 }
 
-.new-chat-item.active,
-.new-connection-item.active {
+.new-chat-item.active {
   border-style: dashed;
   color: var(--text);
 }
@@ -1020,8 +1019,7 @@ html.tavern-background-fade .chat-column::before {
   white-space: nowrap;
 }
 
-.chat-item .chat-preview,
-.new-connection-item .chat-preview {
+.chat-item .chat-preview {
   color: var(--muted);
   font-size: 0.78rem;
   white-space: nowrap;
@@ -1286,10 +1284,6 @@ html.tavern-background-fade .chat-column::before {
   --split-nav-width: 220px;
 }
 
-.connections-layout {
-  --split-nav-width: 270px;
-}
-
 .split-nav {
   min-height: 0;
   overflow-y: auto;
@@ -1360,8 +1354,7 @@ html.tavern-background-fade .chat-column::before {
 }
 
 .settings-head-actions .btn,
-.context-toolbar-right .btn,
-.connection-actions-right .btn {
+.context-toolbar-right .btn {
   min-width: 4.5rem;
 }
 
@@ -2320,6 +2313,10 @@ input[type="color"]::-webkit-color-swatch {
   opacity: 0.45;
   cursor: default;
   transition: opacity 0.1s ease 0.5s;
+}
+
+.segmented.large .segmented-btn {
+  padding: 0.5rem 0.9rem;
 }
 
 .segmented-icon {
@@ -3786,40 +3783,32 @@ small {
   width: auto;
 }
 
-.connection-item .chat-meta {
-  color: var(--muted);
-  font-size: 0.7rem;
-  word-break: break-all;
-}
-
-.connection-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-top: 0.15rem;
-}
-
-.connection-actions {
+.connection-category {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.4rem;
 }
 
-.connection-actions-left,
-.connection-actions-right {
+.connection-category-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-form .settings-field {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
 }
 
-.connection-actions .icon-button {
-  width: 2.25rem;
-  height: 2.25rem;
+.connection-merge-card {
+  display: block;
 }
 
-.connection-actions .btn-primary {
-  height: 2.25rem;
-  padding: 0.4rem 0.8rem;
+.connection-merge-options {
+  justify-content: flex-start;
+  margin-top: 0.65rem;
 }
 
 .secret-field {

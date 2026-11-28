@@ -4,10 +4,10 @@ import { reasoningOf, moveItem } from './primitives.js';
 import {
   DEFAULT_LIFECYCLE_PROMPTS,
   FIELD_DEFINITIONS,
-  MERGE_OPTIONS,
   ROLE_OPTIONS,
   substitute
 } from './context.js';
+import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS } from './merge-settings.js';
 import { bindApp } from './extension-core/services.js';
 import { extensionsReady } from './extension-core/loader.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
@@ -344,7 +344,8 @@ export const appOptions = {
       chatboxMenuOpen: false,
       messageMenuIndex: null,
       contextFields: FIELD_DEFINITIONS,
-      contextMergeOptions: MERGE_OPTIONS,
+      mergeAdjacentOptions: MERGE_ADJACENT_OPTIONS,
+      mergeSystemOptions: MERGE_SYSTEM_OPTIONS,
       contextRoleOptions: ROLE_OPTIONS,
       contextPromptDefinitions: DEFAULT_LIFECYCLE_PROMPTS
     };

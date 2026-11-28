@@ -1,5 +1,6 @@
 import { AUTHOR_NOTE_DEFAULT_DEPTH, AUTHOR_NOTE_DEFAULT_ROLE } from './author-note.js';
 import { normalizeGreetings } from './greetings.js';
+import { DEFAULT_MERGE_SETTINGS } from './merge-settings.js';
 
 export const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 
@@ -89,6 +90,7 @@ export function emptyProviderForm() {
     defaultModel: '',
     defaultParams: '',
     options: {},
+    merge: { ...DEFAULT_MERGE_SETTINGS },
     clearApiKey: false
   };
 }

@@ -12,7 +12,7 @@ function contextEnvironment() {
   env.route('GET', '/api/context', () => ({
     contexts: [
       { name: 'default', context: null },
-      { name: 'compact', context: { merge: 'off', blocks: [] } }
+      { name: 'compact', context: { systemMessage: { before: '<Compact>', after: '</Compact>' }, blocks: [] } }
     ],
     active: 'default'
   }));
@@ -41,12 +41,12 @@ test('loads context builders and applies edits to the selected one', async () =>
     harness.app.revertContext();
     assert.equal(harness.app.contextHasChanges, false);
 
-    harness.app.contextDoc.merge = 'strict';
+    harness.app.contextDoc.systemMessage.before = '<Changed>';
     assert.equal(harness.app.contextHasChanges, true);
     assert.equal(harness.app.contextBlockChanged(harness.app.contextDoc.blocks[0]), false);
 
     harness.app.revertContext();
-    assert.equal(harness.app.contextDoc.merge, 'adjacent');
+    assert.equal(harness.app.contextDoc.systemMessage.before, '<System>');
     assert.equal(harness.app.contextHasChanges, false);
 
     harness.app.contextDoc.blocks[0].text = 'Changed identity';

@@ -53,6 +53,7 @@ test('saves providers with masked keys and preserves them on update', async () =
     defaultModel: 'test-model',
     defaultParams: { temperature: 0.4 },
     options: {},
+    merge: { adjacent: 'merge', system: 'user' },
     timeoutMs: 300000,
     hasApiKey: true
   });
@@ -75,6 +76,39 @@ test('saves providers with masked keys and preserves them on update', async () =
 
   const cleared = await providers.saveProvider(user, 'local', { clearApiKey: true });
   assert.equal(cleared.hasApiKey, false);
+});
+
+test('stores merge settings per connection and normalizes invalid values', async () => {
+  const user = { handle: 'merge-user' };
+  const saved = await providers.saveProvider(user, 'local', {
+    baseUrl: 'http://127.0.0.1:8000/v1',
+    merge: { adjacent: 'keep', system: 'top' }
+  });
+  assert.deepEqual(saved.merge, { adjacent: 'keep', system: 'top' });
+
+  const updated = await providers.saveProvider(user, 'local', { merge: { adjacent: 'merge', system: 'user' } });
+  assert.deepEqual(updated.merge, { adjacent: 'merge', system: 'user' });
+
+  const normalized = await providers.saveProvider(user, 'local', { merge: { adjacent: 'nope', system: 'nope' } });
+  assert.deepEqual(normalized.merge, { adjacent: 'merge', system: 'user' });
+
+  await assert.rejects(
+    () => providers.saveProvider(user, 'local', { merge: 'top' }),
+    /merge must be an object/
+  );
+});
+
+test('activates a newly saved connection and keeps the current one on updates', async () => {
+  const user = { handle: 'new-active-user' };
+  await providers.saveProvider(user, 'first', { baseUrl: 'http://first.test/v1', makeDefault: true });
+  await providers.saveProvider(user, 'second', { baseUrl: 'http://second.test/v1' });
+
+  const created = await providers.listProviders(user);
+  assert.equal(created.defaultProvider, 'second');
+
+  await providers.saveProvider(user, 'first', { defaultModel: 'first-model' });
+  const updated = await providers.listProviders(user);
+  assert.equal(updated.defaultProvider, 'second');
 });
 
 test('streams and normalizes OpenAI SSE deltas', async () => {

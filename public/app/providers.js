@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
+import { normalizeMergeSettings } from '../merge-settings.js';
 
 export const providersMethods = {
   providerParamsChanged(raw, stored) {
@@ -75,6 +76,7 @@ export const providersMethods = {
       defaultModel: provider.defaultModel,
       defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
       options: { ...(provider.options || {}) },
+      merge: normalizeMergeSettings(provider.merge),
       clearApiKey: false
     };
     this.providerApiKeyDirty = false;
@@ -84,6 +86,10 @@ export const providersMethods = {
     this.providerTestResult = null;
     this.providerTestError = '';
     this.providerError = '';
+  },
+  selectProviderConnection(provider) {
+    this.editProvider(provider);
+    if (provider.id !== this.activeProviderId) return this.activateProvider();
   },
   onProviderApiKeyInput(event) {
     if (!this.providerApiKeyFocused) {
@@ -293,7 +299,8 @@ export const providersMethods = {
       type: this.providerForm.type,
       baseUrl: this.providerForm.baseUrl.trim(),
       defaultModel: this.providerForm.defaultModel.trim(),
-      defaultParams
+      defaultParams,
+      merge: normalizeMergeSettings(this.providerForm.merge)
     };
     const options = {};
     for (const option of this.providerConnectionOptions) {
@@ -478,7 +485,8 @@ export const providersComputed = {
       apiKey: false,
       defaultModel: false,
       defaultParams: false,
-      options: false
+      options: false,
+      merge: false
     };
     if (this.providerOriginalId === null) return changes;
 
@@ -492,6 +500,10 @@ export const providersComputed = {
     changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
     changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
 
+    const formMerge = normalizeMergeSettings(form.merge);
+    const storedMerge = normalizeMergeSettings(stored.merge);
+    changes.merge = formMerge.adjacent !== storedMerge.adjacent || formMerge.system !== storedMerge.system;
+
     const formOptions = {};
     const storedOptions = {};
     for (const option of this.providerConnectionOptions) {
@@ -501,12 +513,23 @@ export const providersComputed = {
     changes.options = JSON.stringify(formOptions) !== JSON.stringify(storedOptions);
     return changes;
   },
+  providerMergeFieldChanges() {
+    const stored = this.providerOriginalId === null
+      ? undefined
+      : this.providers.find(provider => provider.id === this.providerOriginalId);
+    const saved = normalizeMergeSettings(stored?.merge);
+    const form = normalizeMergeSettings(this.providerForm.merge);
+    return {
+      adjacent: stored !== undefined && form.adjacent !== saved.adjacent,
+      system: stored !== undefined && form.system !== saved.system
+    };
+  },
   providerHasChanges() {
     if (this.providerOriginalId === null) return true;
     return Object.values(this.providerFieldChanges).some(Boolean);
   },
-  providerIsActive() {
-    return this.providerOriginalId !== null && this.providerOriginalId === this.activeProviderId;
+  activeProviderMerge() {
+    return normalizeMergeSettings(this.currentTokenProvider()?.merge);
   },
 };
 

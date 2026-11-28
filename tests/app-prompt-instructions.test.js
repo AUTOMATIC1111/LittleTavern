@@ -8,6 +8,11 @@ import { registerTool } from '../public/extension-core/tools.js';
 import { deleteOptionSource, setOptionSource } from '../public/prompt-options.js';
 import { resetExtensionState } from './support/reset.js';
 
+function keepAdjacent(app) {
+  app.providers = [{ id: 'test', merge: { adjacent: 'keep' } }];
+  app.activeProviderId = 'test';
+}
+
 test('appends included extension prompts only for generation and swipes', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
@@ -47,7 +52,7 @@ test('renders inline definitions at their field and falls back to the start', as
   const app = prepareChat(harness);
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
-  doc.merge = 'off';
+  keepAdjacent(app);
   doc.prompts['test.inline'] = { enabled: true, role: 'system', text: 'INLINE DEFINITION' };
   app.contextDoc = doc;
   registerContextPrompt({
@@ -225,7 +230,7 @@ test('uses the macro definitions and single macro wrappers with their role', asy
   const app = prepareChat(harness);
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
-  doc.merge = 'off';
+  keepAdjacent(app);
   doc.macroDefinitionsMessage = { enabled: true, before: '<Macros>\nCUSTOM INTRO\n\nWrite exactly like this:\n{{macro_example}}\n\n', after: '\nCUSTOM END\n</Macros>', role: 'assistant' };
   doc.macroMessage = { enabled: true, before: '<Macro>\n', after: '\n</Macro>\n' };
   app.contextDoc = doc;
@@ -267,7 +272,7 @@ test('uses the default macro wrappers while their overrides are off', async () =
   const app = prepareChat(harness);
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
-  doc.merge = 'off';
+  keepAdjacent(app);
   doc.macroDefinitionsMessage = { enabled: false, before: '<Macros>\nCUSTOM OFF\n\n', after: '\nCUSTOM OFF END\n</Macros>', role: 'assistant' };
   doc.macroMessage = { enabled: false, before: '<Macro>\nOFF\n', after: '\nOFF END\n</Macro>\n' };
   app.contextDoc = doc;

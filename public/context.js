@@ -10,25 +10,6 @@ export const MAX_BLOCKS = 200;
 
 export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input'];
 export const BLOCK_ROLES = ['system', 'user', 'assistant'];
-export const MERGE_MODES = ['off', 'adjacent', 'strict'];
-
-export const MERGE_OPTIONS = [
-  {
-    id: 'off',
-    label: 'Off',
-    description: 'Send sections as authored. Some local backends reject repeated roles.'
-  },
-  {
-    id: 'adjacent',
-    label: 'Adjacent sections',
-    description: 'Merge consecutive sections with the same role into one message.'
-  },
-  {
-    id: 'strict',
-    label: 'One leading system',
-    description: 'Merge adjacent roles and move every system section into one leading system message.'
-  }
-];
 
 export const ROLE_OPTIONS = [
   { id: 'system', label: 'System' },
@@ -151,7 +132,6 @@ export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
 const FIELD_IDS = new Set(FIELD_DEFINITIONS.map(field => field.id));
 const KIND_IDS = new Set(BLOCK_KINDS);
 const ROLE_IDS = new Set(BLOCK_ROLES);
-const MERGE_IDS = new Set(MERGE_MODES);
 const EXTENSION_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_EXTENSION_PROMPTS = 32;
 
@@ -248,7 +228,6 @@ export function createDefaultContext() {
   return {
     format: CONTEXT_FORMAT,
     version: CONTEXT_VERSION,
-    merge: 'adjacent',
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
     groupCharacterMessage: { ...DEFAULT_GROUP_CHARACTER_MESSAGE },
@@ -318,7 +297,6 @@ function normalizeBlock(block, usedIds) {
 
 export function normalizeContextDocument(input) {
   const source = isPlainObject(input) ? input : {};
-  const merge = MERGE_IDS.has(source.merge) ? source.merge : 'adjacent';
   const usedIds = new Set();
   let blocks = [];
 
@@ -416,7 +394,6 @@ export function normalizeContextDocument(input) {
   return {
     format: CONTEXT_FORMAT,
     version: CONTEXT_VERSION,
-    merge,
     systemMessage: normalizeSystemMessage(source.systemMessage),
     lorebookMessage: normalizeLorebookMessage(source.lorebookMessage),
     groupCharacterMessage: normalizeGroupCharacterMessage(source.groupCharacterMessage),
@@ -433,7 +410,6 @@ export function serializeContextTemplate(context, name = '') {
     format: CONTEXT_FORMAT,
     application: 'LittleTavern',
     version: CONTEXT_VERSION,
-    merge: normalized.merge,
     systemMessage: normalized.systemMessage,
     lorebookMessage: normalized.lorebookMessage,
     groupCharacterMessage: normalized.groupCharacterMessage,

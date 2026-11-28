@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
 import { GROUP_FIELD_ID, INLINE_DEFINITIONS_FIELD_ID, normalizeContextDocument } from '../public/context.js';
 
+const KEEP_MERGE = { adjacent: 'keep' };
+const TOP_MERGE = { adjacent: 'merge', system: 'top' };
+
 test('builds a system prompt and role history', () => {
   const prompt = buildPrompt({
     name: 'Iris',
@@ -208,7 +211,6 @@ test('builds ordered prompt segments with categories', () => {
 
 test('renders layout fields with before and after text', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
       { kind: 'field', enabled: true, role: 'system', field: 'character.scenario', before: '<scenario>', after: '</scenario>' },
@@ -224,7 +226,7 @@ test('renders layout fields with before and after text', () => {
   }, 'Master', [
     { is_user: false, mes: 'The radio is warm.' },
     { is_user: true, mes: 'Anything on the wire?' }
-  ], null, { layout, inputIndex: 1 });
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: '<description>A radio operator.</description>' },
@@ -235,7 +237,6 @@ test('renders layout fields with before and after text', () => {
 
 test('renders inline function calling definitions at their field', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
       { kind: 'field', enabled: true, role: 'user', field: INLINE_DEFINITIONS_FIELD_ID },
@@ -245,6 +246,7 @@ test('renders inline function calling definitions at their field', () => {
   });
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
     layout,
+    merge: KEEP_MERGE,
     inlineDefinitions: [
       { role: 'system', text: 'Definition one.' },
       { role: 'assistant', text: 'Definition two.' }
@@ -261,7 +263,6 @@ test('renders inline function calling definitions at their field', () => {
 
 test('prepends inline definitions when the field is missing', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
       { kind: 'chat', enabled: true },
@@ -270,6 +271,7 @@ test('prepends inline definitions when the field is missing', () => {
   });
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
     layout,
+    merge: KEEP_MERGE,
     inlineDefinitions: [{ role: 'system', text: 'Definition one.' }]
   });
 
@@ -281,7 +283,6 @@ test('prepends inline definitions when the field is missing', () => {
 
 test('omits inline definitions when the field is disabled', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
       { kind: 'field', enabled: false, role: 'system', field: INLINE_DEFINITIONS_FIELD_ID },
@@ -291,6 +292,7 @@ test('omits inline definitions when the field is disabled', () => {
   });
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
     layout,
+    merge: KEEP_MERGE,
     inlineDefinitions: [{ role: 'system', text: 'Definition one.' }]
   });
 
@@ -299,7 +301,6 @@ test('omits inline definitions when the field is disabled', () => {
 
 test('omits group inline definitions when their field is disabled', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
       { kind: 'field', enabled: false, role: 'system', field: INLINE_DEFINITIONS_FIELD_ID },
@@ -318,6 +319,7 @@ test('omits group inline definitions when their field is disabled', () => {
     { name: 'Master', is_user: true, mes: 'Hi.' }
   ], null, {
     layout,
+    merge: KEEP_MERGE,
     inlineDefinitions: [{ role: 'system', text: 'Definition one.' }],
     group
   });
@@ -328,7 +330,6 @@ test('omits group inline definitions when their field is disabled', () => {
 
 test('omits the group field when its block is disabled', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
       { kind: 'field', enabled: false, role: 'system', field: GROUP_FIELD_ID },
@@ -345,7 +346,7 @@ test('omits the group field when its block is disabled', () => {
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
     { name: 'Alice', is_user: false, mes: 'Hello.' },
     { name: 'Master', is_user: true, mes: 'Hi.' }
-  ], null, { layout, group });
+  ], null, { layout, merge: KEEP_MERGE, group });
 
   const text = built.messages.map(message => message.content).join('\n');
   assert.ok(!text.includes('This is a group chat'));
@@ -355,7 +356,6 @@ test('omits the group field when its block is disabled', () => {
 
 test('removes the current input from chat history', () => {
   const layout = normalizeContextDocument({
-    merge: 'adjacent',
     blocks: [
       { kind: 'chat', enabled: true },
       { kind: 'input', enabled: true, role: 'system', before: 'Input: ', after: ' end' }
@@ -375,7 +375,6 @@ test('removes the current input from chat history', () => {
 
 test('skips disabled blocks, comments, and empty fields', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'text', enabled: false, role: 'system', text: 'Hidden.' },
       { kind: 'comment', enabled: true, text: 'Section header' },
@@ -387,14 +386,13 @@ test('skips disabled blocks, comments, and empty fields', () => {
 
   const prompt = buildPrompt({ name: 'Iris', description: '' }, 'Master', [
     { is_user: false, mes: 'The radio is warm.' }
-  ], null, { layout, inputIndex: -1 });
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [{ role: 'assistant', content: 'The radio is warm.' }]);
 });
 
 test('merges adjacent sections with the same role', () => {
   const layout = normalizeContextDocument({
-    merge: 'adjacent',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'First.' },
       { kind: 'text', enabled: true, role: 'system', text: 'Second.' },
@@ -415,7 +413,6 @@ test('merges adjacent sections with the same role', () => {
 
 test('strict merge hoists system sections into one leading message', () => {
   const layout = normalizeContextDocument({
-    merge: 'strict',
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
       { kind: 'chat', enabled: true },
@@ -431,7 +428,7 @@ test('strict merge hoists system sections into one leading message', () => {
   }, 'Master', [
     { is_user: false, mes: 'Hi.' },
     { is_user: true, mes: 'Yo.' }
-  ], null, { layout, inputIndex: 1 });
+  ], null, { layout, merge: TOP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: 'Desc.\n\nPost.' },
@@ -442,7 +439,6 @@ test('strict merge hoists system sections into one leading message', () => {
 
 test('appends lifecycle messages through the layout merge', () => {
   const layout = normalizeContextDocument({
-    merge: 'adjacent',
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
       { kind: 'chat', enabled: true },
@@ -468,7 +464,6 @@ test('appends lifecycle messages through the layout merge', () => {
 
 test('merges a wrapped trailing system section into the preceding user message', () => {
   const layout = normalizeContextDocument({
-    merge: 'adjacent',
     systemMessage: { before: '<System>', after: '</System>' },
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
@@ -494,7 +489,6 @@ test('merges a wrapped trailing system section into the preceding user message',
 
 test('wraps system sections that appear after the start of the context', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     systemMessage: { before: '<System>', after: '</System>' },
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
@@ -506,7 +500,7 @@ test('wraps system sections that appear after the start of the context', () => {
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'Hi.' }
-  ], null, { layout, inputIndex: -1 });
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: 'Rules.' },
@@ -515,9 +509,51 @@ test('wraps system sections that appear after the start of the context', () => {
   ]);
 });
 
+test('keeps system sections in the middle when their position is keep', () => {
+  const layout = normalizeContextDocument({
+    systemMessage: { before: '<System>', after: '</System>' },
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'text', enabled: true, role: 'system', text: 'Late rules.' },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Hi.' }
+  ], null, { layout, merge: { adjacent: 'keep', system: 'keep' }, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'assistant', content: 'Hi.' },
+    { role: 'system', content: 'Late rules.' }
+  ]);
+});
+
+test('puts middle system sections at the top without merging when adjacent is keep', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'text', enabled: true, role: 'system', text: 'Late rules.' },
+      { kind: 'input', enabled: true }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'Hi.' }
+  ], null, { layout, merge: { adjacent: 'keep', system: 'top' }, inputIndex: -1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Rules.' },
+    { role: 'system', content: 'Late rules.' },
+    { role: 'assistant', content: 'Hi.' }
+  ]);
+});
+
 test('keeps leading system sections as system when nothing comes before them', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     systemMessage: { before: '<System>', after: '</System>' },
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'First.' },
@@ -529,7 +565,7 @@ test('keeps leading system sections as system when nothing comes before them', (
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'Hi.' }
-  ], null, { layout, inputIndex: -1 });
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: 'First.' },
@@ -540,7 +576,6 @@ test('keeps leading system sections as system when nothing comes before them', (
 
 test('renders persona fields with character block order and wrappers', () => {
   const layout = normalizeContextDocument({
-    merge: 'off',
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '<description>', after: '</description>' },
       { kind: 'field', enabled: true, role: 'system', field: 'character.personality', before: 'Personality: ' },
@@ -560,7 +595,7 @@ test('renders persona fields with character block order and wrappers', () => {
     description: 'A cartographer.',
     personality: 'Careful.',
     personaFields: ['description', 'personality']
-  }, { layout, inputIndex: -1 });
+  }, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: '<description>A radio operator.</description>' },
@@ -665,7 +700,6 @@ test('inserts an author note around the current input in a layout', () => {
 
 test('keeps author notes out of strict system hoisting and skips disabled notes', () => {
   const layout = normalizeContextDocument({
-    merge: 'strict',
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
       { kind: 'chat', enabled: true },
@@ -681,6 +715,7 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     { is_user: true, mes: 'Two.' }
   ], null, {
     layout,
+    merge: TOP_MERGE,
     inputIndex: 1
   });
 
