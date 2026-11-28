@@ -17,7 +17,7 @@ export default {
       return this.root.messageImageSrc(image);
     },
     openImage(image) {
-      this.root.openImageDialog(image);
+      this.root.openMessageImage(this.messageIndex, image);
     },
     toggleFullsize(image) {
       this.root.toggleMessageImageFullsize(this.messageIndex, image.id);

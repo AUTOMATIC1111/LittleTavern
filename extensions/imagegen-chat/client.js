@@ -124,7 +124,9 @@ export async function setup(api, extension) {
               base64: image.base64,
               mime: image.mime || 'image/png',
               width: image.width,
-              height: image.height
+              height: image.height,
+              prompt,
+              profile
             }]
           };
         } catch (error) {
@@ -159,7 +161,8 @@ export async function setup(api, extension) {
           instructionRole: instruction.role,
           settingsLabel: 'Image gen - chat',
           promptHint: 'Set the image prompt in the Context Builder tab.',
-          addToChat: true
+          addToChat: true,
+          auto: true
         });
       }
     }

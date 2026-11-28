@@ -1279,11 +1279,14 @@ export const api = Object.freeze({
     },
 
     /**
-     * Open the shared image generation temporary tab.
-     * It turns the current chat into an image prompt with the supplied
-     * instruction, generates an image, and offers to add it to chat or save it
-     * as a background.
-     * @param {{profile: string, instruction: string, instructionRole?: string, settingsLabel?: string, promptHint?: string, addToChat?: boolean, label?: string, icon?: string}} options
+     * Open the shared image generation temporary tab, or generate an image
+     * without a tab.
+     * With auto, it turns the current chat into an image prompt, generates an
+     * image, shows reasoning and the prompt above the composer, and attaches
+     * the result to the last message.
+     * With browse, the tab shows the images attached to a message instead of
+     * generating, pre-filled with each stored prompt.
+     * @param {{profile: string, instruction: string, instructionRole?: string, settingsLabel?: string, promptHint?: string, addToChat?: boolean, label?: string, icon?: string, auto?: boolean, browse?: {messageIndex: number, imageId?: string}}} options
      * @returns {{close: () => void}}
      */
     openImageTab(options) {

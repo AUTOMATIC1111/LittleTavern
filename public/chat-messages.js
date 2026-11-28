@@ -140,12 +140,15 @@ function normalizeToolImages(value) {
   for (const image of value) {
     if (!isPlainObjectValue(image)) continue;
     if (typeof image.base64 !== 'string' || !image.base64) continue;
-    images.push({
+    const item = {
       base64: image.base64,
       mime: typeof image.mime === 'string' && image.mime ? image.mime : 'image/png',
       width: Number.isInteger(image.width) ? image.width : null,
       height: Number.isInteger(image.height) ? image.height : null
-    });
+    };
+    if (typeof image.prompt === 'string' && image.prompt.trim()) item.prompt = image.prompt.trim();
+    if (typeof image.profile === 'string' && image.profile.trim()) item.profile = image.profile.trim();
+    images.push(item);
   }
   return images;
 }

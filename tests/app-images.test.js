@@ -39,16 +39,22 @@ test('attaches and removes a message image while updating stored records', async
       base64: 'AAECAw==',
       mime: 'image/png',
       width: 4,
-      height: 5
+      height: 5,
+      prompt: 'A rainy street at night',
+      profile: 'noir'
     });
 
     assert.equal(record.id, 'img-1');
     assert.equal(record.mime, 'image/png');
     assert.equal(record.width, 4);
     assert.equal(record.height, 5);
+    assert.equal(record.prompt, 'A rainy street at night');
+    assert.equal(record.profile, 'noir');
     assert.equal(app.messages[0].extra.images.length, 1);
     assert.equal(app.messages[0].extra.images[0].id, 'img-1');
     assert.equal(app.messages[0].extra.images[0].path, record.path);
+    assert.equal(app.messages[0].extra.images[0].prompt, 'A rainy street at night');
+    assert.equal(app.messages[0].extra.images[0].profile, 'noir');
     assert.equal(app.serverImages.has('img-1'), true);
     assert.equal(app.persistedImages.has('img-1'), true);
     assert.match(app.messageImageSrc(record), /^data:image\/png;base64,/);

@@ -1,17 +1,24 @@
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi, streamGenerate } from '../http.js';
-import { begin, end } from '../extension-core/activity.js';
+import { begin, end, registerCancel } from '../extension-core/activity.js';
 import { imagegenStatus, refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 import { collectGenerationOptions, imageTabActions } from '../extension-core/registry.js';
+import { startReasoning } from '../extension-core/reasoning.js';
 import { parseInlineToolCalls, visibleInlineToolText } from '../inline-tools.js';
+import { messageImageRecords } from '../chat-messages.js';
 import {
   attachMessageImage,
   buildMessageContext,
   getChat,
   getMessages,
+  getUiSettings,
+  messageImageSrc,
+  notify,
+  openImagePreview,
   openTemporaryTab,
+  removeMessageImage,
   renderMarkdown,
-  showToast
+  resolveMessageImageData
 } from '../extension-core/services.js';
 
 const ROLES = new Set(['system', 'user', 'assistant']);
@@ -98,10 +105,129 @@ export function imageTabPromptRequestOptions(context, chat) {
   return options;
 }
 
+function hasAvailableConnections() {
+  return imagegenStatus.connections.some(connection => connection.available !== false);
+}
+
+let autoRunning = false;
+
+async function runAutoGeneration(settings) {
+  if (autoRunning) return;
+  autoRunning = true;
+  try {
+    await autoGenerate(settings);
+  } finally {
+    autoRunning = false;
+  }
+}
+
+async function autoGenerate(settings) {
+  if (!settings.profile) {
+    notify(`Select an image generation profile in Settings, ${settings.settingsLabel}.`);
+    return;
+  }
+  await refreshImagegenStatus().catch(() => {});
+  if (!hasAvailableConnections()) {
+    notify('No image generation connections are configured.');
+    return;
+  }
+  const chat = getChat();
+  const messages = getMessages();
+  if (!chat || messages.length === 0) {
+    notify('Open a chat before generating an image.');
+    return;
+  }
+  const instruction = settings.instruction.trim();
+  if (!instruction) {
+    notify(settings.promptHint);
+    return;
+  }
+
+  const targetIndex = messages.length - 1;
+  const controller = new AbortController();
+  const removeCancel = registerCancel(() => controller.abort());
+  const panel = startReasoning({
+    title: 'Image prompt',
+    mode: getUiSettings().reasoningMode || 'streaming',
+    onDismiss: () => controller.abort()
+  });
+  begin('imagegen-chat');
+
+  let streamError = '';
+  try {
+    const context = await buildMessageContext(targetIndex, {
+      includeTarget: true,
+      mode: 'inspect',
+      skipStored: true,
+      appendPrompt: instruction,
+      appendRole: settings.instructionRole,
+      appendCategory: 'image-tab'
+    });
+    let generated = '';
+    let sawText = false;
+    let sawReasoning = false;
+    await streamGenerate(context.messages, controller.signal, event => {
+      if (event.type === 'reasoning' && typeof event.text === 'string') {
+        if (!event.text) return;
+        sawReasoning = true;
+        panel.append(event.text);
+      } else if (event.type === 'delta' && typeof event.text === 'string') {
+        if (!sawText) {
+          sawText = true;
+          if (sawReasoning) panel.append('\n\n');
+        }
+        generated += event.text;
+        panel.append(event.text);
+      } else if (event.type === 'error') {
+        streamError = typeof event.error === 'string' ? event.error : 'Prompt generation failed.';
+      }
+    }, imageTabPromptRequestOptions(context, chat));
+    if (streamError) throw new Error(streamError);
+    if (controller.signal.aborted) return;
+
+    const prompt = cleanImagePrompt(generated, context.inlineTools);
+    if (!prompt) throw new Error('The model returned an empty image prompt.');
+    if (!sawText) panel.append(`\n\n${prompt}`);
+    panel.textStarted();
+
+    const result = await httpApi.imagegenGenerate(
+      { profile: settings.profile, prompt },
+      { signal: controller.signal }
+    );
+    if (controller.signal.aborted) return;
+    const image = Array.isArray(result?.images) ? result.images[0] : null;
+    if (!image || typeof image.base64 !== 'string' || !image.base64) {
+      throw new Error('Image generation returned no image.');
+    }
+    await attachMessageImage(targetIndex, {
+      base64: image.base64,
+      mime: image.mime || 'image/png',
+      width: image.width,
+      height: image.height,
+      prompt,
+      profile: settings.profile
+    });
+  } catch (error) {
+    if (!controller.signal.aborted && error?.name !== 'AbortError') {
+      notify(error.message || 'Image generation failed.');
+    }
+  } finally {
+    removeCancel();
+    end('imagegen-chat');
+    panel.finish();
+  }
+}
+
 export function openImageTab(options = {}) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     throw new Error('Image tab options must be an object');
   }
+  const browse = options.browse && Number.isInteger(options.browse.messageIndex) && options.browse.messageIndex >= 0
+    ? {
+      messageIndex: options.browse.messageIndex,
+      imageId: typeof options.browse.imageId === 'string' ? options.browse.imageId : ''
+    }
+    : null;
   const settings = {
     label: typeof options.label === 'string' && options.label.trim() ? options.label.trim() : 'IMG',
     icon: typeof options.icon === 'string' && options.icon.trim() ? options.icon.trim() : 'icon-tab-imagegen',
@@ -114,8 +240,15 @@ export function openImageTab(options = {}) {
     promptHint: typeof options.promptHint === 'string' && options.promptHint.trim()
       ? options.promptHint.trim()
       : 'Set the image prompt in the Context Builder tab.',
-    addToChat: options.addToChat !== false
+    addToChat: options.addToChat !== false,
+    auto: options.auto === true,
+    browse
   };
+
+  if (settings.auto) {
+    runAutoGeneration(settings);
+    return { close() {} };
+  }
 
   const ImageTab = {
     name: 'ImageGeneratorTab',
@@ -128,6 +261,7 @@ export function openImageTab(options = {}) {
     setup(props) {
       const view = reactive({
         promptText: '',
+        promptEdited: false,
         reasoningText: '',
         reasoningOpen: false,
         textGenerating: false,
@@ -138,6 +272,8 @@ export function openImageTab(options = {}) {
         imageIndex: 0,
         expectedWidth: 0,
         expectedHeight: 0,
+        fallbackProfile: '',
+        messageIndex: props.settings.browse ? props.settings.browse.messageIndex : -1,
         error: ''
       });
 
@@ -150,10 +286,12 @@ export function openImageTab(options = {}) {
 
       const currentImage = computed(() => view.images[view.imageIndex] || null);
       const renderedReasoning = computed(() => renderMarkdown(view.reasoningText));
-      const hasConnections = computed(() => imagegenStatus.connections.some(connection => connection.available !== false));
-      const canAttach = computed(() => (
-        Boolean(currentImage.value) && props.settings.addToChat && hasConnections.value
-      ));
+      const canAttach = computed(() => Boolean(currentImage.value) && props.settings.addToChat);
+      const currentAttached = computed(() => Boolean(currentImage.value?.imageId));
+      const toggleLabel = computed(() => {
+        if (view.attaching) return currentAttached.value ? 'Removing...' : 'Adding...';
+        return currentAttached.value ? 'Remove from chat' : 'Attach to chat';
+      });
       const canvasStyle = computed(() => {
         if (!view.expectedWidth || !view.expectedHeight) return { width: '100%', minHeight: '280px' };
         return {
@@ -173,9 +311,11 @@ export function openImageTab(options = {}) {
             return false;
           }
         }));
-      const canGoNext = computed(() => (
-        !view.imageGenerating && !view.textGenerating && Boolean(view.promptText.trim())
-      ));
+      const canGoNext = computed(() => {
+        if (view.imageGenerating || view.textGenerating) return false;
+        if (view.imageIndex < view.images.length - 1) return true;
+        return Boolean(view.promptText.trim());
+      });
 
       function imageActionContext() {
         return {
@@ -191,11 +331,55 @@ export function openImageTab(options = {}) {
         };
       }
 
+      function imageEntryFromRecord(record) {
+        return {
+          imageId: record.id,
+          record,
+          src: messageImageSrc(record),
+          base64: '',
+          mime: record.mime || 'image/png',
+          width: Number.isInteger(record.width) ? record.width : 0,
+          height: Number.isInteger(record.height) ? record.height : 0,
+          prompt: typeof record.prompt === 'string' ? record.prompt : '',
+          profile: typeof record.profile === 'string' ? record.profile : ''
+        };
+      }
+
+      function applyImageDimensions() {
+        const image = currentImage.value;
+        view.expectedWidth = image?.width || 0;
+        view.expectedHeight = image?.height || 0;
+      }
+
+      function loadBrowseImages() {
+        const browse = props.settings.browse;
+        const records = messageImageRecords(getMessages()[browse.messageIndex]);
+        view.images = records.map(imageEntryFromRecord);
+        const index = view.images.findIndex(image => image.imageId === browse.imageId);
+        view.imageIndex = index >= 0 ? index : 0;
+        view.fallbackProfile = view.images[view.imageIndex]?.profile || '';
+        view.promptText = currentImage.value?.prompt || '';
+        view.promptEdited = false;
+        view.textEditable = true;
+        applyImageDimensions();
+      }
+
+      async function ensureImageData(image) {
+        if (!image || image.base64 || !image.record) return image;
+        const data = await resolveMessageImageData(image.record);
+        if (data.base64) image.base64 = data.base64;
+        if (data.mime) image.mime = data.mime;
+        if (data.src) image.src = data.src;
+        return image;
+      }
+
       async function runAction(action) {
         if (actionBusy[action.id] || !currentImage.value) return;
         actionBusy[action.id] = true;
         view.error = '';
         try {
+          await ensureImageData(currentImage.value);
+          if (!currentImage.value.base64) throw new Error('Image data is unavailable.');
           await action.run(imageActionContext());
         } catch (error) {
           if (!disposed) view.error = error.message || `Failed to ${action.label.toLowerCase()}.`;
@@ -221,8 +405,17 @@ export function openImageTab(options = {}) {
         if (imageController) imageController.abort();
       }
 
+      function activeProfile() {
+        return currentImage.value?.profile || view.fallbackProfile || props.settings.profile;
+      }
+
       async function generateImage(prompt) {
         if (disposed || view.imageGenerating) return;
+        const profile = activeProfile();
+        if (!profile) {
+          view.error = `Select an image generation profile in Settings, ${props.settings.settingsLabel}.`;
+          return;
+        }
         beginWork();
         view.imageGenerating = true;
         view.error = '';
@@ -231,7 +424,7 @@ export function openImageTab(options = {}) {
         imageController = controller;
         try {
           const result = await httpApi.imagegenGenerate(
-            { profile: props.settings.profile, prompt },
+            { profile, prompt },
             { signal: controller.signal }
           );
           if (disposed) return;
@@ -239,14 +432,22 @@ export function openImageTab(options = {}) {
           if (!image || typeof image.base64 !== 'string' || !image.base64) {
             throw new Error('Image generation returned no image.');
           }
+          const mime = image.mime || 'image/png';
           view.images.push({
-            src: `data:${image.mime || 'image/png'};base64,${image.base64}`,
+            imageId: '',
+            record: null,
+            src: `data:${mime};base64,${image.base64}`,
             base64: image.base64,
-            mime: image.mime || 'image/png',
-            width: image.width,
-            height: image.height
+            mime,
+            width: Number.isInteger(image.width) ? image.width : 0,
+            height: Number.isInteger(image.height) ? image.height : 0,
+            prompt,
+            profile
           });
           view.imageIndex = view.images.length - 1;
+          view.promptText = prompt;
+          view.promptEdited = false;
+          applyImageDimensions();
         } catch (error) {
           if (disposed) return;
           if (!(stopRequested || error?.name === 'AbortError')) {
@@ -267,7 +468,7 @@ export function openImageTab(options = {}) {
         }
         await refreshImagegenStatus().catch(() => {});
         if (disposed) return;
-        if (!hasConnections.value) {
+        if (!hasAvailableConnections()) {
           view.error = 'No image generation connections are configured.';
           return;
         }
@@ -284,6 +485,7 @@ export function openImageTab(options = {}) {
           view.error = 'Open a chat before generating an image.';
           return;
         }
+        view.messageIndex = messages.length - 1;
         const instruction = props.settings.instruction.trim();
         if (!instruction) {
           view.error = props.settings.promptHint;
@@ -340,6 +542,7 @@ export function openImageTab(options = {}) {
 
           const prompt = cleanImagePrompt(generated, context.inlineTools);
           view.promptText = prompt;
+          view.promptEdited = false;
           view.textEditable = true;
           if (!prompt) throw new Error('The model returned an empty image prompt.');
           await generateImage(prompt);
@@ -360,25 +563,47 @@ export function openImageTab(options = {}) {
         view.reasoningOpen = !view.reasoningOpen;
       }
 
-      async function attachCurrentImage() {
-        if (view.attaching || !currentImage.value) return;
+      function openFullSize() {
+        const image = currentImage.value;
+        if (!image?.src) return;
+        openImagePreview(image.src, 'Generated image');
+      }
+
+      async function toggleAttachment() {
+        if (view.attaching || !currentImage.value || !props.settings.addToChat) return;
         const messages = getMessages();
-        if (messages.length === 0) {
+        if (messages.length === 0 || view.messageIndex < 0) {
           view.error = 'Open a chat before adding an image.';
           return;
         }
+        const image = currentImage.value;
         view.attaching = true;
         view.error = '';
         try {
-          await attachMessageImage(messages.length - 1, {
-            base64: currentImage.value.base64,
-            mime: currentImage.value.mime,
-            width: currentImage.value.width,
-            height: currentImage.value.height
-          });
-          showToast({ type: 'info', title: 'Image', message: 'Added to chat.' });
+          await ensureImageData(image);
+          if (image.imageId) {
+            await removeMessageImage(view.messageIndex, image.imageId);
+            image.imageId = '';
+            image.record = null;
+            if (image.base64) image.src = `data:${image.mime};base64,${image.base64}`;
+          } else {
+            if (!image.base64) throw new Error('Image data is unavailable.');
+            const record = await attachMessageImage(view.messageIndex, {
+              base64: image.base64,
+              mime: image.mime,
+              width: image.width,
+              height: image.height,
+              prompt: image.prompt,
+              profile: image.profile
+            });
+            image.imageId = record.id;
+            image.record = record;
+            image.mime = record.mime || image.mime;
+            if (Number.isInteger(record.width)) image.width = record.width;
+            if (Number.isInteger(record.height)) image.height = record.height;
+          }
         } catch (error) {
-          view.error = error.message || 'Failed to add image to chat.';
+          view.error = error.message || 'Failed to change the chat image.';
         } finally {
           view.attaching = false;
         }
@@ -386,17 +611,25 @@ export function openImageTab(options = {}) {
 
       function onPromptInput(event) {
         view.promptText = event.target.value;
+        view.promptEdited = true;
+      }
+
+      function selectImage(index) {
+        if (index < 0 || index >= view.images.length) return;
+        view.imageIndex = index;
+        if (!view.promptEdited) view.promptText = currentImage.value?.prompt || '';
+        applyImageDimensions();
       }
 
       function previous() {
         if (!canGoPrevious.value) return;
-        view.imageIndex -= 1;
+        selectImage(view.imageIndex - 1);
       }
 
       async function nextOrGenerate() {
         if (!canGoNext.value) return;
         if (view.imageIndex < view.images.length - 1) {
-          view.imageIndex += 1;
+          selectImage(view.imageIndex + 1);
           return;
         }
         await generateImage(view.promptText.trim());
@@ -408,7 +641,10 @@ export function openImageTab(options = {}) {
         if (imageController) imageController.abort();
       }
 
-      onMounted(start);
+      onMounted(() => {
+        if (props.settings.browse) loadBrowseImages();
+        else start();
+      });
       onBeforeUnmount(() => {
         disposed = true;
         abortWork();
@@ -423,10 +659,13 @@ export function openImageTab(options = {}) {
         canGoPrevious,
         canGoNext,
         canAttach,
+        currentAttached,
+        toggleLabel,
         availableActions,
         actionBusy,
         toggleReasoning,
-        attachCurrentImage,
+        openFullSize,
+        toggleAttachment,
         runAction,
         onPromptInput,
         previous,
@@ -443,7 +682,9 @@ export function openImageTab(options = {}) {
             </button>
             <div class="image-tab-frame">
               <div class="image-tab-canvas" :class="{ placeholder: !currentImage }" :style="canvasStyle">
-                <img v-if="currentImage" :src="currentImage.src" alt="Generated image">
+                <button v-if="currentImage" type="button" class="image-tab-image-open" title="Open image" aria-label="Open image" @click="openFullSize">
+                  <img :src="currentImage.src" alt="Generated image">
+                </button>
                 <p v-else-if="!view.imageGenerating" class="muted">No image yet.</p>
                 <div v-if="view.imageGenerating" class="image-tab-generating">
                   <span>Generating...</span>
@@ -481,7 +722,7 @@ export function openImageTab(options = {}) {
             ></textarea>
           </div>
           <div v-if="canAttach || availableActions.length" class="image-tab-actions">
-            <button v-if="canAttach" type="button" class="btn btn-primary" :disabled="view.attaching" @click="attachCurrentImage">{{ view.attaching ? 'Adding...' : 'Add to chat' }}</button>
+            <button v-if="canAttach" type="button" class="btn btn-primary" :disabled="view.attaching" @click="toggleAttachment">{{ toggleLabel }}</button>
             <button v-for="action in availableActions" :key="action.id" type="button" class="btn btn-secondary" :disabled="actionBusy[action.id]" @click="runAction(action)">{{ actionBusy[action.id] ? (action.busyLabel || action.label) : action.label }}</button>
           </div>
           <p v-if="view.error" class="error">{{ view.error }}</p>

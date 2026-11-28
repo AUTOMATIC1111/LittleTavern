@@ -85,6 +85,18 @@ export function getLifecyclePrompt(key) {
   return requireApp().extensionGetLifecyclePrompt(key);
 }
 
+export function messageImageSrc(image) {
+  return requireApp().extensionMessageImageSrc(image);
+}
+
+export function resolveMessageImageData(image) {
+  return requireApp().extensionResolveMessageImage(image);
+}
+
+export function openImagePreview(src, alt) {
+  requireApp().extensionOpenImagePreview(src, alt);
+}
+
 export function renderMarkdown(text) {
   return requireApp().renderMarkdown(String(text ?? ''));
 }

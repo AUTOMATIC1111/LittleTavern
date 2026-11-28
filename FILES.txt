@@ -50,7 +50,7 @@ public/app/extensions.js: extension bridge, flush runner, tool global and per-ch
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, speaker-aware message finalization, group image rollback, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
-public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, prompt image resolution, reconcile, restore, chat-scoped image URLs, and avatar image methods and computed state
+public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, stored prompt and profile, prompt image resolution, reconcile, restore, chat-scoped image URLs, opening generated images in the image tab, and avatar image methods and computed state
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, font subset selection and stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
@@ -97,7 +97,7 @@ public/components/reorderable-list.js: reusable drag and drop list wrapper with 
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
-public/components/image-tab.js: shared image generation temporary tab with prompt streaming, gallery, add-to-chat, and extension-provided image actions
+public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that attaches to chat and shows reasoning above the composer, message image browsing with stored prompts, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, and shared fonts
@@ -148,7 +148,7 @@ extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, 
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting with a cached per-model message-envelope probe, and session headers
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
-extensions/imagegen-chat/client.js: Generate Image composer button, inline generate_image tool, profile settings, and Context Builder prompt registration
+extensions/imagegen-chat/client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, profile settings, and Context Builder prompt registration
 extensions/local-history/client.js: local history extension client
 extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, and impersonation context action
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab

@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { addMessageImage, base64ToBlob, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
+import { openImageTab } from '../components/image-tab.js';
 import { assertChatWritable } from './guards.js';
 
 const imageMemory = new Map();
@@ -139,6 +140,8 @@ export const imagesMethods = {
       height: Number.isInteger(image.height) ? image.height : null,
       createdAt: new Date().toISOString()
     };
+    if (typeof image.prompt === 'string' && image.prompt.trim()) record.prompt = image.prompt.trim();
+    if (typeof image.profile === 'string' && image.profile.trim()) record.profile = image.profile.trim();
     const imageMime = upload.mime || mime;
     rememberImage(record.id, blob, `data:${imageMime};base64,${image.base64}`);
     this.serverImages.add(record.id);
@@ -297,6 +300,37 @@ export const imagesMethods = {
   },
   messageImageSrc(image) {
     return imageMemory.get(image?.id)?.dataUrl || chatImageUrl(this.selectedCharacter?.id, image?.path, this.chatImageChatName());
+  },
+  extensionMessageImageSrc(image) {
+    return this.messageImageSrc(image);
+  },
+  async extensionResolveMessageImage(image) {
+    if (!image || typeof image !== 'object') return { src: '', base64: '', mime: 'image/png' };
+    const src = this.messageImageSrc(image);
+    if (typeof image.base64 === 'string' && image.base64) {
+      return { src: src || `data:${image.mime || 'image/png'};base64,${image.base64}`, base64: image.base64, mime: image.mime || 'image/png' };
+    }
+    const dataUrl = await this.resolveImageDataUrl(image);
+    const comma = dataUrl.indexOf(',');
+    const mimeMatch = /^data:([^;,]+)/.exec(dataUrl);
+    return {
+      src: dataUrl || src,
+      base64: comma >= 0 ? dataUrl.slice(comma + 1) : '',
+      mime: mimeMatch?.[1] || image.mime || 'image/png'
+    };
+  },
+  extensionOpenImagePreview(src, alt) {
+    if (!src) return;
+    this.imageDialogSrc = src;
+    this.imageDialogAlt = alt || 'Image';
+    this.imageDialogOpen = true;
+  },
+  openMessageImage(index, image) {
+    if (image && typeof image.prompt === 'string' && image.prompt.trim()) {
+      openImageTab({ browse: { messageIndex: index, imageId: image.id } });
+      return;
+    }
+    this.openImageDialog(image);
   },
   openImageDialog(image) {
     const src = this.messageImageSrc(image);
