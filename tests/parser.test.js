@@ -78,10 +78,19 @@ test('renders inline formatting and line breaks', () => {
 
 test('renders fenced code blocks and lists', () => {
   const html = parseMarkdown('```js\nconst value = 1 < 2;\n```\n\n- one\n- two');
+  assert.ok(html.includes('class="markdown-code-frame"'));
   assert.ok(html.includes('<pre class="markdown-code-block">'));
+  assert.ok(html.includes('data-code-action="download"'));
+  assert.ok(html.includes('data-code-action="copy"'));
+  assert.ok(html.includes('data-code-action="collapse"'));
   assert.ok(html.includes('&lt; 2'));
   assert.ok(html.includes('<ul>'));
   assert.ok(html.includes('<li>one</li>'));
+});
+
+test('numbers fenced code block lines', () => {
+  const html = parseMarkdown('```js\na\nb\nc\n```');
+  assert.ok(html.includes('class="code-block-gutter" aria-hidden="true"><span>1</span><span>2</span><span>3</span>'));
 });
 
 test('renders tables without outer pipes', () => {

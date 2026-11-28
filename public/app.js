@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
+import { installCodeBlockActions } from './code-blocks.js';
 import { api as extensionApi } from './api.js';
 import { startExtensions } from './extension-core/loader.js';
 import { registerSpeakerTool } from './group-chat.js';
@@ -206,6 +207,7 @@ app.directive('autosize', {
 });
 
 export function mountApp() {
+  installCodeBlockActions();
   window.tavern = extensionApi;
   app.component('editable-picker', EditablePicker);
   app.component('slider-input', SliderInput);

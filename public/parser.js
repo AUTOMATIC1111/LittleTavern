@@ -750,7 +750,9 @@ export class MarkdownStreamParser {
       if (svg !== null) return svg ? sanitizeHtml(svg, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }) : '';
       const codeEscaped = content.map(escapeHtml).join('\n');
       const langEscaped = escapeHtml(lang);
-      return `<pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre>`;
+      const lineCount = Math.max(content.length, 1);
+      const gutter = Array.from({ length: lineCount }, (_, index) => `<span>${index + 1}</span>`).join('');
+      return `<div class="markdown-code-frame"><div class="code-block-lines"><div class="code-block-gutter" aria-hidden="true">${gutter}</div><pre class="markdown-code-block"><code class="language-${langEscaped}">${codeEscaped}</code></pre></div><div class="code-block-actions"><button type="button" class="message-action code-block-action" data-code-action="download" title="Download code" aria-label="Download code"><span class="icon icon-code-download" aria-hidden="true"></span></button><button type="button" class="message-action code-block-action" data-code-action="copy" title="Copy code" aria-label="Copy code"><span class="icon icon-code-copy" aria-hidden="true"></span></button><button type="button" class="message-action code-block-action code-block-collapse" data-code-action="collapse" title="Collapse code" aria-label="Collapse code" aria-expanded="true"><span class="icon icon-code-collapse" aria-hidden="true"></span></button></div></div>`;
     }
     if (type === 'html') {
       return sanitizeHtml(content.join('\n'), { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata });

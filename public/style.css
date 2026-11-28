@@ -310,6 +310,10 @@ select:focus-visible {
 .icon-export { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M3%206h4.5v2.5H5.5v8h13v-8h-2V6H21v13h-8.5L8%2022.2V19H3V6Z%22%2F%3E%3Cpath%20d%3D%22M10.6%2013.8h2.8V7.3h2.8L12%202.5%207.8%207.3h2.8v6.5Z%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-delete { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M9.5%202.5h5l.8%202H20v2H4v-2h4.7l.8-2Z%22%3E%3C%2Fpath%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M5.5%208h13l-.9%2011.5a2%202%200%200%201-2%202H8.4a2%202%200%200%201-2-2L5.5%208Zm3.2%202.8v7.4h1.3v-7.4H8.7Zm2.65%200v7.4h1.3v-7.4h-1.3Zm2.65%200v7.4h1.3v-7.4H14Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
 .icon-expand { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M4%204h6v2H6v4H4V4Zm10%200h6v6h-2V6h-4V4ZM4%2014h2v4h4v2H4v-6Zm14%200h2v6h-6v-2h4v-4Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.icon-code-copy { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20opacity%3D%220.4%22%20d%3D%22M4%203h12v3H7v12H4V3Z%22%2F%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M8%207h12v14H8V7Zm3%203.5v1.8h6v-1.8h-6Zm0%203.5v1.8h4v-1.8h-4Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-code-download { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M10.6%203h2.8v7h2.8L12%2014.8%207.8%2010h2.8V3Z%22%2F%3E%3Cpath%20opacity%3D%220.38%22%20d%3D%22M4%2013.5h2.5V18h11v-4.5H20V19a1.5%201.5%200%200%201-1.5%201.5h-13A1.5%201.5%200%200%201%204%2019v-5.5Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-code-collapse { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M6.5%205.5L12%2011l5.5-5.5-1.9-1.9L12%207.2%208.4%203.6%206.5%205.5Zm11%2013L12%2013l-5.5%205.5%201.9%201.9%203.6-3.6%203.6%203.6%201.9-1.9Z%22%2F%3E%3C%2Fsvg%3E"); }
+.markdown-code-frame.is-collapsed .code-block-collapse .icon { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M12%203.2L6.5%208.7l1.9%201.9L12%207l3.6%203.6%201.9-1.9L12%203.2Zm0%2017.6l-5.5-5.5%201.9-1.9L12%2017l3.6-3.6%201.9%201.9-5.5%205.5Z%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-eye { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M12%205C6.5%205%202%209%201%2012c1%203%205.5%207%2011%207s10-4%2011-7c-1-3-5.5-7-11-7Zm0%202.2c2.9%200%205.5%202%206.8%204.8-1.3%202.8-3.9%204.8-6.8%204.8S6.5%2014.8%205.2%2012C6.5%209.2%209.1%207.2%2012%207.2Z%22%3E%3C%2Fpath%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.6%22%3E%3C%2Fcircle%3E%3C%2Fsvg%3E"); }
 .icon-actions-dropdown { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Ccircle%20cx%3D%225.2%22%20cy%3D%2212%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2211.5%22%20cy%3D%2212%22%20r%3D%222.1%22%2F%3E%3Ccircle%20cx%3D%2218.6%22%20cy%3D%2212%22%20r%3D%222.7%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-actions-default { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%225%22%3E%3C%2Fcircle%3E%3C%2Fsvg%3E"); }
@@ -2775,19 +2779,122 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--accent);
 }
 
-.markdown-code-block {
+.markdown-code-frame {
+  position: relative;
   margin: 0.6em 0;
+}
+
+.code-block-lines {
+  display: flex;
+  align-items: stretch;
+}
+
+.code-block-gutter {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0.5rem;
+  background: rgba(26, 32, 41, 0.9);
+  border: 1px solid rgba(93, 120, 160, 0.18);
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  color: #5f6b7e;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: right;
+  user-select: none;
+}
+
+.markdown-code-block {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   padding: 0.75rem;
   overflow-x: auto;
-  background: rgba(16, 19, 26, 0.55);
-  border: 1px solid var(--border);
+  background: #14181ee5;
+  border: 1px solid rgba(93, 120, 160, 0.18);
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.markdown-code-frame.is-collapsed .code-block-gutter {
+  display: none;
+}
+
+.markdown-code-frame.is-collapsed .markdown-code-block {
+  max-height: calc(1.5em + 1.1rem + 2px);
+  padding: 0.55rem 0.75rem;
+  border-left: 1px solid rgba(93, 120, 160, 0.18);
   border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.markdown-code-frame.is-truncated::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 0.6rem;
+  background: linear-gradient(to bottom, rgba(16, 19, 26, 0) 0%, rgba(16, 19, 26, 0.28) 45%, rgba(16, 19, 26, 0.87) 100%);
+  border-radius: 0 0 var(--radius) var(--radius);
+  pointer-events: none;
 }
 
 .markdown-code-block code {
   padding: 0;
   background: transparent;
   white-space: pre;
+}
+
+.code-block-actions {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.08rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.markdown-code-frame:hover .code-block-actions,
+.markdown-code-frame:focus-within .code-block-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .code-block-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.code-block-action {
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+}
+
+.code-block-action .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.code-block-action.is-done {
+  color: var(--success);
+}
+
+.code-block-action.is-done .icon {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M9.2%2017.6%203.6%2012l1.8-1.8%203.8%203.8L18.6%204.6%2020.4%206.4%209.2%2017.6Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E");
 }
 
 .markdown-spacer {
