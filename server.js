@@ -28,9 +28,11 @@ import {
   warmCharacterIndexes
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
-import { prefetchExtensionAssets } from './lib/asset-cache.js';
+import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
+import { clearFontFiles, findFontFile, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionRequest } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
+import { serializeByKey } from './lib/serialize.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.js';
@@ -119,7 +121,10 @@ const MIME_TYPES = {
   '.gif': 'image/gif',
   '.avif': 'image/avif',
   '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf'
 };
 
 async function readJsonOrSend(request, response) {
@@ -1114,6 +1119,8 @@ async function serveStyles(request, response) {
   }
 
   const user = await resolveUser(request);
+  const fontCss = await fontCssForUser(user);
+  if (fontCss) css += `\n\n/* extension fonts */\n${fontCss}\n`;
   for (const style of await readExtensionStyles(user)) {
     css += `\n\n/* ${style.source} */\n${style.content}\n`;
   }
@@ -1132,6 +1139,59 @@ async function serveStyles(request, response) {
     return;
   }
   sendBuffer(response, 200, Buffer.from(css, 'utf8'), headers);
+}
+
+const FONT_FILE = /^\/api\/fonts\/([a-z0-9][a-z0-9._-]{0,199})$/;
+
+async function serveFont(request, response, pathname) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+  const match = FONT_FILE.exec(pathname);
+  if (!match) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+  const font = await findFontFile(match[1]);
+  if (!font) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+  const readFont = async () => {
+    const target = await ensureFontAsset(font);
+    const stats = await fs.stat(target);
+    const data = await fs.readFile(target);
+    return { stats, data };
+  };
+  let result;
+  try {
+    result = await readFont();
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      sendJson(response, error.status || 503, { error: error.message });
+      return;
+    }
+    try {
+      result = await readFont();
+    } catch (retryError) {
+      const status = retryError.status || (retryError.code === 'ENOENT' ? 404 : 503);
+      sendJson(response, status, { error: retryError.message });
+      return;
+    }
+  }
+  const etag = entityEtag(result.stats);
+  if (etagMatches(request, etag)) {
+    response.writeHead(304, { ETag: etag });
+    response.end();
+    return;
+  }
+  sendBuffer(response, 200, result.data, {
+    'Content-Type': MIME_TYPES[`.${font.extension}`] || 'application/octet-stream',
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'ETag': etag,
+    'X-Content-Type-Options': 'nosniff'
+  });
 }
 
 async function serveStaticFile(request, response, root, relative) {
@@ -1268,6 +1328,37 @@ async function handleApi(request, response, pathname) {
     return;
   }
 
+  if (pathname === '/api/fonts/subsets') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    sendJson(response, 200, { required: await requiredFontSubsets() });
+    return;
+  }
+
+  if (pathname === '/api/fonts/refresh' || pathname === '/api/fonts/clear') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    try {
+      await serializeByKey('font-cache', async () => {
+        if (pathname === '/api/fonts/refresh') await refreshFonts(user);
+        else await clearFontFiles();
+      });
+      sendJson(response, 200, { ok: true });
+    } catch (error) {
+      console.error(error);
+      sendJson(response, 500, { error: error.message });
+    }
+    return;
+  }
+
   if (pathname === '/api/ui-settings') {
     const user = await requireUser(request, response);
     if (!user) return;
@@ -1281,6 +1372,7 @@ async function handleApi(request, response, pathname) {
       const body = parsed.body;
       try {
         sendJson(response, 200, { settings: await saveUiSettings(user, body) });
+        prefetchFontsForUser(user).catch(error => console.error(error.message));
       } catch (error) {
         sendJson(response, 400, { error: error.message });
       }
@@ -1560,6 +1652,13 @@ const server = http.createServer(async (request, response) => {
       await serveStyles(request, response);
       return;
     }
+    if (url.pathname.startsWith('/api/fonts/')
+      && url.pathname !== '/api/fonts/refresh'
+      && url.pathname !== '/api/fonts/clear'
+      && url.pathname !== '/api/fonts/subsets') {
+      await serveFont(request, response, url.pathname);
+      return;
+    }
     if (url.pathname.startsWith('/extensions/')) {
       await serveExtensionAsset(request, response, url.pathname);
       return;
@@ -1617,6 +1716,7 @@ server.listen(PORT, HOST, async () => {
   const address = server.address();
   const port = address && typeof address === 'object' ? address.port : PORT;
   console.log(`Little Tavern listening on http://${HOST}:${port}`);
+  startFontCatalog().catch(error => console.error(error.message));
   try {
     await warmCharacterIndexes(await listUsers());
   } catch (error) {

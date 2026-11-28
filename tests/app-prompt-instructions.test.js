@@ -219,6 +219,88 @@ test('keeps inline tool definitions in impersonation prompts', async () => {
   }
 });
 
+test('uses the macro definitions and single macro wrappers with their role', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  doc.merge = 'off';
+  doc.macroDefinitionsMessage = { enabled: true, before: '<Macros>\nCUSTOM INTRO\n\nWrite exactly like this:\n{{macro_example}}\n\n', after: '\nCUSTOM END\n</Macros>', role: 'assistant' };
+  doc.macroMessage = { enabled: true, before: '<Macro>\n', after: '\n</Macro>\n' };
+  app.contextDoc = doc;
+  app.toolsDraft = { inline_note: true };
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return 'noted';
+    }
+  });
+
+  try {
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    const definitions = built.messages.find(message => (
+      typeof message.content === 'string' && message.content.includes('inline_note: Take an inline note.')
+    ));
+    assert.ok(definitions);
+    assert.equal(definitions.role, 'assistant');
+    assert.match(definitions.content, /^<Macros>\nCUSTOM INTRO/);
+    assert.doesNotMatch(definitions.content, /You can include scene macros/);
+    assert.match(definitions.content, /Write exactly like this:\n<inline_note>example<\/inline_note>/);
+    assert.doesNotMatch(definitions.content, /\{\{macro_example\}\}/);
+    assert.match(definitions.content, /<Macro>\ninline_note: Take an inline note\./);
+    assert.match(definitions.content, /<\/Macro>\n\nCUSTOM END\n<\/Macros>$/);
+  } finally {
+    unregister();
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('uses the default macro wrappers while their overrides are off', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  doc.merge = 'off';
+  doc.macroDefinitionsMessage = { enabled: false, before: '<Macros>\nCUSTOM OFF\n\n', after: '\nCUSTOM OFF END\n</Macros>', role: 'assistant' };
+  doc.macroMessage = { enabled: false, before: '<Macro>\nOFF\n', after: '\nOFF END\n</Macro>\n' };
+  app.contextDoc = doc;
+  app.toolsDraft = { inline_note: true };
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return 'noted';
+    }
+  });
+
+  try {
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    const definitions = built.messages.find(message => (
+      typeof message.content === 'string' && message.content.includes('inline_note: Take an inline note.')
+    ));
+    assert.ok(definitions);
+    assert.equal(definitions.role, 'system');
+    assert.match(definitions.content, /^<Macros>\nYou can include scene macros/);
+    assert.doesNotMatch(definitions.content, /CUSTOM OFF/);
+    assert.match(definitions.content, /<Macro>\ninline_note: Take an inline note\./);
+    assert.doesNotMatch(definitions.content, /OFF END/);
+  } finally {
+    unregister();
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('uses the character context builder override for prompts', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });

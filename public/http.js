@@ -155,6 +155,9 @@ export const api = {
   setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),
   uiSettings: () => request('/api/ui-settings'),
   saveUiSettings: settings => jsonRequest('/api/ui-settings', 'PUT', settings),
+  fontSubsets: () => request('/api/fonts/subsets'),
+  refreshFonts: () => jsonRequest('/api/fonts/refresh', 'POST', {}),
+  clearFontCache: () => jsonRequest('/api/fonts/clear', 'POST', {}),
   contexts: () => request('/api/context'),
   saveContexts: payload => jsonRequest('/api/context', 'PUT', payload)
 };

@@ -1242,6 +1242,43 @@
                       <textarea v-autosize v-model="contextDoc.groupCharacterMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                     </div>
                   </article>
+                  <article v-if="contextDoc.macroDefinitionsMessage" class="context-prompt" :class="{ 'changed-field': contextMacroDefinitionsMessageChanged() }">
+                    <div class="context-handle">
+                      <button type="button" class="context-toggle" :class="{ on: contextDoc.macroDefinitionsMessage.enabled === true }" :aria-pressed="contextDoc.macroDefinitionsMessage.enabled === true" :title="contextDoc.macroDefinitionsMessage.enabled === true ? 'Use these wrappers' : 'Use the default wrappers'" @click="toggleContextMacroDefinitions">{{ contextDoc.macroDefinitionsMessage.enabled === true ? 'ON' : 'OFF' }}</button>
+                    </div>
+                    <div class="context-prompt-main">
+                      <div class="context-prompt-head">
+                        <span class="context-prompt-title" title="Wraps the generated inline macro definitions. Use {{macro_example}} where the shortest example should appear. Every single macro is inserted between these texts.">Macro Definitions</span>
+                        <button v-if="contextMacroDefinitionsRevertable()" type="button" class="icon-button is-sm context-revert" title="Revert to default" aria-label="Revert to default" @click="revertMacroDefinitions">
+                          <span class="icon icon-refresh" aria-hidden="true"></span>
+                        </button>
+                        <span class="spacer"></span>
+                        <div class="segmented" role="group" aria-label="Macro definitions role">
+                          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.macroDefinitionsMessage.role === option.id }" :aria-pressed="contextDoc.macroDefinitionsMessage.role === option.id" title="Role used for the macro definitions block" @click="setContextMacroDefinitionsField('role', option.id)">{{ option.label }}</button>
+                        </div>
+                      </div>
+                      <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroDefinitionsField('before', $event.target.value)"></textarea>
+                      <div class="context-system-message-label">Generated macro definitions</div>
+                      <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after" @input="setContextMacroDefinitionsField('after', $event.target.value)"></textarea>
+                    </div>
+                  </article>
+                  <article v-if="contextDoc.macroMessage" class="context-prompt" :class="{ 'changed-field': contextMacroMessageChanged() }">
+                    <div class="context-handle">
+                      <button type="button" class="context-toggle" :class="{ on: contextDoc.macroMessage.enabled === true }" :aria-pressed="contextDoc.macroMessage.enabled === true" :title="contextDoc.macroMessage.enabled === true ? 'Use this wrapper' : 'Use the default wrapper'" @click="toggleContextMacroMessage">{{ contextDoc.macroMessage.enabled === true ? 'ON' : 'OFF' }}</button>
+                    </div>
+                    <div class="context-prompt-main">
+                      <div class="context-prompt-head">
+                        <span class="context-prompt-title" title="Wraps each generated macro definition. The role comes from Macro Definitions.">Single Macro Definition</span>
+                        <button v-if="contextMacroMessageRevertable()" type="button" class="icon-button is-sm context-revert" title="Revert to default" aria-label="Revert to default" @click="revertMacroMessage">
+                          <span class="icon icon-refresh" aria-hidden="true"></span>
+                        </button>
+                        <span class="spacer"></span>
+                      </div>
+                      <textarea v-autosize :value="contextDoc.macroMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroMessageField('before', $event.target.value)"></textarea>
+                      <div class="context-system-message-label">Single macro entry</div>
+                      <textarea v-autosize :value="contextDoc.macroMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after" @input="setContextMacroMessageField('after', $event.target.value)"></textarea>
+                    </div>
+                  </article>
                   <extension-anchor name="context.prompts.after"></extension-anchor>
                 </div>
                 </div>
@@ -1286,6 +1323,26 @@
                       </span>
                       <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale"></slider-input>
                     </label>
+                    <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('fontSubsets') }">
+                      <span class="settings-field-head">
+                        <span>Font Subsets</span>
+                      </span>
+                      <small>Choose which writing systems extension fonts download. Extensions can require additional subsets, which are always included when the font provides them.</small>
+                      <div class="font-subset-grid">
+                        <label v-for="subset in fontSubsetOptions" :key="subset.id" class="font-subset-option" :title="fontSubsetRequiredFamilies(subset.id).length ? `Required for ${fontSubsetRequiredFamilies(subset.id).join(', ')}` : ''">
+                          <input type="checkbox" :checked="settingsDraft.fontSubsets.includes(subset.id)" @change="toggleFontSubset(subset.id)">
+                          <span>{{ subset.label }}</span>
+                        </label>
+                      </div>
+                      <p v-if="requiredFontSubsets.length" class="font-subset-required-note">
+                        Required by extensions:
+                        <span v-for="(item, index) in requiredFontSubsets" :key="item.id">{{ index > 0 ? ', ' : '' }}{{ fontSubsetLabel(item.id) }} for {{ item.families.join(', ') }}</span>
+                      </p>
+                      <div class="font-subset-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="fontCacheBusy" @click="refreshFonts">Refresh fonts</button>
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="fontCacheBusy" @click="clearFontCache">Clear font cache</button>
+                      </div>
+                    </div>
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
                       <span>Custom CSS</span>
                       <small>Applied to the whole app.</small>

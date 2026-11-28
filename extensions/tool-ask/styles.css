@@ -10,497 +10,9 @@
   - The card keeps its existing .ask-card, .ask-card-<status>, data-* attributes,
     .ask-option, and timer markup.
 
-  Fonts are declared as extension assets in manifest.json, downloaded at
-  server startup, and served from /api/extensions/tool-ask/font/.
+  Fonts are declared in manifest.json as shared app fonts, downloaded at
+  server startup, and served from /api/fonts/.
 */
-
-/* Self-hosted font files */
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-f626b95c1efa95cf.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-891951df5e8b5b0f.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-f626b95c1efa95cf.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-891951df5e8b5b0f.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Chakra Petch';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-3b237255d05e4016.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Chakra Petch';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-ce5095dc1cb200aa.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Courier Prime';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-efbea074e3d87eec.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Courier Prime';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-f09844e1f4fe9e67.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Courier Prime';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-b7ce6854b9082533.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Courier Prime';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-5c7ae1cc9aae1834.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-d567f93b8ef2fdc5.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-1fac78d865686e4e.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-ac89a08a6e022ad4.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-20ce4189b9e41b34.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-ac89a08a6e022ad4.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-20ce4189b9e41b34.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-d160e20920ae4d65.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-e2291e842cf5af16.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-d160e20920ae4d65.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-e2291e842cf5af16.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-d160e20920ae4d65.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'IBM Plex Sans';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-e2291e842cf5af16.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'IM Fell English';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-8fc678575e83868f.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'IM Fell English';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-248300df1647bec4.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Limelight';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-2c8cd93b1c713d56.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Limelight';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-ba3e86ecc0e1ce14.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Marcellus';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-1d5a9870851a0dac.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Marcellus';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-8a539799d12e3a14.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Noto Sans Runic';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-ac50f4385f4d58c9.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Noto Sans Runic';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-d39e25e15b1c840c.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-99016932b273efa7.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-571f3457dab507b6.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-99016932b273efa7.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-571f3457dab507b6.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-99016932b273efa7.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Oswald';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-571f3457dab507b6.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-4f6a4778dcb42d51.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: italic;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-8176ed854ef40b2c.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-42898ad49a6b23f3.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-e0c764a8e9e1cce9.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-42898ad49a6b23f3.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Playfair Display';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-e0c764a8e9e1cce9.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Share Tech Mono';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-41e6b9f297f7d9a2.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Space Mono';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-44ad50c760fa8f5b.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Space Mono';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-fb4a81a2d0a893e5.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Space Mono';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-52edd9a8959ec3e6.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Space Mono';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-2d46bd159b53f55c.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Special Elite';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-5ab1c7e4d8574a18.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Special Elite';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-770493d84cbb753c.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Tilt Neon';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-f6ae66a7a5689a7d.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'Tilt Neon';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-538a8fd6d7568ebe.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'UnifrakturCook';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-3304757748716ece.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'VT323';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-4435f062ebe744d0.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: 'VT323';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/api/extensions/tool-ask/font/font-8ddbebcc10481541.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 
 /* Default timer fill. Styles that use clip-path or other timer art override this. */
 .ask-timer-fill {
@@ -8657,11 +8169,9 @@
   font-size: 1.08rem;
 }
 
-
 /* ============================ second collection ============================ */
 
 /* === ask group: haiku === */
-
 
 .ask-group-haiku .ask-card {
   position: relative;
@@ -8713,7 +8223,6 @@
   gap: 0.7rem;
 }
 
-
 .ask-group-haiku .ask-timer {
   position: relative;
   flex: 1 1 0;
@@ -8740,10 +8249,7 @@
   font-size: 0.85rem;
 }
 
-
-
 /* === ask group: fable === */
-
 
 :where(.ask-group-fable) .ask-card {
   position: relative;
@@ -8845,8 +8351,6 @@
   }
 }
 
-
-
 /* === ask group: opus === */
 
 .ask-group-opus .ask-card{position:relative;width:100%;line-height:1.4;margin:.4rem 0}
@@ -8862,8 +8366,6 @@
 @keyframes askPulse{50%{opacity:.55}}
 @keyframes askIn{from{opacity:0;transform:translateY(4px)}}
 .ask-group-opus .ask-status{animation:askIn .3s ease}
-
-
 
 /* === ask group: muse === */
 
@@ -8892,8 +8394,6 @@
   width: 100%;
   clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
 }
-
-
 
 /* === bounty (claude-haiku-5.5-high / bounty) === */
 .ask-style-bounty .ask-card {
@@ -8973,7 +8473,6 @@
 .ask-style-bounty .ask-timer-text { font: 600 0.95rem 'Oswald', sans-serif; color: #2b1d12; }
 .ask-style-bounty .ask-status { font: 600 0.8rem 'Oswald', sans-serif; letter-spacing: 0.15em; text-transform: uppercase; color: #7a1b12; }
 
-
 /* === eldritch (claude-haiku-5.5-high / eldritch) === */
 .ask-style-eldritch .ask-card {
   gap: 0.9rem;
@@ -9038,7 +8537,6 @@
 }
 .ask-style-eldritch .ask-timer-text { font: 400 0.95rem 'IM Fell English', serif; color: #9ccdab; }
 .ask-style-eldritch .ask-status { font: italic 1rem 'IM Fell English', serif; color: #c99d9d; }
-
 
 /* === medical (claude-haiku-5.5-high / medical) === */
 .ask-style-medical .ask-card {
@@ -9132,7 +8630,6 @@
 }
 .ask-style-medical .ask-status { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #b42323; }
 
-
 /* === wuxia (claude-haiku-5.5-high / wuxia) === */
 .ask-style-wuxia .ask-card {
   gap: 0.9rem;
@@ -9224,7 +8721,6 @@
 .ask-style-wuxia .ask-timer-text { font: 500 0.95rem 'Crimson Pro', serif; color: #e8d2a4; }
 .ask-style-wuxia .ask-status { font: italic 400 0.95rem 'Crimson Pro', serif; color: #bda98a; }
 
-
 /* === steampunk (claude-haiku-5.5-high / steampunk) === */
 .ask-style-steampunk .ask-card {
   gap: 0.9rem;
@@ -9311,7 +8807,6 @@
 .ask-style-steampunk .ask-timer-text { font: 700 0.95rem 'Oswald', sans-serif; letter-spacing: 0.1em; color: #f0cd8a; }
 .ask-style-steampunk .ask-status { font-size: 0.9rem; color: #e0a95b; }
 
-
 /* === pulp (claude-haiku-5.5-high / pulp) === */
 .ask-style-pulp .ask-card {
   gap: 0.9rem;
@@ -9391,7 +8886,6 @@
 }
 .ask-style-pulp .ask-timer-text { font-size: 1.2rem; font-weight: 700; color: #111; }
 .ask-style-pulp .ask-status { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #e0242b; }
-
 
 /* === synthwave (claude-haiku-5.5-high / synthwave) === */
 .ask-style-synthwave .ask-card {
@@ -9508,7 +9002,6 @@
 }
 .ask-style-synthwave .ask-status { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #ff7a9c; }
 
-
 /* === boudoir (claude-haiku-5.5-high / boudoir) === */
 .ask-style-boudoir .ask-card {
   isolation: isolate;
@@ -9591,7 +9084,6 @@
 }
 .ask-style-boudoir .ask-timer-text { font: italic 400 0.95rem 'Playfair Display', serif; color: #e7a98a; }
 .ask-style-boudoir .ask-status { font: italic 400 1rem 'Playfair Display', serif; color: #e7a98a; }
-
 
 /* === leather (claude-haiku-5.5-high / leather) === */
 .ask-style-leather .ask-card {
@@ -9691,7 +9183,6 @@
 }
 .ask-style-leather .ask-timer-text { font: 600 0.95rem 'Oswald', sans-serif; letter-spacing: 0.1em; color: #d42a33; }
 .ask-style-leather .ask-status { font: 600 0.8rem 'Oswald', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #d42a33; }
-
 
 /* === corruption (claude-haiku-5.5-high / corruption) === */
 @keyframes corruption-miasma-drift {
@@ -9878,7 +9369,6 @@
   opacity: 0.35;
 }
 
-
 /* === pact (claude-haiku-5.5-high / pact) === */
 .ask-style-pact .ask-card {
   isolation: isolate;
@@ -9976,7 +9466,6 @@
 }
 .ask-style-pact .ask-timer-text { font: italic 400 0.95rem 'IM Fell English', serif; color: #c4262e; }
 .ask-style-pact .ask-status { font: italic 400 1rem 'IM Fell English', serif; color: #c8b8a6; }
-
 
 /* === deepsea (claude-haiku-5.5-high / deepsea) === */
 @keyframes deepsea-sweep {
@@ -10080,7 +9569,6 @@
 .ask-style-deepsea .ask-timer-text { font: 500 0.95rem 'Share Tech Mono', monospace; color: #7ff5ea; }
 .ask-style-deepsea .ask-status { font: 500 0.8rem 'Share Tech Mono', monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #ff8b7a; }
 
-
 /* === atomic50s (claude-haiku-5.5-high / atomic50s) === */
 .ask-style-atomic50s .ask-card {
   isolation: isolate;
@@ -10167,7 +9655,6 @@
 }
 .ask-style-atomic50s .ask-timer-text { font: 700 0.95rem 'IBM Plex Sans', sans-serif; color: #1ea7a0; }
 .ask-style-atomic50s .ask-status { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #c2306b; }
-
 
 /* === masseffect (claude-fable-5.1-high / rpgui) === */
 .ask-style-masseffect .ask-card {
@@ -10277,7 +9764,6 @@
 }
 .ask-style-masseffect .ask-status-timeout { color: #f7768e; }
 
-
 /* === gothic (claude-fable-5.1-high / gothic) === */
 .ask-style-gothic .ask-card {
   font-family: 'Crimson Pro', Georgia, serif;
@@ -10351,7 +9837,6 @@
   color: #b3243a;
 }
 .ask-style-gothic .ask-status { font-style: italic; color: #9a7f86; }
-
 
 /* === glitch (claude-fable-5.1-high / glitch) === */
 .ask-style-glitch .ask-card {
@@ -10437,7 +9922,6 @@
 .ask-style-glitch .ask-status { order: 4; color: #ff2bd6; font-size: 0.85rem; }
 .ask-style-glitch .ask-status::before { content: "ERR :: "; color: #2ac3de; }
 
-
 /* === wildwest (claude-fable-5.1-high / wildwest) === */
 .ask-style-wildwest .ask-card {
   font-family: 'Special Elite', 'Courier Prime', monospace;
@@ -10489,7 +9973,6 @@
   text-transform: uppercase;
   color: #8a2a1a;
 }
-
 
 /* === forum (claude-fable-5.1-high / forum) === */
 .ask-style-forum .ask-card {
@@ -10570,7 +10053,6 @@
 }
 .ask-style-forum .ask-status-canceled { background: #eceff3; border-color: #d5dbe4; color: #5c6675; }
 
-
 /* === diary (claude-fable-5.1-high / diary) === */
 .ask-style-diary .ask-card {
   font-family: 'Caveat', cursive;
@@ -10630,7 +10112,6 @@
 .ask-style-diary .ask-timer-text::before { content: "time left: "; }
 .ask-style-diary .ask-status { margin-top: 0; line-height: 28px; font-size: 1.2rem; color: #d9463e; }
 
-
 /* === advguild (claude-opus-5.5-low / 6 / quest) === */
 .ask-style-advguild .ask-card{font-family:'Crimson Pro',serif;font-size:1.05rem;color:#ecdcb8;background:linear-gradient(180deg,#3a2a1a,#2a1d12);border:2px solid #b8893c;border-radius:4px;padding:1.2rem 1.3rem 1.1rem;box-shadow:inset 0 0 0 4px #2a1d12,inset 0 0 0 5px #b8893c66,0 4px 16px #000a}
 .ask-style-advguild .ask-label{font-family:'Marcellus',serif;color:#f0c46a;font-size:.8rem;letter-spacing:.3em;text-transform:uppercase;display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem}
@@ -10652,7 +10133,6 @@
 .ask-style-advguild .ask-status::before{content:"Quest failed — "}
 .ask-style-advguild .ask-status-canceled::before{content:"Quest abandoned — "}
 
-
 /* === xianxia (claude-opus-5.5-low / 12 / xianxia) === */
 .ask-style-xianxia .ask-card{font-family:'Marcellus',serif;color:#eaf6ff;background:radial-gradient(ellipse at 50% 0,#4a6aa855,transparent 60%),linear-gradient(180deg,#141a30,#0a0e1c);border:1px solid #a8d8ff55;border-radius:16px;padding:1.4rem 1.3rem 1.1rem;box-shadow:0 0 30px #7ac8ff22,inset 0 0 0 1px #ffe8a822}
 .ask-style-xianxia .ask-card::before{content:"";position:absolute;top:-1px;left:20%;right:20%;height:2px;background:linear-gradient(90deg,transparent,#ffe8a8,transparent)}
@@ -10670,7 +10150,6 @@
 .ask-style-xianxia .ask-timer-text{color:#ffe8a8;font-size:.85rem}
 .ask-style-xianxia .ask-timer-text::before{content:"✦ "}
 .ask-style-xianxia .ask-status{margin-top:1rem;text-align:center;color:#a8b8d8;font-style:italic}
-
 
 /* === hypno (claude-opus-5.5-low / 23 / hypno) === */
 .ask-style-hypno .ask-card{font-family:'Tilt Neon',sans-serif;color:#ffe0ff;background:#06000a;border:1px solid #c83aff66;border-radius:18px;padding:1.6rem 1.3rem 1.2rem;overflow:hidden;text-align:center}
@@ -10693,9 +10172,7 @@
 .ask-style-hypno .ask-status{margin-top:1rem;color:#c88ad8;font-style:italic}
 .ask-style-hypno .ask-status::before{content:"…and wake. "}
 
-
 @keyframes spin{to{transform:rotate(360deg)}}
-
 
 /* === folkhorror (claude-opus-5.5-low / 26 / folk) === */
 .ask-style-folkhorror .ask-card{font-family:'Crimson Pro',serif;font-size:1.06rem;color:#2a2418;background:#f6f0e0;padding:1.4rem 1.4rem 1.2rem;border:14px solid transparent;border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Crect width='42' height='42' fill='%23f6f0e0'/%3E%3Cpath d='M0 7l7-7 7 7-7 7zM14 7l7-7 7 7-7 7zM28 7l7-7 7 7-7 7zM0 35l7-7 7 7-7 7zM14 35l7-7 7 7-7 7zM28 35l7-7 7 7-7 7zM0 21l7-7 7 7-7 7zM28 21l7-7 7 7-7 7z' fill='%23b8201a'/%3E%3Cpath d='M7 4l3 3-3 3-3-3zM21 4l3 3-3 3-3-3zM35 4l3 3-3 3-3-3z' fill='%23d8a830'/%3E%3C/svg%3E") 14 round;box-shadow:0 4px 18px #0005}
@@ -10714,7 +10191,6 @@
 .ask-style-folkhorror .ask-timer-text{font-family:'Marcellus',serif;color:#b8201a}
 .ask-style-folkhorror .ask-status{text-align:center;margin-top:1rem;color:#b8201a;font-style:italic}
 .ask-style-folkhorror .ask-status::after{content:" The May Queen waits."}
-
 
 /* === apothecary (claude-opus-5.5-low / 28 / apoth) === */
 .ask-style-apothecary .ask-card{font-family:'Crimson Pro',serif;font-size:1.06rem;color:#2a3020;background:linear-gradient(180deg,#f2ecd8,#e4dcc0);border:1px solid #7a8a5a;border-radius:8px;padding:1.3rem 1.3rem 1.1rem;box-shadow:inset 0 0 0 4px #f2ecd8,inset 0 0 0 5px #a8b48a,0 3px 10px #0006}
@@ -10736,7 +10212,6 @@
 .ask-style-apothecary .ask-status{margin-top:1rem;font-style:italic;color:#8a4a2a}
 .ask-style-apothecary .ask-status::after{content:" The brew has gone cold."}
 
-
 /* === menhera (claude-opus-5.5-low / 29 / menhera) === */
 .ask-style-menhera .ask-card{font-family:'Tilt Neon',sans-serif;color:#5a2a4a;background:linear-gradient(90deg,#ffd6e866 50%,transparent 50%) 0 0/22px 22px,linear-gradient(#ffd6e866 50%,transparent 50%) 0 0/22px 22px,#fff4f8;border:3px solid #ff9ac0;border-radius:24px;padding:1.4rem 1.2rem 1.1rem;box-shadow:0 0 0 5px #fff4f8,0 0 0 7px #ffc8dc,0 4px 12px #0004;margin:10px 7px}
 .ask-style-menhera .ask-card::before{content:"♥";position:absolute;top:-16px;right:18px;font-size:1.8rem;color:#ff3a6a;transform:rotate(12deg);text-shadow:2px 2px 0 #fff}
@@ -10756,7 +10231,6 @@
 .ask-style-menhera .ask-status{margin-top:1rem;color:#c02a6a}
 .ask-style-menhera .ask-status::after{content:" (´；ω；`)"}
 
-
 /* === stainedglass (claude-opus-5.5-low / 30 / glass) === */
 .ask-style-stainedglass .ask-card{font-family:'Marcellus',serif;color:#fff8e8;background:conic-gradient(from 30deg at 20% 30%,#1a3a8a55,#8a1a2a55,#1a6a3a55,#8a6a1a55,#1a3a8a55),conic-gradient(from 200deg at 80% 70%,#5a1a8a55,#1a5a8a55,#8a1a2a55,#5a1a8a55),#140c1a;border:6px solid #2a2220;border-radius:120px 120px 6px 6px/60px 60px 6px 6px;padding:2rem 1.3rem 1.2rem;box-shadow:inset 0 0 0 2px #8a7a5a,inset 0 0 30px #000a,0 0 24px #ffd88a22}
 .ask-style-stainedglass .ask-label{text-align:center;color:#ffd88a;letter-spacing:.4em;font-size:.8rem;margin-bottom:.5rem;text-shadow:0 0 8px #ffd88a}
@@ -10775,7 +10249,6 @@
 .ask-style-stainedglass .ask-timer-fill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),#1a1410 calc(20% - 2px) 20%)}
 .ask-style-stainedglass .ask-timer-text{color:#ffd88a}
 .ask-style-stainedglass .ask-status{text-align:center;margin-top:1rem;color:#ffb8a8;font-style:italic}
-
 
 /* === isekai (muse-spark-1.3-xhigh / isekai) === */
 .ask-style-isekai .ask-card {
@@ -10833,7 +10306,6 @@
 .ask-style-isekai .ask-timer-text { font-size: 12px; font-weight: 700; color: #ffe9b0; min-width: 32px; text-align: right; }
 .ask-style-isekai .ask-status { text-align: center; margin-top: 10px; font-size: 13px; color: #cfe0ff; font-style: italic; }
 
-
 /* === jrpg (muse-spark-1.3-xhigh / jrpg) === */
 .ask-style-jrpg .ask-card {
   font-family: 'Chakra Petch', 'IBM Plex Sans', sans-serif;
@@ -10872,7 +10344,6 @@
 .ask-style-jrpg .ask-timer-text { font-size: 13px; font-weight: 700; color: #ffe45e; text-shadow: 1px 1px 0 #000; min-width: 34px; text-align: right; }
 .ask-style-jrpg .ask-status { margin-top: 8px; font-size: 13px; color: #cdd8ff; }
 
-
 /* === classical (muse-spark-1.3-xhigh / ancient) === */
 .ask-style-classical .ask-card {
   font-family: 'Marcellus', serif;
@@ -10908,7 +10379,6 @@
 .ask-style-classical .ask-timer-fill { background: linear-gradient(90deg, #7a6a45, #b89a3e); }
 .ask-style-classical .ask-timer-text { font-size: 12px; min-width: 32px; text-align: right; color: #5a4e32; }
 .ask-style-classical .ask-status { text-align: center; font-style: italic; font-size: 13px; opacity: .7; margin-top: 6px; }
-
 
 /* === emergency (gemini-4-neon / emergency-broadcast) === */
 .ask-style-emergency .ask-card {
@@ -11025,7 +10495,6 @@
 }
 .ask-style-emergency .ask-status-timeout { color: #ffffff; background: #991b1b; }
 .ask-style-emergency .ask-status-canceled { color: #d4d4d8; background: #27272a; }
-
 
 /* === vn (gemini-4-carbon-high / visual-novel) === */
 .ask-style-vn .ask-card {
@@ -11167,7 +10636,6 @@
   font-size: 0.98rem;
   color: #f4b8d1;
 }
-
 
 .ask-card .ask-timer-row.is-terminal {
   position: relative;

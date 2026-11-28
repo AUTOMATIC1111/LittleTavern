@@ -16,6 +16,13 @@ after(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
+test('normalizes font subsets to canonical order', () => {
+  assert.deepEqual(schema.normalizeFontSubsets(['latin-ext', 'latin']), ['latin', 'latin-ext']);
+  assert.deepEqual(schema.normalizeFontSubsets(['runic', 'latin', 'greek']), ['latin', 'greek', 'runic']);
+  assert.deepEqual(schema.normalizeFontSubsets(['latin', 'latin', 'runic']), ['latin', 'runic']);
+  assert.deepEqual(schema.normalizeFontSubsets(['nope', 'latin']), ['latin']);
+});
+
 test('parses fractional text colors', () => {
   assert.deepEqual(schema.parseTextColor('#ff000080'), { r: 255, g: 0, b: 0, a: 128 / 255 });
   assert.equal(schema.textColorWithAlpha('#ff0000', 0.5), '#ff000080');
@@ -46,6 +53,7 @@ test('saves, merges, and reloads UI settings', async () => {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
       italic: { color: '#111111', bold: false }
     },
+    fontSubsets: ['latin', 'runic'],
     characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
@@ -70,6 +78,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.allowDisruptiveContext, true);
   assert.equal(saved.maxContextDepth, 8);
   assert.equal(saved.reasoningMode, 'always');
+  assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
@@ -160,6 +169,9 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 4.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 201 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));

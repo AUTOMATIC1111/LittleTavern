@@ -423,6 +423,7 @@ export function registerSpeakerTool() {
     core: true,
     description: 'Mark which character is speaking. Write <speaker>Character Name</speaker> immediately before that character starts speaking. You only need to write it when the speaker changes. Use one of the character names from the group.',
     summary: 'Mark the character who starts speaking.',
+    inlineExample: '<speaker>Ivy</speaker>',
     parameters: speakerToolSchema.parameters,
     preview(args) {
       const resolved = resolveSpeaker(args?.name, activeParticipants);

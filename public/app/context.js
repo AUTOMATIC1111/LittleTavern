@@ -2,6 +2,8 @@ import { api as httpApi } from '../http.js';
 import {
   DEFAULT_GROUP_CHARACTER_MESSAGE,
   DEFAULT_LOREBOOK_MESSAGE,
+  DEFAULT_MACRO_DEFINITIONS_MESSAGE,
+  DEFAULT_MACRO_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
   blockRequires,
@@ -101,6 +103,12 @@ export const contextMethods = {
     }
     if (!context.groupCharacterMessage || typeof context.groupCharacterMessage !== 'object') {
       context.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
+    }
+    if (!context.macroDefinitionsMessage || typeof context.macroDefinitionsMessage !== 'object') {
+      context.macroDefinitionsMessage = { ...DEFAULT_MACRO_DEFINITIONS_MESSAGE };
+    }
+    if (!context.macroMessage || typeof context.macroMessage !== 'object') {
+      context.macroMessage = { ...DEFAULT_MACRO_MESSAGE };
     }
     if (!context.prompts || typeof context.prompts !== 'object') {
       context.prompts = {};
@@ -385,6 +393,54 @@ export const contextMethods = {
     entry.enabled = entry.enabled !== true;
     delete this.contextPromptAutoOn[key];
   },
+  toggleContextMacroDefinitions() {
+    const entry = this.contextDoc?.macroDefinitionsMessage;
+    if (!entry) return;
+    entry.enabled = entry.enabled !== true;
+    delete this.contextPromptAutoOn.macroDefinitions;
+  },
+  toggleContextMacroMessage() {
+    const entry = this.contextDoc?.macroMessage;
+    if (!entry) return;
+    entry.enabled = entry.enabled !== true;
+    delete this.contextPromptAutoOn.macroMessage;
+  },
+  setContextMacroDefinitionsField(field, value) {
+    const entry = this.contextDoc?.macroDefinitionsMessage;
+    if (!entry) return;
+    const saved = this.contextBaseline?.macroDefinitionsMessage;
+    const autoOn = this.contextPromptAutoOn.macroDefinitions === true;
+    entry[field] = value;
+    if (!saved) return;
+    const same = entry.before === saved.before && entry.after === saved.after && entry.role === saved.role;
+    if (entry.enabled !== true && !same) {
+      entry.enabled = true;
+      this.contextPromptAutoOn.macroDefinitions = true;
+      return;
+    }
+    if (autoOn && entry.enabled === true && same) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn.macroDefinitions;
+    }
+  },
+  setContextMacroMessageField(field, value) {
+    const entry = this.contextDoc?.macroMessage;
+    if (!entry) return;
+    const saved = this.contextBaseline?.macroMessage;
+    const autoOn = this.contextPromptAutoOn.macroMessage === true;
+    entry[field] = value;
+    if (!saved) return;
+    const same = entry.before === saved.before && entry.after === saved.after;
+    if (entry.enabled !== true && !same) {
+      entry.enabled = true;
+      this.contextPromptAutoOn.macroMessage = true;
+      return;
+    }
+    if (autoOn && entry.enabled === true && same) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn.macroMessage;
+    }
+  },
   setContextPromptText(key, value) {
     const entry = this.contextDoc?.prompts?.[key];
     if (!entry) return;
@@ -425,6 +481,31 @@ export const contextMethods = {
   resetGroupCharacterMessage() {
     if (!this.contextDoc) return;
     this.contextDoc.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
+  },
+  revertMacroDefinitions() {
+    const entry = this.contextDoc?.macroDefinitionsMessage;
+    if (!entry) return;
+    entry.before = DEFAULT_MACRO_DEFINITIONS_MESSAGE.before;
+    entry.after = DEFAULT_MACRO_DEFINITIONS_MESSAGE.after;
+    entry.role = DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
+    const saved = this.contextBaseline?.macroDefinitionsMessage;
+    if (this.contextPromptAutoOn.macroDefinitions === true && entry.enabled === true && saved
+      && entry.before === saved.before && entry.after === saved.after && entry.role === saved.role) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn.macroDefinitions;
+    }
+  },
+  revertMacroMessage() {
+    const entry = this.contextDoc?.macroMessage;
+    if (!entry) return;
+    entry.before = DEFAULT_MACRO_MESSAGE.before;
+    entry.after = DEFAULT_MACRO_MESSAGE.after;
+    const saved = this.contextBaseline?.macroMessage;
+    if (this.contextPromptAutoOn.macroMessage === true && entry.enabled === true && saved
+      && entry.before === saved.before && entry.after === saved.after) {
+      entry.enabled = false;
+      delete this.contextPromptAutoOn.macroMessage;
+    }
   },
   contextBaselineBlock(block) {
     return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
@@ -472,6 +553,35 @@ export const contextMethods = {
     const current = this.contextDoc?.groupCharacterMessage;
     if (!saved || !current) return true;
     return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
+  },
+  contextMacroDefinitionsMessageChanged() {
+    const saved = this.contextBaseline?.macroDefinitionsMessage;
+    const current = this.contextDoc?.macroDefinitionsMessage;
+    if (!saved || !current) return true;
+    return saved.enabled !== current.enabled
+      || saved.before !== current.before
+      || saved.after !== current.after
+      || saved.role !== current.role;
+  },
+  contextMacroDefinitionsRevertable() {
+    const current = this.contextDoc?.macroDefinitionsMessage;
+    if (!current) return false;
+    return current.before !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.before
+      || current.after !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.after
+      || current.role !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
+  },
+  contextMacroMessageChanged() {
+    const saved = this.contextBaseline?.macroMessage;
+    const current = this.contextDoc?.macroMessage;
+    if (!saved || !current) return true;
+    return saved.enabled !== current.enabled
+      || saved.before !== current.before
+      || saved.after !== current.after;
+  },
+  contextMacroMessageRevertable() {
+    const current = this.contextDoc?.macroMessage;
+    if (!current) return false;
+    return current.before !== DEFAULT_MACRO_MESSAGE.before || current.after !== DEFAULT_MACRO_MESSAGE.after;
   },
   triggerContextImport() {
     this.$refs.contextImportInput?.click();

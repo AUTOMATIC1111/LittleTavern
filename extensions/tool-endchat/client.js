@@ -64,6 +64,7 @@ export function setup(api) {
       inline: true,
       description: 'Stops further replies by the user in the chat after this message. Give an optional short reason shown to the user.',
       summary: 'End the chat and stop further messages.',
+      inlineExample: '<end_chat>The story has reached its natural conclusion.</end_chat>',
       parameters: {
         type: 'object',
         properties: {

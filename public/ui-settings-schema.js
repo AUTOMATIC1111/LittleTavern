@@ -1,5 +1,46 @@
 export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
 
+export const FONT_SUBSETS = Object.freeze([
+  { id: 'latin', label: 'Latin' },
+  { id: 'latin-ext', label: 'Latin Extended' },
+  { id: 'cyrillic', label: 'Cyrillic' },
+  { id: 'cyrillic-ext', label: 'Cyrillic Extended' },
+  { id: 'greek', label: 'Greek' },
+  { id: 'greek-ext', label: 'Greek Extended' },
+  { id: 'vietnamese', label: 'Vietnamese' },
+  { id: 'runic', label: 'Runic' },
+  { id: 'arabic', label: 'Arabic' },
+  { id: 'hebrew', label: 'Hebrew' },
+  { id: 'devanagari', label: 'Devanagari' },
+  { id: 'thai', label: 'Thai' },
+  { id: 'japanese', label: 'Japanese' },
+  { id: 'korean', label: 'Korean' },
+  { id: 'chinese-simplified', label: 'Chinese Simplified' },
+  { id: 'chinese-traditional', label: 'Chinese Traditional' },
+  { id: 'symbols', label: 'Symbols' },
+  { id: 'math', label: 'Math' }
+]);
+
+const FONT_SUBSET_IDS = new Set(FONT_SUBSETS.map(subset => subset.id));
+
+export const DEFAULT_FONT_SUBSETS = Object.freeze(['latin', 'latin-ext']);
+
+export function isValidFontSubsets(value) {
+  if (!Array.isArray(value) || value.length > FONT_SUBSETS.length) return false;
+  const seen = new Set();
+  for (const id of value) {
+    if (!FONT_SUBSET_IDS.has(id) || seen.has(id)) return false;
+    seen.add(id);
+  }
+  return true;
+}
+
+export function normalizeFontSubsets(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_FONT_SUBSETS];
+  const selected = new Set(value);
+  return FONT_SUBSETS.map(subset => subset.id).filter(id => selected.has(id));
+}
+
 export const NUMERIC_UI_SETTINGS = Object.freeze({
   fontScale: { min: 0.8, max: 1.4 },
   chatWidth: { min: 30, max: 80, integer: true },

@@ -68,6 +68,51 @@ test('loads context builders and applies edits to the selected one', async () =>
   }
 });
 
+test('auto-toggles and reverts the macro wrappers', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const app = harness.app;
+    const definitions = app.contextDoc.macroDefinitionsMessage;
+    const message = app.contextDoc.macroMessage;
+    const definitionsBaseline = app.contextBaseline.macroDefinitionsMessage;
+    const messageBaseline = app.contextBaseline.macroMessage;
+
+    assert.equal(definitions.enabled, false);
+    assert.equal(message.enabled, false);
+
+    app.setContextMacroDefinitionsField('before', '<Macros>\nCUSTOM\n\n');
+    assert.equal(definitions.enabled, true);
+    assert.equal(app.contextPromptAutoOn.macroDefinitions, true);
+    app.setContextMacroDefinitionsField('before', definitionsBaseline.before);
+    assert.equal(definitions.enabled, false);
+    assert.equal(app.contextPromptAutoOn.macroDefinitions, undefined);
+
+    app.setContextMacroDefinitionsField('role', 'assistant');
+    assert.equal(definitions.enabled, true);
+    assert.equal(app.contextMacroDefinitionsRevertable(), true);
+    app.revertMacroDefinitions();
+    assert.equal(definitions.role, 'system');
+    assert.equal(definitions.enabled, false);
+
+    app.setContextMacroMessageField('before', '<Macro>\nCUSTOM\n');
+    assert.equal(message.enabled, true);
+    assert.equal(app.contextPromptAutoOn.macroMessage, true);
+    app.setContextMacroMessageField('before', messageBaseline.before);
+    assert.equal(message.enabled, false);
+    assert.equal(app.contextPromptAutoOn.macroMessage, undefined);
+
+    app.setContextMacroMessageField('after', '\nCUSTOM\n</Macro>\n');
+    assert.equal(message.enabled, true);
+    assert.equal(app.contextMacroMessageRevertable(), true);
+    app.revertMacroMessage();
+    assert.equal(message.after, messageBaseline.after);
+    assert.equal(message.enabled, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('renames the selected builder immediately', async () => {
   const harness = createAppHarness({ environment: contextEnvironment() });
   try {

@@ -1,207 +1,155 @@
 {
   "name": "Ask tool",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "description": "Lets the model ask the user a question and wait for one of several clickable answers, with an optional timeout.",
-  "assets": {
-    "font-1d5a9870851a0dac.woff2": {
-      "url": "https://fonts.gstatic.com/s/marcellus/v14/wEO_EBrOk8hQLDvIAF81WPoK7Es.woff2",
-      "sha256": "1d5a9870851a0dac4c92c1237b792886704b46050162afc2a0b1990f4f0095a3",
-      "bytes": 8912
+  "fonts": [
+    {
+      "family": "Caveat",
+      "style": "normal",
+      "weight": "500"
     },
-    "font-1fac78d865686e4e.woff2": {
-      "url": "https://fonts.gstatic.com/s/crimsonpro/v28/q5uSsoa5M_tv7IihmnkabAReu49Y_Bo-HVKMBi6Ue6s8fNE.woff2",
-      "sha256": "1fac78d865686e4e1236e5e599f02c8afe05dd59d04344553cc45a160d53ac63",
-      "bytes": 19104
+    {
+      "family": "Caveat",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-20ce4189b9e41b34.woff2": {
-      "url": "https://fonts.gstatic.com/s/crimsonpro/v28/q5uDsoa5M_tv7IihmnkabARboYE.woff2",
-      "sha256": "20ce4189b9e41b3439a2a36dd63deff44b6d91182532202cb96b65521b4a3c23",
-      "bytes": 48200
+    {
+      "family": "Chakra Petch",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-248300df1647bec4.woff2": {
-      "url": "https://fonts.gstatic.com/s/imfellenglish/v14/Ktk1ALSLW8zDe0rthJysWrnLsAzHEKOY.woff2",
-      "sha256": "248300df1647bec49155a5cada1d65f719ae633ef48564d1f19b135a8a5b7f5f",
-      "bytes": 59880
+    {
+      "family": "Courier Prime",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-2c8cd93b1c713d56.woff2": {
-      "url": "https://fonts.gstatic.com/s/limelight/v21/XLYkIZL7aopJVbZJHDuoNOlHnnY.woff2",
-      "sha256": "2c8cd93b1c713d56a8cbcfe0b766dbcc89ee4bfd80ebe4e9ac0e751ab01cb16f",
-      "bytes": 16728
+    {
+      "family": "Courier Prime",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-2d46bd159b53f55c.woff2": {
-      "url": "https://fonts.gstatic.com/s/spacemono/v17/i7dMIFZifjKcF5UAWdDRaPpZUFWaHg.woff2",
-      "sha256": "2d46bd159b53f55c41167a4f1540a074649464194fd1e416f5b4694a6c0f282c",
-      "bytes": 16724
+    {
+      "family": "Crimson Pro",
+      "style": "italic",
+      "weight": "400"
     },
-    "font-3304757748716ece.woff2": {
-      "url": "https://fonts.gstatic.com/s/unifrakturcook/v25/IurA6Yli8YOdcoky-0PTTdkm56n05Xwy1oM.woff2",
-      "sha256": "3304757748716ececd1b87999cb92d61ff5332aefbe8331d5155bbb68218e588",
-      "bytes": 17280
+    {
+      "family": "Crimson Pro",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-3b237255d05e4016.woff2": {
-      "url": "https://fonts.gstatic.com/s/chakrapetch/v13/cIflMapbsEk7TDLdtEz1BwkeJI91SZ_F7AY.woff2",
-      "sha256": "3b237255d05e401601c1c566a5d65aeb1a65c65eea514e2ec0130cc9de0b5a96",
-      "bytes": 9068
+    {
+      "family": "Crimson Pro",
+      "style": "normal",
+      "weight": "600"
     },
-    "font-41e6b9f297f7d9a2.woff2": {
-      "url": "https://fonts.gstatic.com/s/sharetechmono/v16/J7aHnp1uDWRBEqV98dVQztYldFcLowEF.woff2",
-      "sha256": "41e6b9f297f7d9a2df2aaa274092f76d2f72711a15ca455f7f4f4f92caf16b72",
-      "bytes": 13500
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-42898ad49a6b23f3.woff2": {
-      "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFiD-vYSZviVYUb_rj3ij__anPXDTLYgFE_.woff2",
-      "sha256": "42898ad49a6b23f32b109243e1df596edf831015ed685f429e4dafbb181d599d",
-      "bytes": 21140
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "500"
     },
-    "font-4435f062ebe744d0.woff2": {
-      "url": "https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isRFJXGdg.woff2",
-      "sha256": "4435f062ebe744d097d0d618ac5ad6b8ea25ee3bd6004c5369c24518e70af1f0",
-      "bytes": 16372
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "600"
     },
-    "font-44ad50c760fa8f5b.woff2": {
-      "url": "https://fonts.gstatic.com/s/spacemono/v17/i7dPIFZifjKcF5UAWdDRYE98RWq7.woff2",
-      "sha256": "44ad50c760fa8f5b62da3d489edb40adebabaf97988b9b0adbbc3f0be859050a",
-      "bytes": 15832
+    {
+      "family": "IM Fell English",
+      "style": "italic",
+      "weight": "400"
     },
-    "font-4f6a4778dcb42d51.woff2": {
-      "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_naUXt_A-W2r.woff2",
-      "sha256": "4f6a4778dcb42d51a922c9ee7ba5b85482473ce33e3d4eb9280912b24794b341",
-      "bytes": 14124
+    {
+      "family": "IM Fell English",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-52edd9a8959ec3e6.woff2": {
-      "url": "https://fonts.gstatic.com/s/spacemono/v17/i7dMIFZifjKcF5UAWdDRaPpZUFuaHjyV.woff2",
-      "sha256": "52edd9a8959ec3e68d618e2a4757182c0e61bfeea61679850cad8744a68cadf3",
-      "bytes": 15808
+    {
+      "family": "Limelight",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-538a8fd6d7568ebe.woff2": {
-      "url": "https://fonts.gstatic.com/s/tiltneon/v12/E21L_d7gguXdwD9LEFY2WCeElCNtd-eBqpHp1TzrkJSmwpj5ndxquUK6UOc.woff2",
-      "sha256": "538a8fd6d7568ebeef52bbdd04b4352844f26d51974a80ae6ed8f8a25fbdd402",
-      "bytes": 19776
+    {
+      "family": "Marcellus",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-571f3457dab507b6.woff2": {
-      "url": "https://fonts.gstatic.com/s/oswald/v57/TK3IWkUHHAIjg75cFRf3bXL8LICs1_Fv40pKlN4NNSeSASz7FmlWHYg.woff2",
-      "sha256": "571f3457dab507b6f2ce5394d593ca015251b69fea81ab7a546bd2368e9fc3ed",
-      "bytes": 21472
+    {
+      "family": "Noto Sans Runic",
+      "style": "normal",
+      "weight": "400",
+      "subsets": [
+        "runic"
+      ]
     },
-    "font-5ab1c7e4d8574a18.woff2": {
-      "url": "https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0ntn4OSEFt.woff2",
-      "sha256": "5ab1c7e4d8574a18090d98e945ebf7489d7120303eab111e0506470e1f82f2df",
-      "bytes": 25196
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "500"
     },
-    "font-5c7ae1cc9aae1834.woff2": {
-      "url": "https://fonts.gstatic.com/s/courierprime/v11/u-4k0q2lgwslOqpF_6gQ8kELY7pMT-Dfqw.woff2",
-      "sha256": "5c7ae1cc9aae183453565c836b74a1b988f5f2e52b65098decb909b3930957ec",
-      "bytes": 19348
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "600"
     },
-    "font-770493d84cbb753c.woff2": {
-      "url": "https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0ntnAOSA.woff2",
-      "sha256": "770493d84cbb753cd0573d0f014550583138f40469d137e310d239593a1949d8",
-      "bytes": 53296
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-8176ed854ef40b2c.woff2": {
-      "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_naUXtHA-Q.woff2",
-      "sha256": "8176ed854ef40b2cdebbdb7a1fd9283b3dada1e87c8e89d003f3485fc3c7435b",
-      "bytes": 23176
+    {
+      "family": "Playfair Display",
+      "style": "italic",
+      "weight": "600"
     },
-    "font-891951df5e8b5b0f.woff2": {
-      "url": "https://fonts.gstatic.com/s/caveat/v23/Wnz6HAc5bAfYB2Q7ZjYY.woff2",
-      "sha256": "891951df5e8b5b0f0bc760d31375405e795c666b5add70437de12d4a6482b33f",
-      "bytes": 74932
+    {
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "600"
     },
-    "font-8a539799d12e3a14.woff2": {
-      "url": "https://fonts.gstatic.com/s/marcellus/v14/wEO_EBrOk8hQLDvIAF81VvoK.woff2",
-      "sha256": "8a539799d12e3a144273288055490f57e1eee84da7a9145f085bc522e80719c3",
-      "bytes": 14552
+    {
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "800"
     },
-    "font-8ddbebcc10481541.woff2": {
-      "url": "https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJU.woff2",
-      "sha256": "8ddbebcc1048154132e1d78eb9b1f7850bca1b7d857035ccf1cb4318ebc615b6",
-      "bytes": 17936
+    {
+      "family": "Share Tech Mono",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-8fc678575e83868f.woff2": {
-      "url": "https://fonts.gstatic.com/s/imfellenglish/v14/Ktk3ALSLW8zDe0rthJysWrnLsAzHFZOafYs.woff2",
-      "sha256": "8fc678575e83868f82ce5aa6e023f056ea68d480e16dd108b3e14bc375c8fdea",
-      "bytes": 57808
+    {
+      "family": "Space Mono",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-99016932b273efa7.woff2": {
-      "url": "https://fonts.gstatic.com/s/oswald/v57/TK3IWkUHHAIjg75cFRf3bXL8LICs1_Fv40pKlN4NNSeSASz7FmlYHYjedg.woff2",
-      "sha256": "99016932b273efa7d55b3a0ae9fe4babc6dbdcd7539f58a742697054f89b1142",
-      "bytes": 19104
+    {
+      "family": "Space Mono",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-ac50f4385f4d58c9.woff2": {
-      "url": "https://fonts.gstatic.com/s/notosansrunic/v18/H4c_BXWPl9DZ0Xe_nHUaus7W68WmYhBuLtg.woff2",
-      "sha256": "ac50f4385f4d58c9cfcec4881c5e8106eaf37c09293670c9eac8ffaf0c57586e",
-      "bytes": 10084
+    {
+      "family": "Special Elite",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-ac89a08a6e022ad4.woff2": {
-      "url": "https://fonts.gstatic.com/s/crimsonpro/v28/q5uDsoa5M_tv7IihmnkabARVoYFoCQ.woff2",
-      "sha256": "ac89a08a6e022ad4f3af961eb95474b7d8531c67ff88b40194bb3569d2d64e1d",
-      "bytes": 37988
+    {
+      "family": "Tilt Neon",
+      "style": "normal",
+      "weight": "400"
     },
-    "font-b7ce6854b9082533.woff2": {
-      "url": "https://fonts.gstatic.com/s/courierprime/v11/u-4k0q2lgwslOqpF_6gQ8kELY7pMT-7fq8Ho.woff2",
-      "sha256": "b7ce6854b9082533919ab47566fc92e9dac95d9a9cc209f5ee1922faa6a19ea9",
-      "bytes": 12928
+    {
+      "family": "UnifrakturCook",
+      "style": "normal",
+      "weight": "700"
     },
-    "font-ba3e86ecc0e1ce14.woff2": {
-      "url": "https://fonts.gstatic.com/s/limelight/v21/XLYkIZL7aopJVbZJHDuoOulH.woff2",
-      "sha256": "ba3e86ecc0e1ce145784f4eb7fb593af683e88568336ea2ae9c26a486ffe0dfc",
-      "bytes": 23080
-    },
-    "font-ce5095dc1cb200aa.woff2": {
-      "url": "https://fonts.gstatic.com/s/chakrapetch/v13/cIflMapbsEk7TDLdtEz1BwkeJI91R5_F.woff2",
-      "sha256": "ce5095dc1cb200aaa939e38067a0677018d10e9f26ec38cdcf1557ac524fc775",
-      "bytes": 9900
-    },
-    "font-d160e20920ae4d65.woff2": {
-      "url": "https://fonts.gstatic.com/s/ibmplexsans/v23/zYXzKVElMYYaJe8bpLHnCwDKr932-G7dytD-Dmu1syxQKYbABA.woff2",
-      "sha256": "d160e20920ae4d6556518d352d3af27a74e9b0de3d8fe17b1c1044fc75aa2f81",
-      "bytes": 30964
-    },
-    "font-d39e25e15b1c840c.woff2": {
-      "url": "https://fonts.gstatic.com/s/notosansrunic/v18/H4c_BXWPl9DZ0Xe_nHUaus7W68WmbBBu.woff2",
-      "sha256": "d39e25e15b1c840cb48616715a5d665e1001f915072509fb4869fdfef8e6101c",
-      "bytes": 15248
-    },
-    "font-d567f93b8ef2fdc5.woff2": {
-      "url": "https://fonts.gstatic.com/s/crimsonpro/v28/q5uSsoa5M_tv7IihmnkabAReu49Y_Bo-HVKMBi6Ue6syfNGIyQ.woff2",
-      "sha256": "d567f93b8ef2fdc5e38ef0a5d673e9e7a1500fbf3fa11761a04aae2cbb763295",
-      "bytes": 15540
-    },
-    "font-e0c764a8e9e1cce9.woff2": {
-      "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFiD-vYSZviVYUb_rj3ij__anPXDTzYgA.woff2",
-      "sha256": "e0c764a8e9e1cce92163c55bac4b2ad6cd4cf8c696ce2289ab5c41565e65b7e2",
-      "bytes": 38404
-    },
-    "font-e2291e842cf5af16.woff2": {
-      "url": "https://fonts.gstatic.com/s/ibmplexsans/v23/zYXzKVElMYYaJe8bpLHnCwDKr932-G7dytD-Dmu1syxeKYY.woff2",
-      "sha256": "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
-      "bytes": 45712
-    },
-    "font-efbea074e3d87eec.woff2": {
-      "url": "https://fonts.gstatic.com/s/courierprime/v11/u-450q2lgwslOqpF_6gQ8kELaw9pWt_-.woff2",
-      "sha256": "efbea074e3d87eecd5bcc05fc363853b68e703a45ecb896cd804c80c9918acd0",
-      "bytes": 12736
-    },
-    "font-f09844e1f4fe9e67.woff2": {
-      "url": "https://fonts.gstatic.com/s/courierprime/v11/u-450q2lgwslOqpF_6gQ8kELawFpWg.woff2",
-      "sha256": "f09844e1f4fe9e67df2cc77474519e68756d559b4648278b9dd4f03c8ac9c31f",
-      "bytes": 18640
-    },
-    "font-f626b95c1efa95cf.woff2": {
-      "url": "https://fonts.gstatic.com/s/caveat/v23/Wnz6HAc5bAfYB2Q7aDYYmg8.woff2",
-      "sha256": "f626b95c1efa95cf6b7c9b043d3bbe8862b6abbe5f55a082102f33f7de2fd4f9",
-      "bytes": 29472
-    },
-    "font-f6ae66a7a5689a7d.woff2": {
-      "url": "https://fonts.gstatic.com/s/tiltneon/v12/E21L_d7gguXdwD9LEFY2WCeElCNtd-eBqpHp1TzrkJSmwpj5ndxquUK0UOeVJw.woff2",
-      "sha256": "f6ae66a7a5689a7d478eb0c9bccd9f596b92efa184943d650b6d8a5521783c6c",
-      "bytes": 15308
-    },
-    "font-fb4a81a2d0a893e5.woff2": {
-      "url": "https://fonts.gstatic.com/s/spacemono/v17/i7dPIFZifjKcF5UAWdDRYEF8RQ.woff2",
-      "sha256": "fb4a81a2d0a893e5c38c394a7e716a1cef0b24610a0af49c96f6d529bd66bf2b",
-      "bytes": 16520
+    {
+      "family": "VT323",
+      "style": "normal",
+      "weight": "400"
     }
-  }
+  ]
 }

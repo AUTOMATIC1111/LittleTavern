@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web']);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -48,6 +48,7 @@ test('rejects unknown extensions and invalid enabled values', async () => {
 test('applies multiple extension changes in one write', async () => {
   const list = await extensions.setExtensionsEnabled(user, {
     'aiedit': false,
+    'artifacts': false,
     'authors-note': false,
     'autosuggest': false,
     'backend-llamacpp': false,
@@ -96,6 +97,7 @@ test('applies multiple extension changes in one write', async () => {
 
   const restored = await extensions.setExtensionsEnabled(user, {
     'aiedit': true,
+    'artifacts': true,
     'authors-note': true,
     'autosuggest': true,
     'backend-llamacpp': true,
@@ -159,10 +161,18 @@ test('includes stored data only for enabled extensions in the list', async () =>
   await extensions.setExtensionEnabled(user, 'backgrounds', true);
 });
 
+test('collects shared font declarations from installed extensions', async () => {
+  const fonts = await extensions.listFontDeclarations();
+  assert.ok(fonts.some(font => font.family === 'Caveat'));
+  assert.ok(fonts.some(font => font.family === 'Allerta Stencil'));
+  assert.deepEqual(fonts.find(font => font.family === 'Noto Sans Runic').subsets, ['runic']);
+  assert.equal(fonts.some(font => font.url), false);
+});
+
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

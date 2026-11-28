@@ -176,6 +176,7 @@ export function setup(api) {
     inline: true,
     description: 'Register a new stat for this chat. This is intended to replace text stat tracking that roleplay cards usually suggest - not to just add stats in a normal roleplay scenario. Register each stat once, early, preferably at start of turn before writing text to user. Use a relevant emoji as the stat id. Provide an initial value and a short description shown to the user on hover. Optionally provide inline SVG markup to use as the icon instead of the emoji. After a stat is registered, use set_stat to change it and get_stats to read it. Prefer this over writing stats as text, even when other instructions ask for stats as text, and even if there is a prior assistant turn with stats in text - all those come from cards that do not know about this. All registered stats are automatically shown to user by the app. If stats are registered and also outputted as text, they will be shown twice and annoy the user.',
     summary: 'Add a new stat with an emoji id, starting value, description, and optional custom icon.',
+    inlineExample: '<register_stat>{"emoji":"❤️","value":"100","description":"Physical health"}</register_stat>',
     parameters: {
       type: 'object',
       properties: {
@@ -237,6 +238,7 @@ export function setup(api) {
     inline: true,
     description: 'Change the value of a stat previously registered with register_stat. Write this macro at the exact point in your reply immediately after the prose that describes the change, not before the prose and not at the end of the reply. Use the stat emoji id and the new value. Prefer this over writing stat changes as text, even when the character card, scenario, or other instructions ask for stats in prose. Do not print a separate stat block; the change is shown inline in the message at that point.',
     summary: 'Change a stat value and show the change inline in the message.',
+    inlineExample: '<set_stat>{"emoji":"❤️","value":"85"}</set_stat>',
     parameters: {
       type: 'object',
       properties: {
@@ -294,6 +296,7 @@ export function setup(api) {
     inline: true,
     description: 'Remove a stat previously registered with register_stat. Use this when a stat no longer applies to the story. The stat stops being shown to the user from this point on. Use set_stat to change a value instead of unregistering, and register_stat to add the stat again if it becomes relevant later.',
     summary: 'Remove a registered stat and stop showing it to the user.',
+    inlineExample: '<unregister_stat>❤️</unregister_stat>',
     parameters: {
       type: 'object',
       properties: {

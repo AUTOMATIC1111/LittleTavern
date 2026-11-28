@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, parseTextColor, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, normalizeFontSubsets, parseTextColor, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-draft.js';
 
@@ -37,6 +37,7 @@ function uiSettingsPayload(settings) {
     maxContextDepth: settings.maxContextDepth,
     reasoningMode: settings.reasoningMode,
     textStyles: settings.textStyles,
+    fontSubsets: settings.fontSubsets,
     characterPageSize: settings.characterPageSize,
     customCss: settings.customCss,
     personaId: settings.personaId,
@@ -136,7 +137,13 @@ export const settingsMethods = {
     this.uiSettingsError = '';
     let applied = false;
     try {
-      const data = await httpApi.uiSettings();
+      const [data, subsets] = await Promise.all([
+        httpApi.uiSettings(),
+        httpApi.fontSubsets().catch(() => ({ required: [] }))
+      ]);
+      this.requiredFontSubsets = Array.isArray(subsets.required)
+        ? subsets.required.filter(item => item && typeof item.id === 'string')
+        : [];
       this.uiSettings = { ...this.uiSettings, ...data.settings };
       if (!data.stored) applied = await this.migrateUiSettings();
     } catch (error) {
@@ -218,15 +225,35 @@ export const settingsMethods = {
   async applyCoreSettings() {
     if (!this.settingsDraft) return;
     const previousPageSize = this.uiSettings.characterPageSize;
+    const previousSubsets = JSON.stringify(this.uiSettings.fontSubsets);
     const data = await httpApi.saveUiSettings(uiSettingsPayload(this.settingsDraft));
     this.uiSettings = { ...this.uiSettings, ...data.settings };
     this.syncSettingsDraft();
     this.textStylePicker = null;
     this.applyUiSettings();
+    if (JSON.stringify(this.uiSettings.fontSubsets) !== previousSubsets) this.reloadStylesheet();
     if (this.uiSettings.characterPageSize !== previousPageSize) {
       this.characterPage = 1;
       this.loadCharacters().catch(error => this.showError(error.message));
     }
+  },
+  reloadStylesheet() {
+    const link = document.querySelector('link[rel="stylesheet"][href^="/style.css"]');
+    if (!link) return;
+    const container = link.parentNode;
+    for (const pending of container.querySelectorAll('link[data-stylesheet-refresh]')) pending.remove();
+    const next = link.cloneNode();
+    next.href = `/style.css?refresh=${Date.now()}`;
+    next.dataset.stylesheetRefresh = '';
+    next.addEventListener('load', () => {
+      if (!next.isConnected) return;
+      delete next.dataset.stylesheetRefresh;
+      for (const other of container.querySelectorAll('link[rel="stylesheet"][href^="/style.css"]')) {
+        if (other !== next) other.remove();
+      }
+    }, { once: true });
+    next.addEventListener('error', () => next.remove(), { once: true });
+    container.insertBefore(next, link.nextSibling);
   },
   revertCoreSettings() {
     if (!this.settingsBaseline) return;
@@ -256,6 +283,47 @@ export const settingsMethods = {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
     if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
     this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
+  },
+  fontSubsetRequiredFamilies(id) {
+    const entry = this.requiredFontSubsets.find(item => item.id === id);
+    return entry?.families || [];
+  },
+  fontSubsetLabel(id) {
+    return this.fontSubsetOptions.find(subset => subset.id === id)?.label || id;
+  },
+  toggleFontSubset(id) {
+    const current = this.settingsDraft?.fontSubsets;
+    if (!Array.isArray(current)) return;
+    const next = current.includes(id)
+      ? current.filter(item => item !== id)
+      : [...current, id];
+    this.settingsDraft = { ...this.settingsDraft, fontSubsets: normalizeFontSubsets(next) };
+  },
+  async refreshFonts() {
+    if (this.fontCacheBusy) return;
+    this.fontCacheBusy = true;
+    try {
+      await httpApi.refreshFonts();
+      this.showToast({ type: 'success', title: 'Fonts refreshed' });
+      this.reloadStylesheet();
+    } catch (error) {
+      this.showError(error.message, 'Fonts not refreshed');
+    } finally {
+      this.fontCacheBusy = false;
+    }
+  },
+  async clearFontCache() {
+    if (this.fontCacheBusy) return;
+    if (!window.confirm('Clear downloaded font files? They will download again when needed.')) return;
+    this.fontCacheBusy = true;
+    try {
+      await httpApi.clearFontCache();
+      this.showToast({ type: 'success', title: 'Font cache cleared' });
+    } catch (error) {
+      this.showError(error.message, 'Font cache not cleared');
+    } finally {
+      this.fontCacheBusy = false;
+    }
   },
   setTextStyleField(key, field, value) {
     const styles = this.settingsDraft?.textStyles;

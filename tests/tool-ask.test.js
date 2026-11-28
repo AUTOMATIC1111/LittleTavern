@@ -1,10 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { answerQuestion, normalizeAsk, resolveStyle, setup } from '../extensions/tool-ask/client.js';
-import handleAskServer from '../extensions/tool-ask/server.js';
 
 function registerTool() {
   let tool = null;
@@ -153,34 +149,6 @@ test('records the requested style on the tool result', async () => {
     assert.equal(result.data.answer, 'No');
   } finally {
     dispose();
-  }
-});
-
-test('serves font assets through the extension route', async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ask-font-'));
-  const file = path.join(directory, 'font-test.woff2');
-  await fs.writeFile(file, Buffer.from('font'));
-  try {
-    const result = await handleAskServer({
-      method: 'GET',
-      path: '/font/font-test.woff2',
-      asset: async name => {
-        assert.equal(name, 'font-test.woff2');
-        return file;
-      }
-    });
-    assert.equal(result.status, 200);
-    assert.equal(result.headers['Content-Type'], 'font/woff2');
-    assert.equal(result.body.toString(), 'font');
-
-    const missing = await handleAskServer({
-      method: 'GET',
-      path: '/font/',
-      asset: async () => file
-    });
-    assert.equal(missing.status, 404);
-  } finally {
-    await fs.rm(directory, { recursive: true, force: true });
   }
 });
 

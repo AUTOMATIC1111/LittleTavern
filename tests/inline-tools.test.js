@@ -8,6 +8,7 @@ import {
   syncInlineToolParts,
   visibleInlineToolText
 } from '../public/inline-tools.js';
+import { DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../public/context.js';
 
 test('parses named inline macro tags and skips fenced or unknown tags', () => {
   const text = `Before <set_background>{"scene":"forest"}</set_background> after.
@@ -114,6 +115,7 @@ test('generates macro definitions only for inline tools', () => {
     }
   ], { functionTools: true });
   assert.match(text, /A macro is a plain text tag/);
+  assert.match(text, /Write exactly like this:\n<end_chat><\/end_chat>/);
   assert.match(text, /<set_background>example<\/set_background>/);
   assert.match(text, /<move>\{"x":0,"y":0\}<\/move>/);
   assert.match(text, /<end_chat><\/end_chat>/);
@@ -122,6 +124,86 @@ test('generates macro definitions only for inline tools', () => {
   assert.match(text, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
   assert.match(text, /set_background: Change the background\./);
   assert.doesNotMatch(text, /lookup/);
+});
+
+test('uses a tool-provided inline example when present', () => {
+  const example = '<artifact>\nreceipt: thermal\n# DINER\nCoffee\nfooter: Bye\n</artifact>';
+  const text = generateInlineToolDefinitions([
+    {
+      name: 'artifact',
+      inline: true,
+      inlineExample: example,
+      description: 'Place an artifact.',
+      parameters: { type: 'object', properties: { content: { type: 'string' } } }
+    }
+  ], { functionTools: false });
+  assert.equal(text.split(example).length - 1, 2);
+  assert.ok(text.includes(`Example: ${example}`));
+  assert.doesNotMatch(text, /<artifact>example<\/artifact>/);
+});
+
+test('wraps the macro definitions block and each single macro', () => {
+  const text = generateInlineToolDefinitions([
+    {
+      name: 'note',
+      inline: true,
+      description: 'Write a note.',
+      parameters: { type: 'object', properties: { text: { type: 'string' } } }
+    }
+  ], {
+    functionTools: false,
+    macroDefinitions: { before: '<Macros>\nCustom intro.\n\nWrite exactly like this:\n{{macro_example}}\n\n', after: '\n</Macros>' },
+    macroMessage: { before: '<Macro>\n', after: '\n</Macro>\n' }
+  });
+
+  assert.match(text, /^<Macros>\nCustom intro\.\n\nWrite exactly like this:\n<note>example<\/note>\n\n<Macro>\nnote: Write a note\.\nExample: <note>example<\/note>\nArguments:/);
+  assert.equal(text.match(/Write exactly like this:/g).length, 1);
+  assert.doesNotMatch(text, /You can include scene macros/);
+  assert.match(text, /\n<\/Macro>\n\n<\/Macros>$/);
+});
+
+test('keeps the leading tool example when the custom preamble omits macro_example', () => {
+  const text = generateInlineToolDefinitions([
+    {
+      name: 'note',
+      inline: true,
+      description: 'Write a note.',
+      parameters: { type: 'object', properties: { text: { type: 'string' } } }
+    }
+  ], {
+    functionTools: false,
+    macroDefinitions: { before: '<Macros>\nCustom intro without a placeholder.\n\n', after: '\n</Macros>' }
+  });
+
+  assert.match(text, /note: Write a note\.\nExample: <note>example<\/note>\nArguments:/);
+  assert.doesNotMatch(text, /\{\{macro_example\}\}/);
+});
+
+test('uses the full configurable preamble and adapts it when no function tools exist', () => {
+  const tools = [{
+    name: 'note',
+    inline: true,
+    description: 'Write a note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } } }
+  }];
+  const withFunctions = generateInlineToolDefinitions(tools, {
+    functionTools: true,
+    macroDefinitions: DEFAULT_MACRO_DEFINITIONS_MESSAGE,
+    macroMessage: DEFAULT_MACRO_MESSAGE
+  });
+  assert.match(withFunctions, /Write exactly like this:\n<note>example<\/note>/);
+  assert.match(withFunctions, /Prefer the inline macro form over the fallback function form\./);
+  assert.match(withFunctions, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
+  assert.doesNotMatch(withFunctions, /\{\{macro_example\}\}/);
+
+  const withoutFunctions = generateInlineToolDefinitions(tools, {
+    functionTools: false,
+    macroDefinitions: DEFAULT_MACRO_DEFINITIONS_MESSAGE,
+    macroMessage: DEFAULT_MACRO_MESSAGE
+  });
+  assert.match(withoutFunctions, /Do not call a function for these macros\./);
+  assert.doesNotMatch(withoutFunctions, /fallback function form/);
+  assert.doesNotMatch(withoutFunctions, /cannot be used as macros/);
 });
 
 test('does not mention fallback function calls when no function tools exist', () => {

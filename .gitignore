@@ -5,3 +5,4 @@ storage/
 .openchamber/
 /extensions/backgrounds/backgrounds/*.jpg
 /extensions/backgrounds/backgrounds/*.png
+/extensions/artifacts/objects/

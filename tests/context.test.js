@@ -131,6 +131,35 @@ test('defaults the group character wrapper and preserves overrides', () => {
   assert.deepEqual(imported.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
 });
 
+test('defaults the macro wrappers and preserves overrides', () => {
+  const context = shared.createDefaultContext();
+  assert.deepEqual(context.macroDefinitionsMessage, shared.DEFAULT_MACRO_DEFINITIONS_MESSAGE);
+  assert.deepEqual(context.macroMessage, shared.DEFAULT_MACRO_MESSAGE);
+
+  const normalized = shared.normalizeContextDocument({
+    macroDefinitionsMessage: { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' },
+    macroMessage: { enabled: true, before: '<Macro>', after: '</Macro>' }
+  });
+  assert.deepEqual(normalized.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
+  assert.deepEqual(normalized.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
+
+  const template = shared.serializeContextTemplate(normalized);
+  assert.deepEqual(template.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
+  assert.deepEqual(template.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.deepEqual(imported.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
+  assert.deepEqual(imported.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
+
+  const legacy = shared.normalizeContextDocument({
+    macroDefinitionsMessage: {
+      before: '<Macros>\nYou can include scene macros in your reply. A macro is a plain text tag that changes the scene state.\n\n',
+      after: '\n</Macros>',
+      role: 'system'
+    }
+  });
+  assert.equal(legacy.macroDefinitionsMessage.before, shared.DEFAULT_MACRO_DEFINITIONS_MESSAGE.before);
+});
+
 test('places the group field before the persona field in a new builder', () => {
   const context = shared.createDefaultContext();
   const groupIndex = context.blocks.findIndex(block => block.field === shared.GROUP_FIELD_ID);

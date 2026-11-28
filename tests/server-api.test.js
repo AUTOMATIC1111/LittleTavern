@@ -78,6 +78,19 @@ test('compresses compressible responses when the client asks for it', async () =
   });
 });
 
+test('serves HEAD without a body and without compressing', async () => {
+  await withServer(async server => {
+    const response = await fetch(`${server.url}/app.js`, {
+      method: 'HEAD',
+      headers: { 'accept-encoding': 'gzip' }
+    });
+    assert.equal(response.status, 200);
+    assert.ok(Number(response.headers.get('content-length')) > 0);
+    assert.equal(response.headers.get('content-encoding'), null);
+    assert.equal(await response.text(), '');
+  });
+});
+
 test('requires a user for protected routes', async () => {
   await withServer(async server => {
     const settings = await api(server, '/api/ui-settings');

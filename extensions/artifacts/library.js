@@ -1,0 +1,422 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ARTIFACT_SOURCE_ROOT = fileURLToPath(new URL('./objects/', import.meta.url));
+
+const SKIN_MARKER = /^\/\*\s*\.([A-Za-z0-9][A-Za-z0-9-]*)\s*:\s*([a-z0-9][a-z0-9-]*)\s*(?:;\s*(.*?))?\s*\*\/\s*$/;
+const OBJECT_DEFINITION = /^\/\*\s*object\s*:\s*([a-z0-9][a-z0-9-]*)\s*(?:;\s*(.*?))?\s*\*\/\s*$/i;
+const TAG_SYNONYMS = /^\/\*\s*tag\s+synonyms\s*:\s*(.*?)\s*\*\/\s*$/i;
+const MALFORMED_MARKER = /^\/\*\s*\.[A-Za-z0-9-]+\s*:\s*[^*]+\*\/\s*$/;
+const ANIMATION_KEYWORDS = new Set([
+  'none',
+  'infinite',
+  'normal',
+  'reverse',
+  'alternate',
+  'alternate-reverse',
+  'forwards',
+  'backwards',
+  'both',
+  'running',
+  'paused',
+  'linear',
+  'ease',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end'
+]);
+
+async function listSourceFiles(root) {
+  let entries;
+  try {
+    entries = await fs.readdir(root, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+
+  const files = [];
+  for (const entry of entries) {
+    const target = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...await listSourceFiles(target));
+    } else if (entry.isFile() && entry.name.endsWith('.txt')) {
+      files.push(target);
+    }
+  }
+  return files.sort((left, right) => left.localeCompare(right));
+}
+
+function tagList(value) {
+  return String(value ?? '')
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(Boolean);
+}
+
+function normalizedTag(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function parseObjectFields(value, id, warn) {
+  const object = { id, family: 'object', desc: '', aliases: [], fallback: false };
+  if (!value) return object;
+
+  for (const field of value.split(/;\s*(?=[A-Za-z_][A-Za-z0-9_-]*\s*=)/)) {
+    const equals = field.indexOf('=');
+    if (equals === -1) {
+      warn(`object ${id}: ignored field ${JSON.stringify(field.trim())}`);
+      continue;
+    }
+    const key = field.slice(0, equals).trim().toLowerCase();
+    const text = field.slice(equals + 1).trim();
+    if (!text) continue;
+    if (key === 'family') object.family = text;
+    else if (key === 'desc') object.desc = text;
+    else if (key === 'alias') object.aliases.push(...tagList(text));
+    else if (key === 'fallback') object.fallback = text === '1' || text.toLowerCase() === 'true';
+    else warn(`object ${id}: unknown field ${key}`);
+  }
+  return object;
+}
+
+function cssProblem(css) {
+  let depth = 0;
+  let quote = '';
+  let comment = false;
+
+  for (let index = 0; index < css.length; index += 1) {
+    const current = css[index];
+    const next = css[index + 1];
+    if (comment) {
+      if (current === '*' && next === '/') {
+        comment = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (quote) {
+      if (current === '\\') {
+        index += 1;
+        continue;
+      }
+      if (current === quote) quote = '';
+      continue;
+    }
+    if (current === '/' && next === '*') {
+      comment = true;
+      index += 1;
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      quote = current;
+      continue;
+    }
+    if (current === '{') {
+      depth += 1;
+      continue;
+    }
+    if (current === '}') {
+      depth -= 1;
+      if (depth < 0) return 'unbalanced braces';
+    }
+  }
+
+  if (comment) return 'unclosed comment';
+  if (quote) return 'unclosed string';
+  if (depth !== 0) return 'unbalanced braces';
+  return '';
+}
+
+function ownSelector(className) {
+  return new RegExp(`\\.artifact\\.${className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9-])`);
+}
+
+function animationNames(css) {
+  const names = new Set();
+  for (const match of css.matchAll(/@keyframes\s+([A-Za-z0-9_-]+)/g)) names.add(match[1]);
+  return names;
+}
+
+function animationBlocks(css) {
+  const blocks = new Map();
+  for (const match of css.matchAll(/@keyframes\s+([A-Za-z0-9_-]+)\s*\{/g)) {
+    const open = match.index + match[0].length - 1;
+    let depth = 1;
+    let quote = '';
+    let comment = false;
+    let index = open + 1;
+    for (; index < css.length && depth > 0; index += 1) {
+      const current = css[index];
+      const next = css[index + 1];
+      if (comment) {
+        if (current === '*' && next === '/') {
+          comment = false;
+          index += 1;
+        }
+        continue;
+      }
+      if (quote) {
+        if (current === '\\') {
+          index += 1;
+          continue;
+        }
+        if (current === quote) quote = '';
+        continue;
+      }
+      if (current === '/' && next === '*') {
+        comment = true;
+        index += 1;
+        continue;
+      }
+      if (current === '"' || current === "'") {
+        quote = current;
+        continue;
+      }
+      if (current === '{') depth += 1;
+      else if (current === '}') depth -= 1;
+    }
+    if (!blocks.has(match[1])) blocks.set(match[1], []);
+    blocks.get(match[1]).push(css.slice(open, index).replace(/\s+/g, ' ').trim());
+  }
+  return blocks;
+}
+
+function animationTokens(css) {
+  const tokens = new Set();
+  for (const match of css.matchAll(/animation(?:-name)?\s*:\s*([^;}]+)/g)) {
+    for (const token of match[1].split(/[\s,]+/)) {
+      const value = token.trim().replace(/^["']|["']$/g, '');
+      if (!value) continue;
+      if (/^[\d.]+m?s$/.test(value)) continue;
+      if (/[^A-Za-z0-9_-]/.test(value)) continue;
+      tokens.add(value);
+    }
+  }
+  return tokens;
+}
+
+function parseSource(text, file, entries, objects, tagSynonyms, warnings) {
+  const lines = text.split(/\r?\n/);
+  let current = null;
+
+  const finish = () => {
+    if (!current) return;
+    entries.push({ ...current, css: current.lines.join('\n').trim() });
+    current = null;
+  };
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const marker = line.match(SKIN_MARKER);
+    if (marker) {
+      finish();
+      current = {
+        className: marker[1],
+        type: marker[2],
+        tags: tagList(marker[3]),
+        file,
+        line: index + 1,
+        lines: []
+      };
+      continue;
+    }
+
+    const definition = line.match(OBJECT_DEFINITION);
+    if (definition) {
+      finish();
+      const id = definition[1];
+      const object = parseObjectFields(definition[2], id, message => {
+        warnings.push(`${file}:${index + 1}: ${message}`);
+      });
+      objects.set(id, object);
+      continue;
+    }
+
+    const synonyms = line.match(TAG_SYNONYMS);
+    if (synonyms) {
+      finish();
+      const tags = tagList(synonyms[1]).map(normalizedTag).filter(Boolean);
+      if (tags.length < 2) {
+        warnings.push(`${file}:${index + 1}: tag synonyms need a key and at least one synonym, ignored`);
+      } else {
+        tagSynonyms[tags[0]] = [...new Set([...(tagSynonyms[tags[0]] || []), ...tags.slice(1)])];
+      }
+      continue;
+    }
+
+    if (MALFORMED_MARKER.test(line)) {
+      warnings.push(`${file}:${index + 1}: malformed skin marker, kept as CSS`);
+    }
+
+    if (current) {
+      current.lines.push(line);
+    }
+  }
+
+  finish();
+}
+
+function validateEntries(entries, warnings) {
+  const valid = [];
+  for (const entry of entries) {
+    const problems = [];
+    const problem = cssProblem(entry.css);
+    if (problem) problems.push(problem);
+    if (!entry.css) problems.push('empty CSS block');
+    if (entry.css && !ownSelector(entry.className).test(entry.css)) {
+      problems.push(`no rule for .artifact.${entry.className}`);
+    }
+    if (problems.length > 0) {
+      for (const message of problems) {
+        warnings.push(`${entry.file}:${entry.line}: ${entry.className}: ${message}, entry skipped`);
+      }
+      continue;
+    }
+    valid.push(entry);
+  }
+  return valid;
+}
+
+function keyframeMap(entries) {
+  const keyframes = new Map();
+  for (const entry of entries) {
+    for (const [name, bodies] of animationBlocks(entry.css)) {
+      if (!keyframes.has(name)) keyframes.set(name, new Map());
+      const owners = keyframes.get(name);
+      for (const body of bodies) {
+        if (!owners.has(body)) owners.set(body, new Set());
+        owners.get(body).add(entry.className);
+      }
+    }
+  }
+  return keyframes;
+}
+
+function checkEntryReferences(entries, warnings) {
+  const keyframes = keyframeMap(entries);
+  for (const entry of entries) {
+    const foreign = new Set();
+    for (const match of entry.css.matchAll(/\.artifact\.([A-Za-z0-9-]+)/g)) {
+      if (match[1] !== entry.className) foreign.add(match[1]);
+    }
+    for (const className of foreign) {
+      warnings.push(`${entry.file}:${entry.line}: ${entry.className}: also styles .artifact.${className}`);
+    }
+
+    const own = animationNames(entry.css);
+    for (const name of animationTokens(entry.css)) {
+      if (keyframes.has(name)) {
+        if (!own.has(name)) {
+          warnings.push(`${entry.file}:${entry.line}: ${entry.className}: animation ${name} is defined by another entry`);
+        }
+        continue;
+      }
+      if (!ANIMATION_KEYWORDS.has(name) && /^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+$/.test(name)) {
+        warnings.push(`${entry.file}:${entry.line}: ${entry.className}: animation ${name} has no keyframes`);
+      }
+    }
+  }
+}
+
+function checkKeyframeConflicts(entries, warnings) {
+  const keyframes = keyframeMap(entries);
+  for (const [name, bodies] of keyframes) {
+    if (bodies.size > 1) {
+      const owners = [...new Set([...bodies.values()].flatMap(set => [...set]))];
+      warnings.push(`keyframe ${name} has conflicting definitions in ${owners.join(', ')}`);
+    }
+  }
+}
+
+function buildObjects(definitions, skins) {
+  const types = new Set(skins.map(skin => skin.type));
+  const objects = [];
+  const seen = new Set();
+
+  for (const object of definitions.values()) {
+    if (!types.has(object.id) || seen.has(object.id)) continue;
+    seen.add(object.id);
+    objects.push(object);
+  }
+
+  for (const id of [...types].filter(type => !seen.has(type)).sort((left, right) => left.localeCompare(right))) {
+    objects.push({ id, family: 'object', desc: '', aliases: [], fallback: false });
+  }
+  return objects;
+}
+
+export async function readArtifactLibrary(root = ARTIFACT_SOURCE_ROOT) {
+  const warnings = [];
+  const files = await listSourceFiles(root);
+  if (files.length === 0) {
+    return { objects: [], skins: [], tagSynonyms: {}, warnings: [`no artifact sources under ${root}`] };
+  }
+
+  const entries = [];
+  const definitions = new Map();
+  const tagSynonyms = Object.create(null);
+  for (const file of files) {
+    let text;
+    try {
+      text = await fs.readFile(file, 'utf8');
+    } catch (error) {
+      warnings.push(`${path.relative(root, file)}: ${error.message}`);
+      continue;
+    }
+    parseSource(text, path.relative(root, file), entries, definitions, tagSynonyms, warnings);
+  }
+
+  const valid = validateEntries(entries, warnings);
+  if (valid.length === 0) warnings.push(`no valid skins under ${root}`);
+
+  const byClass = new Map();
+  for (const entry of valid) byClass.set(entry.className, entry);
+  const finalEntries = [...byClass.values()];
+  checkEntryReferences(finalEntries, warnings);
+  checkKeyframeConflicts(finalEntries, warnings);
+  const skins = finalEntries
+    .sort((left, right) => left.className.localeCompare(right.className))
+    .map(entry => ({
+      className: entry.className,
+      type: entry.type,
+      tags: entry.tags,
+      css: entry.css
+    }));
+
+  return { objects: buildObjects(definitions, skins), skins, tagSynonyms, warnings };
+}
+
+let cache = null;
+
+export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
+  const files = await listSourceFiles(root);
+  const signature = await Promise.all(files.map(async file => {
+    try {
+      const stats = await fs.stat(file);
+      return `${path.relative(root, file)}:${stats.mtimeMs}:${stats.size}`;
+    } catch (error) {
+      if (error.code === 'ENOENT') return '';
+      throw error;
+    }
+  })).then(parts => parts.filter(Boolean).join('|'));
+
+  if (cache && cache.root === root && cache.signature === signature) return cache;
+
+  const library = await readArtifactLibrary(root);
+  const json = JSON.stringify({ objects: library.objects, skins: library.skins, tagSynonyms: library.tagSynonyms });
+  const etag = `"${createHash('sha1').update(json).digest('hex').slice(0, 16)}"`;
+  for (const warning of library.warnings) console.warn(`[artifacts] ${warning}`);
+
+  cache = { root, signature, json, body: Buffer.from(json), etag, skins: library.skins.length };
+  return cache;
+}

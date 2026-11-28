@@ -1452,6 +1452,43 @@ html.tavern-background-fade .chat-column::before {
   margin-top: 0.65rem;
 }
 
+.font-subset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.font-subset-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.font-subset-option input {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.font-subset-required-note {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.font-subset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
 .settings-field textarea {
   font-family: var(--font-mono);
   font-size: 0.78rem;

@@ -1,0 +1,175 @@
+{
+  "name": "Artifacts",
+  "version": "1.2.9",
+  "description": "In-world objects such as receipts, notes, signs, screens, tags, and tickets, with a catalog of themed CSS skins.",
+  "fonts": [
+    {
+      "family": "Caveat",
+      "style": "normal",
+      "weight": "500"
+    },
+    {
+      "family": "Caveat",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "Chakra Petch",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "Courier Prime",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Courier Prime",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "Crimson Pro",
+      "style": "italic",
+      "weight": "400"
+    },
+    {
+      "family": "Crimson Pro",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Crimson Pro",
+      "style": "normal",
+      "weight": "600"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "500"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "style": "normal",
+      "weight": "600"
+    },
+    {
+      "family": "IM Fell English",
+      "style": "italic",
+      "weight": "400"
+    },
+    {
+      "family": "IM Fell English",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Limelight",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Marcellus",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Noto Sans Runic",
+      "style": "normal",
+      "weight": "400",
+      "subsets": [
+        "runic"
+      ]
+    },
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "500"
+    },
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "600"
+    },
+    {
+      "family": "Oswald",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "Playfair Display",
+      "style": "italic",
+      "weight": "600"
+    },
+    {
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "600"
+    },
+    {
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "800"
+    },
+    {
+      "family": "Share Tech Mono",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Space Mono",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Space Mono",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "Special Elite",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Tilt Neon",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "UnifrakturCook",
+      "style": "normal",
+      "weight": "700"
+    },
+    {
+      "family": "VT323",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Allerta Stencil",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Great Vibes",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Homemade Apple",
+      "style": "normal",
+      "weight": "400"
+    },
+    {
+      "family": "Rokkitt",
+      "style": "normal",
+      "weight": "100 900"
+    }
+  ]
+}

@@ -39,6 +39,7 @@ function exampleBareValue(schema) {
 }
 
 function macroExample(tool) {
+  if (typeof tool.inlineExample === 'string' && tool.inlineExample.trim()) return tool.inlineExample.trim();
   const entries = parameterEntries(tool);
   if (entries.length === 0) return `<${tool.name}></${tool.name}>`;
   if (entries.length === 1) return `<${tool.name}>${exampleBareValue(entries[0][1])}</${tool.name}>`;
@@ -60,28 +61,50 @@ export function generateInlineToolDefinitions(tools, options = {}) {
     .sort((left, right) => left.name.localeCompare(right.name));
   if (inlineTools.length === 0) return '';
   const functionTools = options.functionTools === true;
-  const example = inlineTools.find(tool => parameterEntries(tool).length === 1)
-    || inlineTools.find(tool => parameterEntries(tool).length === 0)
-    || inlineTools.find(tool => parameterEntries(tool).length > 1)
-    || inlineTools[0];
+  const macroDefinitions = options.macroDefinitions && typeof options.macroDefinitions === 'object'
+    ? options.macroDefinitions
+    : null;
+  const macroMessage = options.macroMessage && typeof options.macroMessage === 'object'
+    ? options.macroMessage
+    : null;
+  const examples = new Map(inlineTools.map(tool => [tool, macroExample(tool)]));
+  const example = [...inlineTools].sort((left, right) => (
+    examples.get(left).length - examples.get(right).length || left.name.localeCompare(right.name)
+  ))[0];
   const usage = 'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes.';
-  const fallback = functionTools
-    ? 'Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed.'
-    : 'Do not call a function for these macros.';
-  const lines = [
-    'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
-    'Write exactly like this:',
-    macroExample(example),
-    `${usage} ${fallback} Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.`
-  ];
-  if (functionTools) lines.push('All other tools cannot be used as macros because their results must be returned to you. Call them as tools.');
-  lines.push('');
-  for (const tool of inlineTools) {
-    lines.push(`${tool.name}: ${tool.description || tool.summary || ''}`);
-    lines.push(`Example: ${macroExample(tool)}`);
-    lines.push(`Arguments: ${tool.parameters ? JSON.stringify(tool.parameters) : 'none'}`);
+  const functionFallback = 'Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed.';
+  const noFunctionFallback = 'Do not call a function for these macros.';
+  const otherToolsLine = 'All other tools cannot be used as macros because their results must be returned to you. Call them as tools.';
+  const fallback = functionTools ? functionFallback : noFunctionFallback;
+  const leadingExample = examples.get(example);
+  const lines = [];
+  if (!macroDefinitions) {
+    lines.push(
+      'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
+      'Write exactly like this:',
+      leadingExample,
+      `${usage} ${fallback} Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.`
+    );
+    if (functionTools) lines.push(otherToolsLine);
+    lines.push('');
   }
-  return lines.join('\n').trim();
+  for (const tool of inlineTools) {
+    const toolLines = [`${tool.name}: ${tool.description || tool.summary || ''}`];
+    const toolExample = examples.get(tool);
+    toolLines.push(`Example: ${toolExample}`);
+    toolLines.push(`Arguments: ${tool.parameters ? JSON.stringify(tool.parameters) : 'none'}`);
+    const block = toolLines.join('\n');
+    lines.push(macroMessage ? `${macroMessage.before ?? ''}${block}${macroMessage.after ?? ''}` : block);
+  }
+  const body = lines.join('\n');
+  if (!macroDefinitions) return body.trim();
+  let before = String(macroDefinitions.before ?? '').replaceAll('{{macro_example}}', leadingExample);
+  if (!functionTools) {
+    before = before.replaceAll(functionFallback, noFunctionFallback);
+    before = before.replace(`${otherToolsLine}\n`, '');
+    before = before.replace(otherToolsLine, '');
+  }
+  return `${before}${body}${macroDefinitions.after ?? ''}`.trim();
 }
 
 function readOpeningTag(text, index) {

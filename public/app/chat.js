@@ -2,7 +2,7 @@ import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
-import { DEFAULT_GROUP_CHARACTER_MESSAGE } from '../context.js';
+import { DEFAULT_GROUP_CHARACTER_MESSAGE, DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../context.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -939,10 +939,23 @@ export const chatMethods = {
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
     if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue' || extensionContext.mode === 'impersonate') {
+      const customMacroDefinitions = this.effectiveContextDoc?.macroDefinitionsMessage;
+      const customMacroMessage = this.effectiveContextDoc?.macroMessage;
+      const macroDefinitions = customMacroDefinitions?.enabled === true
+        ? customMacroDefinitions
+        : DEFAULT_MACRO_DEFINITIONS_MESSAGE;
+      const macroMessage = customMacroMessage?.enabled === true
+        ? customMacroMessage
+        : DEFAULT_MACRO_MESSAGE;
+      const macroRole = ['system', 'user', 'assistant'].includes(macroDefinitions.role)
+        ? macroDefinitions.role
+        : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
       const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(), {
-        functionTools: this.enabledToolDefinitions().length > 0
+        functionTools: this.enabledToolDefinitions().length > 0,
+        macroDefinitions,
+        macroMessage
       });
-      if (toolDefinitions) inlineDefinitions.push({ role: 'system', text: toolDefinitions });
+      if (toolDefinitions) inlineDefinitions.push({ role: macroRole, text: toolDefinitions });
     }
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),

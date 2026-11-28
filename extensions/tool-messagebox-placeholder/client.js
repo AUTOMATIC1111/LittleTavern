@@ -53,6 +53,7 @@ export function setup(api) {
       inline: true,
       description: 'Sets the placeholder text in the user\'s message input for their next turn only. Use it for effect, for example to hint at a final message. Keep it short.',
       summary: 'Set a one-turn placeholder in the user message input.',
+      inlineExample: '<set_messagebox_placeholder>Say your last words...</set_messagebox_placeholder>',
       parameters: {
         type: 'object',
         properties: {

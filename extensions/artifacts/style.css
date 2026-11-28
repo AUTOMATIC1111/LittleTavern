@@ -1,0 +1,36 @@
+.artifact-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  margin: 0.4rem 0 0.65rem;
+}
+
+.artifact {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  font-family: var(--art-font, sans-serif);
+  color: var(--art-ink, #111);
+}
+
+.artifact__surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--art-bg, #fff);
+  padding: var(--art-pad, 1rem);
+  overflow: hidden;
+}
+
+.artifact__header,
+.artifact__body,
+.artifact__footer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.artifact :is(.artifact__header, .artifact__body, .artifact__footer):empty {
+  display: none;
+}

@@ -79,6 +79,52 @@ test('deduplicates concurrent downloads', async () => {
   }
 });
 
+test('serves cached assets but refuses downloads when disabled', async () => {
+  const cacheRoot = await temporaryCache();
+  const bytes = Buffer.from('offline asset');
+  const declaration = declarationFor(bytes);
+  const previous = process.env.TAVERN_NO_ASSET_DOWNLOADS;
+  try {
+    const file = await ensureExtensionAsset('demo', 'asset.bin', declaration, {
+      cacheRoot,
+      fetch: async () => responseFor(bytes)
+    });
+    process.env.TAVERN_NO_ASSET_DOWNLOADS = '1';
+    assert.equal(await ensureExtensionAsset('demo', 'asset.bin', declaration, { cacheRoot }), file);
+    await fs.rm(file, { force: true });
+    await assert.rejects(
+      ensureExtensionAsset('demo', 'asset.bin', declaration, { cacheRoot }),
+      /Asset downloads are disabled/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.TAVERN_NO_ASSET_DOWNLOADS;
+    else process.env.TAVERN_NO_ASSET_DOWNLOADS = previous;
+    await fs.rm(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('refuses non-HTTPS asset downloads before fetching', async () => {
+  const cacheRoot = await temporaryCache();
+  const bytes = Buffer.from('insecure asset');
+  const declaration = declarationFor(bytes, { url: 'http://example.com/asset.bin' });
+  let calls = 0;
+  try {
+    await assert.rejects(
+      ensureExtensionAsset('demo', 'asset.bin', declaration, {
+        cacheRoot,
+        fetch: async () => {
+          calls += 1;
+          return responseFor(bytes);
+        }
+      }),
+      /HTTPS/
+    );
+    assert.equal(calls, 0);
+  } finally {
+    await fs.rm(cacheRoot, { recursive: true, force: true });
+  }
+});
+
 test('rejects assets whose contents do not match the declaration', async () => {
   const cacheRoot = await temporaryCache();
   const declaration = declarationFor(Buffer.alloc(17, 'a'));

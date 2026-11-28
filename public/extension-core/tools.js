@@ -103,6 +103,10 @@ export function registerTool(tool) {
   if (tool.pendingLabel !== undefined && typeof tool.pendingLabel !== 'string') {
     throw new Error('Tool pendingLabel must be a string');
   }
+  const inlineExample = typeof tool.inlineExample === 'string' ? tool.inlineExample.trim() : '';
+  if (tool.inlineExample !== undefined && typeof tool.inlineExample !== 'string') {
+    throw new Error('Tool inlineExample must be a string');
+  }
 
   if (!isPlainObject(tool.parameters)) throw new Error('Tool parameters must be a JSON schema object');
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
@@ -142,6 +146,7 @@ export function registerTool(tool) {
     description,
     summary,
     pendingLabel,
+    inlineExample,
     parameters: tool.parameters,
     execute: tool.execute,
     validateResult: tool.validateResult,

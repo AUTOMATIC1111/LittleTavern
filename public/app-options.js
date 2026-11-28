@@ -18,7 +18,7 @@ import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
-import { DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES } from './ui-settings-schema.js';
+import { DEFAULT_FONT_SUBSETS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES, FONT_SUBSETS } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -72,6 +72,7 @@ export const appOptions = {
       maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
       reasoningMode: 'streaming',
       textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
+      fontSubsets: [...DEFAULT_FONT_SUBSETS],
       characterPageSize: 20,
       customCss: '',
       personaId: '',
@@ -247,6 +248,8 @@ export const appOptions = {
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', group: 'imagegen', label: 'Profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
       ],
+      fontSubsetOptions: FONT_SUBSETS,
+      requiredFontSubsets: [],
       textStyleRows: [
         { key: 'plain', label: 'Plain' },
         { key: 'quoted', label: 'Quoted' },
@@ -321,6 +324,7 @@ export const appOptions = {
       settingsDraft: JSON.parse(JSON.stringify(uiSettings)),
       settingsBaseline: JSON.parse(JSON.stringify(uiSettings)),
       settingsSaving: false,
+      fontCacheBusy: false,
       coreSettingsDraft: null,
       uiSettings,
       activeToasts: [],
