@@ -11,6 +11,10 @@
   display: none;
 }
 
+.message:has(.message-note-wrap) > .message-main {
+  grid-column: 1 / -1;
+}
+
 .message:has(.message-note-wrap) > .message-main > *:not(.message-note-slot) {
   display: none;
 }
