@@ -109,7 +109,7 @@ extensions/artifacts/client.js: catalog fetch, inline artifact tool registration
 extensions/artifacts/format.js: artifact metadata, title, body, and footer parsing, object aliases and fallback selection, tag synonym expansion, tag-weighted skin resolution, and tool description lists
 extensions/artifacts/library.js: artifact source discovery, skin marker, object definition, and tag synonym parsing, per-entry CSS validation, object synthesis, fallback flags, and cached catalog JSON with ETag
 extensions/artifacts/server.js: artifact catalog route with prebuilt JSON and ETag revalidation
-extensions/artifacts/style.css: artifact base layout skeleton, without individual skins
+extensions/artifacts/style.css: artifact base layout skeleton and the shared row layout for consecutive artifact cards, without individual skins
 extensions/aiedit/client.js: AI edit character tab as a persistent full-height multi-turn chat, live card writes, sidebar attach flows for another character, another chat, or another chat with every participant character attached as a separate source, current-chat attach button using the same split sources, main-chat composer with send, stop, and clear actions, failed-message restore, avatar image context, and saved per-character conversation
 extensions/aiedit/conversation.js: conversation timeline derivation, old tool result trimming, old reasoning removal, image stripping, and legacy avatar note removal from display, requests, and storage
 extensions/aiedit/prompts.js: AI edit tool definitions, system prompt with source character id to name mapping and optional avatar image context, and tool execution against the card draft and attached sources

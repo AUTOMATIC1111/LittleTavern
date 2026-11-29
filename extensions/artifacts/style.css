@@ -6,6 +6,30 @@
   margin: 0.4rem 0 0.65rem;
 }
 
+.message-main:has(> .artifact-message ~ .artifact-message) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 1em;
+}
+
+.message-main:has(> .artifact-message ~ .artifact-message) > :not(.artifact-message) {
+  flex: 0 0 100%;
+}
+
+.message-main:has(> .artifact-message ~ .artifact-message) > .artifact-message {
+  flex: 1 1 0;
+  min-width: 9rem;
+}
+
+.message-main:has(> .artifact-message ~ .artifact-message) > .artifact-message > .artifact {
+  width: 100%;
+}
+
+.message-main:has(> .artifact-message ~ .artifact-message) > .message-body:empty {
+  display: none;
+}
+
 .artifact {
   position: relative;
   box-sizing: border-box;

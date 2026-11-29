@@ -331,7 +331,7 @@ export function createArtifactResolver(objects, skins, tagSynonyms = {}) {
     }
 
     const scores = entry.skins.map(skin => {
-      let score = skin.className.startsWith(`${type}-`) ? 0.4 : 0;
+      let score = 0;
       for (const token of requested) {
         if (skin.explicitTags.has(token)) score += weight(entry, token);
         else if (skin.nameTokens.has(token)) score += weight(entry, token) * 0.65;

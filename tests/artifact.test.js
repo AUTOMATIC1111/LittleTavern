@@ -217,6 +217,28 @@ test('selects skins by object type and tags', () => {
   assert.equal(resolver.resolve(parseArtifact('unknown: white', aliases), 'seed'), 'note-plain');
 });
 
+test('does not prefer a type-named skin over a better tag match', () => {
+  const objects = [{ id: 'trading-card', family: 'Cards', desc: '', aliases: [] }];
+  const skins = [
+    { className: 'trading-card-hub', type: 'trading-card', tags: ['holographic', 'glossy', 'gold', 'framed'], css: '' },
+    { className: 'card-alpha', type: 'trading-card', tags: ['holographic', 'blue', 'framed'], css: '' },
+    { className: 'card-beta', type: 'trading-card', tags: ['blue', 'white'], css: '' },
+    { className: 'card-gamma', type: 'trading-card', tags: ['glossy', 'red'], css: '' },
+    { className: 'card-delta', type: 'trading-card', tags: ['glossy', 'green'], css: '' },
+    { className: 'card-epsilon', type: 'trading-card', tags: ['amber'], css: '' },
+    { className: 'card-zeta', type: 'trading-card', tags: ['purple'], css: '' },
+    { className: 'card-eta', type: 'trading-card', tags: ['silver'], css: '' },
+    { className: 'card-theta', type: 'trading-card', tags: ['kraft'], css: '' }
+  ];
+  const resolver = createArtifactResolver(objects, skins);
+  const cardAliases = objectAliases(objects);
+
+  assert.equal(
+    resolver.resolve(parseArtifact('trading-card: holographic, blue, glossy', cardAliases), 'seed'),
+    'card-alpha'
+  );
+});
+
 test('resolves tags through catalog-provided synonyms', () => {
   const objects = [{ id: 'receipt', family: 'Print & paper ephemera', desc: '', aliases: [] }];
   const skins = [
