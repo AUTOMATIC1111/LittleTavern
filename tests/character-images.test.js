@@ -72,6 +72,34 @@ test('rejects images for missing characters and unsupported data', async () => {
   );
 });
 
+test('prunes deleted chat images that no remaining chat references', async () => {
+  const character = await characters.createCharacter(user, { name: 'Prune card' });
+  const kept = await images.saveCharacterImage(user, character.id, png);
+  const removed = await images.saveCharacterImage(user, character.id, png);
+  const mentioned = await images.saveCharacterImage(user, character.id, png);
+  const orphan = await images.saveCharacterImage(user, character.id, png);
+  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
+  const chats = path.join(root, user.handle, 'characters', character.id, 'chats');
+  await fs.mkdir(chats, { recursive: true });
+  await fs.writeFile(path.join(chats, 'kept chat.jsonl'), `${JSON.stringify({
+    name: 'Iris',
+    mes: 'Kept image.',
+    extra: { images: [{ id: kept.id, path: kept.path }] }
+  })}\n`, 'utf8');
+  await fs.writeFile(path.join(chats, 'mention chat.jsonl'), `${JSON.stringify({
+    name: 'Iris',
+    mes: `This line mentions ${mentioned.id} without attaching it.`
+  })}\n`, 'utf8');
+
+  const pruned = await images.pruneCharacterImages(user, character.id, [kept.id, removed.id, mentioned.id]);
+  assert.deepEqual(pruned.deleted.sort(), [removed.id, mentioned.id].sort());
+  assert.deepEqual((await fs.readdir(directory)).sort(), [`${kept.id}.png`, `${orphan.id}.png`].sort());
+
+  assert.deepEqual((await images.pruneCharacterImages(user, character.id, [])).deleted, []);
+  assert.deepEqual((await images.pruneCharacterImages(user, 'missing-character', [kept.id])).deleted, []);
+  await characters.deleteCharacter(user, character.id);
+});
+
 test('keeps images referenced by another chat in the same character directory', async () => {
   const character = await characters.createCharacter(user, { name: 'Branch card' });
   const saved = await images.saveCharacterImage(user, character.id, png);

@@ -28,10 +28,10 @@ lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box 
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic full writes with an in-place append fast path, backups, revisions, and saved chat summary caching
-lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion, and purged-character group cleanup
+lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion with image pruning, and purged-character group cleanup
 lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
-lib/character-images.js: generated image storage under characters/<id>/images, serving, deletion, and restore
+lib/character-images.js: generated image storage under characters/<id>/images, serving, reference-checked deletion, pruning of images freed by a deleted chat, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization

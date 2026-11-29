@@ -9,8 +9,13 @@ process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const group = await import('../lib/group-chats.js');
 const characters = await import('../lib/characters.js');
+const images = await import('../lib/character-images.js');
 
 const user = { handle: 'alice' };
+const png = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000100e221bc330000000049454e44ae426082',
+  'hex'
+);
 
 after(async () => {
   await fs.rm(root, { recursive: true, force: true });
@@ -117,6 +122,29 @@ test('deleting through a dummy removes the group and all of its links', async ()
   assert.deepEqual(deleted.deletedDummies, [added.dummyName]);
   await assert.rejects(storage.loadChat(user, 'Carol', 'fireside'), storage.ChatNotFoundError);
   assert.deepEqual(await storage.listChats(user, 'Dave'), []);
+});
+
+test('deleting a group chat prunes only the images it referenced', async () => {
+  await writeCard('Gale', 'Gale');
+  await writeCard('Hana', 'Hana');
+  const saved = await images.saveCharacterImage(user, 'Gale', png);
+  const created = await storage.saveChat(user, 'Gale', 'windy', {
+    header: storage.createChatHeader(),
+    messages: [{
+      name: 'Gale',
+      is_user: false,
+      mes: 'Picture.',
+      extra: { images: [{ id: saved.id, path: saved.path }] }
+    }]
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Gale', 'windy', 'Hana', {
+    expectedRevision: created.revision
+  });
+
+  const deleted = await group.deleteChatAggregate(user, 'Hana', added.dummyName);
+  assert.deepEqual(deleted.deletedImages, [saved.id]);
+  const directory = path.join(root, user.handle, 'characters', 'Gale', 'images');
+  assert.deepEqual(await fs.readdir(directory), []);
 });
 
 test('removing the viewing participant keeps the primary group chat intact', async () => {
