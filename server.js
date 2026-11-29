@@ -30,7 +30,7 @@ import {
 import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
-import { handleExtensionRequest } from './lib/extension-server.js';
+import { handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { serializeByKey } from './lib/serialize.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
@@ -1729,5 +1729,10 @@ server.listen(PORT, HOST, async () => {
     }
   } catch (error) {
     console.error('Failed to prefetch extension assets', error);
+  }
+  try {
+    await startExtensionServers();
+  } catch (error) {
+    console.error('Failed to start extension servers', error);
   }
 });
