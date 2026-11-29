@@ -1,0 +1,5 @@
+{
+  "name": "Strudel",
+  "version": "1.0.0",
+  "description": "Play sound effects written in Strudel live-coding syntax, manage your own sounds, and let the model play them in chat."
+}

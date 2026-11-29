@@ -3398,12 +3398,12 @@ input[type="color"]::-webkit-color-swatch {
 
 .edit-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   padding: 0.25rem;
   background: rgba(15, 17, 21, 0.45);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow-x: auto;
 }
 
 .edit-tab {

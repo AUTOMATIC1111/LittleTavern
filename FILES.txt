@@ -22,7 +22,7 @@ lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets and shared fonts, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
 lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, and refresh and clear actions
-lib/extension-server.js: server-side extension request dispatch, handler loading, and cached asset access
+lib/extension-server.js: server-side extension request dispatch, handler loading, startup hook loading, and cached asset access
 lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage with optional resizing, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
 lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box with format, orientation, and metadata preservation, and graceful fallback when sharp is missing
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
@@ -132,6 +132,14 @@ extensions/notes/client.js: paper note messages, note style catalog and per-note
 extensions/authors-note/client.js: chat author note left sidebar panel with depth and role controls, chat and character note push choice, read-only character note display, per-chat sidecar storage, and prompt author note provider
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
+extensions/strudel/manifest.json: extension manifest for the Strudel sound player
+extensions/strudel/client.js: sounds settings scratchpad, built-in and user tabs, LLM visibility checkboxes, volume slider, independent music and effects slot strip, sound editing and deletion, and the playsound tool with loop markers
+extensions/strudel/player.js: two independent Strudel repls sharing one audio context, lazy library initialization, sample map and soundfont prebake, pattern sound preloading, master volume, one-shot effect timing, and looping music
+extensions/strudel/server.js: sounds listing and user sound save routes, strudel library file serving, and the startup warm hook
+extensions/strudel/library.js: pinned Strudel module graph download, jsDelivr ESM import rewriting, sample map mirroring, cache build, and library status
+extensions/strudel/sounds.js: /// title parsing, music marker detection and stripping, recursive built-in sound discovery, user sounds.txt reading and atomic writing, stable sound ids, and display name deduplication
+extensions/strudel/style.css: settings scratchpad, tabs, slot strip, icon buttons, and the compact in-chat sound pill
+extensions/strudel/sounds/: built-in effect and music snippets in the /// title format, using ; music=1 for the music slot
 extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
 extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
