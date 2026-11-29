@@ -10,6 +10,19 @@ import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 
+const REFERENCE_PICK_STATE = {
+  characterPanelOpen: true,
+  chatPanelOpen: ({ characterOnly }) => !characterOnly,
+  sidebarTab: 'chats',
+  personaPanelOpen: false,
+  toastPanelOpen: false,
+  rightExtensionPanelId: '',
+  groupAddMode: false,
+  characterSource: 'active',
+  characterSearch: '',
+  characterPage: 1
+};
+
 function preloadImage(url) {
   if (!url) return Promise.resolve();
   return new Promise(resolve => {
@@ -201,18 +214,9 @@ export const charactersMethods = {
     if (this.extensionBusy) return Promise.resolve(null);
     if (this.referencePickResolve) this.finishReferencePick(null);
     const characterOnly = options?.characterOnly === true;
-    this.referencePickPrevious = {
-      characterPanelOpen: this.characterPanelOpen,
-      chatPanelOpen: this.chatPanelOpen,
-      sidebarTab: this.sidebarTab,
-      personaPanelOpen: this.personaPanelOpen,
-      toastPanelOpen: this.toastPanelOpen,
-      rightExtensionPanelId: this.rightExtensionPanelId,
-      groupAddMode: this.groupAddMode,
-      characterSource: this.characterSource,
-      characterSearch: this.characterSearch,
-      characterPage: this.characterPage
-    };
+    this.referencePickPrevious = Object.fromEntries(
+      Object.keys(REFERENCE_PICK_STATE).map(key => [key, this[key]])
+    );
     this.referencePickMode = 'character';
     this.referencePickCharacterOnly = characterOnly;
     this.referencePickCharacter = null;
@@ -220,16 +224,9 @@ export const charactersMethods = {
     this.referenceChatsLoading = false;
     this.referenceChatsError = '';
     this.referenceChatToken += 1;
-    this.groupAddMode = false;
-    this.characterPanelOpen = true;
-    this.personaPanelOpen = false;
-    this.toastPanelOpen = false;
-    this.rightExtensionPanelId = '';
-    this.chatPanelOpen = !characterOnly;
-    this.sidebarTab = 'chats';
-    if (this.characterSource !== 'active') this.characterSource = 'active';
-    this.characterSearch = '';
-    this.characterPage = 1;
+    for (const [key, value] of Object.entries(REFERENCE_PICK_STATE)) {
+      this[key] = typeof value === 'function' ? value({ characterOnly }) : value;
+    }
     this.loadCharacters().catch(error => {
       this.referenceChatsError = error.message;
     });
@@ -289,16 +286,9 @@ export const charactersMethods = {
       const reloadCharacters = previous.characterSource !== this.characterSource
         || previous.characterSearch !== this.characterSearch
         || previous.characterPage !== this.characterPage;
-      this.characterPanelOpen = previous.characterPanelOpen;
-      this.chatPanelOpen = previous.chatPanelOpen;
-      this.personaPanelOpen = previous.personaPanelOpen;
-      this.toastPanelOpen = previous.toastPanelOpen;
-      this.rightExtensionPanelId = previous.rightExtensionPanelId;
-      this.groupAddMode = previous.groupAddMode;
-      this.sidebarTab = previous.sidebarTab;
-      this.characterSource = previous.characterSource;
-      this.characterSearch = previous.characterSearch;
-      this.characterPage = restorePage;
+      for (const key of Object.keys(REFERENCE_PICK_STATE)) {
+        this[key] = previous[key];
+      }
       this.savePanelState();
       if (reloadCharacters) this.loadCharacters().catch(error => this.showError(error.message));
       this.$nextTick(() => {

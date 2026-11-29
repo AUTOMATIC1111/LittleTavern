@@ -512,6 +512,36 @@ test('omits the avatar when showing it is disabled', async () => {
   }
 });
 
+test('keeps the avatar preference captured when the turn starts', async () => {
+  const env = createBrowserEnvironment();
+  const storage = characterSettings(env, 'iris');
+  let app;
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'model', vision: false }));
+  env.route('POST', '/api/generate', () => {
+    app.showAvatar = false;
+    return streamResponse([
+      { type: 'delta', text: 'Done.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.showAvatar = true;
+    app.conversation = [{ role: 'user', content: 'Start.' }];
+    await app.runTurn();
+    assert.equal(app.showAvatar, false);
+    assert.equal(storage.value.aiedit.showAvatar, true);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('the send button continues an unfinished turn without stopping a running one', async () => {
   const env = createBrowserEnvironment();
   env.route('POST', '/api/generate', () => streamResponse([

@@ -174,7 +174,7 @@ export function createComponent(api) {
           version: 1,
           conversation: storedConversation(options.conversation ?? this.conversation),
           sources: options.sources ?? this.sources,
-          showAvatar: this.showAvatar
+          showAvatar: options.showAvatar ?? this.showAvatar
         };
         const run = this.saveQueue
           .catch(() => {})
@@ -315,6 +315,7 @@ export function createComponent(api) {
         const runCharacterId = this.loadedCharacterId || String(this.characterId || '');
         const runConversation = this.conversation;
         const runSources = this.sources;
+        const runShowAvatar = this.showAvatar;
         const controller = new AbortController();
         this.controller = controller;
         let callCounter = 0;
@@ -417,7 +418,7 @@ export function createComponent(api) {
           this.running = false;
           this.controller = null;
           if (this.conversation === runConversation) this.timeline = timelineFromConversation(this.conversation);
-          await this.saveState(runCharacterId, { conversation: runConversation, sources: runSources });
+          await this.saveState(runCharacterId, { conversation: runConversation, sources: runSources, showAvatar: runShowAvatar });
           this.scrollChat();
         }
         return { failed, aborted: controller.signal.aborted };
