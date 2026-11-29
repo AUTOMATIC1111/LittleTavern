@@ -124,13 +124,3 @@ export function storedConversation(conversation) {
     return message;
   });
 }
-
-export function lastUserHasImage(conversation) {
-  const list = Array.isArray(conversation) ? conversation : [];
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    const message = list[index];
-    if (message?.role !== 'user') continue;
-    return Array.isArray(message.content) && message.content.some(part => part?.type === 'image_url');
-  }
-  return false;
-}

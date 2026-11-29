@@ -159,7 +159,7 @@ export function characterCardFiles(card) {
   files['tags.txt'] = Array.isArray(card?.tags) ? card.tags.join('\n') : '';
   const greetings = Array.isArray(card?.alternate_greetings) ? card.alternate_greetings : [];
   greetings.forEach((greeting, index) => {
-    files[`greetings/${String(index + 1).padStart(2, '0')}.txt`] = normalizeText(greeting);
+    files[`greetings/${index + 1}.txt`] = normalizeText(greeting);
   });
   if (card?.lorebook) files['lorebook.json'] = `${JSON.stringify(card.lorebook, null, 2)}\n`;
   return files;

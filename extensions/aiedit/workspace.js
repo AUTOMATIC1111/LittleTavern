@@ -41,7 +41,7 @@ export function greetingIndex(path) {
 }
 
 export function greetingPath(index) {
-  return `${TARGET_ROOT}/greetings/${String(index).padStart(2, '0')}.txt`;
+  return `${TARGET_ROOT}/greetings/${index}.txt`;
 }
 
 export function fileSize(text) {

@@ -124,7 +124,7 @@ test('builds one source directory per character id', () => {
   assert.equal(source.key, 'hana\u0000Campfire');
   assert.match(source.files['chat.txt'], /Chat: Campfire/);
   assert.equal(source.files['description.txt'], 'A cook.');
-  assert.equal(source.files['greetings/01.txt'], 'Hello.');
+  assert.equal(source.files['greetings/1.txt'], 'Hello.');
   assert.match(source.files['tags.txt'], /cook/);
 
   const second = buildSource({
@@ -226,7 +226,7 @@ test('lists files with sizes', () => {
   const state = stateFor();
   const entries = listEntries(state);
   assert.ok(entries.some(entry => entry.path === 'character/description.txt' && entry.size > 0));
-  assert.equal(entries.some(entry => entry.path.endsWith('greetings/01.txt')), false);
+  assert.equal(entries.some(entry => entry.path.endsWith('greetings/1.txt')), false);
 });
 
 test('stores text without avatar images and bounds old tool results', () => {

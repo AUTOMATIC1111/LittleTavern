@@ -1,4 +1,4 @@
-import { lastUserHasImage, timelineFromConversation, requestMessages, storedConversation } from './conversation.js';
+import { timelineFromConversation, requestMessages, storedConversation } from './conversation.js';
 import { buildCharacterSource, buildSource, chatParticipants, nextChatFile, normalizeSources, sourceKey, sourcePathForCharacter } from './references.js';
 import { executeTool, systemPrompt, toolDefinitions } from './prompts.js';
 
@@ -33,6 +33,23 @@ async function imageDataUrl(url) {
   }
 }
 
+function withInitialImage(messages, dataUrl) {
+  if (!dataUrl) return messages;
+  const index = messages.findIndex(message => message?.role === 'user');
+  if (index === -1) return messages;
+  const message = messages[index];
+  const parts = Array.isArray(message.content)
+    ? message.content
+    : [{ type: 'text', text: String(message.content ?? '') }];
+  if (parts.some(part => part?.type === 'image_url')) return messages;
+  const next = messages.slice();
+  next[index] = {
+    ...message,
+    content: [...parts.filter(part => part?.type === 'text'), { type: 'image_url', image_url: { url: dataUrl } }]
+  };
+  return next;
+}
+
 export function createComponent(api) {
   return {
     name: 'AiEditTab',
@@ -54,6 +71,7 @@ export function createComponent(api) {
         conversation: [],
         timeline: [],
         sources: [],
+        prompt: '',
         input: '',
         showAvatar: true,
         vision: false,
@@ -140,6 +158,7 @@ export function createComponent(api) {
         this.conversation = [];
         this.timeline = [];
         this.sources = [];
+        this.prompt = '';
         this.input = '';
         this.bookOverride = undefined;
         this.loadedCharacterId = null;
@@ -156,6 +175,7 @@ export function createComponent(api) {
             this.sources = normalizeSources(saved.sources);
             this.conversation = Array.isArray(saved.conversation) ? saved.conversation.filter(isObject) : [];
             this.showAvatar = saved.showAvatar !== false;
+            this.prompt = this.conversation.length > 0 && typeof saved.prompt === 'string' ? saved.prompt : '';
           }
           this.loadedCharacterId = characterId;
           this.timeline = timelineFromConversation(this.conversation);
@@ -174,7 +194,8 @@ export function createComponent(api) {
           version: 1,
           conversation: storedConversation(options.conversation ?? this.conversation),
           sources: options.sources ?? this.sources,
-          showAvatar: options.showAvatar ?? this.showAvatar
+          showAvatar: options.showAvatar ?? this.showAvatar,
+          prompt: options.prompt ?? this.prompt
         };
         const run = this.saveQueue
           .catch(() => {})
@@ -242,9 +263,7 @@ export function createComponent(api) {
         return this.reasoningMode === 'always' || item?.open === true;
       },
       async userContent(text) {
-        if (!this.showAvatar || !this.avatarUrl) return text;
-        await this.loadVision();
-        if (!this.vision) return text;
+        if (this.conversation.length > 0 || !this.showAvatar || !this.avatarUrl || !this.vision) return text;
         const dataUrl = await imageDataUrl(this.avatarUrl);
         if (!dataUrl) return text;
         return [
@@ -267,6 +286,8 @@ export function createComponent(api) {
         this.sending = true;
         const start = history.length;
         try {
+          if (this.showAvatar && this.avatarUrl) await this.loadVision();
+          if (token !== this.loadToken || this.conversation !== history) return;
           const content = await this.userContent(text);
           if (token !== this.loadToken || this.conversation !== history) return;
           history.push({ role: 'user', content });
@@ -297,6 +318,7 @@ export function createComponent(api) {
         if (!window.confirm('Clear this AI edit conversation?')) return;
         this.conversation = [];
         this.timeline = [];
+        this.prompt = '';
         this.input = '';
         this.error = '';
         await this.saveState();
@@ -320,7 +342,8 @@ export function createComponent(api) {
         this.controller = controller;
         let callCounter = 0;
         let failed = false;
-        const avatar = lastUserHasImage(runConversation);
+        const avatar = Boolean(runShowAvatar && this.avatarUrl && this.vision);
+        const initialImage = avatar ? await imageDataUrl(this.avatarUrl) : '';
         api.activity.begin(ACTIVITY);
         const removeCancel = api.activity.registerCancel(() => controller.abort());
         const tools = toolDefinitions();
@@ -336,10 +359,11 @@ export function createComponent(api) {
             const pending = new Map();
             let roundText = '';
             let roundReasoning = '';
-            const messages = [
-              { role: 'system', content: systemPrompt(this.workspace(), { avatar }) },
+            if (!this.prompt) this.prompt = systemPrompt(this.workspace(), { avatar });
+            const messages = withInitialImage([
+              { role: 'system', content: this.prompt },
               ...requestMessages(this.conversation)
-            ];
+            ], initialImage);
             await api.generate.stream(messages, {
               signal: controller.signal,
               tools,
@@ -495,6 +519,7 @@ export function createComponent(api) {
         this.sources = existing
           ? this.sources.map(item => item === existing ? source : item)
           : [...this.sources, source];
+        this.prompt = '';
         return source;
       },
       async attachAnotherCharacter() {
@@ -587,6 +612,7 @@ export function createComponent(api) {
         this.sources = existing
           ? this.sources.map(item => item === existing ? source : item)
           : [...this.sources, source];
+        this.prompt = '';
         return source;
       },
       sourceMeta(source) {
@@ -621,6 +647,7 @@ export function createComponent(api) {
       async removeSource(source) {
         if (this.running) return;
         this.sources = this.sources.filter(item => item !== source);
+        this.prompt = '';
         await this.saveState();
       }
     },
@@ -649,8 +676,8 @@ export function createComponent(api) {
               </li>
             </ul>
             <p v-else class="muted ai-edit-empty-side">Attach a character or chat to let the model read it.</p>
-            <label v-if="avatarUrl" class="checkbox ai-edit-option">
-              <input v-model="showAvatar" type="checkbox" :disabled="running" @change="saveState()">
+            <label v-if="avatarUrl" class="checkbox ai-edit-option" :title="conversation.length > 0 ? 'Start a new chat to change this' : ''">
+              <input v-model="showAvatar" type="checkbox" :disabled="running || conversation.length > 0" @change="saveState()">
               <span>Show the avatar to the model</span>
             </label>
           </section>

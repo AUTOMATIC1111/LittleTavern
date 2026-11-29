@@ -136,16 +136,140 @@ test('writes card files during a run and persists the conversation', async () =>
       'list_files', 'read_file', 'search_files', 'write_file', 'replace_in_file', 'replace_lines', 'delete_file', 'finish'
     ]);
     assert.match(requests[0].json.messages[0].content, /character\/description\.txt/);
-    assert.match(requests[1].json.messages[0].content, /character\/description\.txt \(12 bytes/);
+    assert.equal(requests[1].json.messages[0].content, requests[0].json.messages[0].content);
 
     assert.ok(storage.value.aiedit);
     assert.equal(storage.value.aiedit.conversation.filter(message => message.role === 'user').length, 1);
     assert.equal(storage.value.aiedit.sources.length, 0);
+    assert.equal(storage.value.aiedit.prompt, requests[0].json.messages[0].content);
 
     app.conversation = [];
     await app.loadState();
     assert.equal(app.timeline.filter(item => item.type === 'tool').length, 2);
     assert.equal(app.timeline[app.timeline.length - 1].text, 'Updated the card.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the system prompt stable across edits until the chat is cleared', async () => {
+  const env = createBrowserEnvironment();
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"character/description.txt","content":"A warm cook."}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Updated the card.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const storage = characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.input = 'Make her a cook.';
+    await app.send();
+    const first = harness.requests('POST', '/api/generate')[0].json.messages[0].content;
+    assert.match(first, /character\/description\.txt \(4 bytes, 1 lines\)/);
+    assert.equal(app.prompt, first);
+    assert.equal(storage.value.aiedit.prompt, first);
+
+    app.input = 'Make her a baker.';
+    await app.send();
+    const second = harness.requests('POST', '/api/generate').at(-1).json.messages[0].content;
+    assert.equal(second, first);
+
+    await app.clearConversation();
+    assert.equal(app.prompt, '');
+    app.input = 'Start over.';
+    await app.send();
+    const third = harness.requests('POST', '/api/generate').at(-1).json.messages[0].content;
+    assert.match(third, /character\/description\.txt \(12 bytes, 1 lines\)/);
+    assert.notEqual(third, first);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the initial message identical after later turns', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, {
+      form,
+      original: null,
+      characterId: 'iris',
+      avatarUrl: 'data:image/png;base64,AAAA'
+    });
+    await app.loadState();
+
+    app.input = 'Describe the avatar.';
+    await app.send();
+    app.input = 'Now change her hair.';
+    await app.send();
+
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[1].json.messages[1].content, requests[0].json.messages[1].content);
+    assert.equal(requests[1].json.messages[0].content, requests[0].json.messages[0].content);
+    assert.equal(requests[1].json.messages[1].content[1].type, 'image_url');
+    assert.equal((JSON.stringify(requests[1].json.messages).match(/"type":"image_url"/g) || []).length, 1);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('rebuilds the system prompt when sources change', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.input = 'Start.';
+    await app.send();
+    const first = harness.requests('POST', '/api/generate').at(-1).json.messages[0].content;
+    assert.doesNotMatch(first, /source\/hana/);
+
+    app.upsertCharacterSource({ id: 'hana', name: 'Hana', description: 'A cook.' });
+    assert.equal(app.prompt, '');
+    await app.saveState();
+
+    app.input = 'Use Hana.';
+    await app.send();
+    const second = harness.requests('POST', '/api/generate').at(-1).json.messages[0].content;
+    assert.match(second, /source\/hana: Hana/);
+    assert.notEqual(second, first);
   } finally {
     await ext.close();
     await harness.dispose();
