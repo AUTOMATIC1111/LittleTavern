@@ -1,7 +1,13 @@
-import { buildChanges } from './diff.js';
-import { fieldValue, fieldsFor, readFields, readTool, replaceTool, setTool, systemPrompt } from './fields.js';
+import { lastUserHasImage, timelineFromConversation, requestMessages, storedConversation } from './conversation.js';
+import { buildCharacterSource, buildSource, chatParticipants, nextChatFile, normalizeSources, sourceKey, sourcePathForCharacter } from './references.js';
+import { executeTool, systemPrompt, toolDefinitions } from './prompts.js';
 
-const AVATAR_NOTE = 'The attached image is the character avatar. It is added as visual context and represents how the user sees the character.';
+const ACTIVITY = 'aiedit';
+const MAX_ROUNDS = 12;
+
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
 
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -12,12 +18,12 @@ function blobToDataUrl(blob) {
   });
 }
 
-async function avatarImageDataUrl(url, signal) {
+async function imageDataUrl(url) {
   const value = String(url ?? '').trim();
   if (!value) return '';
   if (/^data:image\//i.test(value)) return value;
   try {
-    const response = await fetch(value, { cache: 'no-store', signal });
+    const response = await fetch(value, { cache: 'no-store' });
     if (!response.ok) return '';
     const blob = await response.blob();
     if (!String(blob?.type || '').startsWith('image/')) return '';
@@ -27,90 +33,177 @@ async function avatarImageDataUrl(url, signal) {
   }
 }
 
-function createComponent(api) {
+export function createComponent(api) {
   return {
     name: 'AiEditTab',
     props: {
       form: { type: Object, required: true },
       original: { type: Object, default: null },
+      characterId: { type: String, default: '' },
+      lorebook: { type: Object, default: null },
+      setLorebook: { type: Function, default: null },
       reasoningMode: { type: String, default: 'streaming' },
       avatarUrl: { type: String, default: '' }
     },
     data() {
       return {
-        request: '',
-        fieldIds: ['description', 'personality', 'scenario', 'mes_example'],
-        showAvatar: true,
+        loading: true,
         running: false,
-        reasoning: '',
-        reasoningOverride: null,
-        text: '',
-        timeline: [],
-        changes: null,
+        sending: false,
         error: '',
-        notice: '',
-        controller: null
+        conversation: [],
+        timeline: [],
+        sources: [],
+        input: '',
+        showAvatar: true,
+        vision: false,
+        bookOverride: undefined,
+        picking: false,
+        controller: null,
+        saveQueue: Promise.resolve(),
+        loadedCharacterId: null,
+        loadToken: 0,
       };
     },
     computed: {
-      fieldOptions() {
-        return fieldsFor(this.form).map(field => ({ id: field.id, label: field.label }));
+      canSend() {
+        return !this.running && !this.sending && !this.loading && !this.picking && String(this.input ?? '').trim().length > 0;
       },
-      selectedFields() {
-        const fields = fieldsFor(this.form);
-        return fields.filter(field => this.fieldIds.includes(field.id));
+      canResume() {
+        if (this.running || this.sending || this.loading || this.picking || this.conversation.length === 0) return false;
+        const last = this.conversation[this.conversation.length - 1];
+        return last?.role !== 'assistant';
       },
-      canRun() {
-        return !this.running
-          && String(this.request ?? '').trim().length > 0
-          && this.selectedFields.length > 0;
+      canSubmit() {
+        return this.running || this.canSend || this.canResume;
       },
-      hasReasoning() {
-        return this.timeline.some(item => item.type === 'reasoning' && String(item.text ?? '').trim());
+      currentChat() {
+        try {
+          const chat = api.chat.get();
+          if (!chat || chat.draft || !chat.name) return null;
+          return chat;
+        } catch {
+          return null;
+        }
       },
-      reasoningOpen() {
-        if (this.reasoningOverride !== null) return this.reasoningOverride;
-        return this.reasoningMode === 'always' || (this.reasoningMode === 'streaming' && this.running);
+      canIncludeCurrentChat() {
+        const chat = this.currentChat;
+        return Boolean(chat && String(chat.characterId) === String(this.characterId));
       },
-      visibleTimeline() {
-        return this.timeline.filter(item => item.type !== 'reasoning' || this.reasoningOpen);
+      sourceCount() {
+        return this.sources.length;
       }
     },
     watch: {
-      form() {
-        this.resetEdit();
+      characterId(value) {
+        const next = String(value || '');
+        if (next && next !== this.loadedCharacterId) this.loadState();
       },
-      reasoningMode() {
-        this.reasoningOverride = null;
+      lorebook() {
+        this.bookOverride = undefined;
+      },
+      error() {
+        this.scrollChat(true);
+      },
+      'timeline.length'() {
+        this.scrollChat();
       }
     },
+    mounted() {
+      this.loadState();
+    },
+    beforeUnmount() {
+      this.stopEdit();
+      if (this.loadedCharacterId) this.saveState();
+    },
     methods: {
-      resetEdit() {
-        this.controller?.abort();
-        this.controller = null;
-        this.running = false;
-        this.request = '';
-        this.reasoning = '';
-        this.reasoningOverride = null;
-        this.text = '';
-        this.timeline = [];
-        this.changes = null;
+      currentBook() {
+        return this.bookOverride !== undefined ? this.bookOverride : this.lorebook;
+      },
+      setBook(value) {
+        this.bookOverride = value;
+        if (typeof this.setLorebook === 'function') this.setLorebook(value);
+      },
+      workspace() {
+        return {
+          form: this.form,
+          getLorebook: () => this.currentBook(),
+          setLorebook: value => this.setBook(value),
+          sources: this.sources
+        };
+      },
+      async loadState() {
+        const token = ++this.loadToken;
+        this.stopEdit();
+        this.loading = true;
         this.error = '';
-        this.notice = '';
+        this.conversation = [];
+        this.timeline = [];
+        this.sources = [];
+        this.input = '';
+        this.bookOverride = undefined;
+        this.loadedCharacterId = null;
+        const characterId = String(this.characterId || '');
+        if (!characterId) {
+          this.loading = false;
+          return;
+        }
+        try {
+          const settings = await api.storage.getCharacter(characterId);
+          if (token !== this.loadToken) return;
+          const saved = settings?.aiedit;
+          if (isObject(saved)) {
+            this.sources = normalizeSources(saved.sources);
+            this.conversation = Array.isArray(saved.conversation) ? saved.conversation.filter(isObject) : [];
+            this.showAvatar = saved.showAvatar !== false;
+          }
+          this.loadedCharacterId = characterId;
+          this.timeline = timelineFromConversation(this.conversation);
+          this.scrollChat(true);
+          await this.loadVision();
+        } catch (error) {
+          if (token === this.loadToken) this.error = error.message;
+        } finally {
+          if (token === this.loadToken) this.loading = false;
+        }
       },
-      stopEdit() {
-        this.controller?.abort();
+      saveState(characterId = this.loadedCharacterId, options = {}) {
+        const target = String(characterId || '');
+        if (!target) return Promise.resolve();
+        const value = {
+          version: 1,
+          conversation: storedConversation(options.conversation ?? this.conversation),
+          sources: options.sources ?? this.sources,
+          showAvatar: this.showAvatar
+        };
+        const run = this.saveQueue
+          .catch(() => {})
+          .then(async () => {
+            const settings = await api.storage.getCharacter(target);
+            await api.storage.setCharacter(target, { ...settings, aiedit: value });
+          })
+          .catch(error => {
+            this.error = error.message;
+          });
+        this.saveQueue = run;
+        return run;
       },
-      selectAll() {
-        if (this.running) return;
-        this.fieldIds = fieldsFor(this.form).map(field => field.id);
+      async loadVision() {
+        try {
+          const support = await api.providers.visionSupport();
+          this.vision = support?.vision === true;
+        } catch {
+          this.vision = false;
+        }
       },
-      clearSelection() {
-        if (this.running) return;
-        this.fieldIds = [];
-      },
-      toggleReasoning() {
-        this.reasoningOverride = !this.reasoningOpen;
+      scrollChat(force = false) {
+        const element = this.$refs?.chatLog;
+        if (!element) return;
+        const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+        if (!force && !nearBottom) return;
+        this.$nextTick(() => {
+          element.scrollTop = element.scrollHeight;
+        });
       },
       renderMarkdown(text) {
         return api.ui.renderMarkdown(text);
@@ -121,9 +214,7 @@ function createComponent(api) {
         let values;
         try {
           const parsed = JSON.parse(raw);
-          values = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-            ? Object.values(parsed)
-            : [parsed];
+          values = isObject(parsed) ? Object.values(parsed) : [parsed];
         } catch {
           values = [raw];
         }
@@ -135,129 +226,134 @@ function createComponent(api) {
         if (!text) return '';
         return text.length > 50 ? `${text.slice(0, 50)}...` : text;
       },
-      appendTimeline(type, text) {
+      appendLive(type, text) {
         if (!text) return;
-        const last = this.timeline[this.timeline.length - 1];
+        const list = this.timeline;
+        const last = list[list.length - 1];
         if (last && last.type === type) {
           last.text += text;
           return;
         }
-        this.timeline.push({ type, text });
+        const item = { type, text };
+        if (type === 'reasoning') item.open = true;
+        list.push(item);
       },
-      pushTool(part) {
-        this.timeline.push({
-          type: 'tool',
-          callId: part.callId,
-          name: part.name,
-          arguments: part.arguments || '',
-          argumentsPreview: this.argumentsPreview(part.arguments),
-          status: 'Running',
-          error: '',
-          result: ''
-        });
+      reasoningExpanded(item) {
+        return this.reasoningMode === 'always' || item?.open === true;
       },
-      updateTool(part) {
-        const call = this.timeline.find(item => item.type === 'tool' && item.callId === part.callId);
-        const value = {
-          type: 'tool',
-          callId: part.callId,
-          name: part.name,
-          arguments: part.arguments || '',
-          argumentsPreview: this.argumentsPreview(part.arguments),
-          status: part.error ? 'Failed' : 'Done',
-          error: part.error || '',
-          result: part.error || part.display || part.result || ''
-        };
-        if (call) Object.assign(call, value);
-        else this.timeline.push(value);
-      },
-      async runEdit() {
-        if (this.running) return;
-        const request = String(this.request ?? '').trim();
-        if (!request) {
-          this.error = 'Write an edit request first.';
-          return;
-        }
-        const selected = this.selectedFields;
-        if (selected.length === 0) {
-          this.error = 'Select at least one part to edit.';
-          return;
-        }
-
-        this.error = '';
-        this.notice = '';
-        this.changes = null;
-        this.reasoning = '';
-        this.reasoningOverride = null;
-        this.text = '';
-        this.timeline = [];
-        this.running = true;
-
-        const base = {};
-        const values = {};
-        for (const field of selected) {
-          const value = fieldValue(field, this.form);
-          base[field.id] = value;
-          values[field.id] = value;
-        }
-
-        const allFields = readFields(this.form);
-        const tools = [
-          readTool(this.form, values, allFields),
-          setTool(selected, values),
-          replaceTool(selected, values)
+      async userContent(text) {
+        if (!this.showAvatar || !this.avatarUrl) return text;
+        await this.loadVision();
+        if (!this.vision) return text;
+        const dataUrl = await imageDataUrl(this.avatarUrl);
+        if (!dataUrl) return text;
+        return [
+          { type: 'text', text },
+          { type: 'image_url', image_url: { url: dataUrl } }
         ];
-        const toolMap = new Map(tools.map(tool => [tool.name, tool]));
+      },
+      async send() {
+        if (!this.canSend) return;
+        if (api.activity.isBusy() && !this.running) {
+          this.error = 'Another action is running.';
+          return;
+        }
+        const text = String(this.input ?? '').trim();
+        if (!text) return;
+        const token = this.loadToken;
+        const history = this.conversation;
+        this.error = '';
+        this.input = '';
+        this.sending = true;
+        const start = history.length;
+        try {
+          const content = await this.userContent(text);
+          if (token !== this.loadToken || this.conversation !== history) return;
+          history.push({ role: 'user', content });
+          this.timeline = timelineFromConversation(this.conversation);
+          this.scrollChat(true);
+          await this.saveState();
+          if (token !== this.loadToken || this.conversation !== history) return;
+          const outcome = await this.runTurn();
+          if (outcome?.failed && !outcome.aborted && this.conversation === history && history.length === start + 1) {
+            history.splice(start);
+            this.timeline = timelineFromConversation(this.conversation);
+            const current = String(this.input ?? '');
+            this.input = current.trim() ? `${text}\n\n${current}` : text;
+            await this.saveState();
+            this.scrollChat(true);
+          }
+        } finally {
+          this.sending = false;
+        }
+      },
+      submit() {
+        if (this.running || this.sending) return;
+        if (this.canSend) return this.send();
+        if (this.canResume) return this.runTurn();
+      },
+      async clearConversation() {
+        if (this.running || this.picking || this.conversation.length === 0) return;
+        if (!window.confirm('Clear this AI edit conversation?')) return;
+        this.conversation = [];
+        this.timeline = [];
+        this.input = '';
+        this.error = '';
+        await this.saveState();
+      },
+      stopEdit() {
+        this.controller?.abort();
+      },
+      async runTurn() {
+        if (this.running || this.conversation.length === 0) return { failed: false, aborted: false };
+        if (api.activity.isBusy()) {
+          this.error = 'Another action is running.';
+          return { failed: false, aborted: false };
+        }
+        this.running = true;
+        this.error = '';
+        const runCharacterId = this.loadedCharacterId || String(this.characterId || '');
+        const runConversation = this.conversation;
+        const runSources = this.sources;
         const controller = new AbortController();
         this.controller = controller;
-        api.activity.begin('aiedit');
+        let callCounter = 0;
+        let failed = false;
+        const avatar = lastUserHasImage(runConversation);
+        api.activity.begin(ACTIVITY);
         const removeCancel = api.activity.registerCancel(() => controller.abort());
-        let avatarDataUrl = '';
-        if (this.showAvatar && this.avatarUrl) {
-          try {
-            const support = await api.providers.visionSupport();
-            if (support?.vision === true) avatarDataUrl = await avatarImageDataUrl(this.avatarUrl, controller.signal);
-          } catch {}
-          if (controller.signal.aborted) {
-            removeCancel();
-            api.activity.end('aiedit');
-            this.running = false;
-            this.controller = null;
-            return;
-          }
-        }
-        const userContent = avatarDataUrl
-          ? [
-              { type: 'text', text: `${request}\n\n${AVATAR_NOTE}` },
-              { type: 'image_url', image_url: { url: avatarDataUrl } }
-            ]
-          : request;
-        const conversation = [
-          { role: 'system', content: systemPrompt(this.form, values, allFields) },
-          { role: 'user', content: userContent }
-        ];
-
+        const tools = toolDefinitions();
         try {
           let rounds = 0;
-          let callCounter = 0;
-          while (true) {
+          while (!controller.signal.aborted) {
+            rounds += 1;
+            if (rounds > MAX_ROUNDS) {
+              this.error = 'Tool call limit reached.';
+              break;
+            }
+            if (String(this.loadedCharacterId || this.characterId || '') !== runCharacterId) break;
             const pending = new Map();
             let roundText = '';
             let roundReasoning = '';
-            await api.generate.stream(conversation, {
+            const messages = [
+              { role: 'system', content: systemPrompt(this.workspace(), { avatar }) },
+              ...requestMessages(this.conversation)
+            ];
+            await api.generate.stream(messages, {
               signal: controller.signal,
-              tools: tools.map(tool => tool.definition),
+              tools,
               onEvent: event => {
+                if (controller.signal.aborted || this.conversation !== runConversation) return;
                 if (event.type === 'delta') {
                   roundText += event.text;
-                  this.text += event.text;
-                  this.appendTimeline('text', event.text);
+                  this.appendLive('text', event.text);
+                  this.scrollChat();
                   return;
                 }
                 if (event.type === 'reasoning') {
                   roundReasoning += event.text;
-                  this.reasoning += event.text;
-                  this.appendTimeline('reasoning', event.text);
+                  this.appendLive('reasoning', event.text);
+                  this.scrollChat();
                   return;
                 }
                 if (event.type === 'tool_call') {
@@ -275,187 +371,341 @@ function createComponent(api) {
                 if (event.type === 'error') throw new Error(event.error || 'Generation failed');
               }
             });
+            if (controller.signal.aborted) break;
+            if (String(this.loadedCharacterId || this.characterId || '') !== runCharacterId) break;
 
             const calls = [...pending.values()]
               .filter(call => call.name)
               .sort((left, right) => left.index - right.index);
-            if (calls.length === 0) break;
-
-            rounds += 1;
-            if (rounds > 8) {
-              this.error = 'Tool call limit reached.';
-              break;
-            }
-
-            for (const call of calls) {
-              if (!call.id) call.id = `call-${Date.now()}-${++callCounter}`;
-            }
-
-            const assistantMessage = {
-              role: 'assistant',
-              content: roundText || null,
-              tool_calls: calls.map(call => ({
+            const assistant = { role: 'assistant', content: roundText || (calls.length ? null : '') };
+            if (roundReasoning.trim()) assistant.reasoning_content = roundReasoning;
+            if (calls.length) {
+              for (const call of calls) {
+                if (!call.id) call.id = `call-${Date.now()}-${++callCounter}`;
+              }
+              assistant.tool_calls = calls.map(call => ({
                 id: call.id,
                 type: 'function',
                 function: { name: call.name, arguments: call.arguments || '{}' }
-              }))
-            };
-            if (roundReasoning.trim()) assistantMessage.reasoning_content = roundReasoning;
-            conversation.push(assistantMessage);
+              }));
+            }
+            if (roundText || roundReasoning || calls.length) this.conversation.push(assistant);
+            this.timeline = timelineFromConversation(this.conversation);
+            if (calls.length === 0) break;
 
             for (const call of calls) {
-              const tool = toolMap.get(call.name);
               let result = '';
-              let display = '';
-              let toolError = '';
-              this.pushTool({ callId: call.id, name: call.name, arguments: call.arguments });
-              if (!tool) {
-                toolError = `Unknown tool: ${call.name}`;
-                result = `Error: ${toolError}`;
-                display = result;
-              } else {
-                try {
-                  const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
-                  const output = await tool.execute(args);
-                  result = String(output?.content ?? output?.display ?? '');
-                  display = result;
-                } catch (error) {
-                  toolError = error?.message || 'Tool failed';
-                  result = `Error: ${toolError}`;
-                  display = result;
-                }
+              try {
+                const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
+                result = executeTool(call.name, args, this.workspace()).result;
+              } catch (error) {
+                result = `Error: ${error?.message || 'Tool failed'}`;
               }
-              conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
-              this.updateTool({
-                callId: call.id,
-                name: call.name,
-                arguments: call.arguments,
-                result,
-                display,
-                error: toolError
-              });
+              this.conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
+              this.timeline = timelineFromConversation(this.conversation);
             }
+            this.scrollChat();
           }
-
-          if (controller.signal.aborted) return;
-          this.changes = buildChanges(selected, base, values);
-          if (this.changes.length === 0) this.notice = 'The model did not change any selected field.';
         } catch (error) {
-          if (!controller.signal.aborted) this.error = error?.message || 'AI edit failed';
+          if (!controller.signal.aborted && error?.name !== 'AbortError') {
+            this.error = error?.message || 'AI edit failed';
+            failed = true;
+          }
         } finally {
           removeCancel();
-          api.activity.end('aiedit');
+          api.activity.end(ACTIVITY);
           this.running = false;
           this.controller = null;
+          if (this.conversation === runConversation) this.timeline = timelineFromConversation(this.conversation);
+          await this.saveState(runCharacterId, { conversation: runConversation, sources: runSources });
+          this.scrollChat();
         }
+        return { failed, aborted: controller.signal.aborted };
       },
-      acceptChanges() {
-        if (!this.changes || this.changes.length === 0) return;
-        for (const change of this.changes) {
-          if (Number.isInteger(change.greetingIndex)) {
-            if (change.greetingIndex === 0) {
-              this.form.first_mes = change.after;
-            } else if (change.greetingIndex - 1 < this.form.alternate_greetings.length) {
-              this.form.alternate_greetings[change.greetingIndex - 1] = change.after;
-            }
-            continue;
+      async openPicker(includeCharacters = true) {
+        if (this.running || this.loading || this.picking) return;
+        const token = this.loadToken;
+        this.picking = true;
+        this.error = '';
+        try {
+          const selection = await api.characters.pickChat();
+          if (token !== this.loadToken) return;
+          if (!selection?.character || !selection?.chat) return;
+          if (!includeCharacters) {
+            const source = await this.buildSourceFromChat({
+              chatCharacterId: selection.character.id,
+              chatName: selection.chat.name,
+              character: selection.character,
+              includeCharacters: false
+            });
+            if (!source) return;
+          } else {
+            await this.addChatWithCharacters({
+              chatCharacterId: selection.character.id,
+              chatName: selection.chat.name,
+              character: selection.character
+            });
+            if (token !== this.loadToken) return;
           }
-          this.form[change.id] = change.after;
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.picking = false;
         }
-        this.changes = null;
-        this.notice = 'Changes applied. Save the card to keep them.';
       },
-      rejectChanges() {
-        this.changes = null;
-        this.notice = '';
+      async addChatWithCharacters(options) {
+        const token = this.loadToken;
+        const data = options.chatData ?? await api.characters.chat(options.chatCharacterId, options.chatName);
+        if (token !== this.loadToken) return;
+        const owner = options.owner ?? this.ownerFor(data, options.character);
+        const participants = options.participants ?? chatParticipants(data, owner);
+        const source = await this.buildSourceFromChat({
+          chatCharacterId: options.chatCharacterId,
+          chatName: options.chatName,
+          character: options.character,
+          chatData: data,
+          owner,
+          participants,
+          includeCharacters: false
+        });
+        if (!source) return;
+        const cards = await Promise.all(participants.map(async participant => {
+          try {
+            const result = await api.characters.get(participant.id);
+            return result?.character ?? null;
+          } catch {
+            return null;
+          }
+        }));
+        if (token !== this.loadToken) return;
+        for (const card of cards) {
+          if (card) this.upsertCharacterSource(card);
+        }
+      },
+      upsertCharacterSource(character) {
+        const key = sourceKey(character.id, '');
+        const existing = this.sources.find(source => source.key === key);
+        const source = buildCharacterSource({
+          character,
+          path: existing?.path || '',
+          label: existing?.label || ''
+        });
+        this.sources = existing
+          ? this.sources.map(item => item === existing ? source : item)
+          : [...this.sources, source];
+        return source;
+      },
+      async attachAnotherCharacter() {
+        if (this.running || this.loading || this.picking) return;
+        const token = this.loadToken;
+        this.picking = true;
+        this.error = '';
+        try {
+          const selection = await api.characters.pickCharacter();
+          if (token !== this.loadToken) return;
+          if (!selection?.character) return;
+          const data = await api.characters.get(selection.character.id);
+          if (token !== this.loadToken) return;
+          if (!data?.character) throw new Error('Character not found');
+          this.upsertCharacterSource(data.character);
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.picking = false;
+        }
+      },
+      async attachCurrentChat() {
+        if (this.running || this.picking || this.loading || !this.canIncludeCurrentChat) return;
+        const chat = this.currentChat;
+        if (!chat) return;
+        const token = this.loadToken;
+        this.error = '';
+        try {
+          await this.addChatWithCharacters({
+            chatCharacterId: chat.characterId,
+            chatName: chat.name,
+            character: { id: chat.characterId, name: chat.characterName || this.form.name || '' }
+          });
+          if (token !== this.loadToken) return;
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        }
+      },
+      stripText(value) {
+        try {
+          return api.tools.stripInline(String(value ?? ''));
+        } catch {
+          return String(value ?? '');
+        }
+      },
+      ownerFor(data, character) {
+        if (data?.groupSource?.characterId) {
+          return {
+            id: data.groupSource.characterId,
+            name: data.groupSource.characterName || data.groupSource.characterId
+          };
+        }
+        return { id: character.id, name: character.name };
+      },
+      async buildSourceFromChat(options) {
+        const token = this.loadToken;
+        const includeCharacters = options.includeCharacters !== false;
+        const data = options.chatData ?? await api.characters.chat(options.chatCharacterId, options.chatName);
+        if (token !== this.loadToken) return null;
+        const owner = options.owner ?? this.ownerFor(data, options.character);
+        const participants = options.participants ?? chatParticipants(data, owner);
+        const cards = new Map();
+        if (includeCharacters) {
+          await Promise.all(participants.map(async participant => {
+            try {
+              const result = await api.characters.get(participant.id);
+              if (result?.character) cards.set(String(participant.id), result.character);
+            } catch {}
+          }));
+          if (token !== this.loadToken) return null;
+        }
+        const key = sourceKey(String(owner.id || options.chatCharacterId || ''), options.chatName);
+        const existing = this.sources.find(source => source.key === key);
+        const path = existing?.path || sourcePathForCharacter(owner.id, owner.name);
+        const chatFile = existing?.chatFile || nextChatFile(path, this.sources);
+        const source = buildSource({
+          chat: data,
+          chatName: options.chatName,
+          chatCharacterId: options.chatCharacterId,
+          owner,
+          cards,
+          includeCharacters,
+          path,
+          chatFile,
+          label: existing?.label || '',
+          strip: value => this.stripText(value)
+        });
+        this.sources = existing
+          ? this.sources.map(item => item === existing ? source : item)
+          : [...this.sources, source];
+        return source;
+      },
+      sourceMeta(source) {
+        if (!source.chatName) return 'Character card';
+        const omitted = source.omitted ? `, ${source.omitted} older lines omitted` : '';
+        return `${source.chatFile || 'chat.txt'} · ${source.chatName} · ${source.messageCount} messages${omitted}`;
+      },
+      async refreshSource(source) {
+        if (this.running) return;
+        const token = this.loadToken;
+        this.error = '';
+        try {
+          if (!source.chatName) {
+            const data = await api.characters.get(source.characterId);
+            if (token !== this.loadToken) return;
+            if (!data?.character) throw new Error('Character not found');
+            this.upsertCharacterSource(data.character);
+          } else {
+            await this.buildSourceFromChat({
+              chatCharacterId: source.chatCharacterId || source.characterId,
+              chatName: source.chatName,
+              character: { id: source.chatCharacterId || source.characterId, name: source.characterName },
+              includeCharacters: source.includeCharacters !== false
+            });
+            if (token !== this.loadToken) return;
+          }
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        }
+      },
+      async removeSource(source) {
+        if (this.running) return;
+        this.sources = this.sources.filter(item => item !== source);
+        await this.saveState();
       }
     },
     template: `
       <div class="ai-edit">
-        <label class="ui-card">
-          <div class="field-head">
-            <span>Request</span>
-          </div>
-          <textarea v-autosize v-model="request" rows="3" aria-label="AI edit request" placeholder="Describe what should change..." :disabled="running"></textarea>
-        </label>
-        <div class="ui-card ai-edit-fields">
-          <div class="ai-edit-fields-head">
-            <span class="persona-field-title">Allow editing</span>
-            <div class="ai-edit-select-actions">
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="running" @click="selectAll">Select all</button>
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="running" @click="clearSelection">Clear</button>
-            </div>
-          </div>
-          <div class="ai-edit-field-list">
-            <label v-for="field in fieldOptions" :key="field.id" class="checkbox">
-              <input v-model="fieldIds" type="checkbox" :value="field.id" :disabled="running">
-              <span>{{ field.label }}</span>
+        <aside class="ai-edit-side">
+          <section class="ui-card ai-edit-sources">
+            <header class="ai-edit-sources-head">
+              <span class="ai-edit-title">References</span>
+              <span class="muted">{{ sourceCount }}</span>
+            </header>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking || !canIncludeCurrentChat" :title="canIncludeCurrentChat ? 'Attach the open chat of this character' : 'Open a saved chat for this character first'" @click="attachCurrentChat">Attach current chat</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="attachAnotherCharacter">Attach another character...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(false)">Attach another chat...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(true)">Attach another chat with characters...</button>
+            <ul v-if="sources.length" class="ai-edit-source-list">
+              <li v-for="source in sources" :key="source.key" class="ai-edit-source">
+                <span class="ai-edit-source-text">
+                  <span class="ai-edit-source-label">{{ source.label }}</span>
+                  <span class="muted ai-edit-source-meta">{{ sourceMeta(source) }}</span>
+                </span>
+                <button type="button" class="icon-button is-sm" title="Refresh source" aria-label="Refresh source" :disabled="running" @click="refreshSource(source)">
+                  <span class="icon icon-refresh" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="icon-button is-sm" title="Remove source" aria-label="Remove source" :disabled="running" @click="removeSource(source)">&times;</button>
+              </li>
+            </ul>
+            <p v-else class="muted ai-edit-empty-side">Attach a character or chat to let the model read it.</p>
+            <label v-if="avatarUrl" class="checkbox ai-edit-option">
+              <input v-model="showAvatar" type="checkbox" :disabled="running" @change="saveState()">
+              <span>Show the avatar to the model</span>
             </label>
-          </div>
-          <label v-if="avatarUrl" class="checkbox ai-edit-avatar-toggle">
-            <input v-model="showAvatar" type="checkbox" :disabled="running">
-            <span>Show avatar to the model.</span>
-          </label>
-        </div>
-        <div class="ai-edit-actions">
-          <button v-if="!running" type="button" class="btn btn-secondary" :disabled="!canRun" @click="runEdit">Edit with AI</button>
-          <button v-if="running" type="button" class="btn btn-ghost btn-sm" @click="stopEdit">Stop</button>
-        </div>
-        <p v-if="error" class="error">{{ error }}</p>
-        <details open class="ai-edit-section">
-          <summary class="section-heading">Output</summary>
-          <div class="ai-edit-section-body">
-            <button v-if="hasReasoning" type="button" class="message-action reasoning-toggle ai-edit-reasoning-toggle" :class="{ open: reasoningOpen }" :aria-expanded="reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">
-              <span class="icon icon-chevron" aria-hidden="true"></span>
-              <span>Reasoning</span>
-            </button>
-            <div v-if="visibleTimeline.length" class="ai-edit-progress">
-              <template v-for="(item, index) in visibleTimeline" :key="index">
-                <div v-if="item.type === 'reasoning'" class="reasoning-block">
-                  <div class="reasoning-header"><span>Reasoning</span></div>
+          </section>
+        </aside>
+        <section class="ai-edit-main">
+          <div ref="chatLog" class="ai-edit-messages">
+            <p v-if="loading" class="muted ai-edit-welcome">Loading conversation...</p>
+            <p v-else-if="!timeline.length" class="muted ai-edit-welcome">Ask the model to fill the card. It can read attached chats and edit the card directly.</p>
+            <template v-for="(item, index) in timeline" :key="index">
+              <article v-if="item.type === 'user'" class="ai-edit-message ai-edit-user">
+                <div class="ai-edit-role">You</div>
+                <pre class="ai-edit-user-text">{{ item.text }}</pre>
+              </article>
+              <article v-else-if="item.type === 'text'" class="ai-edit-message ai-edit-assistant">
+                <div class="ai-edit-role">Model</div>
+                <div class="markdown-content" v-html="renderMarkdown(item.text)"></div>
+              </article>
+              <template v-else-if="item.type === 'reasoning'">
+                <details v-if="reasoningMode !== 'hidden'" :open="reasoningExpanded(item)" class="ai-edit-message ai-edit-reasoning">
+                  <summary>Reasoning</summary>
                   <div class="markdown-content reasoning-body" v-html="renderMarkdown(item.text)"></div>
-                </div>
-                <div v-else-if="item.type === 'text'" class="markdown-content ai-edit-response" v-html="renderMarkdown(item.text)"></div>
-                <details v-else class="ai-tool" :class="{ 'tool-error': item.error }">
-                  <summary>{{ item.name }}{{ item.argumentsPreview ? ' (' + item.argumentsPreview + ')' : '' }}</summary>
-                  <div class="ai-tool-body">
-                    <div class="ai-tool-label">Arguments</div>
-                    <pre class="ai-tool-code">{{ item.arguments || '{}' }}</pre>
-                    <div class="ai-tool-label">Result</div>
-                    <pre class="ai-tool-code">{{ item.result || '' }}</pre>
-                  </div>
                 </details>
               </template>
-            </div>
-          </div>
-        </details>
-        <details open class="ai-edit-section">
-          <summary class="section-heading">Results</summary>
-          <div class="ai-edit-section-body">
-            <p v-if="notice" class="muted">{{ notice }}</p>
-            <div v-if="changes" class="ai-edit-diff">
-              <p v-if="changes.length === 0" class="muted">No changes were proposed.</p>
-              <template v-else>
-                <div v-for="change in changes" :key="change.id" class="ai-diff-block">
-                  <div class="ai-diff-title">{{ change.label }}</div>
-                  <div class="ai-diff-lines">
-                    <div v-for="(line, index) in change.lines" :key="index" class="ai-diff-line" :class="'ai-diff-' + line.type">{{ line.type === 'gap' ? '...' : (line.text || ' ') }}</div>
-                  </div>
+              <details v-else class="ai-tool" :class="{ 'tool-error': item.status === 'Failed' }">
+                <summary>
+                  <span class="ai-tool-name">{{ item.name }}</span>
+                  <span v-if="argumentsPreview(item.arguments)" class="ai-tool-preview">{{ argumentsPreview(item.arguments) }}</span>
+                  <span class="ai-tool-status">{{ item.status }}</span>
+                </summary>
+                <div class="ai-tool-body">
+                  <div class="ai-tool-label">Arguments</div>
+                  <pre class="ai-tool-code">{{ item.arguments || '{}' }}</pre>
+                  <div class="ai-tool-label">Result</div>
+                  <pre class="ai-tool-code">{{ item.result || '' }}</pre>
                 </div>
-                <div class="ai-diff-actions">
-                  <button type="button" class="btn btn-primary" @click="acceptChanges">Accept</button>
-                  <button type="button" class="btn btn-ghost btn-sm" @click="rejectChanges">Reject</button>
-                </div>
-              </template>
-            </div>
+              </details>
+            </template>
+            <p v-if="error" class="error ai-edit-error">{{ error }}</p>
           </div>
-        </details>
+          <form class="composer ai-edit-composer" @submit.prevent="submit">
+            <textarea v-autosize="{ maxLines: 8 }" v-model="input" rows="1" aria-label="AI edit message" placeholder="Describe what should change..." :disabled="loading || picking" @keydown.enter.exact.prevent="submit"></textarea>
+            <div class="ai-edit-composer-buttons">
+              <button :type="running ? 'button' : 'submit'" class="composer-button" :class="{ stop: running }" :disabled="!canSubmit" :title="running ? 'Stop' : (canResume ? 'Continue' : 'Send')" :aria-label="running ? 'Stop' : (canResume ? 'Continue' : 'Send')" @click="running ? stopEdit() : null">
+                <span class="icon icon-send composer-icon" aria-hidden="true"></span>
+                <span class="icon icon-stop" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="ai-edit-clear" title="Clear chat" aria-label="Clear chat" :disabled="running || picking || !conversation.length" @click="clearConversation">
+                <span class="icon icon-delete" aria-hidden="true"></span>
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
     `
   };
 }
-
-export { createComponent };
 
 export async function setup(api) {
   return api.ui.registerCharacterEditTab({
@@ -464,6 +714,7 @@ export async function setup(api) {
     description: 'Revise this card with an AI assistant.',
     icon: 'icon-char-ai',
     component: createComponent(api),
+    fill: true,
     order: 100
   });
 }

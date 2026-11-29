@@ -102,6 +102,13 @@ test('compares character fields including arrays and persona fields', () => {
     false
   );
   assert.equal(characterFieldChanged({}, null, 'name'), false);
+  const crlf = { ...original, description: 'One\r\nTwo' };
+  assert.equal(characterFieldChanged({ ...original, description: 'One\nTwo' }, crlf, 'description'), false);
+  assert.equal(greetingChanged(['One\r\nTwo'], { first_mes: 'One\nTwo' }, 0), false);
+  assert.equal(characterGreetingsChanged(
+    { first_mes: 'One\r\nTwo', alternate_greetings: [] },
+    { first_mes: 'One\nTwo', alternate_greetings: [] }
+  ), false);
 });
 
 test('compares greetings by index', () => {

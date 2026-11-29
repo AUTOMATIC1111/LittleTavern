@@ -6,6 +6,7 @@ import {
   getChatBlocker,
   getChatHeader,
   getCharacterCard,
+  pickCharacterChat,
   createChat,
   openChat,
   replaceMessages,
@@ -650,6 +651,69 @@ export const api = Object.freeze({
     }
   }),
 
+  characters: Object.freeze({
+    /**
+     * List characters through the normal character list.
+     * @param {{q?: string, sort?: string, page?: number, pageSize?: number, seed?: number}} [options]
+     * @returns {Promise<Object>}
+     */
+    list(options = {}) {
+      return httpApi.characters(options);
+    },
+
+    /**
+     * Read a character card by id.
+     * @param {string} id
+     * @returns {Promise<Object>}
+     */
+    get(id) {
+      if (typeof id !== 'string' || !id) throw new Error('Character id is required');
+      return httpApi.character(id);
+    },
+
+    /**
+     * List the chats of a character, newest first.
+     * @param {string} id
+     * @returns {Promise<Object>}
+     */
+    chats(id) {
+      if (typeof id !== 'string' || !id) throw new Error('Character id is required');
+      return httpApi.chats(id);
+    },
+
+    /**
+     * Read a chat by character id and chat name. Group chats resolve through
+     * their link and also return group and groupSource metadata.
+     * @param {string} id
+     * @param {string} name
+     * @returns {Promise<Object>}
+     */
+    chat(id, name) {
+      if (typeof id !== 'string' || !id) throw new Error('Character id is required');
+      if (typeof name !== 'string' || !name) throw new Error('Chat name is required');
+      return httpApi.chat(id, name);
+    },
+
+    /**
+     * Open the character sidebars for picking a single character to attach.
+     * Resolves with {character} or null when canceled.
+     * @returns {Promise<{character: Object}|null>}
+     */
+    pickCharacter() {
+      return pickCharacterChat({ characterOnly: true });
+    },
+
+    /**
+     * Open the character and chat sidebars for picking a chat. Characters get
+     * selected by clicking a card; choosing one loads that character's chats.
+     * Resolves with {character, chat} or null when canceled.
+     * @returns {Promise<{character: Object, chat: Object}|null>}
+     */
+    pickChat() {
+      return pickCharacterChat();
+    }
+  }),
+
   context: Object.freeze({
     /**
      * Build the prompt messages that would be sent for a message.
@@ -1227,8 +1291,11 @@ export const api = Object.freeze({
 
     /**
      * Add a tab to the character editor. The tab appears after the built-in
-     * character edit tabs. Its component receives form, original, and
-     * reasoningMode props, plus avatarUrl for the avatar the user currently sees.
+     * character edit tabs. Its component receives form, original, characterId,
+     * lorebook, setLorebook, and reasoningMode props, plus avatarUrl for the
+     * avatar the user currently sees. Mutate form and lorebook to stage edits;
+     * the editor's Apply button saves them. Set fill to true to make the tab
+     * use the remaining editor height instead of scrolling with the page.
      * @param {UiTab} tab
      * @returns {() => void} Unregister function.
      */

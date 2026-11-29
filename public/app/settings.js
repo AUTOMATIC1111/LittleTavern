@@ -405,6 +405,10 @@ export const settingsMethods = {
     this.toggleSidebarTab('chats');
   },
   toggleSidebarTab(id) {
+    if (this.referencePickMode) {
+      this.cancelReferencePick();
+      return;
+    }
     if (this.chatPanelOpen && this.sidebarTab === id) {
       this.chatPanelOpen = false;
     } else {
@@ -420,6 +424,10 @@ export const settingsMethods = {
     this.savePanelState();
   },
   toggleRightPanel(name) {
+    if (this.referencePickMode) {
+      this.cancelReferencePick();
+      return;
+    }
     const keys = {
       characters: 'characterPanelOpen',
       personas: 'personaPanelOpen',
@@ -437,6 +445,10 @@ export const settingsMethods = {
     this.savePanelState();
   },
   toggleExtensionRightPanel(id) {
+    if (this.referencePickMode) {
+      this.cancelReferencePick();
+      return;
+    }
     if (typeof id !== 'string' || !id) return;
     const open = this.rightExtensionPanelId !== id;
     this.characterPanelOpen = false;
@@ -561,6 +573,7 @@ export const settingsMethods = {
     this.portraitOpen = false;
   },
   async selectTab(tab) {
+    if (this.referencePickMode && tab !== this.activeTab) this.cancelReferencePick();
     if (tab === 'temporary') {
       if (!this.temporaryTab || this.activeTab === 'temporary') return;
       this.temporaryTabPrevious = this.activeTab;

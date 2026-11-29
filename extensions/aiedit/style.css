@@ -2,79 +2,158 @@
 
 .ai-edit {
   display: grid;
+  grid-template-columns: minmax(210px, 280px) minmax(0, 1fr);
+  grid-template-areas: "side main";
   gap: 0.8rem;
+  align-items: stretch;
 }
 
-.ai-edit-fields-head {
+.ai-edit-side {
+  grid-area: side;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.1rem;
+}
+
+.ai-edit-main {
+  grid-area: main;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ai-edit-sources {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+}
+
+.ai-edit-sources-head {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.ai-edit-select-actions {
-  display: flex;
-  gap: 0.35rem;
+.ai-edit-title {
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
-.ai-edit-section {
+.ai-edit-source-list {
+  display: grid;
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
-  background: transparent;
-  border: 0;
+  list-style: none;
 }
 
-.ai-edit-section > summary {
-  margin: 0.2rem 0;
-  cursor: pointer;
-}
-
-.ai-edit-section[open] > summary {
-  margin-bottom: 0.6rem;
-}
-
-.ai-edit-section-body {
-  display: grid;
-  gap: 0.8rem;
-}
-
-.ai-edit-reasoning-toggle {
-  justify-self: start;
-  margin-top: 0;
-}
-
-.ai-edit-fields {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.ai-edit-field-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem 0.8rem;
-}
-
-.ai-edit-avatar-toggle {
-  margin-top: 0.15rem;
-}
-
-.ai-edit-actions {
+.ai-edit-source {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.3rem 0.1rem 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
-.ai-edit-progress {
-  display: grid;
-  gap: 0.6rem;
+.ai-edit-source-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
 }
 
-.ai-edit-response {
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-size: 0.85rem;
+.ai-edit-source-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.ai-edit-source-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+
+.ai-edit-empty-side {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.ai-edit-option {
+  margin-top: 0.1rem;
+}
+
+.ai-edit-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  background: rgba(8, 10, 14, 0.35);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.ai-edit-welcome {
+  margin: auto;
+  max-width: 42ch;
+  text-align: center;
+  font-size: 0.8rem;
   line-height: 1.5;
+}
+
+.ai-edit-message {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ai-edit-role {
+  color: var(--muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ai-edit-user-text {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-edit-assistant .markdown-content {
+  font-size: 0.84rem;
+}
+
+.ai-edit-reasoning {
+  margin: 0;
+}
+
+.ai-edit-reasoning > summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.72rem;
 }
 
 .ai-tool {
@@ -83,10 +162,31 @@
 }
 
 .ai-tool > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
   color: var(--text);
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+}
+
+.ai-tool-name {
+  flex: none;
+}
+
+.ai-tool-preview {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.ai-tool-status {
+  flex: none;
+  color: var(--muted);
 }
 
 .ai-tool.tool-error > summary {
@@ -121,58 +221,84 @@
   overflow: auto;
 }
 
-.ai-edit-diff {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.ai-diff-block {
+.composer.ai-edit-composer {
+  position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  background: var(--panel);
   overflow: hidden;
 }
 
-.ai-diff-title {
-  padding: 0.45rem 0.7rem;
-  background: rgba(35, 42, 52, 0.45);
-  border-bottom: 1px solid var(--border);
-  color: var(--text);
-  font-size: 0.78rem;
+.composer.ai-edit-composer textarea {
+  min-height: 96px;
+  padding-right: 3.6rem;
 }
 
-.ai-diff-lines {
-  max-height: 320px;
-  overflow: auto;
-  padding: 0.35rem 0;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.45;
+.ai-edit-composer-buttons {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
 }
 
-.ai-diff-line {
-  padding: 0 0.7rem;
+.composer.ai-edit-composer .composer-button {
+  position: static;
+  right: auto;
+  bottom: auto;
+}
+
+.ai-edit-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ai-edit-clear:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.ai-edit-clear:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ai-edit-clear .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.ai-edit-error {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.ai-diff-same {
-  color: var(--muted);
-}
+@media (max-width: 760px) {
+  .ai-edit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "side"
+      "main";
+  }
 
-.ai-diff-add {
-  background: var(--diff-add-bg);
-}
-
-.ai-diff-del {
-  background: var(--diff-del-bg);
-}
-
-.ai-diff-gap {
-  color: var(--muted);
-  text-align: center;
-}
-
-.ai-diff-actions {
-  display: flex;
-  gap: 0.5rem;
+  .ai-edit-side {
+    max-height: 40vh;
+  }
 }

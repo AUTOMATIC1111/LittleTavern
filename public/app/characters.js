@@ -5,6 +5,7 @@ import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
+import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
@@ -118,6 +119,7 @@ function lorebookSignature(value) {
 export const charactersMethods = {
   selectCharacterEditTab(tab) {
     if (this.characterEditTab === tab) return;
+    if (this.referencePickMode) this.cancelReferencePick();
     this.characterEditTab = tab;
     if (tab !== 'greetings') this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
@@ -194,6 +196,116 @@ export const charactersMethods = {
   },
   setCharacterLorebook(value) {
     this.characterLorebook = value;
+  },
+  extensionPickCharacterChat(options = {}) {
+    if (this.extensionBusy) return Promise.resolve(null);
+    if (this.referencePickResolve) this.finishReferencePick(null);
+    const characterOnly = options?.characterOnly === true;
+    this.referencePickPrevious = {
+      characterPanelOpen: this.characterPanelOpen,
+      chatPanelOpen: this.chatPanelOpen,
+      sidebarTab: this.sidebarTab,
+      personaPanelOpen: this.personaPanelOpen,
+      toastPanelOpen: this.toastPanelOpen,
+      rightExtensionPanelId: this.rightExtensionPanelId,
+      groupAddMode: this.groupAddMode,
+      characterSource: this.characterSource,
+      characterSearch: this.characterSearch,
+      characterPage: this.characterPage
+    };
+    this.referencePickMode = 'character';
+    this.referencePickCharacterOnly = characterOnly;
+    this.referencePickCharacter = null;
+    this.referenceChats = [];
+    this.referenceChatsLoading = false;
+    this.referenceChatsError = '';
+    this.referenceChatToken += 1;
+    this.groupAddMode = false;
+    this.characterPanelOpen = true;
+    this.personaPanelOpen = false;
+    this.toastPanelOpen = false;
+    this.rightExtensionPanelId = '';
+    this.chatPanelOpen = !characterOnly;
+    this.sidebarTab = 'chats';
+    if (this.characterSource !== 'active') this.characterSource = 'active';
+    this.characterSearch = '';
+    this.characterPage = 1;
+    this.loadCharacters().catch(error => {
+      this.referenceChatsError = error.message;
+    });
+    return new Promise(resolve => {
+      this.referencePickResolve = resolve;
+    });
+  },
+  chooseReferenceCharacter(character) {
+    if (!this.referencePickMode || !character || character.deleted) return Promise.resolve([]);
+    if (this.referencePickCharacterOnly) {
+      this.finishReferencePick({ character, chat: null });
+      return Promise.resolve([]);
+    }
+    this.referencePickCharacter = character;
+    this.referencePickMode = 'chat';
+    this.referenceChats = [];
+    this.referenceChatsError = '';
+    this.referenceChatsLoading = true;
+    const token = ++this.referenceChatToken;
+    const loading = httpApi.chats(character.id)
+      .then(data => {
+        if (token !== this.referenceChatToken) return [];
+        this.referenceChats = Array.isArray(data?.chats) ? data.chats : [];
+        return this.referenceChats;
+      })
+      .catch(error => {
+        if (token === this.referenceChatToken) this.referenceChatsError = error.message;
+        return [];
+      })
+      .finally(() => {
+        if (token === this.referenceChatToken) this.referenceChatsLoading = false;
+      });
+    return loading;
+  },
+  pickReferenceChat(chat) {
+    if (this.referencePickMode !== 'chat' || !chat || chat.error) return;
+    const character = this.referencePickCharacter;
+    this.finishReferencePick(character ? { character, chat } : null);
+  },
+  cancelReferencePick() {
+    this.finishReferencePick(null);
+  },
+  finishReferencePick(selection) {
+    const resolve = this.referencePickResolve;
+    const previous = this.referencePickPrevious;
+    this.referencePickResolve = null;
+    this.referencePickPrevious = null;
+    this.referencePickMode = '';
+    this.referencePickCharacterOnly = false;
+    this.referencePickCharacter = null;
+    this.referenceChats = [];
+    this.referenceChatsLoading = false;
+    this.referenceChatsError = '';
+    this.referenceChatToken += 1;
+    if (previous) {
+      const restorePage = previous.characterPage;
+      const reloadCharacters = previous.characterSource !== this.characterSource
+        || previous.characterSearch !== this.characterSearch
+        || previous.characterPage !== this.characterPage;
+      this.characterPanelOpen = previous.characterPanelOpen;
+      this.chatPanelOpen = previous.chatPanelOpen;
+      this.personaPanelOpen = previous.personaPanelOpen;
+      this.toastPanelOpen = previous.toastPanelOpen;
+      this.rightExtensionPanelId = previous.rightExtensionPanelId;
+      this.groupAddMode = previous.groupAddMode;
+      this.sidebarTab = previous.sidebarTab;
+      this.characterSource = previous.characterSource;
+      this.characterSearch = previous.characterSearch;
+      this.characterPage = restorePage;
+      this.savePanelState();
+      if (reloadCharacters) this.loadCharacters().catch(error => this.showError(error.message));
+      this.$nextTick(() => {
+        this.characterPage = restorePage;
+      });
+    }
+    resolve?.(selection);
   },
   addGreeting() {
     this.characterEditForm.alternate_greetings.push('');
@@ -441,6 +553,33 @@ export const charactersMethods = {
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
   },
+  revertCharacterChange(groupKey, hunkKey = null) {
+    if (this.characterEditSaving || this.extensionBusy) return;
+    const group = this.characterChanges.find(item => item.key === groupKey);
+    if (!group) return;
+    const hunk = hunkKey === null ? null : group.hunks?.find(item => item.key === hunkKey);
+    if (hunkKey !== null && !hunk) return;
+    const action = hunk ? hunk.action : group.revert;
+    if (action?.type === 'avatar') {
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
+      return;
+    }
+    const changed = revertCharacterChange(group, hunk, {
+      form: this.characterEditForm,
+      original: this.characterEditOriginal,
+      lorebook: this.characterLorebook,
+      lorebookOriginal: this.characterLorebookOriginal,
+      setLorebook: value => {
+        this.characterLorebook = value;
+      }
+    });
+    if (!changed) return;
+    this.characterGreetingIndex = Math.max(0, Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1));
+    this.characterGreetingEditing = false;
+    this.characterCreatorNotesEditing = false;
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
   setPersonaOverride() {
     if (!this.uiSettings.personaId) return;
     this.characterEditForm.persona_override = this.uiSettings.personaId;
@@ -614,6 +753,7 @@ export const charactersMethods = {
     }
   },
   async loadCharacters() {
+    const token = ++this.characterListToken;
     const options = {
       q: this.characterSearch.trim(),
       sort: this.characterSort,
@@ -624,6 +764,7 @@ export const charactersMethods = {
     const data = this.characterSource === 'deleted'
       ? await httpApi.deletedCharacters(options)
       : await httpApi.characters(options);
+    if (token !== this.characterListToken) return;
     this.characters = data.characters;
     this.characterTotal = data.total;
     this.characterAllTotal = data.allTotal;
@@ -844,6 +985,31 @@ export const charactersComputed = {
     if (this.avatarPendingFile || this.avatarRemovePending) return true;
     if (this.characterLorebookChanged) return true;
     return CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field));
+  },
+  characterChanges() {
+    if (this.characterEditTab !== 'changes') return [];
+    return collectCharacterChanges({
+      form: this.characterEditForm,
+      original: this.characterEditOriginal,
+      lorebook: this.characterLorebook,
+      lorebookOriginal: this.characterLorebookOriginal,
+      avatarPendingFile: this.avatarPendingFile,
+      avatarRemovePending: this.avatarRemovePending
+    });
+  },
+  characterChangeSections() {
+    const sections = [];
+    for (const group of this.characterChanges) {
+      const last = sections[sections.length - 1];
+      if (last && last.name === group.section) last.groups.push(group);
+      else sections.push({ name: group.section, groups: [group] });
+    }
+    return sections;
+  },
+  characterEditFill() {
+    if (!this.characterEditTab) return false;
+    const tab = this.characterExtensionTabs.find(item => item.id === this.characterEditTab);
+    return tab?.fill === true;
   },
   characterLorebookChanged() {
     return lorebookSignature(this.characterLorebook) !== lorebookSignature(this.characterLorebookOriginal);

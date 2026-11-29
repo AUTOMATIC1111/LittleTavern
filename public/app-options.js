@@ -99,6 +99,7 @@ export const appOptions = {
       characterTotal: 0,
       characterAllTotal: 0,
       characterLoadTimer: null,
+      characterListToken: 0,
       personaFieldOptions: [
         { id: 'description', label: 'Description' },
         { id: 'personality', label: 'Personality' },
@@ -183,6 +184,15 @@ export const appOptions = {
       characterTokenProvider: null,
       characterTokenTimer: null,
       characterTokenRun: 0,
+      referencePickMode: '',
+      referencePickCharacterOnly: false,
+      referencePickCharacter: null,
+      referenceChats: [],
+      referenceChatsLoading: false,
+      referenceChatsError: '',
+      referenceChatToken: 0,
+      referencePickResolve: null,
+      referencePickPrevious: null,
       activeTab: 'chat',
       temporaryTab: null,
       temporaryTabPrevious: 'chat',
@@ -815,8 +825,8 @@ export const appOptions = {
       if (!this.isCharacterMessage(message)) return null;
       return this.openChatAvatarUrl;
     },
-    chatPreview(chat) {
-      const text = substitute(chat?.lastMessage ?? '', this.selectedCharacter?.name || 'Character', this.activeUserName);
+    chatPreview(chat, characterName = '') {
+      const text = substitute(chat?.lastMessage ?? '', characterName || this.selectedCharacter?.name || 'Character', this.activeUserName);
       const tools = this.inlineTools.some(tool => tool.name === 'speaker')
         ? this.inlineTools
         : [...this.inlineTools, speakerToolSchema];

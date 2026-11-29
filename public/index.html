@@ -131,7 +131,37 @@
         <div class="chat-column">
           <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
             <div class="panel-body">
-              <template v-if="selectedCharacter">
+              <template v-if="referencePickMode === 'character'">
+                <div class="reference-pick-notice">
+                  <span>Choose a character, then a chat.</span>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+                </div>
+                <p class="empty reference-pick-hint">Choose a character on the right first.</p>
+              </template>
+              <template v-else-if="referencePickMode === 'chat'">
+                <div class="reference-pick-notice">
+                  <span>Choose a chat to attach.</span>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+                </div>
+                <p v-if="referencePickCharacter" class="muted reference-pick-character">{{ referencePickCharacter.name }}</p>
+                <p v-if="referenceChatsLoading" class="empty">Loading chats...</p>
+                <p v-else-if="referenceChatsError" class="error">{{ referenceChatsError }}</p>
+                <p v-else-if="!referenceChats.length" class="empty">No chats for this character.</p>
+                <div v-else class="list">
+                  <div v-for="chat in referenceChats" :key="chat.name" class="chat-item-row">
+                    <button type="button" class="selectable list-item chat-item" :disabled="Boolean(chat.error)" @click="pickReferenceChat(chat)">
+                      <span class="item-title">{{ chat.name }}</span>
+                      <span class="chat-preview">{{ chatPreview(chat, referencePickCharacter ? referencePickCharacter.name : '') || 'No messages yet' }}</span>
+                      <span class="chat-meta">
+                        {{ chat.messageCount }} messages
+                        <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+                      </span>
+                      <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
+                    </button>
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="selectedCharacter">
                 <div class="list">
                   <div class="new-chat-row">
                     <button type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
@@ -525,7 +555,7 @@
           <section v-show="activeTab === 'character'" class="tab-panel settings-tab">
             <div class="tab-scroll always-scroll">
               <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
-              <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading }" @submit.prevent="saveCharacterEditor">
+              <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading, 'character-edit-fill': characterEditFill }" @submit.prevent="saveCharacterEditor">
                 <div class="character-edit-head">
                   <div class="avatar-editor" :inert="selectedCharacter.deleted">
                     <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove }">
@@ -611,6 +641,10 @@
                   <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" title="Control who you are when speaking with this character." @click="selectCharacterEditTab('persona')">
                     <span class="icon icon-persona" aria-hidden="true"></span>
                     Persona
+                  </button>
+                  <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'changes' }" role="tab" :aria-selected="characterEditTab === 'changes'" title="Review unsaved changes to this card." @click="selectCharacterEditTab('changes')">
+                    <span class="icon icon-char-changes" aria-hidden="true"></span>
+                    Changes
                   </button>
                   <button v-for="tab in characterExtensionTabs" :key="tab.id" type="button" class="selectable edit-tab" :class="{ active: characterEditTab === tab.id }" role="tab" :aria-selected="characterEditTab === tab.id" :title="tab.description" @click="selectCharacterEditTab(tab.id)">
                     <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
@@ -766,8 +800,8 @@
                       <div v-else class="notes-preview notes-edit-surface" v-notes-preview="creatorNotesHtml" @mousedown.prevent @click="startCreatorNotesEdit($event)"></div>
                     </div>
                   </div>
-                  <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid">
-                    <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :reasoning-mode="uiSettings.reasoningMode" :avatar-url="avatarPreviewUrl"></component>
+                  <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid" :class="{ 'character-tab-fill': characterEditFill && characterEditTab === tab.id }">
+                    <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :character-id="selectedCharacter.id" :lorebook="characterLorebook" :set-lorebook="setCharacterLorebook" :reasoning-mode="uiSettings.reasoningMode" :avatar-url="avatarPreviewUrl"></component>
                   </div>
                   <div v-show="characterEditTab === 'persona'" class="form-grid">
                     <p class="muted persona-help">Personas represent you in chats and prompts.</p>
@@ -798,6 +832,33 @@
                         <button type="button" class="btn btn-ghost btn-sm" :disabled="!characterEditForm.persona_override" @click="clearPersonaOverride">Unset</button>
                       </div>
                     </div>
+                  </div>
+                  <div v-show="characterEditTab === 'changes'" class="form-grid character-changes">
+                    <p v-if="characterChanges.length === 0" class="muted">No unsaved changes.</p>
+                    <template v-else>
+                      <p class="muted character-changes-summary">Apply saves these changes to the card. Revert discards them, or revert a single block.</p>
+                      <section v-for="section in characterChangeSections" :key="section.name" class="character-change-section">
+                        <h3 class="character-changes-section-title">{{ section.name }}</h3>
+                        <article v-for="group in section.groups" :key="group.key" class="ui-card character-change">
+                          <header class="character-change-head">
+                            <span class="character-change-name">
+                              <span class="character-change-title">{{ group.label }}</span>
+                              <span v-if="group.note" class="character-change-note">{{ group.note }}</span>
+                            </span>
+                            <button v-if="group.revert" type="button" class="btn btn-ghost btn-sm character-change-revert" :disabled="characterEditSaving || extensionBusy" @click="revertCharacterChange(group.key)">Revert</button>
+                          </header>
+                          <div v-if="group.lines && group.lines.length" class="character-diff-lines">
+                            <div v-for="(line, index) in group.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">{{ line.type === 'gap' ? '...' : (line.text || ' ') }}</div>
+                          </div>
+                          <div v-for="hunk in group.hunks" :key="hunk.key" class="character-change-hunk">
+                            <div class="character-diff-lines">
+                              <div v-for="(line, index) in hunk.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">{{ line.text || ' ' }}</div>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm character-change-revert" :disabled="characterEditSaving || extensionBusy" @click="revertCharacterChange(group.key, hunk.key)">Revert</button>
+                          </div>
+                        </article>
+                      </section>
+                    </template>
                   </div>
                 </div>
               </form>
@@ -1600,16 +1661,21 @@
         </main>
 
         <aside v-show="characterPanelOpen" class="character-sidebar">
+          <div v-if="referencePickMode" class="reference-pick-notice character-pick-notice">
+            <span>{{ referencePickCharacterOnly ? 'Choose a character to attach.' : 'Choose a character for the chat reference.' }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+          </div>
+          <p v-if="referencePickMode === 'character' && referenceChatsError" class="error reference-pick-error">{{ referenceChatsError }}</p>
           <header class="panel-header">
             <div>
               <h2>Characters</h2>
               <p class="muted">{{ characterSummary }}</p>
             </div>
             <div class="panel-actions">
-              <button v-if="deletedCharacterCount > 0 || characterSource === 'deleted'" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
+              <button v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
                 <span class="icon icon-delete" aria-hidden="true"></span>
               </button>
-              <template v-if="characterSource !== 'deleted'">
+              <template v-if="!referencePickMode && characterSource !== 'deleted'">
                 <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden" @change="importCard">
                 <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
                   <span class="icon icon-import" aria-hidden="true"></span>
@@ -1639,7 +1705,7 @@
             </div>
             <div v-if="characters.length" class="character-list">
               <div v-for="character in characters" :key="character.id" class="character-card-wrap">
-                <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy" @click="handleCharacterCardClick(character)">
+                <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'reference-pick-target': referencePickMode && referencePickCharacter && referencePickCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy" @click="handleCharacterCardClick(character)">
                   <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
                     <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
                     <template v-else>{{ initial(character.name) }}</template>

@@ -29,6 +29,10 @@ export function getCharacterCard() {
   return requireApp().extensionGetCharacterCard();
 }
 
+export function pickCharacterChat(options = {}) {
+  return requireApp().extensionPickCharacterChat(options);
+}
+
 export function createChat(options) {
   return requireApp().extensionCreateChat(options);
 }

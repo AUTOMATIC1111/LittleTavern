@@ -7,25 +7,6 @@ import { setupExtension } from './support/extension-harness.js';
 import { characterFormFromCard } from '../public/forms.js';
 import { characterEditTabs } from '../public/extension-core/registry.js';
 
-function editRoutes(env, toolCalls) {
-  let round = 0;
-  env.route('POST', '/api/generate', () => {
-    round += 1;
-    if (round === 1) {
-      return streamResponse([
-        { type: 'reasoning', text: 'Reading the request.' },
-        { type: 'delta', text: 'Updating the card.' },
-        ...toolCalls,
-        { type: 'done', finishReason: 'tool_calls' }
-      ]);
-    }
-    return streamResponse([
-      { type: 'delta', text: 'Updated the card.' },
-      { type: 'done', finishReason: 'stop' }
-    ]);
-  });
-}
-
 function createInstance(component, props) {
   const state = reactive({ ...component.data.call(null), ...props });
   for (const [name, definition] of Object.entries(component.computed || {})) {
@@ -43,11 +24,34 @@ function createInstance(component, props) {
   return state;
 }
 
-function createForm() {
-  return characterFormFromCard({
-    name: 'Iris',
-    description: 'Old description.',
-    alternate_greetings: ['Old greeting.']
+function characterSettings(env, characterId) {
+  let settings = {};
+  env.route('GET', `/api/characters/${characterId}/settings`, () => ({ settings }));
+  env.route('PUT', `/api/characters/${characterId}/settings`, request => {
+    settings = request.json.settings;
+    return { settings };
+  });
+  return {
+    get value() {
+      return settings;
+    }
+  };
+}
+
+function editRoutes(env, toolCalls) {
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        ...toolCalls,
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Updated the card.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
   });
 }
 
@@ -62,199 +66,863 @@ test('registers the AI edit character tab from the extension', async () => {
     assert.equal(tab.icon, 'icon-char-ai');
     assert.equal(tab.component.name, 'AiEditTab');
     assert.equal(tab.component.props.form.required, true);
+    assert.equal(tab.component.props.characterId.type, String);
   } finally {
     await ext.close();
     await harness.dispose();
   }
 });
 
-test('runs the AI edit tools, shows a diff, and applies accepted changes', async () => {
+test('shows reasoning according to the reasoning mode', async () => {
   const env = createBrowserEnvironment();
-  editRoutes(env, [
-    { type: 'tool_call', index: 0, id: 'call_0', name: 'read', argumentsDelta: '{"field":"scenario"}' },
-    { type: 'tool_call', index: 1, id: 'call_1', name: 'set', argumentsDelta: '{"field":"description","content":"A warm description."}' },
-    { type: 'tool_call', index: 2, id: 'call_2', name: 'set', argumentsDelta: '{"field":"greeting_1","content":"A warm greeting."}' }
-  ]);
   const harness = createAppHarness({ environment: env, mount: false });
   const ext = await setupExtension(harness, 'aiedit');
   try {
-    const form = createForm();
+    const form = characterFormFromCard({ name: 'Iris' });
+    const instance = createInstance(ext.module.createComponent(ext.api), { form, original: null, characterId: 'iris' });
+    assert.equal(instance.reasoningExpanded({}), false);
+    assert.equal(instance.reasoningExpanded({ open: true }), true);
+    instance.reasoningMode = 'always';
+    assert.equal(instance.reasoningExpanded({}), true);
+    instance.reasoningMode = 'hidden';
+    assert.equal(instance.reasoningExpanded({ open: true }), true);
+
+    instance.appendLive('reasoning', 'Thinking.');
+    assert.equal(instance.timeline.at(-1).type, 'reasoning');
+    assert.equal(instance.timeline.at(-1).open, true);
+    instance.appendLive('text', 'Answer.');
+    assert.equal(instance.timeline.at(-1).open, undefined);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('writes card files during a run and persists the conversation', async () => {
+  const env = createBrowserEnvironment();
+  editRoutes(env, [
+    { type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"character/description.txt","content":"A warm cook."}' },
+    { type: 'tool_call', index: 1, id: 'call_1', name: 'write_file', argumentsDelta: '{"path":"character/tags.txt","content":"cook\\nkind"}' }
+  ]);
+  const storage = characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
     const component = ext.module.createComponent(ext.api);
-    const app = createInstance(component, { form, original: null, reasoningMode: 'streaming' });
-    app.request = 'Make it warmer.';
-    app.fieldIds = ['description', 'greeting_1'];
+    const app = createInstance(component, {
+      form,
+      original: null,
+      characterId: 'iris',
+      lorebook: null,
+      setLorebook: null
+    });
+    await app.loadState();
 
-    assert.deepEqual(app.fieldOptions.map(field => field.id), [
-      'description', 'personality', 'scenario', 'mes_example', 'system_prompt',
-      'post_history_instructions', 'creator_notes', 'tags', 'greeting_0', 'greeting_1'
-    ]);
-
-    const running = app.runEdit();
-    assert.equal(ext.api.activity.isBusy(), true);
-    await running;
-    assert.equal(ext.api.activity.isBusy(), false);
+    app.input = 'Make her a cook.';
+    await app.send();
 
     assert.equal(app.error, '');
-    assert.equal(app.reasoning, 'Reading the request.');
-    assert.equal(app.text, 'Updating the card.Updated the card.');
-    assert.deepEqual(app.timeline.map(item => item.type), ['reasoning', 'text', 'tool', 'tool', 'tool', 'text']);
-    assert.deepEqual(app.visibleTimeline.map(item => item.type), ['text', 'tool', 'tool', 'tool', 'text']);
-    assert.equal(app.hasReasoning, true);
-    assert.equal(app.reasoningOpen, false);
-    app.toggleReasoning();
-    assert.equal(app.reasoningOpen, true);
-    assert.deepEqual(app.visibleTimeline.map(item => item.type), ['reasoning', 'text', 'tool', 'tool', 'tool', 'text']);
-    assert.deepEqual(app.timeline.filter(item => item.type === 'tool').map(call => [call.name, call.status]), [
-      ['read', 'Done'],
-      ['set', 'Done'],
-      ['set', 'Done']
-    ]);
-    assert.deepEqual(app.changes.map(change => change.id), ['description', 'greeting_1']);
-    assert.equal(form.description, 'Old description.');
-
-    const descriptionDiff = JSON.parse(JSON.stringify(app.changes[0].lines));
-    assert.deepEqual(descriptionDiff, [
-      { type: 'add', text: 'A warm description.' }
-    ]);
+    assert.equal(form.description, 'A warm cook.');
+    assert.equal(form.tags, 'cook, kind');
+    assert.equal(app.running, false);
+    assert.equal(app.timeline.some(item => item.type === 'tool' && item.name === 'write_file' && item.status === 'Done'), true);
+    assert.deepEqual(app.timeline.map(item => item.type), ['user', 'tool', 'tool', 'text']);
+    assert.equal(app.timeline[app.timeline.length - 1].text, 'Updated the card.');
 
     const requests = harness.requests('POST', '/api/generate');
-    assert.deepEqual(requests[0].json.tools.map(tool => tool.function.name), ['read', 'set', 'replace']);
-    assert.deepEqual(requests[0].json.tools[0].function.parameters.properties.field.enum, [
-      'name', 'creator', 'character_version', 'description', 'personality', 'scenario',
-      'mes_example', 'system_prompt', 'post_history_instructions', 'creator_notes', 'tags',
-      'greeting_0', 'greeting_1'
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0].json.tools.map(tool => tool.function.name), [
+      'list_files', 'read_file', 'search_files', 'write_file', 'replace_in_file', 'replace_lines', 'delete_file', 'finish'
     ]);
-    assert.deepEqual(requests[0].json.tools[1].function.parameters.properties.field.enum, ['description', 'greeting_1']);
-    assert.match(requests[0].json.tools[0].function.description, /description \(Description, 2 words\)/);
-    assert.match(requests[0].json.tools[0].function.description, /scenario \(Scenario, empty\)/);
-    assert.match(requests[0].json.messages[0].content, /personality \(Personality, empty\)/);
-    assert.equal(app.argumentsPreview('{"field":"scenario"}'), 'scenario');
-    assert.equal(app.argumentsPreview('{"field":"description","find":"Old","replace":"New"}'), 'description, Old, New');
-    const longPreview = app.argumentsPreview(JSON.stringify({ field: 'description', content: 'x'.repeat(60) }));
-    assert.equal(longPreview.length, 53);
-    assert.ok(longPreview.endsWith('...'));
+    assert.match(requests[0].json.messages[0].content, /character\/description\.txt/);
+    assert.match(requests[1].json.messages[0].content, /character\/description\.txt \(12 bytes/);
 
-    app.acceptChanges();
-    assert.equal(app.changes, null);
-    assert.equal(form.description, 'A warm description.');
-    assert.deepEqual([...form.alternate_greetings], ['A warm greeting.']);
-    assert.equal(app.notice, 'Changes applied. Save the card to keep them.');
+    assert.ok(storage.value.aiedit);
+    assert.equal(storage.value.aiedit.conversation.filter(message => message.role === 'user').length, 1);
+    assert.equal(storage.value.aiedit.sources.length, 0);
+
+    app.conversation = [];
+    await app.loadState();
+    assert.equal(app.timeline.filter(item => item.type === 'tool').length, 2);
+    assert.equal(app.timeline[app.timeline.length - 1].text, 'Updated the card.');
   } finally {
     await ext.close();
     await harness.dispose();
   }
 });
 
-test('replaces text inside a field and can reject the proposal', async () => {
+test('rejects source writes and reports tool errors back to the model', async () => {
   const env = createBrowserEnvironment();
   editRoutes(env, [
-    { type: 'tool_call', index: 0, id: 'call_1', name: 'replace', argumentsDelta: '{"field":"description","find":"Old","replace":"New"}' }
+    { type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"source/chat.txt","content":"Nope"}' }
   ]);
+  characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
   const ext = await setupExtension(harness, 'aiedit');
   try {
-    const form = createForm();
+    const form = characterFormFromCard({ name: 'Iris' });
     const component = ext.module.createComponent(ext.api);
-    const app = createInstance(component, { form, original: null, reasoningMode: 'streaming' });
-    app.request = 'Make it warmer.';
-    app.fieldIds = ['description', 'greeting_1'];
-
-    await app.runEdit();
-    assert.equal(app.changes.length, 1);
-    assert.deepEqual(JSON.parse(JSON.stringify(app.changes[0].lines)), [
-      { type: 'add', text: 'New description.' }
-    ]);
-    assert.equal(form.description, 'Old description.');
-
-    app.rejectChanges();
-    assert.equal(app.changes, null);
-    assert.equal(form.description, 'Old description.');
-    assert.equal(app.notice, '');
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.input = 'Try it.';
+    await app.send();
+    assert.equal(app.timeline.find(item => item.type === 'tool').status, 'Failed');
+    assert.match(app.timeline.find(item => item.type === 'tool').result, /read-only/);
   } finally {
     await ext.close();
     await harness.dispose();
   }
 });
 
-test('attaches the character avatar when the backend supports vision', async () => {
+test('attaches a chat and its characters as separate sources', async () => {
   const env = createBrowserEnvironment();
-  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
-  editRoutes(env, []);
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'hana', name: 'Hana', hasAvatar: false, creatorNotes: 'A cook.', hasCard: true }],
+    total: 1,
+    allTotal: 1,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0,
+    personas: []
+  }));
+  env.route('GET', '/api/characters/hana', () => ({
+    character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
+  }));
+  env.route('GET', '/api/characters/hana/chats', () => ({
+    chats: [{ name: 'Campfire', messageCount: 2, lastMessage: 'Hello there.' }]
+  }));
+  env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
+    header: { chat_metadata: {} },
+    messages: [
+      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
+      { name: 'User', is_user: true, mes: 'Hello there.' }
+    ]
+  }));
+  const storage = characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
   const ext = await setupExtension(harness, 'aiedit');
   try {
-    const form = createForm();
+    const form = characterFormFromCard({ name: 'Iris' });
     const component = ext.module.createComponent(ext.api);
-    const avatarUrl = 'data:image/png;base64,AAAA';
-    const app = createInstance(component, { form, original: null, reasoningMode: 'streaming', avatarUrl });
-    app.request = 'Add a detail.';
-    app.fieldIds = ['description'];
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
 
-    await app.runEdit();
+    const picking = app.openPicker();
+    await harness.settle();
+    assert.equal(harness.app.referencePickMode, 'character');
+    assert.equal(harness.app.characterPanelOpen, true);
+    assert.equal(harness.app.chatPanelOpen, true);
+    assert.equal(harness.app.sidebarTab, 'chats');
 
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    assert.equal(harness.app.referencePickMode, 'chat');
+    assert.deepEqual(harness.app.referenceChats.map(chat => chat.name), ['Campfire']);
+
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    await picking;
+    assert.equal(harness.app.referencePickMode, '');
+    assert.equal(app.sources.length, 2);
+    const chatSource = app.sources.find(source => source.chatName);
+    const characterSource = app.sources.find(source => !source.chatName);
+    assert.equal(chatSource.path, 'source/hana');
+    assert.equal(chatSource.chatFile, 'chat.txt');
+    assert.equal(characterSource.path, 'source/hana');
+    assert.equal(characterSource.chatFile, '');
+    assert.equal(chatSource.characterName, 'Hana');
+    assert.equal(chatSource.chatName, 'Campfire');
+    assert.deepEqual(Object.keys(chatSource.files), ['chat.txt']);
+    assert.match(chatSource.files['chat.txt'], /Hana hums while baking/);
+    assert.equal(characterSource.files['description.txt'], 'A cook.');
+    assert.match(characterSource.files['tags.txt'], /cook/);
+    assert.ok(storage.value.aiedit.sources.length === 2);
+
+    app.conversation = [{ role: 'user', content: 'Use the attached chat.' }];
+    await app.runTurn();
+    const request = harness.requests('POST', '/api/generate').at(-1);
+    assert.match(request.json.messages[0].content, /Source characters:\n- source\/hana: Hana/);
+    assert.match(request.json.messages[0].content, /source\/hana\/chat\.txt/);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches every character from a group chat separately', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'hana', name: 'Hana', hasAvatar: false, hasCard: true }],
+    total: 1,
+    allTotal: 1,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0,
+    personas: []
+  }));
+  env.route('GET', '/api/characters/hana', () => ({
+    character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
+  }));
+  env.route('GET', '/api/characters/bob', () => ({
+    character: { id: 'bob', name: 'Bob', description: 'A baker.', tags: ['baker'] }
+  }));
+  env.route('GET', '/api/characters/hana/chats', () => ({
+    chats: [{ name: 'Group', messageCount: 2, lastMessage: 'Hello there.' }]
+  }));
+  env.route('GET', '/api/characters/hana/chats/Group', () => ({
+    header: { chat_metadata: {} },
+    group: {
+      characters: [
+        { id: 'hana', name: 'Hana' },
+        { id: 'bob', name: 'Bob' }
+      ]
+    },
+    messages: [
+      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
+      { name: 'Bob', is_user: false, mes: 'Bob brings the bread.' }
+    ]
+  }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const picking = app.openPicker(true);
+    await harness.settle();
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    await picking;
+
+    assert.equal(app.sources.length, 3);
+    const chatSource = app.sources.find(source => source.chatName);
+    const cardSources = app.sources.filter(source => !source.chatName);
+    assert.equal(cardSources.map(source => source.characterName).sort().join(','), 'Bob,Hana');
+    assert.equal(chatSource.path, 'source/hana');
+    assert.equal(chatSource.chatFile, 'chat.txt');
+    assert.deepEqual(Object.keys(chatSource.files), ['chat.txt']);
+    assert.equal(cardSources.find(source => source.characterName === 'Hana').path, chatSource.path);
+    assert.equal(cardSources.find(source => source.characterName === 'Bob').path, 'source/bob');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches a chat without character files', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'hana', name: 'Hana', hasAvatar: false, hasCard: true }],
+    total: 1,
+    allTotal: 1,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0,
+    personas: []
+  }));
+  env.route('GET', '/api/characters/hana/chats', () => ({
+    chats: [{ name: 'Campfire', messageCount: 2, lastMessage: 'Hello there.' }]
+  }));
+  env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
+    header: { chat_metadata: {} },
+    messages: [
+      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
+      { name: 'User', is_user: true, mes: 'Hello there.' }
+    ]
+  }));
+  env.route('GET', '/api/characters/hana', () => ({
+    character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
+  }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const picking = app.openPicker(false);
+    await harness.settle();
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    await picking;
+
+    assert.equal(app.sources.length, 1);
+    assert.equal(app.sources[0].chatName, 'Campfire');
+    assert.equal(app.sources[0].path, 'source/hana');
+    assert.equal(app.sources[0].chatFile, 'chat.txt');
+    assert.equal(app.sources[0].includeCharacters, false);
+    assert.deepEqual(Object.keys(app.sources[0].files), ['chat.txt']);
+    assert.equal(app.sources[0].files['description.txt'], undefined);
+
+    const characterPicking = app.attachAnotherCharacter();
+    await harness.settle();
+    await harness.app.loadCharacters();
+    harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    await characterPicking;
+    assert.equal(app.sources.length, 2);
+    const chatSource = app.sources.find(source => source.chatName);
+    const characterSource = app.sources.find(source => !source.chatName);
+    assert.equal(characterSource.path, chatSource.path);
+    assert.equal(characterSource.files['description.txt'], 'A cook.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches another character without a chat', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'hana', name: 'Hana', hasAvatar: false, hasCard: true }],
+    total: 1,
+    allTotal: 1,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0,
+    personas: []
+  }));
+  env.route('GET', '/api/characters/hana/chats', () => ({
+    chats: [{ name: 'Campfire', messageCount: 2, lastMessage: 'Hello there.' }]
+  }));
+  env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
+    header: { chat_metadata: {} },
+    messages: [
+      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
+      { name: 'User', is_user: true, mes: 'Hello there.' }
+    ]
+  }));
+  env.route('GET', '/api/characters/hana', () => ({
+    character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
+  }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const picking = app.attachAnotherCharacter();
+    await harness.settle();
+    await harness.app.loadCharacters();
+    harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    await picking;
+
+    assert.equal(app.sources.length, 1);
+    assert.equal(app.sources[0].chatName, '');
+    assert.equal(app.sources[0].characterName, 'Hana');
+    assert.equal(app.sources[0].path, 'source/hana');
+    assert.equal(app.sources[0].chatFile, '');
+    assert.equal(app.sources[0].files['description.txt'], 'A cook.');
+    assert.match(app.sources[0].files['tags.txt'], /cook/);
+    assert.equal(app.sources[0].files['chat.txt'], undefined);
+
+    const chatPicking = app.openPicker(false);
+    await harness.settle();
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    await chatPicking;
+    assert.equal(app.sources.length, 2);
+    const characterSource = app.sources.find(source => !source.chatName);
+    const chatSource = app.sources.find(source => source.chatName);
+    assert.equal(chatSource.path, characterSource.path);
+    assert.deepEqual(Object.keys(chatSource.files), ['chat.txt']);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches the avatar only when vision is available and enabled', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, {
+      form,
+      original: null,
+      characterId: 'iris',
+      avatarUrl: 'data:image/png;base64,AAAA'
+    });
+    await app.loadState();
+    assert.equal(app.vision, true);
+    app.input = 'Describe the avatar.';
+    await app.send();
     const request = harness.requests('POST', '/api/generate')[0];
     const content = request.json.messages[1].content;
     assert.ok(Array.isArray(content));
-    assert.match(content[0].text, /Add a detail\./);
-    assert.match(content[0].text, /represents how the user sees the character/);
-    assert.deepEqual(content[1], { type: 'image_url', image_url: { url: avatarUrl } });
+    assert.equal(content[0].text, 'Describe the avatar.');
+    assert.deepEqual(content[1], { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } });
+    assert.match(request.json.messages[0].content, /Avatar image:/);
+    assert.match(request.json.messages[0].content, /character avatar/);
+    const stored = harness.requests('PUT', '/api/characters/iris/settings').at(-1);
+    assert.equal(stored.json.settings.aiedit.conversation[0].content, 'Describe the avatar.');
   } finally {
     await ext.close();
     await harness.dispose();
   }
 });
 
-test('omits the character avatar when showing it is disabled', async () => {
+test('omits the avatar when showing it is disabled', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
-  editRoutes(env, []);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
   const ext = await setupExtension(harness, 'aiedit');
   try {
-    const form = createForm();
+    const form = characterFormFromCard({ name: 'Iris' });
     const component = ext.module.createComponent(ext.api);
     const app = createInstance(component, {
       form,
       original: null,
-      reasoningMode: 'streaming',
+      characterId: 'iris',
       avatarUrl: 'data:image/png;base64,AAAA'
     });
+    await app.loadState();
     app.showAvatar = false;
-    app.request = 'Add a detail.';
-    app.fieldIds = ['description'];
-
-    await app.runEdit();
-
+    app.input = 'Describe the card.';
+    await app.send();
     const request = harness.requests('POST', '/api/generate')[0];
-    assert.equal(request.json.messages[1].content, 'Add a detail.');
+    assert.equal(request.json.messages[1].content, 'Describe the card.');
+    assert.doesNotMatch(request.json.messages[0].content, /Avatar image:/);
   } finally {
     await ext.close();
     await harness.dispose();
   }
 });
 
-test('omits the character avatar when the backend does not support vision', async () => {
+test('the send button continues an unfinished turn without stopping a running one', async () => {
   const env = createBrowserEnvironment();
-  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'text-model', vision: false }));
-  editRoutes(env, []);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
   const ext = await setupExtension(harness, 'aiedit');
   try {
-    const form = createForm();
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.conversation = [{ role: 'user', content: 'Start.' }];
+    assert.equal(app.canSend, false);
+    assert.equal(app.canResume, true);
+    assert.equal(app.canSubmit, true);
+
+    await app.submit();
+    assert.equal(app.conversation.at(-1).role, 'assistant');
+    assert.equal(app.timeline.at(-1).text, 'Continued.');
+
+    let aborted = false;
+    app.running = true;
+    app.controller = { abort() { aborted = true; } };
+    app.submit();
+    assert.equal(aborted, false);
+    app.stopEdit();
+    assert.equal(aborted, true);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('clears the AI edit conversation without touching the card', async () => {
+  const env = createBrowserEnvironment();
+  const storage = characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Keep me.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.conversation = [{ role: 'user', content: 'Old message.' }];
+    app.timeline = [{ type: 'user', text: 'Old message.' }];
+    await app.clearConversation();
+    assert.deepEqual(app.conversation, []);
+    assert.deepEqual(app.timeline, []);
+    assert.equal(form.description, 'Keep me.');
+    assert.deepEqual(storage.value.aiedit.conversation, []);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('attaches the open character chat from the current-chat button', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/iris', () => ({
+    character: { id: 'iris', name: 'Iris', description: 'A mage.' }
+  }));
+  env.route('GET', '/api/characters/iris/chats/Campfire', () => ({
+    header: { chat_metadata: {} },
+    messages: [
+      { name: 'Iris', is_user: false, mes: 'Iris reads by the fire.' },
+      { name: 'User', is_user: true, mes: 'Hello.' }
+    ]
+  }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    harness.app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    harness.app.selectedChat = { name: 'Campfire', draft: false };
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    assert.equal(app.canIncludeCurrentChat, true);
+    await app.attachCurrentChat();
+    assert.equal(app.sources.length, 2);
+    const chatSource = app.sources.find(source => source.chatName);
+    const characterSource = app.sources.find(source => !source.chatName);
+    assert.equal(chatSource.path, 'source/iris');
+    assert.equal(chatSource.chatFile, 'chat.txt');
+    assert.match(chatSource.files['chat.txt'], /Iris reads by the fire/);
+    assert.equal(characterSource.path, 'source/iris');
+    assert.equal(characterSource.files['description.txt'], 'A mage.');
+
+    await app.removeSource(characterSource);
+    await app.removeSource(chatSource);
+    assert.deepEqual(app.sources, []);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('puts a failed message back into the chatbox', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'error', error: 'Provider failed' },
+    { type: 'done', finishReason: 'error' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.input = 'Please fail.';
+    await app.send();
+    assert.equal(app.error, 'Provider failed');
+    assert.deepEqual(app.conversation, []);
+    assert.deepEqual(app.timeline, []);
+    assert.equal(app.input, 'Please fail.');
+    assert.equal(app.running, false);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps a failed turn that already wrote card edits', async () => {
+  const env = createBrowserEnvironment();
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"character/description.txt","content":"Written before the failure."}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'error', error: 'Provider failed later' },
+      { type: 'done', finishReason: 'error' }
+    ]);
+  });
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.input = 'Rewrite it.';
+    await app.send();
+
+    assert.equal(app.error, 'Provider failed later');
+    assert.equal(form.description, 'Written before the failure.');
+    assert.equal(app.conversation.length, 3);
+    assert.equal(app.conversation[0].role, 'user');
+    assert.equal(app.input, '');
+    assert.equal(app.timeline.some(item => item.type === 'tool' && item.status === 'Done'), true);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('does not save over the card while the character settings are still loading', async () => {
+  const env = createBrowserEnvironment();
+  characterSettings(env, 'iris');
+  let resolveSettings;
+  env.route('GET', '/api/characters/iris/settings', () => new Promise(resolve => {
+    resolveSettings = resolve;
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    const loading = app.loadState();
+    await harness.settle();
+    component.beforeUnmount.call(app);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/settings').length, 0);
+
+    resolveSettings(env.json({ settings: {} }));
+    await loading;
+    env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
+    assert.equal(app.loadedCharacterId, 'iris');
+    app.conversation = [{ role: 'user', content: 'Now it can save.' }];
+    await app.saveState();
+    assert.equal(harness.requests('PUT', '/api/characters/iris/settings').length, 1);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('refreshes vision support for every send', async () => {
+  const env = createBrowserEnvironment();
+  let vision = false;
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'model', vision }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
     const component = ext.module.createComponent(ext.api);
     const app = createInstance(component, {
       form,
       original: null,
-      reasoningMode: 'streaming',
+      characterId: 'iris',
       avatarUrl: 'data:image/png;base64,AAAA'
     });
-    app.request = 'Add a detail.';
-    app.fieldIds = ['description'];
+    await app.loadState();
+    assert.equal(app.vision, false);
 
-    await app.runEdit();
-
+    vision = true;
+    app.input = 'Describe the avatar.';
+    await app.send();
     const request = harness.requests('POST', '/api/generate')[0];
-    assert.equal(request.json.messages[1].content, 'Add a detail.');
+    assert.ok(Array.isArray(request.json.messages[1].content));
+    assert.equal(request.json.messages[1].content[1].type, 'image_url');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('blocks a resumed turn while another action is running', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Should not run.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.conversation = [{ role: 'user', content: 'Start.' }];
+
+    ext.api.activity.begin('other');
+    try {
+      const outcome = await app.runTurn();
+      assert.equal(outcome.failed, false);
+      assert.equal(app.error, 'Another action is running.');
+      assert.equal(app.running, false);
+      assert.equal(harness.requests('POST', '/api/generate').length, 0);
+    } finally {
+      ext.api.activity.end('other');
+    }
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('drops a send that resolves after the character changed', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Should not run.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'model', vision: false }));
+  characterSettings(env, 'iris');
+  characterSettings(env, 'nova');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    let release;
+    const waiting = new Promise(resolve => {
+      release = resolve;
+    });
+    app.userContent = () => waiting.then(() => 'Old prompt');
+    app.input = 'Old prompt';
+    const sending = app.send();
+    await harness.settle();
+    app.characterId = 'nova';
+    await app.loadState();
+    release();
+    await sending;
+
+    assert.deepEqual(app.conversation, []);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('drops a send whose save finishes after the character changed', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Should not run.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'model', vision: false }));
+  characterSettings(env, 'iris');
+  characterSettings(env, 'nova');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    let release;
+    const waiting = new Promise(resolve => {
+      release = resolve;
+    });
+    app.saveState = () => waiting;
+    app.input = 'Old prompt';
+    const sending = app.send();
+    await harness.settle();
+    app.characterId = 'nova';
+    await app.loadState();
+    release();
+    await sending;
+
+    assert.deepEqual(app.conversation, []);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('blocks a second send while the first is still preparing', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'model', vision: false }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    let release;
+    const waiting = new Promise(resolve => {
+      release = resolve;
+    });
+    app.userContent = text => waiting.then(() => text);
+    app.input = 'First.';
+    const sending = app.send();
+    await harness.settle();
+
+    assert.equal(app.sending, true);
+    assert.equal(app.canSend, false);
+    assert.equal(app.canSubmit, false);
+    app.input = 'Second.';
+    await app.send();
+    app.submit();
+    release();
+    await sending;
+
+    assert.equal(app.sending, false);
+    assert.equal(app.conversation.filter(message => message.role === 'user').length, 1);
+    assert.equal(app.conversation[0].content, 'First.');
+    assert.equal(app.input, 'Second.');
+    assert.equal(harness.requests('POST', '/api/generate').length, 1);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the chat scrolled to the bottom only when the user is near it', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const app = createInstance(ext.module.createComponent(ext.api), { form, original: null, characterId: 'iris' });
+    const callbacks = [];
+    app.$nextTick = callback => callbacks.push(callback);
+    app.$refs = { chatLog: { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 } };
+
+    app.scrollChat();
+    callbacks.splice(0).forEach(callback => callback());
+    assert.equal(app.$refs.chatLog.scrollTop, 0);
+
+    app.$refs.chatLog.scrollTop = 750;
+    app.scrollChat();
+    callbacks.splice(0).forEach(callback => callback());
+    assert.equal(app.$refs.chatLog.scrollTop, 1000);
+
+    app.$refs.chatLog.scrollTop = 0;
+    app.scrollChat(true);
+    callbacks.splice(0).forEach(callback => callback());
+    assert.equal(app.$refs.chatLog.scrollTop, 1000);
   } finally {
     await ext.close();
     await harness.dispose();

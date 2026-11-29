@@ -38,13 +38,13 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images, character author note fields, HTML settings, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers, settings including image generation profiles, and extension views
+public/index.html: Vue shell and profile picker, tabbed chat with message images, character author note fields, character editor with a Changes tab, HTML settings, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/app-options.js: Vue app data, remaining display and action methods including inline macro display splitting, and assembled computed, watch, and method groups
 public/code-blocks.js: fenced code block download, copy, and collapse actions with filename hints and clipboard fallback
-public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, paging, token counts, and import methods and computed state
+public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection including group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection with group prompt owner overrides, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts with edit auto-enable, macro wrapper resets and change tracking, and LittleTavern and SillyTavern preset import and export methods and computed state
 public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, character card access, and left and right UI registry methods and computed state
@@ -55,6 +55,7 @@ public/app/images.js: message image memory, attach, remove, fullsize and model v
 public/app/providers.js: provider connections, parameters, model listing, testing, vision support, prompt merge settings, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, font subset selection and stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, and left, right, and extension panel methods and computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
+public/character-changes.js: per-field, greeting, tag, lorebook, and avatar change collection with hunk-level line diffs and partial revert
 public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, text styles, validation, and clamping
@@ -73,7 +74,7 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
@@ -109,9 +110,11 @@ extensions/artifacts/format.js: artifact metadata, title, body, and footer parsi
 extensions/artifacts/library.js: artifact source discovery, skin marker, object definition, and tag synonym parsing, per-entry CSS validation, object synthesis, fallback flags, and cached catalog JSON with ETag
 extensions/artifacts/server.js: artifact catalog route with prebuilt JSON and ETag revalidation
 extensions/artifacts/style.css: artifact base layout skeleton, without individual skins
-extensions/aiedit/client.js: AI edit tab component, generation rounds, optional avatar image context, tool calls, diff review, and change application
-extensions/aiedit/fields.js: editable card field catalog, field sizes, prompts, and read, set, and replace tools
-extensions/aiedit/diff.js: line diff generation, context trimming, and change assembly
+extensions/aiedit/client.js: AI edit character tab as a persistent full-height multi-turn chat, live card writes, sidebar attach flows for another character, another chat, or another chat with every participant character attached as a separate source, current-chat attach button using the same split sources, main-chat composer with send, stop, and clear actions, failed-message restore, avatar image context, and saved per-character conversation
+extensions/aiedit/conversation.js: conversation timeline derivation, old tool result trimming, old reasoning removal, image stripping, and legacy avatar note removal from display, requests, and storage
+extensions/aiedit/prompts.js: AI edit tool definitions, system prompt with source character id to name mapping and optional avatar image context, and tool execution against the card draft and attached sources
+extensions/aiedit/references.js: chat transcript formatting, participant cards, chat-only and character-only source building in one character id directory, sequential chat file naming, and stored source normalization
+extensions/aiedit/workspace.js: card field to file mapping, line reading and replacement, search, tags, greetings, lorebook JSON normalization, and target validation
 extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, suggestion count setting, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
 extensions/dialogue-format/client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, and immediate card form updates
@@ -220,7 +223,12 @@ tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 tests/app-generation.test.js: headless real and inline tool calls, abort, stream error, and save conflict tests
-tests/aiedit-extension.test.js: headless AI edit extension registration, tool calls, diff, accept, and reject tests
+tests/app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, cancellation, and panel restoration tests
+tests/app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, and tab selection tests
+tests/index-template.test.js: app template tag balance test
+tests/character-changes.test.js: change collection, hunk diffs, greeting alignment, tags, persona fields, lorebook entries, and avatar tests
+tests/aiedit-extension.test.js: headless AI edit registration, live tool writes, conversation persistence, character-only, chat-only, and chat-with-separate-characters attachment including group participants, current-chat button, send-continue and stop behavior, clear conversation, failed-message restore, tool errors, and avatar vision tests
+tests/aiedit-workspace.test.js: card file mapping, greetings, tags, lorebook normalization, search, character-id source directories, sequential chat files, chat-only and character-only sources, prompt avatar context, stored avatar image and legacy note stripping, and old-request tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-providers.test.js: connection selection activation tests
 tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests

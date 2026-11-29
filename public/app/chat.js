@@ -248,6 +248,10 @@ export const chatMethods = {
     }
   },
   handleCharacterCardClick(character) {
+    if (this.referencePickMode) {
+      this.chooseReferenceCharacter(character);
+      return;
+    }
     if (this.groupAddMode) return;
     return this.selectCharacter(character, true);
   },
