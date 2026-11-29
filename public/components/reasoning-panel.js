@@ -5,13 +5,21 @@ export default {
   name: 'ReasoningPanel',
   computed: {
     visible() {
-      return reasoningState.active && Boolean(reasoningState.text) && !reasoningState.dismissed;
+      return reasoningState.active
+        && (Boolean(reasoningState.text) || Boolean(reasoningState.error))
+        && !reasoningState.dismissed;
     },
     open() {
       return reasoningState.open;
     },
     title() {
       return reasoningState.title;
+    },
+    status() {
+      return reasoningState.status;
+    },
+    error() {
+      return reasoningState.error;
     },
     html() {
       return renderMarkdown(reasoningState.text);
@@ -32,12 +40,19 @@ export default {
           <span class="icon icon-chevron" aria-hidden="true"></span>
           <span>{{ title }}</span>
         </button>
+        <span v-if="status" class="extension-reasoning-status" role="status">
+          <span class="extension-reasoning-spinner" aria-hidden="true"></span>
+          <span>{{ status }}</span>
+        </span>
         <extension-anchor name="chat.composer.reasoning.actions"></extension-anchor>
         <button type="button" class="icon-button is-sm extension-reasoning-close" title="Close reasoning" aria-label="Close reasoning" @click="dismiss">
           <span class="icon icon-close" aria-hidden="true"></span>
         </button>
       </div>
-      <div v-if="open" class="markdown-content reasoning-body extension-reasoning-body" v-html="html"></div>
+      <div v-if="open" class="extension-reasoning-body">
+        <div v-if="html" class="markdown-content reasoning-body" v-html="html"></div>
+        <p v-if="error" class="extension-reasoning-error" role="alert">{{ error }}</p>
+      </div>
     </div>
   `
 };

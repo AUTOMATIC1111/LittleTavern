@@ -55,3 +55,41 @@ test('keeps reasoning open when the mode is always', () => {
     resetExtensionState();
   }
 });
+
+test('shows a status badge and closes the panel when work finishes', () => {
+  resetExtensionState();
+  try {
+    const panel = api.ui.reasoning.start({ title: 'Image prompt' });
+    panel.append('A moonlit forest');
+    panel.status('Generating image...');
+    assert.equal(reasoningState.status, 'Generating image...');
+    assert.equal(reasoningState.open, true);
+    panel.finish();
+    assert.equal(reasoningState.status, '');
+    assert.equal(reasoningState.open, false);
+    assert.equal(reasoningState.text, 'A moonlit forest');
+  } finally {
+    resetExtensionState();
+  }
+});
+
+test('keeps the panel open with an error until it is dismissed', () => {
+  resetExtensionState();
+  try {
+    const panel = api.ui.reasoning.start({ title: 'Image prompt', mode: 'hidden' });
+    panel.append('A moonlit forest');
+    panel.status('Generating image...');
+    assert.equal(reasoningState.open, false);
+    panel.fail('Image generation failed.');
+    assert.equal(reasoningState.status, '');
+    assert.equal(reasoningState.error, 'Image generation failed.');
+    assert.equal(reasoningState.open, true);
+    panel.finish();
+    assert.equal(reasoningState.open, true);
+    panel.dismiss();
+    assert.equal(reasoningState.error, '');
+    assert.equal(reasoningState.open, false);
+  } finally {
+    resetExtensionState();
+  }
+});

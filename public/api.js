@@ -1212,8 +1212,10 @@ export const api = Object.freeze({
      * Show reasoning streamed by an extension above the composer.
      * start() returns a controller for the current panel. A newer start()
      * replaces the previous panel, and stale controllers stop updating it.
+     * status() adds an activity badge to the panel and fail() replaces it with
+     * an error that keeps the panel open until it is dismissed or replaced.
      * @param {{title?: string, mode?: 'hidden'|'streaming'|'always', onDismiss?: () => void}} [options]
-     * @returns {{id: number, append: (text: string) => void, textStarted: () => void, finish: () => void, dismiss: () => void, cancel: () => void, dismissed: () => boolean, active: () => boolean}}
+     * @returns {{id: number, append: (text: string) => void, textStarted: () => void, status: (label: string) => void, fail: (message: string) => void, finish: () => void, dismiss: () => void, cancel: () => void, dismissed: () => boolean, active: () => boolean}}
      */
     reasoning: Object.freeze({
       start(options = {}) {

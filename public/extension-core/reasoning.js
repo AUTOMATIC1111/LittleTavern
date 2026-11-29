@@ -4,6 +4,8 @@ export const reasoningState = reactive({
   active: false,
   title: 'Reasoning',
   text: '',
+  status: '',
+  error: '',
   open: false,
   overridden: false,
   dismissed: false
@@ -16,6 +18,8 @@ function clearState() {
   reasoningState.active = false;
   reasoningState.title = 'Reasoning';
   reasoningState.text = '';
+  reasoningState.status = '';
+  reasoningState.error = '';
   reasoningState.open = false;
   reasoningState.overridden = false;
   reasoningState.dismissed = false;
@@ -27,6 +31,8 @@ function dismissCurrent() {
   reasoningState.dismissed = true;
   reasoningState.open = false;
   reasoningState.text = '';
+  reasoningState.status = '';
+  reasoningState.error = '';
   reasoningState.overridden = true;
   if (typeof handler === 'function') {
     try {
@@ -63,9 +69,24 @@ export function startReasoning(options = {}) {
       if (!isCurrent() || reasoningState.overridden) return;
       if (reasoningState.text && mode !== 'always') reasoningState.open = false;
     },
+    status(label) {
+      if (!isCurrent() || reasoningState.dismissed) return;
+      reasoningState.status = String(label ?? '');
+    },
+    fail(message) {
+      if (!isCurrent() || reasoningState.dismissed) return;
+      reasoningState.status = '';
+      reasoningState.error = String(message ?? '');
+      if (reasoningState.error) reasoningState.open = true;
+    },
     finish() {
       if (!isCurrent()) return;
-      if (reasoningState.text && mode === 'hidden') reasoningState.open = false;
+      reasoningState.status = '';
+      if (reasoningState.error) {
+        reasoningState.open = true;
+        return;
+      }
+      if (reasoningState.text && mode !== 'always' && !reasoningState.overridden) reasoningState.open = false;
     },
     dismiss() {
       if (!isCurrent()) return;

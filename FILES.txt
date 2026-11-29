@@ -79,7 +79,7 @@ public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
-public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, toggle, dismiss, and cancel
+public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, status badge, error display, toggle, dismiss, and cancel
 public/extension-core/services.js: bridge from extension API to the Vue app
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
@@ -100,7 +100,7 @@ public/components/reorderable-list.js: reusable drag and drop list wrapper with 
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
-public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that attaches to chat and shows reasoning above the composer, message image browsing with stored prompts, attach toggle, gallery, and extension-provided image actions
+public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, and shared fonts
@@ -234,7 +234,7 @@ tests/app-providers.test.js: connection selection activation tests
 tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests
 tests/dialogue-format.test.js: dialogue format detection and conversion, thoughts, emphasis, example speaker blocks, anchor registration, and card form mutation tests
-tests/reasoning-panel.test.js: shared reasoning panel start, stream, toggle, dismiss, and stale controller tests
+tests/reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, and delete failure tests

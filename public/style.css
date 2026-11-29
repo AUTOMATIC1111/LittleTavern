@@ -1650,6 +1650,43 @@ input[type="color"]::-webkit-color-swatch {
   margin-left: auto;
 }
 
+.extension-reasoning-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.5rem 0.05rem 0.35rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.extension-reasoning-spinner {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: extension-reasoning-spin 0.8s linear infinite;
+}
+
+@keyframes extension-reasoning-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.extension-reasoning-error {
+  margin: 0.4rem 0 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .extension-reasoning-close {
   opacity: 0.65;
 }
@@ -5478,6 +5515,10 @@ body.freeze .loading-message {
 body.freeze .thinking-dots > span {
   animation: none;
   opacity: 0.55;
+}
+
+body.freeze .extension-reasoning-spinner {
+  animation: none;
 }
 
 body.freeze .toast-overlay .toast-error,

@@ -188,7 +188,7 @@ async function autoGenerate(settings) {
     const prompt = cleanImagePrompt(generated, context.inlineTools);
     if (!prompt) throw new Error('The model returned an empty image prompt.');
     if (!sawText) panel.append(`\n\n${prompt}`);
-    panel.textStarted();
+    panel.status('Generating image...');
 
     const result = await httpApi.imagegenGenerate(
       { profile: settings.profile, prompt },
@@ -209,7 +209,9 @@ async function autoGenerate(settings) {
     });
   } catch (error) {
     if (!controller.signal.aborted && error?.name !== 'AbortError') {
-      notify(error.message || 'Image generation failed.');
+      const message = error.message || 'Image generation failed.';
+      if (panel.active()) panel.fail(message);
+      else notify(message);
     }
   } finally {
     removeCancel();
