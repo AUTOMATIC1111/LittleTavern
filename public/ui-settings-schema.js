@@ -1,5 +1,16 @@
 export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
 
+export const ANIMATION_MODES = Object.freeze(['allow', 'suppress', 'system']);
+export const DEFAULT_ANIMATIONS = 'system';
+
+export function isValidAnimations(value) {
+  return ANIMATION_MODES.includes(value);
+}
+
+export function resolveFreeze(animations, systemReduceMotion) {
+  return animations === 'suppress' || (animations !== 'allow' && systemReduceMotion);
+}
+
 export const FONT_SUBSETS = Object.freeze([
   { id: 'latin', label: 'Latin' },
   { id: 'latin-ext', label: 'Latin Extended' },

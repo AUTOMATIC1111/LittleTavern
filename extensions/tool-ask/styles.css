@@ -10869,3 +10869,16 @@
   width: auto;
   height: auto;
 }
+
+body.freeze .ask-card,
+body.freeze .ask-card::before,
+body.freeze .ask-card::after,
+body.freeze .ask-card *,
+body.freeze .ask-card *::before,
+body.freeze .ask-card *::after {
+  animation-duration: 0.001s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+  transition-delay: 0s !important;
+}

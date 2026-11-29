@@ -36,6 +36,19 @@ test('returns defaults when nothing is stored', async () => {
   assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
   assert.equal(result.settings.allowDisruptiveContext, false);
   assert.equal(result.settings.maxContextDepth, 4);
+  assert.equal(result.settings.animations, 'system');
+});
+
+test('resolves the animations setting against the system preference', () => {
+  assert.equal(schema.isValidAnimations('allow'), true);
+  assert.equal(schema.isValidAnimations('suppress'), true);
+  assert.equal(schema.isValidAnimations('system'), true);
+  assert.equal(schema.isValidAnimations('sometimes'), false);
+  assert.equal(schema.resolveFreeze('allow', true), false);
+  assert.equal(schema.resolveFreeze('suppress', false), true);
+  assert.equal(schema.resolveFreeze('suppress', true), true);
+  assert.equal(schema.resolveFreeze('system', true), true);
+  assert.equal(schema.resolveFreeze('system', false), false);
 });
 
 test('saves, merges, and reloads UI settings', async () => {
@@ -66,7 +79,8 @@ test('saves, merges, and reloads UI settings', async () => {
       }
     },
     toastDuration: 6,
-    toastAnimation: 240
+    toastAnimation: 240,
+    animations: 'suppress'
   });
 
   assert.equal(saved.fontScale, 1.2);
@@ -99,6 +113,7 @@ test('saves, merges, and reloads UI settings', async () => {
   });
   assert.equal(saved.toastDuration, 6);
   assert.equal(saved.toastAnimation, 240);
+  assert.equal(saved.animations, 'suppress');
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.stored, true);
@@ -115,7 +130,7 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, customCss: 42, toastDuration: 90, toastAnimation: 5 }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -126,6 +141,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.customCss, '');
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
+  assert.equal(loaded.settings.animations, 'system');
 });
 
 test('normalizes stored action button layout', async () => {
@@ -169,6 +185,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 4.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { animations: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));

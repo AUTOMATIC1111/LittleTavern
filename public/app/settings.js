@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, normalizeFontSubsets, parseTextColor, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-draft.js';
 
@@ -43,7 +43,8 @@ function uiSettingsPayload(settings) {
     personaId: settings.personaId,
     actionButtons: settings.actionButtons || { order: [], placements: {} },
     toastDuration: settings.toastDuration,
-    toastAnimation: settings.toastAnimation
+    toastAnimation: settings.toastAnimation,
+    animations: settings.animations
   };
 }
 
@@ -180,6 +181,22 @@ export const settingsMethods = {
       for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
     }
     this.applyCustomCss();
+    this.applyMotionPreference?.();
+  },
+  applyMotionPreference() {
+    const system = Boolean(this.motionQuery?.matches);
+    this.systemReduceMotion = system;
+    const freeze = resolveFreeze(this.uiSettings?.animations || 'system', system);
+    if (this.freezeActive === freeze) return;
+    this.freezeActive = freeze;
+    document.body?.classList.toggle('freeze', freeze);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('tavern:freeze', { detail: { freeze } }));
+    }
+  },
+  setAnimations(mode) {
+    if (!isValidAnimations(mode) || !this.settingsDraft || this.settingsDraft.animations === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, animations: mode };
   },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};
@@ -648,5 +665,9 @@ export const settingsComputed = {
   },
   settingsHasChanges() {
     return settingsDraftsHaveChanges();
+  },
+  animationModeTitle() {
+    const system = this.systemReduceMotion ? 'Reduce Motion is on' : 'Reduce Motion is off';
+    return `Use system setting follows your operating system's Reduce Motion preference. The system currently reports: ${system}.`;
   },
 };

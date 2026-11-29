@@ -22,21 +22,78 @@ footer: Thank you, come again!
 </artifact>`;
 
 const injectedStyles = new Map();
+const ANIMATION_DECLARATION = /(?:^|[;{])\s*(?:-webkit-)?(?:animation|transition)(?:-[a-z-]+)?\s*:/i;
+const SMIL_ANIMATION = /%3Canimate|%3Cset|<animate|<set\b/i;
+const SVG_DATA_URI = /url\(\s*(["'])data:image\/svg\+xml([^,]*),([\s\S]*?)\1\s*\)/gi;
+
+function freezeRule(className) {
+  const selector = `body.freeze .artifact.${className}`;
+  return `${selector}, ${selector}::before, ${selector}::after, ${selector} *, ${selector} *::before, ${selector} *::after { animation: none !important; transition: none !important; }`;
+}
+
+export function stripSmil(css) {
+  return css.replace(SVG_DATA_URI, (match, quote, parameters, body) => {
+    let svg;
+    try {
+      svg = decodeURIComponent(body);
+    } catch {
+      return match;
+    }
+    if (!/<animate|<set\b/i.test(svg)) return match;
+    const stripped = svg
+      .replace(/<animate(?:Transform|Motion|Color)?\b[^>]*\/>/gi, '')
+      .replace(/<set\b[^>]*\/>/gi, '')
+      .replace(/<animate(?:Transform|Motion|Color)?\b[^>]*>[\s\S]*?<\/animate(?:Transform|Motion|Color)?>/gi, '')
+      .replace(/<set\b[^>]*>[\s\S]*?<\/set>/gi, '');
+    if (stripped === svg) return match;
+    return `url(${quote}data:image/svg+xml${parameters},${encodeURIComponent(stripped)}${quote})`;
+  });
+}
+
+function freezeActive() {
+  return typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('freeze'));
+}
 
 function injectStyle(className, css) {
   if (!className || !css || injectedStyles.has(className)) return;
   if (typeof document === 'undefined') return;
 
-  const style = document.createElement('style');
-  style.dataset.artifactSkin = className;
-  style.textContent = css;
-  document.head.appendChild(style);
-  injectedStyles.set(className, style);
+  const animated = ANIMATION_DECLARATION.test(css);
+  const raw = document.createElement('style');
+  raw.dataset.artifactSkin = className;
+  raw.textContent = animated ? `${css}\n${freezeRule(className)}` : css;
+  document.head.appendChild(raw);
+
+  let frozen = null;
+  if (SMIL_ANIMATION.test(css)) {
+    const stripped = stripSmil(css);
+    if (stripped !== css) {
+      frozen = document.createElement('style');
+      frozen.dataset.artifactSkin = className;
+      frozen.dataset.artifactFrozen = '';
+      frozen.textContent = `${stripped}\n${freezeRule(className)}`;
+      const freeze = freezeActive();
+      raw.disabled = freeze;
+      frozen.disabled = !freeze;
+      document.head.appendChild(frozen);
+    }
+  }
+
+  injectedStyles.set(className, { raw, frozen });
+}
+
+function syncFrozenStyles(freeze) {
+  for (const record of injectedStyles.values()) {
+    if (!record.frozen) continue;
+    record.raw.disabled = freeze;
+    record.frozen.disabled = !freeze;
+  }
 }
 
 function clearInjectedStyles() {
-  for (const style of injectedStyles.values()) {
-    style.remove?.();
+  for (const record of injectedStyles.values()) {
+    record.raw.remove?.();
+    record.frozen?.remove?.();
   }
   injectedStyles.clear();
 }
@@ -165,8 +222,15 @@ export async function setup(api) {
 
   if (!Array.isArray(catalog?.skins) || catalog.skins.length === 0) return () => {};
   const dispose = api.tools.register(createArtifactTool(catalog));
+  const freezeListener = () => syncFrozenStyles(freezeActive());
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('tavern:freeze', freezeListener);
+  }
   return () => {
     dispose();
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('tavern:freeze', freezeListener);
+    }
     clearInjectedStyles();
   };
 }

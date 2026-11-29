@@ -18,12 +18,8 @@
 }
 
 .message-main:has(> .artifact-message ~ .artifact-message) > .artifact-message {
-  flex: 1 1 0;
-  min-width: 9rem;
-}
-
-.message-main:has(> .artifact-message ~ .artifact-message) > .artifact-message > .artifact {
-  width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .message-main:has(> .artifact-message ~ .artifact-message) > .message-body:empty {

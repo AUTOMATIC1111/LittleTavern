@@ -1450,6 +1450,10 @@ html.tavern-background-fade .chat-column::before {
   margin-top: 0.65rem;
 }
 
+.animations-mode-group {
+  margin-top: 0.5rem;
+}
+
 .font-subset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -5464,4 +5468,30 @@ small {
 
 .message-segment-gap {
   margin-top: 0.6rem;
+}
+
+body.freeze .loading-message {
+  animation: none;
+  opacity: 1;
+}
+
+body.freeze .thinking-dots > span {
+  animation: none;
+  opacity: 0.55;
+}
+
+body.freeze .toast-overlay .toast-error,
+body.freeze .toast-overlay .toast-info {
+  animation: none;
+}
+
+html.tavern-background-fade body.freeze .main-pane::before,
+html.tavern-background-fade body.freeze .chat-sidebar::before,
+html.tavern-background-fade body.freeze .character-sidebar::before,
+html.tavern-background-fade body.freeze .chat-column::before {
+  animation: none;
+}
+
+body.freeze .reference-pick-notice::after {
+  display: none;
 }

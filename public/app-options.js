@@ -78,7 +78,8 @@ export const appOptions = {
       personaId: '',
       actionButtons: { order: [], placements: {} },
       toastDuration: 3.5,
-      toastAnimation: 120
+      toastAnimation: 120,
+      animations: 'system'
     };
     return {
       loading: true,
@@ -341,6 +342,9 @@ export const appOptions = {
       toastHistory: [],
       toastSeq: 0,
       uiSettingsError: '',
+      systemReduceMotion: false,
+      freezeActive: false,
+      motionQuery: null,
       contextDoc: null,
       contextBaseline: null,
       contexts: [],
@@ -408,6 +412,10 @@ export const appOptions = {
     this.setupFileDrop();
     this.remoteImageCleanup = this.trackRemoteImageMetadata();
     this.registerCoreSettingsDraft();
+    this.motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.motionQueryListener = () => this.applyMotionPreference();
+    this.motionQuery?.addEventListener?.('change', this.motionQueryListener);
+    this.systemReduceMotion = Boolean(this.motionQuery?.matches);
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
   },
@@ -418,6 +426,7 @@ export const appOptions = {
     this.fileDropCleanup?.();
     this.importHandlerCleanup?.();
     this.remoteImageCleanup?.();
+    this.motionQuery?.removeEventListener?.('change', this.motionQueryListener);
     this.coreSettingsDraft?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     this.clearPendingAvatarUpload();

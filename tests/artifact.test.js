@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createArtifactTool, setup } from '../extensions/artifacts/client.js';
+import { createArtifactTool, setup, stripSmil } from '../extensions/artifacts/client.js';
 import {
   createArtifactResolver,
   describeArtifactObjects,
@@ -237,6 +237,16 @@ test('does not prefer a type-named skin over a better tag match', () => {
     resolver.resolve(parseArtifact('trading-card: holographic, blue, glossy', cardAliases), 'seed'),
     'card-alpha'
   );
+});
+
+test('strips SMIL animation from SVG data URLs', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/><animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite"/><g><animateTransform attributeName="transform" type="rotate" from="0 5 5" to="360 5 5" dur="9s" repeatCount="indefinite"/></g></svg>';
+  const css = `.artifact.x-spin { background: url("data:image/svg+xml,${encodeURIComponent(svg)}"); }`;
+  const stripped = stripSmil(css);
+
+  assert.equal(stripped.includes('animate'), false);
+  assert.equal(stripped.includes('rect'), true);
+  assert.equal(stripSmil('.artifact.x-spin { color: red; }'), '.artifact.x-spin { color: red; }');
 });
 
 test('resolves tags through catalog-provided synonyms', () => {
