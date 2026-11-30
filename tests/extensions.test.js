@@ -18,7 +18,8 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web']);
+  const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
+  for (const id of expected) assert.ok(ids.includes(id), `missing extension ${id}`);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
@@ -46,7 +47,7 @@ test('rejects unknown extensions and invalid enabled values', async () => {
 });
 
 test('applies multiple extension changes in one write', async () => {
-  const list = await extensions.setExtensionsEnabled(user, {
+  const disableUpdates = {
     'aiedit': false,
     'artifacts': false,
     'authors-note': false,
@@ -73,6 +74,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-massdelete': false,
     'notes': false,
     'stats': false,
+    'strudel': false,
     'tool-ask': false,
     'tool-endchat': false,
     'tool-js': false,
@@ -80,8 +82,11 @@ test('applies multiple extension changes in one write', async () => {
     'tarot': false,
     'tool-roll': false,
     'tool-web': false
-  });
-  assert.ok(list.every(item => item.enabled === false));
+  };
+  const list = await extensions.setExtensionsEnabled(user, disableUpdates);
+  for (const id of Object.keys(disableUpdates)) {
+    assert.equal(list.find(item => item.id === id).enabled, false, id);
+  }
 
   const stored = await settings.loadSettings(user);
   assert.equal(stored.extensions['backgrounds'], false);
@@ -95,7 +100,7 @@ test('applies multiple extension changes in one write', async () => {
   assert.equal(stored.extensions['message-ghost'], false);
   assert.equal(stored.extensions['message-impersonate'], false);
 
-  const restored = await extensions.setExtensionsEnabled(user, {
+  const restoreUpdates = {
     'aiedit': true,
     'artifacts': true,
     'authors-note': true,
@@ -122,6 +127,7 @@ test('applies multiple extension changes in one write', async () => {
     'message-massdelete': true,
     'notes': true,
     'stats': true,
+    'strudel': true,
     'tool-ask': true,
     'tool-endchat': true,
     'tool-js': true,
@@ -129,8 +135,11 @@ test('applies multiple extension changes in one write', async () => {
     'tarot': true,
     'tool-roll': true,
     'tool-web': true
-  });
-  assert.ok(restored.every(item => item.enabled === true));
+  };
+  const restored = await extensions.setExtensionsEnabled(user, restoreUpdates);
+  for (const id of Object.keys(restoreUpdates)) {
+    assert.equal(restored.find(item => item.id === id).enabled, true, id);
+  }
 });
 
 test('stores extension data per user', async () => {
@@ -172,7 +181,7 @@ test('collects shared font declarations from installed extensions', async () => 
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

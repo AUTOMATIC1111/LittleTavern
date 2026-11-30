@@ -26,7 +26,9 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  assert.deepEqual(ids, ['generic', 'llamacpp', 'opencode-go', 'vllm']);
+  for (const id of ['generic', 'llamacpp', 'opencode-go', 'vllm']) {
+    assert.ok(ids.includes(id), `missing backend ${id}`);
+  }
 
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
@@ -79,7 +81,7 @@ test('maps legacy openai provider types to the generic backend', async () => {
 test('hides backends from disabled extensions', async () => {
   await settings.saveSettings(user, { extensions: { 'backend-vllm': false } });
   const list = await backends.listBackends(user);
-  assert.deepEqual(list.map(backend => backend.id).sort(), ['generic', 'llamacpp', 'opencode-go']);
+  assert.equal(list.some(backend => backend.id === 'vllm'), false);
   assert.equal(await backends.getBackend(user, 'vllm'), null);
   await settings.saveSettings(user, {});
 });

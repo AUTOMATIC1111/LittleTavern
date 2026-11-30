@@ -2,7 +2,7 @@ TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
-server.js: HTTP server, API routes including chat data, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated font face CSS, resolved font file serving, font refresh and clear routes, graceful shutdown, and static file serving
+server.js: HTTP server, API routes including loopback-only public extension routes, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated font face CSS, resolved font file serving, font refresh and clear routes, graceful shutdown, and static file serving
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading, JSON and buffer response helpers, and response compression
@@ -22,21 +22,21 @@ lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets and shared fonts, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
 lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, and refresh and clear actions
-lib/extension-server.js: server-side extension request dispatch, handler loading, startup hook loading, and cached asset access
+lib/extension-server.js: server-side extension request dispatch, public loopback extension routes, handler loading, startup hook loading, and cached asset access
 lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage with optional resizing, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
 lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box with format, orientation, and metadata preservation, and graceful fallback when sharp is missing
 lib/character-settings.js: per-character settings.json read, whole object save, and serialized updates
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic full writes with an in-place append fast path, backups, revisions, and saved chat summary caching
 lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion with image pruning, and purged-character group cleanup
-lib/backends.js: built-in generic backend, extension-provided backend types, request parameter and connection option schema normalization, and request preparation
+lib/backends.js: built-in generic backend, extension-provided backend types, API-key placeholder, request parameter and connection option schema normalization, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, reference-checked deletion, pruning of images freed by a deleted chat, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
-lib/providers.js: backend-driven OpenAI-compatible adapters, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
+lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell and profile picker, tabbed chat with message images and an in-chat request error panel, character author note fields, character editor with a Changes tab, HTML settings including the animations mode, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers, settings including image generation profiles, and extension views
 public/app.js: Vue app creation, global error reporting, component registration, notes and autosize directives, extension loading, and browser mount

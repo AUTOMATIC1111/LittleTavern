@@ -30,7 +30,7 @@ import {
 import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
-import { handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
+import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { serializeByKey } from './lib/serialize.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
@@ -1530,9 +1530,19 @@ async function handleApi(request, response, pathname) {
       sendJson(response, 404, { error: 'Not found' });
       return;
     }
+    const requestUrl = new URL(request.url, 'http://localhost');
+    if (routeMatch[2].startsWith('/capture')) {
+      try {
+        if (await handleExtensionPublicRequest(request, response, routeMatch[1], routeMatch[2], requestUrl.searchParams)) return;
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 500;
+        if (status >= 500) console.error(error);
+        sendJson(response, status, { error: error.message || 'Extension request failed' });
+        return;
+      }
+    }
     const user = await requireUser(request, response);
     if (!user) return;
-    const requestUrl = new URL(request.url, 'http://localhost');
     let handled = false;
     try {
       handled = await handleExtensionRequest(request, response, user, routeMatch[1], routeMatch[2], requestUrl.searchParams);

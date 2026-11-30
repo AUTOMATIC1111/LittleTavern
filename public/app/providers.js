@@ -67,6 +67,9 @@ export const providersMethods = {
     this.providerError = '';
   },
   editProvider(provider) {
+    const backend = this.backends.find(item => item.id === (provider.type || 'generic'));
+    const defaults = {};
+    for (const option of backend?.connectionOptions || []) defaults[option.name] = option.default;
     this.providerOriginalId = provider.id;
     this.providerForm = {
       id: provider.id,
@@ -75,7 +78,7 @@ export const providersMethods = {
       apiKey: '',
       defaultModel: provider.defaultModel,
       defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
-      options: { ...(provider.options || {}) },
+      options: { ...defaults, ...(provider.options || {}) },
       merge: normalizeMergeSettings(provider.merge),
       clearApiKey: false
     };
@@ -445,6 +448,12 @@ export const providersComputed = {
   },
   selectedProviderRequiresKey() {
     return Boolean(this.selectedBackend && this.selectedBackend.requiresApiKey);
+  },
+  selectedBackendApiKeyPlaceholder() {
+    if (this.selectedProviderHasKey) return 'Stored. Leave blank to keep it.';
+    const hint = this.selectedBackend?.apiKeyPlaceholder;
+    if (hint) return hint;
+    return this.selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers';
   },
   selectedBackend() {
     return this.backends.find(backend => backend.id === this.providerForm.type) || null;

@@ -955,7 +955,7 @@
                     <span>API key</span>
                   </span>
                   <div class="secret-field">
-                    <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedProviderHasKey ? 'Stored. Leave blank to keep it.' : (selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers')" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="providerApiKeyFocused = false">
+                    <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="providerApiKeyFocused = false">
                     <button
                       v-if="selectedProviderHasKey"
                       type="button"
