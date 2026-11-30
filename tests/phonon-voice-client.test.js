@@ -1,0 +1,235 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { api } from '../public/api.js';
+import { bindApp } from '../public/extension-core/services.js';
+import { actionButtons, characterEditTabs, enabledExtensionIds, settingsPanels } from '../public/extension-core/registry.js';
+import { createBrowserEnvironment } from './support/browser-environment.js';
+import { createAppHarness } from './support/app-harness.js';
+import { prepareChat } from './support/chat-fixture.js';
+import { setupExtension } from './support/extension-harness.js';
+import { resetExtensionState } from './support/reset.js';
+import { createVoiceExtension } from '../extensions/phonon-voice/client.js';
+
+const EXTENSION = {
+  id: 'phonon-voice',
+  name: 'Phonon Voice',
+  description: 'On-device speech.',
+  version: '0.1.0'
+};
+
+function fakeRuntime() {
+  const streams = [];
+  const added = [];
+  const parts = [];
+  const tts = {
+    sampleRate: 24000,
+    voices: ['default'],
+    async addVoice(name, url) {
+      added.push({ name, url });
+      this.voices.push(name);
+    },
+    stream(text, options) {
+      streams.push({ text, voice: options?.voice });
+      return (async function* streamAudio() {
+        yield new Float32Array([0.1, 0.2]);
+        yield new Float32Array([0.3]);
+      })();
+    },
+    dispose() {}
+  };
+
+  const engine = {
+    async status() {
+      return { installed: true, version: '0.8.0' };
+    },
+    async install() {
+      return this.status();
+    },
+    async load() {
+      return tts;
+    },
+    info() {
+      return { device: 'cpu', threads: 1, threadsReason: 'the page is not cross-origin isolated', sampleRate: 24000 };
+    },
+    async clearCache() {},
+    dispose() {}
+  };
+
+  const player = {
+    ensureContext() {},
+    async resolveContext() {},
+    isRunning() {
+      return true;
+    },
+    async play(source) {
+      for await (const part of source) parts.push(part);
+    },
+    stop() {},
+    close() {}
+  };
+
+  const catalog = [{
+    name: 'Zoey',
+    filename: 'voices/NbpkqMVS3CJeq2j8.safetensors',
+    language: 'en',
+    locale: 'en-us',
+    gender: 'female',
+    description: 'Playful.'
+  }];
+
+  return {
+    engine,
+    player,
+    catalog,
+    streams,
+    added,
+    parts,
+    deps: {
+      engine,
+      createPlayer: () => player,
+      loadCatalog: async () => catalog
+    }
+  };
+}
+
+test('registers message, settings, and character controls', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'phonon-voice', { name: 'Phonon Voice' });
+
+  try {
+    assert.deepEqual(actionButtons.map(item => item.id), ['phonon-voice.play']);
+    assert.equal(actionButtons[0].scope, 'message');
+    assert.equal(actionButtons[0].menu, false);
+    assert.equal(actionButtons[0].when({ message: { is_user: true, mes: 'Hello.' } }), false);
+    assert.equal(actionButtons[0].when({ message: { mes: 'Hello there.' } }), true);
+    assert.equal(actionButtons[0].when({ message: { mes: 'Hello.', extra: { note: true } } }), false);
+
+    assert.equal(settingsPanels.length, 1);
+    assert.equal(settingsPanels[0].id, 'extension:phonon-voice');
+    assert.equal(settingsPanels[0].label, 'Phonon Voice');
+
+    assert.deepEqual(characterEditTabs.map(item => item.id), ['phonon-voice']);
+    assert.equal(characterEditTabs[0].label, 'Voice');
+  } finally {
+    await handle.close();
+  }
+
+  assert.equal(actionButtons.length, 0);
+  assert.equal(settingsPanels.length, 0);
+  assert.equal(characterEditTabs.length, 0);
+  await harness.dispose();
+});
+
+test('plays a message with the character voice', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: '*She waves.* Hello there.', extra: {} }];
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
+
+  const runtime = fakeRuntime();
+  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+
+  try {
+    await created.playMessage(app.messages[0], 0, true);
+    assert.equal(runtime.streams.length, 1);
+    assert.equal(runtime.streams[0].text, 'She waves. Hello there.');
+    assert.equal(runtime.streams[0].voice, 'Zoey');
+    assert.deepEqual(runtime.added.map(item => item.name), ['Zoey']);
+    assert.match(runtime.added[0].url, /NbpkqMVS3CJeq2j8\.safetensors$/);
+    assert.equal(runtime.parts.length, 2);
+    assert.equal(runtime.parts[0].sampleRate, 24000);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('auto-reads the last assistant message once', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  app.messages = [
+    { name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello again.', extra: {} }
+  ];
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { autoRead: true } }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
+
+  const runtime = fakeRuntime();
+  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+
+  try {
+    await created.maybeRead();
+    assert.equal(runtime.streams.length, 1);
+    assert.equal(runtime.streams[0].text, 'Hello again.');
+    assert.equal(runtime.streams[0].voice, undefined);
+
+    await created.maybeRead();
+    assert.equal(runtime.streams.length, 1);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('saves a per-character voice', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  let settings = {};
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings }));
+  env.route('PUT', '/api/characters/iris/settings', request => {
+    settings = request.json?.settings || {};
+    return { settings };
+  });
+
+  const runtime = fakeRuntime();
+  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const tab = characterEditTabs.find(item => item.id === 'phonon-voice');
+
+  try {
+    assert.ok(tab);
+    const component = tab.component;
+    const context = {
+      characterId: 'iris',
+      voices: [],
+      voice: '',
+      loading: true,
+      error: '',
+      ...component.methods
+    };
+    context.load = component.methods.load.bind(context);
+    context.save = component.methods.save.bind(context);
+    await context.load();
+    assert.equal(context.voices.length, 1);
+    await context.save({ target: { value: 'Zoey' } });
+    assert.deepEqual(settings.phononVoice, { voice: 'Zoey' });
+    await context.save({ target: { value: '' } });
+    assert.equal('phononVoice' in settings, false);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});

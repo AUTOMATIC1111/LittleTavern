@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cleanSpeech,
+  groupParticipants,
+  isSpeakable,
+  messageKey,
+  messageText,
+  speakableSegments,
+  speakerSegments,
+  stripActions
+} from '../extensions/phonon-voice/speech.js';
+
+test('cleans markdown and keeps quotes and contractions', () => {
+  const text = [
+    '## Greeting',
+    '',
+    'She said, "Don\'t go." And then:',
+    '',
+    '- first item',
+    '- second item',
+    '',
+    '![image](https://example.com/a.png) [link](https://example.com)',
+    '',
+    '```js',
+    'const hidden = true;',
+    '```',
+    '<speaker name="Iris">Hello there.</speaker>'
+  ].join('\n');
+
+  const cleaned = cleanSpeech(text);
+  assert.match(cleaned, /She said, "Don't go\."/);
+  assert.match(cleaned, /first item/);
+  assert.doesNotMatch(cleaned, /hidden|example\.com|speaker|##/);
+});
+
+test('strips actions only when asked', () => {
+  assert.equal(stripActions('*She waves.* Hello.'), 'Hello.');
+  assert.equal(cleanSpeech('*She waves.* Hello.'), 'She waves. Hello.');
+});
+
+test('reads message text from parts and falls back to mes', () => {
+  assert.equal(messageText({ mes: 'Plain', extra: { parts: [{ type: 'text', text: 'Part one' }, { type: 'text', text: 'Part two' }] } }), 'Part one\nPart two');
+  assert.equal(messageText({ mes: 'Plain' }), 'Plain');
+});
+
+test('skips user, system, and note messages', () => {
+  assert.equal(isSpeakable({ is_user: true, mes: 'Hello.' }), false);
+  assert.equal(isSpeakable({ is_system: true, mes: 'Hello.' }), false);
+  assert.equal(isSpeakable({ mes: 'Hello.', extra: { note: true } }), false);
+  assert.equal(isSpeakable({ mes: 'Hello.' }), true);
+  assert.equal(isSpeakable({ mes: '*waves*' }), true);
+});
+
+test('splits group messages by speaker tool parts', () => {
+  const message = {
+    name: 'Iris',
+    extra: {
+      parts: [
+        { type: 'text', text: 'First line.' },
+        { type: 'tool', name: 'speaker', arguments: { name: 'Mara' } },
+        { type: 'text', text: 'Second line.' }
+      ]
+    }
+  };
+  const participants = [
+    { id: 'iris', name: 'Iris' },
+    { id: 'mara', name: 'Mara' }
+  ];
+  const segments = speakerSegments(message, participants, null);
+  assert.equal(segments.length, 2);
+  assert.equal(segments[0].speaker.id, 'iris');
+  assert.equal(segments[0].text, 'First line.');
+  assert.equal(segments[1].speaker.id, 'mara');
+  assert.equal(segments[1].text, 'Second line.');
+});
+
+test('filters empty segments and caps text length', () => {
+  const message = { mes: '*waves*' };
+  assert.deepEqual(speakableSegments(message, [], null, { readActions: false }), []);
+  const long = speakableSegments({ mes: 'a'.repeat(50) }, [], null, { maxChars: 10 });
+  assert.equal(long[0].text.length, 10);
+});
+
+test('finds group participants from a chat header', () => {
+  const header = { chat_metadata: { group: { characters: [{ id: 'iris', name: 'Iris' }, { name: 'No id' }] } } };
+  assert.deepEqual(groupParticipants(header), [{ id: 'iris', name: 'Iris' }]);
+});
+
+test('keys a message by index, swipe, and text', () => {
+  const one = messageKey({ mes: 'Hello.' }, 1);
+  const two = messageKey({ mes: 'Hello.', swipe_id: 1 }, 1);
+  assert.notEqual(one, two);
+  assert.equal(one, messageKey({ mes: 'Hello.' }, 1));
+});
