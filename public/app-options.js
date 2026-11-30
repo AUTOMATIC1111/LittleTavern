@@ -120,6 +120,7 @@ export const appOptions = {
       draftSpeaker: null,
       draftStartSpeaker: null,
       chatWarnings: [],
+      chatRequestError: null,
       messages: [],
       chatLoading: false,
       initialScrollPending: false,

@@ -6,7 +6,7 @@ export default {
   computed: {
     visible() {
       return reasoningState.active
-        && (Boolean(reasoningState.text) || Boolean(reasoningState.error))
+        && (Boolean(reasoningState.text) || Boolean(reasoningState.output) || Boolean(reasoningState.error))
         && !reasoningState.dismissed;
     },
     open() {
@@ -23,6 +23,9 @@ export default {
     },
     html() {
       return renderMarkdown(reasoningState.text);
+    },
+    outputHtml() {
+      return renderMarkdown(reasoningState.output);
     }
   },
   methods: {
@@ -51,6 +54,7 @@ export default {
       </div>
       <div v-if="open" class="extension-reasoning-body">
         <div v-if="html" class="markdown-content reasoning-body" v-html="html"></div>
+        <div v-if="outputHtml" class="markdown-content reasoning-output" v-html="outputHtml"></div>
         <p v-if="error" class="extension-reasoning-error" role="alert">{{ error }}</p>
       </div>
     </div>

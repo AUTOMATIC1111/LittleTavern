@@ -1215,8 +1215,10 @@ export const api = Object.freeze({
      * replaces the previous panel, and stale controllers stop updating it.
      * status() adds an activity badge to the panel and fail() replaces it with
      * an error that keeps the panel open until it is dismissed or replaced.
+     * append() streams reasoning, appendOutput() streams visible text shown in
+     * the normal chat color.
      * @param {{title?: string, mode?: 'hidden'|'streaming'|'always', onDismiss?: () => void}} [options]
-     * @returns {{id: number, append: (text: string) => void, textStarted: () => void, status: (label: string) => void, fail: (message: string) => void, finish: () => void, dismiss: () => void, cancel: () => void, dismissed: () => boolean, active: () => boolean}}
+     * @returns {{id: number, append: (text: string) => void, appendOutput: (text: string) => void, textStarted: () => void, status: (label: string) => void, fail: (message: string) => void, finish: () => void, dismiss: () => void, cancel: () => void, dismissed: () => boolean, active: () => boolean}}
      */
     reasoning: Object.freeze({
       start(options = {}) {

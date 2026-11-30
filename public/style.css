@@ -233,6 +233,13 @@ select:focus-visible {
   border-top: 1px solid var(--border);
 }
 
+.messages-inner .chat-request-error {
+  width: auto;
+  max-width: none;
+  margin: 0.75rem 0.6rem 0.85rem;
+  user-select: text;
+}
+
 .center-screen {
   height: 100%;
   display: grid;
@@ -2430,6 +2437,14 @@ input[type="color"]::-webkit-color-swatch {
 
 .reasoning-body {
   color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.reasoning-output {
+  color: var(--text);
   font-size: 0.85rem;
   font-weight: 500;
   line-height: 1.5;
@@ -4808,6 +4823,22 @@ small {
 .message-image-model:hover,
 .message-image-model.active {
   color: var(--accent-strong);
+}
+
+.message-image-remove:disabled,
+.message-image-fullsize:disabled,
+.message-image-model:disabled {
+  color: var(--text);
+  cursor: default;
+}
+
+.message-image:hover .message-image-remove:disabled,
+.message-image:focus-within .message-image-remove:disabled,
+.message-image:hover .message-image-fullsize:disabled,
+.message-image:focus-within .message-image-fullsize:disabled,
+.message-image:hover .message-image-model:disabled,
+.message-image:focus-within .message-image-model:disabled {
+  opacity: 0.35;
 }
 
 .message-image-remove .icon,

@@ -42,6 +42,23 @@ test('streams reasoning through the shared panel and respects dismiss', () => {
   }
 });
 
+test('streams visible output separately from reasoning', () => {
+  resetExtensionState();
+  try {
+    const panel = api.ui.reasoning.start({ title: 'Image prompt' });
+    panel.append('Thinking about the scene');
+    panel.appendOutput('A moonlit forest');
+    assert.equal(reasoningState.text, 'Thinking about the scene');
+    assert.equal(reasoningState.output, 'A moonlit forest');
+
+    panel.dismiss();
+    assert.equal(reasoningState.text, '');
+    assert.equal(reasoningState.output, '');
+  } finally {
+    resetExtensionState();
+  }
+});
+
 test('keeps reasoning open when the mode is always', () => {
   resetExtensionState();
   try {

@@ -332,6 +332,89 @@ test('keeps partial text when the stream reports an error', async () => {
     const toast = app.activeToasts.find(item => item.type === 'error');
     assert.equal(toast.title, 'Backend error');
     assert.equal(toast.message, 'backend exploded');
+    assert.equal(app.chatRequestError, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('shows an in-chat error when the generation request fails with no response', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => env.json({ error: 'backend down' }, { status: 500 }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.chatRequestError.title, 'Backend error');
+    assert.match(app.chatRequestError.message, /backend down/);
+    assert.equal(app.activeToasts.some(item => item.type === 'error'), false);
+
+    app.dismissChatRequestError();
+    assert.equal(app.chatRequestError, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('clears the in-chat error when another message is made', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) return env.json({ error: 'backend down' }, { status: 500 });
+    return streamResponse([
+      { type: 'delta', text: 'Recovered.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+    assert.equal(app.chatRequestError.title, 'Backend error');
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.chatRequestError, null);
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[1].mes, 'Recovered.');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('shows an in-chat error when the user message save fails', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('PUT', '/api/characters/iris/chats/tavern', () => env.json({ error: 'disk full' }, { status: 500 }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Static.', extra: {} }];
+    app.draftMessage = 'Hello.';
+
+    await app.sendMessage();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.draftMessage, 'Hello.');
+    assert.equal(app.chatRequestError.title, 'Save failed');
+    assert.match(app.chatRequestError.message, /disk full/);
+    assert.equal(harness.requests('POST', '/api/generate').length, 0);
   } finally {
     await harness.dispose();
   }
@@ -446,9 +529,8 @@ test('rolls back generated content and images when the assistant save fails', as
 
     assert.equal(app.messages.length, 1);
     assert.equal(app.messages[0].mes, 'Paint it.');
-    const toast = app.activeToasts.find(item => item.type === 'error');
-    assert.equal(toast.title, 'Save failed');
-    assert.match(toast.message, /disk full/);
+    assert.equal(app.chatRequestError.title, 'Save failed');
+    assert.match(app.chatRequestError.message, /disk full/);
     assert.equal(harness.requests('DELETE', '/api/characters/iris/images/img-unsaved').length, 1);
   } finally {
     unregister();

@@ -165,19 +165,14 @@ async function autoGenerate(settings) {
     });
     let generated = '';
     let sawText = false;
-    let sawReasoning = false;
     await streamGenerate(context.messages, controller.signal, event => {
       if (event.type === 'reasoning' && typeof event.text === 'string') {
         if (!event.text) return;
-        sawReasoning = true;
         panel.append(event.text);
       } else if (event.type === 'delta' && typeof event.text === 'string') {
-        if (!sawText) {
-          sawText = true;
-          if (sawReasoning) panel.append('\n\n');
-        }
+        sawText = true;
         generated += event.text;
-        panel.append(event.text);
+        panel.appendOutput(event.text);
       } else if (event.type === 'error') {
         streamError = typeof event.error === 'string' ? event.error : 'Prompt generation failed.';
       }
@@ -187,7 +182,7 @@ async function autoGenerate(settings) {
 
     const prompt = cleanImagePrompt(generated, context.inlineTools);
     if (!prompt) throw new Error('The model returned an empty image prompt.');
-    if (!sawText) panel.append(`\n\n${prompt}`);
+    if (!sawText) panel.appendOutput(prompt);
     panel.status('Generating image...');
 
     const result = await httpApi.imagegenGenerate(

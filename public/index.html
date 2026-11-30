@@ -436,6 +436,16 @@
                   </template>
                 </article>
 
+                <div v-if="chatRequestError" class="toast-item toast-error chat-request-error" role="alert">
+                  <div class="toast-body">
+                    <div class="toast-title">{{ chatRequestError.title }}</div>
+                    <div class="toast-msg">{{ chatRequestError.message }}</div>
+                  </div>
+                  <button type="button" class="toast-close" title="Dismiss" aria-label="Dismiss error" @click="dismissChatRequestError">
+                    <span class="icon icon-close" aria-hidden="true"></span>
+                  </button>
+                </div>
+
                 <article v-if="(isGenerating && !streamingSettled || streamingText) && swipeTargetIndex === null" class="message draft">
                   <template v-for="(segment, segmentIndex) in streamingSpeakerSegments" :key="segmentIndex">
                     <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">

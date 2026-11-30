@@ -4,6 +4,7 @@ export const reasoningState = reactive({
   active: false,
   title: 'Reasoning',
   text: '',
+  output: '',
   status: '',
   error: '',
   open: false,
@@ -18,6 +19,7 @@ function clearState() {
   reasoningState.active = false;
   reasoningState.title = 'Reasoning';
   reasoningState.text = '';
+  reasoningState.output = '';
   reasoningState.status = '';
   reasoningState.error = '';
   reasoningState.open = false;
@@ -31,6 +33,7 @@ function dismissCurrent() {
   reasoningState.dismissed = true;
   reasoningState.open = false;
   reasoningState.text = '';
+  reasoningState.output = '';
   reasoningState.status = '';
   reasoningState.error = '';
   reasoningState.overridden = true;
@@ -65,6 +68,13 @@ export function startReasoning(options = {}) {
       if (!reasoningState.text && !reasoningState.overridden) reasoningState.open = mode !== 'hidden';
       reasoningState.text += value;
     },
+    appendOutput(text) {
+      if (!isCurrent() || reasoningState.dismissed) return;
+      const value = String(text ?? '');
+      if (!value) return;
+      if (!reasoningState.text && !reasoningState.output && !reasoningState.overridden) reasoningState.open = mode !== 'hidden';
+      reasoningState.output += value;
+    },
     textStarted() {
       if (!isCurrent() || reasoningState.overridden) return;
       if (reasoningState.text && mode !== 'always') reasoningState.open = false;
@@ -86,7 +96,7 @@ export function startReasoning(options = {}) {
         reasoningState.open = true;
         return;
       }
-      if (reasoningState.text && mode !== 'always' && !reasoningState.overridden) reasoningState.open = false;
+      if ((reasoningState.text || reasoningState.output) && mode !== 'always' && !reasoningState.overridden) reasoningState.open = false;
     },
     dismiss() {
       if (!isCurrent()) return;
@@ -110,7 +120,7 @@ export function dismissCurrentReasoning() {
 }
 
 export function toggleReasoning() {
-  if (!reasoningState.text || reasoningState.dismissed) return;
+  if ((!reasoningState.text && !reasoningState.output) || reasoningState.dismissed) return;
   reasoningState.overridden = true;
   reasoningState.open = !reasoningState.open;
 }

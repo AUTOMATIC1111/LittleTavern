@@ -389,6 +389,7 @@ export const chatMethods = {
     this.openReasoning = [];
     this.resetStreamState();
     this.chatConflict = null;
+    this.chatRequestError = null;
     this.draftStartedAt = null;
     this.generationStartedAt = null;
   },
@@ -747,6 +748,7 @@ export const chatMethods = {
     }
   },
   async commitChatMessages(messages, options = {}) {
+    this.dismissChatRequestError();
     const previousMessages = this.messages;
     const previousRevision = this.chatRevision;
     this.messages = messages;

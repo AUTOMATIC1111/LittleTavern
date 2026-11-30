@@ -131,6 +131,15 @@ export const generationMethods = {
     this.showToast({ type: 'info', title: blocker.title, message: blocker.message });
     return true;
   },
+  chatRequestFailed(message, title = 'Request failed') {
+    const text = String(message ?? '').trim();
+    if (!text) return;
+    this.chatRequestError = { title: String(title || ''), message: text };
+    this.scrollMessagesToBottom();
+  },
+  dismissChatRequestError() {
+    this.chatRequestError = null;
+  },
   generateSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     if (this.chatBlockedToast()) return;
@@ -138,6 +147,7 @@ export const generationMethods = {
   },
   finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
     if (!snapshot) return false;
+    this.dismissChatRequestError();
     const { text, reasoning, startedAt, finishedAt, speaker } = snapshot;
     const extra = buildGenerationExtra(reasoning, meta, generationExtra);
     if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
@@ -168,6 +178,7 @@ export const generationMethods = {
     if (!snapshot) return false;
     const message = this.messages[index];
     if (!message) return false;
+    this.dismissChatRequestError();
     this.messages.splice(index, 1, withSwipeMessage(message, snapshot, meta, generationExtra));
     if (this.draftReasoningOverride) this.openReasoning[index] = this.draftReasoningOpen;
     else delete this.openReasoning[index];
@@ -232,6 +243,7 @@ export const generationMethods = {
         mes: text,
         extra: {}
       });
+      this.dismissChatRequestError();
       this.scrollMessagesToBottom();
       this.$nextTick(() => this.$refs.composerInput?.focus());
       try {
@@ -245,7 +257,7 @@ export const generationMethods = {
         if (error.status === 409) return;
         this.messages.pop();
         this.draftMessage = text;
-        this.showError(error.message, 'Save failed');
+        this.chatRequestFailed(error.message, 'Save failed');
         return;
       }
     } finally {
@@ -257,6 +269,7 @@ export const generationMethods = {
     if (!this.selectedCharacter || !this.selectedChat) return;
     await this.runExtensionFlushes();
     if (!this.selectedCharacter || !this.selectedChat) return;
+    this.dismissChatRequestError();
     const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
     const continuation = options.continuation === true && swipeIndex === null;
     this.isGenerating = true;
@@ -378,8 +391,12 @@ export const generationMethods = {
       this.refreshChatSummary();
     };
     const handlePersistFailure = async persistError => {
-      if (persistError?.status !== 409) await discardGeneratedResponse();
-      this.showError(persistError.message, 'Save failed');
+      if (persistError?.status === 409) {
+        this.showError(persistError.message, 'Save failed');
+        return;
+      }
+      await discardGeneratedResponse();
+      this.chatRequestFailed(persistError.message, 'Save failed');
     };
 
     if (swipeIndex !== null) {
@@ -468,7 +485,10 @@ export const generationMethods = {
           await handlePersistFailure(persistError);
         }
       }
-      if (!aborted) this.showError(error.message, 'Backend error');
+      if (!aborted) {
+        if (added) this.showError(error.message, 'Backend error');
+        else this.chatRequestFailed(error.message, 'Backend error');
+      }
       if (this.selectedCharacter) {
         try {
           await this.loadChats(this.selectedCharacter);

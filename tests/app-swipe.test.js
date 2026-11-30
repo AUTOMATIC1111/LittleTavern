@@ -29,7 +29,9 @@ test('switches swipes, restores swipe extras, and persists the selection', async
       ]
     }];
 
+    app.chatRequestError = { title: 'Backend error', message: 'Previous failure.' };
     await app.switchSwipe(0, -1);
+    assert.equal(app.chatRequestError, null);
     const wrapped = app.messages[0];
     assert.equal(wrapped.mes, 'Third.');
     assert.equal(wrapped.swipe_id, 2);
