@@ -19,46 +19,106 @@ const MAX_PLAY_SECONDS = 30;
 const MIN_PLAY_SECONDS = 0.4;
 const RELEASE_TAIL_SECONDS = 0.45;
 const PRELOAD_LIMIT = 128;
+const PRELOAD_TIMEOUT_MS = 8000;
 
 function eventKey(hap) {
   const value = hap.value ?? {};
   return [value.s, value.note, value.n, value.gain].map(part => (part === undefined ? '' : String(part))).join('|');
 }
 
-function loopLength(pattern) {
+function missingSoundName(value, engine) {
+  const rawName = typeof value.s === 'string' && value.s ? value.s : '';
+  if (!rawName) return '';
+  const banked = typeof value.bank === 'string' && value.bank ? `${value.bank}_${rawName}` : '';
+  if (banked && engine.getSound(banked)) return '';
+  if (engine.getSound(rawName)) return '';
+  return banked || rawName;
+}
+
+function analyzePattern(pattern, engine) {
   let haps;
   try {
     haps = pattern.queryArc(0, 64).filter(hap => hap.hasOnset());
   } catch {
-    return 4;
+    return { cutoff: 4, length: 4, missing: [] };
   }
-  if (!haps.length) return MIN_PLAY_SECONDS;
 
-  const events = haps.map(hap => ({
-    time: Number(hap.whole.begin),
-    length: Number(hap.whole.duration),
-    key: eventKey(hap)
-  })).filter(event => Number.isFinite(event.time) && Number.isFinite(event.length));
+  const missing = new Set();
+  for (const hap of haps) {
+    const name = missingSoundName(hap.value ?? {}, engine);
+    if (name) missing.add(name);
+  }
 
-  const signature = (from, to) => events
-    .filter(event => event.time >= from - 1e-6 && event.time < to - 1e-6)
-    .map(event => `${(event.time - from).toFixed(3)}:${event.length.toFixed(3)}:${event.key}`)
-    .join(';');
+  if (!haps.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, missing: [...missing] };
 
-  for (let quarter = 1; quarter <= 64; quarter += 1) {
-    const period = quarter / 4;
-    const first = signature(0, period);
+  const events = haps
+    .filter(hap => hap.whole)
+    .map(hap => ({ begin: hap.whole.begin, end: hap.whole.end, key: eventKey(hap) }))
+    .sort((a, b) => Number(a.begin) - Number(b.begin));
+  if (!events.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, missing: [...missing] };
+
+  const zero = events[0].begin.sub(events[0].begin);
+  const candidates = new Map();
+  for (const event of events) {
+    const delta = event.begin.sub(events[0].begin);
+    const value = Number(delta);
+    if (!(value >= 0.25 && value <= 16)) continue;
+    candidates.set(delta.toFraction(), delta);
+  }
+
+  for (const period of [...candidates.values()].sort((a, b) => Number(a) - Number(b))) {
+    const window = from => {
+      const to = from.add(period);
+      return events
+        .filter(event => event.begin.gte(from) && event.begin.lt(to))
+        .map(event => `${event.begin.sub(from).toFraction()}:${event.end.sub(event.begin).toFraction()}:${event.key}`)
+        .join(';');
+    };
+    const first = window(zero);
     if (!first) continue;
-    if (first !== signature(period, period * 2)) continue;
-    if (first !== signature(period * 2, period * 3)) continue;
-    const end = Math.max(...events
-      .filter(event => event.time >= 0 && event.time < period)
-      .map(event => event.time + event.length));
-    return end > 0 ? end : period;
+    if (first !== window(zero.add(period))) continue;
+    if (first !== window(zero.add(period.mul(2)))) continue;
+    const length = Math.max(...events
+      .filter(event => event.begin.lt(period))
+      .map(event => Number(event.end)));
+    return { cutoff: Number(period), length: length > 0 ? length : Number(period), missing: [...missing] };
   }
 
-  const end = Math.max(...events.filter(event => event.time >= 0 && event.time < 8).map(event => event.time + event.length));
-  return end > 0 ? end : 4;
+  const end = Math.max(...events.filter(event => event.begin.lt(8)).map(event => Number(event.end)));
+  const length = end > 0 ? end : 4;
+  return { cutoff: length, length, missing: [...missing] };
+}
+
+function settleTask(task) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, PRELOAD_TIMEOUT_MS);
+    task.then(finish, finish);
+  });
+}
+
+function patchAudioDecode() {
+  const proto = (globalThis.BaseAudioContext || globalThis.AudioContext)?.prototype;
+  const original = proto?.decodeAudioData;
+  if (!proto || typeof original !== 'function' || proto.strudelDecodePatched) return;
+  proto.decodeAudioData = function (data, success, failure) {
+    const promise = original.call(this, data, success, failure);
+    if (promise && typeof promise.catch === 'function') {
+      promise.catch(error => {
+        if (typeof failure === 'function') return;
+        if (typeof success === 'function') success(null);
+        else console.warn('Strudel could not decode an audio sample', error);
+      });
+    }
+    return promise;
+  };
+  proto.strudelDecodePatched = true;
 }
 
 function playbackSeconds(cycles, cps) {
@@ -95,7 +155,7 @@ async function preloadPattern(pattern, engine, cycles) {
       if (seen.has(key)) continue;
       seen.add(key);
       if (seen.size > PRELOAD_LIMIT) break;
-      tasks.push(engine.getSampleBuffer({ ...value, s: name }, samples).catch(() => {}));
+      tasks.push(settleTask(engine.getSampleBuffer({ ...value, s: name }, samples)));
       continue;
     }
 
@@ -106,9 +166,8 @@ async function preloadPattern(pattern, engine, cycles) {
       if (seen.has(key)) continue;
       seen.add(key);
       if (seen.size > PRELOAD_LIMIT) break;
-      tasks.push(engine.getFontBufferSource(font, value, engine.getAudioContext())
-        .then(source => source?.disconnect?.())
-        .catch(() => {}));
+      tasks.push(settleTask(engine.getFontBufferSource(font, value, engine.getAudioContext())
+        .then(source => source?.disconnect?.())));
     }
   }
 
@@ -169,6 +228,7 @@ export function createStrudelPlayer(base) {
     const { miniAllStrings } = mini;
     const { registerSoundfonts, getFontBufferSource } = soundfonts;
 
+    patchAudioDecode();
     initAudioOnFirstClick();
     if (typeof miniAllStrings === 'function') miniAllStrings();
 
@@ -290,18 +350,25 @@ export function createStrudelPlayer(base) {
       throw new Error(message ? `Strudel could not evaluate this sound: ${message}` : 'Strudel could not evaluate this sound');
     }
 
-    const cycles = loopLength(pattern);
-    await preloadPattern(pattern, engine, cycles);
+    const info = analyzePattern(pattern, engine);
+    if (info.missing.length) {
+      throw new Error(`Unknown sound${info.missing.length === 1 ? '' : 's'}: ${info.missing.join(', ')}. Use a registered sample or GM instrument name.`);
+    }
+
+    await preloadPattern(pattern, engine, Math.max(1, info.length));
     if (token !== state.token) return;
     repl.stop();
-    await repl.setPattern(pattern, true);
+    const playable = name === 'music'
+      ? pattern
+      : pattern.filterHaps(hap => !hap.whole || Number(hap.whole.begin) < info.cutoff - 1e-9);
+    await repl.setPattern(playable, true);
     if (token !== state.token) {
       repl.stop();
       return;
     }
     if (name === 'music') return;
 
-    const seconds = playbackSeconds(cycles, repl.scheduler?.cps);
+    const seconds = playbackSeconds(info.length, repl.scheduler?.cps);
     return new Promise(resolve => {
       const finish = () => {
         state.active = null;
