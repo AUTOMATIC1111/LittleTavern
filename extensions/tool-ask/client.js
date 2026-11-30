@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { closestMatch } from '@tavern/fuzzy';
 
 const TOOL_ID = 'ask';
 const TOOL_NAME = 'ask';
@@ -49,33 +50,7 @@ function normalizeStyleKey(value) {
 }
 
 const STYLE_LOOKUP = new Map(STYLE_NAMES.map(name => [normalizeStyleKey(name), name]));
-
-function editDistance(left, right) {
-  const rows = left.length + 1;
-  const columns = right.length + 1;
-  const matrix = Array.from({ length: rows }, () => Array.from({ length: columns }, () => 0));
-  for (let row = 0; row < rows; row += 1) matrix[row][0] = row;
-  for (let column = 0; column < columns; column += 1) matrix[0][column] = column;
-  for (let row = 1; row < rows; row += 1) {
-    for (let column = 1; column < columns; column += 1) {
-      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
-      matrix[row][column] = Math.min(
-        matrix[row - 1][column] + 1,
-        matrix[row][column - 1] + 1,
-        matrix[row - 1][column - 1] + cost
-      );
-      if (
-        row > 1
-        && column > 1
-        && left[row - 1] === right[column - 2]
-        && left[row - 2] === right[column - 1]
-      ) {
-        matrix[row][column] = Math.min(matrix[row][column], matrix[row - 2][column - 2] + 1);
-      }
-    }
-  }
-  return matrix[left.length][right.length];
-}
+const STYLE_CANDIDATES = [...STYLE_LOOKUP].map(([key, value]) => ({ key, value }));
 
 export function resolveStyle(value) {
   const raw = typeof value === 'string' ? value.trim() : '';
@@ -84,18 +59,10 @@ export function resolveStyle(value) {
   if (!key) return null;
   if (STYLE_LOOKUP.has(key)) return STYLE_LOOKUP.get(key);
 
-  let best = null;
-  let bestDistance = Infinity;
-  for (const [candidateKey, name] of STYLE_LOOKUP) {
-    const distance = editDistance(key, candidateKey);
-    const limit = candidateKey.length <= 4 ? 1 : candidateKey.length <= 8 ? 2 : 3;
-    if (distance > limit) continue;
-    if (distance < bestDistance) {
-      best = name;
-      bestDistance = distance;
-    }
-  }
-  return best;
+  const best = closestMatch(key, STYLE_CANDIDATES, {
+    maxDistance: length => (length <= 4 ? 1 : length <= 8 ? 2 : 3)
+  });
+  return best ? best.value : null;
 }
 
 let stylesheetPromise = null;

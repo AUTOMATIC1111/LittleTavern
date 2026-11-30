@@ -12,10 +12,9 @@ function cloneSettings(value) {
 }
 
 function textStyleVariables(key, style, plain) {
-  const plainColor = isTextColor(plain.color) ? plain.color : 'var(--text)';
   const plainWeight = plain.bold ? '700' : '500';
   return {
-    [`--tavern-style-${key}-color`]: isTextColor(style.color) ? style.color : plainColor,
+    [`--tavern-style-${key}-color`]: isTextColor(style.color) ? style.color : (key === 'plain' ? 'var(--text)' : 'inherit'),
     [`--tavern-style-${key}-background`]: isTextColor(style.background) ? style.background : 'transparent',
     [`--tavern-style-${key}-family`]: style.monospace ? MONOSPACE_FONT : SANS_FONT,
     [`--tavern-style-${key}-style`]: style.italic ? 'italic' : 'normal',
@@ -200,7 +199,11 @@ export const settingsMethods = {
   },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};
-    return textStyleVariables(key, styles[key] || {}, styles.plain || {});
+    const plain = styles.plain || {};
+    return {
+      ...textStyleVariables('plain', plain, plain),
+      ...textStyleVariables(key, styles[key] || {}, plain)
+    };
   },
   applyCustomCss() {
     let element = document.getElementById('tavern-custom-css');

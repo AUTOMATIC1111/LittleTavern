@@ -33,6 +33,18 @@ export const extensionsMethods = {
   extensionSettingsPanelsIn(category) {
     return byOrder(settingsPanels.filter(panel => panel.category === category));
   },
+  extensionOpenSettingsPanel(extensionId) {
+    if (typeof extensionId !== 'string' || !extensionId) {
+      throw new Error('Extension id is required');
+    }
+    const id = `extension:${extensionId}`;
+    if (!this.extensionSettingsCategories.some(panel => panel.id === id)) {
+      throw new Error('Settings panel is not registered');
+    }
+    this.settingsSearch = '';
+    this.activeTab = 'settings';
+    this.selectSettingsCategory(id);
+  },
   async runExtensionFlushes() {
     for (const handler of [...flushHandlers]) {
       try {

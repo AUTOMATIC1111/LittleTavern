@@ -331,6 +331,11 @@
   height: 0.95rem;
 }
 
+.code-block-action .strudel-icon {
+  width: 18px;
+  height: 18px;
+}
+
 .strudel-play {
   display: inline-flex;
   width: fit-content;

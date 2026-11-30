@@ -77,6 +77,10 @@ export function openTemporaryTab(tab) {
   return requireApp().extensionOpenTemporaryTab(tab);
 }
 
+export function openSettingsPanel(extensionId) {
+  return requireApp().extensionOpenSettingsPanel(extensionId);
+}
+
 export function closeTemporaryTab() {
   requireApp().extensionCloseTemporaryTab();
 }

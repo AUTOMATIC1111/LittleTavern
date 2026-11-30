@@ -208,7 +208,7 @@ test('applies text style settings to css variables', () => {
     appOptions.methods.applyUiSettings.call(state);
     assert.equal(properties['--tavern-style-plain-color'], '#e6e9ef');
     assert.equal(properties['--tavern-style-plain-weight'], '500');
-    assert.equal(properties['--tavern-style-bold-color'], '#e6e9ef');
+    assert.equal(properties['--tavern-style-bold-color'], 'inherit');
     assert.equal(properties['--tavern-style-bold-weight'], '700');
     assert.equal(properties['--tavern-style-code-background'], '#232a348c');
     assert.equal(properties['--tavern-style-code-family'], 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace');

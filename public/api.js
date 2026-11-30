@@ -16,6 +16,7 @@ import {
   showToast,
   sendMessage,
   openTemporaryTab as openTemporaryTabService,
+  openSettingsPanel as openSettingsPanelService,
   attachMessageImage,
   removeMessageImage,
   closeTemporaryTab as closeTemporaryTabService,
@@ -1345,6 +1346,17 @@ export const api = Object.freeze({
      */
     openTemporaryTab(tab) {
       return openTemporaryTabService(tab);
+    },
+
+    /**
+     * Open Settings on an extension's settings panel.
+     * @param {string} extensionId Extension id, not the panel id.
+     */
+    openSettingsPanel(extensionId) {
+      if (typeof extensionId !== 'string' || !extensionId.trim()) {
+        throw new Error('Extension id is required');
+      }
+      openSettingsPanelService(extensionId.trim());
     },
 
     /**

@@ -1,3 +1,5 @@
+import { closestMatch } from '@tavern/fuzzy';
+
 export function normalizeKey(value) {
   return String(value ?? '')
     .toLowerCase()
@@ -30,35 +32,6 @@ export function objectAliases(objects) {
   return map;
 }
 
-function editDistance(left, right) {
-  if (left === right) return 0;
-  if (!left) return right.length;
-  if (!right) return left.length;
-  const rows = Array.from({ length: left.length + 1 }, () => Array.from({ length: right.length + 1 }, () => 0));
-  for (let row = 0; row <= left.length; row += 1) rows[row][0] = row;
-  for (let column = 0; column <= right.length; column += 1) rows[0][column] = column;
-  for (let row = 1; row <= left.length; row += 1) {
-    for (let column = 1; column <= right.length; column += 1) {
-      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
-      let value = Math.min(
-        rows[row - 1][column] + 1,
-        rows[row][column - 1] + 1,
-        rows[row - 1][column - 1] + cost
-      );
-      if (
-        row > 1
-        && column > 1
-        && left[row - 1] === right[column - 2]
-        && left[row - 2] === right[column - 1]
-      ) {
-        value = Math.min(value, rows[row - 2][column - 2] + 1);
-      }
-      rows[row][column] = value;
-    }
-  }
-  return rows[left.length][right.length];
-}
-
 function objectMatch(candidate, aliases) {
   const key = normalizeKey(candidate);
   if (!key) return '';
@@ -66,39 +39,19 @@ function objectMatch(candidate, aliases) {
   if (exact) return exact;
   const threshold = key.length < 3 ? 0 : (key.length <= 5 ? 1 : 2);
   if (threshold === 0) return '';
-
-  let bestDistance = Infinity;
-  const best = new Set();
-  for (const [alias, id] of aliases) {
-    const distance = editDistance(key, alias);
-    if (distance > threshold) continue;
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best.clear();
-      best.add(id);
-    } else if (distance === bestDistance) {
-      best.add(id);
-    }
-  }
-  return best.size === 1 ? [...best][0] : '';
+  const best = closestMatch(
+    key,
+    [...aliases].map(([alias, id]) => ({ key: alias, value: id })),
+    { maxDistance: threshold, unique: true }
+  );
+  return best ? best.value : '';
 }
 
 function closestObject(candidate, aliases) {
   const key = normalizeKey(candidate);
   if (!key || aliases.size === 0) return '';
-  let bestDistance = Infinity;
-  const best = new Set();
-  for (const [alias, id] of aliases) {
-    const distance = editDistance(key, alias);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best.clear();
-      best.add(id);
-    } else if (distance === bestDistance) {
-      best.add(id);
-    }
-  }
-  return best.size > 0 ? [...best][0] : '';
+  const best = closestMatch(key, [...aliases].map(([alias, id]) => ({ key: alias, value: id })));
+  return best ? best.value : '';
 }
 
 function explicitTags(tags) {

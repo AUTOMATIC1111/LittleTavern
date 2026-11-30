@@ -47,7 +47,7 @@ public/code-blocks.js: fenced code block download, copy, and collapse actions wi
 public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection including group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection with group prompt owner overrides, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts with edit auto-enable, macro wrapper resets and change tracking, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, character card access, and left and right UI registry methods and computed state
+public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and left and right UI registry methods and computed state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, speaker-aware message finalization, group image rollback, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
@@ -62,6 +62,7 @@ public/ui-settings-schema.js: shared numeric UI setting bounds, default insertio
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert
 public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
+public/fuzzy.js: shared Damerau-Levenshtein edit distance and closest-candidate fuzzy matching used by speakers, artifacts, ask styles, and sound names
 public/merge-settings.js: per-connection prompt merge defaults, adjacent and system position option catalogs, and normalization
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, and programmatic scrolls
 public/session-prefs.js: per-user panel, character list, last chat, chat draft, and legacy UI settings persistence helpers
@@ -74,13 +75,13 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, and provider metadata
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, provider metadata, and opening extension settings panels
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/reasoning.js: shared composer reasoning panel state, streaming, status badge, error display, toggle, dismiss, and cancel
-public/extension-core/services.js: bridge from extension API to the Vue app
+public/extension-core/services.js: bridge from extension API to the Vue app, including opening extension settings panels
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
 public/extension-core/storage.js: per-user extension data and per-character settings client with primed startup data cache
@@ -133,7 +134,7 @@ extensions/authors-note/client.js: chat author note left sidebar panel with dept
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/strudel/manifest.json: extension manifest for the Strudel sound player
-extensions/strudel/client.js: sounds settings scratchpad, built-in and user tabs, LLM visibility checkboxes, volume slider, independent music and effects slot strip, sound editing and deletion, and the playsound tool with loop markers
+extensions/strudel/client.js: sounds settings scratchpad, built-in and user tabs, LLM visibility checkboxes, volume slider, independent music and effects slot strip, sound editing and deletion, the playsound and compose tools with loop markers, and play and open-in-editor actions on strudel fenced code blocks
 extensions/strudel/player.js: two independent Strudel repls sharing one audio context, lazy library initialization, sample map and soundfont prebake, pattern sound preloading, master volume, one-shot effect timing, and looping music
 extensions/strudel/server.js: sounds listing and user sound save routes, strudel library file serving, and the startup warm hook
 extensions/strudel/library.js: pinned Strudel module graph download, jsDelivr ESM import rewriting, sample map mirroring, cache build, and library status
@@ -196,6 +197,7 @@ tests/context.test.js: context builder normalization, multi-builder storage, act
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, and extension block adoption tests
 tests/extensions.test.js: extension manifest, enablement, data, and style tests
 tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
+tests/fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tests/fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
 tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests
 tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
@@ -266,6 +268,6 @@ tests/support/extension-harness.js: extension client setup, extension data route
 tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
 tests/support/run-tests.js: concurrent test file discovery, per-file TAP reporter process scheduling, output capture, and aggregated summary
-tests/support/vue-loader.mjs: Node ESM loader that resolves vue to the vendored browser build
+tests/support/vue-loader.mjs: Node ESM loader that resolves vue and @tavern/fuzzy to their public browser modules
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage, cache, and node_modules

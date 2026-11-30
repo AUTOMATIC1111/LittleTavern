@@ -1,11 +1,19 @@
 import { reactive } from 'vue';
+import { closestMatch } from '@tavern/fuzzy';
 import { createStrudelPlayer } from './player.js';
 
 const BASE = '/api/extensions/strudel';
 const TOOL_ID = 'strudel-playsound';
+const COMPOSE_ID = 'strudel-compose';
 const TOTAL_SOUND_LIMIT = 200;
 const DEFAULT_VOLUME = 0.8;
 const SCRATCH_TEMPLATE = '/// New sound\nnote("c4 e4 g4").s("gm_piano").room(0.4)\n';
+const STRUDEL_GROUP = {
+  id: 'strudel',
+  name: 'Strudel',
+  description: 'Play saved clips and compose Strudel patterns.',
+  summary: 'Play clips and compose Strudel code.'
+};
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -90,12 +98,45 @@ function parseScratch(text) {
   return { title: title || 'Untitled', code: body.join('\n').trim() };
 }
 
+function parseCompose(text) {
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+  let titleIndex = -1;
+  let rawTitle = '';
+  for (let index = 0; index < lines.length; index += 1) {
+    const trimmed = lines[index].trim();
+    if (!trimmed.startsWith('///')) continue;
+    titleIndex = index;
+    rawTitle = trimmed.slice(3).trim();
+    break;
+  }
+  const body = titleIndex === -1
+    ? lines
+    : [...lines.slice(0, titleIndex), ...lines.slice(titleIndex + 1)];
+  const title = splitSoundTitle(rawTitle);
+  return { title: title.title, loop: title.loop, code: body.join('\n').trim() };
+}
+
+function composePartId(part, code) {
+  let hash = 2166136261;
+  const text = String(code ?? '');
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `compose:${part?.callId || 'inline'}:${(hash >>> 0).toString(36)}`;
+}
+
 export async function setup(api, extension) {
   const player = createStrudelPlayer(`${BASE}/library`);
   let stored = {};
   let toolDispose = null;
   let loadTimer = 0;
   const slotTokens = { music: 0, effects: 0 };
+  const codeBlocks = new Map();
+  const enhancedFrames = new WeakSet();
+  let codeBlockCounter = 0;
+  let codeBlockObserver = null;
+  let codeBlockClick = null;
 
   try {
     stored = await api.storage.get(extension.id);
@@ -165,20 +206,55 @@ export async function setup(api, extension) {
     return state.sounds.find(sound => sound.name === name) || null;
   }
 
+  function normalizeSoundName(value) {
+    return String(value ?? '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '');
+  }
+
+  function matchSoundName(value) {
+    const raw = String(value ?? '').trim();
+    if (!raw) return { sound: null, fuzzy: false };
+    const sounds = toolSounds();
+    const unavailable = state.sounds.find(sound => sound.name === raw);
+    if (unavailable && !sounds.some(sound => sound.id === unavailable.id)) {
+      return { sound: null, fuzzy: false };
+    }
+    const exact = sounds.find(sound => sound.name === raw);
+    if (exact) return { sound: exact, fuzzy: false };
+    const key = normalizeSoundName(raw);
+    if (!key) return { sound: null, fuzzy: false };
+
+    const candidates = sounds
+      .map(sound => ({ key: normalizeSoundName(sound.name), value: sound }))
+      .filter(candidate => candidate.key);
+    const best = closestMatch(key, candidates, {
+      maxDistance: length => (length <= 2 ? 0 : length <= 4 ? 1 : length <= 8 ? 2 : 3)
+    });
+    return { sound: best ? best.value : null, fuzzy: Boolean(best) };
+  }
+
   function toolSounds() {
     return state.sounds.filter(sound => sound.code.trim() && availableToModel(sound));
   }
 
   function toolDescription() {
     const sounds = toolSounds();
-    if (!sounds.length) return 'Play a named sound. No sounds are currently available.';
-    return [
-      'Play one of the named sounds. Use only the exact names listed here.',
-      'Sounds marked (loops) start in the music slot and keep playing under effects until stopped or replaced.',
-      'Other sounds play once in the effects slot and do not stop the music.',
-      'Available sounds:',
-      ...sounds.map(sound => `- ${sound.name}${sound.loop ? ' (loops)' : ''}`)
-    ].join('\n');
+    if (!sounds.length) return 'Play a named clip. No clips are currently available.';
+    const effects = sounds.filter(sound => !sound.loop);
+    const music = sounds.filter(sound => sound.loop);
+    const lines = ['Play one of the named clips. Use only the exact names listed here.'];
+    if (effects.length) {
+      lines.push('', 'Sound effects (play once in the effects slot):');
+      for (const sound of effects) lines.push(`- ${sound.name}`);
+    }
+    if (music.length) {
+      lines.push('', 'Music (loops until stopped or replaced in the music slot):');
+      for (const sound of music) lines.push(`- ${sound.name}`);
+    }
+    return lines.join('\n');
   }
 
   function refreshTool() {
@@ -188,18 +264,16 @@ export async function setup(api, extension) {
     }
     const sounds = toolSounds();
     if (!sounds.length) return;
+    const exampleName = String(sounds[0].name).replace(/[<>]/g, '').trim() || 'Sad trombone';
     toolDispose = api.tools.register({
       id: TOOL_ID,
       name: 'playsound',
-      group: {
-        id: 'strudel',
-        name: 'Strudel',
-        description: 'Play sound effects and looping music written for Strudel.',
-        summary: 'Play sound effects and looping music.'
-      },
+      inline: true,
+      inlineExample: `<playsound>${exampleName}</playsound>`,
+      group: STRUDEL_GROUP,
       description: toolDescription(),
       summary: 'Play a named sound once, or start it as looping music.',
-      pendingLabel: 'Playing sound',
+      pendingLabel: 'Starting sound',
       parameters: {
         type: 'object',
         properties: {
@@ -215,24 +289,41 @@ export async function setup(api, extension) {
       component: PlaySoundPart,
       async execute(args, context) {
         const name = typeof args?.name === 'string' ? args.name.trim() : '';
-        const sound = findByName(name);
-        if (!sound) throw new Error(`Unknown sound: ${name}`);
-        if (state.excluded.includes(sound.id)) throw new Error(`Sound "${name}" is not available to the model`);
-        if (!sound.code.trim()) throw new Error(`Sound "${name}" has no code to play`);
-        const slot = soundSlot(sound);
-        const signal = context?.signal;
-        const stop = () => stopSlot(slot);
-        signal?.addEventListener('abort', stop, { once: true });
-        try {
-          await playSound(sound, slot);
-        } finally {
-          signal?.removeEventListener('abort', stop);
+        const match = matchSoundName(name);
+        if (!match.sound) {
+          const missing = name || 'Unknown sound';
+          return { content: `Sound not found: ${missing}`, data: { name: missing, title: missing, missing: true } };
         }
-        const data = { id: sound.id, name: sound.name, title: sound.title, loop: sound.loop === true, slot };
-        if (signal?.aborted) return { content: 'Playback stopped.', data };
+        const sound = match.sound;
+        const slot = soundSlot(sound);
+        const playId = `playsound:${context?.callId || 'inline'}:${sound.id}`;
+        playSound(sound, slot, playId).catch(error => {
+          api.ui.toast.error(errorMessage(error), 'Strudel');
+        });
         return {
-          content: slot === 'music' ? `Started looping "${sound.name}".` : `Played "${sound.name}".`,
-          data
+          content: slot === 'music' ? `Started looping "${sound.name}".` : `Started "${sound.name}".`,
+          data: { id: sound.id, name: sound.name, title: sound.title, loop: sound.loop === true, slot, playId }
+        };
+      },
+      preview(args, part) {
+        const name = typeof args?.name === 'string' ? args.name.trim() : '';
+        const match = matchSoundName(name);
+        if (!match.sound) {
+          const missing = name || 'Unknown sound';
+          return { content: '', data: { name: missing, title: missing, missing: true } };
+        }
+        const sound = match.sound;
+        const slot = soundSlot(sound);
+        return {
+          content: slot === 'music' ? `Started looping "${sound.name}".` : `Started "${sound.name}".`,
+          data: {
+            id: sound.id,
+            name: sound.name,
+            title: sound.title,
+            loop: sound.loop === true,
+            slot,
+            playId: `playsound:${part?.callId || 'inline'}:${sound.id}`
+          }
         };
       }
     });
@@ -293,27 +384,33 @@ export async function setup(api, extension) {
     }
   }
 
-  async function playSound(sound, requestedSlot) {
+  async function playSound(sound, requestedSlot, partId = '') {
     const slot = requestedSlot === 'music' || requestedSlot === 'effects' ? requestedSlot : soundSlot(sound);
     const token = ++slotTokens[slot];
     state.playerError = '';
-    state.slots[slot] = { id: sound.id, name: sound.name || sound.title || 'Sound' };
+    state.slots[slot] = { id: sound.id, name: sound.name || sound.title || 'Sound', partId };
+    syncCodeBlockButtons();
     try {
       await player.play(sound, slot);
     } catch (error) {
       if (token === slotTokens[slot]) {
         state.playerError = errorMessage(error);
         state.slots[slot] = null;
+        syncCodeBlockButtons();
       }
       throw error;
     } finally {
-      if (slot !== 'music' && token === slotTokens[slot]) state.slots[slot] = null;
+      if (slot !== 'music' && token === slotTokens[slot]) {
+        state.slots[slot] = null;
+        syncCodeBlockButtons();
+      }
     }
   }
 
   function stopSlot(slot) {
     slotTokens[slot] += 1;
     state.slots[slot] = null;
+    syncCodeBlockButtons();
     player.stop(slot);
   }
 
@@ -322,12 +419,177 @@ export async function setup(api, extension) {
     slotTokens.effects += 1;
     state.slots.music = null;
     state.slots.effects = null;
+    syncCodeBlockButtons();
     player.stop();
   }
 
-  function previewSound(sound) {
+  function messagePillIds(messages) {
+    const ids = new Set();
+    for (const message of Array.isArray(messages) ? messages : []) {
+      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      for (const part of parts) {
+        if (part?.type !== 'tool' || (part.name !== 'playsound' && part.name !== 'compose')) continue;
+        const data = part.data && typeof part.data === 'object' ? part.data : null;
+        if (!data) continue;
+        const id = data.playId || data.id;
+        if (typeof id === 'string' && id) ids.add(id);
+      }
+    }
+    return ids;
+  }
+
+  function stopMissingPillSounds(messages) {
+    const ids = messagePillIds(messages);
+    for (const slot of ['music', 'effects']) {
+      const active = state.slots[slot];
+      if (!active?.partId || active.partId.startsWith('codeblock:')) continue;
+      if (ids.has(active.partId)) continue;
+      stopSlot(slot);
+    }
+  }
+
+  function stopPillSounds() {
+    for (const slot of ['music', 'effects']) {
+      if (state.slots[slot]?.partId) stopSlot(slot);
+    }
+  }
+
+  function syncCodeBlockButtons() {
+    for (const record of codeBlocks.values()) {
+      const parsed = parseCompose(record.code.textContent ?? '');
+      const slot = parsed.loop ? 'music' : 'effects';
+      const playing = state.slots[slot]?.partId === record.id;
+      record.icon.className = `strudel-icon ${playing ? 'strudel-icon-stop' : 'strudel-icon-play'}`;
+      record.button.title = playing ? 'Stop' : 'Play';
+      record.button.setAttribute('aria-label', playing ? 'Stop' : 'Play');
+    }
+  }
+
+  function enhanceCodeBlock(code) {
+    const isStrudel = Array.from(code.classList).some(name => name.toLowerCase() === 'language-strudel');
+    if (!isStrudel) return;
+    const frame = code.closest('.markdown-code-frame');
+    if (!frame || enhancedFrames.has(frame)) return;
+    const actions = frame.querySelector('.code-block-actions');
+    if (!actions) return;
+
+    enhancedFrames.add(frame);
+    const id = `codeblock:${++codeBlockCounter}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'message-action code-block-action strudel-code-action';
+    button.dataset.strudelCodeAction = 'toggle';
+    button.dataset.strudelBlockId = id;
+    button.title = 'Play';
+    button.setAttribute('aria-label', 'Play');
+    const icon = document.createElement('span');
+    icon.className = 'strudel-icon strudel-icon-play';
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.className = 'message-action code-block-action strudel-code-action';
+    editButton.dataset.strudelCodeAction = 'edit';
+    editButton.dataset.strudelBlockId = id;
+    editButton.title = 'Open in Strudel editor';
+    editButton.setAttribute('aria-label', 'Open in Strudel editor');
+    const editIcon = document.createElement('span');
+    editIcon.className = 'icon icon-rename';
+    editIcon.setAttribute('aria-hidden', 'true');
+    editButton.append(editIcon);
+
+    actions.prepend(button, editButton);
+    codeBlocks.set(id, { id, code, frame, button, editButton, icon });
+  }
+
+  function scanCodeBlocks(root) {
+    if (!root) return;
+    const codes = [];
+    if (root.nodeType === 1 && root.matches?.('pre code')) codes.push(root);
+    root.querySelectorAll?.('pre code').forEach(code => codes.push(code));
+    for (const code of codes) enhanceCodeBlock(code);
+  }
+
+  function toggleCodeBlock(record) {
+    const parsed = parseCompose(record.code.textContent ?? '');
+    const slot = parsed.loop ? 'music' : 'effects';
+    if (state.slots[slot]?.partId === record.id) {
+      stopSlot(slot);
+      return;
+    }
+    if (!parsed.code) {
+      api.ui.toast.error('This code block has no Strudel code.', 'Strudel');
+      return;
+    }
+    playSound({ id: record.id, name: parsed.title, title: parsed.title, code: parsed.code, loop: parsed.loop }, slot, record.id).catch(error => {
+      api.ui.toast.error(errorMessage(error), 'Strudel');
+    });
+  }
+
+  function openCodeInEditor(record) {
+    const code = record.code.textContent ?? '';
+    if (isScratchDirty() && !window.confirm('Discard unsaved changes in the scratchpad?')) return;
+    state.selectedId = '';
+    state.selectedSource = '';
+    state.scratch = code;
+    state.scratchOriginal = code;
+    state.scratchError = '';
+    api.ui.openSettingsPanel(extension.id);
+  }
+
+  function stopDetachedCodeBlocks() {
+    for (const [id, record] of codeBlocks) {
+      if (record.frame.isConnected) continue;
+      const parsed = parseCompose(record.code.textContent ?? '');
+      const slot = parsed.loop ? 'music' : 'effects';
+      if (state.slots[slot]?.partId === id) stopSlot(slot);
+      codeBlocks.delete(id);
+    }
+  }
+
+  function startCodeBlockActions() {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !document.body) return;
+    scanCodeBlocks(document);
+    codeBlockObserver = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) scanCodeBlocks(node);
+      }
+      stopDetachedCodeBlocks();
+    });
+    codeBlockObserver.observe(document.body, { childList: true, subtree: true });
+    codeBlockClick = event => {
+      const button = event.target?.closest?.('[data-strudel-code-action]');
+      if (!button) return;
+      const record = codeBlocks.get(button.dataset.strudelBlockId);
+      if (!record) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (button.dataset.strudelCodeAction === 'edit') openCodeInEditor(record);
+      else toggleCodeBlock(record);
+    };
+    document.addEventListener('click', codeBlockClick, true);
+  }
+
+  function disposeCodeBlockActions() {
+    if (codeBlockObserver) {
+      codeBlockObserver.disconnect();
+      codeBlockObserver = null;
+    }
+    if (codeBlockClick && typeof document !== 'undefined') {
+      document.removeEventListener('click', codeBlockClick, true);
+      codeBlockClick = null;
+    }
+    for (const record of codeBlocks.values()) {
+      record.button.remove();
+      record.editButton.remove();
+    }
+    codeBlocks.clear();
+  }
+
+  function previewSound(sound, partId = '') {
     if (!sound.code.trim()) return;
-    playSound(sound).catch(error => {
+    playSound(sound, undefined, partId).catch(error => {
       if (state.playerError) return;
       api.ui.toast.error(errorMessage(error), 'Strudel');
     });
@@ -490,6 +752,18 @@ export async function setup(api, extension) {
 
   function resolvePartSound(part) {
     const data = part?.data && typeof part.data === 'object' ? part.data : {};
+    if (data.compose === true) {
+      const args = parseArguments(part);
+      const parsed = parseCompose(typeof args.code === 'string' ? args.code : '');
+      if (!parsed.code) return null;
+      return {
+        id: data.id || composePartId(part, parsed.code),
+        name: parsed.title,
+        title: parsed.title,
+        code: parsed.code,
+        loop: parsed.loop
+      };
+    }
     return findSound(data.id) || findByName(data.name) || findByName(parseArguments(part).name);
   }
 
@@ -509,12 +783,24 @@ export async function setup(api, extension) {
         if (this.data.slot === 'music' || this.data.slot === 'effects') return this.data.slot;
         return this.data.loop === true ? 'music' : 'effects';
       },
+      partId() {
+        return this.data.playId || this.data.id || '';
+      },
+      available() {
+        if (this.data.compose === true) return true;
+        return Boolean(this.data.id && findSound(this.data.id)) || Boolean(findByName(this.data.name));
+      },
+      missing() {
+        return this.data.missing === true || (!this.data.compose && !this.available);
+      },
       playing() {
-        return state.slots[this.slot]?.id === this.data.id;
+        const partId = this.data.playId || this.data.id;
+        return Boolean(partId) && state.slots[this.slot]?.partId === partId;
       }
     },
     methods: {
       replay() {
+        if (this.missing) return;
         if (this.playing) {
           stopSlot(this.slot);
           return;
@@ -524,18 +810,93 @@ export async function setup(api, extension) {
           api.ui.toast.error('This sound is no longer available.', 'Strudel');
           return;
         }
-        previewSound(sound);
+        previewSound(sound, this.partId);
       }
     },
     template: `
       <div class="strudel-play">
-        <button type="button" class="strudel-icon-button" :aria-label="playing ? 'Stop' : 'Play'" :title="playing ? 'Stop' : 'Play'" @click.stop="replay">
+        <button
+          type="button"
+          class="strudel-icon-button"
+          :disabled="missing"
+          :aria-label="missing ? 'Sound not found' : (playing ? 'Stop' : 'Play')"
+          :title="missing ? 'Sound not found' : (playing ? 'Stop' : 'Play')"
+          @click.stop="replay"
+        >
           <span class="strudel-icon" :class="playing ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
         </button>
         <span class="strudel-play-name">{{ title }}</span>
         <span v-if="looping" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
       </div>
     `
+  };
+
+  const composeTool = {
+    id: COMPOSE_ID,
+    name: 'compose',
+    inline: true,
+    inlineExample: '<compose>/// Bell\nnote("c5 e5 g5").s("gm_glockenspiel").room(0.6)</compose>',
+    group: STRUDEL_GROUP,
+    description: [
+      'Compose and play a Strudel pattern in one step.',
+      'Write the pattern code. Start with a /// title line. Add ; music=1 to that line to loop it in the music slot; otherwise it plays once in the effects slot.',
+      'The standard sample maps and GM instruments are available.'
+    ].join('\n'),
+    summary: 'Compose and play arbitrary Strudel code.',
+    pendingLabel: 'Composing sound',
+    parameters: {
+      type: 'object',
+      properties: {
+        code: {
+          type: 'string',
+          description: 'Strudel pattern code, starting with a /// title line.'
+        }
+      },
+      required: ['code'],
+      additionalProperties: false
+    },
+    component: PlaySoundPart,
+    async execute(args, context) {
+      const parsed = parseCompose(typeof args?.code === 'string' ? args.code : '');
+      const id = composePartId(context, parsed.code);
+      if (!parsed.code) {
+        return {
+          content: 'Compose needs some Strudel code.',
+          data: { name: parsed.title, title: parsed.title, missing: true, compose: true }
+        };
+      }
+      const slot = parsed.loop ? 'music' : 'effects';
+      playSound({ id, name: parsed.title, title: parsed.title, code: parsed.code, loop: parsed.loop }, slot, id).catch(error => {
+        api.ui.toast.error(errorMessage(error), 'Strudel');
+      });
+      return {
+        content: slot === 'music' ? `Started looping "${parsed.title}".` : `Started "${parsed.title}".`,
+        data: { id, name: parsed.title, title: parsed.title, loop: parsed.loop, slot, compose: true, playId: id }
+      };
+    },
+    preview(args, part) {
+      const parsed = parseCompose(typeof args?.code === 'string' ? args.code : '');
+      if (!parsed.code) {
+        return {
+          content: '',
+          data: { name: parsed.title, title: parsed.title, missing: true, compose: true }
+        };
+      }
+      const slot = parsed.loop ? 'music' : 'effects';
+      const id = composePartId(part, parsed.code);
+      return {
+        content: slot === 'music' ? `Started looping "${parsed.title}".` : `Started "${parsed.title}".`,
+        data: {
+          id,
+          name: parsed.title,
+          title: parsed.title,
+          loop: parsed.loop,
+          slot,
+          compose: true,
+          playId: id
+        }
+      };
+    }
   };
 
   function libraryText() {
@@ -734,13 +1095,19 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
-    api.ui.registerSettingsPanel({ extension, component: StrudelSettings, order: 80 })
+    api.ui.registerSettingsPanel({ extension, component: StrudelSettings, order: 80 }),
+    api.tools.register(composeTool),
+    api.events.on('messagesChanged', payload => stopMissingPillSounds(payload?.messages)),
+    api.events.on('chatOpened', () => stopPillSounds()),
+    api.events.on('chatClosed', () => stopPillSounds())
   ];
 
   await loadSounds();
+  startCodeBlockActions();
   void player.prepare().catch(() => {});
 
   return () => {
+    disposeCodeBlockActions();
     if (loadTimer) clearTimeout(loadTimer);
     if (toolDispose) toolDispose();
     stopAll();
