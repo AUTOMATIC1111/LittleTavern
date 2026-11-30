@@ -1,5 +1,9 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeAtomicFile } from '../../lib/atomic.js';
+import { CACHE_ROOT, assetDownloadsDisabled } from '../../lib/asset-cache.js';
+import { serializeByKey } from '../../lib/serialize.js';
 import {
   listBuiltInSounds,
   listUserSounds,
@@ -15,6 +19,10 @@ import {
 } from './library.js';
 
 const SOUNDS_ROOT = path.join(fileURLToPath(new URL('./sounds/', import.meta.url)));
+const SOUNDFONT_ROOT = path.join(CACHE_ROOT, 'extensions', 'strudel', 'soundfonts');
+const SOUNDFONT_UPSTREAM = 'https://felixroos.github.io/webaudiofontdata/sound';
+const SOUNDFONT_NAME = /^[A-Za-z0-9_.-]+\.js$/;
+const SOUNDFONT_TIMEOUT_MS = 30000;
 const BODY_LIMIT = 1024 * 1024;
 
 function httpError(status, message) {
@@ -30,6 +38,37 @@ async function soundsPayload(dataDir) {
     version: STRUDEL_VERSION,
     library: await strudelLibraryStatus()
   };
+}
+
+async function readSoundfont(name) {
+  if (!SOUNDFONT_NAME.test(name)) throw httpError(404, 'Not found');
+  const target = path.join(SOUNDFONT_ROOT, name);
+  const cached = await fs.readFile(target, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (cached !== null) return cached;
+  if (assetDownloadsDisabled()) throw httpError(503, 'Soundfont downloads are disabled');
+  return serializeByKey(`soundfont:${name}`, async () => {
+    const again = await fs.readFile(target, 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (again !== null) return again;
+    let response;
+    try {
+      response = await fetch(`${SOUNDFONT_UPSTREAM}/${name}`, {
+        signal: AbortSignal.timeout(SOUNDFONT_TIMEOUT_MS),
+        headers: { 'user-agent': 'LittleTavern' }
+      });
+    } catch (error) {
+      throw httpError(502, `Soundfont download failed: ${error.message}`);
+    }
+    if (!response.ok) throw httpError(502, `Soundfont download failed with HTTP ${response.status}`);
+    const text = await response.text();
+    await writeAtomicFile(target, text);
+    return text;
+  });
 }
 
 export function startup() {
@@ -48,6 +87,18 @@ export default async function handle({ method, path: routePath, dataDir, readJso
       return { json: await soundsPayload(dataDir) };
     }
     throw httpError(405, 'Method not allowed');
+  }
+
+  if (routePath.startsWith('/soundfonts/')) {
+    if (method !== 'GET') throw httpError(405, 'Method not allowed');
+    const text = await readSoundfont(routePath.slice('/soundfonts/'.length));
+    return {
+      body: text,
+      headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=31536000, immutable'
+      }
+    };
   }
 
   if (routePath === '/library/status' || routePath === '/library/status/') {

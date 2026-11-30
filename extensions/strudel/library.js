@@ -4,7 +4,7 @@ import path from 'node:path';
 import { CACHE_ROOT, assetDownloadsDisabled } from '../../lib/asset-cache.js';
 
 export const STRUDEL_VERSION = '1.3.0';
-export const LIBRARY_ID = `strudel-${STRUDEL_VERSION}-2`;
+export const LIBRARY_ID = `strudel-${STRUDEL_VERSION}-5`;
 export const LIBRARY_ROUTE = '/api/extensions/strudel/library';
 
 const CDN = 'https://cdn.jsdelivr.net/npm';
@@ -158,6 +158,26 @@ export function rewriteModuleImports(text, fromKey) {
   return { out, missing };
 }
 
+export function patchModule(key, text) {
+  if (key !== '@strudel/core@1.2.6/dist/index.mjs') return text;
+  const lookaheadBefore = `      e,
+      // duration of each cycle
+      0.1,
+      0.1,
+      a,`;
+  const lookaheadAfter = `      e,
+      // duration of each cycle
+      0.1,
+      0.6,
+      a,`;
+  const latencyBefore = '    latency: i = 0.1,';
+  const latencyAfter = '    latency: i = 0.5,';
+  if (!text.includes(lookaheadBefore) || !text.includes(latencyBefore)) {
+    throw new Error(`Strudel scheduler patch target was not found in ${key}`);
+  }
+  return text.replace(lookaheadBefore, lookaheadAfter).replace(latencyBefore, latencyAfter);
+}
+
 async function fetchText(url) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
@@ -190,7 +210,7 @@ async function downloadModules(root) {
       if (missing.size) {
         throw new Error(`Unmapped imports in ${key}: ${[...missing].join(', ')}`);
       }
-      await writeLibraryFile(root, key, out);
+      await writeLibraryFile(root, key, patchModule(key, out));
       files.add(key);
       for (const spec of moduleSpecifiers(text)) {
         const dependency = resolveModuleKey(spec, key);

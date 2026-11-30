@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { closestMatch } from '@tavern/fuzzy';
 import { createStrudelPlayer } from './player.js';
 
@@ -7,7 +7,6 @@ const TOOL_ID = 'strudel-playsound';
 const COMPOSE_ID = 'strudel-compose';
 const TOTAL_SOUND_LIMIT = 200;
 const DEFAULT_VOLUME = 0.8;
-const SCRATCH_TEMPLATE = '/// New sound\nnote("c4 e4 g4").s("gm_piano").room(0.4)\n';
 const STRUDEL_GROUP = {
   id: 'strudel',
   name: 'Strudel',
@@ -55,19 +54,7 @@ function formatScratch(title, code) {
   return body ? `/// ${name}\n${body}\n` : `/// ${name}\n`;
 }
 
-function titleFromScratch(text) {
-  return splitSoundTitle(rawTitleFromScratch(text)).title;
-}
-
 const LOOP_SUFFIX = /;\s*(?:music|looping|looing)\s*=\s*1\s*$/i;
-
-function rawTitleFromScratch(text) {
-  for (const line of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('///')) return trimmed.slice(3).trim();
-  }
-  return '';
-}
 
 function splitSoundTitle(value) {
   const raw = String(value ?? '').trim();
@@ -77,25 +64,48 @@ function splitSoundTitle(value) {
   };
 }
 
-function loopFromScratch(text) {
-  return splitSoundTitle(rawTitleFromScratch(text)).loop;
+function parseSoundBlocks(text) {
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let title = null;
+  let body = [];
+  const flush = () => {
+    const code = body.join('\n').trim();
+    if (title === null && !code) {
+      body = [];
+      return;
+    }
+    blocks.push({ title: title ?? 'Untitled', code });
+    body = [];
+  };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('///')) {
+      flush();
+      title = trimmed.slice(3).trim() || 'Untitled';
+      continue;
+    }
+    body.push(line);
+  }
+  flush();
+  return blocks;
 }
 
-function parseScratch(text) {
-  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
-  let titleIndex = -1;
-  let title = '';
-  for (let index = 0; index < lines.length; index += 1) {
-    const trimmed = lines[index].trim();
-    if (!trimmed.startsWith('///')) continue;
-    if (titleIndex !== -1) throw new Error('Only one /// title line is allowed');
-    titleIndex = index;
-    title = trimmed.slice(3).trim();
+function soundTitleKey(value) {
+  return splitSoundTitle(value).title.toLocaleLowerCase();
+}
+
+export function firstBlockSource(text) {
+  const source = String(text ?? '');
+  const starts = [];
+  let offset = 0;
+  for (const line of source.split('\n')) {
+    if (line.trim().startsWith('///')) starts.push(offset);
+    offset += line.length + 1;
   }
-  const body = titleIndex === -1
-    ? lines
-    : [...lines.slice(0, titleIndex), ...lines.slice(titleIndex + 1)];
-  return { title: title || 'Untitled', code: body.join('\n').trim() };
+  if (!starts.length) return source;
+  if (source.slice(0, starts[0]).trim()) return source.slice(0, starts[0]);
+  return starts.length > 1 ? source.slice(0, starts[1]) : source;
 }
 
 function parseCompose(text) {
@@ -127,7 +137,7 @@ function composePartId(part, code) {
 }
 
 export async function setup(api, extension) {
-  const player = createStrudelPlayer(`${BASE}/library`);
+  const player = createStrudelPlayer(`${BASE}/library`, `${BASE}/soundfonts`);
   let stored = {};
   let toolDispose = null;
   let loadTimer = 0;
@@ -137,6 +147,7 @@ export async function setup(api, extension) {
   let codeBlockCounter = 0;
   let codeBlockObserver = null;
   let codeBlockClick = null;
+  let chatMessages = [];
 
   try {
     stored = await api.storage.get(extension.id);
@@ -149,7 +160,25 @@ export async function setup(api, extension) {
   const excluded = Array.isArray(stored.excluded)
     ? [...new Set(stored.excluded.filter(id => typeof id === 'string' && id))]
     : [];
-  const initialVolume = clampVolume(stored.volume);
+
+  const settingsState = await api.settings.createDraft({
+    id: extension.id,
+    defaults: { volume: DEFAULT_VOLUME, showEditButton: true, showSoundTab: false },
+    normalize: value => ({
+      volume: clampVolume(value.volume),
+      showEditButton: value.showEditButton !== false,
+      showSoundTab: value.showSoundTab === true
+    }),
+    save: async value => {
+      stored = { ...stored, ...value };
+      await api.storage.set(extension.id, stored);
+    },
+    onApply: value => {
+      player.setVolume(value.volume);
+      syncCodeBlockButtons();
+    }
+  });
+  const settings = settingsState.applied;
 
   const state = reactive({
     sounds: [],
@@ -159,44 +188,27 @@ export async function setup(api, extension) {
     library: { status: 'idle', version: '', files: 0, error: '' },
     slots: { music: null, effects: null },
     playerError: '',
-    volume: initialVolume,
-    tab: 'builtin',
-    selectedId: '',
-    selectedSource: '',
-    scratch: SCRATCH_TEMPLATE,
-    scratchOriginal: SCRATCH_TEMPLATE,
+    soundTab: 'shipped',
+    scratch: '',
     scratchError: '',
-    saving: false
+    saving: false,
+    chatSounds: []
   });
 
-  player.setVolume(initialVolume);
+  player.setVolume(settings.volume);
+  const stopVolumeWatch = watch(
+    () => settingsState.draft.volume,
+    value => player.setVolume(clampVolume(value))
+  );
 
   const userSounds = () => state.sounds.filter(sound => sound.source === 'user');
   const builtInSounds = () => state.sounds.filter(sound => sound.source === 'builtin');
-  const availableToModel = sound => !state.excluded.includes(sound.id);
+  const availableToModel = sound => sound.suppressed !== true && !state.excluded.includes(sound.id);
   const soundSlot = sound => (sound?.loop === true ? 'music' : 'effects');
-  const isScratchDirty = () => state.scratch !== state.scratchOriginal;
-  const scratchSlot = () => (loopFromScratch(state.scratch) ? 'music' : 'effects');
+  const scratchBlocks = () => parseSoundBlocks(state.scratch);
+  const firstScratchBlock = () => scratchBlocks()[0] || null;
+  const scratchSlot = () => (splitSoundTitle(firstScratchBlock()?.title).loop ? 'music' : 'effects');
   const isScratchPlaying = () => state.slots[scratchSlot()]?.id === 'scratch';
-
-  function hasScratchCode() {
-    try {
-      return Boolean(parseScratch(state.scratch).code);
-    } catch {
-      return false;
-    }
-  }
-
-  function scratchSourceLabel() {
-    if (state.selectedSource === 'builtin') return 'built-in';
-    if (state.selectedSource === 'user') return 'yours';
-    return '';
-  }
-
-  function canSave() {
-    if (state.saving || !hasScratchCode()) return false;
-    return isScratchDirty() || !state.selectedId || state.selectedSource === 'builtin';
-  }
 
   function findSound(id) {
     return state.sounds.find(sound => sound.id === id) || null;
@@ -341,10 +353,11 @@ export async function setup(api, extension) {
   }
 
   function toggleModel(sound) {
+    if (sound.suppressed) return;
     if (availableToModel(sound)) {
-      saveExcluded(state.excluded.filter(id => id !== sound.id));
-    } else {
       saveExcluded([...state.excluded, sound.id]);
+    } else {
+      saveExcluded(state.excluded.filter(id => id !== sound.id));
     }
     refreshTool();
   }
@@ -355,11 +368,8 @@ export async function setup(api, extension) {
     const known = new Set(state.sounds.map(sound => sound.id));
     const kept = state.excluded.filter(id => known.has(id));
     if (kept.length !== state.excluded.length) state.excluded = kept;
-    if (state.selectedId && !known.has(state.selectedId)) {
-      state.selectedId = '';
-      state.selectedSource = '';
-    }
     refreshTool();
+    refreshChatSounds();
     scheduleLibraryPoll();
   }
 
@@ -462,6 +472,7 @@ export async function setup(api, extension) {
       record.icon.className = `strudel-icon ${playing ? 'strudel-icon-stop' : 'strudel-icon-play'}`;
       record.button.title = playing ? 'Stop' : 'Play';
       record.button.setAttribute('aria-label', playing ? 'Stop' : 'Play');
+      record.editButton.classList.toggle('strudel-hidden', !settings.showEditButton);
     }
   }
 
@@ -495,12 +506,13 @@ export async function setup(api, extension) {
     editButton.title = 'Open in Strudel editor';
     editButton.setAttribute('aria-label', 'Open in Strudel editor');
     const editIcon = document.createElement('span');
-    editIcon.className = 'icon icon-rename';
+    editIcon.className = 'icon icon-strudel-editing';
     editIcon.setAttribute('aria-hidden', 'true');
     editButton.append(editIcon);
 
     actions.prepend(button, editButton);
     codeBlocks.set(id, { id, code, frame, button, editButton, icon });
+    syncCodeBlockButtons();
   }
 
   function scanCodeBlocks(root) {
@@ -527,15 +539,18 @@ export async function setup(api, extension) {
     });
   }
 
-  function openCodeInEditor(record) {
-    const code = record.code.textContent ?? '';
-    if (isScratchDirty() && !window.confirm('Discard unsaved changes in the scratchpad?')) return;
-    state.selectedId = '';
-    state.selectedSource = '';
-    state.scratch = code;
-    state.scratchOriginal = code;
+  function openEditor(text) {
+    state.scratch = String(text ?? '');
     state.scratchError = '';
-    api.ui.openSettingsPanel(extension.id);
+    api.ui.openTemporaryTab({
+      label: 'Sound',
+      icon: 'icon-strudel-editing',
+      component: SoundEditor
+    });
+  }
+
+  function openCodeInEditor(record) {
+    openEditor(record.code.textContent ?? '');
   }
 
   function stopDetachedCodeBlocks() {
@@ -595,55 +610,31 @@ export async function setup(api, extension) {
     });
   }
 
-  function selectSound(sound) {
-    if (state.selectedId === sound.id) return;
-    if (isScratchDirty() && !window.confirm('Discard unsaved changes in the scratchpad?')) return;
-    state.selectedId = sound.id;
-    state.selectedSource = sound.source;
-    state.scratch = formatScratch(sound.title, sound.code);
-    state.scratchOriginal = state.scratch;
-    state.scratchError = '';
+  function isRowPlaying(sound) {
+    const active = state.slots[soundSlot(sound)];
+    if (!active) return false;
+    if (sound.source === 'chat') return active.partId === sound.playId;
+    return !active.partId && active.id === sound.id;
   }
 
-  function newScratch() {
-    if (isScratchDirty() && !window.confirm('Discard unsaved changes in the scratchpad?')) return;
-    state.selectedId = '';
-    state.selectedSource = '';
-    state.scratch = SCRATCH_TEMPLATE;
-    state.scratchOriginal = SCRATCH_TEMPLATE;
-    state.scratchError = '';
-  }
-
-  function playScratch() {
-    state.scratchError = '';
-    let parsed;
-    try {
-      parsed = parseScratch(state.scratch);
-    } catch (error) {
-      state.scratchError = errorMessage(error);
+  function toggleRowSound(sound) {
+    const slot = soundSlot(sound);
+    if (isRowPlaying(sound)) {
+      stopSlot(slot);
       return;
     }
-    if (!parsed.code) {
-      state.scratchError = 'Add some code to play';
+    if (!sound.code.trim()) {
+      api.ui.toast.error('This sound has no code yet.', 'Strudel');
       return;
     }
-    const title = splitSoundTitle(parsed.title);
-    playSound({ id: 'scratch', name: title.title, title: parsed.title, code: parsed.code }, title.loop ? 'music' : 'effects').catch(error => {
-      state.scratchError = errorMessage(error);
+    const partId = sound.source === 'chat' ? sound.playId : '';
+    playSound({ id: sound.id || partId, name: sound.name, title: sound.title, code: sound.code, loop: sound.loop === true }, slot, partId).catch(error => {
+      api.ui.toast.error(errorMessage(error), 'Strudel');
     });
   }
 
-  function onVolume(event) {
-    const next = clampVolume(Number(event.target.value) / 100);
-    state.volume = next;
-    player.setVolume(next);
-  }
-
-  function saveVolume() {
-    stored = { ...stored, volume: state.volume };
-    api.storage.set(extension.id, stored).catch(error => {
-      api.ui.toast.error(`Could not save Strudel volume: ${errorMessage(error)}`, 'Strudel');
-    });
+  function editRowSound(sound) {
+    openEditor(sound.editText || formatScratch(sound.title, sound.code));
   }
 
   function remapExclusions(entries, previousUserSounds, nextUserSounds) {
@@ -680,16 +671,29 @@ export async function setup(api, extension) {
     return nextUser;
   }
 
+  function toggleScratchPlayback() {
+    const block = firstScratchBlock();
+    if (!block || !block.code) {
+      state.scratchError = 'Add some code to play';
+      return '';
+    }
+    const slot = splitSoundTitle(block.title).loop ? 'music' : 'effects';
+    if (state.slots[slot]?.id === 'scratch') {
+      stopSlot(slot);
+      return '';
+    }
+    state.scratchError = '';
+    const title = splitSoundTitle(block.title);
+    playSound({ id: 'scratch', name: title.title, title: block.title, code: firstBlockSource(state.scratch), loop: title.loop }, slot).catch(error => {
+      state.scratchError = errorMessage(error);
+    });
+    return slot;
+  }
+
   async function saveScratch() {
     if (state.saving) return;
-    let parsed;
-    try {
-      parsed = parseScratch(state.scratch);
-    } catch (error) {
-      state.scratchError = errorMessage(error);
-      return;
-    }
-    if (!parsed.code) {
+    const blocks = scratchBlocks();
+    if (!blocks.length) {
       state.scratchError = 'Add some code before saving';
       return;
     }
@@ -698,30 +702,26 @@ export async function setup(api, extension) {
       title: sound.title,
       code: sound.code
     }));
-    const existing = state.selectedId
-      ? entries.find(entry => entry.originalId === state.selectedId)
-      : null;
-    if (existing) {
-      existing.title = parsed.title;
-      existing.code = parsed.code;
-    } else {
+    for (const block of blocks) {
+      const title = block.title.trim() || 'Untitled';
+      const key = soundTitleKey(title);
+      const existing = entries.find(entry => soundTitleKey(entry.title) === key);
+      if (existing) {
+        existing.title = title;
+        existing.code = block.code;
+        continue;
+      }
       if (entries.length >= TOTAL_SOUND_LIMIT) {
         state.scratchError = `At most ${TOTAL_SOUND_LIMIT} sounds can be saved`;
         return;
       }
-      entries.push({ originalId: '', title: parsed.title, code: parsed.code });
+      entries.push({ originalId: '', title, code: block.code });
     }
     state.saving = true;
     state.scratchError = '';
     try {
-      const nextUser = await saveUserList(entries);
-      const saved = existing ? nextUser[entries.indexOf(existing)] : nextUser[nextUser.length - 1];
-      if (!saved) return;
-      state.selectedId = saved.id;
-      state.selectedSource = 'user';
-      state.scratch = formatScratch(saved.title, saved.code);
-      state.scratchOriginal = state.scratch;
-      state.tab = 'user';
+      await saveUserList(entries);
+      state.soundTab = 'user';
     } catch (error) {
       state.scratchError = errorMessage(error);
     } finally {
@@ -738,11 +738,6 @@ export async function setup(api, extension) {
         .filter(item => item.id !== sound.id)
         .map(item => ({ originalId: item.id, title: item.title, code: item.code }));
       await saveUserList(entries);
-      if (state.selectedId === sound.id) {
-        state.selectedId = '';
-        state.selectedSource = '';
-        state.scratchOriginal = state.scratch;
-      }
     } catch (error) {
       api.ui.toast.error(errorMessage(error), 'Strudel');
     } finally {
@@ -765,6 +760,60 @@ export async function setup(api, extension) {
       };
     }
     return findSound(data.id) || findByName(data.name) || findByName(parseArguments(part).name);
+  }
+
+  function collectChatSounds(messages) {
+    const result = [];
+    const seen = new Set();
+    for (const message of Array.isArray(messages) ? messages : []) {
+      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      for (const part of parts) {
+        if (part?.type !== 'tool') continue;
+        if (part.name === 'compose') {
+          const args = parseArguments(part);
+          const parsed = parseCompose(typeof args.code === 'string' ? args.code : '');
+          if (!parsed.code) continue;
+          const key = `compose:${parsed.title}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const title = parsed.loop ? `${parsed.title}; music=1` : parsed.title;
+          result.push({
+            key,
+            id: part.data?.id || '',
+            name: parsed.title,
+            title,
+            code: parsed.code,
+            loop: parsed.loop,
+            playId: part.data?.playId || part.data?.id || '',
+            source: 'chat',
+            editText: formatScratch(title, parsed.code)
+          });
+          continue;
+        }
+        if (part.name !== 'playsound') continue;
+        const sound = resolvePartSound(part);
+        if (!sound) continue;
+        const key = `playsound:${sound.name}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push({
+          key,
+          id: sound.id,
+          name: sound.name,
+          title: sound.title,
+          code: sound.code,
+          loop: sound.loop === true,
+          playId: part.data?.playId || part.data?.id || sound.id,
+          source: 'chat',
+          editText: formatScratch(sound.title, sound.code)
+        });
+      }
+    }
+    return result;
+  }
+
+  function refreshChatSounds() {
+    state.chatSounds = collectChatSounds(chatMessages);
   }
 
   const PlaySoundPart = {
@@ -794,8 +843,15 @@ export async function setup(api, extension) {
         return this.data.missing === true || (!this.data.compose && !this.available);
       },
       playing() {
-        const partId = this.data.playId || this.data.id;
-        return Boolean(partId) && state.slots[this.slot]?.partId === partId;
+        return Boolean(this.partId) && state.slots[this.slot]?.partId === this.partId;
+      },
+      showEditButton() {
+        return settings.showEditButton;
+      },
+      editText() {
+        if (this.missing) return '';
+        const sound = resolvePartSound(this.part);
+        return sound ? formatScratch(sound.title, sound.code) : '';
       }
     },
     methods: {
@@ -811,6 +867,10 @@ export async function setup(api, extension) {
           return;
         }
         previewSound(sound, this.partId);
+      },
+      edit() {
+        if (!this.editText) return;
+        openEditor(this.editText);
       }
     },
     template: `
@@ -827,6 +887,16 @@ export async function setup(api, extension) {
         </button>
         <span class="strudel-play-name">{{ title }}</span>
         <span v-if="looping" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
+        <button
+          v-if="showEditButton && editText"
+          type="button"
+          class="strudel-pill-edit"
+          title="Edit sound"
+          aria-label="Edit sound"
+          @click.stop="edit"
+        >
+          <span class="icon icon-strudel-editing" aria-hidden="true"></span>
+        </button>
       </div>
     `
   };
@@ -899,62 +969,39 @@ export async function setup(api, extension) {
     }
   };
 
-  function libraryText() {
-    const library = state.library;
-    if (library.status === 'ready') {
-      return `Strudel ${library.version} is downloaded and served by this server. Samples and GM instruments load from Strudel sources when you first play.`;
-    }
-    if (library.status === 'building') return `Downloading Strudel ${library.version}...`;
-    if (library.status === 'disabled') return 'Strudel library downloads are disabled on this server.';
-    if (library.status === 'error') return `The Strudel library could not be downloaded: ${library.error}`;
-    return 'The Strudel library will download when the server prepares it.';
-  }
-
-  const StrudelSettings = {
+  const SoundPanel = {
     computed: {
       state() {
         return state;
       },
-      tabSounds() {
-        return state.tab === 'user' ? userSounds() : builtInSounds();
+      loading() {
+        return state.loading;
       },
-      volumePercent() {
-        return Math.round(state.volume * 100);
+      listSounds() {
+        if (state.soundTab === 'user') return userSounds();
+        if (state.soundTab === 'chat') return state.chatSounds;
+        if (state.soundTab === 'character') return [];
+        return builtInSounds();
       },
-      scratchTitle() {
-        return titleFromScratch(state.scratch);
-      },
-      scratchLoop() {
-        return loopFromScratch(state.scratch);
-      },
-      saveTitle() {
-        return state.selectedSource === 'builtin' ? 'Save as my sound' : 'Save';
-      },
-      scratchSourceLabel() {
-        return scratchSourceLabel();
-      },
-      scratchDirty() {
-        return isScratchDirty();
-      },
-      scratchHasCode() {
-        return hasScratchCode();
-      },
-      canSave() {
-        return canSave();
-      },
-      scratchPlaying() {
-        return isScratchPlaying();
-      },
-      libraryText() {
-        return libraryText();
+      emptyMessage() {
+        if (state.soundTab === 'user') return 'No sounds of your own yet. Use the editor to create one.';
+        if (state.soundTab === 'chat') return 'No sounds have been played in this chat.';
+        if (state.soundTab === 'character') return 'Sounds from character cards are not supported yet.';
+        return 'No shipped sounds.';
       }
     },
     methods: {
       setTab(tab) {
-        state.tab = tab;
+        state.soundTab = tab;
       },
-      isSelected(sound) {
-        return state.selectedId === sound.id;
+      isRowPlaying(sound) {
+        return isRowPlaying(sound);
+      },
+      toggleRowSound(sound) {
+        toggleRowSound(sound);
+      },
+      editRowSound(sound) {
+        editRowSound(sound);
       },
       availableToModel(sound) {
         return availableToModel(sound);
@@ -962,62 +1009,17 @@ export async function setup(api, extension) {
       toggleModel(sound) {
         toggleModel(sound);
       },
-      selectSound(sound) {
-        selectSound(sound);
-      },
-      newScratch() {
-        newScratch();
-      },
-      saveScratch() {
-        saveScratch();
-      },
-      toggleScratch() {
-        if (isScratchPlaying()) stopSlot(scratchSlot());
-        else playScratch();
-      },
-      stopSlot(slot) {
-        stopSlot(slot);
-      },
       deleteSound(sound) {
         deleteSound(sound);
       },
-      onVolume(event) {
-        onVolume(event);
-      },
-      saveVolume() {
-        saveVolume();
+      stopSlot(slot) {
+        stopSlot(slot);
       }
     },
     template: `
-      <div class="strudel-settings">
-        <div v-if="state.error" class="ui-card strudel-error-card">{{ state.error }}</div>
-        <section class="ui-card strudel-scratch">
-          <header class="strudel-scratch-head">
-            <div class="strudel-scratch-title">
-              <span class="strudel-scratch-name">{{ scratchTitle }}</span>
-              <span v-if="scratchLoop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
-              <span v-if="scratchSourceLabel" class="strudel-tag">{{ scratchSourceLabel }}</span>
-              <span v-if="scratchDirty" class="strudel-tag strudel-dirty">unsaved</span>
-            </div>
-            <div class="strudel-scratch-actions">
-              <button
-                type="button"
-                class="strudel-icon-button"
-                :title="scratchPlaying ? 'Stop' : 'Play'"
-                :aria-label="scratchPlaying ? 'Stop' : 'Play'"
-                :disabled="!scratchPlaying && !scratchHasCode"
-                @click="toggleScratch"
-              >
-                <span class="strudel-icon" :class="scratchPlaying ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="strudel-icon-button" :title="saveTitle" :aria-label="saveTitle" :disabled="!canSave" @click="saveScratch">
-                <span class="strudel-icon strudel-icon-save" aria-hidden="true"></span>
-              </button>
-            </div>
-          </header>
-          <textarea v-model="state.scratch" class="strudel-scratch-code" rows="10" spellcheck="false" aria-label="Sound scratchpad"></textarea>
-          <p v-if="state.scratchError || state.playerError" class="strudel-error">{{ state.scratchError || state.playerError }}</p>
-          <div class="strudel-slots">
+      <div class="strudel-sound-panel">
+        <div class="panel-body strudel-sound-body">
+          <div class="strudel-playing">
             <div class="strudel-slot" :class="{ active: state.slots.music }">
               <span class="strudel-slot-label">Music</span>
               <span class="strudel-slot-name">{{ state.slots.music ? state.slots.music.name : 'idle' }}</span>
@@ -1033,76 +1035,341 @@ export async function setup(api, extension) {
               </button>
             </div>
           </div>
-        </section>
-        <div class="ui-card strudel-volume">
-          <div class="strudel-volume-head">
-            <span>Volume</span>
-            <span class="strudel-volume-value">{{ volumePercent }}%</span>
+          <div v-if="state.error" class="ui-card strudel-error-card">{{ state.error }}</div>
+          <div class="edit-tabs strudel-sound-tabs" role="tablist" aria-label="Sound source">
+            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'shipped' }" :aria-selected="state.soundTab === 'shipped'" title="Shipped sounds" @click="setTab('shipped')">
+              <span class="icon icon-strudel-shipped" aria-hidden="true"></span>
+              Shipped
+            </button>
+            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'user' }" :aria-selected="state.soundTab === 'user'" title="Your sounds" @click="setTab('user')">
+              <span class="icon icon-strudel-user" aria-hidden="true"></span>
+              Yours
+            </button>
+            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'character' }" :aria-selected="state.soundTab === 'character'" title="Sounds from the character card" @click="setTab('character')">
+              <span class="icon icon-strudel-character" aria-hidden="true"></span>
+              Card
+            </button>
+            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'chat' }" :aria-selected="state.soundTab === 'chat'" title="Sounds found in this chat" @click="setTab('chat')">
+              <span class="icon icon-strudel-chat" aria-hidden="true"></span>
+              Chat
+            </button>
           </div>
-          <input type="range" min="0" max="100" step="1" :value="volumePercent" aria-label="Strudel volume" @input="onVolume" @change="saveVolume">
-        </div>
-        <section class="ui-card strudel-list">
-          <div class="strudel-list-head">
-            <div class="edit-tabs strudel-tabs" role="tablist" aria-label="Sound source">
-              <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.tab === 'builtin' }" :aria-selected="state.tab === 'builtin'" @click="setTab('builtin')">Built-in</button>
-              <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.tab === 'user' }" :aria-selected="state.tab === 'user'" @click="setTab('user')">Yours</button>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm" @click="newScratch">New</button>
-          </div>
-          <p v-if="state.loading" class="strudel-note">Loading sounds...</p>
-          <div v-else-if="tabSounds.length" class="strudel-rows">
+          <p v-if="loading" class="strudel-note">Loading sounds...</p>
+          <div v-else-if="listSounds.length" class="strudel-rows">
             <div
-              v-for="(sound, soundIndex) in tabSounds"
-              :key="sound.id"
+              v-for="sound in listSounds"
+              :key="sound.key || sound.id"
               class="strudel-row"
-              :class="{ selected: isSelected(sound) }"
-              role="button"
-              tabindex="0"
-              @click="selectSound(sound)"
-              @keydown.enter.prevent="selectSound(sound)"
-              @keydown.space.prevent="selectSound(sound)"
+              :title="sound.suppressed ? 'Replaced by your sound with the same name. Only yours can be available to the model.' : null"
             >
-              <label class="strudel-check" title="Allow the model to play this sound">
-                <input
-                  type="checkbox"
-                  :checked="availableToModel(sound)"
-                  :aria-labelledby="'strudel-sound-label-' + soundIndex"
-                  @click.stop
-                  @change="toggleModel(sound)"
-                >
-              </label>
-              <span :id="'strudel-sound-label-' + soundIndex" class="strudel-row-title">{{ sound.name }}</span>
+              <button
+                type="button"
+                class="strudel-row-action strudel-row-play"
+                :class="{ 'is-active': isRowPlaying(sound) }"
+                :title="isRowPlaying(sound) ? 'Stop' : 'Play'"
+                :aria-label="isRowPlaying(sound) ? 'Stop' : 'Play'"
+                :disabled="!sound.code.trim()"
+                @click.stop="toggleRowSound(sound)"
+              >
+                <span class="strudel-icon" :class="isRowPlaying(sound) ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
+              </button>
+              <span class="strudel-row-title" :class="{ 'is-suppressed': sound.suppressed }">{{ sound.name }}</span>
               <span v-if="sound.loop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
               <span v-if="!sound.code.trim()" class="strudel-tag">empty</span>
               <span class="strudel-row-fill" aria-hidden="true"></span>
               <button
+                v-if="sound.source !== 'character'"
+                type="button"
+                class="strudel-row-action"
+                title="Edit sound"
+                aria-label="Edit sound"
+                @click.stop="editRowSound(sound)"
+              >
+                <span class="icon icon-strudel-editing" aria-hidden="true"></span>
+              </button>
+              <button
                 v-if="sound.source === 'user'"
                 type="button"
-                class="strudel-trash"
+                class="strudel-row-action strudel-row-delete"
                 :aria-label="'Delete ' + sound.name"
                 title="Delete sound"
                 @click.stop="deleteSound(sound)"
               >
                 <span class="icon icon-delete" aria-hidden="true"></span>
               </button>
+              <button
+                v-if="sound.source === 'builtin' || sound.source === 'user'"
+                type="button"
+                class="strudel-row-action strudel-model-toggle"
+                :class="{ 'is-on': availableToModel(sound) }"
+                :aria-pressed="availableToModel(sound)"
+                :disabled="sound.suppressed"
+                :title="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
+                :aria-label="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
+                @click.stop="toggleModel(sound)"
+              >
+                <span class="icon icon-strudel-llm" aria-hidden="true"></span>
+              </button>
             </div>
           </div>
-          <p v-else class="strudel-note">{{ state.tab === 'user' ? 'No sounds of your own yet. Edit the scratchpad and press Save.' : 'No built-in sounds.' }}</p>
-        </section>
-        <p class="strudel-note strudel-library">{{ libraryText }}</p>
+          <p v-else class="strudel-note">{{ emptyMessage }}</p>
+        </div>
+      </div>
+    `
+  };
+
+  const SoundEditor = {
+    data() {
+      return {
+        highlights: [],
+        highlightSlot: '',
+        highlightFrame: 0,
+        highlightTick: 0,
+        highlightSignature: '',
+        overlayHidden: true
+      };
+    },
+    created() {
+      this.resizeObserver = null;
+    },
+    computed: {
+      state() {
+        return state;
+      },
+      scratchPlaying() {
+        return isScratchPlaying();
+      },
+      canPlay() {
+        return Boolean(firstScratchBlock()?.code);
+      },
+      canSave() {
+        return !state.saving && state.scratch.trim().length > 0;
+      },
+      segments() {
+        const text = state.scratch;
+        if (!text || !this.highlights.length) return [{ text, active: false }];
+        const segments = [];
+        let cursor = 0;
+        for (const range of this.highlights) {
+          if (range.start > cursor) segments.push({ text: text.slice(cursor, range.start), active: false });
+          const start = Math.max(cursor, range.start);
+          if (range.end > start) segments.push({ text: text.slice(start, range.end), active: true });
+          cursor = Math.max(cursor, range.end);
+        }
+        if (cursor < text.length) segments.push({ text: text.slice(cursor), active: false });
+        return segments;
+      }
+    },
+    mounted() {
+      this.$nextTick(() => {
+        this.measureOverlay();
+        if (typeof ResizeObserver !== 'undefined' && this.$refs.code) {
+          this.resizeObserver = new ResizeObserver(() => this.measureOverlay());
+          this.resizeObserver.observe(this.$refs.code);
+        }
+        window.addEventListener('resize', this.measureOverlay);
+      });
+    },
+    beforeUnmount() {
+      this.stopHighlighting();
+      if (this.resizeObserver) {
+        this.resizeObserver.disconnect();
+        this.resizeObserver = null;
+      }
+      window.removeEventListener('resize', this.measureOverlay);
+    },
+    methods: {
+      toggleScratch() {
+        const slot = toggleScratchPlayback();
+        if (slot) this.startHighlighting(slot);
+        else this.stopHighlighting();
+      },
+      saveScratch() {
+        saveScratch();
+      },
+      onEditorInput() {
+        this.stopHighlighting();
+        this.$nextTick(() => this.measureOverlay());
+      },
+      measureOverlay() {
+        const code = this.$refs.code;
+        const overlay = this.$refs.overlay;
+        if (!code || !overlay) return;
+        const width = code.clientWidth;
+        const height = code.clientHeight;
+        if (!width || !height) return;
+        if (overlay.style.width !== `${width}px`) overlay.style.width = `${width}px`;
+        if (overlay.style.height !== `${height}px`) overlay.style.height = `${height}px`;
+        this.syncScroll();
+      },
+      syncScroll() {
+        const code = this.$refs.code;
+        const overlay = this.$refs.overlay;
+        if (!code || !overlay) return;
+        overlay.scrollTop = code.scrollTop;
+        overlay.scrollLeft = code.scrollLeft;
+      },
+      startHighlighting(slot) {
+        this.stopHighlighting();
+        this.highlightSlot = slot;
+        this.highlightTick = 0;
+        this.highlightFrame = requestAnimationFrame(this.tickHighlight);
+      },
+      stopHighlighting() {
+        if (this.highlightFrame) cancelAnimationFrame(this.highlightFrame);
+        this.highlightFrame = 0;
+        this.highlightSlot = '';
+        this.highlightTick = 0;
+        this.highlightSignature = '';
+        this.highlights = [];
+      },
+      tickHighlight(time) {
+        this.highlightFrame = requestAnimationFrame(this.tickHighlight);
+        if (time - this.highlightTick < 33) return;
+        this.highlightTick = time;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (!this.highlightSlot) {
+          this.stopHighlighting();
+          return;
+        }
+        if (state.slots[this.highlightSlot]?.id !== 'scratch') {
+          this.stopHighlighting();
+          return;
+        }
+        if (!this.$el || this.$el.offsetParent === null) {
+          this.overlayHidden = true;
+          return;
+        }
+        if (this.overlayHidden) {
+          this.overlayHidden = false;
+          this.$nextTick(() => this.measureOverlay());
+        }
+        const text = state.scratch;
+        const ranges = player.activeLocations(this.highlightSlot)
+          .map(range => ({ start: Math.max(0, range.start), end: Math.min(text.length, range.end) }))
+          .filter(range => range.end > range.start);
+        const signature = ranges.map(range => `${range.start}:${range.end}`).join(',');
+        if (signature === this.highlightSignature) return;
+        this.highlightSignature = signature;
+        this.highlights = ranges;
+      }
+    },
+    template: `
+      <div class="strudel-editor">
+        <div class="strudel-editor-field">
+          <textarea ref="code" v-model="state.scratch" class="strudel-editor-code" spellcheck="false" aria-label="Sound editor" @scroll="syncScroll" @input="onEditorInput"></textarea>
+          <div ref="overlay" class="strudel-editor-overlay" aria-hidden="true">
+            <span v-for="(segment, index) in segments" :key="index" :class="{ 'strudel-editor-highlight': segment.active }">{{ segment.text }}</span>
+          </div>
+        </div>
+        <div class="strudel-editor-actions">
+          <button type="button" class="strudel-icon-button" :title="scratchPlaying ? 'Stop' : 'Play'" :aria-label="scratchPlaying ? 'Stop' : 'Play'" :disabled="!scratchPlaying && !canPlay" @click="toggleScratch">
+            <span class="strudel-icon" :class="scratchPlaying ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="strudel-icon-button" title="Save" aria-label="Save" :disabled="!canSave" @click="saveScratch">
+            <span class="icon icon-strudel-save" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p v-if="state.scratchError || state.playerError" class="strudel-error">{{ state.scratchError || state.playerError }}</p>
+      </div>
+    `
+  };
+
+  const StrudelSettings = {
+    computed: {
+      volumeValue() {
+        return Math.round(settingsState.draft.volume * 100);
+      },
+      volumeChanged() {
+        return settingsState.changed('volume');
+      },
+      showEditButton() {
+        return settingsState.draft.showEditButton;
+      },
+      editChanged() {
+        return settingsState.changed('showEditButton');
+      },
+      showSoundTab() {
+        return settingsState.draft.showSoundTab;
+      },
+      soundTabChanged() {
+        return settingsState.changed('showSoundTab');
+      }
+    },
+    methods: {
+      setVolume(value) {
+        const percent = Number(value);
+        if (!Number.isFinite(percent)) return;
+        settingsState.draft.volume = clampVolume(percent / 100);
+      },
+      toggleEditButton(event) {
+        settingsState.draft.showEditButton = event.target.checked;
+      },
+      toggleSoundTab(event) {
+        settingsState.draft.showSoundTab = event.target.checked;
+      }
+    },
+    template: `
+      <div class="settings-options">
+        <label class="ui-card settings-field" :class="{ 'changed-field': volumeChanged }">
+          <span class="settings-field-head"><span>Volume</span></span>
+          <slider-input :model-value="volumeValue" :min="0" :max="100" :step="1" input-label="Strudel volume" @update:model-value="setVolume"></slider-input>
+          <small>Controls every Strudel sound played in chat.</small>
+        </label>
+        <label class="option-card settings-option" :class="{ 'changed-field': editChanged }">
+          <input type="checkbox" :checked="showEditButton" aria-label="Show edit button" @change="toggleEditButton">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Show edit button</span>
+            <span class="settings-option-description">Shows edit actions on in-chat sound pills and Strudel code blocks.</span>
+          </span>
+        </label>
+        <label class="option-card settings-option" :class="{ 'changed-field': soundTabChanged }">
+          <input type="checkbox" :checked="showSoundTab" aria-label="Show SOUND tab" @change="toggleSoundTab">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Show SOUND tab</span>
+            <span class="settings-option-description">Adds the SOUND panel to the right sidebar.</span>
+          </span>
+        </label>
       </div>
     `
   };
 
   const disposers = [
     api.ui.registerSettingsPanel({ extension, component: StrudelSettings, order: 80 }),
+    api.ui.registerRightSidebarTab({
+      id: 'strudel.sounds',
+      label: 'SOUND',
+      icon: 'icon-strudel-tab',
+      component: SoundPanel,
+      order: 20,
+      when: () => settings.showSoundTab
+    }),
     api.tools.register(composeTool),
-    api.events.on('messagesChanged', payload => stopMissingPillSounds(payload?.messages)),
-    api.events.on('chatOpened', () => stopPillSounds()),
-    api.events.on('chatClosed', () => stopPillSounds())
+    api.events.on('messagesChanged', payload => {
+      chatMessages = payload?.messages || api.messages.get() || [];
+      refreshChatSounds();
+      stopMissingPillSounds(chatMessages);
+    }),
+    api.events.on('chatOpened', payload => {
+      chatMessages = payload?.messages || api.messages.get() || [];
+      refreshChatSounds();
+      stopPillSounds();
+    }),
+    api.events.on('chatClosed', () => {
+      chatMessages = [];
+      refreshChatSounds();
+      stopPillSounds();
+    }),
+    settingsState.dispose
   ];
 
   await loadSounds();
+  try {
+    chatMessages = api.messages.get() || [];
+  } catch {
+    chatMessages = [];
+  }
+  refreshChatSounds();
   startCodeBlockActions();
   void player.prepare().catch(() => {});
 
@@ -1110,6 +1377,7 @@ export async function setup(api, extension) {
     disposeCodeBlockActions();
     if (loadTimer) clearTimeout(loadTimer);
     if (toolDispose) toolDispose();
+    stopVolumeWatch();
     stopAll();
     for (const dispose of disposers) dispose();
   };

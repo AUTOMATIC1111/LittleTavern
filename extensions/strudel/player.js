@@ -20,6 +20,9 @@ const MIN_PLAY_SECONDS = 0.4;
 const RELEASE_TAIL_SECONDS = 0.45;
 const PRELOAD_LIMIT = 128;
 const PRELOAD_TIMEOUT_MS = 8000;
+const AUDIO_LATENCY = 0.5;
+const MUSIC_ORBIT = 1;
+const EFFECTS_ORBIT = 2;
 
 function eventKey(hap) {
   const value = hap.value ?? {};
@@ -123,7 +126,7 @@ function patchAudioDecode() {
 
 function playbackSeconds(cycles, cps) {
   const rate = Number.isFinite(cps) && cps > 0 ? cps : 0.5;
-  return Math.min(MAX_PLAY_SECONDS, Math.max(MIN_PLAY_SECONDS, cycles / rate + RELEASE_TAIL_SECONDS));
+  return Math.min(MAX_PLAY_SECONDS, Math.max(MIN_PLAY_SECONDS, cycles / rate + RELEASE_TAIL_SECONDS + AUDIO_LATENCY));
 }
 
 async function preloadPattern(pattern, engine, cycles) {
@@ -174,7 +177,7 @@ async function preloadPattern(pattern, engine, cycles) {
   if (tasks.length) await Promise.all(tasks);
 }
 
-export function createStrudelPlayer(base) {
+export function createStrudelPlayer(base, soundfontBase = '') {
   let prepared = null;
   let warmed = null;
   let engineRef = null;
@@ -226,11 +229,12 @@ export function createStrudelPlayer(base) {
     } = webaudio;
     const { transpiler } = transpilerModule;
     const { miniAllStrings } = mini;
-    const { registerSoundfonts, getFontBufferSource } = soundfonts;
+    const { registerSoundfonts, getFontBufferSource, setSoundfontUrl } = soundfonts;
 
     patchAudioDecode();
     initAudioOnFirstClick();
     if (typeof miniAllStrings === 'function') miniAllStrings();
+    if (soundfontBase && typeof setSoundfontUrl === 'function') setSoundfontUrl(soundfontBase);
 
     const music = webaudioRepl({ transpiler });
     const effects = webaudioRepl({ transpiler });
@@ -302,6 +306,22 @@ export function createStrudelPlayer(base) {
     }
   }
 
+  function silenceOrbit(name) {
+    const controller = engineRef?.getSuperdoughAudioController?.();
+    if (!controller) return;
+    const id = name === 'music' ? MUSIC_ORBIT : EFFECTS_ORBIT;
+    const orbit = controller.nodes?.[id];
+    try {
+      orbit?.disconnect?.();
+    } catch {}
+    if (controller.nodes) delete controller.nodes[id];
+    const bus = controller.buses?.[id];
+    try {
+      bus?.disconnect?.();
+    } catch {}
+    if (controller.buses) delete controller.buses[id];
+  }
+
   function stopSlot(name) {
     const state = slots[name];
     if (!state) return;
@@ -312,8 +332,9 @@ export function createStrudelPlayer(base) {
     }
     const active = state.active;
     state.active = null;
-    if (active) active.finish();
+    if (active) active.finish(true);
     else engineRef?.repls[name]?.stop();
+    silenceOrbit(name);
   }
 
   function stop(name) {
@@ -326,8 +347,8 @@ export function createStrudelPlayer(base) {
   }
 
   async function play(sound, requestedSlot) {
-    const code = String(sound?.code ?? '').trim();
-    if (!code) throw new Error('This sound has no code to play');
+    const code = String(sound?.code ?? '');
+    if (!code.trim()) throw new Error('This sound has no code to play');
     const name = requestedSlot === 'music' || requestedSlot === 'effects'
       ? requestedSlot
       : (sound.loop === true ? 'music' : 'effects');
@@ -350,17 +371,18 @@ export function createStrudelPlayer(base) {
       throw new Error(message ? `Strudel could not evaluate this sound: ${message}` : 'Strudel could not evaluate this sound');
     }
 
-    const info = analyzePattern(pattern, engine);
+    const placed = pattern.orbit(name === 'music' ? MUSIC_ORBIT : EFFECTS_ORBIT);
+    const info = analyzePattern(placed, engine);
     if (info.missing.length) {
       throw new Error(`Unknown sound${info.missing.length === 1 ? '' : 's'}: ${info.missing.join(', ')}. Use a registered sample or GM instrument name.`);
     }
 
-    await preloadPattern(pattern, engine, Math.max(1, info.length));
+    await preloadPattern(placed, engine, Math.max(1, info.length));
     if (token !== state.token) return;
     repl.stop();
     const playable = name === 'music'
-      ? pattern
-      : pattern.filterHaps(hap => !hap.whole || Number(hap.whole.begin) < info.cutoff - 1e-9);
+      ? placed
+      : placed.filterHaps(hap => !hap.whole || Number(hap.whole.begin) < info.cutoff - 1e-9);
     await repl.setPattern(playable, true);
     if (token !== state.token) {
       repl.stop();
@@ -370,18 +392,56 @@ export function createStrudelPlayer(base) {
 
     const seconds = playbackSeconds(info.length, repl.scheduler?.cps);
     return new Promise(resolve => {
-      const finish = () => {
+      const finish = forced => {
+        if (!forced && state.token !== token) return;
         state.active = null;
         state.timer = 0;
         clearTimeout(timer);
         repl.stop();
         resolve();
       };
-      const timer = setTimeout(finish, seconds * 1000);
+      const timer = setTimeout(() => finish(false), seconds * 1000);
       state.timer = timer;
       state.active = { finish };
     });
   }
 
-  return { prepare, warm, play, stop, setVolume };
+  function activeLocations(name) {
+    if (name !== 'music' && name !== 'effects') return [];
+    const scheduler = engineRef?.repls?.[name]?.scheduler;
+    if (!scheduler?.pattern || !scheduler.started) return [];
+    try {
+      const now = scheduler.now() - AUDIO_LATENCY;
+      const haps = scheduler.pattern.queryArc(Math.max(0, now - 0.05), now + 0.05);
+      const ranges = [];
+      for (const hap of haps) {
+        if (!hap.whole) continue;
+        if (Number(hap.whole.begin) > now || Number(hap.endClipped) <= now) continue;
+        const locations = hap.context?.locations;
+        if (!Array.isArray(locations)) continue;
+        for (const location of locations) {
+          const start = Number(location?.start);
+          const end = Number(location?.end);
+          if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+            ranges.push({ start, end });
+          }
+        }
+      }
+      ranges.sort((left, right) => left.start - right.start);
+      const merged = [];
+      for (const range of ranges) {
+        const last = merged[merged.length - 1];
+        if (last && range.start <= last.end) {
+          if (range.end > last.end) last.end = range.end;
+        } else {
+          merged.push({ ...range });
+        }
+      }
+      return merged;
+    } catch {
+      return [];
+    }
+  }
+
+  return { prepare, warm, play, stop, setVolume, activeLocations };
 }

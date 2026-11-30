@@ -134,12 +134,12 @@ extensions/authors-note/client.js: chat author note left sidebar panel with dept
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history
 extensions/strudel/manifest.json: extension manifest for the Strudel sound player
-extensions/strudel/client.js: sounds settings scratchpad, built-in and user tabs, LLM visibility checkboxes, volume slider, independent music and effects slot strip, sound editing and deletion, the playsound and compose tools with loop markers, and play and open-in-editor actions on strudel fenced code blocks
-extensions/strudel/player.js: two independent Strudel repls sharing one audio context, lazy library initialization, sample map and soundfont prebake, pattern sound preloading, master volume, one-shot effect timing, and looping music
-extensions/strudel/server.js: sounds listing and user sound save routes, strudel library file serving, and the startup warm hook
-extensions/strudel/library.js: pinned Strudel module graph download, jsDelivr ESM import rewriting, sample map mirroring, cache build, and library status
-extensions/strudel/sounds.js: /// title parsing, music marker detection and stripping, recursive built-in sound discovery, user sounds.txt reading and atomic writing, stable sound ids, and display name deduplication
-extensions/strudel/style.css: settings scratchpad, tabs, slot strip, icon buttons, and the compact in-chat sound pill
+extensions/strudel/client.js: SOUND right sidebar tab with shipped, user, character card, and in-chat sound lists, LLM visibility toggles, independent music and effects playing pills, temporary sound editor tab with play, multi-title save, and live mini-notation highlighting, draft-based volume and visibility settings, the playsound and compose tools with loop markers, and play and open-in-editor actions on strudel fenced code blocks
+extensions/strudel/player.js: two independent Strudel repls sharing one audio context, separate music and effects orbits with immediate orbit silence on stop, a same-origin soundfont base, lazy library initialization, sample map and soundfont prebake, pattern sound preloading, master volume, one-shot effect timing, looping music, and latency-compensated active hap source-location reads for the editor highlighter
+extensions/strudel/server.js: sounds listing and user sound save routes, strudel library file serving, the same-origin soundfont proxy with an on-disk cache, and the startup warm hook
+extensions/strudel/library.js: pinned Strudel module graph download, jsDelivr ESM import rewriting, guarded core scheduler lookahead and latency patches, sample map mirroring, cache build, and library status
+extensions/strudel/sounds.js: /// title parsing, music marker detection and stripping, recursive built-in sound discovery, user sounds.txt reading and atomic writing, stable sound ids, display name deduplication, and suppression of shipped sounds replaced by a user sound with the same title
+extensions/strudel/style.css: sound tab icons, source tabs, playing pills, sound rows with play, LLM, edit, and delete actions, temporary editor layout with the live highlight overlay, settings fields, and the compact in-chat sound pill
 extensions/strudel/sounds/: built-in effect and music snippets in the /// title format, using ; music=1 for the music slot
 extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
@@ -181,6 +181,9 @@ tests/author-note.test.js: author note normalization and character card default 
 tests/artifact.test.js: artifact format parsing, lenient metadata, skin selection, fixture catalog resolution, tool registration, card arguments, and empty catalog setup tests
 tests/artifact-library.test.js: artifact source parsing, object synthesis, duplicate replacement, invalid entry skipping, foreign selector warnings, missing source handling, and catalog cache tests
 tests/storage.test.js: storage format, revision, backup, and path tests
+tests/strudel-sounds.test.js: shipped sound suppression by same-titled user sounds and unique shipped display names
+tests/strudel-editor.test.js: editor playback source keeps the title line and cuts before the second sound block
+tests/strudel-library.test.js: core scheduler lookahead patch and module patch guards
 tests/group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, and aggregate deletion tests
 tests/group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests

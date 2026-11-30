@@ -98,16 +98,24 @@ function slugTitle(title) {
 export function uniqueSoundNames(titles) {
   const used = new Set();
   return titles.map(value => {
-    const base = displaySoundTitle(value);
-    let name = base;
-    let suffix = 2;
-    while (used.has(name)) {
-      name = `${base} (${suffix})`;
-      suffix += 1;
-    }
+    const name = nextDisplayName(displaySoundTitle(value), used);
     used.add(name);
     return name;
   });
+}
+
+function nextDisplayName(base, used) {
+  let name = base;
+  let suffix = 2;
+  while (used.has(name)) {
+    name = `${base} (${suffix})`;
+    suffix += 1;
+  }
+  return name;
+}
+
+function displayNameKey(value) {
+  return displaySoundTitle(value).toLocaleLowerCase();
 }
 
 export function soundLoop(title) {
@@ -205,14 +213,28 @@ export async function saveUserSounds(dataDir, sounds) {
 }
 
 export function mergeSoundLists(userSounds, builtInSounds) {
-  const sounds = [
-    ...userSounds.map(sound => ({ ...sound, file: SOUND_FILE })),
-    ...builtInSounds
-  ];
-  const names = uniqueSoundNames(sounds.map(sound => sound.title));
-  return sounds.map((sound, index) => ({
+  const userNames = uniqueSoundNames(userSounds.map(sound => sound.title));
+  const users = userSounds.map((sound, index) => ({
     ...sound,
-    name: names[index],
+    file: SOUND_FILE,
+    name: userNames[index],
     loop: sound.loop === true || soundLoop(sound.title)
   }));
+  const used = new Set(users.map(sound => sound.name));
+  const replaced = new Map();
+  for (const sound of users) {
+    const key = displayNameKey(sound.title);
+    if (!replaced.has(key)) replaced.set(key, sound.name);
+  }
+  const builtins = builtInSounds.map(sound => {
+    const loop = sound.loop === true || soundLoop(sound.title);
+    const owner = replaced.get(displayNameKey(sound.title));
+    if (owner !== undefined) {
+      return { ...sound, name: owner, loop, suppressed: true };
+    }
+    const name = nextDisplayName(displaySoundTitle(sound.title), used);
+    used.add(name);
+    return { ...sound, name, loop };
+  });
+  return [...users, ...builtins];
 }
