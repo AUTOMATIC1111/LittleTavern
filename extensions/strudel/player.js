@@ -29,13 +29,18 @@ function eventKey(hap) {
   return [value.s, value.note, value.n, value.gain].map(part => (part === undefined ? '' : String(part))).join('|');
 }
 
-function missingSoundName(value, engine) {
+function resolveSoundName(value, engine) {
   const rawName = typeof value.s === 'string' && value.s ? value.s : '';
   if (!rawName) return '';
   const banked = typeof value.bank === 'string' && value.bank ? `${value.bank}_${rawName}` : '';
-  if (banked && engine.getSound(banked)) return '';
-  if (engine.getSound(rawName)) return '';
-  return banked || rawName;
+  if (banked && engine.getSound(banked)) return banked;
+  return rawName;
+}
+
+function missingSoundName(value, engine) {
+  const name = resolveSoundName(value, engine);
+  if (!name) return '';
+  return engine.getSound(name) ? '' : name;
 }
 
 function analyzePattern(pattern, engine) {
@@ -43,22 +48,27 @@ function analyzePattern(pattern, engine) {
   try {
     haps = pattern.queryArc(0, 64).filter(hap => hap.hasOnset());
   } catch {
-    return { cutoff: 4, length: 4, missing: [] };
+    return { cutoff: 4, length: 4, missing: [], sounds: [], events: 0 };
   }
 
   const missing = new Set();
+  const sounds = new Set();
   for (const hap of haps) {
-    const name = missingSoundName(hap.value ?? {}, engine);
+    const value = hap.value ?? {};
+    const name = missingSoundName(value, engine);
     if (name) missing.add(name);
+    const used = resolveSoundName(value, engine);
+    if (used) sounds.add(used);
   }
+  const report = { missing: [...missing], sounds: [...sounds], events: haps.length };
 
-  if (!haps.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, missing: [...missing] };
+  if (!haps.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, ...report };
 
   const events = haps
     .filter(hap => hap.whole)
     .map(hap => ({ begin: hap.whole.begin, end: hap.whole.end, key: eventKey(hap) }))
     .sort((a, b) => Number(a.begin) - Number(b.begin));
-  if (!events.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, missing: [...missing] };
+  if (!events.length) return { cutoff: MIN_PLAY_SECONDS, length: MIN_PLAY_SECONDS, ...report };
 
   const zero = events[0].begin.sub(events[0].begin);
   const candidates = new Map();
@@ -84,12 +94,12 @@ function analyzePattern(pattern, engine) {
     const length = Math.max(...events
       .filter(event => event.begin.lt(period))
       .map(event => Number(event.end)));
-    return { cutoff: Number(period), length: length > 0 ? length : Number(period), missing: [...missing] };
+    return { cutoff: Number(period), length: length > 0 ? length : Number(period), ...report };
   }
 
   const end = Math.max(...events.filter(event => event.begin.lt(8)).map(event => Number(event.end)));
   const length = end > 0 ? end : 4;
-  return { cutoff: length, length, missing: [...missing] };
+  return { cutoff: length, length, ...report };
 }
 
 function settleTask(task) {
@@ -238,6 +248,7 @@ export function createStrudelPlayer(base, soundfontBase = '') {
 
     const music = webaudioRepl({ transpiler });
     const effects = webaudioRepl({ transpiler });
+    const check = webaudioRepl({ transpiler });
     const hush = () => {
       music.stop();
       effects.stop();
@@ -246,7 +257,7 @@ export function createStrudelPlayer(base, soundfontBase = '') {
     await evalScope(core, mini, tonal, webaudio, { hush, evaluate });
 
     const engine = {
-      repls: { music, effects },
+      repls: { music, effects, check },
       getAudioContext,
       getSuperdoughAudioController,
       getSound,
@@ -304,6 +315,32 @@ export function createStrudelPlayer(base, soundfontBase = '') {
     if (context.state !== 'running') {
       throw new Error('Audio is blocked by the browser. Click anywhere on the page, then try again.');
     }
+  }
+
+  async function check(code, requestedSlot) {
+    const name = requestedSlot === 'music' ? 'music' : 'effects';
+    const engine = await warm();
+    const repl = engine.repls.check;
+    repl.stop();
+    repl.setCps(0.5);
+    const pattern = await repl.evaluate(code, false);
+    if (!pattern) {
+      const message = repl.state?.evalError?.message;
+      throw new Error(message ? `Strudel could not compile this code: ${message}` : 'Strudel could not compile this code');
+    }
+    const placed = pattern.orbit(name === 'music' ? MUSIC_ORBIT : EFFECTS_ORBIT);
+    const info = analyzePattern(placed, engine);
+    if (info.missing.length) {
+      throw new Error(`Unknown sound${info.missing.length === 1 ? '' : 's'}: ${info.missing.join(', ')}. Use a registered sample or GM instrument name.`);
+    }
+    const cps = Number(repl.scheduler?.cps);
+    const seconds = info.length / (Number.isFinite(cps) && cps > 0 ? cps : 0.5);
+    return {
+      slot: name,
+      seconds: Math.round(seconds * 10) / 10,
+      sounds: info.sounds,
+      events: info.events
+    };
   }
 
   function silenceOrbit(name) {
@@ -411,8 +448,10 @@ export function createStrudelPlayer(base, soundfontBase = '') {
     const scheduler = engineRef?.repls?.[name]?.scheduler;
     if (!scheduler?.pattern || !scheduler.started) return [];
     try {
-      const now = scheduler.now() - AUDIO_LATENCY;
-      const haps = scheduler.pattern.queryArc(Math.max(0, now - 0.05), now + 0.05);
+      const rate = Number.isFinite(scheduler.cps) && scheduler.cps > 0 ? scheduler.cps : 0.5;
+      const latency = Number.isFinite(scheduler.latency) ? scheduler.latency : AUDIO_LATENCY;
+      const now = Math.max(0, scheduler.now() - latency * rate);
+      const haps = scheduler.pattern.queryArc(now, now + 0.001);
       const ranges = [];
       for (const hap of haps) {
         if (!hap.whole) continue;
@@ -443,5 +482,5 @@ export function createStrudelPlayer(base, soundfontBase = '') {
     }
   }
 
-  return { prepare, warm, play, stop, setVolume, activeLocations };
+  return { prepare, warm, play, check, stop, setVolume, activeLocations };
 }

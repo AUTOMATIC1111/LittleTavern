@@ -477,7 +477,10 @@
                       <template v-if="segment.parts.length">
                         <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
                           <div v-if="part.type === 'reasoning' && draftReasoningOpen" class="reasoning-block">
-                            <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
+                            <div class="markdown-content reasoning-body">
+                              <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
+                              <div v-if="part.draft" v-html="part.draft"></div>
+                            </div>
                           </div>
                           <div v-else-if="part.type === 'text'" class="markdown-content message-body">
                             <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>

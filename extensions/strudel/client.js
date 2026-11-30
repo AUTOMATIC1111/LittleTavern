@@ -54,6 +54,12 @@ function formatScratch(title, code) {
   return body ? `/// ${name}\n${body}\n` : `/// ${name}\n`;
 }
 
+function formatSeconds(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
+}
+
 const LOOP_SUFFIX = /;\s*(?:music|looping|looing)\s*=\s*1\s*$/i;
 
 function splitSoundTitle(value) {
@@ -93,6 +99,10 @@ function parseSoundBlocks(text) {
 
 function soundTitleKey(value) {
   return splitSoundTitle(value).title.toLocaleLowerCase();
+}
+
+function loopTitle(title, loop) {
+  return loop ? `${title}; music=1` : title;
 }
 
 export function firstBlockSource(text) {
@@ -754,7 +764,7 @@ export async function setup(api, extension) {
       return {
         id: data.id || composePartId(part, parsed.code),
         name: parsed.title,
-        title: parsed.title,
+        title: loopTitle(parsed.title, parsed.loop),
         code: parsed.code,
         loop: parsed.loop
       };
@@ -776,7 +786,7 @@ export async function setup(api, extension) {
           const key = `compose:${parsed.title}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          const title = parsed.loop ? `${parsed.title}; music=1` : parsed.title;
+          const title = loopTitle(parsed.title, parsed.loop);
           result.push({
             key,
             id: part.data?.id || '',
@@ -821,6 +831,14 @@ export async function setup(api, extension) {
     computed: {
       data() {
         return this.part?.data && typeof this.part.data === 'object' ? this.part.data : {};
+      },
+      pending() {
+        return this.part?.pending === true;
+      },
+      pendingLabel() {
+        return typeof this.part?.pendingLabel === 'string' && this.part.pendingLabel
+          ? this.part.pendingLabel
+          : 'Composing';
       },
       title() {
         return this.data.name || this.data.title || parseArguments(this.part).name || 'Sound';
@@ -874,7 +892,10 @@ export async function setup(api, extension) {
       }
     },
     template: `
-      <div class="strudel-play">
+      <div v-if="pending" class="strudel-play" role="status">
+        <span class="strudel-play-pending">{{ pendingLabel }}</span>
+      </div>
+      <div v-else class="strudel-play">
         <button
           type="button"
           class="strudel-icon-button"
@@ -904,15 +925,14 @@ export async function setup(api, extension) {
   const composeTool = {
     id: COMPOSE_ID,
     name: 'compose',
-    inline: true,
-    inlineExample: '<compose>/// Bell\nnote("c5 e5 g5").s("gm_glockenspiel").room(0.6)</compose>',
     group: STRUDEL_GROUP,
     description: [
       'Compose and play a Strudel pattern in one step.',
       'Write the pattern code. Start with a /// title line. Add ; music=1 to that line to loop it in the music slot; otherwise it plays once in the effects slot.',
-      'The standard sample maps and GM instruments are available.'
+      'The standard sample maps and GM instruments are available.',
+      'The code is compiled before anything plays. The result says whether it compiled, how long the pattern lasts, and which sounds it uses. When it does not compile, nothing is played and the error says what to fix.'
     ].join('\n'),
-    summary: 'Compose and play arbitrary Strudel code.',
+    summary: 'Compose, compile, and play arbitrary Strudel code.',
     pendingLabel: 'Composing sound',
     parameters: {
       type: 'object',
@@ -928,34 +948,36 @@ export async function setup(api, extension) {
     component: PlaySoundPart,
     async execute(args, context) {
       const parsed = parseCompose(typeof args?.code === 'string' ? args.code : '');
-      const id = composePartId(context, parsed.code);
       if (!parsed.code) {
+        const message = 'Compose needs some Strudel code.';
         return {
-          content: 'Compose needs some Strudel code.',
-          data: { name: parsed.title, title: parsed.title, missing: true, compose: true }
+          content: message,
+          error: message,
+          data: { name: parsed.title, title: parsed.title, compose: true }
         };
       }
       const slot = parsed.loop ? 'music' : 'effects';
+      let info;
+      try {
+        info = await player.check(parsed.code, slot);
+      } catch (error) {
+        const message = errorMessage(error);
+        return {
+          content: `"${parsed.title}" failed validation. Nothing was played.\n${message}\nFix the code and call compose again.`,
+          error: message,
+          data: { name: parsed.title, title: parsed.title, loop: parsed.loop, slot, compose: true, compileError: message }
+        };
+      }
+      const id = composePartId(context, parsed.code);
       playSound({ id, name: parsed.title, title: parsed.title, code: parsed.code, loop: parsed.loop }, slot, id).catch(error => {
         api.ui.toast.error(errorMessage(error), 'Strudel');
       });
+      const length = formatSeconds(info.seconds);
+      const timing = length ? slot === 'music' ? ` (about ${length} per loop)` : ` (about ${length})` : '';
+      const sounds = info.sounds.length ? ` Sounds used: ${info.sounds.join(', ')}.` : '';
+      const silent = info.events > 0 ? '' : ' The pattern produced no audible events.';
       return {
-        content: slot === 'music' ? `Started looping "${parsed.title}".` : `Started "${parsed.title}".`,
-        data: { id, name: parsed.title, title: parsed.title, loop: parsed.loop, slot, compose: true, playId: id }
-      };
-    },
-    preview(args, part) {
-      const parsed = parseCompose(typeof args?.code === 'string' ? args.code : '');
-      if (!parsed.code) {
-        return {
-          content: '',
-          data: { name: parsed.title, title: parsed.title, missing: true, compose: true }
-        };
-      }
-      const slot = parsed.loop ? 'music' : 'effects';
-      const id = composePartId(part, parsed.code);
-      return {
-        content: slot === 'music' ? `Started looping "${parsed.title}".` : `Started "${parsed.title}".`,
+        content: `Compiled "${parsed.title}" and started it ${slot === 'music' ? 'looping' : 'once'}${timing}.${sounds}${silent}`,
         data: {
           id,
           name: parsed.title,
@@ -963,7 +985,9 @@ export async function setup(api, extension) {
           loop: parsed.loop,
           slot,
           compose: true,
-          playId: id
+          playId: id,
+          seconds: info.seconds,
+          sounds: info.sounds
         }
       };
     }
@@ -1021,14 +1045,14 @@ export async function setup(api, extension) {
         <div class="panel-body strudel-sound-body">
           <div class="strudel-playing">
             <div class="strudel-slot" :class="{ active: state.slots.music }">
-              <span class="strudel-slot-label">Music</span>
+              <span class="strudel-slot-label" title="Music" aria-label="Music"><span class="strudel-icon strudel-icon-music" aria-hidden="true"></span></span>
               <span class="strudel-slot-name">{{ state.slots.music ? state.slots.music.name : 'idle' }}</span>
               <button type="button" class="strudel-icon-button strudel-slot-stop" title="Stop music" aria-label="Stop music" :disabled="!state.slots.music" @click="stopSlot('music')">
                 <span class="strudel-icon strudel-icon-stop" aria-hidden="true"></span>
               </button>
             </div>
             <div class="strudel-slot" :class="{ active: state.slots.effects }">
-              <span class="strudel-slot-label">Effects</span>
+              <span class="strudel-slot-label" title="Effects" aria-label="Effects"><span class="strudel-icon strudel-icon-effects" aria-hidden="true"></span></span>
               <span class="strudel-slot-name">{{ state.slots.effects ? state.slots.effects.name : 'idle' }}</span>
               <button type="button" class="strudel-icon-button strudel-slot-stop" title="Stop effects" aria-label="Stop effects" :disabled="!state.slots.effects" @click="stopSlot('effects')">
                 <span class="strudel-icon strudel-icon-stop" aria-hidden="true"></span>

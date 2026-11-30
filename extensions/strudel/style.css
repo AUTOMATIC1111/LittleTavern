@@ -81,11 +81,27 @@
 }
 
 .strudel-slot-label {
+  display: flex;
   flex: 0 0 auto;
+  align-items: center;
   color: var(--muted);
-  font-size: 0.6rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+}
+
+.strudel-slot-label .strudel-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.strudel-slot.active .strudel-slot-label {
+  color: var(--text);
+}
+
+.strudel-icon-music {
+  --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M12%203v11.6a3.8%203.8%200%201%200%202.6%203.6V8.5l5.4-1.4V3L12%203Z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.strudel-icon-effects {
+  --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M2%2012c2.2-6%204.8-6%207%200s4.8%206%207%200%204.2-6%206%200v3.2c-2.2-6-3.8%200-6%203.2s-4.8%200-7-6-4.8%200-7%203.2V12Z%22%2F%3E%3C%2Fsvg%3E");
 }
 
 .strudel-slot-name {
@@ -434,6 +450,14 @@
   font-size: 0.8rem;
   line-height: 1;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strudel-play-pending {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1;
   white-space: nowrap;
 }
 

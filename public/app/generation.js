@@ -12,6 +12,10 @@ let streamParser = null;
 let streamDisplayRaw = '';
 let streamDisplayVisible = '';
 let streamDisplayEmitted = 0;
+let reasoningParser = null;
+let reasoningDisplayRaw = '';
+let reasoningDisplayVisible = '';
+let reasoningDisplayEmitted = 0;
 
 export const generationMethods = {
   resetStreamState() {
@@ -29,6 +33,10 @@ export const generationMethods = {
     streamDisplayRaw = '';
     streamDisplayVisible = '';
     streamDisplayEmitted = 0;
+    reasoningParser = null;
+    reasoningDisplayRaw = '';
+    reasoningDisplayVisible = '';
+    reasoningDisplayEmitted = 0;
     this.resetStreamingRenderCache();
   },
   appendStreamingText(text) {
@@ -84,11 +92,37 @@ export const generationMethods = {
   appendStreamingReasoning(text) {
     let part = this.streamingParts[this.streamingParts.length - 1];
     if (!part || part.type !== 'reasoning') {
-      part = { type: 'reasoning', text: '' };
+      part = { type: 'reasoning', text: '', blocks: [], draft: '' };
       this.streamingParts.push(part);
+      reasoningParser = new MarkdownStreamParser({
+        images: this.uiSettings.allowImages,
+        html: this.uiSettings.renderChatHtml,
+        imageMetadata: this.remoteImageMetadata
+      });
+      reasoningDisplayRaw = '';
+      reasoningDisplayVisible = '';
+      reasoningDisplayEmitted = 0;
       if (!this.draftReasoningOverride) this.draftReasoningOpen = this.uiSettings.reasoningMode !== 'hidden';
     }
     part.text += text;
+    reasoningDisplayRaw += text;
+    const visible = visibleInlineToolText(this.substituteNames(reasoningDisplayRaw), this.inlineTools);
+    if (visible.startsWith(reasoningDisplayVisible)) {
+      const result = reasoningParser.feed(visible.slice(reasoningDisplayEmitted));
+      if (result.newHtmlLines.length) part.blocks.push(...result.newHtmlLines);
+      part.draft = result.currentLineHtml;
+    } else {
+      reasoningParser = new MarkdownStreamParser({
+        images: this.uiSettings.allowImages,
+        html: this.uiSettings.renderChatHtml,
+        imageMetadata: this.remoteImageMetadata
+      });
+      const result = reasoningParser.feed(visible);
+      part.blocks = result.newHtmlLines;
+      part.draft = result.currentLineHtml;
+    }
+    reasoningDisplayVisible = visible;
+    reasoningDisplayEmitted = visible.length;
     this.streamingReasoning += text;
   },
   streamingToolPart(part) {

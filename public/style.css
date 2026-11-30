@@ -2845,8 +2845,6 @@ input[type="color"]::-webkit-color-swatch {
 
 .code-block-gutter {
   flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
   padding: 0.75rem 0.5rem;
   background: rgba(26, 32, 41, 0.9);
   border: 1px solid rgba(93, 120, 160, 0.18);
@@ -2858,6 +2856,10 @@ input[type="color"]::-webkit-color-swatch {
   line-height: 1.5;
   text-align: right;
   user-select: none;
+}
+
+.code-block-gutter span {
+  display: block;
 }
 
 .markdown-code-block {
@@ -2916,6 +2918,11 @@ input[type="color"]::-webkit-color-swatch {
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
+}
+
+.message.draft .code-block-actions,
+.reasoning-body .code-block-actions {
+  transition: none;
 }
 
 .markdown-code-frame:hover .code-block-actions,

@@ -17,6 +17,7 @@ import {
   toolBodyRenderers
 } from '../public/extension-core/registry.js';
 import { registerTool, registeredTools } from '../public/extension-core/tools.js';
+import { createDefaultContext } from '../public/context.js';
 import { setup as setupEndChat } from '../extensions/tool-endchat/client.js';
 import { deriveStats } from '../extensions/stats/history.js';
 
@@ -1000,6 +1001,62 @@ test('stores tool definitions in compaction summary prompt context', async () =>
     const summary = app.messages.find(message => message.extra?.contextCompaction?.summary);
     assert.ok(summary);
     assert.deepEqual(summary.extra.promptContext.tools.map(tool => tool.function.name), ['lookup']);
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps inline macro definitions in compaction summary prompts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.contextDoc = createDefaultContext();
+  app.messages = [
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's1', mes: 'Old question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's2', mes: 'Old answer.', extra: {} },
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's3', mes: 'Recent question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's4', mes: 'Recent answer.', extra: {} }
+  ];
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: { automatic: true, triggerMode: 'words', wordThreshold: 1, keepMessages: 1, minCharacterResponses: 0 }
+  });
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+      additionalProperties: false
+    },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  app.toolsDraft = { inline_note: true };
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    const summary = app.messages.find(message => message.extra?.contextCompaction?.summary);
+    assert.ok(summary);
+    const prompt = summary.extra.promptContext.messages;
+    const promptText = prompt.map(message => String(message.content ?? '')).join('\n');
+    assert.ok(promptText.includes('inline_note: Take an inline note.'), promptText.slice(0, 3000));
   } finally {
     unregister();
     await handle.close();

@@ -759,23 +759,9 @@ export async function setup(api, extension) {
         return SUMMARY_NAME;
       }
     },
-    watch: {
-      'streamState.text'() {
-        this.scrollToBottom();
-      },
-      'streamState.reasoning'() {
-        this.scrollToBottom();
-      }
-    },
     methods: {
       toggleReasoning() {
         stream.reasoningOpen = !stream.reasoningOpen;
-      },
-      scrollToBottom() {
-        this.$nextTick(() => {
-          const container = this.$el?.closest?.('.messages');
-          if (container) container.scrollTop = container.scrollHeight;
-        });
       }
     }
   };

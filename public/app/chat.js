@@ -944,7 +944,7 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
-    if (extensionContext.mode === 'generation' || extensionContext.mode === 'swipe' || extensionContext.mode === 'continue' || extensionContext.mode === 'impersonate') {
+    if (['generation', 'swipe', 'continue', 'impersonate', 'summary'].includes(extensionContext.mode)) {
       const customMacroDefinitions = this.effectiveContextDoc?.macroDefinitionsMessage;
       const customMacroMessage = this.effectiveContextDoc?.macroMessage;
       const macroDefinitions = customMacroDefinitions?.enabled === true
