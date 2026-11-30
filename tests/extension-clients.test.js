@@ -108,6 +108,91 @@ test('sets up context compaction and rewrites prompt summaries', async () => {
   await harness.dispose();
 });
 
+test('swipe regeneration uses the current summary chain', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's1', mes: 'Old question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's2', mes: 'Old answer.', extra: {} }
+  ];
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: { automatic: false, triggerMode: 'tokens', tokenThreshold: 1000 }
+  });
+
+  try {
+    const transform = promptTransforms[0];
+    const firstSummary = {
+      mes: 'Early events.',
+      send_date: 's0',
+      extra: { contextCompaction: { summary: true, id: 'summary-1' } }
+    };
+    const fifth = { name: 'Iris', is_user: false, send_date: 's3', mes: 'Fifth.', extra: {} };
+    const sixth = { name: 'Reader', is_user: true, send_date: 's4', mes: 'Sixth.', extra: {} };
+    const secondSummary = {
+      mes: 'Later events.',
+      send_date: 's5',
+      extra: { contextCompaction: { summary: true, id: 'summary-2' } }
+    };
+    const seventh = { name: 'Reader', is_user: true, send_date: 's6', mes: 'Seventh.', extra: {} };
+    const target = {
+      name: 'Iris',
+      is_user: false,
+      send_date: 's7',
+      mes: 'Target.',
+      extra: {},
+      swipe_id: 0,
+      swipe_info: [{ extra: { contextCompaction: { summaryIds: ['summary-1'] } } }]
+    };
+    const messages = [firstSummary, fifth, sixth, secondSummary, seventh, target];
+    const history = messages.slice(0, 5);
+    const generationExtra = {};
+
+    const result = transform.apply(history, {
+      allMessages: messages,
+      mode: 'generation',
+      targetIndex: 5,
+      targetMessage: target,
+      generationExtra
+    });
+
+    assert.equal(result.length, 2);
+    assert.match(result[0].mes, /Early events\./);
+    assert.match(result[0].mes, /Later events\./);
+    assert.equal(result[1], seventh);
+    assert.equal(result.some(message => message === fifth || message === sixth), false);
+    assert.deepEqual(generationExtra.contextCompaction, { summaryIds: ['summary-1', 'summary-2'] });
+
+    for (const mode of ['continue', 'autosuggest', 'impersonate', 'summary']) {
+      const other = transform.apply(history, {
+        allMessages: messages,
+        mode,
+        targetIndex: 5,
+        targetMessage: target
+      });
+      assert.equal(other.length, 2);
+      assert.match(other[0].mes, /Later events\./);
+      assert.equal(other[1], seventh);
+    }
+
+    const inspected = transform.apply(history, {
+      allMessages: messages,
+      mode: 'inspect',
+      targetIndex: 5,
+      targetMessage: target
+    });
+    assert.equal(inspected.length, 4);
+    assert.match(inspected[0].mes, /Early events\./);
+    assert.doesNotMatch(inspected[0].mes, /Later events\./);
+    assert.equal(inspected.includes(fifth), true);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('manually compacts context from the chatbox action', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

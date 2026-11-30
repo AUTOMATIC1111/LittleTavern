@@ -449,7 +449,7 @@ export const generationMethods = {
       const end = swipeIndex === null ? this.messages.length : swipeIndex;
       const built = await this.assemblePrompt({
         end,
-        mode: swipeIndex === null ? 'generation' : 'swipe',
+        mode: 'generation',
         targetIndex: swipeIndex,
         targetMessage: swipeIndex === null ? null : this.messages[swipeIndex],
         continuation,
@@ -460,7 +460,7 @@ export const generationMethods = {
       const prompt = built.messages;
       const requestOptions = collectGenerationOptions({
         chat: this.chatInfo(),
-        mode: swipeIndex === null ? 'generation' : 'swipe',
+        mode: 'generation',
         targetIndex: swipeIndex
       });
       if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;

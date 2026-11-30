@@ -944,25 +944,23 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
-    if (['generation', 'swipe', 'continue', 'impersonate', 'summary'].includes(extensionContext.mode)) {
-      const customMacroDefinitions = this.effectiveContextDoc?.macroDefinitionsMessage;
-      const customMacroMessage = this.effectiveContextDoc?.macroMessage;
-      const macroDefinitions = customMacroDefinitions?.enabled === true
-        ? customMacroDefinitions
-        : DEFAULT_MACRO_DEFINITIONS_MESSAGE;
-      const macroMessage = customMacroMessage?.enabled === true
-        ? customMacroMessage
-        : DEFAULT_MACRO_MESSAGE;
-      const macroRole = ['system', 'user', 'assistant'].includes(macroDefinitions.role)
-        ? macroDefinitions.role
-        : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
-      const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(), {
-        functionTools: this.enabledToolDefinitions().length > 0,
-        macroDefinitions,
-        macroMessage
-      });
-      if (toolDefinitions) inlineDefinitions.push({ role: macroRole, text: toolDefinitions });
-    }
+    const customMacroDefinitions = this.effectiveContextDoc?.macroDefinitionsMessage;
+    const customMacroMessage = this.effectiveContextDoc?.macroMessage;
+    const macroDefinitions = customMacroDefinitions?.enabled === true
+      ? customMacroDefinitions
+      : DEFAULT_MACRO_DEFINITIONS_MESSAGE;
+    const macroMessage = customMacroMessage?.enabled === true
+      ? customMacroMessage
+      : DEFAULT_MACRO_MESSAGE;
+    const macroRole = ['system', 'user', 'assistant'].includes(macroDefinitions.role)
+      ? macroDefinitions.role
+      : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
+    const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(), {
+      functionTools: this.enabledToolDefinitions().length > 0,
+      macroDefinitions,
+      macroMessage
+    });
+    if (toolDefinitions) inlineDefinitions.push({ role: macroRole, text: toolDefinitions });
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       merge: this.activeProviderMerge,
@@ -1007,7 +1005,7 @@ export const chatMethods = {
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const generationExtra = isPlainObjectValue(options.generationExtra)
       ? options.generationExtra
-      : (['generation', 'swipe', 'continue'].includes(mode) ? {} : undefined);
+      : (['generation', 'continue'].includes(mode) ? {} : undefined);
 
     const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
     const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;

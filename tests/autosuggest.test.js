@@ -82,7 +82,7 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(instructions.inline, true);
     assert.equal(instructions.append, false);
     assert.equal(instructions.include({ mode: 'generation' }), true);
-    assert.equal(instructions.include({ mode: 'swipe' }), true);
+    assert.equal(instructions.include({ mode: 'swipe' }), false);
     assert.equal(instructions.include({ mode: 'impersonate' }), false);
     assert.equal(instructions.include({ mode: 'inspect' }), false);
     assert.match(instructions.text, /<suggestions>/);
@@ -106,7 +106,7 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(nudge.role, 'system');
     assert.equal(nudge.place, 'beforeInput');
     assert.equal(nudge.removable, false);
-    assert.deepEqual([...nudge.modes], ['generation', 'swipe']);
+    assert.deepEqual([...nudge.modes], ['generation']);
     assert.match(nudge.text, /\{\{getopt::autosuggest\.count\}\}/);
   } finally {
     await handle.close();

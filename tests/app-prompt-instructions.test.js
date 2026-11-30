@@ -13,7 +13,7 @@ function keepAdjacent(app) {
   app.activeProviderId = 'test';
 }
 
-test('appends included extension prompts only for generation and swipes', async () => {
+test('appends included extension prompts only for generation', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
@@ -27,16 +27,13 @@ test('appends included extension prompts only for generation and swipes', async 
     role: 'system',
     text: 'DEFAULT',
     append: true,
-    include: context => context.mode === 'generation' || context.mode === 'swipe'
+    include: context => context.mode === 'generation'
   });
 
   try {
     const generation = await app.assemblePrompt({ mode: 'generation' });
     assert.match(generation.messages.at(-1).content, /<System>APPENDED INSTRUCTION<\/System>$/);
     assert.deepEqual(generation.segments.at(-1), { category: 'extension', text: 'APPENDED INSTRUCTION' });
-
-    const swipe = await app.assemblePrompt({ mode: 'swipe' });
-    assert.match(swipe.messages.at(-1).content, /<System>APPENDED INSTRUCTION<\/System>$/);
 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
     assert.doesNotMatch(inspect.messages.at(-1).content, /APPENDED INSTRUCTION/);
@@ -103,7 +100,7 @@ test('places required extension blocks only in their modes and resolves getopt',
     role: 'system',
     place: 'beforeInput',
     removable: false,
-    modes: ['generation', 'swipe']
+    modes: ['generation']
   });
   app.ensureContextBlocks(doc);
 
@@ -114,9 +111,6 @@ test('places required extension blocks only in their modes and resolves getopt',
 
     const generation = await app.assemblePrompt({ mode: 'generation' });
     assert.ok(generation.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')));
-
-    const swipe = await app.assemblePrompt({ mode: 'swipe' });
-    assert.ok(swipe.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')));
 
     const impersonate = await app.assemblePrompt({ mode: 'impersonate' });
     assert.equal(impersonate.messages.some(message => typeof message.content === 'string' && message.content.includes('Write 6 suggestions.')), false);
@@ -141,7 +135,7 @@ test('prompt context view includes generation-only appended prompts', async () =
     role: 'system',
     text: 'DEFAULT',
     append: true,
-    include: context => context.mode === 'generation' || context.mode === 'swipe'
+    include: context => context.mode === 'generation'
   });
 
   try {

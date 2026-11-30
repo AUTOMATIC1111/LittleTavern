@@ -531,7 +531,7 @@ export async function setup(api, extension) {
       text: DEFAULT_INSTRUCTIONS,
       order: 40,
       inline: true,
-      include: context => context?.mode === 'generation' || context?.mode === 'swipe'
+      include: context => context?.mode === 'generation'
     }),
     api.context.registerPrompt({
       id: DIRECTIONS_PROMPT_ID,
@@ -559,7 +559,7 @@ export async function setup(api, extension) {
       place: 'beforeInput',
       requires: 'autosuggest',
       removable: false,
-      modes: ['generation', 'swipe'],
+      modes: ['generation'],
       legacyTexts: [PREVIOUS_NUDGE],
       order: 40
     }),

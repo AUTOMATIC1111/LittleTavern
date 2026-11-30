@@ -479,11 +479,10 @@ function insertSummary(messages, plan, summary) {
 function desiredSummaryIds(allMessages, summaries, context) {
   const mode = typeof context?.mode === 'string' ? context.mode : 'inspect';
   const allIds = summaries.map(item => item.id);
-  if (mode === 'generation' || mode === 'summary' || mode === 'current' || mode === 'continue') return allIds;
+  if (mode !== 'inspect') return allIds;
 
   const targetMessage = context?.targetMessage || null;
   const targetIndex = Number.isInteger(context?.targetIndex) ? context.targetIndex : -1;
-  if (mode === 'swipe') return storedSummaryIds(targetMessage);
 
   if (targetMessage?.is_user) {
     for (let index = targetIndex + 1; index < allMessages.length; index += 1) {
@@ -504,7 +503,7 @@ function setGenerationSummaryIds(context, ids) {
 
 function compactMessages(messages, context) {
   const allMessages = Array.isArray(context?.allMessages) ? context.allMessages : messages;
-  const recordsUse = context?.mode === 'generation' || context?.mode === 'swipe' || context?.mode === 'continue';
+  const recordsUse = context?.mode === 'generation' || context?.mode === 'continue';
   const summaries = [];
   for (let index = 0; index < messages.length; index += 1) {
     const message = messages[index];
