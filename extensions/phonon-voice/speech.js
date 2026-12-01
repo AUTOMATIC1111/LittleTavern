@@ -35,6 +35,13 @@ function decodeEntities(value) {
     .replace(/&gt;/gi, ' ');
 }
 
+export function normalizeDashes(value) {
+  return String(value ?? '')
+    .replace(/\s*[\u2010-\u2015\u2212\u2E3A\u2E3B\uFE58\uFE63\uFF0D]\s*/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function cleanSpeech(value) {
   const text = String(value ?? '')
     .replace(/```[\s\S]*?```/g, ' ')

@@ -13,6 +13,7 @@ import {
   groupParticipants,
   isSpeakable,
   messageKey,
+  normalizeDashes,
   quotePieces,
   speakableSegments
 } from './speech.js';
@@ -291,7 +292,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         const selected = await ensureVoice(tts, piece.voice);
         if (signal.aborted) return;
 
-        const stream = tts.stream(piece.text, { voice: selected || undefined, signal });
+        const stream = tts.stream(normalizeDashes(piece.text), { voice: selected || undefined, signal });
         for await (const chunk of stream) {
           if (signal.aborted) return;
           if (!chunk?.length) continue;

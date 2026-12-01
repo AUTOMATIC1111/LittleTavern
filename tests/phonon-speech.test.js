@@ -6,6 +6,7 @@ import {
   isSpeakable,
   messageKey,
   messageText,
+  normalizeDashes,
   quotePieces,
   speakableSegments,
   speakerSegments
@@ -37,6 +38,16 @@ test('cleans markdown and keeps quotes and contractions', () => {
 test('reads actions as plain text', () => {
   assert.equal(cleanSpeech('*She waves.* Hello.'), 'She waves. Hello.');
   assert.equal(cleanSpeech('**She waves.** Hello.'), 'She waves. Hello.');
+});
+
+test('turns fancy dashes into spaced hyphens for speech', () => {
+  assert.equal(normalizeDashes('Wait—what?'), 'Wait - what?');
+  assert.equal(normalizeDashes('Wait — what?'), 'Wait - what?');
+  assert.equal(normalizeDashes('10–20'), '10 - 20');
+  assert.equal(normalizeDashes('—Hello'), '- Hello');
+  assert.equal(normalizeDashes('one ― two'), 'one - two');
+  assert.equal(normalizeDashes('5−3'), '5 - 3');
+  assert.equal(normalizeDashes('already - fine'), 'already - fine');
 });
 
 test('separates quoted dialogue from narration', () => {
