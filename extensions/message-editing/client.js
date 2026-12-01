@@ -181,7 +181,7 @@ export async function setup(api, extension) {
     state.reasoningDraft = reasoningOf(message);
     state.saving = false;
     savePromise = null;
-    api.activity.begin('message-editing');
+    api.activity.begin('message-editing', { slow: true });
   }
 
   function cancelEditing() {

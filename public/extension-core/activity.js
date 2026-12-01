@@ -1,19 +1,31 @@
 import { computed, reactive } from 'vue';
 
 const reasons = reactive({});
+const slowReasons = new Set();
 const cancelHandlers = reactive(new Set());
 
-export function begin(reason) {
+function syncDim() {
+  if (typeof document === 'undefined') return;
+  document.body?.classList.toggle('slow-busy', slowReasons.size > 0);
+}
+
+export function begin(reason, options = {}) {
   const key = String(reason || '');
   if (!key) throw new Error('Activity reason is required');
   reasons[key] = (reasons[key] || 0) + 1;
+  if (options && options.slow) slowReasons.add(key);
+  syncDim();
 }
 
 export function end(reason) {
   const key = String(reason || '');
   if (!reasons[key]) return;
   reasons[key] -= 1;
-  if (reasons[key] <= 0) delete reasons[key];
+  if (reasons[key] <= 0) {
+    delete reasons[key];
+    slowReasons.delete(key);
+    syncDim();
+  }
 }
 
 export function isBusy() {
@@ -38,7 +50,9 @@ export function cancel() {
 
 export function reset() {
   for (const key of Object.keys(reasons)) delete reasons[key];
+  slowReasons.clear();
   cancelHandlers.clear();
+  syncDim();
 }
 
 export const busy = computed(() => Object.keys(reasons).length > 0);

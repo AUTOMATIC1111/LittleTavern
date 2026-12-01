@@ -177,7 +177,7 @@ export async function setup(api, extension) {
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
-    api.activity.begin('autosuggest');
+    api.activity.begin('autosuggest', { slow: true });
     const showReasoning = settingsDraft.applied.showSeparateReasoning === true;
     const reasoning = showReasoning
       ? api.ui.reasoning.start({
@@ -275,7 +275,7 @@ export async function setup(api, extension) {
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
-    api.activity.begin('autosuggest');
+    api.activity.begin('autosuggest', { slow: true });
     const reasoning = api.ui.reasoning.start({
       title: 'Direction',
       mode: api.ui.getUiSettings().reasoningMode || 'streaming'

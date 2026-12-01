@@ -344,7 +344,7 @@ export function createComponent(api) {
         let failed = false;
         const avatar = Boolean(runShowAvatar && this.avatarUrl && this.vision);
         const initialImage = avatar ? await imageDataUrl(this.avatarUrl) : '';
-        api.activity.begin(ACTIVITY);
+        api.activity.begin(ACTIVITY, { slow: true });
         const removeCancel = api.activity.registerCancel(() => controller.abort());
         const tools = toolDefinitions();
         try {

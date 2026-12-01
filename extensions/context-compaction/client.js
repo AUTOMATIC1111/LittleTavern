@@ -662,7 +662,7 @@ async function maybeCompact(api) {
 async function handleGenerationFinished(api) {
   if (running || !settings.automatic || api.activity.isBusy()) return;
   running = true;
-  api.activity.begin('context-compaction');
+  api.activity.begin('context-compaction', { slow: true });
   try {
     await maybeCompact(api);
   } catch (error) {
@@ -689,7 +689,7 @@ async function manualCompact(api) {
   }
 
   running = true;
-  api.activity.begin('context-compaction');
+  api.activity.begin('context-compaction', { slow: true });
   try {
     await generateCompaction(api, plan, messages, chat);
   } catch (error) {

@@ -71,7 +71,7 @@ export function setup(api) {
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
-    api.activity.begin('message-impersonate');
+    api.activity.begin('message-impersonate', { slow: true });
 
     let streamError = '';
     let sawText = false;

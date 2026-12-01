@@ -1595,10 +1595,14 @@ export const api = Object.freeze({
     /**
      * Mark the app busy while an extension operation is running.
      * Other extensions can use this to disable unsafe actions.
+     * Pass { slow: true } for operations that are known to take a while
+     * (LLM and image requests) so the disabled UI dims right away instead
+     * of waiting out the anti-blink delay.
      * @param {string} reason
+     * @param {{ slow?: boolean }} [options]
      */
-    begin(reason) {
-      begin(reason);
+    begin(reason, options) {
+      begin(reason, options);
     },
 
     /**

@@ -308,7 +308,7 @@ export const generationMethods = {
     const continuation = options.continuation === true && swipeIndex === null;
     this.isGenerating = true;
     if (swipeIndex === null) this.followChatEnd = true;
-    beginActivity('generating');
+    beginActivity('generating', { slow: true });
     this.resetStreamState();
     streamParser = null;
     this.draftSpeaker = this.speakerForGeneration(swipeIndex, continuation);

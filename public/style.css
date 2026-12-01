@@ -57,6 +57,7 @@
   --tavern-blur: 6px;
   --tavern-font-scale: 1;
   --tavern-tool-color: #2ac3de;
+  --disabled-dim-delay: 0.5s;
   font-size: calc(16px * var(--tavern-font-scale));
 }
 
@@ -79,6 +80,10 @@ body {
   background-repeat: no-repeat;
   background-attachment: fixed;
   color: var(--text);
+}
+
+body.slow-busy {
+  --disabled-dim-delay: 0s;
 }
 
 [v-cloak] {
@@ -402,7 +407,7 @@ select:focus-visible {
 .btn:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .btn-primary {
@@ -482,7 +487,7 @@ select:focus-visible {
 .icon-button:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .icon-button.is-sm {
@@ -728,7 +733,7 @@ select:focus-visible {
 .topbar-button:disabled {
   opacity: 0.5;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .workspace {
@@ -919,7 +924,7 @@ html.tavern-background-fade .chat-column::before {
 .character-pager button:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .character-portrait {
@@ -1018,7 +1023,7 @@ html.tavern-background-fade .chat-column::before {
 .character-card:disabled {
   opacity: 0.55;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .item-title {
@@ -1903,7 +1908,7 @@ input[type="color"]::-webkit-color-swatch {
 
 .composer textarea:disabled {
   opacity: 0.6;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .composer .composer-button {
@@ -1967,7 +1972,7 @@ input[type="color"]::-webkit-color-swatch {
 .composer .composer-button:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .composer .composer-button.stop {
@@ -2027,7 +2032,7 @@ input[type="color"]::-webkit-color-swatch {
 .composer-actions .action-btn:disabled {
   opacity: 0.35;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .composer-actions .message-action .icon,
@@ -2426,7 +2431,7 @@ input[type="color"]::-webkit-color-swatch {
 .message-action:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .message-action .icon {
@@ -2533,7 +2538,7 @@ input[type="color"]::-webkit-color-swatch {
 .segmented-btn:disabled {
   opacity: 0.45;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .segmented.large .segmented-btn {
@@ -3539,7 +3544,7 @@ input[type="color"]::-webkit-color-swatch {
 .character-export-button:disabled {
   opacity: 0.5;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .character-export-button .icon {
@@ -5276,7 +5281,7 @@ small {
 .image-tab-nav:disabled {
   opacity: 0.3;
   cursor: default;
-  transition: opacity 0.1s ease 0.5s;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
 }
 
 .image-tab-nav-prev .icon {

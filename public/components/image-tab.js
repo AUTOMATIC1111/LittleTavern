@@ -151,7 +151,7 @@ async function autoGenerate(settings) {
     mode: getUiSettings().reasoningMode || 'streaming',
     onDismiss: () => controller.abort()
   });
-  begin('imagegen-chat');
+  begin('imagegen-chat', { slow: true });
 
   let streamError = '';
   try {
@@ -387,7 +387,7 @@ export function openImageTab(options = {}) {
 
       function beginWork() {
         if (activityActive) return;
-        begin('image-tab');
+        begin('image-tab', { slow: true });
         activityActive = true;
       }
 

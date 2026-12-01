@@ -216,7 +216,7 @@ export function setup(api) {
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
-    api.activity.begin('message-continue');
+    api.activity.begin('message-continue', { slow: true });
 
     const parts = [];
     let outcome = null;

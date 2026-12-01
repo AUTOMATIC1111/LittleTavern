@@ -82,7 +82,7 @@ public/api.js: public extension API facade including storage, prompt transforms,
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
-public/extension-core/activity.js: shared busy state for extensions
+public/extension-core/activity.js: shared busy state for extensions with immediate disabled dim for slow reasons
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
 public/extension-core/services.js: bridge from extension API to the Vue app, including opening extension settings panels
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
@@ -187,6 +187,7 @@ extensions/backgrounds/synonyms.js: plural-aware synonym index construction from
 extensions/backgrounds/synonyms.json: generated synonym groups keyed by meaning plus inflection word lists used by background matching
 extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
 extensions/backgrounds/backgrounds/: background images from SillyTavern
+tests/activity.test.js: busy reason nesting, slow-flag body dim class, reset, and cancel handler tests
 tests/author-note.test.js: author note normalization and character card default tests
 tests/artifact.test.js: artifact format parsing, lenient metadata, skin selection and ranking, fixture catalog resolution, pinned skin overrides, tool registration, card arguments, style choices, body text fit logic with a CSS-size minimum and auto-fit off, artifact settings registration, and empty catalog setup tests
 tests/artifact-library.test.js: artifact source parsing, object synthesis, duplicate replacement, invalid entry skipping, foreign selector warnings, missing source handling, and catalog cache tests
