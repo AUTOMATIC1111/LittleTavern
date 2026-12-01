@@ -153,6 +153,81 @@ test('plays a message with the character voice', async () => {
   }
 });
 
+test('keeps the loaded engine usable across plays', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }];
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
+
+  const spoken = [];
+  class Runtime {
+    #rate = 24000;
+    sampleRate = 24000;
+    voices = ['default'];
+    async addVoice() {}
+    stream(text) {
+      const rate = this.#rate;
+      spoken.push(text);
+      return (async function* streamAudio() {
+        yield new Float32Array([rate]);
+      })();
+    }
+    dispose() {}
+  }
+  const tts = new Runtime();
+  const engine = {
+    async status() {
+      return { installed: true, version: '0.8.0' };
+    },
+    async install() {
+      return this.status();
+    },
+    async load() {
+      return tts;
+    },
+    info() {
+      return { device: 'cpu', threads: 1, sampleRate: 24000 };
+    },
+    async clearCache() {},
+    dispose() {}
+  };
+  const player = {
+    ensureContext() {},
+    async resolveContext() {},
+    isRunning() {
+      return true;
+    },
+    async play(source) {
+      for await (const part of source) void part;
+    },
+    stop() {},
+    close() {}
+  };
+
+  const created = await createVoiceExtension(api, EXTENSION, {
+    engine,
+    createPlayer: () => player,
+    loadCatalog: async () => []
+  });
+
+  try {
+    await created.playMessage(app.messages[0], 0, true);
+    await created.playMessage(app.messages[0], 0, true);
+    assert.deepEqual(spoken, ['Hello there.', 'Hello there.']);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
 test('auto-reads the last assistant message once', async () => {
   resetExtensionState();
   enabledExtensionIds.add('phonon-voice');

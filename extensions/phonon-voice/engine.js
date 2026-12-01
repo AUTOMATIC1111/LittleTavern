@@ -83,6 +83,12 @@ export function currentEngine() {
   return engine;
 }
 
+export function resolvedDevice(requested) {
+  if (requested !== 'auto') return requested;
+  const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent || '';
+  return /firefox/i.test(agent) ? 'cpu' : 'auto';
+}
+
 export async function loadEngine(options = {}) {
   if (engine) return engine;
   if (enginePromise) return enginePromise;
@@ -93,7 +99,7 @@ export async function loadEngine(options = {}) {
     const value = await library.PhononTTS.load({
       lang: 'en',
       quant: 'q8',
-      device: options.device || 'auto',
+      device: resolvedDevice(options.device || 'auto'),
       model: MODEL,
       onProgress: options.onProgress
     });

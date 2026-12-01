@@ -200,9 +200,10 @@ tests/providers.test.js: provider settings, backend reasoning, SSE normalization
 tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, author note, export, and avatar tests
 tests/phonon-archive.test.js: gzipped tar extraction, prefix stripping, path traversal, and empty archive tests
+tests/phonon-engine.test.js: device auto resolution for Firefox and other browsers tests
 tests/phonon-library.test.js: engine download, integrity check, install status, file serving, and clear tests
 tests/phonon-speech.test.js: markdown and action cleanup, speakable checks, group speaker segments, and message key tests
-tests/phonon-voice-client.test.js: registration, message playback with a character voice, auto-read, and per-character voice save tests
+tests/phonon-voice-client.test.js: registration, message playback with a character voice, repeated playback of one loaded engine, auto-read, and per-character voice save tests
 tests/avatar-resize.test.js: avatar resize limits, orientation, format, metadata, and fallback tests
 tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests

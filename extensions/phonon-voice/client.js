@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { markRaw, reactive } from 'vue';
 import {
   clearModelCache,
   currentEngine,
@@ -201,7 +201,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         }
       }
     }).then(tts => {
-      state.engine = tts;
+      state.engine = markRaw(tts);
       state.info = engine.info?.(tts) || null;
       loadedDevice = device;
       state.progress = 0;
@@ -499,6 +499,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       ensureCatalog();
     },
     computed: {
+      firefox() {
+        return typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
+      },
       libraryInstalled() {
         return state.library?.installed === true;
       },
@@ -531,11 +534,18 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         if (state.engine) {
           if (state.info?.device === 'webgpu') return 'Running on the GPU through WebGPU.';
           if (state.info?.threads === 1 && state.info?.threadsReason) {
-            return `${state.info.threadsReason}. WebGPU is faster where the browser offers it.`;
+            const faster = this.firefox ? '' : ' WebGPU is faster where the browser offers it.';
+            return `${state.info.threadsReason}.${faster}`;
           }
           return 'Running on the CPU through WebAssembly.';
         }
         return 'Phonon 31M English, about 65 MB, Apache 2.0. Downloads once and stays in the browser cache.';
+      },
+      deviceNote() {
+        if (this.firefox) {
+          return 'Auto uses the CPU in Firefox: this engine takes about 80 seconds to compile its WebGPU shaders in Firefox, so the CPU starts far sooner. Pick WebGPU to wait it out anyway.';
+        }
+        return 'Auto uses WebGPU when the browser offers it and the CPU otherwise.';
       },
       engineButtonLabel() {
         if (this.libraryInstalling) return 'Installing...';
@@ -620,7 +630,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
           <select :value="settings.draft.device" aria-label="Speech device" @change="setDevice">
             <option v-for="option in deviceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
-          <small>Auto uses WebGPU when the browser offers it and the CPU otherwise.</small>
+          <small>{{ deviceNote }}</small>
         </label>
 
         <label class="option-card settings-option" :class="{ 'changed-field': settings.changed('autoRead') }">
