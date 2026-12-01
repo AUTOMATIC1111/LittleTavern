@@ -475,6 +475,7 @@ export const generationMethods = {
         getTool: name => toolMap.get(name),
         chat: this.chatInfo(),
         state: generationState,
+        maxRounds: this.uiSettings.maxToolRounds,
         onText: text => {
           this.appendStreamingText(text);
           inlineRunner.push(text);

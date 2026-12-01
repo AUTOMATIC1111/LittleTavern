@@ -111,6 +111,14 @@ const definitions = [
     description: 'Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.'
   },
   {
+    id: 'context:maxToolRounds',
+    key: 'maxToolRounds',
+    label: 'Max tool call rounds',
+    kind: 'number',
+    step: 1,
+    description: 'How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.'
+  },
+  {
     id: 'toast:toastDuration',
     key: 'toastDuration',
     label: 'Toast Duration',

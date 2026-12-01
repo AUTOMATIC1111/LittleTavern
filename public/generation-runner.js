@@ -1,7 +1,9 @@
 import { mergeNumericObjects, mergeTimings, normalizeToolOutput } from './chat-messages.js';
 import { InlineToolRunner } from './inline-tools.js';
 
-const DEFAULT_MAX_ROUNDS = 8;
+import { DEFAULT_MAX_TOOL_ROUNDS } from './ui-settings-schema.js';
+
+const DEFAULT_MAX_ROUNDS = DEFAULT_MAX_TOOL_ROUNDS;
 
 export async function runGenerationRounds(options) {
   const {

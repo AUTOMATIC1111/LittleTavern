@@ -1718,6 +1718,14 @@
                       <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
                       <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
                     </label>
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('maxToolRounds') }">
+                      <span class="settings-field-head">
+                        <span>Max tool call rounds</span>
+                        <quick-pin setting-id="context:maxToolRounds"></quick-pin>
+                      </span>
+                      <slider-input :model-value="settingsDraft.maxToolRounds" :min="0" :max="100" :step="1" input-label="Max tool call rounds" @update:model-value="setMaxToolRounds"></slider-input>
+                      <small>How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.</small>
+                    </label>
                     <p v-if="contextError" class="error">{{ contextError }}</p>
                     <div v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" class="extension-settings-panel">
                       <component :is="panel.component"></component>

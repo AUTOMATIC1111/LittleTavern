@@ -18,7 +18,7 @@ import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
-import { DEFAULT_FONT_SUBSETS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_TEXT_STYLES, FONT_SUBSETS } from './ui-settings-schema.js';
+import { DEFAULT_FONT_SUBSETS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TEXT_STYLES, FONT_SUBSETS } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -71,6 +71,7 @@ export const appOptions = {
       lorebooksEnabled: true,
       allowDisruptiveContext: false,
       maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
+      maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
       reasoningMode: 'streaming',
       textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
       fontSubsets: [...DEFAULT_FONT_SUBSETS],

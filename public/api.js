@@ -876,7 +876,8 @@ export const api = Object.freeze({
      *
      * The returned generation metadata is aggregated across rounds. Tool
      * images are returned with their callId, so the caller can attach them
-     * to the matching tool part.
+     * to the matching tool part. maxRounds defaults to the Max tool call
+     * rounds setting in the Context tab.
      *
      * @param {Object[]} messages
      * @param {{
@@ -929,8 +930,8 @@ export const api = Object.freeze({
       if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
         throw new Error('options.toolChoice must be auto, none, or required');
       }
-      if (options.maxRounds !== undefined && (!Number.isInteger(options.maxRounds) || options.maxRounds < 1)) {
-        throw new Error('options.maxRounds must be a positive integer');
+      if (options.maxRounds !== undefined && (!Number.isInteger(options.maxRounds) || options.maxRounds < 0)) {
+        throw new Error('options.maxRounds must be a non-negative integer');
       }
 
       const requestOptions = collectGenerationOptions({
@@ -982,7 +983,7 @@ export const api = Object.freeze({
           chat: getChat(),
           state,
           inlineTools: options.inlineTools,
-          maxRounds: options.maxRounds,
+          maxRounds: options.maxRounds ?? readUiSettings().maxToolRounds,
           onText: options.onText,
           onReasoning: options.onReasoning,
           onToolPending: options.onToolPending,

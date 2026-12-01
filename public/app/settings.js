@@ -34,6 +34,7 @@ function uiSettingsPayload(settings) {
     lorebooksEnabled: settings.lorebooksEnabled !== false,
     allowDisruptiveContext: settings.allowDisruptiveContext === true,
     maxContextDepth: settings.maxContextDepth,
+    maxToolRounds: settings.maxToolRounds,
     reasoningMode: settings.reasoningMode,
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
@@ -438,6 +439,10 @@ export const settingsMethods = {
   },
   setToastAnimation(value) {
     this.setNumericUiSetting('toastAnimation', value);
+  },
+  setMaxToolRounds(value) {
+    if (value === '' || value === null || value === undefined) return;
+    this.setNumericUiSetting('maxToolRounds', Math.round(Number(value)));
   },
   toggleChats() {
     this.toggleSidebarTab('chats');

@@ -1,4 +1,5 @@
 export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
+export const DEFAULT_MAX_TOOL_ROUNDS = 100;
 
 export const ANIMATION_MODES = Object.freeze(['allow', 'suppress', 'system']);
 export const DEFAULT_ANIMATIONS = 'system';
@@ -58,7 +59,8 @@ export const NUMERIC_UI_SETTINGS = Object.freeze({
   toastDuration: { min: 1, max: 30 },
   toastAnimation: { min: 40, max: 1000 },
   characterPageSize: { min: 5, max: 200, integer: true },
-  maxContextDepth: { min: 0, max: 1000, integer: true }
+  maxContextDepth: { min: 0, max: 1000, integer: true },
+  maxToolRounds: { min: 0, max: 100, integer: true }
 });
 
 
