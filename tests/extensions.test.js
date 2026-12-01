@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions enabled by default', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
+  const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
   for (const id of expected) assert.ok(ids.includes(id), `missing extension ${id}`);
   assert.ok(list.every(item => item.enabled === true));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
@@ -234,7 +234,7 @@ test('collects shared font declarations from installed extensions', async () => 
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

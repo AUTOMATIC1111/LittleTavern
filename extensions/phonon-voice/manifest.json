@@ -1,0 +1,12 @@
+{
+  "name": "Phonon Voice",
+  "version": "0.1.0",
+  "description": "On-device speech with Phonon in the browser, with message reading, automatic playback, and per-character voices.",
+  "enabledByDefault": true,
+  "runtime": {
+    "package": "phonon-tts",
+    "version": "0.8.0",
+    "bytes": 5673943,
+    "integrity": "sha512-/4cuaX+z06u6/pfMXKPbe8k35MllfNjqaKsfCOkWP/fdNKTVHRb8ZXE6t95PV1InnWCuQKC4j/cDhdvY/oymTw=="
+  }
+}

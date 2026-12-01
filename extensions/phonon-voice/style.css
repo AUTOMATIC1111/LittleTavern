@@ -1,0 +1,96 @@
+.icon-phonon-voice { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M4%209.5h3.5L13%205v14l-5.5-4.5H4v-5Z%22%2F%3E%3Cpath%20opacity%3D%220.55%22%20d%3D%22M16%208.2a5.5%205.5%200%200%201%200%207.6l-1.4-1.4a3.5%203.5%200%200%200%200-4.8L16%208.2Z%22%2F%3E%3Cpath%20opacity%3D%220.3%22%20d%3D%22M18.7%205.5a9%209%200%200%201%200%2013l-1.4-1.4a7%207%200%200%200%200-10.2l1.4-1.4Z%22%2F%3E%3C%2Fsvg%3E"); }
+
+.icon-phonon-stop { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E"); }
+
+.phonon-play.is-playing {
+  color: var(--accent);
+}
+
+.phonon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.phonon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.phonon-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.phonon-state {
+  padding: 0.08rem 0.45rem;
+  color: var(--muted);
+  font-size: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.phonon-state.ready {
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
+.phonon-state.error {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.phonon-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.phonon-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.phonon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.phonon-progress {
+  height: 4px;
+  overflow: hidden;
+  background: var(--surface-input);
+  border-radius: 999px;
+}
+
+.phonon-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.phonon-value {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.phonon-character {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.phonon-character .settings-field {
+  max-width: 26rem;
+}

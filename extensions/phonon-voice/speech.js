@@ -1,0 +1,149 @@
+export function hashText(value) {
+  let hash = 2166136261;
+  const text = String(value ?? '');
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+export function messageText(message) {
+  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
+  if (parts) {
+    const text = parts
+      .filter(part => part?.type === 'text' && typeof part.text === 'string')
+      .map(part => part.text)
+      .join('\n')
+      .trim();
+    if (text) return text;
+  }
+  return typeof message?.mes === 'string' ? message.mes : '';
+}
+
+export function messageKey(message, index) {
+  return `${index}:${message?.swipe_id || 0}:${hashText(messageText(message))}`;
+}
+
+export function stripActions(value) {
+  return String(value ?? '')
+    .replace(/\*[^*]*\*/g, ' ')
+    .replace(/\*+/g, ' ')
+    .trim();
+}
+
+function decodeEntities(value) {
+  return value
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, ' ')
+    .replace(/&gt;/gi, ' ');
+}
+
+export function cleanSpeech(value) {
+  const text = String(value ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, ' ')
+    .replace(/<speaker\b[^>]*>[\s\S]*?<\/speaker>/gi, ' ')
+    .replace(/<\/?speaker\b[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\{\{[^}]*\}\}/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s{0,3}[-+*]\s+/gm, '')
+    .replace(/[*_~`#]/g, '');
+  return decodeEntities(text).replace(/\s+/g, ' ').trim();
+}
+
+export function isSpeakable(message, stripInline = null) {
+  if (!message || message.is_user || message.is_system) return false;
+  if (message.extra?.note === true) return false;
+  const text = stripInline ? stripInline(messageText(message)) : messageText(message);
+  return cleanSpeech(text).length > 0;
+}
+
+function speakerName(part) {
+  let value = part?.arguments;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      value = null;
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  return typeof value.name === 'string' ? value.name.trim() : '';
+}
+
+export function groupParticipants(header) {
+  const group = header?.chat_metadata?.group;
+  const characters = Array.isArray(group?.characters) ? group.characters : [];
+  return characters
+    .map(item => ({
+      id: typeof item?.id === 'string' ? item.id : '',
+      name: typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : ''
+    }))
+    .filter(item => item.id);
+}
+
+export function speakerSegments(message, participants = [], defaultSpeaker = null) {
+  const resolve = name => participants.find(item => item.name.toLowerCase() === name.toLowerCase()) || null;
+  const stored = message?.extra?.speaker && typeof message.extra.speaker === 'object'
+    ? { ...message.extra.speaker }
+    : null;
+  const named = typeof message?.name === 'string' ? resolve(message.name) || { name: message.name } : null;
+  let base = stored || (participants.length === 1 ? { ...participants[0] } : null) || named;
+  if (base && !base.id && base.name) base = resolve(base.name) || base;
+  if (base && !base.id && participants.length === 0 && defaultSpeaker) {
+    base = { ...defaultSpeaker, ...base };
+  }
+  if (!base && participants.length === 0) base = defaultSpeaker;
+
+  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
+  if (!parts) return [{ speaker: base, text: messageText(message) }];
+
+  const segments = [];
+  let current = base;
+  let buffer = '';
+  const flush = () => {
+    const text = buffer.trim();
+    if (text) segments.push({ speaker: current, text });
+    buffer = '';
+  };
+
+  for (const part of parts) {
+    if (part?.type === 'tool' && part?.name === 'speaker') {
+      flush();
+      const name = speakerName(part);
+      if (name) current = resolve(name) || { name };
+      continue;
+    }
+    if (part?.type === 'text' && typeof part.text === 'string') {
+      buffer += `${part.text}\n`;
+    }
+  }
+
+  flush();
+  if (segments.length === 0) return [{ speaker: base, text: messageText(message) }];
+  return segments;
+}
+
+export function speakableSegments(message, participants, defaultSpeaker, options = {}) {
+  const readActions = options.readActions !== false;
+  return speakerSegments(message, participants, defaultSpeaker)
+    .map(segment => {
+      let text = segment.text;
+      if (options.stripInline) text = options.stripInline(text);
+      if (!readActions) text = stripActions(text);
+      text = cleanSpeech(text);
+      if (options.maxChars) text = text.slice(0, options.maxChars);
+      return { ...segment, text };
+    })
+    .filter(segment => segment.text.length > 0);
+}
