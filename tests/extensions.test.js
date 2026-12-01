@@ -15,14 +15,33 @@ after(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
-test('lists installed extensions enabled by default', async () => {
+test('lists installed extensions with their manifest default enablement', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
   const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-vllm', 'backgrounds', 'cache-alert', 'context-compaction', 'dialogue-format', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
   for (const id of expected) assert.ok(ids.includes(id), `missing extension ${id}`);
-  assert.ok(list.every(item => item.enabled === true));
+  assert.ok(list.every(item => item.enabled === (item.id !== 'autosuggest')));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
+});
+
+test('honors a manifest disabled by default until the user enables it', async () => {
+  assert.equal(extensions.isExtensionEnabled({ id: 'flag-test', enabledByDefault: false }, {}), false);
+  assert.equal(extensions.isExtensionEnabled({ id: 'flag-test', enabledByDefault: false }, { extensions: { 'flag-test': true } }), true);
+  assert.equal(extensions.isExtensionEnabled({ id: 'flag-test', enabledByDefault: false }, { extensions: { 'flag-test': false } }), false);
+  assert.equal(extensions.isExtensionEnabled({ id: 'flag-test', enabledByDefault: true }, {}), true);
+
+  const stored = await settings.loadSettings(user);
+  assert.equal(stored.extensions, undefined);
+  assert.equal((await extensions.listExtensions(user)).find(item => item.id === 'autosuggest').enabled, false);
+
+  const enabled = await extensions.setExtensionEnabled(user, 'autosuggest', true);
+  assert.equal(enabled.find(item => item.id === 'autosuggest').enabled, true);
+  assert.equal((await settings.loadSettings(user)).extensions.autosuggest, true);
+
+  const disabled = await extensions.setExtensionEnabled(user, 'autosuggest', false);
+  assert.equal(disabled.find(item => item.id === 'autosuggest').enabled, false);
+  assert.equal((await settings.loadSettings(user)).extensions.autosuggest, false);
 });
 
 test('normalizes declared extension tabs', () => {
