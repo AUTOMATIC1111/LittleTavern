@@ -33,7 +33,7 @@ test('background tool matches scenes locally and with a semantic request', async
   const handle = await setupExtension(harness, 'backgrounds', { name: 'Backgrounds' });
 
   try {
-    const tool = registeredTools.find(item => item.name === 'set_background');
+    const tool = registeredTools.find(item => item.name === 'background');
     assert.ok(tool);
     assert.equal(tool.inline, true);
     assert.doesNotMatch(tool.description, /Black|warm tavern interior with wooden tables and a fireplace/i);
@@ -74,7 +74,7 @@ test('background tool is not registered without backgrounds', async () => {
   const handle = await setupExtension(harness, 'backgrounds', { name: 'Backgrounds' });
 
   try {
-    assert.equal(registeredTools.some(item => item.name === 'set_background'), false);
+    assert.equal(registeredTools.some(item => item.name === 'background'), false);
   } finally {
     await handle.close();
     await harness.dispose();

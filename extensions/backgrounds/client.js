@@ -360,12 +360,12 @@ export async function setup(api, extension) {
     disposeTool = null;
     if (!state.images.length) return;
     disposeTool = api.tools.register({
-      id: 'set-background',
-      name: 'set_background',
+      id: 'background',
+      name: 'background',
       inline: true,
       description: 'Change the background image shown behind the chat to match the scene. Describe the scene you want, for example "a dark magical forest". The change applies immediately and stays until changed again.',
       summary: 'Change the background image shown behind the chat.',
-      inlineExample: '<set_background>rain-soaked neon alley at night</set_background>',
+      inlineExample: '<background>rain-soaked neon alley at night</background>',
       hidden: true,
       parameters: backgroundToolParameters,
       async execute(args, context) {

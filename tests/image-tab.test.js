@@ -12,7 +12,7 @@ const inlineTools = [
     }
   },
   {
-    name: 'set_background',
+    name: 'background',
     parameters: {
       type: 'object',
       properties: { scene: { type: 'string' } },
@@ -55,7 +55,7 @@ test('extracts the prompt from an inline image tool response', () => {
     'A moonlit forest'
   );
   assert.equal(
-    cleanImagePrompt('<set_background>{"scene":"An old library"}</set_background>', inlineTools),
+    cleanImagePrompt('<background>{"scene":"An old library"}</background>', inlineTools),
     'An old library'
   );
   assert.equal(

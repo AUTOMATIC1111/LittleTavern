@@ -11,17 +11,17 @@ import {
 import { DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../public/context.js';
 
 test('parses named inline macro tags and skips fenced or unknown tags', () => {
-  const text = `Before <set_background>{"scene":"forest"}</set_background> after.
+  const text = `Before <background>{"scene":"forest"}</background> after.
 
 \`\`\`
-<set_background>{"scene":"code"}</set_background>
+<background>{"scene":"code"}</background>
 \`\`\`
 
 <unknown>{"value":1}</unknown>
 <end_chat></end_chat>`;
-  const calls = parseInlineToolCalls(text, ['set_background', 'end_chat']);
+  const calls = parseInlineToolCalls(text, ['background', 'end_chat']);
   assert.deepEqual(calls.map(call => [call.name, call.arguments]), [
-    ['set_background', { scene: 'forest' }],
+    ['background', { scene: 'forest' }],
     ['end_chat', {}]
   ]);
 });
@@ -91,7 +91,7 @@ test('builds placeholder macro examples for fallback descriptions', () => {
 test('generates macro definitions only for inline tools', () => {
   const text = generateInlineToolDefinitions([
     {
-      name: 'set_background',
+      name: 'background',
       inline: true,
       description: 'Change the background.',
       parameters: { type: 'object', properties: { scene: { type: 'string' } }, required: ['scene'] }
@@ -116,13 +116,13 @@ test('generates macro definitions only for inline tools', () => {
   ], { functionTools: true });
   assert.match(text, /A macro is a plain text tag/);
   assert.match(text, /Write exactly like this:\n<end_chat><\/end_chat>/);
-  assert.match(text, /<set_background>example<\/set_background>/);
+  assert.match(text, /<background>example<\/background>/);
   assert.match(text, /<move>\{"x":0,"y":0\}<\/move>/);
   assert.match(text, /<end_chat><\/end_chat>/);
   assert.match(text, /Never use a JSON object for a one-value macro/);
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
   assert.match(text, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
-  assert.match(text, /set_background: Change the background\./);
+  assert.match(text, /background: Change the background\./);
   assert.doesNotMatch(text, /lookup/);
 });
 
@@ -209,7 +209,7 @@ test('uses the full configurable preamble and adapts it when no function tools e
 test('does not mention fallback function calls when no function tools exist', () => {
   const text = generateInlineToolDefinitions([
     {
-      name: 'set_background',
+      name: 'background',
       inline: true,
       description: 'Change the background.',
       parameters: { type: 'object', properties: { scene: { type: 'string' } }, required: ['scene'] }
