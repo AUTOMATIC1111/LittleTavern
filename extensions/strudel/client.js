@@ -1228,10 +1228,9 @@ export async function setup(api, extension) {
       },
       syncScroll() {
         const code = this.$refs.code;
-        const overlay = this.$refs.overlay;
-        if (!code || !overlay) return;
-        overlay.scrollTop = code.scrollTop;
-        overlay.scrollLeft = code.scrollLeft;
+        const mirror = this.$refs.overlayMirror;
+        if (!code || !mirror) return;
+        mirror.style.transform = `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`;
       },
       startHighlighting(slot) {
         this.stopHighlighting();
@@ -1283,7 +1282,9 @@ export async function setup(api, extension) {
         <div class="strudel-editor-field">
           <textarea ref="code" v-model="state.scratch" class="strudel-editor-code" spellcheck="false" aria-label="Sound editor" @scroll="syncScroll" @input="onEditorInput"></textarea>
           <div ref="overlay" class="strudel-editor-overlay" aria-hidden="true">
-            <span v-for="(segment, index) in segments" :key="index" :class="{ 'strudel-editor-highlight': segment.active }">{{ segment.text }}</span>
+            <div ref="overlayMirror">
+              <span v-for="(segment, index) in segments" :key="index" :class="{ 'strudel-editor-highlight': segment.active }">{{ segment.text }}</span>
+            </div>
           </div>
         </div>
         <div class="strudel-editor-actions">
