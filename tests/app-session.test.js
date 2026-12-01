@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
+import { chatRoutes } from './support/chat-fixture.js';
 import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
 import { registerTool } from '../public/extension-core/tools.js';
 
@@ -47,11 +48,8 @@ test('loads a full session without a browser', async () => {
 
 test('sends a message and stores a streamed reply', async () => {
   const env = createBrowserEnvironment();
-  let revision = 1;
   env.route('GET', '/api/tools', () => ({ tools: {} }));
-  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
-  env.route('PUT', '/api/characters/iris/chats/tavern', () => ({ revision: `r${++revision}` }));
-  env.route('GET', '/api/characters/iris/chats', () => ({ chats: [] }));
+  chatRoutes(env);
   env.route('POST', '/api/generate', () => streamResponse([
     { type: 'start', model: 'test-model' },
     { type: 'reasoning', text: 'She considers the radio.' },

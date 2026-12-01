@@ -124,6 +124,7 @@ export const appOptions = {
       chatWarnings: [],
       chatRequestError: null,
       messages: [],
+      savedMessages: null,
       chatLoading: false,
       initialScrollPending: false,
       chatOpenSeq: 0,

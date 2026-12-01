@@ -780,3 +780,84 @@ test('keeps a reused character id in groups when purging an older trash record',
     );
   });
 });
+
+test('applies index chat operations through the API', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Patch User' } });
+    assert.equal(user.status, 201);
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Patch Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+    const base = `/api/characters/${characterId}/chats`;
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: {
+        name: 'patch chat',
+        messages: [
+          { name: 'Reader', is_user: true, is_system: false, mes: 'One.', extra: {} },
+          { name: 'Writer', is_user: false, is_system: false, mes: 'Two.', extra: {} },
+          { name: 'Reader', is_user: true, is_system: false, mes: 'Three.', extra: {} }
+        ]
+      }
+    });
+    assert.equal(chat.status, 201);
+    const chatPath = `${base}/${encodeURIComponent('patch chat')}`;
+
+    const patched = await api(server, chatPath, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        header: chat.json.chat.header,
+        expectedRevision: chat.json.chat.revision,
+        baseCount: 3,
+        ops: [{ index: 1, delete: 1, insert: [{ name: 'Writer', is_user: false, is_system: false, mes: 'Two changed.', extra: {} }] }]
+      }
+    });
+    assert.equal(patched.status, 200);
+
+    const loaded = await api(server, chatPath, { cookie: user.cookie });
+    assert.deepEqual(loaded.json.messages.map(message => message.mes), ['One.', 'Two changed.', 'Three.']);
+
+    const invalid = await api(server, chatPath, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        header: loaded.json.header,
+        expectedRevision: loaded.json.revision,
+        baseCount: 3,
+        ops: [{ index: 4, delete: 0, insert: [] }]
+      }
+    });
+    assert.equal(invalid.status, 400);
+
+    const stale = await api(server, chatPath, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        header: loaded.json.header,
+        expectedRevision: loaded.json.revision,
+        baseCount: 2,
+        ops: [{ index: 0, delete: 1, insert: [] }]
+      }
+    });
+    assert.equal(stale.status, 409);
+
+    const both = await api(server, chatPath, {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: {
+        header: loaded.json.header,
+        expectedRevision: loaded.json.revision,
+        baseCount: 3,
+        messages: [],
+        ops: []
+      }
+    });
+    assert.equal(both.status, 400);
+  });
+});

@@ -847,16 +847,39 @@ async function handleCharacterRoutes(request, response, pathname) {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
     const body = parsed.body;
-    if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.messages)) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
+    }
+    const hasOps = Array.isArray(body.ops);
+    if (hasOps && body.messages !== undefined) {
+      sendJson(response, 400, { error: 'Send either messages or ops' });
+      return true;
+    }
+    if (!hasOps && !Array.isArray(body.messages)) {
+      sendJson(response, 400, { error: 'Invalid chat data' });
+      return true;
+    }
+    if (hasOps) {
+      if (body.force === true) {
+        sendJson(response, 400, { error: 'Forced saves must send messages' });
+        return true;
+      }
+      if (!Number.isInteger(body.baseCount) || body.baseCount < 0) {
+        sendJson(response, 400, { error: 'Chat operation base count is invalid' });
+        return true;
+      }
     }
     try {
       const target = await resolveChatTarget(user, characterId, chatName);
       const saved = await saveChat(user, target.characterId, target.chatName, {
         header: body.header,
-        messages: body.messages
-      }, { expectedRevision: body.expectedRevision, force: body.force === true });
+        messages: hasOps ? undefined : body.messages
+      }, {
+        expectedRevision: body.expectedRevision,
+        force: body.force === true,
+        ...(hasOps ? { ops: body.ops, baseCount: body.baseCount } : {})
+      });
       sendJson(response, 200, { revision: saved.revision, warnings: saved.warnings });
     } catch (error) {
       sendError(response, error);

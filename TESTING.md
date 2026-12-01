@@ -40,3 +40,5 @@ For API tests, use `startServer` from `tests/support/server-process.js` and stop
 
 Assert observable behavior: returned values, messages, request bodies, and stored payloads. Always dispose the harness. Never touch real `storage/`, the network, or a browser.
 
+`tests/support/chat-fixture.js` applies index ops to its stored chat and writes the reconstructed array back to `request.json.messages`, so older assertions keep working. When a test needs the raw wire payload, parse `request.body` instead of reading `request.json`, which is not the exact request body when ops are sent.
+

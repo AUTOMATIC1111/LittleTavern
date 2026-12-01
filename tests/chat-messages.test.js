@@ -8,6 +8,7 @@ import {
   collectMessageImages,
   mergeNumericObjects,
   mergeTimings,
+  messageChangeOps,
   needsStoredParts,
   normalizeToolOutput,
   removeMessageImageRecord,
@@ -339,4 +340,48 @@ test('creates a draft greeting message with swipe metadata', () => {
   assert.equal(message.swipe_id, 0);
   assert.equal(message.swipe_info.length, 2);
   assert.equal(message.swipe_info[0].send_date, message.send_date);
+});
+
+test('builds index operations for a changed message in place', () => {
+  const baseline = Array.from({ length: 5 }, (_, index) => ({
+    name: index % 2 === 0 ? 'Iris' : 'Master',
+    is_user: index % 2 === 1,
+    mes: `Message ${index}`,
+    extra: {}
+  }));
+  const current = cloneMessages(baseline);
+  current[2].mes = 'Changed message';
+
+  const ops = messageChangeOps(baseline, current);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].index, 2);
+  assert.equal(ops[0].delete, 1);
+  assert.deepEqual(ops[0].insert, [current[2]]);
+});
+
+test('builds separate operations for scattered changes of equal length', () => {
+  const baseline = Array.from({ length: 6 }, (_, index) => ({ mes: `Message ${index}`, extra: {} }));
+  const current = cloneMessages(baseline);
+  current[1].mes = 'Changed one';
+  current[4].mes = 'Changed four';
+
+  const ops = messageChangeOps(baseline, current);
+  assert.deepEqual(ops.map(op => op.index), [1, 4]);
+  assert.deepEqual(ops.map(op => op.insert[0].mes), ['Changed one', 'Changed four']);
+  assert.ok(ops.every(op => op.delete === 1));
+});
+
+test('builds delete and insert operations when the message count changes', () => {
+  const baseline = [{ mes: 'One', extra: {} }, { mes: 'Two', extra: {} }, { mes: 'Three', extra: {} }];
+
+  const deleted = messageChangeOps(baseline, [baseline[0], baseline[2]]);
+  assert.deepEqual(deleted, [{ index: 1, delete: 1, insert: [] }]);
+
+  const inserted = messageChangeOps(baseline, [baseline[0], { mes: 'New', extra: {} }, baseline[1], baseline[2]]);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].index, 1);
+  assert.equal(inserted[0].delete, 0);
+  assert.equal(inserted[0].insert[0].mes, 'New');
+
+  assert.deepEqual(messageChangeOps(baseline, cloneMessages(baseline)), []);
 });

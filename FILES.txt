@@ -241,6 +241,7 @@ tests/image-tab.test.js: image prompt request tool options and inline prompt cle
 tests/background-tool.test.js: inline background scene matching and selector request tests
 tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests
+tests/app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 tests/temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 tests/app-generation.test.js: headless real and inline tool calls, abort, stream error, and save conflict tests
 tests/app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, cancellation, and panel restoration tests

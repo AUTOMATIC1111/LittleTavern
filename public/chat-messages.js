@@ -12,6 +12,50 @@ export function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
+function messagesMatch(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export function messageChangeOps(baseline, current) {
+  const base = Array.isArray(baseline) ? baseline : [];
+  const next = Array.isArray(current) ? current : [];
+
+  if (base.length === next.length) {
+    const ops = [];
+    let start = -1;
+    for (let index = 0; index < base.length; index += 1) {
+      const changed = !messagesMatch(base[index], next[index]);
+      if (changed && start === -1) start = index;
+      if (!changed && start !== -1) {
+        ops.push({ index: start, delete: index - start, insert: next.slice(start, index) });
+        start = -1;
+      }
+    }
+    if (start !== -1) {
+      ops.push({ index: start, delete: base.length - start, insert: next.slice(start) });
+    }
+    return ops;
+  }
+
+  let prefix = 0;
+  while (prefix < base.length && prefix < next.length && messagesMatch(base[prefix], next[prefix])) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (
+    suffix < base.length - prefix
+    && suffix < next.length - prefix
+    && messagesMatch(base[base.length - 1 - suffix], next[next.length - 1 - suffix])
+  ) {
+    suffix += 1;
+  }
+
+  const removed = base.length - prefix - suffix;
+  const inserted = next.slice(prefix, next.length - suffix);
+  if (removed === 0 && inserted.length === 0) return [];
+  return [{ index: prefix, delete: removed, insert: inserted }];
+}
+
 function imageRecordsFromExtra(extra) {
   if (!extra || !Array.isArray(extra.images)) return [];
   return extra.images.filter(image => (

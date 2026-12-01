@@ -1,6 +1,7 @@
+import { markRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
-import { cloneMessages, collectMessageImages, isPlainObjectValue, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
+import { cloneMessages, collectMessageImages, isPlainObjectValue, messageChangeOps, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { DEFAULT_GROUP_CHARACTER_MESSAGE, DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../context.js';
 import {
@@ -149,6 +150,7 @@ export const chatMethods = {
     this.chatRevision = null;
     this.chatWarnings = [];
     this.messages = [];
+    this.savedMessages = null;
     this.groupAddMode = false;
     this.groupAdding = false;
     this.groupCards = {};
@@ -511,6 +513,7 @@ export const chatMethods = {
       this.chatHeader = { chat_metadata: { macro_seed: this.newMacroSeed() } };
       this.chatRevision = null;
       this.chatWarnings = [];
+      this.savedMessages = null;
       this.messages = available.length > 0
         ? [createGreetingMessage(card.name, available, { id: this.selectedCharacter.id, name: card.name })]
         : [];
@@ -569,6 +572,7 @@ export const chatMethods = {
       this.restoreChatDraft();
       this.chatHeader = data.header;
       this.chatRevision = data.revision;
+      this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
       this.messages = data.messages.map(withSyncedInlineParts);
       this.draftSpeaker = null;
       await this.loadGroupChats(data.header);
@@ -703,13 +707,15 @@ export const chatMethods = {
   async persistChat(messages = this.messages, options = {}) {
     if (!this.selectedChat || !this.selectedCharacter) return;
     if (this.selectedChat.draft) {
+      const snapshot = cloneMessages(messages);
       const data = await httpApi.createChat(this.selectedCharacter.id, {
         header: options.header ?? this.chatHeader,
-        messages: cloneMessages(messages)
+        messages: snapshot
       });
       const chat = data.chat;
       this.chatHeader = chat.header ?? this.chatHeader;
       this.chatRevision = chat.revision;
+      this.savedMessages = markRaw(snapshot);
       this.chatWarnings = Array.isArray(chat.warnings) ? chat.warnings : [];
       this.selectedChat = { ...this.selectedChat, name: chat.name, draft: false };
       this.rememberLastChat();
@@ -722,14 +728,28 @@ export const chatMethods = {
       await this.reconcileChatImages(messages);
       return;
     }
+    const canPatch = !options.force
+      && Array.isArray(this.savedMessages)
+      && this.chatRevision !== null
+      && this.chatRevision !== undefined;
+    const header = options.header ?? this.chatHeader;
+    const snapshot = cloneMessages(messages);
     try {
-      const data = await httpApi.saveChat(this.selectedCharacter.id, this.selectedChat.name, {
-        header: options.header ?? this.chatHeader,
-        messages,
-        expectedRevision: options.force ? undefined : this.chatRevision,
-        force: options.force === true
-      });
+      const data = await httpApi.saveChat(this.selectedCharacter.id, this.selectedChat.name, canPatch
+        ? {
+          header,
+          ops: messageChangeOps(this.savedMessages, snapshot),
+          baseCount: this.savedMessages.length,
+          expectedRevision: this.chatRevision
+        }
+        : {
+          header,
+          messages: snapshot,
+          expectedRevision: options.force ? undefined : this.chatRevision,
+          force: options.force === true
+        });
       this.chatRevision = data.revision;
+      this.savedMessages = markRaw(snapshot);
       if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         this.chatWarnings = data.warnings;
       }

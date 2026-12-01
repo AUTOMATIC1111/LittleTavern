@@ -443,3 +443,119 @@ test('stores chat data separately and moves it with the chat', async () => {
   assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'renamed data chat'), {});
   await assert.rejects(storage.saveChatData(alice, 'Mira', 'missing', {}), storage.ChatNotFoundError);
 });
+
+test('applies index operations to the saved messages', async () => {
+  const initial = [
+    { name: 'Mira', is_user: false, mes: 'One.', extra: { keep: 1 } },
+    { name: 'Traveler', is_user: true, mes: 'Two.', extra: {} },
+    { name: 'Mira', is_user: false, mes: 'Three.', extra: { keep: 3 } }
+  ];
+  const saved = await storage.saveChat(alice, 'Mira', 'patch chat', {
+    header: storage.createChatHeader({ note: 'keep' }),
+    messages: initial
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  const changed = { ...initial[1], mes: 'Two changed.' };
+  const patched = await storage.saveChat(alice, 'Mira', 'patch chat', {
+    header: saved.header
+  }, {
+    expectedRevision: saved.revision,
+    backupThrottleMs: 0,
+    ops: [{ index: 1, delete: 1, insert: [changed] }],
+    baseCount: 3
+  });
+
+  assert.equal(patched.appended, false);
+  const loaded = await storage.loadChat(alice, 'Mira', 'patch chat');
+  assert.deepEqual(loaded.messages, [initial[0], changed, initial[2]]);
+  assert.equal(loaded.header.chat_metadata.note, 'keep');
+});
+
+test('appends through index operations without rewriting the body', async () => {
+  const initial = [{ name: 'Mira', is_user: false, mes: 'One.', extra: {} }];
+  const first = await storage.saveChat(alice, 'Mira', 'patch append', {
+    header: storage.createChatHeader({ note: 'keep' }),
+    messages: initial
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+  const before = await fs.readFile(first.path, 'utf8');
+
+  const appended = { name: 'Mira', is_user: false, mes: 'Two.', extra: {} };
+  const second = await storage.saveChat(alice, 'Mira', 'patch append', {
+    header: first.header
+  }, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0,
+    ops: [{ index: 1, delete: 0, insert: [appended] }],
+    baseCount: 1
+  });
+
+  assert.equal(second.appended, true);
+  const after = await fs.readFile(second.path, 'utf8');
+  const beforeBreak = before.indexOf('\n');
+  const afterBreak = after.indexOf('\n');
+  assert.equal(afterBreak, beforeBreak);
+  assert.ok(after.slice(afterBreak + 1).startsWith(before.slice(beforeBreak + 1)));
+  const loaded = await storage.loadChat(alice, 'Mira', 'patch append');
+  assert.deepEqual(loaded.messages, [initial[0], appended]);
+});
+
+test('applies inserts and deletes against the saved baseline', async () => {
+  const initial = [{ mes: 'One.', extra: {} }, { mes: 'Two.', extra: {} }, { mes: 'Three.', extra: {} }];
+  const saved = await storage.saveChat(alice, 'Mira', 'patch shape', { messages: initial }, {
+    expectedRevision: null,
+    backupThrottleMs: 0
+  });
+
+  const inserted = { mes: 'Middle.', extra: { added: true } };
+  const first = await storage.saveChat(alice, 'Mira', 'patch shape', {}, {
+    expectedRevision: saved.revision,
+    backupThrottleMs: 0,
+    ops: [{ index: 1, delete: 0, insert: [inserted] }],
+    baseCount: 3
+  });
+
+  const second = await storage.saveChat(alice, 'Mira', 'patch shape', {}, {
+    expectedRevision: first.revision,
+    backupThrottleMs: 0,
+    ops: [{ index: 0, delete: 2, insert: [] }],
+    baseCount: 4
+  });
+  assert.ok(second.revision);
+
+  const loaded = await storage.loadChat(alice, 'Mira', 'patch shape');
+  assert.deepEqual(loaded.messages, [initial[1], initial[2]]);
+});
+
+test('rejects operations against a stale or invalid baseline', async () => {
+  const saved = await storage.saveChat(alice, 'Mira', 'bad patch', {
+    messages: [{ mes: 'One.', extra: {} }]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  await assert.rejects(
+    storage.saveChat(alice, 'Mira', 'bad patch', {}, {
+      expectedRevision: saved.revision,
+      backupThrottleMs: 0,
+      ops: [{ index: 0, delete: 1, insert: [] }],
+      baseCount: 2
+    }),
+    storage.RevisionConflictError
+  );
+  await assert.rejects(
+    storage.saveChat(alice, 'Mira', 'bad patch', {}, {
+      expectedRevision: saved.revision,
+      backupThrottleMs: 0,
+      ops: [{ index: 2, delete: 0, insert: [] }],
+      baseCount: 1
+    }),
+    storage.InvalidChatError
+  );
+  await assert.rejects(
+    storage.saveChat(alice, 'Mira', 'missing patch', {}, {
+      expectedRevision: null,
+      backupThrottleMs: 0,
+      ops: [],
+      baseCount: 0
+    }),
+    storage.InvalidChatError
+  );
+});
