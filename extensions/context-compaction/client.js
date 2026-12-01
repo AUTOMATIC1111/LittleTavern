@@ -332,7 +332,7 @@ async function backendContextWindow(api, force = false) {
 
   let value = null;
   try {
-    const models = await api.providers.models(provider.id);
+    const models = await api.providers.models(provider.id, provider);
     const list = Array.isArray(models?.models) ? models.models : [];
     const target = provider.defaultModel || '';
     const model = target
@@ -710,8 +710,6 @@ export async function setup(api, extension) {
     normalize: normalizeSettings
   });
   settings = settingsState.applied;
-
-  refreshDetection(api).catch(() => {});
 
   const SummaryBody = {
     props: ['message'],

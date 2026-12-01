@@ -426,7 +426,7 @@ export const extensionsWatch = {
     if (this.activeTab === 'tools') this.loadToolOverrides(character?.id ?? null);
   },
   visibleExtensionSidebarTabs(tabs) {
-    if (this.sidebarTab !== 'chats' && !tabs.some(tab => tab.id === this.sidebarTab)) {
+    if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !tabs.some(tab => tab.id === this.sidebarTab)) {
       this.sidebarTab = 'chats';
       this.savePanelState();
     }

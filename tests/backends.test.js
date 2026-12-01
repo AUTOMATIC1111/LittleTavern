@@ -33,7 +33,13 @@ test('lists the built-in backend and extension backends', async () => {
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
   assert.equal(generic.builtin, true);
-  assert.deepEqual(generic.requestParameters, []);
+  const genericTemperature = generic.requestParameters.find(parameter => parameter.name === 'temperature');
+  assert.equal(genericTemperature.type, 'number');
+  assert.equal(genericTemperature.min, 0);
+  assert.equal(genericTemperature.max, 2);
+  assert.equal(genericTemperature.group, 'Sampling');
+  assert.ok(generic.requestParameters.some(parameter => parameter.name === 'top_p'));
+  assert.ok(generic.requestParameters.some(parameter => parameter.name === 'max_tokens'));
 
   const llamacpp = list.find(backend => backend.id === 'llamacpp');
   assert.equal(llamacpp.builtin, false);

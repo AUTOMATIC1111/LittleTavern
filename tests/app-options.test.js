@@ -59,6 +59,18 @@ test('spreads every grouped watch handler without collisions', () => {
   }
 });
 
+test('provides the quick pin controller', () => {
+  let toggled = '';
+  const controller = appOptions.provide.call({
+    isQuickPinned: id => id === 'ui:fontScale',
+    toggleQuickPinned: id => { toggled = id; }
+  }).quickPinController;
+  assert.equal(controller.isPinned('ui:fontScale'), true);
+  assert.equal(controller.isPinned('conn:model'), false);
+  controller.toggle('conn:model');
+  assert.equal(toggled, 'conn:model');
+});
+
 test('reasoning blocks follow the always mode until toggled', () => {
   const state = { openReasoning: [], uiSettings: { reasoningMode: 'streaming' } };
   state.isReasoningOpen = index => appOptions.methods.isReasoningOpen.call(state, index);

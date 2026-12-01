@@ -1,5 +1,7 @@
 import { on, off, emit as emitEvent } from './extension-core/events.js';
 import { begin, end, isBusy, busy, registerCancel } from './extension-core/activity.js';
+import { loadOptionSource } from './option-source-cache.js';
+import { providerModelSourceKey } from './provider-model-source.js';
 import {
   getMessages,
   getChat,
@@ -1159,11 +1161,24 @@ export const api = Object.freeze({
     /**
      * List models for a configured provider.
      * @param {string} id Provider id.
+     * @param {Object} [provider] Provider summary, when available, to share cached model lists.
      * @returns {Promise<{provider: string, backend: string, models: Object[]}>}
      */
-    models(id) {
+    async models(id, provider) {
       if (typeof id !== 'string' || !id) throw new Error('Provider id is required');
-      return httpApi.providerModels(id, {});
+      if (!provider || typeof provider !== 'object') return httpApi.providerModels(id, {});
+      const key = providerModelSourceKey({
+        id,
+        type: provider.type,
+        baseUrl: provider.baseUrl,
+        options: provider.options,
+        hasKey: provider.hasApiKey
+      });
+      const models = await loadOptionSource(key, async () => {
+        const data = await httpApi.providerModels(id, {});
+        return Array.isArray(data?.models) ? data.models : [];
+      });
+      return { provider: id, backend: provider.type || '', models: [...models] };
     },
 
     /**

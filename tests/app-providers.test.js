@@ -30,6 +30,38 @@ function providerEnvironment() {
   return env;
 }
 
+function draftEnvironment() {
+  const env = createBrowserEnvironment();
+  let active = 'one';
+  const providers = [provider('one'), provider('two')];
+  env.route('GET', '/api/providers', () => ({ providers, defaultProvider: active }));
+  env.route('GET', '/api/backends', () => ({
+    backends: [{
+      id: 'generic',
+      name: 'Generic',
+      requestParameters: [{ name: 'temperature', label: 'Temperature', type: 'number', group: 'Sampling' }],
+      connectionOptions: [],
+      supportsModelListing: false
+    }]
+  }));
+  env.route('PUT', /^\/api\/providers\/[^/]+$/, request => {
+    const id = request.path.split('/').pop();
+    if (request.json?.makeDefault === true) active = id;
+    return { provider: { ...provider(id), ...request.json } };
+  });
+  env.route('DELETE', /^\/api\/providers\/[^/]+$/, request => {
+    const id = request.path.split('/').pop();
+    const remaining = providers.filter(item => item.id !== id);
+    if (active === id) active = remaining[0]?.id ?? null;
+    return { providers: remaining, defaultProvider: active };
+  });
+  return env;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 test('selecting a connection makes it active without an explicit activate action', async () => {
   const harness = createAppHarness({ environment: providerEnvironment(), mount: false });
   try {
@@ -49,6 +81,61 @@ test('selecting a connection makes it active without an explicit activate action
     await app.selectProviderConnection(app.providers[0]);
     assert.equal(app.activeProviderId, 'one');
     assert.equal(harness.requests('PUT', '/api/providers/one').length, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('pending quick drafts save before the active connection changes', async () => {
+  const environment = draftEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:param:temperature'] };
+    const entry = app.quickSettingEntries[0];
+    app.setQuickDraft(entry, '0.9');
+
+    await app.selectProviderConnection(app.providers[1]);
+    await wait(20);
+
+    assert.equal(app.activeProviderId, 'two');
+    const draftSave = environment.requests
+      .filter(item => item.method === 'PUT' && item.path === '/api/providers/one' && item.json.defaultParams)
+      .at(-1);
+    assert.deepEqual(draftSave.json.defaultParams, { temperature: 0.9 });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('deleting the active connection discards its quick drafts', async () => {
+  const environment = draftEnvironment();
+  let releaseDelete;
+  environment.route('DELETE', /^\/api\/providers\/[^/]+$/, () => new Promise(resolve => {
+    releaseDelete = () => resolve({ providers: [provider('one')], defaultProvider: 'one' });
+  }));
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    await app.selectProviderConnection(app.providers[1]);
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:param:temperature'] };
+    app.setQuickDraft(app.quickSettingEntries[0], '0.9');
+    const savesBeforeDelete = harness.requests('PUT', '/api/providers/two').length;
+
+    const deletion = app.deleteProvider();
+    await wait(350);
+
+    assert.equal(harness.requests('PUT', '/api/providers/two').length, savesBeforeDelete);
+    releaseDelete();
+    await deletion;
+
+    assert.equal(app.activeProviderId, 'one');
+    assert.equal(harness.requests('PUT', '/api/providers/two').length, savesBeforeDelete);
+    assert.deepEqual(app.quickDrafts, {});
   } finally {
     await harness.dispose();
   }

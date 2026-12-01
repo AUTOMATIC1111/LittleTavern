@@ -1,0 +1,177 @@
+import { NUMERIC_UI_SETTINGS } from './ui-settings-schema.js';
+
+const definitions = [
+  {
+    id: 'ui:fontScale',
+    key: 'fontScale',
+    label: 'Font Scale',
+    kind: 'number',
+    step: 0.05,
+    unit: 'x',
+    description: 'Scales the interface text size.'
+  },
+  {
+    id: 'ui:animations',
+    key: 'animations',
+    label: 'Animations',
+    kind: 'enum',
+    description: 'Controls whether interface animations play or follow the system Reduce Motion preference.',
+    options: [
+      { id: 'allow', label: 'Allow' },
+      { id: 'suppress', label: 'Suppress' },
+      { id: 'system', label: 'Use system setting' }
+    ]
+  },
+  {
+    id: 'chat:autoLoadLastChat',
+    key: 'autoLoadLastChat',
+    label: 'Restore Last Chat',
+    kind: 'boolean',
+    description: 'Open your last chat when the app starts, and the most recent chat when you select a character.'
+  },
+  {
+    id: 'chat:allowImages',
+    key: 'allowImages',
+    label: 'Show Images',
+    kind: 'boolean',
+    description: 'Render image links in messages and previews.'
+  },
+  {
+    id: 'chat:renderChatHtml',
+    key: 'renderChatHtml',
+    label: 'Render HTML in Chat',
+    kind: 'boolean',
+    description: 'Render sanitized HTML from cards and model output in messages and greetings.'
+  },
+  {
+    id: 'chat:chatWidth',
+    key: 'chatWidth',
+    label: 'Chat Width',
+    kind: 'number',
+    step: 1,
+    unit: '%',
+    description: 'Sets how wide the chat column is.'
+  },
+  {
+    id: 'chat:reasoningMode',
+    key: 'reasoningMode',
+    label: 'Show reasoning',
+    kind: 'enum',
+    description: 'Controls when model reasoning is shown.',
+    options: [
+      { id: 'hidden', label: 'Hidden' },
+      { id: 'streaming', label: 'When streaming' },
+      { id: 'always', label: 'Always' }
+    ]
+  },
+  {
+    id: 'buttons:hideMessageButtons',
+    key: 'hideMessageButtons',
+    label: 'Hide Message Buttons',
+    kind: 'boolean',
+    description: 'Show edit, regenerate, and other message buttons only when hovering over a message.'
+  },
+  {
+    id: 'characters:characterPageSize',
+    key: 'characterPageSize',
+    label: 'Characters Per Page',
+    kind: 'number',
+    step: 1,
+    slider: false,
+    description: 'How many characters the character list shows on each page.'
+  },
+  {
+    id: 'characters:renderNotesHtml',
+    key: 'renderNotesHtml',
+    label: 'Render HTML in Creator\'s Notes',
+    kind: 'boolean',
+    description: 'Show the rendered Creator\'s Notes preview with markdown, HTML, and CSS.'
+  },
+  {
+    id: 'context:lorebooksEnabled',
+    key: 'lorebooksEnabled',
+    label: 'Enable Lorebooks',
+    kind: 'boolean',
+    description: 'Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.'
+  },
+  {
+    id: 'context:allowDisruptiveContext',
+    key: 'allowDisruptiveContext',
+    label: 'Allow disruptive context positioning',
+    kind: 'boolean',
+    description: 'When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.'
+  },
+  {
+    id: 'context:maxContextDepth',
+    key: 'maxContextDepth',
+    label: 'Max insertion depth',
+    kind: 'number',
+    step: 1,
+    slider: false,
+    description: 'Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.'
+  },
+  {
+    id: 'toast:toastDuration',
+    key: 'toastDuration',
+    label: 'Toast Duration',
+    kind: 'number',
+    step: 0.5,
+    unit: 's',
+    description: 'How long a toast stays on screen before it leaves.'
+  },
+  {
+    id: 'toast:toastAnimation',
+    key: 'toastAnimation',
+    label: 'Toast Animation',
+    kind: 'number',
+    step: 10,
+    unit: 'ms',
+    description: 'How long the entrance and exit animations take.'
+  }
+];
+
+export const QUICK_CORE_SETTINGS = Object.freeze(definitions.map(item => {
+  const bounds = NUMERIC_UI_SETTINGS[item.key];
+  return Object.freeze({
+    ...item,
+    slider: item.kind === 'number' ? item.slider !== false : false,
+    min: bounds?.min,
+    max: bounds?.max,
+    integer: bounds?.integer === true
+  });
+}));
+
+const byId = new Map(QUICK_CORE_SETTINGS.map(item => [item.id, item]));
+
+export function quickCoreSetting(id) {
+  return byId.get(id) || null;
+}
+
+export const QUICK_PIN_PREFIX = Object.freeze({
+  model: 'conn:model',
+  adjacent: 'conn:merge:adjacent',
+  system: 'conn:merge:system',
+  param: 'conn:param:',
+  extras: 'conn:extras'
+});
+
+export function quickParamPinId(name) {
+  return `${QUICK_PIN_PREFIX.param}${name}`;
+}
+
+const CONNECTION_LABELS = Object.freeze({
+  [QUICK_PIN_PREFIX.model]: 'Model',
+  [QUICK_PIN_PREFIX.adjacent]: 'Adjacent messages from same role',
+  [QUICK_PIN_PREFIX.system]: 'System message in the middle of chat',
+  [QUICK_PIN_PREFIX.extras]: 'Extra parameters'
+});
+
+export function quickPinLabel(id, fallback = '') {
+  const core = quickCoreSetting(id);
+  if (core) return core.label;
+  if (CONNECTION_LABELS[id]) return CONNECTION_LABELS[id];
+  if (typeof id === 'string' && id.startsWith(QUICK_PIN_PREFIX.param)) {
+    return id.slice(QUICK_PIN_PREFIX.param.length);
+  }
+  return fallback || id;
+}

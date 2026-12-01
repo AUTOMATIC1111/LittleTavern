@@ -43,7 +43,8 @@ function uiSettingsPayload(settings) {
     actionButtons: settings.actionButtons || { order: [], placements: {} },
     toastDuration: settings.toastDuration,
     toastAnimation: settings.toastAnimation,
-    animations: settings.animations
+    animations: settings.animations,
+    quickSettings: settings.quickSettings || []
   };
 }
 
@@ -55,7 +56,9 @@ export const settingsMethods = {
     const saved = readPanelState(localStorage, this.user);
     if (!saved) return;
     if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
-    if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) this.sidebarTab = saved.sidebarTab;
+    if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) {
+      if (saved.sidebarTab !== 'quick' || this.quickSettingsVisible) this.sidebarTab = saved.sidebarTab;
+    }
     if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
     if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
     if (typeof saved.toasts === 'boolean') this.toastPanelOpen = saved.toasts;
@@ -81,6 +84,7 @@ export const settingsMethods = {
       this.toastPanelOpen = false;
       this.rightExtensionPanelId = '';
     }
+    if (this.sidebarTab === 'quick') this.ensureBackendInfo().catch(() => {});
   },
   savePanelState() {
     writePanelState(localStorage, this.user, {
@@ -212,7 +216,8 @@ export const settingsMethods = {
       element.id = 'tavern-custom-css';
       document.head.appendChild(element);
     }
-    element.textContent = this.uiSettings.customCss || '';
+    const css = this.uiSettings.customCss || '';
+    if (element.textContent !== css) element.textContent = css;
   },
   async saveUiSettings() {
     if (!this.user) return false;
@@ -434,6 +439,7 @@ export const settingsMethods = {
     } else {
       this.chatPanelOpen = true;
       this.sidebarTab = id;
+      if (id === 'quick') this.ensureBackendInfo().catch(() => {});
       if (this.isSmallScreen()) {
         this.characterPanelOpen = false;
         this.personaPanelOpen = false;

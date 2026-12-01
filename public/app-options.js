@@ -29,6 +29,7 @@ import { charactersMethods, charactersComputed, charactersWatch } from './app/ch
 import { chatMethods, chatComputed } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
+import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
 
 const TAB_SHORT_LABELS = {
   chat: 'CHAT',
@@ -79,7 +80,8 @@ export const appOptions = {
       actionButtons: { order: [], placements: {} },
       toastDuration: 3.5,
       toastAnimation: 120,
-      animations: 'system'
+      animations: 'system',
+      quickSettings: []
     };
     return {
       loading: true,
@@ -216,7 +218,10 @@ export const appOptions = {
       providerOriginalId: null,
       providerForm: emptyProviderForm(),
       providerApiKeyDirty: false,
+      providerApiKeyCommitted: false,
+      providerApiKeyLastCommitted: '',
       providerApiKeyFocused: false,
+      providerApiKeyVersion: 0,
       providerSaving: false,
       providerError: '',
       providerTesting: false,
@@ -224,9 +229,16 @@ export const appOptions = {
       providerTestError: '',
       parameterDialogOpen: false,
       parameterDialogValues: {},
-      parameterDialogOrder: [],
       parameterDialogExtra: '{}',
       parameterDialogError: '',
+      quickUiPatch: null,
+      quickUiTimer: null,
+      quickUiSaveChain: null,
+      quickProviderPatches: {},
+      quickProviderTimers: {},
+      quickProviderSaving: {},
+      quickDrafts: {},
+      quickDraftTimers: {},
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -365,12 +377,21 @@ export const appOptions = {
       contextPromptDefinitions: DEFAULT_LIFECYCLE_PROMPTS
     };
   },
+  provide() {
+    return {
+      quickPinController: {
+        isPinned: id => this.isQuickPinned(id),
+        toggle: id => this.toggleQuickPinned(id)
+      }
+    };
+  },
   computed: {
     ...extensionsComputed,
     ...providersComputed,
     ...imagesComputed,
     ...contextComputed,
     ...settingsComputed,
+    ...quickSettingsComputed,
     ...charactersComputed,
     ...chatComputed,
     actionButtonCatalog() {
@@ -430,6 +451,10 @@ export const appOptions = {
     this.motionQuery?.removeEventListener?.('change', this.motionQueryListener);
     this.coreSettingsDraft?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
+    if (this.quickUiTimer) clearTimeout(this.quickUiTimer);
+    for (const timer of Object.values(this.quickProviderTimers || {})) clearTimeout(timer);
+    this.flushQuickSaves();
+    this.clearQuickDrafts();
     this.clearPendingAvatarUpload();
   },
   methods: {
@@ -442,6 +467,7 @@ export const appOptions = {
     ...chatMethods,
     ...generationMethods,
     ...filesMethods,
+    ...quickSettingsMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },

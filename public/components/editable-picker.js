@@ -1,6 +1,11 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getOptionSource, loadOptionSource, subscribeOptionSource } from '../option-source-cache.js';
 
-function normalizeOptions(result) {
+const SOURCE_REFRESH_DELAY = 400;
+const FRESH_SOURCE_MS = 30000;
+let pickerSequence = 0;
+
+export function normalizeOptions(result) {
   const list = Array.isArray(result)
     ? result
     : (Array.isArray(result?.options) ? result.options : []);
@@ -35,6 +40,10 @@ export default {
       type: Function,
       default: null
     },
+    sourceKey: {
+      type: String,
+      default: ''
+    },
     canRefresh: {
       type: Boolean,
       default: true
@@ -48,12 +57,22 @@ export default {
       default: ''
     }
   },
-  emits: ['update:modelValue', 'loaded', 'error'],
+  emits: ['update:modelValue', 'loaded', 'error', 'commit'],
   setup(props, { emit }) {
+    const fallbackKey = `picker:${++pickerSequence}`;
+    const sourceKey = computed(() => props.sourceKey || fallbackKey);
     const root = ref(null);
+    const menu = ref(null);
     const options = ref([]);
     const loading = ref(false);
     const open = ref(false);
+    const visible = ref(false);
+
+    let sourceListener = null;
+    let observer = null;
+    let refreshTimer = null;
+    let sourceChangedAt = 0;
+    let pendingSourceRefresh = false;
 
     const value = computed({
       get() {
@@ -64,31 +83,124 @@ export default {
       }
     });
 
-    function toggle() {
+    const refreshTitle = computed(() => {
+      if (!props.canRefresh) return 'Options are not available';
+      return loading.value ? 'Loading options...' : 'Reload options';
+    });
+
+    function canLoad() {
+      return props.canRefresh && typeof props.loadOptions === 'function';
+    }
+
+    function elementIsVisible() {
+      const element = root.value;
+      if (!element) return false;
+      if (typeof element.offsetParent !== 'undefined') return element.offsetParent !== null;
+      return typeof element.getClientRects === 'function' && element.getClientRects().length > 0;
+    }
+
+    function applySource(source) {
+      options.value = normalizeOptions(source.options);
+      loading.value = source.loading;
+    }
+
+    function subscribeToSource() {
+      if (sourceListener) {
+        sourceListener();
+        sourceListener = null;
+      }
+      const key = sourceKey.value;
+      const source = getOptionSource(key);
+      applySource(source);
+      sourceListener = subscribeOptionSource(key, applySource);
+    }
+
+    function ensureSourceLoaded() {
+      if (!visible.value || !elementIsVisible() || !canLoad()) return;
+      const source = getOptionSource(sourceKey.value);
+      const fresh = source.loaded && Date.now() - source.updatedAt < FRESH_SOURCE_MS;
+      const needsLoad = !source.loaded;
+      const needsRefresh = pendingSourceRefresh && !fresh && source.updatedAt < sourceChangedAt;
+      if (!needsLoad && !needsRefresh) {
+        pendingSourceRefresh = false;
+        return;
+      }
+      requestOptions(needsRefresh);
+    }
+
+    function scheduleSourceLoad() {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        ensureSourceLoaded();
+      }, SOURCE_REFRESH_DELAY);
+    }
+
+    function handleVisibility(next) {
+      visible.value = Boolean(next) && elementIsVisible();
+      if (visible.value) ensureSourceLoaded();
+    }
+
+    async function requestOptions(force, notifyError = false) {
+      if (!canLoad() || loading.value) return null;
+      if (refreshTimer) {
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+      }
+      const key = sourceKey.value;
+      open.value = false;
+      try {
+        const result = await loadOptionSource(key, props.loadOptions, { force });
+        if (key !== sourceKey.value) return null;
+        pendingSourceRefresh = false;
+        emit('loaded', normalizeOptions(result));
+        return result;
+      } catch (error) {
+        if (notifyError) emit('error', error?.message || String(error));
+        return null;
+      }
+    }
+
+    function scrollSelectedIntoView() {
+      const menuElement = menu.value;
+      if (!menuElement) return;
+      const selected = menuElement.querySelector('.editable-picker-option.active');
+      if (!selected) return;
+      const menuRect = menuElement.getBoundingClientRect();
+      const optionRect = selected.getBoundingClientRect();
+      if (optionRect.top < menuRect.top) {
+        menuElement.scrollTop -= menuRect.top - optionRect.top;
+      } else if (optionRect.bottom > menuRect.bottom) {
+        menuElement.scrollTop += optionRect.bottom - menuRect.bottom;
+      }
+    }
+
+    async function toggle() {
       if (options.value.length === 0) return;
       open.value = !open.value;
+      if (!open.value) return;
+      await nextTick();
+      scrollSelectedIntoView();
     }
 
     function choose(option) {
       emit('update:modelValue', option.value);
+      emit('commit', option.value);
       open.value = false;
     }
 
+    function commit(event) {
+      emit('commit', event.target.value);
+    }
+
     async function refresh() {
-      if (loading.value || !props.canRefresh || typeof props.loadOptions !== 'function') return;
-      loading.value = true;
-      open.value = false;
-      try {
-        const result = await props.loadOptions();
-        options.value = normalizeOptions(result);
-        open.value = options.value.length > 0;
-        emit('loaded', options.value);
-      } catch (error) {
-        options.value = [];
-        emit('error', error?.message || String(error));
-      } finally {
-        loading.value = false;
-      }
+      if (loading.value || !canLoad()) return;
+      const key = sourceKey.value;
+      const result = await requestOptions(true, true);
+      if (!result || key !== sourceKey.value || options.value.length === 0) return;
+      open.value = true;
+      await nextTick();
+      scrollSelectedIntoView();
     }
 
     function handleOutsideClick(event) {
@@ -97,17 +209,50 @@ export default {
       open.value = false;
     }
 
-    onMounted(() => document.addEventListener('click', handleOutsideClick));
-    onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick));
+    onMounted(() => {
+      document.addEventListener('click', handleOutsideClick);
+      subscribeToSource();
+      if (typeof IntersectionObserver === 'function' && root.value) {
+        observer = new IntersectionObserver(entries => {
+          const entry = entries[entries.length - 1];
+          if (entry) handleVisibility(entry.isIntersecting);
+        }, { threshold: 0 });
+        observer.observe(root.value);
+      } else {
+        handleVisibility(true);
+      }
+    });
+
+    onBeforeUnmount(() => {
+      document.removeEventListener('click', handleOutsideClick);
+      observer?.disconnect();
+      if (sourceListener) sourceListener();
+      if (refreshTimer) clearTimeout(refreshTimer);
+    });
+
+    watch(sourceKey, () => {
+      open.value = false;
+      sourceChangedAt = Date.now();
+      pendingSourceRefresh = true;
+      subscribeToSource();
+      if (visible.value) scheduleSourceLoad();
+    });
+
+    watch(() => props.canRefresh, value => {
+      if (value) ensureSourceLoaded();
+    });
 
     return {
       root,
+      menu,
       options,
       loading,
       open,
       value,
+      refreshTitle,
       toggle,
       choose,
+      commit,
       refresh
     };
   },
@@ -116,21 +261,36 @@ export default {
       <div class="editable-picker-row">
         <div class="editable-picker-combo">
           <div class="editable-picker-input">
-            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel">
+            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" @change="commit">
+            <button
+              type="button"
+              class="editable-picker-refresh"
+              :class="{ loading }"
+              :disabled="loading || !canRefresh"
+              :title="refreshTitle"
+              aria-label="Reload options"
+              @click="refresh"
+            >
+              <span class="icon icon-refresh" aria-hidden="true"></span>
+            </button>
             <button v-if="options.length" type="button" class="editable-picker-toggle" :class="{ open }" title="Choose option" aria-label="Choose option" @click="toggle">
               <span class="icon icon-chevron" aria-hidden="true"></span>
             </button>
           </div>
-          <div v-if="options.length && open" class="editable-picker-menu">
-            <button v-for="option in options" :key="option.value" type="button" class="editable-picker-option" @click="choose(option)">
+          <div v-if="options.length && open" ref="menu" class="editable-picker-menu">
+            <button
+              v-for="option in options"
+              :key="option.value"
+              type="button"
+              class="editable-picker-option"
+              :class="{ active: option.value === value }"
+              @click="choose(option)"
+            >
               <span>{{ option.label }}</span>
               <span v-if="option.description" class="editable-picker-description">{{ option.description }}</span>
             </button>
           </div>
         </div>
-        <button type="button" class="icon-button" :title="canRefresh ? 'Reload options' : 'Options are not available'" aria-label="Reload options" :disabled="loading || !canRefresh" @click="refresh">
-          <span class="icon icon-refresh" aria-hidden="true"></span>
-        </button>
       </div>
     </div>
   `

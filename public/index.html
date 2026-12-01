@@ -50,6 +50,10 @@
             <span class="icon tab-icon icon-chats" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Chats') }}</span>
           </button>
+          <button v-if="quickSettingsVisible" type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" :aria-pressed="chatPanelOpen && sidebarTab === 'quick'" title="Quick settings" aria-label="Toggle quick settings" @click="toggleSidebarTab('quick')">
+            <span class="icon tab-icon icon-quick" aria-hidden="true"></span>
+            <span class="tab-label">{{ shortTabLabel('Quick') }}</span>
+          </button>
           <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
             <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
@@ -203,6 +207,42 @@
                 </div>
               </template>
               <p v-else class="empty">Choose a character from the right panel.</p>
+            </div>
+          </aside>
+          <aside v-show="chatPanelOpen && sidebarTab === 'quick'" class="chat-sidebar quick-sidebar">
+            <div class="panel-body">
+              <reorderable-list :items="quickSettingEntries" item-selector=".quick-entry" class="quick-list" :class="{ 'quick-list-empty': !quickSettingEntries.length }" @reorder="reorderQuickSettings">
+                <template #default="{ draggingIndex, wouldMove, start, end }">
+                  <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }" :title="entry.description || null">
+                    <span class="drag-handle quick-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                    <div class="quick-entry-body">
+                      <div class="quick-entry-head">
+                        <label v-if="entry.kind === 'core' && entry.setting.kind === 'boolean'" class="quick-check">
+                          <input type="checkbox" :checked="entry.value === true" :aria-label="entry.label" @change="setQuickCore(entry, $event.target.checked)">
+                          <span class="quick-entry-label">{{ entry.label }}</span>
+                        </label>
+                        <span v-else class="quick-entry-label">{{ entry.label }}</span>
+                        <span v-if="entry.kind === 'core' && entry.setting.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.setting.unit }}</span>
+                        <quick-pin :setting-id="entry.id" :label="entry.label"></quick-pin>
+                      </div>
+                      <template v-if="entry.kind === 'core' && entry.setting.kind !== 'boolean'">
+                        <div v-if="entry.setting.kind === 'enum'" class="segmented large quick-segmented" role="group" :aria-label="entry.label">
+                          <button v-for="option in entry.setting.options" :key="option.id" type="button" class="segmented-btn" :class="{ active: entry.value === option.id }" :aria-pressed="entry.value === option.id" @click="setQuickCore(entry, option.id)">{{ option.label }}</button>
+                        </div>
+                        <slider-input v-else-if="entry.setting.slider" :model-value="entry.value" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :input-label="entry.label" @update:model-value="setQuickCore(entry, $event)"></slider-input>
+                        <input v-else type="number" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :value="entry.value" :aria-label="entry.label" @change="commitQuickCore(entry, $event)">
+                      </template>
+                      <editable-picker v-else-if="entry.kind === 'model'" :model-value="entry.value" :load-options="loadQuickProviderModelOptions" :source-key="quickModelSourceKey" :can-refresh="quickActiveProviderSupportsModelListing" placeholder="Server default" input-label="Model" @update:model-value="setQuickModel" @commit="flushQuickModel" @error="showError($event, 'Models not loaded')"></editable-picker>
+                      <div v-else-if="entry.kind === 'merge'" class="segmented large quick-segmented" role="group" :aria-label="entry.label">
+                        <button v-for="option in entry.options" :key="option.id" type="button" class="segmented-btn" :class="{ active: entry.value === option.id }" :aria-pressed="entry.value === option.id" :title="option.description" @click="setQuickMerge(entry.part, option.id)">{{ option.label }}</button>
+                      </div>
+                      <request-parameter-field v-else-if="entry.kind === 'param'" :field="entry.field" :model-value="quickDraftEditorValue(entry)" :show-label="false" :show-pin="false" :invalid="quickParamInvalid(entry)" @update:model-value="setQuickDraft(entry, $event)" @commit="flushQuickParam(entry)"></request-parameter-field>
+                      <textarea v-else-if="entry.kind === 'extra'" class="parameter-extra-text quick-extra-text" :class="{ invalid: quickExtraInvalid(entry) }" :value="quickDraftEditorValue(entry)" :disabled="!quickActiveBackend" rows="6" spellcheck="false" :aria-invalid="quickExtraInvalid(entry)" :aria-label="entry.label" @input="setQuickDraft(entry, $event.target.value)" @change="flushQuickExtra(entry)"></textarea>
+                    </div>
+                  </article>
+                </template>
+              </reorderable-list>
+              <p v-if="!quickSettingEntries.length" class="empty">Pinned settings that apply to the current connection appear here.</p>
             </div>
           </aside>
           <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar">
@@ -958,7 +998,7 @@
                     <span>API key</span>
                   </span>
                   <div class="secret-field">
-                    <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="providerApiKeyFocused = false">
+                    <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
                     <button
                       v-if="selectedProviderHasKey"
                       type="button"
@@ -977,10 +1017,12 @@
                 <label class="ui-card settings-field" :class="{ 'changed-field': providerFieldChanges.defaultModel }">
                   <span class="settings-field-head">
                     <span>Model</span>
+                    <quick-pin setting-id="conn:model"></quick-pin>
                   </span>
                   <editable-picker
                     v-model="providerForm.defaultModel"
                     :load-options="loadProviderModelOptions"
+                    :source-key="providerModelSourceKey"
                     :can-refresh="providerBackendSupportsModelListing"
                     placeholder="Leave empty to use the server default"
                     input-label="Model"
@@ -991,6 +1033,7 @@
                 <div class="ui-card settings-field connection-merge-card" :class="{ 'changed-field': providerMergeFieldChanges.adjacent }">
                   <span class="settings-field-head">
                     <span>Adjacent messages from same role</span>
+                    <quick-pin setting-id="conn:merge:adjacent"></quick-pin>
                   </span>
                   <div class="segmented large connection-merge-options" role="group" aria-label="Adjacent messages from same role">
                     <button v-for="option in mergeAdjacentOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.adjacent === option.id }" :aria-pressed="providerForm.merge.adjacent === option.id" :title="option.description" @click="providerForm.merge.adjacent = option.id">{{ option.label }}</button>
@@ -1000,6 +1043,7 @@
                 <div class="ui-card settings-field connection-merge-card" :class="{ 'changed-field': providerMergeFieldChanges.system }">
                   <span class="settings-field-head">
                     <span>System message in the middle of chat</span>
+                    <quick-pin setting-id="conn:merge:system"></quick-pin>
                   </span>
                   <div class="segmented large connection-merge-options" role="group" aria-label="System message in the middle of chat">
                     <button v-for="option in mergeSystemOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.system === option.id }" :aria-pressed="providerForm.merge.system === option.id" :title="option.description" @click="providerForm.merge.system = option.id">{{ option.label }}</button>
@@ -1410,12 +1454,14 @@
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('fontScale') }">
                       <span class="settings-field-head">
                         <span>Font Scale (x)</span>
+                        <quick-pin setting-id="ui:fontScale"></quick-pin>
                       </span>
                       <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale"></slider-input>
                     </label>
                     <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('animations') }">
                       <span class="settings-field-head">
                         <span>Animations</span>
+                        <quick-pin setting-id="ui:animations"></quick-pin>
                       </span>
                       <div class="segmented large animations-mode-group" role="group" aria-label="Animations">
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.animations === 'allow' }" :aria-pressed="settingsDraft.animations === 'allow'" @click="setAnimations('allow')">Allow</button>
@@ -1456,6 +1502,7 @@
                         <span class="settings-option-title">Restore Last Chat</span>
                         <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
                       </span>
+                      <quick-pin setting-id="chat:autoLoadLastChat"></quick-pin>
                     </label>
                     <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
                       <input type="checkbox" v-model="settingsDraft.allowImages" aria-label="Show Images">
@@ -1463,6 +1510,7 @@
                         <span class="settings-option-title">Show Images</span>
                         <span class="settings-option-description">Render image links in messages and previews.</span>
                       </span>
+                      <quick-pin setting-id="chat:allowImages"></quick-pin>
                     </label>
                     <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
                       <input type="checkbox" v-model="settingsDraft.renderChatHtml" aria-label="Render HTML in Chat">
@@ -1470,17 +1518,19 @@
                         <span class="settings-option-title">Render HTML in Chat</span>
                         <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
                       </span>
+                      <quick-pin setting-id="chat:renderChatHtml"></quick-pin>
                     </label>
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('chatWidth') }">
                       <span class="settings-field-head">
                         <span>Chat Width (%)</span>
-                        <span class="muted">{{ settingsDraft.chatWidth }}%</span>
+                        <quick-pin setting-id="chat:chatWidth"></quick-pin>
                       </span>
                       <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
                     </label>
                     <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('reasoningMode') }">
                       <span class="settings-field-head">
                         <span>Show reasoning</span>
+                        <quick-pin setting-id="chat:reasoningMode"></quick-pin>
                       </span>
                       <div class="segmented large reasoning-mode-group" role="group" aria-label="Show reasoning">
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
@@ -1573,6 +1623,7 @@
                         <span class="settings-option-title">Hide Message Buttons Until Hover</span>
                         <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
                       </span>
+                      <quick-pin setting-id="buttons:hideMessageButtons"></quick-pin>
                     </label>
                     <div class="ui-card settings-field">
                       <span class="settings-field-head">
@@ -1605,7 +1656,7 @@
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('characterPageSize') }">
                       <span class="settings-field-head">
                         <span>Characters Per Page</span>
-                        <span class="muted">{{ settingsDraft.characterPageSize }}</span>
+                        <quick-pin setting-id="characters:characterPageSize"></quick-pin>
                       </span>
                       <input type="number" min="5" max="200" step="1" v-model.number="settingsDraft.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
                       <small>How many characters the character list shows on each page.</small>
@@ -1616,6 +1667,7 @@
                         <span class="settings-option-title">Render HTML in Creator's Notes</span>
                         <span class="settings-option-description">Show the rendered Creator's Notes preview with markdown, HTML, and CSS.</span>
                       </span>
+                      <quick-pin setting-id="characters:renderNotesHtml"></quick-pin>
                     </label>
                   </div>
                   <div v-else-if="settingsCategory === 'toast'" class="settings-options">
@@ -1626,7 +1678,7 @@
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('toastDuration') }">
                       <span class="settings-field-head">
                         <span>Toast Duration (s)</span>
-                        <span class="muted">{{ settingsDraft.toastDuration }}</span>
+                        <quick-pin setting-id="toast:toastDuration"></quick-pin>
                       </span>
                       <slider-input :model-value="settingsDraft.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration"></slider-input>
                       <small>How long a toast stays on screen before it leaves.</small>
@@ -1634,7 +1686,7 @@
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('toastAnimation') }">
                       <span class="settings-field-head">
                         <span>Animation Speed (ms)</span>
-                        <span class="muted">{{ settingsDraft.toastAnimation }}</span>
+                        <quick-pin setting-id="toast:toastAnimation"></quick-pin>
                       </span>
                       <slider-input :model-value="settingsDraft.toastAnimation" :min="40" :max="600" :step="10" input-label="Toast animation speed" @update:model-value="setToastAnimation"></slider-input>
                       <small>How long the entrance and exit animations take.</small>
@@ -1647,6 +1699,7 @@
                         <span class="settings-option-title">Enable Lorebooks</span>
                         <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
                       </span>
+                      <quick-pin setting-id="context:lorebooksEnabled"></quick-pin>
                     </label>
                     <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
                       <input type="checkbox" v-model="settingsDraft.allowDisruptiveContext" aria-label="Allow disruptive context positioning">
@@ -1654,11 +1707,12 @@
                         <span class="settings-option-title">Allow disruptive context positioning</span>
                         <span class="settings-option-description">When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.</span>
                       </span>
+                      <quick-pin setting-id="context:allowDisruptiveContext"></quick-pin>
                     </label>
                     <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('maxContextDepth') }">
                       <span class="settings-field-head">
                         <span>Max insertion depth</span>
-                        <span class="muted">Using {{ settingsDraft.maxContextDepth }}</span>
+                        <quick-pin setting-id="context:maxContextDepth"></quick-pin>
                       </span>
                       <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
                       <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
@@ -1859,29 +1913,21 @@
             <section v-for="group in providerParameterGroups" :key="group.name" class="parameter-group">
               <h3 class="section-heading parameter-group-title">{{ group.name }}</h3>
               <div class="parameter-grid">
-                <label v-for="field in group.fields" :key="field.name" class="parameter-field" :class="{ 'parameter-field-wide': isWideParameter(field) }" :title="field.description || null">
-                  <div class="field-head">
-                    <span>{{ field.label }}</span>
-                  </div>
-                  <select v-if="field.type === 'enum' || field.type === 'boolean'" v-model="parameterDialogValues[field.name]" :aria-label="field.label">
-                    <option value="">Not set</option>
-                    <template v-if="field.type === 'boolean'">
-                      <option value="true">Enabled</option>
-                      <option value="false">Disabled</option>
-                    </template>
-                    <template v-else>
-                      <option v-for="option in field.options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option>
-                    </template>
-                  </select>
-                  <textarea v-else-if="isWideParameter(field)" v-model="parameterDialogValues[field.name]" :rows="parameterRows(field)" :placeholder="parameterPlaceholder(field)" spellcheck="false" :aria-label="field.label"></textarea>
-                  <slider-input v-else-if="isSliderParameter(field)" v-model="parameterDialogValues[field.name]" :min="field.min" :max="field.max" :step="parameterStep(field)" :input-label="field.label"></slider-input>
-                  <input v-else v-model="parameterDialogValues[field.name]" :type="field.type === 'number' || field.type === 'integer' ? 'number' : 'text'" :step="parameterStep(field)" placeholder="unset" :aria-label="field.label">
-                </label>
+                <request-parameter-field
+                  v-for="field in group.fields"
+                  :key="field.name"
+                  :field="field"
+                  :model-value="parameterDialogValues[field.name]"
+                  @update:model-value="parameterDialogValues[field.name] = $event"
+                ></request-parameter-field>
               </div>
             </section>
             <section class="parameter-group">
-              <h3 class="section-heading parameter-group-title">Extra parameters</h3>
-              <textarea v-model="parameterDialogExtra" rows="8" spellcheck="false" aria-label="Extra parameters JSON"></textarea>
+              <div class="parameter-group-head">
+                <h3 class="section-heading parameter-group-title">Extra parameters</h3>
+                <quick-pin setting-id="conn:extras"></quick-pin>
+              </div>
+              <textarea v-model="parameterDialogExtra" class="parameter-extra-text" :class="{ invalid: parameterDialogExtraInvalid }" rows="8" spellcheck="false" :aria-invalid="parameterDialogExtraInvalid" aria-label="Extra parameters JSON"></textarea>
             </section>
             <p v-if="parameterDialogError" class="error">{{ parameterDialogError }}</p>
           </div>

@@ -1,3 +1,5 @@
+const OVERDRAG_X_MARGIN = 120;
+
 export default {
   name: 'ReorderableList',
   props: {
@@ -7,7 +9,7 @@ export default {
   },
   emits: ['reorder'],
   template: `
-    <div class="reorderable-list" @dragover.prevent="onDragOver" @drop.prevent="onDrop">
+    <div ref="root" class="reorderable-list" @dragover.prevent="onDragOver" @drop.prevent="onDrop">
       <slot
         :dragging-index="dragIndex"
         :drop-index="dropIndex"
@@ -41,34 +43,88 @@ export default {
     }
   },
   methods: {
+    rootElement() {
+      return this.$refs.root || null;
+    },
+    itemRects() {
+      const root = this.rootElement();
+      if (!root) return [];
+      return [...root.querySelectorAll(this.itemSelector)].map(element => element.getBoundingClientRect());
+    },
     start(index, event) {
       if (index < 0 || index >= this.items.length) return;
+      this.removeDocumentListeners();
       this.dragIndex = index;
       this.dropIndex = null;
       this.dragging = true;
+      this.attachDocumentListeners();
       if (event?.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', String(index));
       }
     },
     end() {
+      this.removeDocumentListeners();
       this.dragIndex = null;
       this.dropIndex = null;
       this.dragging = false;
       this.dropIndicatorTop = 0;
     },
+    attachDocumentListeners() {
+      document.addEventListener('dragover', this.onDocumentDragOver);
+      document.addEventListener('drop', this.onDocumentDrop);
+    },
+    removeDocumentListeners() {
+      document.removeEventListener('dragover', this.onDocumentDragOver);
+      document.removeEventListener('drop', this.onDocumentDrop);
+    },
     onDragOver(event) {
       if (!this.dragging) return;
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      if (this.layout === 'grid') this.updateGridDrop(event);
-      else this.updateListDrop(event);
+      this.updateDrop(event);
     },
-    updateListDrop(event) {
-      const elements = [...event.currentTarget.querySelectorAll(this.itemSelector)];
-      const rects = elements.map(element => element.getBoundingClientRect());
+    onDocumentDragOver(event) {
+      if (!this.dragging) return;
+      const root = this.rootElement();
+      if (!root || root.contains?.(event.target)) return;
+      const rect = root.getBoundingClientRect();
+      if (event.clientX < rect.left - OVERDRAG_X_MARGIN || event.clientX > rect.right + OVERDRAG_X_MARGIN) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      this.updateDrop(event);
+    },
+    onDocumentDrop(event) {
+      if (!this.dragging) return;
+      const root = this.rootElement();
+      if (!root || root.contains?.(event.target)) return;
+      const rect = root.getBoundingClientRect();
+      if (event.clientX < rect.left - OVERDRAG_X_MARGIN || event.clientX > rect.right + OVERDRAG_X_MARGIN) return;
+      event.preventDefault();
+      this.onDrop();
+    },
+    updateDrop(event) {
+      const root = this.rootElement();
+      if (!root) return;
+      const rects = this.itemRects();
       if (!rects.length) return;
-      const listRect = event.currentTarget.getBoundingClientRect();
-      const scrollTop = event.currentTarget.scrollTop || 0;
+      const listRect = root.getBoundingClientRect();
+      const scrollTop = root.scrollTop || 0;
+
+      if (event.clientY < listRect.top) {
+        this.dropIndex = 0;
+        this.dropIndicatorTop = rects[0].top - listRect.top + scrollTop;
+        return;
+      }
+      if (event.clientY > listRect.bottom) {
+        this.dropIndex = rects.length;
+        this.dropIndicatorTop = rects[rects.length - 1].bottom - listRect.top + scrollTop;
+        return;
+      }
+
+      if (this.layout === 'grid') this.updateGridDrop(event, rects);
+      else this.updateListDrop(event, rects, listRect, scrollTop);
+    },
+    updateListDrop(event, rects, listRect, scrollTop) {
       let index = rects.length;
       for (let itemIndex = 0; itemIndex < rects.length; itemIndex += 1) {
         if (event.clientY < rects[itemIndex].top + rects[itemIndex].height / 2) {
@@ -87,10 +143,7 @@ export default {
       this.dropIndex = index;
       this.dropIndicatorTop = top;
     },
-    updateGridDrop(event) {
-      const elements = [...event.currentTarget.querySelectorAll(this.itemSelector)];
-      const rects = elements.map(element => element.getBoundingClientRect());
-      if (!rects.length) return;
+    updateGridDrop(event, rects) {
       let nearest = 0;
       let nearestDistance = Infinity;
       rects.forEach((rect, index) => {
@@ -118,5 +171,8 @@ export default {
       this.end();
       this.$emit('reorder', { from, to });
     }
+  },
+  beforeUnmount() {
+    this.removeDocumentListeners();
   }
 };
