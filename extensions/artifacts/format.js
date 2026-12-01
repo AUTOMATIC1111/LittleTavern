@@ -271,26 +271,40 @@ export function createArtifactResolver(objects, skins, tagSynonyms = {}) {
     return Math.log((entry.count + 2) / (count + 1)) + 0.25;
   }
 
-  function resolve(parsed, seed = '') {
+  function resolveType(parsed) {
     let type = typeof parsed?.type === 'string' && byType.has(parsed.type) ? parsed.type : '';
     if (!type) type = closestObject(parsed?.candidate, fallbackAliases) || firstFallback;
-    if (!type || !byType.has(type)) return '';
-    const entry = byType.get(type);
-    if (!entry || entry.skins.length === 0) return '';
+    return type && byType.has(type) ? type : '';
+  }
 
+  function requestedTokens(parsed) {
     const requested = new Set();
     for (const tag of Array.isArray(parsed?.tags) ? parsed.tags : []) {
       for (const token of tagCandidates(tag, tagSynonyms)) requested.add(token);
     }
+    return requested;
+  }
 
-    const scores = entry.skins.map(skin => {
-      let score = 0;
-      for (const token of requested) {
-        if (skin.explicitTags.has(token)) score += weight(entry, token);
-        else if (skin.nameTokens.has(token)) score += weight(entry, token) * 0.65;
-      }
-      return { className: skin.className, score };
-    });
+  function skinScore(entry, skin, requested) {
+    let score = 0;
+    for (const token of requested) {
+      if (skin.explicitTags.has(token)) score += weight(entry, token);
+      else if (skin.nameTokens.has(token)) score += weight(entry, token) * 0.65;
+    }
+    return score;
+  }
+
+  function resolve(parsed, seed = '') {
+    const type = resolveType(parsed);
+    if (!type) return '';
+    const entry = byType.get(type);
+    if (!entry || entry.skins.length === 0) return '';
+
+    const requested = requestedTokens(parsed);
+    const scores = entry.skins.map(skin => ({
+      className: skin.className,
+      score: skinScore(entry, skin, requested)
+    }));
 
     const best = Math.max(...scores.map(item => item.score));
     const candidates = scores.filter(item => Math.abs(item.score - best) < 1e-9);
@@ -298,7 +312,30 @@ export function createArtifactResolver(objects, skins, tagSynonyms = {}) {
     return candidates[index].className;
   }
 
-  return { resolve, types };
+  function rank(parsed, seed = '') {
+    const type = resolveType(parsed);
+    if (!type) return { type: '', classes: [] };
+    const entry = byType.get(type);
+    if (!entry || entry.skins.length === 0) return { type: '', classes: [] };
+
+    const requested = requestedTokens(parsed);
+    const scored = entry.skins.map(skin => ({
+      className: skin.className,
+      score: skinScore(entry, skin, requested)
+    }));
+    const best = Math.max(...scored.map(item => item.score));
+    const top = scored.filter(item => Math.abs(item.score - best) < 1e-9);
+    const chosen = top[hashText(`${type}\n${seed}`) % top.length]?.className || '';
+    scored.sort((left, right) => {
+      if (Math.abs(left.score - right.score) >= 1e-9) return right.score - left.score;
+      if (left.className === chosen) return -1;
+      if (right.className === chosen) return 1;
+      return left.className.localeCompare(right.className);
+    });
+    return { type, classes: scored.map(item => item.className) };
+  }
+
+  return { resolve, rank, types };
 }
 
 export function describeArtifactObjects(objects) {

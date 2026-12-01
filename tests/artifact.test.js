@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createArtifactTool, setup, stripSmil } from '../extensions/artifacts/client.js';
+import { artifactBodyLines, chooseArtifactFitScale, fitArtifactText, normalizeMinFontSize } from '../extensions/artifacts/fit.js';
 import {
   createArtifactResolver,
   describeArtifactObjects,
@@ -217,6 +218,117 @@ test('selects skins by object type and tags', () => {
   assert.equal(resolver.resolve(parseArtifact('unknown: white', aliases), 'seed'), 'note-plain');
 });
 
+test('ranks skins by closeness for a style picker', () => {
+  const resolver = createArtifactResolver(CATALOG.objects, CATALOG.skins);
+
+  assert.deepEqual(
+    resolver.rank(parseArtifact('receipt: thermal, crumpled', aliases)),
+    { type: 'receipt', classes: ['receipt-crumpled', 'receipt-burnt', 'receipt-thermal'] }
+  );
+  assert.deepEqual(
+    resolver.rank(parseArtifact('ticket: thermal', aliases)),
+    { type: 'ticket', classes: ['ticket-thermal'] }
+  );
+  assert.deepEqual(
+    resolver.rank(parseArtifact('unknown: white', aliases)),
+    { type: 'note', classes: ['note-plain'] }
+  );
+});
+
+test('puts the resolved skin first among tied fitness', () => {
+  const resolver = createArtifactResolver(CATALOG.objects, CATALOG.skins);
+  const parsed = parseArtifact('receipt: unmatched', aliases);
+
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    assert.equal(resolver.rank(parsed, seed).classes[0], resolver.resolve(parsed, seed));
+  }
+});
+
+test('prefers a stored artifact skin over tag matching', () => {
+  const artifact = createArtifactTool(CATALOG).component.computed.artifact.call({
+    part: {
+      callId: 'pin-1',
+      artifactSkin: 'receipt-burnt',
+      arguments: JSON.stringify({ content: 'receipt: thermal, crumpled\nCoffee' })
+    }
+  });
+  assert.equal(artifact.skin, 'receipt-burnt');
+  assert.deepEqual(artifact.ranked, ['receipt-crumpled', 'receipt-burnt', 'receipt-thermal']);
+});
+
+test('builds the current skin plus the requested alternatives', () => {
+  const card = createArtifactTool(CATALOG).component;
+  const artifact = { skin: 'receipt-crumpled', ranked: ['receipt-crumpled', 'receipt-burnt', 'receipt-thermal'] };
+  const part = { callId: 'inline-1', arguments: '{}' };
+
+  const choices = card.computed.choices.call({ styleChoices: 2, artifact, part });
+  assert.deepEqual(choices.map(choice => choice.className), ['receipt-crumpled', 'receipt-burnt', 'receipt-thermal']);
+  assert.equal(choices[0].part.artifactSkin, 'receipt-crumpled');
+  assert.equal(choices[1].part.callId, 'inline-1');
+  assert.deepEqual(card.computed.choices.call({ styleChoices: 0, artifact, part }), []);
+});
+
+test('keeps the style button for a grace period after the pointer leaves', async () => {
+  const card = createArtifactTool(CATALOG).component;
+  const context = {
+    preview: false,
+    choices: [1, 2],
+    styleButtonShown: false,
+    styleButtonHideTimer: 0
+  };
+  context.cancelStyleButtonHide = () => card.methods.cancelStyleButtonHide.call(context);
+  context.showStyleButton = () => card.methods.showStyleButton.call(context);
+  context.scheduleStyleButtonHide = () => card.methods.scheduleStyleButtonHide.call(context);
+
+  context.showStyleButton();
+  assert.equal(context.styleButtonShown, true);
+  context.scheduleStyleButtonHide();
+  assert.equal(context.styleButtonShown, true);
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.equal(context.styleButtonShown, false);
+});
+
+test('writes a chosen artifact skin back to the message part', async () => {
+  const messages = [{
+    extra: {
+      parts: [
+        { type: 'text', text: '<artifact>receipt: thermal</artifact>' },
+        { type: 'tool', name: 'artifact', callId: 'inline-0-1', arguments: '{}' }
+      ]
+    }
+  }];
+  let replaced = null;
+  const api = {
+    messages: {
+      get() {
+        return messages;
+      },
+      async replace(next) {
+        replaced = next;
+      }
+    },
+    ui: {}
+  };
+  const card = createArtifactTool(CATALOG, { api }).component;
+  const context = {
+    part: { callId: 'inline-0-1' },
+    partIndex: 1,
+    index: 0,
+    pickerOpen: true,
+    artifact: { skin: 'receipt-thermal' },
+    closePicker() {
+      this.pickerOpen = false;
+    }
+  };
+
+  await card.methods.chooseSkin.call(context, 'receipt-burnt');
+
+  assert.equal(context.pickerOpen, false);
+  assert.equal(replaced[0].extra.parts[1].artifactSkin, 'receipt-burnt');
+  assert.equal(replaced[0].extra.parts[0].text, '<artifact>receipt: thermal</artifact>');
+});
+
+
 test('does not prefer a type-named skin over a better tag match', () => {
   const objects = [{ id: 'trading-card', family: 'Cards', desc: '', aliases: [] }];
   const skins = [
@@ -397,3 +509,115 @@ test('setup registers the tool when the catalog has skins', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('counts only non-blank artifact body lines for fitting', () => {
+  assert.deepEqual(artifactBodyLines('A\n\n   \nB\t\nC'), ['A', 'B\t', 'C']);
+  assert.deepEqual(artifactBodyLines(''), []);
+  assert.deepEqual(artifactBodyLines(null), []);
+});
+
+test('keeps the base scale when most body lines already fit', () => {
+  assert.equal(chooseArtifactFitScale([100, 120, 140], 200), 1);
+});
+
+test('leaves short artifact bodies at the base scale', () => {
+  assert.equal(chooseArtifactFitScale([900, 900], 100), 1);
+});
+
+test('shrinks to the largest scale where most body lines fit', () => {
+  const lines = [300, 300, 300, 300, 300, 300, 600];
+  assert.equal(chooseArtifactFitScale(lines, 185), 0.6);
+});
+
+test('does not shrink for a single overlong line when the rest fit', () => {
+  assert.equal(chooseArtifactFitScale([200, 200, 200, 1000], 210), 1);
+});
+
+test('respects the minimum font scale', () => {
+  const lines = [300, 300, 300, 300, 300, 300, 600];
+  assert.equal(chooseArtifactFitScale(lines, 185, { minScale: 0.6 }), 0.6);
+  assert.equal(chooseArtifactFitScale(lines, 185, { minScale: 0.61 }), 1);
+  assert.equal(chooseArtifactFitScale([500, 500, 500], 185, { minScale: 0.5 }), 1);
+});
+
+test('stays at the base scale when no tried scale gets most lines to fit', () => {
+  assert.equal(chooseArtifactFitScale([900, 900, 900], 100), 1);
+  assert.equal(chooseArtifactFitScale([300, 300, 300], 0), 1);
+});
+
+test('clears the fitted size when auto-fit is off', () => {
+  const style = { fontSize: '8.1px' };
+  const element = { nodeType: 1, parentNode: {}, style };
+  fitArtifactText(element, { autoFit: false });
+  assert.equal(style.fontSize, '');
+});
+
+test('normalizes minimum text size values as CSS lengths', () => {
+  assert.equal(normalizeMinFontSize('6pt'), '6pt');
+  assert.equal(normalizeMinFontSize('8px'), '8px');
+  assert.equal(normalizeMinFontSize('0.5rem'), '0.5rem');
+  assert.equal(normalizeMinFontSize(' 6 PT '), '6pt');
+  assert.equal(normalizeMinFontSize('7'), '7pt');
+  assert.equal(normalizeMinFontSize('.75em'), '.75em');
+  assert.equal(normalizeMinFontSize('invalid'), '6pt');
+  assert.equal(normalizeMinFontSize(''), '6pt');
+  assert.equal(normalizeMinFontSize('abc', '9px'), '9px');
+});
+
+test('setup registers a minimum text size setting', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => CATALOG });
+  const drafts = [];
+  const panels = [];
+  try {
+    const dispose = await setup({
+      tools: {
+        register() {
+          return () => {};
+        }
+      },
+      ui: {
+        registerSettingsPanel(panel) {
+          panels.push(panel);
+          return () => {};
+        }
+      },
+      settings: {
+        async createDraft(options) {
+          drafts.push(options);
+          const applied = { ...options.defaults };
+          return {
+            applied,
+            draft: { ...applied },
+            changed() {
+              return false;
+            },
+            dispose() {}
+          };
+        }
+      }
+    }, { id: 'artifacts' });
+
+    assert.equal(drafts.length, 1);
+    assert.deepEqual(drafts[0].defaults, { autoFit: true, minFontSize: '6pt', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ minFontSize: '8px' }), { autoFit: true, minFontSize: '8px', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ minFontSize: '1' }), { autoFit: true, minFontSize: '1pt', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ minFontSize: 'nope' }), { autoFit: true, minFontSize: '6pt', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ autoFit: false }), { autoFit: false, minFontSize: '6pt', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ styleChoices: 20 }), { autoFit: true, minFontSize: '6pt', styleChoices: 10 });
+    assert.deepEqual(drafts[0].normalize({ styleChoices: -2 }), { autoFit: true, minFontSize: '6pt', styleChoices: 0 });
+    assert.deepEqual(drafts[0].normalize({ styleChoices: 3.7 }), { autoFit: true, minFontSize: '6pt', styleChoices: 3 });
+    assert.equal(panels.length, 1);
+    assert.equal(panels[0].order, 45);
+    assert.match(panels[0].component.template, /Shrink body text to fit/);
+    assert.match(panels[0].component.template, /Minimum text size/);
+    assert.match(panels[0].component.template, /Style alternatives/);
+    assert.match(panels[0].component.template, /type="text"/);
+    assert.equal(panels[0].component.template.includes('slider-input'), true);
+    dispose();
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+

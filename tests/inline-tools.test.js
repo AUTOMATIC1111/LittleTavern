@@ -382,6 +382,33 @@ test('syncs bare macro text to canonical JSON arguments', () => {
   assert.equal(inline.result, 'said Aria');
 });
 
+test('keeps extra fields on inline tool parts matched back to text', () => {
+  const tools = [{
+    name: 'rename',
+    inline: true,
+    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
+  }];
+  const parts = [
+    { type: 'text', text: '<rename>{"name":"Aria"}</rename>' },
+    {
+      type: 'tool',
+      inline: true,
+      name: 'rename',
+      callId: 'inline-0-1',
+      arguments: '{"name":"Aria"}',
+      artifactSkin: 'receipt-burnt',
+      result: '',
+      display: '',
+      error: ''
+    }
+  ];
+
+  const inline = syncInlineToolParts(parts, tools).find(part => part.type === 'tool');
+  assert.equal(inline.artifactSkin, 'receipt-burnt');
+  assert.equal(inline.callId, 'inline-0-1');
+});
+
+
 test('drops removed inline macros and creates previews for added ones', () => {
   const tools = [{
     id: 'note',

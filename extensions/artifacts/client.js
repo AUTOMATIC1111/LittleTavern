@@ -1,3 +1,4 @@
+import { DEFAULT_MIN_FONT_SIZE, fitArtifactText, normalizeMinFontSize } from './fit.js';
 import {
   createArtifactResolver,
   describeArtifactObjects,
@@ -10,6 +11,12 @@ const TOOL_ID = 'artifact';
 const TOOL_NAME = 'artifact';
 const PARAMETER = 'content';
 const CATALOG_URL = '/api/extensions/artifacts/catalog';
+const MAX_STYLE_CHOICES = 10;
+
+function normalizeStyleChoices(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(MAX_STYLE_CHOICES, Math.max(0, Math.trunc(number))) : 0;
+}
 
 const EXAMPLE = `<artifact>
 receipt: thermal, crumpled
@@ -130,19 +137,54 @@ function artifactContent(part) {
   return raw;
 }
 
-function createArtifactCard({ aliases, resolver, styles }) {
+function createArtifactCard({ aliases, resolver, styles, settings, api }) {
   return {
-    props: ['part'],
+    name: 'ArtifactCard',
+    props: {
+      part: Object,
+      partIndex: Number,
+      message: Object,
+      index: Number,
+      preview: Boolean
+    },
+    data() {
+      return { pickerOpen: false, pickerStyle: {}, buttonStyle: {}, styleButtonShown: false };
+    },
     computed: {
       artifact() {
         const content = artifactContent(this.part);
         const parsed = parseArtifact(content, aliases);
         const seed = this.part?.callId || parsed.candidate || parsed.type || '';
-        const skin = resolver.resolve(parsed, seed);
-        return { ...parsed, skin };
+        const ranked = resolver.rank(parsed, seed);
+        const pinned = typeof this.part?.artifactSkin === 'string' ? this.part.artifactSkin : '';
+        const skin = pinned && styles.has(pinned) ? pinned : resolver.resolve(parsed, seed);
+        return { ...parsed, skin, ranked: ranked.classes };
       },
       visible() {
         return Boolean(this.artifact.header || this.artifact.body || this.artifact.footer);
+      },
+      minFontSize() {
+        const value = typeof settings?.minFontSize === 'string' ? settings.minFontSize : '';
+        return value || DEFAULT_MIN_FONT_SIZE;
+      },
+      autoFit() {
+        return settings?.autoFit !== false;
+      },
+      styleChoices() {
+        const value = Number(settings?.styleChoices);
+        return Number.isFinite(value) ? Math.max(0, Math.min(MAX_STYLE_CHOICES, Math.trunc(value))) : 0;
+      },
+      choices() {
+        const limit = this.styleChoices;
+        if (!limit) return [];
+        const ranked = this.artifact.ranked || [];
+        const current = this.artifact.skin || '';
+        const alternatives = ranked.filter(className => className !== current).slice(0, limit);
+        const classes = current ? [current, ...alternatives] : alternatives;
+        return classes.map(className => ({
+          className,
+          part: { ...this.part, artifactSkin: className }
+        }));
       }
     },
     watch: {
@@ -150,30 +192,381 @@ function createArtifactCard({ aliases, resolver, styles }) {
         immediate: true,
         handler(skin) {
           injectStyle(skin, styles.get(skin));
+          if (this.$refs?.card) this.queueFit(true);
+        }
+      },
+      minFontSize() {
+        this.queueFit(true);
+      },
+      autoFit() {
+        this.queueFit(true);
+      },
+      styleChoices() {
+        if (!this.styleChoices) {
+          this.closePicker();
+          this.cancelStyleButtonHide();
+          this.styleButtonShown = false;
+        } else if (this.pickerOpen) {
+          this.injectChoices();
         }
       }
     },
+    methods: {
+      fitBody() {
+        const body = this.$refs.body;
+        const card = this.$refs.card;
+        if (!body) return;
+        const width = card ? card.clientWidth : body.clientWidth;
+        const forced = this.fitForce;
+        this.fitForce = false;
+        if (!forced && width === this.fitWidth && this.artifact.body === this.fitText) return;
+        this.fitWidth = width;
+        this.fitText = this.artifact.body;
+        fitArtifactText(body, { minFontSize: this.minFontSize, autoFit: this.autoFit });
+      },
+      queueFit(force) {
+        if (force) this.fitForce = true;
+        if (this.fitFrame) return;
+        if (typeof requestAnimationFrame !== 'function') {
+          this.fitBody();
+          return;
+        }
+        this.fitFrame = requestAnimationFrame(() => {
+          this.fitFrame = 0;
+          this.fitBody();
+        });
+      },
+      watchSize() {
+        const card = this.$refs.card;
+        const body = this.$refs.body;
+        if (this.fitCard === card && this.fitBodyElement === body) {
+          this.measureButton();
+          this.queueFit();
+          return;
+        }
+        this.releaseFit();
+        this.fitCard = card;
+        this.fitBodyElement = body;
+        if (card && typeof ResizeObserver === 'function') {
+          this.fitObserver = new ResizeObserver(() => {
+            this.measureButton();
+            this.queueFit();
+          });
+          this.fitObserver.observe(card);
+        }
+        this.measureButton();
+        this.queueFit();
+      },
+      measureButton() {
+        const card = this.$refs.card;
+        if (!card) return;
+        const top = `${card.offsetTop}px`;
+        const left = `${card.offsetLeft + card.offsetWidth}px`;
+        if (this.buttonStyle?.top === top && this.buttonStyle?.left === left) return;
+        this.buttonStyle = { top, left };
+      },
+      releaseFit() {
+        if (this.fitObserver) this.fitObserver.disconnect();
+        this.fitObserver = null;
+        this.fitCard = null;
+        this.fitBodyElement = null;
+        this.fitWidth = -1;
+        this.fitText = '';
+        this.fitForce = false;
+        if (this.fitFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.fitFrame);
+        this.fitFrame = 0;
+      },
+      injectChoices() {
+        for (const choice of this.choices) injectStyle(choice.className, styles.get(choice.className));
+      },
+      cancelStyleButtonHide() {
+        if (this.styleButtonHideTimer) {
+          clearTimeout(this.styleButtonHideTimer);
+          this.styleButtonHideTimer = 0;
+        }
+      },
+      showStyleButton() {
+        if (this.preview) return;
+        this.cancelStyleButtonHide();
+        if (this.choices.length > 1) this.styleButtonShown = true;
+      },
+      scheduleStyleButtonHide() {
+        if (this.preview) return;
+        this.cancelStyleButtonHide();
+        if (!this.styleButtonShown) return;
+        this.styleButtonHideTimer = setTimeout(() => {
+          this.styleButtonHideTimer = 0;
+          this.styleButtonShown = false;
+        }, 500);
+      },
+      positionPicker() {
+        const frame = this.$refs.frame;
+        if (!frame || typeof window === 'undefined') return false;
+        const chat = frame.closest('.message-main') || frame.closest('.messages-inner') || frame.parentElement;
+        if (!chat) return false;
+        const padding = 16;
+        const gap = 8;
+        const frameRect = frame.getBoundingClientRect();
+        const chatRect = chat.getBoundingClientRect();
+        const contentLeft = chatRect.left;
+        const contentRight = chatRect.left + chatRect.width;
+        const contentTop = frameRect.top;
+        const left = Math.max(gap, contentLeft - padding);
+        const right = Math.min(window.innerWidth - gap, contentRight + padding);
+        const top = Math.max(gap, contentTop - padding);
+        this.pickerStyle = {
+          left: `${left}px`,
+          top: `${top}px`,
+          width: `${Math.max(0, right - left)}px`,
+          maxHeight: `${Math.max(160, window.innerHeight - top - gap)}px`,
+          padding: `${Math.max(0, contentTop - top)}px ${Math.max(0, right - contentRight)}px ${padding}px ${Math.max(0, contentLeft - left)}px`
+        };
+        return true;
+      },
+      openPicker() {
+        if (this.preview) return;
+        if (!this.positionPicker()) return;
+        this.injectChoices();
+        this.pickerOpen = true;
+        const frame = this.$refs.frame;
+        const scroller = frame?.closest('.messages');
+        if (scroller) {
+          this.pickerChat = scroller;
+          this.pickerScroll = () => this.closePicker();
+          scroller.addEventListener('scroll', this.pickerScroll, { passive: true });
+        }
+        this.pickerResize = () => this.closePicker();
+        window.addEventListener('resize', this.pickerResize);
+      },
+      closePicker() {
+        this.pickerOpen = false;
+        if (this.pickerChat && this.pickerScroll) {
+          this.pickerChat.removeEventListener('scroll', this.pickerScroll);
+        }
+        if (typeof window !== 'undefined' && this.pickerResize) {
+          window.removeEventListener('resize', this.pickerResize);
+        }
+        this.pickerChat = null;
+        this.pickerScroll = null;
+        this.pickerResize = null;
+      },
+      togglePicker() {
+        if (this.pickerOpen) this.closePicker();
+        else this.openPicker();
+      },
+      async chooseSkin(className) {
+        this.closePicker();
+        if (!className || className === this.artifact.skin) return;
+        if (typeof api?.messages?.replace !== 'function') return;
+        const messages = api.messages.get();
+        const messageIndex = Number.isInteger(this.index) ? this.index : -1;
+        const message = messages[messageIndex];
+        if (!message) return;
+        const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
+        let partIndex = Number.isInteger(this.partIndex) && parts[this.partIndex]?.callId === this.part?.callId
+          ? this.partIndex
+          : -1;
+        if (partIndex < 0) {
+          partIndex = parts.findIndex(item => item?.type === 'tool'
+            && item.name === TOOL_NAME
+            && item.callId === this.part?.callId);
+        }
+        if (partIndex < 0) return;
+        const nextParts = parts.slice();
+        nextParts[partIndex] = { ...nextParts[partIndex], artifactSkin: className };
+        const nextMessages = messages.slice();
+        nextMessages[messageIndex] = { ...message, extra: { ...(message.extra || {}), parts: nextParts } };
+        try {
+          await api.messages.replace(nextMessages, { source: 'artifact-style', scroll: false });
+        } catch (error) {
+          api.ui?.notify?.(error.message);
+        }
+      }
+    },
+    mounted() {
+      this.fitObserver = null;
+      this.fitCard = null;
+      this.fitBodyElement = null;
+      this.fitWidth = -1;
+      this.fitText = '';
+      this.fitForce = false;
+      this.fitFrame = 0;
+      this.fontListener = null;
+      this.pickerChat = null;
+      this.pickerScroll = null;
+      this.pickerResize = null;
+      this.styleButtonHideTimer = 0;
+      if (typeof document !== 'undefined' && document.fonts) {
+        this.fontListener = () => this.queueFit(true);
+        document.fonts.addEventListener?.('loadingdone', this.fontListener);
+        document.fonts.addEventListener?.('loadingerror', this.fontListener);
+        document.fonts.ready?.then?.(this.fontListener);
+      }
+      if (!this.preview) {
+        this.outsideClick = event => {
+          if (!this.pickerOpen) return;
+          if (this.$refs.frame?.contains(event.target)) return;
+          if (this.$refs.picker?.contains(event.target)) return;
+          this.closePicker();
+        };
+        this.escapeKey = event => {
+          if (event.key === 'Escape') this.closePicker();
+        };
+        document.addEventListener('pointerdown', this.outsideClick, true);
+        document.addEventListener('keydown', this.escapeKey);
+      }
+      this.watchSize();
+      if (this.preview) this.fitBody();
+    },
+    updated() {
+      this.watchSize();
+    },
+    beforeUnmount() {
+      if (this.fontListener && typeof document !== 'undefined' && document.fonts?.removeEventListener) {
+        document.fonts.removeEventListener('loadingdone', this.fontListener);
+        document.fonts.removeEventListener('loadingerror', this.fontListener);
+      }
+      this.fontListener = null;
+      if (!this.preview) {
+        document.removeEventListener('pointerdown', this.outsideClick, true);
+        document.removeEventListener('keydown', this.escapeKey);
+      }
+      this.cancelStyleButtonHide();
+      this.closePicker();
+      this.releaseFit();
+    },
     template: `
-      <div v-if="visible" class="artifact-message">
-        <div class="artifact" :class="artifact.skin">
-          <div class="artifact__surface">
-            <div v-if="artifact.header" class="artifact__header">{{ artifact.header }}</div>
-            <div v-if="artifact.body" class="artifact__body">{{ artifact.body }}</div>
-            <div v-if="artifact.footer" class="artifact__footer">{{ artifact.footer }}</div>
+      <div v-if="visible" class="artifact-message" :class="{ 'artifact-preview': preview }">
+        <div ref="frame" class="artifact-frame" @mouseenter="showStyleButton" @mouseleave="scheduleStyleButtonHide">
+          <div ref="card" class="artifact" :class="artifact.skin">
+            <div class="artifact__surface">
+              <div v-if="artifact.header" class="artifact__header">{{ artifact.header }}</div>
+              <div v-if="artifact.body" ref="body" class="artifact__body">{{ artifact.body }}</div>
+              <div v-if="artifact.footer" class="artifact__footer">{{ artifact.footer }}</div>
+            </div>
           </div>
+          <button
+            v-if="!preview && choices.length > 1"
+            type="button"
+            class="icon-button artifact-style-button"
+            :class="{ 'is-visible': styleButtonShown }"
+            :style="buttonStyle"
+            title="Choose artifact style"
+            aria-label="Choose artifact style"
+            :aria-expanded="pickerOpen ? 'true' : 'false'"
+            @mouseenter="showStyleButton"
+            @mouseleave="scheduleStyleButtonHide"
+            @focus="showStyleButton"
+            @blur="scheduleStyleButtonHide"
+            @click.stop="togglePicker"
+          >
+            <span class="icon icon-artifact-style" aria-hidden="true"></span>
+          </button>
+          <teleport to="body">
+            <div v-if="!preview && pickerOpen" ref="picker" class="artifact-style-menu" :style="pickerStyle" @click.stop>
+              <div class="artifact-style-stack">
+                <div
+                  v-for="choice in choices"
+                  :key="choice.className"
+                  class="artifact-style-choice"
+                  role="button"
+                  tabindex="0"
+                  :aria-pressed="choice.className === artifact.skin ? 'true' : 'false'"
+                  @click="chooseSkin(choice.className)"
+                  @keydown.enter.prevent="chooseSkin(choice.className)"
+                  @keydown.space.prevent="chooseSkin(choice.className)"
+                >
+                  <artifact-card
+                    :part="choice.part"
+                    :part-index="partIndex"
+                    :message="message"
+                    :index="index"
+                    :preview="true"
+                  ></artifact-card>
+                </div>
+              </div>
+            </div>
+          </teleport>
         </div>
       </div>
     `
   };
 }
 
-export function createArtifactTool(catalog) {
+function createFitSettingsPanel(settings) {
+  return {
+    template: `
+      <div class="settings-options">
+        <label class="option-card settings-option" :class="{ 'changed-field': autoFitChanged }">
+          <input type="checkbox" :checked="autoFit" aria-label="Shrink artifact body text to fit" @change="setAutoFit">
+          <span class="settings-option-text">
+            <span class="settings-option-title">Shrink body text to fit</span>
+            <span class="settings-option-description">When on, wide body lines shrink so most of them fit the card. Turn off to keep the skin's text size and let lines wrap.</span>
+          </span>
+        </label>
+        <label class="ui-card settings-field" :class="{ 'changed-field': minFontChanged }">
+          <span class="settings-field-head">
+            <span>Minimum text size</span>
+          </span>
+          <input type="text" :value="minFontSize" placeholder="6pt" spellcheck="false" aria-label="Minimum artifact text size" @input="setMinFont" @change="commitMinFont">
+          <small>Accepts CSS sizes such as 6pt, 8px, or 0.5rem. The fit will not go below this size.</small>
+        </label>
+        <label class="ui-card settings-field" :class="{ 'changed-field': styleChoicesChanged }">
+          <span class="settings-field-head">
+            <span>Style alternatives</span>
+            <span class="muted">{{ styleChoices }}</span>
+          </span>
+          <slider-input :model-value="styleChoices" :min="0" :max="10" :step="1" input-label="Artifact style alternatives" @update:model-value="setStyleChoices"></slider-input>
+          <small>How many alternate skins to offer when hovering an artifact. 0 hides the style button.</small>
+        </label>
+      </div>
+    `,
+    computed: {
+      autoFit() {
+        return settings.draft.autoFit;
+      },
+      autoFitChanged() {
+        return settings.changed('autoFit');
+      },
+      minFontSize() {
+        return settings.draft.minFontSize;
+      },
+      minFontChanged() {
+        return settings.changed('minFontSize');
+      },
+      styleChoices() {
+        return settings.draft.styleChoices;
+      },
+      styleChoicesChanged() {
+        return settings.changed('styleChoices');
+      }
+    },
+    methods: {
+      setAutoFit(event) {
+        settings.draft.autoFit = event.target.checked;
+      },
+      setMinFont(event) {
+        settings.draft.minFontSize = event.target.value;
+      },
+      commitMinFont(event) {
+        settings.draft.minFontSize = normalizeMinFontSize(event.target.value, settings.applied.minFontSize);
+      },
+      setStyleChoices(value) {
+        settings.draft.styleChoices = normalizeStyleChoices(value);
+      }
+    }
+  };
+}
+
+export function createArtifactTool(catalog, options = {}) {
   const objects = Array.isArray(catalog?.objects) ? catalog.objects : [];
   const skins = Array.isArray(catalog?.skins) ? catalog.skins : [];
   const tagSynonyms = catalog?.tagSynonyms && typeof catalog.tagSynonyms === 'object' ? catalog.tagSynonyms : {};
   const aliases = objectAliases(objects);
   const resolver = createArtifactResolver(objects, skins, tagSynonyms);
   const styles = new Map(skins.map(skin => [skin.className, skin.css]));
+  const settings = options.settings ?? null;
+  const api = options.api ?? null;
 
   return {
     id: TOOL_ID,
@@ -195,7 +588,7 @@ export function createArtifactTool(catalog) {
       additionalProperties: false
     },
     inlineExample: EXAMPLE,
-    component: createArtifactCard({ aliases, resolver, styles }),
+    component: createArtifactCard({ aliases, resolver, styles, settings, api }),
     preview() {
       return { content: '', display: '' };
     },
@@ -211,7 +604,7 @@ async function fetchCatalog() {
   return response.json();
 }
 
-export async function setup(api) {
+export async function setup(api, extension) {
   let catalog;
   try {
     catalog = await fetchCatalog();
@@ -221,13 +614,41 @@ export async function setup(api) {
   }
 
   if (!Array.isArray(catalog?.skins) || catalog.skins.length === 0) return () => {};
-  const dispose = api.tools.register(createArtifactTool(catalog));
+
+  let settings = null;
+  if (api.settings?.createDraft && extension?.id) {
+    settings = await api.settings.createDraft({
+      id: extension.id,
+      defaults: { autoFit: true, minFontSize: DEFAULT_MIN_FONT_SIZE, styleChoices: 0 },
+      normalize: value => ({
+        autoFit: value?.autoFit !== false,
+        minFontSize: normalizeMinFontSize(value?.minFontSize),
+        styleChoices: normalizeStyleChoices(value?.styleChoices)
+      })
+    });
+  }
+
+  const appliedSettings = settings
+    ? settings.applied
+    : { autoFit: true, minFontSize: DEFAULT_MIN_FONT_SIZE, styleChoices: 0 };
+  const disposers = [api.tools.register(createArtifactTool(catalog, { settings: appliedSettings, api }))];
+
+  if (settings) {
+    disposers.push(api.ui.registerSettingsPanel({
+      extension,
+      component: createFitSettingsPanel(settings),
+      order: 45
+    }));
+    disposers.push(settings.dispose);
+  }
+
   const freezeListener = () => syncFrozenStyles(freezeActive());
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('tavern:freeze', freezeListener);
   }
+
   return () => {
-    dispose();
+    for (const dispose of disposers) dispose();
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       window.removeEventListener('tavern:freeze', freezeListener);
     }

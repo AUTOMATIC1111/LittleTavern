@@ -115,11 +115,12 @@ public/components/message-images.js: shared message image gallery rendered inlin
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles
-extensions/artifacts/client.js: catalog fetch, inline artifact tool registration, generated description, argument parsing, themed card renderer, on-demand skin style injection with automatic freeze overrides and SMIL stripping, and freeze event synchronization
-extensions/artifacts/format.js: artifact metadata, title, body, and footer parsing, object aliases and fallback selection, tag synonym expansion, tag-weighted skin resolution, and tool description lists
+extensions/artifacts/client.js: catalog fetch, inline artifact tool registration, generated description, argument parsing, themed card renderer, on-demand skin style injection with automatic freeze overrides and SMIL stripping, auto-fit switch and CSS-size minimum text edit in the settings draft and panel, body fit refitting on resize and font load, hover style button with a leave delay and a style picker of full-size ranked alternatives in a fixed chat-width overlay backed by a stored per-part skin override, and freeze event synchronization
+extensions/artifacts/format.js: artifact metadata, title, body, and footer parsing, object aliases and fallback selection, tag synonym expansion, tag-weighted skin resolution and ranked style alternatives with resolver-consistent tie order, and tool description lists
+extensions/artifacts/fit.js: artifact body text fit that measures each body line at its base font and picks the largest tried font scale where most lines fit, bounded by a CSS-length minimum text size and a minimum line count, and clears any fitted size when auto-fit is off
 extensions/artifacts/library.js: artifact source discovery, skin marker, object definition, and tag synonym parsing, per-entry CSS validation, object synthesis, fallback flags, and cached catalog JSON with ETag
 extensions/artifacts/server.js: artifact catalog route with prebuilt JSON and ETag revalidation
-extensions/artifacts/style.css: artifact base layout skeleton and the shared row layout for consecutive artifact cards, without individual skins
+extensions/artifacts/style.css: artifact base layout skeleton and the shared row layout for consecutive artifact cards without individual skins, plus the hover style button aligned to the card's top-right and the padded full-width skin picker overlay with wrapping full-size previews
 extensions/aiedit/client.js: AI edit character tab as a persistent full-height multi-turn chat, system prompt frozen for the life of the chat, live card writes, sidebar attach flows for another character, another chat, or another chat with every participant character attached as a separate source, current-chat attach button using the same split sources, main-chat composer with send, stop, and clear actions, failed-message restore, avatar image context, and saved per-character conversation
 extensions/aiedit/conversation.js: conversation timeline derivation, old tool result trimming, old reasoning removal, image stripping, and legacy avatar note removal from display, requests, and storage
 extensions/aiedit/prompts.js: AI edit tool definitions, system prompt with source character id to name mapping, workspace snapshot note, optional avatar image context, and tool execution against the card draft and attached sources
@@ -187,7 +188,7 @@ extensions/backgrounds/synonyms.json: generated synonym groups keyed by meaning 
 extensions/backgrounds/vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
 extensions/backgrounds/backgrounds/: background images from SillyTavern
 tests/author-note.test.js: author note normalization and character card default tests
-tests/artifact.test.js: artifact format parsing, lenient metadata, skin selection, fixture catalog resolution, tool registration, card arguments, and empty catalog setup tests
+tests/artifact.test.js: artifact format parsing, lenient metadata, skin selection and ranking, fixture catalog resolution, pinned skin overrides, tool registration, card arguments, style choices, body text fit logic with a CSS-size minimum and auto-fit off, artifact settings registration, and empty catalog setup tests
 tests/artifact-library.test.js: artifact source parsing, object synthesis, duplicate replacement, invalid entry skipping, foreign selector warnings, missing source handling, and catalog cache tests
 tests/storage.test.js: storage format, revision, backup, and path tests
 tests/strudel-sounds.test.js: shipped sound suppression by same-titled user sounds and unique shipped display names
@@ -241,7 +242,7 @@ tests/backgrounds.test.js: bundled background listing and user image upload, ser
 tests/background-name.test.js: background name suggestion from image prompt tests
 tests/image-tab.test.js: image prompt request tool options and inline prompt cleanup tests
 tests/background-tool.test.js: inline background scene matching and selector request tests
-tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, queued execution, and parallel and serial execution tests
+tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, extra field preservation when syncing matched parts, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests
 tests/app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 tests/temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
