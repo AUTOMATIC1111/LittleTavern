@@ -115,6 +115,7 @@ test('creates, updates, and deletes profiles selecting a connection', async () =
   assert.equal(created.available, true);
   assert.equal(created.promptPrefix, 'masterpiece, best quality,');
   assert.equal(created.promptSuffix, ', highly detailed');
+  assert.equal(created.lockAspectRatio, false);
   assert.equal(created.params.steps, 28);
 
   await imagegen.updateImagegenProfile(user, 'Soft portrait', { params: { steps: 30 } });
@@ -277,6 +278,50 @@ test('rejects invalid and unfittable aspect ratios', async () => {
     imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', aspectRatio: '1:32' }),
     imagegen.ImagegenInputError
   );
+
+  await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('locked profiles ignore aspect ratio overrides', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
+  const created = await imagegen.createImagegenProfile(
+    user,
+    profileInput('Local A1111', { lockAspectRatio: true })
+  );
+  assert.equal(created.lockAspectRatio, true);
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(JSON.stringify({
+      images: [png.toString('base64')],
+      info: JSON.stringify({ width: 832, height: 1216, seed: 1 })
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await imagegen.generateImage(
+    user,
+    { profile: 'Soft portrait', prompt: 'locked ratio', aspectRatio: '16:9' },
+    { fetch: fakeFetch }
+  );
+  const locked = JSON.parse(calls[0].options.body);
+  assert.equal(locked.width, 832);
+  assert.equal(locked.height, 1216);
+
+  const unlocked = await imagegen.updateImagegenProfile(user, 'Soft portrait', { lockAspectRatio: false });
+  assert.equal(unlocked.lockAspectRatio, false);
+  await imagegen.generateImage(
+    user,
+    { profile: 'Soft portrait', prompt: 'unlocked ratio', aspectRatio: '16:9' },
+    { fetch: fakeFetch }
+  );
+  const fitted = JSON.parse(calls[1].options.body);
+  assert.equal(fitted.width, 1344);
+  assert.equal(fitted.height, 768);
 
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
   await imagegen.deleteImagegenConnection(user, 'Local A1111');

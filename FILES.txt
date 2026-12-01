@@ -30,7 +30,7 @@ lib/card-import.js: PNG and JSON character card parsing and normalization includ
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic full writes with an in-place append fast path, backups, revisions, and saved chat summary caching
 lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion with image pruning, and purged-character group cleanup
 lib/backends.js: built-in generic backend with official OpenAI request parameters, extension-provided backend types, API-key placeholder, request parameter and connection option schema normalization, and request preparation
-lib/imagegen.js: extension image generation providers, named connections, named profiles, resolution declarations, config validation, aspect ratio fitting, and generation requests
+lib/imagegen.js: extension image generation providers, named connections, named profiles, resolution declarations, profile aspect ratio locks, config validation, aspect ratio fitting, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, reference-checked deletion, pruning of images freed by a deleted chat, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
@@ -107,10 +107,10 @@ public/components/quick-pin.js: connected quick settings pin and unpin control t
 public/components/request-parameter-field.js: shared request parameter label, pin, and control renderer used by the connection dialog and quick settings, with label focus and invalid JSON styling
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors
 public/components/reorderable-list.js: reusable drag and drop list wrapper with list and grid insertion behavior, document-level overdrag past the first and last item, and list insertion markers
-public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
+public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, aspect ratio lock, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
-public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, aspect ratio override buttons and fixed 16:9 generation, attach toggle, gallery, and extension-provided image actions
+public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, aspect ratio override buttons hidden for locked profiles and fixed 16:9 generation, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
@@ -215,7 +215,7 @@ tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, s
 tests/fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tests/fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
 tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests
-tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, aspect ratio fitting, and generation tests
+tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, aspect ratio fitting and profile locks, and generation tests
 tests/imagegen-status.test.js: client image generation status freshness and forced refresh tests
 tests/imagegen-chat.test.js: offered aspect ratio list normalization and count limit tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests

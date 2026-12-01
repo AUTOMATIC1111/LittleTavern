@@ -291,6 +291,11 @@ export function openImageTab(options = {}) {
       const aspectRatios = computed(() => (
         props.settings.aspectRatio ? [] : collectImageTabAspectRatios()
       ));
+      const ratioLocked = computed(() => {
+        const name = activeProfile();
+        const profile = imagegenStatus.profiles.find(item => item.name === name);
+        return profile?.lockAspectRatio === true;
+      });
 
       let textController = null;
       let imageController = null;
@@ -368,13 +373,13 @@ export function openImageTab(options = {}) {
 
       function applyRatioPreview() {
         if (currentImage.value) return;
-        const pair = aspectRatioPair(view.ratio);
+        const pair = ratioLocked.value ? null : aspectRatioPair(view.ratio);
         view.expectedWidth = pair ? pair.width : view.profileWidth;
         view.expectedHeight = pair ? pair.height : view.profileHeight;
       }
 
       function toggleAspectRatio(label) {
-        if (props.settings.aspectRatio) return;
+        if (props.settings.aspectRatio || ratioLocked.value) return;
         view.ratio = view.ratio === label ? '' : label;
         applyRatioPreview();
       }
@@ -452,7 +457,7 @@ export function openImageTab(options = {}) {
         imageController = controller;
         try {
           const payload = { profile, prompt };
-          if (view.ratio) payload.aspectRatio = view.ratio;
+          if (view.ratio && !ratioLocked.value) payload.aspectRatio = view.ratio;
           const result = await httpApi.imagegenGenerate(
             payload,
             { signal: controller.signal }
@@ -695,6 +700,7 @@ export function openImageTab(options = {}) {
         availableActions,
         actionBusy,
         aspectRatios,
+        ratioLocked,
         toggleAspectRatio,
         toggleReasoning,
         openFullSize,
@@ -735,7 +741,7 @@ export function openImageTab(options = {}) {
           <div class="image-tab-prompt-head">
             <label class="image-tab-prompt-label" for="image-tab-prompt">Image prompt</label>
             <div class="image-tab-prompt-tools">
-              <div v-if="aspectRatios.length" class="image-tab-ratio-options" role="group" aria-label="Image aspect ratio">
+              <div v-if="aspectRatios.length && !ratioLocked" class="image-tab-ratio-options" role="group" aria-label="Image aspect ratio">
                 <button v-for="ratio in aspectRatios" :key="ratio" type="button" class="image-tab-ratio" :class="{ active: view.ratio === ratio }" :aria-pressed="view.ratio === ratio" :title="'Generate at ' + ratio" @click="toggleAspectRatio(ratio)">{{ ratio }}</button>
               </div>
               <button v-if="view.reasoningText" type="button" class="message-action reasoning-toggle" :class="{ open: view.reasoningOpen }" :aria-expanded="view.reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">

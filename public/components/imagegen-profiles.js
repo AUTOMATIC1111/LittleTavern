@@ -162,6 +162,7 @@ export default {
       }
       return groups;
     });
+    const hasResolution = computed(() => Boolean(currentProvider.value?.resolution));
 
     function draftFor(connection, source) {
       const provider = providerMap.value.get(connection.provider);
@@ -175,6 +176,7 @@ export default {
         connection: connection.name,
         promptPrefix: source && typeof source.promptPrefix === 'string' ? source.promptPrefix : '',
         promptSuffix: source && typeof source.promptSuffix === 'string' ? source.promptSuffix : '',
+        lockAspectRatio: source?.lockAspectRatio === true,
         params
       };
     }
@@ -331,6 +333,7 @@ export default {
           connection: state.draft.connection,
           promptPrefix: state.draft.promptPrefix,
           promptSuffix: state.draft.promptSuffix,
+          lockAspectRatio: state.draft.lockAspectRatio === true,
           params: paramsPayload()
         };
         const data = state.originalName
@@ -370,6 +373,7 @@ export default {
     return {
       state,
       parameterGroups,
+      hasResolution,
       availableConnections,
       onSelect,
       newProfile,
@@ -431,6 +435,17 @@ export default {
                 :changed="editor.changed(['draft', 'params', field.name])"
               ></imagegen-field>
             </div>
+          </template>
+
+          <template v-if="hasResolution">
+            <h3 class="section-heading imagegen-section-title">Resolution</h3>
+            <label class="option-card settings-option" :class="{ 'changed-field': editor.changed('draft.lockAspectRatio') }">
+              <input type="checkbox" v-model="state.draft.lockAspectRatio" aria-label="Lock aspect ratio">
+              <span class="settings-option-text">
+                <span class="settings-option-title">Lock aspect ratio</span>
+                <span class="settings-option-description">Ignore aspect ratio overrides from the IMG tab and extensions. Every generation uses the width and height above.</span>
+              </span>
+            </label>
           </template>
 
           <div class="imagegen-actions">
