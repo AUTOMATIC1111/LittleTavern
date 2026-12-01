@@ -1,11 +1,14 @@
 import { reactive } from 'vue';
 import { labelFor } from './metadata.js';
+import { tabSlot } from '@tavern/tabs';
 
 const DEFAULT_PROMPT = 'Describe a background scene as a concise image generation prompt. Focus on the setting, architecture, landscape, lighting, weather, time of day, colors, and mood. Avoid characters, text, dialogue, and close-up subjects. Use comma-separated visual phrases. Do not include explanations, markdown, or quotation marks.';
 
 function keyOf(image) {
   return `${image.source}:${image.name}`;
 }
+
+export const backgroundsTab = tabSlot();
 
 const backgroundToolParameters = reactive({
   type: 'object',
@@ -654,13 +657,7 @@ export async function setup(api, extension) {
     }
   };
 
-  const disposeTab = api.ui.registerTab({
-    id: 'backgrounds',
-    label: 'Backgrounds',
-    icon: 'icon-tab-backgrounds',
-    component: BackgroundsPanel,
-    order: 10
-  });
+  backgroundsTab.provide({ component: BackgroundsPanel });
   const disposeGenerateButton = api.ui.registerActionButton({
     id: 'backgrounds.generate',
     component: GenerateBackgroundButton,
@@ -723,7 +720,6 @@ export async function setup(api, extension) {
   } catch {}
 
   return () => {
-    disposeTab();
     disposeGenerateButton();
     disposeImageTabAction();
     disposeSettings();

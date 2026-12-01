@@ -1,11 +1,12 @@
 import { reactive } from 'vue';
+import { tabSlot } from '@tavern/tabs';
 
 const SOURCE = 'note';
-const PANEL_TAB_ID = 'notes.panel';
 const FLUSH_ID = 'notes.flush';
 const BODY_ID = 'notes.body';
 const ACTION_ID = 'notes.add';
 const PROMPT_ID = 'notes.prompt';
+export const notesTab = tabSlot();
 
 export const NOTE_STYLES = [
   { name: 'Deep Peeling Corner (True Polygon Cut)', cls: 'note-style-deep-peeling-corner' },
@@ -585,6 +586,8 @@ export async function setup(api, extension) {
     }
   };
 
+  notesTab.provide({ component: NotesPanel, when: () => state.notes.length > 0 });
+
   const disposers = [
     api.ui.registerActionButton({
       id: ACTION_ID,
@@ -601,14 +604,6 @@ export async function setup(api, extension) {
       when: message => isNote(message),
       component: NoteEditor,
       order: 20
-    }),
-    api.ui.registerRightSidebarTab({
-      id: PANEL_TAB_ID,
-      label: 'Notes',
-      icon: 'icon-notes',
-      component: NotesPanel,
-      order: 10,
-      when: () => state.notes.length > 0
     }),
     api.ui.registerSettingsPanel({
       extension,

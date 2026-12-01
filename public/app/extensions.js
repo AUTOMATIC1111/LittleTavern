@@ -300,6 +300,9 @@ export const extensionsComputed = {
   extensionTabs() {
     return byOrder(uiTabs);
   },
+  visibleExtensionTabs() {
+    return this.extensionTabs.filter(tab => !tab.when || tab.when());
+  },
   characterExtensionTabs() {
     return byOrder(characterEditTabs);
   },
@@ -425,13 +428,20 @@ export const extensionsWatch = {
     this.toolOverridesCharacterId = null;
     if (this.activeTab === 'tools') this.loadToolOverrides(character?.id ?? null);
   },
+  visibleExtensionTabs(tabs, previous) {
+    if (!previous.some(tab => tab.id === this.activeTab)) return;
+    if (tabs.some(tab => tab.id === this.activeTab)) return;
+    this.activeTab = 'chat';
+  },
   visibleExtensionSidebarTabs(tabs) {
+    if (!this.panelStateSettled) return;
     if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !tabs.some(tab => tab.id === this.sidebarTab)) {
       this.sidebarTab = 'chats';
       this.savePanelState();
     }
   },
   visibleExtensionRightSidebarTabs(tabs) {
+    if (!this.panelStateSettled) return;
     if (this.rightExtensionPanelId && !tabs.some(tab => tab.id === this.rightExtensionPanelId)) {
       this.rightExtensionPanelId = '';
       this.savePanelState();

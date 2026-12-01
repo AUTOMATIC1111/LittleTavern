@@ -86,6 +86,19 @@ export const settingsMethods = {
     }
     if (this.sidebarTab === 'quick') this.ensureBackendInfo().catch(() => {});
   },
+  settlePanelState() {
+    this.panelStateSettled = true;
+    let changed = false;
+    if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !this.visibleExtensionSidebarTabs.some(tab => tab.id === this.sidebarTab)) {
+      this.sidebarTab = 'chats';
+      changed = true;
+    }
+    if (this.rightExtensionPanelId && !this.visibleExtensionRightSidebarTabs.some(tab => tab.id === this.rightExtensionPanelId)) {
+      this.rightExtensionPanelId = '';
+      changed = true;
+    }
+    if (changed) this.savePanelState();
+  },
   savePanelState() {
     writePanelState(localStorage, this.user, {
       chat: this.chatPanelOpen,

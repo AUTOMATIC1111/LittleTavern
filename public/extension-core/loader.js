@@ -1,10 +1,15 @@
-import { enabledExtensionIds } from './registry.js';
+import { enabledExtensionIds, registerTab, removeTab, resolveTab } from './registry.js';
 import { primeExtensionData } from './storage.js';
+import { tabConditions } from './tab-conditions.js';
 
 let extensionsLoadPromise = null;
+let declaredTabsPromise = null;
 
 export function startExtensions(api) {
-  if (!extensionsLoadPromise) extensionsLoadPromise = loadExtensions(api);
+  if (extensionsLoadPromise) return extensionsLoadPromise;
+
+  declaredTabsPromise = declareTabsFromExtensions(api);
+  extensionsLoadPromise = loadExtensions(api);
   return extensionsLoadPromise;
 }
 
@@ -12,20 +17,113 @@ export function extensionsReady() {
   return extensionsLoadPromise || Promise.resolve([]);
 }
 
-export async function loadExtensions(api) {
+export function declaredTabsReady() {
+  return declaredTabsPromise || Promise.resolve();
+}
+
+async function declareTabsFromExtensions(api) {
   let data;
 
   try {
     const response = await fetch('/api/extensions');
-    if (!response.ok) return [];
+    if (!response.ok) return null;
     data = await response.json();
   } catch (error) {
     console.error('Failed to load extension list', error);
-    return [];
+    return null;
   }
 
-  primeExtensionData(data.extensions);
+  const extensions = data.extensions || [];
+  primeExtensionData(extensions);
+  return { data, tabs: declareExtensionTabs(api, extensions.filter(extension => extension.clientUrl !== null)) };
+}
 
+function optionValue(extension, option) {
+  const data = extension.data;
+  if (!data || typeof data !== 'object') return undefined;
+  return data[option];
+}
+
+function tabVisibility(api, condition, extension) {
+  if (typeof condition === 'function') return condition;
+  if (typeof condition === 'string') {
+    const predicate = tabConditions[condition];
+    if (!predicate) {
+      console.error(`Unknown tab condition: ${condition}`);
+      return () => false;
+    }
+    return () => predicate(api, extension);
+  }
+  if (condition && typeof condition === 'object' && typeof condition.option === 'string') {
+    return () => {
+      const value = optionValue(extension, condition.option);
+      return value === undefined ? condition.default === true : Boolean(value);
+    };
+  }
+  return undefined;
+}
+
+export function declareExtensionTabs(api, extensions) {
+  const declared = new Map();
+  for (const extension of extensions) {
+    if (!extension.enabled || !Array.isArray(extension.tabs)) continue;
+    const disposers = declared.get(extension.id) || [];
+    for (const tab of extension.tabs) {
+      try {
+        disposers.push(registerTab(tab.place || 'main', {
+          id: tab.id,
+          label: tab.label,
+          icon: tab.icon,
+          order: tab.order,
+          extension: extension.id,
+          when: tabVisibility(api, tab.when, extension)
+        }));
+      } catch (error) {
+        console.error(`Failed to declare tab ${tab.id} of extension ${extension.id}`, error);
+      }
+    }
+    declared.set(extension.id, disposers);
+  }
+  return declared;
+}
+
+function isTabSlot(value) {
+  return Boolean(value) && typeof value === 'object'
+    && typeof value.provide === 'function'
+    && typeof value.promise?.then === 'function';
+}
+
+export function attachDeclaredTabs(module, extension, state) {
+  const promises = [];
+  for (const tab of extension.tabs || []) {
+    if (!tab.exportName) continue;
+    const placement = tab.place || 'main';
+    const slot = module[tab.exportName];
+    if (!isTabSlot(slot)) {
+      console.error(`Tab export ${tab.exportName} of extension ${extension.id} is not a tab slot`);
+      removeTab(placement, tab.id, extension.id);
+      continue;
+    }
+    const promise = slot.promise.then(provided => {
+      if (!provided || !state.alive) return;
+      try {
+        resolveTab(placement, tab.id, provided, extension.id);
+      } catch (error) {
+        console.error(`Failed to fill tab ${tab.id} of extension ${extension.id}`, error);
+      }
+    }).catch(error => {
+      console.error(`Failed to fill tab ${tab.id} of extension ${extension.id}`, error);
+    });
+    promises.push(promise);
+  }
+  return promises;
+}
+
+async function loadExtensions(api) {
+  const declared = await declaredTabsPromise;
+  if (!declared) return [];
+
+  const { data, tabs: tabsByExtension } = declared;
   const targets = (data.extensions || []).filter(extension => extension.enabled && extension.clientUrl);
   const imported = await Promise.all(targets.map(async extension => {
     try {
@@ -40,15 +138,30 @@ export async function loadExtensions(api) {
   const loaded = [];
 
   for (const { extension, module } of imported) {
-    if (!module) continue;
+    const disposeTabs = tabsByExtension.get(extension.id) || [];
+    if (!module) {
+      for (const disposeTab of disposeTabs) disposeTab();
+      continue;
+    }
+    const tabState = { alive: true };
     try {
+      attachDeclaredTabs(module, extension, tabState);
       if (typeof module.setup !== 'function') {
         throw new Error('Extension does not export setup');
       }
       const dispose = await module.setup(api, extension);
       enabledExtensionIds.add(extension.id);
-      loaded.push({ ...extension, dispose });
+      loaded.push({
+        ...extension,
+        dispose: () => {
+          tabState.alive = false;
+          for (const disposeTab of disposeTabs) disposeTab();
+          if (typeof dispose === 'function') dispose();
+        }
+      });
     } catch (error) {
+      tabState.alive = false;
+      for (const disposeTab of disposeTabs) disposeTab();
       console.error(`Failed to load extension ${extension.id}`, error);
     }
   }

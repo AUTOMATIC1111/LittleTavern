@@ -25,6 +25,59 @@ test('lists installed extensions enabled by default', async () => {
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
 });
 
+test('normalizes declared extension tabs', () => {
+  assert.deepEqual(extensions.normalizeTabDeclarations(null), []);
+  assert.deepEqual(extensions.normalizeTabDeclarations([
+    { id: ' panel ', label: ' Panel ', place: 'right', icon: ' icon-panel ', order: 7, exportName: 'panelTab', when: { option: ' shown ', default: true } },
+    { id: 'panel', label: 'Duplicate', exportName: 'duplicateTab' },
+    { id: 'chat', label: 'Reserved main', exportName: 'chatTab' },
+    { id: 'chats', label: 'Reserved left', place: 'left', exportName: 'chatsTab' },
+    { id: 'left-panel', label: 'Left panel', place: 'left', exportName: 'leftPanelTab' },
+    { id: 'typo-panel', label: 'Wrong place', place: 'rightt', exportName: 'typoPanelTab' },
+    { id: 'missing-export', label: 'Missing export' },
+    { id: 'bad-export', label: 'Bad export', exportName: 'bad export' },
+    { id: '', label: 'Missing id', exportName: 'missingIdTab' },
+    { id: 'bad id', label: 'Bad id', exportName: 'badIdTab' },
+    'not a tab'
+  ]), [
+    { id: 'panel', place: 'right', label: 'Panel', exportName: 'panelTab', icon: 'icon-panel', order: 7, when: { option: 'shown', default: true } },
+    { id: 'left-panel', place: 'left', label: 'Left panel', exportName: 'leftPanelTab' }
+  ]);
+  assert.deepEqual(extensions.normalizeTabDeclarations([{ id: 'chat-only', label: 'Chat', exportName: 'chatOnlyTab', when: 'isChatOpen' }]), [
+    { id: 'chat-only', place: 'main', label: 'Chat', exportName: 'chatOnlyTab', when: 'isChatOpen' }
+  ]);
+  assert.deepEqual(extensions.normalizeTabDeclarations([{ id: 'bad-condition', label: 'Bad', exportName: 'badConditionTab', when: 'not a name' }]), [
+    { id: 'bad-condition', place: 'main', label: 'Bad', exportName: 'badConditionTab' }
+  ]);
+});
+
+test('publishes declared tabs for installed extensions', async () => {
+  const list = await extensions.listExtensions(user);
+  assert.deepEqual(list.find(item => item.id === 'authors-note').tabs, [
+    { id: 'authors-note', place: 'left', label: "Author's Note", exportName: 'authorsNoteTab', icon: 'icon-authors-note', order: 20, when: 'isChatOpen' }
+  ]);
+  assert.deepEqual(list.find(item => item.id === 'backgrounds').tabs, [
+    { id: 'backgrounds', place: 'main', label: 'Backgrounds', exportName: 'backgroundsTab', icon: 'icon-tab-backgrounds', order: 10 }
+  ]);
+  assert.deepEqual(list.find(item => item.id === 'strudel').tabs, [
+    {
+      id: 'strudel.sounds',
+      place: 'right',
+      label: 'SOUND',
+      exportName: 'strudelSoundsTab',
+      icon: 'icon-strudel-tab',
+      order: 20,
+      when: { option: 'showSoundTab', default: false }
+    }
+  ]);
+  assert.deepEqual(list.find(item => item.id === 'notes').tabs, [
+    { id: 'notes.panel', place: 'right', label: 'Notes', exportName: 'notesTab', icon: 'icon-notes', order: 10, when: 'isChatOpen' }
+  ]);
+  assert.deepEqual(list.find(item => item.id === 'logprobs').tabs, [
+    { id: 'logprobs', place: 'left', label: 'Logprobs', exportName: 'logprobsTab', icon: 'icon-logprobs', order: 10, when: 'isChatOpen' }
+  ]);
+});
+
 test('disables and re-enables an extension in user settings', async () => {
   const disabled = await extensions.setExtensionEnabled(user, 'local-history', false);
   const localHistory = disabled.find(item => item.id === 'local-history');

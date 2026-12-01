@@ -1,5 +1,8 @@
 {
   "name": "Author's Note",
   "version": "1.0.0",
-  "description": "Write an author's note for the open chat and choose whether to use it with the character's own note."
+  "description": "Write an author's note for the open chat and choose whether to use it with the character's own note.",
+  "tabs": [
+    { "id": "authors-note", "place": "left", "label": "Author's Note", "icon": "icon-authors-note", "order": 20, "exportName": "authorsNoteTab", "when": "isChatOpen" }
+  ]
 }

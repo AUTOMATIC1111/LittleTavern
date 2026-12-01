@@ -1,5 +1,6 @@
 import { reactive, watch } from 'vue';
 import { closestMatch } from '@tavern/fuzzy';
+import { tabSlot } from '@tavern/tabs';
 import { createStrudelPlayer } from './player.js';
 
 const BASE = '/api/extensions/strudel';
@@ -13,6 +14,7 @@ const STRUDEL_GROUP = {
   description: 'Play saved clips and compose Strudel patterns.',
   summary: 'Play clips and compose Strudel code.'
 };
+export const strudelSoundsTab = tabSlot();
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -1359,16 +1361,10 @@ export async function setup(api, extension) {
     `
   };
 
+  strudelSoundsTab.provide({ component: SoundPanel, when: () => settings.showSoundTab });
+
   const disposers = [
     api.ui.registerSettingsPanel({ extension, component: StrudelSettings, order: 80 }),
-    api.ui.registerRightSidebarTab({
-      id: 'strudel.sounds',
-      label: 'SOUND',
-      icon: 'icon-strudel-tab',
-      component: SoundPanel,
-      order: 20,
-      when: () => settings.showSoundTab
-    }),
     api.tools.register(composeTool),
     api.events.on('messagesChanged', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];

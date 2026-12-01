@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { tabSlot } from '@tavern/tabs';
 
 export const STORAGE_KEY = 'authorsNote';
 export const CHAT_NOTE_MAX_TEXT = 20000;
@@ -20,6 +21,7 @@ export const CHAT_NOTE_MODE_OPTIONS = [
 
 export const CHAT_NOTE_MODE_IDS = CHAT_NOTE_MODE_OPTIONS.map(mode => mode.id);
 export const CHAT_NOTE_ROLE_IDS = CHAT_NOTE_ROLE_OPTIONS.map(role => role.id);
+export const authorsNoteTab = tabSlot();
 
 export function normalizeChatNoteDepth(value) {
   const number = Number(value);
@@ -310,15 +312,9 @@ export async function setup(api) {
     }
   };
 
+  authorsNoteTab.provide({ component: AuthorsNotePanel });
+
   const disposers = [
-    api.ui.registerSidebarTab({
-      id: 'authors-note',
-      label: "Author's Note",
-      icon: 'icon-authors-note',
-      component: AuthorsNotePanel,
-      order: 20,
-      when: () => Boolean(api.chat.get())
-    }),
     api.prompt.registerAuthorNote(context => chatAuthorNotePlan({ [STORAGE_KEY]: currentNote() }, context.character)),
     api.chat.registerFlush({ id: 'authors-note.flush', flush }),
     api.events.on('chatOpened', () => load()),

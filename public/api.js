@@ -56,12 +56,9 @@ import {
   registerImageTabAction,
   registerPromptTransform,
   registerReasoningBody,
-  registerRightSidebarTab,
   registerSettingsPanel,
-  registerSidebarTab,
   registerSwipeExtraKey,
   registerToolBody,
-  registerUiTab,
   registerFlushHandler,
   registerContinuation,
   hasContinuation,
@@ -124,12 +121,12 @@ import {
  */
 
 /**
- * @typedef {Object} UiTab
- * @property {string} id Stable id, e.g. 'backgrounds'. Must not be chat, connections, or extensions.
+ * @typedef {Object} CharacterEditTab
+ * @property {string} id Stable id. Must not be main, greetings, overrides, lorebook, metadata, or persona.
  * @property {string} label Text shown in the tab strip.
  * @property {string} [description] Tooltip text explaining the tab.
  * @property {string} [icon] Icon CSS class shown before the label.
- * @property {Object|Function} component Vue component rendered in the middle pane.
+ * @property {Object|Function} component Vue component rendered in the character editor.
  * @property {number} [order]
  */
 
@@ -337,14 +334,6 @@ function validateTabWithLabel(tab, label) {
   return tab;
 }
 
-function validateSidebarTab(tab) {
-  return validateTabWithLabel(tab, 'Sidebar tab');
-}
-
-function validateRightSidebarTab(tab) {
-  return validateTabWithLabel(tab, 'Right sidebar tab');
-}
-
 function validateFlushHandler(handler) {
   if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
     throw new Error('Flush handler must be an object');
@@ -356,10 +345,6 @@ function validateFlushHandler(handler) {
     throw new Error('Flush handler flush must be a function');
   }
   return handler;
-}
-
-function validateTab(tab) {
-  return validateTabWithLabel(tab, 'Tab');
 }
 
 function validateCharacterEditTab(tab) {
@@ -1301,47 +1286,17 @@ export const api = Object.freeze({
     },
 
     /**
-     * Add a tab to the middle pane.
-     * @param {UiTab} tab
-     * @returns {() => void} Unregister function.
-     */
-    registerTab(tab) {
-      return registerUiTab(validateTab(tab));
-    },
-
-    /**
      * Add a tab to the character editor. The tab appears after the built-in
      * character edit tabs. Its component receives form, original, characterId,
      * lorebook, setLorebook, and reasoningMode props, plus avatarUrl for the
      * avatar the user currently sees. Mutate form and lorebook to stage edits;
      * the editor's Apply button saves them. Set fill to true to make the tab
      * use the remaining editor height instead of scrolling with the page.
-     * @param {UiTab} tab
+     * @param {CharacterEditTab} tab
      * @returns {() => void} Unregister function.
      */
     registerCharacterEditTab(tab) {
       return registerCharacterEditTab(validateCharacterEditTab(tab));
-    },
-
-    /**
-     * Add a tab to the left sidebar. It appears next to the Chats tab.
-     * Set when() to control when the tab is visible.
-     * @param {UiTab} tab
-     * @returns {() => void} Unregister function.
-     */
-    registerSidebarTab(tab) {
-      return registerSidebarTab(validateSidebarTab(tab));
-    },
-
-    /**
-     * Add a tab to the right sidebar. It appears next to Characters,
-     * Personas, and Toasts. Only one right panel is open at a time.
-     * Set when() to control when the tab is visible.
-     * @param {UiTab} tab
-     * @returns {() => void} Unregister function.
-     */
-    registerRightSidebarTab(tab) {
-      return registerRightSidebarTab(validateRightSidebarTab(tab));
     },
 
     /**

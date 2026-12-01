@@ -1,29 +1,61 @@
+import fs from 'node:fs/promises';
 import { api } from '../../public/api.js';
 import { enabledExtensionIds } from '../../public/extension-core/registry.js';
+import { attachDeclaredTabs, declareExtensionTabs } from '../../public/extension-core/loader.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { resetExtensionState } from './reset.js';
+
+let setupSeq = 0;
+
+function awaitTabSlots(promises) {
+  if (!promises.length) return Promise.resolve();
+  let timer;
+  return Promise.race([
+    Promise.all(promises),
+    new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Extension did not provide a declared tab slot')), 1000);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 export async function setupExtension(harness, id, options = {}) {
   resetExtensionState();
   enabledExtensionIds.add(id);
   bindApp(harness.app);
+  const manifest = JSON.parse(
+    await fs.readFile(new URL(`../../extensions/${id}/manifest.json`, import.meta.url), 'utf8')
+  );
+  const data = options.storage || {};
   const extension = {
     id,
     name: options.name || id,
     description: options.description || '',
-    version: options.version || '1.0.0'
+    version: options.version || '1.0.0',
+    enabled: true,
+    tabs: manifest.tabs || [],
+    data
   };
-  const storage = { data: options.storage || {} };
+  const storage = { data };
 
   harness.env.route('GET', `/api/extensions/${id}/data`, () => ({ data: storage.data }));
   harness.env.route('PUT', `/api/extensions/${id}/data`, request => {
     const value = request.json;
-    if (value && typeof value === 'object' && !Array.isArray(value)) storage.data = value;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      storage.data = value;
+      extension.data = value;
+    }
     return { data: storage.data };
   });
 
-  const module = await import(new URL(`../../extensions/${id}/client.js`, import.meta.url).href);
+  const tabsByExtension = declareExtensionTabs(api, [extension]);
+
+  const moduleUrl = new URL(`../../extensions/${id}/client.js`, import.meta.url);
+  moduleUrl.search = `?test=${++setupSeq}`;
+  const module = await import(moduleUrl.href);
+  const tabState = { alive: true };
+  const tabPromises = attachDeclaredTabs(module, extension, tabState);
   const dispose = await module.setup(api, extension);
+  await awaitTabSlots(tabPromises);
 
   return {
     id,
@@ -32,6 +64,8 @@ export async function setupExtension(harness, id, options = {}) {
     module,
     storage,
     async close() {
+      tabState.alive = false;
+      for (const disposeTab of tabsByExtension.get(id) || []) disposeTab();
       await dispose?.();
       resetExtensionState();
     }

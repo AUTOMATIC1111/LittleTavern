@@ -1,6 +1,8 @@
 import { reactive } from 'vue';
+import { tabSlot } from '@tavern/tabs';
 
 const DEFAULT_COUNT = 5;
+export const logprobsTab = tabSlot();
 
 function clampCount(value) {
   const number = Number(value);
@@ -294,17 +296,11 @@ export async function setup(api, extension) {
     }
   };
 
+  logprobsTab.provide({ component: LogprobsPanel, when: () => visibleTokens().some(token => !token.prefix) });
+
   const disposers = [
     api.messages.registerSwipeExtraKey('logprobs'),
     api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
-    api.ui.registerSidebarTab({
-      id: 'logprobs',
-      label: 'Logprobs',
-      icon: 'icon-logprobs',
-      component: LogprobsPanel,
-      order: 10,
-      when: () => visibleTokens().some(token => !token.prefix)
-    }),
     api.ui.registerSettingsPanel({
       extension,
       component: SettingsPanel,

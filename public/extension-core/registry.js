@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { h, reactive } from 'vue';
 
 export const anchorItems = reactive([]);
 export const actionButtons = reactive([]);
@@ -23,10 +23,20 @@ export const enabledExtensionIds = reactive(new Set());
 export const imageTabActions = reactive([]);
 export const continuationRunners = reactive([]);
 
-const RESERVED_TAB_IDS = new Set(['chat', 'character', 'connections', 'extensions', 'settings']);
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 const CONTEXT_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
+const TAB_LOADING_COMPONENT = {
+  name: 'ExtensionTabLoading',
+  render: () => h('p', { class: 'empty' }, 'Loading...')
+};
+
+function tabList(placement) {
+  if (placement === 'main') return uiTabs;
+  if (placement === 'left') return sidebarTabs;
+  if (placement === 'right') return rightSidebarTabs;
+  throw new Error(`Unknown tab placement: ${placement}`);
+}
 
 function register(list, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -55,6 +65,61 @@ function register(list, item) {
     const index = list.indexOf(item);
     if (index !== -1) list.splice(index, 1);
   };
+}
+
+export function registerTab(placement, item) {
+  const list = tabList(placement);
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Tab must be an object');
+  }
+  if (typeof item.id !== 'string' || !item.id) {
+    throw new Error('Tab id is required');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Tab label is required');
+  }
+  if (list.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate extension item id: ${item.id}`);
+  }
+  if (item.when !== undefined && typeof item.when !== 'function') {
+    throw new Error('Tab when must be a function');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Tab order must be a number');
+  }
+
+  const tab = { ...item, component: TAB_LOADING_COMPONENT };
+  list.push(tab);
+
+  return () => {
+    const index = list.indexOf(tab);
+    if (index !== -1) list.splice(index, 1);
+  };
+}
+
+export function resolveTab(placement, id, content, extensionId) {
+  const list = tabList(placement);
+  const tab = list.find(item => item.id === id && (extensionId === undefined || item.extension === extensionId));
+  if (!tab) throw new Error(`Tab not found: ${id}`);
+  if (!content || typeof content !== 'object' || Array.isArray(content)) {
+    throw new Error(`Tab ${id} content is invalid`);
+  }
+  const componentType = typeof content.component;
+  if ((componentType !== 'object' || !content.component) && componentType !== 'function') {
+    throw new Error(`Tab ${id} component is required`);
+  }
+  if (content.when !== undefined && typeof content.when !== 'function') {
+    throw new Error(`Tab ${id} when must be a function`);
+  }
+
+  tab.component = content.component;
+  if (Object.hasOwn(content, 'when')) tab.when = content.when;
+}
+
+export function removeTab(placement, id, extensionId) {
+  const list = tabList(placement);
+  const index = list.findIndex(item => item.id === id && (extensionId === undefined || item.extension === extensionId));
+  if (index !== -1) list.splice(index, 1);
 }
 
 export function registerActionButton(item) {
@@ -204,39 +269,6 @@ export function collectAuthorNoteNotes(context) {
     }
   }
   return { notes, suppressCharacter };
-}
-
-export function registerUiTab(item) {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    throw new Error('Tab must be an object');
-  }
-  if (typeof item.label !== 'string' || !item.label.trim()) {
-    throw new Error('Tab label is required');
-  }
-  if (RESERVED_TAB_IDS.has(item.id)) {
-    throw new Error(`Tab id is reserved: ${item.id}`);
-  }
-  return register(uiTabs, item);
-}
-
-export function registerSidebarTab(item) {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    throw new Error('Sidebar tab must be an object');
-  }
-  if (typeof item.label !== 'string' || !item.label.trim()) {
-    throw new Error('Sidebar tab label is required');
-  }
-  return register(sidebarTabs, item);
-}
-
-export function registerRightSidebarTab(item) {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    throw new Error('Right sidebar tab must be an object');
-  }
-  if (typeof item.label !== 'string' || !item.label.trim()) {
-    throw new Error('Right sidebar tab label is required');
-  }
-  return register(rightSidebarTabs, item);
 }
 
 export function registerFlushHandler(handler) {

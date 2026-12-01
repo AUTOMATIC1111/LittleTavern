@@ -19,7 +19,7 @@ lib/settings.js: per-user settings cached read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, animation mode validation, validation, persistence, quick settings pins, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
-lib/extensions.js: extension manifests including declared assets and shared fonts, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
+lib/extensions.js: extension manifests including declared assets, shared fonts, and tabs, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
 lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, and refresh and clear actions
 lib/extension-server.js: server-side extension request dispatch, public loopback extension routes, handler loading, startup hook loading, and cached asset access
@@ -47,7 +47,7 @@ public/code-blocks.js: fenced code block download, copy, and collapse actions wi
 public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, paging, token counts, and import methods and computed state
 public/app/chat.js: chat selection including group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions, inline macro part sync on open, and mode-filtered extension blocks, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection with group prompt owner overrides, selection, drafts, diffing, apply and revert, block editing, extension block adoption and visibility, lifecycle prompts with edit auto-enable, macro wrapper resets and change tracking, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and left and right UI registry methods and computed state
+public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, prompted and always-handled inline tool sets, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and main, left, and right UI registry methods and visible tab fallback state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, speaker-aware message finalization, in-chat request error panel state, group image rollback, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
@@ -78,9 +78,9 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, right sidebar tabs, image generation, message images, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, image generation, message images, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, tab, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
@@ -88,7 +88,9 @@ public/extension-core/services.js: bridge from extension API to the Vue app, inc
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
 public/extension-core/storage.js: per-user extension data and per-character settings client with primed startup data cache
-public/extension-core/loader.js: enabled extension loader with parallel import, batched data priming, and enabled id tracking
+public/extension-core/loader.js: enabled extension loader with manifest tabs declared before import, parallel import, tab content filled from extension slots, tab cleanup on failure, batched data priming, and enabled id tracking
+public/extension-core/tab-conditions.js: named tab visibility conditions such as isChatOpen
+public/extension-core/tab-slot.js: tab slot factory whose promise core awaits and extension setup fills with tab content and live visibility
 public/extension-core/tools.js: tool registry with inline mode, block-break flag, per-tool inline examples, edit previews, optional groups, pending labels, and human-facing summaries
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks, inline HTML support, and line-numbered fenced code blocks
 public/html.js: HTML sanitizer plus URL and CSS filtering
@@ -111,7 +113,7 @@ public/components/imagegen-helpers.js: shared image generation editor cloning, f
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
-extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, and shared fonts
+extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles
 extensions/artifacts/client.js: catalog fetch, inline artifact tool registration, generated description, argument parsing, themed card renderer, on-demand skin style injection with automatic freeze overrides and SMIL stripping, and freeze event synchronization
 extensions/artifacts/format.js: artifact metadata, title, body, and footer parsing, object aliases and fallback selection, tag synonym expansion, tag-weighted skin resolution, and tool description lists
@@ -205,7 +207,7 @@ tests/macros.test.js: macro resolution, option lookup, deterministic rolls and p
 tests/lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 tests/context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, and template tests
 tests/app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, and extension block adoption tests
-tests/extensions.test.js: extension manifest, enablement, data, and style tests
+tests/extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
 tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
 tests/fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tests/fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
@@ -251,6 +253,7 @@ tests/character-changes.test.js: change collection, hunk diffs, greeting alignme
 tests/aiedit-extension.test.js: headless AI edit registration, live tool writes, conversation persistence, character-only, chat-only, and chat-with-separate-characters attachment including group participants, current-chat button, send-continue and stop behavior, clear conversation, failed-message restore, tool errors, and avatar vision tests
 tests/aiedit-workspace.test.js: card file mapping, greetings, tags, lorebook normalization, search, character-id source directories, sequential chat files, chat-only and character-only sources, prompt avatar context, stored avatar image and legacy note stripping, and old-request tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
+tests/app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests
 tests/app-providers.test.js: connection selection activation, pending quick draft saving before a switch, and deleted active connection draft discard tests
 tests/option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 tests/quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
@@ -269,6 +272,7 @@ tests/greeting-caret.test.js: rendered greeting click offset to raw markdown map
 tests/session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and legacy UI settings tests
 tests/sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 tests/extension-clients.test.js: message editing, context compaction, stats, continuation API, logprobs alternative setup, registration, transform, tool, cache option, and teardown tests
+tests/extension-tabs.test.js: manifest-declared tabs, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
 tests/context-compaction-history.test.js: compacted message tokenization, BM25 ranking, snippets, pagination, view formatting, and tool capture tests
 tests/cache-alert.test.js: request line building, similarity and break decisions, TTL eviction, request event, alert toast action, and diff tab tests
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
@@ -277,10 +281,10 @@ tests/generation-runner.test.js: streamed round metadata, unique prompt and cumu
 tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
 tests/support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 tests/support/chat-fixture.js: shared chat harness state and save route fixtures
-tests/support/extension-harness.js: extension client setup, extension data routes, and teardown helper
+tests/support/extension-harness.js: extension client setup with manifest tab exports, extension data routes, and teardown helper
 tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
 tests/support/run-tests.js: concurrent test file discovery, per-file TAP reporter process scheduling, output capture, and aggregated summary
-tests/support/vue-loader.mjs: Node ESM loader that resolves vue and @tavern/fuzzy to their public browser modules
+tests/support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, and @tavern/tabs to their public browser modules
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage, cache, and node_modules

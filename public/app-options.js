@@ -9,7 +9,7 @@ import {
 } from './context.js';
 import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS } from './merge-settings.js';
 import { bindApp } from './extension-core/services.js';
-import { extensionsReady } from './extension-core/loader.js';
+import { declaredTabsReady, extensionsReady } from './extension-core/loader.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
 import { actionButtons as registeredActionButtons } from './extension-core/registry.js';
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
@@ -152,6 +152,7 @@ export const appOptions = {
       openReasoning: [],
       chatPanelOpen: wide,
       sidebarTab: 'chats',
+      panelStateSettled: false,
       characterPanelOpen: wide,
       personaPanelOpen: false,
       toastPanelOpen: false,
@@ -907,6 +908,8 @@ export const appOptions = {
           this.restoreCharacterListPrefs();
           const restoreChat = this.uiSettings.autoLoadLastChat && Boolean(this.readLastChat());
           this.chatLoading = restoreChat;
+          await declaredTabsReady();
+          if (!restoreChat) this.settlePanelState();
           this.loading = false;
           try {
             await Promise.all([this.loadContext(), this.loadTools(), this.loadCharacters()]);
@@ -915,7 +918,14 @@ export const appOptions = {
               await this.restoreLastChat();
             }
           } finally {
-            if (restoreChat) this.chatLoading = false;
+            if (restoreChat) {
+              this.chatLoading = false;
+              try {
+                await extensionsReady();
+              } finally {
+                this.settlePanelState();
+              }
+            }
           }
         }
       } catch (error) {

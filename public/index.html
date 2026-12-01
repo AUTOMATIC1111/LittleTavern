@@ -10,7 +10,8 @@
     {
       "imports": {
         "vue": "/vendor/vue.esm-browser.prod.js",
-        "@tavern/fuzzy": "/fuzzy.js"
+        "@tavern/fuzzy": "/fuzzy.js",
+        "@tavern/tabs": "/extension-core/tab-slot.js"
       }
     }
   </script>
@@ -85,7 +86,7 @@
               <span class="icon tab-icon icon-tab-context" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Context Builder') }}</span>
             </button>
-            <button v-for="tab in extensionTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
+            <button v-for="tab in visibleExtensionTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
               <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
             </button>
@@ -1420,7 +1421,7 @@
             </div>
           </section>
 
-          <section v-for="tab in extensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab">
+          <section v-for="tab in visibleExtensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab">
             <component :is="tab.component"></component>
           </section>
 
