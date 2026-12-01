@@ -6,9 +6,9 @@ import {
   isSpeakable,
   messageKey,
   messageText,
+  quotePieces,
   speakableSegments,
-  speakerSegments,
-  stripActions
+  speakerSegments
 } from '../extensions/phonon-voice/speech.js';
 
 test('cleans markdown and keeps quotes and contractions', () => {
@@ -34,9 +34,55 @@ test('cleans markdown and keeps quotes and contractions', () => {
   assert.doesNotMatch(cleaned, /hidden|example\.com|speaker|##/);
 });
 
-test('strips actions only when asked', () => {
-  assert.equal(stripActions('*She waves.* Hello.'), 'Hello.');
+test('reads actions as plain text', () => {
   assert.equal(cleanSpeech('*She waves.* Hello.'), 'She waves. Hello.');
+  assert.equal(cleanSpeech('**She waves.** Hello.'), 'She waves. Hello.');
+});
+
+test('separates quoted dialogue from narration', () => {
+  assert.deepEqual(quotePieces('Iris smiles. "Hello there," she says.'), [
+    { text: 'Iris smiles.', quoted: false },
+    { text: '"Hello there,"', quoted: true },
+    { text: 'she says.', quoted: false }
+  ]);
+  assert.deepEqual(quotePieces('She said, "Don\'t go."'), [
+    { text: 'She said,', quoted: false },
+    { text: '"Don\'t go."', quoted: true }
+  ]);
+});
+
+test('recognizes curly, low, and guillemet quotes', () => {
+  assert.deepEqual(quotePieces('“Hi there.” He left.'), [
+    { text: '“Hi there.”', quoted: true },
+    { text: 'He left.', quoted: false }
+  ]);
+  assert.deepEqual(quotePieces('„Hallo“ sagte er.'), [
+    { text: '„Hallo“', quoted: true },
+    { text: 'sagte er.', quoted: false }
+  ]);
+  assert.deepEqual(quotePieces('« Bonjour » dit-il.'), [
+    { text: '« Bonjour »', quoted: true },
+    { text: 'dit-il.', quoted: false }
+  ]);
+});
+
+test('leaves contractions and inch marks outside quotes', () => {
+  assert.deepEqual(quotePieces("Don't stop."), [{ text: "Don't stop.", quoted: false }]);
+  assert.deepEqual(quotePieces('A 6" pipe.'), [{ text: 'A 6" pipe.', quoted: false }]);
+});
+
+test('joins neighboring quotes and reads an unclosed quote to the end', () => {
+  assert.deepEqual(quotePieces('"Hi." "Bye."'), [{ text: '"Hi." "Bye."', quoted: true }]);
+  assert.deepEqual(quotePieces('"Hi.", "Bye."'), [{ text: '"Hi.", "Bye."', quoted: true }]);
+  assert.deepEqual(quotePieces('She said, "Hi".'), [
+    { text: 'She said,', quoted: false },
+    { text: '"Hi".', quoted: true }
+  ]);
+  assert.deepEqual(quotePieces('She said, "Wait.'), [
+    { text: 'She said,', quoted: false },
+    { text: '"Wait.', quoted: true }
+  ]);
+  assert.deepEqual(quotePieces(''), []);
 });
 
 test('reads message text from parts and falls back to mes', () => {
@@ -76,8 +122,7 @@ test('splits group messages by speaker tool parts', () => {
 });
 
 test('filters empty segments and caps text length', () => {
-  const message = { mes: '*waves*' };
-  assert.deepEqual(speakableSegments(message, [], null, { readActions: false }), []);
+  assert.deepEqual(speakableSegments({ mes: '' }, [], null), []);
   const long = speakableSegments({ mes: 'a'.repeat(50) }, [], null, { maxChars: 10 });
   assert.equal(long[0].text.length, 10);
 });

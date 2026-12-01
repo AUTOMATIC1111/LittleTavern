@@ -13,6 +13,7 @@ import {
   groupParticipants,
   isSpeakable,
   messageKey,
+  quotePieces,
   speakableSegments
 } from './speech.js';
 import {
@@ -98,16 +99,16 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     id: extension.id,
     defaults: {
       voice: '',
+      authorVoice: '',
       volume: 0.8,
       autoRead: false,
-      readActions: true,
       device: 'auto'
     },
     normalize: value => ({
       voice: typeof value.voice === 'string' ? value.voice.trim() : '',
+      authorVoice: typeof value.authorVoice === 'string' ? value.authorVoice.trim() : '',
       volume: clamp(value.volume, 0, 1, 0.8),
       autoRead: value.autoRead === true,
-      readActions: value.readActions !== false,
       device: value.device === 'cpu' || value.device === 'webgpu' ? value.device : 'auto'
     }),
     onApply(value) {
@@ -273,19 +274,29 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     return character ? { id: character.id, name: character.name } : null;
   }
 
-  async function* sourceFor(tts, segments, signal) {
+  async function* sourceFor(tts, segments, signal, authorVoice) {
     for (const segment of segments) {
       if (signal.aborted) return;
-      const voice = await voiceFor(segment.speaker);
+      const speakerVoice = await voiceFor(segment.speaker);
       if (signal.aborted) return;
-      const selected = await ensureVoice(tts, voice);
-      if (signal.aborted) return;
+      const pieces = authorVoice && authorVoice !== speakerVoice
+        ? quotePieces(segment.text).map(piece => ({
+            text: piece.text,
+            voice: piece.quoted ? speakerVoice : authorVoice
+          }))
+        : [{ text: segment.text, voice: speakerVoice }];
 
-      const stream = tts.stream(segment.text, { voice: selected || undefined, signal });
-      for await (const chunk of stream) {
+      for (const piece of pieces) {
         if (signal.aborted) return;
-        if (!chunk?.length) continue;
-        yield { samples: chunk, sampleRate: tts.sampleRate };
+        const selected = await ensureVoice(tts, piece.voice);
+        if (signal.aborted) return;
+
+        const stream = tts.stream(piece.text, { voice: selected || undefined, signal });
+        for await (const chunk of stream) {
+          if (signal.aborted) return;
+          if (!chunk?.length) continue;
+          yield { samples: chunk, sampleRate: tts.sampleRate };
+        }
       }
     }
   }
@@ -312,7 +323,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       groupParticipants(api.chat.header()),
       defaultSpeaker(),
       {
-        readActions: settings.applied.readActions,
         maxChars: MAX_CHARS,
         stripInline: text => api.tools.stripInline(text)
       }
@@ -352,7 +362,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     try {
       const tts = await loadTts();
       if (controller.signal.aborted) return;
-      await player.play(sourceFor(tts, segments, controller.signal), {
+      await player.play(sourceFor(tts, segments, controller.signal, settings.applied.authorVoice), {
         sampleRate: tts.sampleRate,
         volume: settings.applied.volume,
         signal: controller.signal
@@ -480,6 +490,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         setVoice(event) {
           settings.draft.voice = event.target.value;
         },
+        setAuthorVoice(event) {
+          settings.draft.authorVoice = event.target.value;
+        },
         setVolume(event) {
           settings.draft.volume = clamp(event.target.value, 0, 1, 0.8);
         },
@@ -488,9 +501,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         },
         toggleAutoRead(event) {
           settings.draft.autoRead = event.target.checked;
-        },
-        toggleReadActions(event) {
-          settings.draft.readActions = event.target.checked;
         }
       };
     },
@@ -620,6 +630,17 @@ export async function createVoiceExtension(api, extension, deps = {}) {
           <small>{{ voiceNote }}</small>
         </label>
 
+        <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('authorVoice') }">
+          <span class="settings-field-head"><span>Author's voice</span></span>
+          <select :value="settings.draft.authorVoice" aria-label="Author's voice" :disabled="state.catalogLoading" @change="setAuthorVoice">
+            <option value="">Default</option>
+            <optgroup v-for="group in voiceGroups" :key="group.locale" :label="group.label">
+              <option v-for="voice in group.voices" :key="voice.name" :value="voice.name">{{ voice.name }}{{ voice.gender ? ' (' + voice.gender + ')' : '' }}</option>
+            </optgroup>
+          </select>
+          <small>Default reads the whole message in one voice. Pick a different voice to read quoted dialogue in the character's voice and everything outside quotes in this one.</small>
+        </label>
+
         <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('volume') }">
           <span class="settings-field-head"><span>Volume</span><span class="phonon-value">{{ volumeLabel }}</span></span>
           <input type="range" min="0" max="1" step="0.05" :value="settings.draft.volume" aria-label="Speech volume" @input="setVolume">
@@ -638,14 +659,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
           <span class="settings-option-text">
             <span class="settings-option-title">Read new messages</span>
             <span class="settings-option-description">Speaks each new character reply when the chat is visible.</span>
-          </span>
-        </label>
-
-        <label class="option-card settings-option" :class="{ 'changed-field': settings.changed('readActions') }">
-          <input type="checkbox" :checked="settings.draft.readActions" aria-label="Read actions" @change="toggleReadActions">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Read actions</span>
-            <span class="settings-option-description">Reads text in asterisks as well as dialogue. Turn off to speak only plain text.</span>
           </span>
         </label>
 

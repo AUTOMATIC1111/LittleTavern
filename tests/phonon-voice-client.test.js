@@ -75,6 +75,13 @@ function fakeRuntime() {
     locale: 'en-us',
     gender: 'female',
     description: 'Playful.'
+  }, {
+    name: 'Micah',
+    filename: 'voices/Micah.safetensors',
+    language: 'en',
+    locale: 'en-us',
+    gender: 'male',
+    description: 'Calm.'
   }];
 
   return {
@@ -128,7 +135,7 @@ test('plays a message with the character voice', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   bindApp(app);
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: '*She waves.* Hello there.', extra: {} }];
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: '*She waves.* "Hello there."', extra: {} }];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
   env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
@@ -140,12 +147,82 @@ test('plays a message with the character voice', async () => {
   try {
     await created.playMessage(app.messages[0], 0, true);
     assert.equal(runtime.streams.length, 1);
-    assert.equal(runtime.streams[0].text, 'She waves. Hello there.');
+    assert.equal(runtime.streams[0].text, 'She waves. "Hello there."');
     assert.equal(runtime.streams[0].voice, 'Zoey');
     assert.deepEqual(runtime.added.map(item => item.name), ['Zoey']);
     assert.match(runtime.added[0].url, /NbpkqMVS3CJeq2j8\.safetensors$/);
     assert.equal(runtime.parts.length, 2);
     assert.equal(runtime.parts[0].sampleRate, 24000);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('reads narration in the author voice and quotes in the character voice', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    mes: 'Iris smiles. "Hello there," she says.',
+    extra: {}
+  }];
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { voice: 'Zoey', authorVoice: 'Micah' } }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
+
+  const runtime = fakeRuntime();
+  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+
+  try {
+    await created.playMessage(app.messages[0], 0, true);
+    assert.deepEqual(runtime.streams.map(item => [item.text, item.voice]), [
+      ['Iris smiles.', 'Micah'],
+      ['"Hello there,"', 'Zoey'],
+      ['she says.', 'Micah']
+    ]);
+  } finally {
+    created.dispose();
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('keeps one stream when the author voice matches the speaker', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('phonon-voice');
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  bindApp(app);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    mes: 'Iris smiles. "Hello there," she says.',
+    extra: {}
+  }];
+
+  env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { voice: 'Zoey', authorVoice: 'Zoey' } }));
+  env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
+
+  const runtime = fakeRuntime();
+  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+
+  try {
+    await created.playMessage(app.messages[0], 0, true);
+    assert.deepEqual(runtime.streams.map(item => [item.text, item.voice]), [
+      ['Iris smiles. "Hello there," she says.', 'Zoey']
+    ]);
   } finally {
     created.dispose();
     resetExtensionState();
@@ -297,7 +374,7 @@ test('saves a per-character voice', async () => {
     context.load = component.methods.load.bind(context);
     context.save = component.methods.save.bind(context);
     await context.load();
-    assert.equal(context.voices.length, 1);
+    assert.equal(context.voices.length, 2);
     await context.save({ target: { value: 'Zoey' } });
     assert.deepEqual(settings.phononVoice, { voice: 'Zoey' });
     await context.save({ target: { value: '' } });

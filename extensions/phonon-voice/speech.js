@@ -25,13 +25,6 @@ export function messageKey(message, index) {
   return `${index}:${message?.swipe_id || 0}:${hashText(messageText(message))}`;
 }
 
-export function stripActions(value) {
-  return String(value ?? '')
-    .replace(/\*[^*]*\*/g, ' ')
-    .replace(/\*+/g, ' ')
-    .trim();
-}
-
 function decodeEntities(value) {
   return value
     .replace(/&nbsp;/gi, ' ')
@@ -135,15 +128,77 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
 }
 
 export function speakableSegments(message, participants, defaultSpeaker, options = {}) {
-  const readActions = options.readActions !== false;
   return speakerSegments(message, participants, defaultSpeaker)
     .map(segment => {
       let text = segment.text;
       if (options.stripInline) text = options.stripInline(text);
-      if (!readActions) text = stripActions(text);
       text = cleanSpeech(text);
       if (options.maxChars) text = text.slice(0, options.maxChars);
       return { ...segment, text };
     })
     .filter(segment => segment.text.length > 0);
+}
+
+const QUOTE_PAIRS = new Map([
+  ['"', '"'],
+  ['“', '”'],
+  ['„', '“'],
+  ['«', '»']
+]);
+
+function opensQuote(text, index) {
+  if (!QUOTE_PAIRS.has(text[index])) return false;
+  const before = index > 0 ? text[index - 1] : '';
+  if (before && !/[\s([{<—–-]/.test(before)) return false;
+  const after = text[index + 1];
+  if (!after) return false;
+  return text[index] === '«' || !/\s/.test(after);
+}
+
+function hasWords(text) {
+  return /[\p{L}\p{N}]/u.test(text);
+}
+
+export function quotePieces(value) {
+  const text = String(value ?? '');
+  const pieces = [];
+  let carry = '';
+
+  const add = (span, quoted) => {
+    const trimmed = span.trim();
+    if (!trimmed) return;
+    if (!hasWords(trimmed)) {
+      if (quoted) return;
+      if (pieces.length) pieces[pieces.length - 1].text += trimmed;
+      else carry += trimmed;
+      return;
+    }
+    pieces.push({ text: `${carry}${trimmed}`, quoted });
+    carry = '';
+  };
+
+  let index = 0;
+  let plainStart = 0;
+  while (index < text.length) {
+    if (!opensQuote(text, index)) {
+      index += 1;
+      continue;
+    }
+    const close = QUOTE_PAIRS.get(text[index]);
+    const closeAt = text.indexOf(close, index + 1);
+    const end = closeAt === -1 ? text.length : closeAt + 1;
+    add(text.slice(plainStart, index), false);
+    add(text.slice(index, end), true);
+    index = end;
+    plainStart = end;
+  }
+  add(text.slice(plainStart), false);
+
+  const merged = [];
+  for (const piece of pieces) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.quoted === piece.quoted) previous.text = `${previous.text} ${piece.text}`;
+    else merged.push({ ...piece });
+  }
+  return merged;
 }

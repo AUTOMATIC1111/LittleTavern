@@ -141,10 +141,10 @@ extensions/message-impersonate/client.js: message impersonate extension client a
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, default style settings, blur saving, delete, prompt filtering, and right sidebar panel
 extensions/phonon-voice/manifest.json: extension manifest with the pinned phonon-tts runtime version, tarball size, and sha512 integrity
-extensions/phonon-voice/client.js: client-only Phonon voice extension with message play button, settings panel, per-character voice tab, auto-read, device selection, and playback state
+extensions/phonon-voice/client.js: client-only Phonon voice extension with message play button, settings panel, per-character voice tab, auto-read, device selection, author voice for narration, and playback state
 extensions/phonon-voice/engine.js: lazy phonon-tts library import, engine install polling, model spec, PhononTTS loading, device info, and cache disposal
 extensions/phonon-voice/voices.js: pinned phonon-voices catalog fetch, JSONL parsing, English filtering, voice URL building, and locale grouping
-extensions/phonon-voice/speech.js: message text extraction, markdown and action cleanup, speakable checks, and group speaker segment splitting
+extensions/phonon-voice/speech.js: message text extraction, markdown cleanup, speakable checks, group speaker segment splitting, and quoted dialogue spans
 extensions/phonon-voice/player.js: 24 kHz Web Audio player with queue-ahead pacing, cancellation, and context cleanup
 extensions/phonon-voice/server.js: engine library status, install, clear, and ETag file routes
 extensions/phonon-voice/library.js: npm tarball download, sha512 and size verification, extraction into the cache, installed marker, and library file reads
@@ -214,8 +214,8 @@ tests/library.test.js: character, chat, card import, author note, export, and av
 tests/phonon-archive.test.js: gzipped tar extraction, prefix stripping, path traversal, and empty archive tests
 tests/phonon-engine.test.js: device auto resolution for Firefox and other browsers tests
 tests/phonon-library.test.js: engine download, integrity check, install status, file serving, and clear tests
-tests/phonon-speech.test.js: markdown and action cleanup, speakable checks, group speaker segments, and message key tests
-tests/phonon-voice-client.test.js: registration, message playback with a character voice, repeated playback of one loaded engine, auto-read, and per-character voice save tests
+tests/phonon-speech.test.js: markdown cleanup, speakable checks, group speaker segments, quote span splitting, and message key tests
+tests/phonon-voice-client.test.js: registration, message playback with a character voice, author voice narration, matching author voice, repeated playback of one loaded engine, auto-read, and per-character voice save tests
 tests/avatar-resize.test.js: avatar resize limits, orientation, format, metadata, and fallback tests
 tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
 tests/parser.test.js: markdown escaping and rendering tests
