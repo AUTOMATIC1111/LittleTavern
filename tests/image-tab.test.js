@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanImagePrompt, imageTabPromptRequestOptions } from '../public/components/image-tab.js';
+import { aspectRatioPair, cleanImagePrompt, imageTabPromptRequestOptions } from '../public/components/image-tab.js';
 
 const inlineTools = [
   {
@@ -62,6 +62,14 @@ test('extracts the prompt from an inline image tool response', () => {
     cleanImagePrompt('```\n<generate_image>{"prompt":"A moonlit forest"}</generate_image>\n```', inlineTools),
     'A moonlit forest'
   );
+});
+
+test('parses aspect ratio labels for the preview canvas', () => {
+  assert.deepEqual(aspectRatioPair('16:9'), { width: 16, height: 9 });
+  assert.deepEqual(aspectRatioPair(' 2.5 : 1 '), { width: 2.5, height: 1 });
+  assert.equal(aspectRatioPair('wide'), null);
+  assert.equal(aspectRatioPair('0:9'), null);
+  assert.equal(aspectRatioPair(''), null);
 });
 
 test('keeps plain image prompts cleaned as before', () => {

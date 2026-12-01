@@ -30,7 +30,7 @@ lib/card-import.js: PNG and JSON character card parsing and normalization includ
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic full writes with an in-place append fast path, backups, revisions, and saved chat summary caching
 lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion with image pruning, and purged-character group cleanup
 lib/backends.js: built-in generic backend with official OpenAI request parameters, extension-provided backend types, API-key placeholder, request parameter and connection option schema normalization, and request preparation
-lib/imagegen.js: extension image generation providers, named connections, named profiles, config validation, and generation requests
+lib/imagegen.js: extension image generation providers, named connections, named profiles, resolution declarations, config validation, aspect ratio fitting, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, reference-checked deletion, pruning of images freed by a deleted chat, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
@@ -78,9 +78,9 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, image generation, message images, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, flush hooks, image generation, image tab aspect ratio offers, message images, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, author note source, context prompt with append and inline flags, required context block, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: enabled extension ids, extension anchor, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append and inline flags, required context block, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions with immediate disabled dim for slow reasons
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
@@ -110,7 +110,7 @@ public/components/reorderable-list.js: reusable drag and drop list wrapper with 
 public/components/imagegen-profiles.js: Image gen - profiles editor with connection selection, prompt prefix and suffix, and provider-driven generation parameters
 public/components/imagegen-connections.js: Image gen - connections editor with provider-driven connection settings
 public/components/imagegen-helpers.js: shared image generation editor cloning, field defaults, naming, and loader helpers
-public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, attach toggle, gallery, and extension-provided image actions
+public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, aspect ratio override buttons and fixed 16:9 generation, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
@@ -171,8 +171,9 @@ extensions/logprobs/client.js: logprobs request options, sidebar token view, alt
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting with a cached per-model message-envelope probe, and session headers
-extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, and txt2img requests
-extensions/imagegen-chat/client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, profile settings, and Context Builder prompt registration
+extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, width and height resolution declaration, and txt2img requests
+extensions/imagegen-chat/client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, profile and offered aspect ratio settings, and Context Builder prompt registration
+extensions/imagegen-chat/aspect-ratios.js: offered aspect ratio list normalization, validation, deduplication, and count limit
 extensions/local-history/client.js: local history extension client
 extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, and impersonation context action
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
@@ -180,7 +181,7 @@ extensions/cache-alert/client.js: request watcher, cache break alerts, visual di
 extensions/cache-alert/logic.js: request line building, similarity, shared prefix, break calculation, registry replacement, and multi-hunk line diff
 extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, lazy context window detection, settings, and streaming UI
 extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
-extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
+extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button with fixed 16:9 images, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
 extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
 extensions/backgrounds/metadata.js: background filename labels, text normalization, and non-scene background set
 extensions/backgrounds/synonyms.js: plural-aware synonym index construction from generated groups and word lists, and longest-phrase text expansion
@@ -214,8 +215,9 @@ tests/asset-cache.test.js: extension asset download, cache reuse, concurrency, s
 tests/fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tests/fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
 tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests
-tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, and generation tests
+tests/imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, aspect ratio fitting, and generation tests
 tests/imagegen-status.test.js: client image generation status freshness and forced refresh tests
+tests/imagegen-chat.test.js: offered aspect ratio list normalization and count limit tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/character-settings.test.js: per-character settings read, save, and serialized update tests
 tests/app-tools.test.js: tool group four-state selection and override request tests
@@ -224,7 +226,7 @@ tests/image-metadata.test.js: remote image url collection, metadata storage, loo
 tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
 tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, revert, save, and onApply tests
-tests/image-tab-actions.test.js: image tab action registry and validation tests
+tests/image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state and per-character override tests
 tests/tool-ask.test.js: ask tool registration, style name resolution, argument normalization, clicked answers, frozen timers, timeout, cancellation, and font route tests
@@ -241,7 +243,7 @@ tests/authors-note.test.js: chat author note normalization, mode selection, regi
 tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 tests/backgrounds.test.js: bundled background listing and user image upload, serve, and delete tests
 tests/background-name.test.js: background name suggestion from image prompt tests
-tests/image-tab.test.js: image prompt request tool options and inline prompt cleanup tests
+tests/image-tab.test.js: image prompt request tool options, aspect ratio label parsing, and inline prompt cleanup tests
 tests/background-tool.test.js: inline background scene matching and selector request tests
 tests/inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, extra field preservation when syncing matched parts, queued execution, and parallel and serial execution tests
 tests/app-session.test.js: headless app session and streamed generation tests

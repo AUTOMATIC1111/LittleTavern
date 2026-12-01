@@ -12,6 +12,7 @@ import {
   continuationRunners,
   generationOptions,
   imageTabActions,
+  imageTabAspectRatioProviders,
   messageBodyRenderers,
   promptTransforms,
   reasoningBodyRenderers,
@@ -55,6 +56,7 @@ const lists = [
   continuationRunners,
   enabledExtensionIds,
   imageTabActions,
+  imageTabAspectRatioProviders,
   registeredTools,
   importHandlers
 ];

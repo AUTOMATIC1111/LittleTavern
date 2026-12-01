@@ -1,10 +1,12 @@
 import { reactive } from 'vue';
+import { DEFAULT_ASPECT_RATIOS, aspectRatioList } from './aspect-ratios.js';
 
 const DEFAULT_PROMPT = 'Describe the current scene as a concise image generation prompt. Focus on the character appearance, pose, expression, clothing, setting, lighting, and mood. Use comma-separated visual phrases. Do not include dialogue, explanations, markdown, or quotation marks.';
 
 const state = reactive({
   profile: '',
   toolProfile: '',
+  aspectRatios: [],
   available: false,
   profilesLoading: false,
   profilesError: ''
@@ -19,18 +21,23 @@ export async function setup(api, extension) {
 
   const settingsDraft = await api.settings.createDraft({
     id: extension.id,
-    defaults: { profile: '', toolProfile: '' },
+    defaults: { profile: '', toolProfile: '', aspectRatios: DEFAULT_ASPECT_RATIOS },
     normalize: value => ({
       profile: typeof value.profile === 'string' ? value.profile : '',
-      toolProfile: typeof value.toolProfile === 'string' ? value.toolProfile : ''
+      toolProfile: typeof value.toolProfile === 'string' ? value.toolProfile : '',
+      aspectRatios: aspectRatioList(
+        typeof value.aspectRatios === 'string' ? value.aspectRatios : DEFAULT_ASPECT_RATIOS
+      ).join(', ')
     }),
     onApply(value) {
       state.profile = value.profile;
       state.toolProfile = value.toolProfile;
+      state.aspectRatios = aspectRatioList(value.aspectRatios);
     }
   });
   state.profile = settingsDraft.applied.profile;
   state.toolProfile = settingsDraft.applied.toolProfile;
+  state.aspectRatios = aspectRatioList(settingsDraft.applied.aspectRatios);
 
   try {
     await api.imagegen.refresh();
@@ -187,6 +194,11 @@ export async function setup(api, extension) {
           </select>
           <small>Used by the generate_image tool. Leave empty to use the profile above.</small>
         </label>
+        <label class="ui-card settings-field" :class="{ 'changed-field': changed('aspectRatios') }">
+          <span class="settings-field-head"><span>Aspect ratio buttons</span></span>
+          <input type="text" :value="draft.aspectRatios" :disabled="loading" aria-label="Image aspect ratios" placeholder="16:9, 4:3, 1:1" @input="chooseRatios">
+          <small>Comma-separated ratios offered above the image prompt in the IMG tab. Leave empty to use only the profile resolution.</small>
+        </label>
         <p v-if="error" class="error">{{ error }}</p>
         <p v-else-if="!loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
       </div>
@@ -214,6 +226,9 @@ export async function setup(api, extension) {
       },
       chooseTool(event) {
         settingsDraft.draft.toolProfile = event.target.value;
+      },
+      chooseRatios(event) {
+        settingsDraft.draft.aspectRatios = event.target.value;
       }
     },
     mounted() {
@@ -224,6 +239,7 @@ export async function setup(api, extension) {
 
   const disposers = [
     api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
+    api.ui.registerImageTabAspectRatios(() => state.aspectRatios),
     api.context.registerPrompt({
       id: 'imagegen-chat.prompt',
       label: 'Prompt for generating image in chat',

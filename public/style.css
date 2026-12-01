@@ -5123,6 +5123,43 @@ small {
   font-weight: 600;
 }
 
+.image-tab-prompt-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.image-tab-ratio-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.image-tab-ratio {
+  padding: 0.12rem 0.4rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.image-tab-ratio:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.image-tab-ratio.active {
+  background: var(--primary-bg);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
 .image-tab-prompt-panel {
   display: flex;
   flex-direction: column;

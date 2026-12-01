@@ -54,6 +54,7 @@ import {
   collectGenerationOptions,
   registerGenerationOption,
   registerImageTabAction,
+  registerImageTabAspectRatios,
   registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
@@ -1032,7 +1033,10 @@ export const api = Object.freeze({
   imagegen: Object.freeze({
     /**
      * Generate images through a named image generation profile.
-     * @param {{profile: string, prompt: string}} request
+     * @param {{profile: string, prompt: string, aspectRatio?: number|string|number[]}} request
+     *   aspectRatio is a width to height ratio such as "16:9", 16 / 9, or [16, 9].
+     *   When set, the profile resolution is fitted to about the same pixel count
+     *   with the requested ratio.
      * @param {{signal?: AbortSignal}} [options]
      * @returns {Promise<{images: Object[]}>}
      */
@@ -1049,10 +1053,11 @@ export const api = Object.freeze({
       if (options === null || typeof options !== 'object' || Array.isArray(options)) {
         throw new Error('Image generation options must be an object');
       }
-      return httpApi.imagegenGenerate(
-        { profile: request.profile, prompt: request.prompt },
-        { signal: options.signal }
-      );
+      const payload = { profile: request.profile, prompt: request.prompt };
+      if (request.aspectRatio !== undefined && request.aspectRatio !== null) {
+        payload.aspectRatio = request.aspectRatio;
+      }
+      return httpApi.imagegenGenerate(payload, { signal: options.signal });
     },
 
     /**
@@ -1258,6 +1263,20 @@ export const api = Object.freeze({
     },
 
     /**
+     * Register a provider of aspect ratios offered as buttons above the image
+     * prompt in the shared image generation tab. The provider returns labels
+     * such as ["16:9", "4:3", "1:1"].
+     * @param {() => string[]} provider
+     * @returns {() => void} Unregister function.
+     */
+    registerImageTabAspectRatios(provider) {
+      if (typeof provider !== 'function') {
+        throw new Error('Image tab aspect ratio provider must be a function');
+      }
+      return registerImageTabAspectRatios(provider);
+    },
+
+    /**
      * Render a component instead of the normal message body when when() matches.
      * @param {BodyRenderer} renderer
      * @returns {() => void} Unregister function.
@@ -1339,7 +1358,9 @@ export const api = Object.freeze({
      * the result to the last message.
      * With browse, the tab shows the images attached to a message instead of
      * generating, pre-filled with each stored prompt.
-     * @param {{profile: string, instruction: string, instructionRole?: string, settingsLabel?: string, promptHint?: string, addToChat?: boolean, label?: string, icon?: string, auto?: boolean, browse?: {messageIndex: number, imageId?: string}}} options
+     * With aspectRatio, every generated image uses that fixed ratio and the
+     * buttons offered by registerImageTabAspectRatios are hidden.
+     * @param {{profile: string, instruction: string, instructionRole?: string, settingsLabel?: string, promptHint?: string, addToChat?: boolean, label?: string, icon?: string, auto?: boolean, aspectRatio?: string, browse?: {messageIndex: number, imageId?: string}}} options
      * @returns {{close: () => void}}
      */
     openImageTab(options) {

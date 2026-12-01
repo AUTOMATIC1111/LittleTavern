@@ -152,5 +152,6 @@ export default {
     { name: 'sampler', label: 'Sampler', type: 'text', default: 'Euler a', group: 'Sampling' },
     { name: 'scheduler', label: 'Scheduler', type: 'text', default: '', group: 'Sampling', description: 'Optional scheduler name.' }
   ],
+  resolution: { width: 'width', height: 'height' },
   generate
 };

@@ -1,6 +1,11 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imageTabActions, registerImageTabAction } from '../public/extension-core/registry.js';
+import {
+  collectImageTabAspectRatios,
+  imageTabActions,
+  registerImageTabAction,
+  registerImageTabAspectRatios
+} from '../public/extension-core/registry.js';
 import { resetExtensionState } from './support/reset.js';
 
 after(() => resetExtensionState());
@@ -23,4 +28,19 @@ test('rejects invalid and duplicate image tab actions', () => {
   const dispose = registerImageTabAction({ id: 'test.action', label: 'Run test', run() {} });
   assert.throws(() => registerImageTabAction({ id: 'test.action', label: 'Again', run() {} }));
   dispose();
+});
+
+test('collects aspect ratios offered by image tab providers', () => {
+  assert.throws(() => registerImageTabAspectRatios('16:9'));
+  assert.deepEqual(collectImageTabAspectRatios(), []);
+
+  const disposeFirst = registerImageTabAspectRatios(() => ['16:9', ' 4:3 ', '16:9', 7]);
+  const disposeSecond = registerImageTabAspectRatios(() => ['1:1', '4:3']);
+  const disposeEmpty = registerImageTabAspectRatios(() => null);
+  assert.deepEqual(collectImageTabAspectRatios(), ['16:9', '4:3', '1:1']);
+
+  disposeFirst();
+  disposeSecond();
+  disposeEmpty();
+  assert.deepEqual(collectImageTabAspectRatios(), []);
 });

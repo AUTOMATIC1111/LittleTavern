@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { api as httpApi, streamGenerate } from '../http.js';
 import { begin, end, registerCancel } from '../extension-core/activity.js';
 import { imagegenStatus, refreshImagegenStatus } from '../extension-core/imagegen-status.js';
-import { collectGenerationOptions, imageTabActions } from '../extension-core/registry.js';
+import { collectGenerationOptions, collectImageTabAspectRatios, imageTabActions } from '../extension-core/registry.js';
 import { startReasoning } from '../extension-core/reasoning.js';
 import { parseInlineToolCalls, visibleInlineToolText } from '../inline-tools.js';
 import { messageImageRecords } from '../chat-messages.js';
@@ -105,6 +105,14 @@ export function imageTabPromptRequestOptions(context, chat) {
   return options;
 }
 
+export function aspectRatioPair(label) {
+  const match = /^(\d*\.?\d+)\s*:\s*(\d*\.?\d+)$/.exec(String(label ?? '').trim());
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 function hasAvailableConnections() {
   return imagegenStatus.connections.some(connection => connection.available !== false);
 }
@@ -186,7 +194,7 @@ async function autoGenerate(settings) {
     panel.status('Generating image...');
 
     const result = await httpApi.imagegenGenerate(
-      { profile: settings.profile, prompt },
+      { profile: settings.profile, prompt, ...(settings.aspectRatio ? { aspectRatio: settings.aspectRatio } : {}) },
       { signal: controller.signal }
     );
     if (controller.signal.aborted) return;
@@ -231,6 +239,9 @@ export function openImageTab(options = {}) {
     profile: typeof options.profile === 'string' ? options.profile.trim() : '',
     instruction: typeof options.instruction === 'string' ? options.instruction : '',
     instructionRole: promptRole(options.instructionRole),
+    aspectRatio: typeof options.aspectRatio === 'string' && aspectRatioPair(options.aspectRatio)
+      ? options.aspectRatio.trim()
+      : '',
     settingsLabel: typeof options.settingsLabel === 'string' && options.settingsLabel.trim()
       ? options.settingsLabel.trim()
       : 'Image gen - chat',
@@ -269,10 +280,17 @@ export function openImageTab(options = {}) {
         imageIndex: 0,
         expectedWidth: 0,
         expectedHeight: 0,
+        profileWidth: 0,
+        profileHeight: 0,
+        ratio: props.settings.aspectRatio,
         fallbackProfile: '',
         messageIndex: props.settings.browse ? props.settings.browse.messageIndex : -1,
         error: ''
       });
+
+      const aspectRatios = computed(() => (
+        props.settings.aspectRatio ? [] : collectImageTabAspectRatios()
+      ));
 
       let textController = null;
       let imageController = null;
@@ -348,6 +366,19 @@ export function openImageTab(options = {}) {
         view.expectedHeight = image?.height || 0;
       }
 
+      function applyRatioPreview() {
+        if (currentImage.value) return;
+        const pair = aspectRatioPair(view.ratio);
+        view.expectedWidth = pair ? pair.width : view.profileWidth;
+        view.expectedHeight = pair ? pair.height : view.profileHeight;
+      }
+
+      function toggleAspectRatio(label) {
+        if (props.settings.aspectRatio) return;
+        view.ratio = view.ratio === label ? '' : label;
+        applyRatioPreview();
+      }
+
       function loadBrowseImages() {
         const browse = props.settings.browse;
         const records = messageImageRecords(getMessages()[browse.messageIndex]);
@@ -420,8 +451,10 @@ export function openImageTab(options = {}) {
         const controller = new AbortController();
         imageController = controller;
         try {
+          const payload = { profile, prompt };
+          if (view.ratio) payload.aspectRatio = view.ratio;
           const result = await httpApi.imagegenGenerate(
-            { profile, prompt },
+            payload,
             { signal: controller.signal }
           );
           if (disposed) return;
@@ -473,9 +506,10 @@ export function openImageTab(options = {}) {
           profile.name === props.settings.profile && profile.available !== false
         ));
         if (profileInfo?.params?.width && profileInfo?.params?.height) {
-          view.expectedWidth = profileInfo.params.width;
-          view.expectedHeight = profileInfo.params.height;
+          view.profileWidth = profileInfo.params.width;
+          view.profileHeight = profileInfo.params.height;
         }
+        applyRatioPreview();
         const chat = getChat();
         const messages = getMessages();
         if (!chat || messages.length === 0) {
@@ -660,6 +694,8 @@ export function openImageTab(options = {}) {
         toggleLabel,
         availableActions,
         actionBusy,
+        aspectRatios,
+        toggleAspectRatio,
         toggleReasoning,
         openFullSize,
         toggleAttachment,
@@ -698,10 +734,15 @@ export function openImageTab(options = {}) {
         <section class="image-tab-prompt">
           <div class="image-tab-prompt-head">
             <label class="image-tab-prompt-label" for="image-tab-prompt">Image prompt</label>
-            <button v-if="view.reasoningText" type="button" class="message-action reasoning-toggle" :class="{ open: view.reasoningOpen }" :aria-expanded="view.reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">
-              <span class="icon icon-chevron" aria-hidden="true"></span>
-              <span>Reasoning</span>
-            </button>
+            <div class="image-tab-prompt-tools">
+              <div v-if="aspectRatios.length" class="image-tab-ratio-options" role="group" aria-label="Image aspect ratio">
+                <button v-for="ratio in aspectRatios" :key="ratio" type="button" class="image-tab-ratio" :class="{ active: view.ratio === ratio }" :aria-pressed="view.ratio === ratio" :title="'Generate at ' + ratio" @click="toggleAspectRatio(ratio)">{{ ratio }}</button>
+              </div>
+              <button v-if="view.reasoningText" type="button" class="message-action reasoning-toggle" :class="{ open: view.reasoningOpen }" :aria-expanded="view.reasoningOpen" title="Toggle reasoning" @click="toggleReasoning">
+                <span class="icon icon-chevron" aria-hidden="true"></span>
+                <span>Reasoning</span>
+              </button>
+            </div>
           </div>
           <div class="image-tab-prompt-panel">
             <div v-if="view.reasoningOpen && view.reasoningText" class="reasoning-block image-tab-reasoning">

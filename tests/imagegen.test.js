@@ -65,6 +65,7 @@ test('lists the image generation provider extension', async () => {
   assert.ok(provider.configFields.some(field => field.name === 'password' && field.secret));
   assert.ok(provider.parameters.some(field => field.name === 'steps' && field.type === 'integer'));
   assert.ok(provider.parameters.some(field => field.name === 'negativePrompt' && field.type === 'textarea'));
+  assert.deepEqual(provider.resolution, { width: 'width', height: 'height' });
 });
 
 test('creates, masks, renames, and deletes connections', async () => {
@@ -207,6 +208,75 @@ test('generates images through a profile connection and the a1111 provider', asy
   assert.equal(result.images[0].width, 832);
   assert.equal(result.images[0].height, 1216);
   assert.equal(result.images[0].seed, 42);
+
+  await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('fits a requested aspect ratio into the profile resolution', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
+  await imagegen.createImagegenProfile(user, profileInput());
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(JSON.stringify({
+      images: [png.toString('base64')],
+      info: JSON.stringify({ width: 1344, height: 768, seed: 7 })
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await imagegen.generateImage(
+    user,
+    { profile: 'Soft portrait', prompt: 'a wide forest', aspectRatio: '16:9' },
+    { fetch: fakeFetch }
+  );
+
+  const body = JSON.parse(calls[0].options.body);
+  assert.equal(body.width, 1344);
+  assert.equal(body.height, 768);
+  assert.equal(body.width % 64, 0);
+  assert.equal(body.height % 64, 0);
+  assert.equal(result.images[0].width, 1344);
+  assert.equal(result.images[0].height, 768);
+
+  await imagegen.generateImage(
+    user,
+    { profile: 'Soft portrait', prompt: 'a square', aspectRatio: [1, 1] },
+    { fetch: fakeFetch }
+  );
+  const square = JSON.parse(calls[1].options.body);
+  assert.equal(square.width, square.height);
+  assert.equal(square.width % 64, 0);
+
+  await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
+test('fits aspect ratios keeping the alignment of the original resolution', () => {
+  assert.deepEqual(imagegen.fitAspectRatio(832, 1216, 16 / 9), { width: 1344, height: 768 });
+  assert.deepEqual(imagegen.fitAspectRatio(800, 600, 1), { width: 696, height: 696 });
+  assert.deepEqual(imagegen.fitAspectRatio(701, 499, 2), { width: 836, height: 418 });
+});
+
+test('rejects invalid and unfittable aspect ratios', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
+  await imagegen.createImagegenProfile(user, profileInput());
+
+  for (const aspectRatio of ['wide', '0:9', '1:40', [16], 0]) {
+    await assert.rejects(
+      imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', aspectRatio }),
+      imagegen.ImagegenInputError,
+      `aspect ratio ${JSON.stringify(aspectRatio)} should be rejected`
+    );
+  }
+  await assert.rejects(
+    imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', aspectRatio: '1:32' }),
+    imagegen.ImagegenInputError
+  );
 
   await imagegen.deleteImagegenProfile(user, 'Soft portrait');
   await imagegen.deleteImagegenConnection(user, 'Local A1111');

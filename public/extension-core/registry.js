@@ -21,6 +21,7 @@ export const contextPrompts = reactive([]);
 export const contextBlocks = reactive([]);
 export const enabledExtensionIds = reactive(new Set());
 export const imageTabActions = reactive([]);
+export const imageTabAspectRatioProviders = reactive([]);
 export const continuationRunners = reactive([]);
 
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
@@ -164,6 +165,38 @@ export function registerImageTabAction(item) {
     const index = imageTabActions.indexOf(action);
     if (index !== -1) imageTabActions.splice(index, 1);
   };
+}
+
+export function registerImageTabAspectRatios(provider) {
+  if (typeof provider !== 'function') {
+    throw new Error('Image tab aspect ratio provider must be a function');
+  }
+  imageTabAspectRatioProviders.push(provider);
+  return () => {
+    const index = imageTabAspectRatioProviders.indexOf(provider);
+    if (index !== -1) imageTabAspectRatioProviders.splice(index, 1);
+  };
+}
+
+export function collectImageTabAspectRatios() {
+  const ratios = [];
+  const seen = new Set();
+  for (const provider of imageTabAspectRatioProviders) {
+    try {
+      const offered = provider();
+      if (!Array.isArray(offered)) continue;
+      for (const value of offered) {
+        if (typeof value !== 'string') continue;
+        const label = value.trim();
+        if (!label || seen.has(label)) continue;
+        seen.add(label);
+        ratios.push(label);
+      }
+    } catch (error) {
+      console.error('Image tab aspect ratio provider failed', error);
+    }
+  }
+  return ratios;
 }
 
 export function registerAnchor(item) {
