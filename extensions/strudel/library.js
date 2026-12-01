@@ -4,7 +4,7 @@ import path from 'node:path';
 import { CACHE_ROOT, assetDownloadsDisabled } from '../../lib/asset-cache.js';
 
 export const STRUDEL_VERSION = '1.3.0';
-export const LIBRARY_ID = `strudel-${STRUDEL_VERSION}-5`;
+export const LIBRARY_ID = `strudel-${STRUDEL_VERSION}-7`;
 export const LIBRARY_ROUTE = '/api/extensions/strudel/library';
 
 const CDN = 'https://cdn.jsdelivr.net/npm';
@@ -172,10 +172,19 @@ export function patchModule(key, text) {
       a,`;
   const latencyBefore = '    latency: i = 0.1,';
   const latencyAfter = '    latency: i = 0.5,';
-  if (!text.includes(lookaheadBefore) || !text.includes(latencyBefore)) {
-    throw new Error(`Strudel scheduler patch target was not found in ${key}`);
+  const loggerBefore = 'console.log(`%c${t}`, "background-color: black;color:white;border-radius:15px")';
+  const loggerAfter = '(e === "error" || e === "warning" || !(e === "load-sample" || e === "loaded-sample" || e === "highlight" || /^\\[(?:cyclist|eval|superdough|sampler|wavetable|webaudio)\\]/i.test(String(t)) && !/error/i.test(String(t)))) && console.log(`%c${t}`, "background-color: black;color:white;border-radius:15px")';
+  const statefulLog = 'console.log("stateful")';
+  const lateQueryLog = 'console.log("skip query: too late")';
+  if (![lookaheadBefore, latencyBefore, loggerBefore, statefulLog, lateQueryLog].every(target => text.includes(target))) {
+    throw new Error(`Strudel library patch target was not found in ${key}`);
   }
-  return text.replace(lookaheadBefore, lookaheadAfter).replace(latencyBefore, latencyAfter);
+  return text
+    .replace(lookaheadBefore, lookaheadAfter)
+    .replace(latencyBefore, latencyAfter)
+    .replace(loggerBefore, loggerAfter)
+    .replaceAll(statefulLog, 'void 0')
+    .replaceAll(lateQueryLog, 'void 0');
 }
 
 async function fetchText(url) {
