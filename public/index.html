@@ -1142,7 +1142,7 @@
                       <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'json')">JSON</button>
                     </span></span>
                     <div class="segmented tool-state-picker" role="group" :aria-label="'Availability for ' + group.name">
-                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: group.selection === option.id }" :disabled="(option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted)" :aria-pressed="group.selection === option.id" @click="setToolGroupSelection(group.id, option.id)">{{ option.label }}</button>
+                      <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn tool-state-btn" :class="{ active: group.selection === option.id }" :disabled="(option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted)" :aria-pressed="group.selection === option.id" :aria-label="'Availability for ' + group.name + ': ' + option.label" :title="option.label" @click="setToolGroupSelection(group.id, option.id)"><span class="icon" :class="option.icon" aria-hidden="true"></span></button>
                     </div>
                   </div>
                   <span class="extension-divider" aria-hidden="true"></span>

@@ -251,10 +251,10 @@ export const appOptions = {
       toolOverrides: {},
       toolOverridesCharacterId: null,
       toolSelectionOptions: [
-        { id: 1, label: 'Enabled' },
-        { id: 2, label: 'Enabled for character' },
-        { id: 3, label: 'Disabled for character' },
-        { id: 4, label: 'Disabled' }
+        { id: 1, label: 'Enabled', icon: 'icon-tool-enabled' },
+        { id: 2, label: 'Enabled for character', icon: 'icon-tool-enabled-character' },
+        { id: 3, label: 'Disabled for character', icon: 'icon-tool-disabled-character' },
+        { id: 4, label: 'Disabled', icon: 'icon-tool-disabled' }
       ],
       toolsLoaded: false,
       toolsError: '',
