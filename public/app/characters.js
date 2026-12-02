@@ -982,11 +982,13 @@ export const charactersMethods = {
 };
 
 export const charactersComputed = {
-  characterSummary() {
+  characterCountLabel() {
     const suffix = this.characterSource === 'deleted' ? ' deleted' : '';
-    return this.characterTotal === this.characterAllTotal
+    const total = this.characterTotal === this.characterAllTotal
       ? `${this.characterAllTotal}${suffix}`
       : `${this.characterTotal} of ${this.characterAllTotal}${suffix}`;
+    const noun = this.characterTotal === 1 && this.characterAllTotal === 1 ? 'character' : 'characters';
+    return `${total} ${noun}`;
   },
   characterEditDirty() {
     if (!this.characterEditOriginal) return false;

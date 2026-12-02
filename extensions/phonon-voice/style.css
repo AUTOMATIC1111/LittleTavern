@@ -90,7 +90,3 @@
   flex-direction: column;
   gap: 0.7rem;
 }
-
-.phonon-character .settings-field {
-  max-width: 26rem;
-}

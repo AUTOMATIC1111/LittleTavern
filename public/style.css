@@ -307,6 +307,11 @@ select:focus-visible {
 .icon-refresh { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M18.2%207.5l2.6-2.7v6.8H14l2.4-2.4a5.5%205.5%200%201%200-.5%207.2l2.1%202.1a8.5%208.5%200%201%201%20.2-11Z%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-regenerate { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M11.5%202.5l2.3%206.7%206.7%202.3-6.7%202.3-2.3%206.7-2.3-6.7-6.7-2.3%206.7-2.3%202.3-6.7Z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M19%2015.5l.8%202.2%202.2.8-2.2.8-.8%202.2-.8-2.2-2.2-.8%202.2-.8.8-2.2Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
 .icon-chevron { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%2018l6-6-6-6'%2F%3E%3C%2Fsvg%3E"); }
+.icon-page-first { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M15.2%205.4%2013%203.2%204.2%2012%2013%2020.8l2.2-2.2L8.6%2012l6.6-6.6Z%22%2F%3E%3Cpath%20opacity%3D%220.32%22%20d%3D%22M19.8%207.8%2018%206l-6%206%206%206%201.8-1.8L15.6%2012l4.2-4.2Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-page-prev { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M16.4%205.4%2014.2%203.2%205.4%2012l8.8%208.8%202.2-2.2L9.8%2012l6.6-6.6Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-page-next { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M7.6%205.4%209.8%203.2%2018.6%2012l-8.8%208.8-2.2-2.2L14.2%2012%207.6%205.4Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-page-last { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M8.8%205.4%2011%203.2%2019.8%2012%2011%2020.8l-2.2-2.2L15.4%2012%208.8%205.4Z%22%2F%3E%3Cpath%20opacity%3D%220.32%22%20d%3D%22M4.2%207.8%206%206l6%206-6%206-1.8-1.8L8.4%2012%204.2%207.8Z%22%2F%3E%3C%2Fsvg%3E"); }
+.icon-deleted-characters { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20x%3D%222.5%22%20y%3D%223.5%22%20width%3D%2219%22%20height%3D%224.2%22%20rx%3D%221%22%2F%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M4%209.2h16v9.8a2%202%200%200%201-2%202H6a2%202%200%200%201-2-2V9.2Zm4.8%203.2v2.4h6.4v-2.4H8.8Z%22%2F%3E%3C%2Fsvg%3E"); }
 .icon-arrow-down { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'3'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%204v16'%2F%3E%3Cpath%20d%3D'M5%2013l7%207%207-7'%2F%3E%3C%2Fsvg%3E"); }
 .icon-stop { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'black'%3E%3Crect%20x%3D'6'%20y%3D'6'%20width%3D'12'%20height%3D'12'%20rx%3D'2'%2F%3E%3C%2Fsvg%3E"); }
 .icon-tab-chat { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M9.5%204C5.1%204%201.5%206.8%201.5%2010.3c0%201.6.8%203.1%202%204.2-.3%201.4-1.1%202.8-1.7%203.4%201.8%200%203.7-.6%205-1.5.8.2%201.7.3%202.7.3%204.4%200%208-2.8%208-6.4S13.9%204%209.5%204Z%22%2F%3E%3Cpath%20opacity%3D%220.4%22%20d%3D%22M22.5%2013.7c0-2.5-1.8-4.7-4.4-5.7.2.7.4%201.5.4%202.3%200%204.2-4.1%207.6-9%207.6-.5%200-1%200-1.5-.1%201.4%201.3%203.4%202.1%205.8%202.1.8%200%201.6-.1%202.3-.3%201.3.9%203.1%201.5%204.9%201.4-.6-.6-1.4-2-1.7-3.4%201.3-1.1%203.2-2.4%203.2-3.9Z%22%2F%3E%3C%2Fsvg%3E"); }
@@ -918,17 +923,38 @@ html.tavern-background-fade .chat-column::before {
 }
 
 .character-pager {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.2rem;
+  gap: 0.1rem;
 }
 
-.character-pager button:disabled {
-  opacity: 0.4;
-  cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+.character-page-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.character-page {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.character-count {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.65rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: 0.2rem;
 }
 
 .character-portrait {

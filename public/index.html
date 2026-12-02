@@ -1792,14 +1792,25 @@
           </div>
           <p v-if="referencePickMode === 'character' && referenceChatsError" class="error reference-pick-error">{{ referenceChatsError }}</p>
           <header class="panel-header">
-            <div>
-              <h2>Characters</h2>
-              <p class="muted">{{ characterSummary }}</p>
+            <div class="character-pager">
+              <button type="button" class="icon-button is-sm" title="First page" aria-label="First page" :disabled="characterPage <= 1" @click="goToCharacterPage(1)">
+                <span class="icon icon-page-first" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="icon-button is-sm" title="Previous page" aria-label="Previous page" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">
+                <span class="icon icon-page-prev" aria-hidden="true"></span>
+              </button>
+              <span class="character-page-stack">
+                <span class="character-page">{{ characterPage }} / {{ characterPageCount }}</span>
+                <span class="character-count">{{ characterCountLabel }}</span>
+              </span>
+              <button type="button" class="icon-button is-sm" title="Next page" aria-label="Next page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">
+                <span class="icon icon-page-next" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="icon-button is-sm" title="Last page" aria-label="Last page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPageCount)">
+                <span class="icon icon-page-last" aria-hidden="true"></span>
+              </button>
             </div>
             <div class="panel-actions">
-              <button v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
-                <span class="icon icon-delete" aria-hidden="true"></span>
-              </button>
               <template v-if="!referencePickMode && characterSource !== 'deleted'">
                 <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden" @change="importCard">
                 <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
@@ -1809,6 +1820,9 @@
                   <span class="icon icon-add" aria-hidden="true"></span>
                 </button>
               </template>
+              <button v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
+                <span class="icon icon-deleted-characters" aria-hidden="true"></span>
+              </button>
             </div>
           </header>
           <div class="panel-body">
@@ -1852,11 +1866,6 @@
             <div v-else class="empty">
               <p>No characters yet.</p>
               <p>Create one with the plus button above.</p>
-            </div>
-            <div v-if="characterPageCount > 1" class="character-pager">
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">Prev</button>
-              <span class="muted">{{ characterPage }} / {{ characterPageCount }}</span>
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">Next</button>
             </div>
           </div>
         </aside>
