@@ -6,7 +6,7 @@ Run all tests:
 npm test
 ```
 
-The runner discovers `*.test.js` files and runs them concurrently in separate Node processes. Only failing tests are printed, followed by a summary. Set `TEST_CONCURRENCY` to change the parallelism (default is the CPU count, capped at 12). Each file must be safe to run alongside others, which means using unique temporary storage roots and `PORT=0` for child servers.
+The runner discovers `*.test.js` files anywhere in the repository and runs them concurrently in separate Node processes. Only failing tests are printed, followed by a summary. Set `TEST_CONCURRENCY` to change the parallelism (default is the CPU count, capped at 12). Pass path fragments to run only matching files, for example `npm test -- extensions/notes`. Each file must be safe to run alongside others, which means using unique temporary storage roots and `PORT=0` for child servers.
 
 Coverage report:
 
@@ -26,7 +26,9 @@ npm run lint
 
 Use Node's built-in runner with `node:test` and `node:assert/strict`. Always run through `npm test` because it loads `tests/support/vue-loader.mjs`, which resolves `vue` to the vendored build.
 
-Add a new test by creating `tests/name.test.js` and adding a line to `FILES.txt`. The test runner discovers test files automatically.
+Add a new test by creating `tests/name.test.js` (or `extensions/<id>/tests/name.test.js` when the test only exercises one extension) and adding a line to `FILES.txt`. The test runner discovers test files automatically.
+
+Tests for a single extension live in `extensions/<id>/tests/` and import shared helpers from `../../../tests/support/`. Tests that drive the whole app, or several extensions together, stay in `tests/`. Shared helpers, fixtures, and the runner stay in `tests/support/`.
 
 Run lint and tests together:
 

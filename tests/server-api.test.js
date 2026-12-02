@@ -277,6 +277,12 @@ test('blocks static and extension path traversal', async () => {
     const extensionTraversal = await rawGet(server, '/extensions/%2e%2e/package.json');
     assert.equal(extensionTraversal.status, 404);
     assert.equal(extensionTraversal.body.includes('"name": "little-tavern"'), false);
+
+    const extensionTest = await rawGet(server, '/extensions/notes/tests/notes.test.js');
+    assert.equal(extensionTest.status, 404);
+
+    const extensionClient = await rawGet(server, '/extensions/notes/client.js');
+    assert.equal(extensionClient.status, 200);
   });
 });
 

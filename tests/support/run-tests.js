@@ -133,7 +133,10 @@ function report(result) {
 }
 
 const discovered = await discover(root);
-const files = (await Promise.all(discovered.map(async file => ({ file, size: (await fs.stat(file)).size }))))
+const filters = process.argv.slice(2).map(filter => filter.replace(/\\/g, '/'));
+const files = (await Promise.all(discovered
+  .filter(file => !filters.length || filters.some(filter => display(file).includes(filter)))
+  .map(async file => ({ file, size: (await fs.stat(file)).size }))))
   .sort((left, right) => right.size - left.size)
   .map(entry => entry.file);
 const limit = Math.max(1, Number(process.env.TEST_CONCURRENCY) || Math.min(os.cpus().length, 12));

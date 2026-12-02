@@ -21,6 +21,7 @@
     "reports-dir": "coverage",
     "exclude": [
       "tests/**",
+      "extensions/*/tests/**",
       "public/vendor/**"
     ]
   },

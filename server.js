@@ -1268,8 +1268,9 @@ async function serveExtensionAsset(request, response, pathname) {
   if (decoded === null) return;
 
   const relative = decoded.replace(/^\/extensions\/?/, '');
+  const segments = relative.split(/[\\/]/).map(segment => segment.toLowerCase());
   const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
-  if (!relative || fileName === 'server.js') {
+  if (!relative || fileName === 'server.js' || segments[1] === 'tests') {
     sendJson(response, 404, { error: 'Not found' });
     return;
   }
