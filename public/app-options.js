@@ -44,7 +44,16 @@ const TAB_SHORT_LABELS = {
   context: 'CTX',
   logprobs: 'PROBS',
   personas: 'PERS',
-  settings: 'CFG'
+  settings: 'CFG',
+  main: 'MAIN',
+  greetings: 'GREET',
+  overrides: 'OVERR',
+  lorebook: 'LORE',
+  metadata: 'META',
+  persona: 'PERS',
+  changes: 'CHANG',
+  emotions: 'EMOT',
+  'ai edit': 'AIEDIT'
 };
 
 function shortTabLabel(label) {

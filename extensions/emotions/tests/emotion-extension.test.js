@@ -37,7 +37,7 @@ test('registers the emotion macro, reminder, character tab, and settings panel',
 
     const tab = characterEditTabs.find(item => item.id === 'emotions');
     assert.ok(tab);
-    assert.equal(tab.fill, true);
+    assert.ok(!tab.fill);
     assert.equal(tab.icon, 'icon-emotions');
     assert.deepEqual(tab.component.props, ['characterId', 'avatarUrl', 'form']);
     assert.doesNotThrow(() => compile(tab.component.template));

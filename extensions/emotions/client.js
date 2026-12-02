@@ -1050,7 +1050,6 @@ export async function setup(extensionApi, extension) {
       description: 'View and generate emotion portraits for this character.',
       icon: 'icon-emotions',
       order: 60,
-      fill: true,
       component: EmotionTab,
       dirty: () => Boolean(activeTab.value?.isDirty()),
       revertable: () => Boolean(activeTab.value?.canRevert()),
