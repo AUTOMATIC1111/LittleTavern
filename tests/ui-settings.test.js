@@ -23,6 +23,18 @@ test('normalizes font subsets to canonical order', () => {
   assert.deepEqual(schema.normalizeFontSubsets(['nope', 'latin']), ['latin']);
 });
 
+test('normalizes font family overrides', () => {
+  assert.deepEqual(schema.normalizeFontOverrides({ ' Caveat ': ' Playwrite AU SA ', Empty: '' }), {
+    Caveat: 'Playwrite AU SA'
+  });
+  assert.deepEqual(schema.normalizeFontOverrides(null), {});
+  assert.deepEqual(schema.normalizeFontOverrides(['Caveat']), {});
+  assert.equal(schema.isValidFontOverrides({ Caveat: 'Playwrite AU SA' }), true);
+  assert.equal(schema.isValidFontOverrides({ Caveat: '' }), true);
+  assert.equal(schema.isValidFontOverrides({ Caveat: 4 }), false);
+  assert.equal(schema.isValidFontOverrides([]), false);
+});
+
 test('parses fractional text colors', () => {
   assert.deepEqual(schema.parseTextColor('#ff000080'), { r: 255, g: 0, b: 0, a: 128 / 255 });
   assert.equal(schema.textColorWithAlpha('#ff0000', 0.5), '#ff000080');
@@ -69,6 +81,7 @@ test('saves, merges, and reloads UI settings', async () => {
       italic: { color: '#111111', bold: false }
     },
     fontSubsets: ['latin', 'runic'],
+    fontOverrides: { ' Caveat ': ' Playwrite AU SA ' },
     characterPageSize: 50,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
@@ -96,6 +109,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.maxToolRounds, 12);
   assert.equal(saved.reasoningMode, 'always');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
+  assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
   assert.equal(saved.characterPageSize, 50);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
@@ -198,6 +212,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontOverrides: { Caveat: 4 } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { fontOverrides: [] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 201 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));

@@ -27,9 +27,9 @@ import {
   updateCharacter,
   warmCharacterIndexes
 } from './lib/characters.js';
-import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
-import { clearFontFiles, findFontFile, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
+import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { serializeByKey } from './lib/serialize.js';
@@ -1360,7 +1360,39 @@ async function handleApi(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return;
     }
-    sendJson(response, 200, { required: await requiredFontSubsets() });
+    const required = await requiredFontSubsets();
+    const declarations = await listFontDeclarations();
+    const families = new Map();
+    for (const font of declarations) {
+      const key = font.family.toLowerCase();
+      if (!families.has(key)) families.set(key, font.family);
+    }
+    sendJson(response, 200, {
+      required,
+      families: [...families.values()].sort((left, right) => left.localeCompare(right))
+    });
+    return;
+  }
+
+  if (pathname === '/api/fonts/resolve') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    try {
+      const settings = await loadUiSettings(user);
+      const css = await serializeByKey('font-cache', () => (
+        fontCssForFamilies(parsed.body?.families, settings.settings.fontSubsets)
+      ));
+      sendJson(response, 200, { css });
+    } catch (error) {
+      console.error(error);
+      sendJson(response, 500, { error: error.message });
+    }
     return;
   }
 
@@ -1690,6 +1722,7 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname.startsWith('/api/fonts/')
       && url.pathname !== '/api/fonts/refresh'
       && url.pathname !== '/api/fonts/clear'
+      && url.pathname !== '/api/fonts/resolve'
       && url.pathname !== '/api/fonts/subsets') {
       await serveFont(request, response, url.pathname);
       return;

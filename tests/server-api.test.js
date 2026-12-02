@@ -108,6 +108,27 @@ test('requires a user for protected routes', async () => {
   });
 });
 
+test('resolves replacement font families for the signed-in user', async () => {
+  await withServer(async server => {
+    const unauthorized = await api(server, '/api/fonts/resolve', { method: 'POST', body: { families: ['Roboto'] } });
+    assert.equal(unauthorized.status, 401);
+
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Fonts' } });
+    assert.equal(user.status, 201);
+
+    const wrongMethod = await api(server, '/api/fonts/resolve', { cookie: user.cookie });
+    assert.equal(wrongMethod.status, 405);
+
+    const empty = await api(server, '/api/fonts/resolve', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { families: [] }
+    });
+    assert.equal(empty.status, 200);
+    assert.equal(empty.json.css, '');
+  });
+});
+
 test('isolates users, settings, and characters by cookie', async () => {
   await withServer(async server => {
     const first = await api(server, '/api/users', { method: 'POST', body: { name: 'Alpha' } });

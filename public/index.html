@@ -1471,6 +1471,13 @@
                         <button type="button" class="segmented-btn" :class="{ active: settingsDraft.animations === 'system' }" :aria-pressed="settingsDraft.animations === 'system'" :title="animationModeTitle" @click="setAnimations('system')">Use system setting</button>
                       </div>
                     </div>
+                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
+                      <span>Custom CSS</span>
+                      <small>Applied to the whole app.</small>
+                      <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
+                    </label>
+                  </div>
+                  <div v-else-if="settingsCategory === 'fonts'" class="settings-options">
                     <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('fontSubsets') }">
                       <span class="settings-field-head">
                         <span>Font Subsets</span>
@@ -1491,11 +1498,39 @@
                         <button type="button" class="btn btn-secondary btn-sm" :disabled="fontCacheBusy" @click="clearFontCache">Clear font cache</button>
                       </div>
                     </div>
-                    <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
-                      <span>Custom CSS</span>
-                      <small>Applied to the whole app.</small>
-                      <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
-                    </label>
+                    <div class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('fontOverrides') }">
+                      <span class="settings-field-head">
+                        <span>Font Overrides</span>
+                        <span class="muted">{{ fontOverrideCount }} set</span>
+                      </span>
+                      <small>Each font name below is shown in its own face. Type another font name to use it wherever extensions reference that font.</small>
+                      <table v-if="fontFamilies.length" class="font-override-table">
+                        <thead>
+                          <tr>
+                            <th>Font</th>
+                            <th>Replacement</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="font in fontFamilies" :key="font" class="font-override-row" :class="{ 'is-changed': fontOverrideChanged(font) }">
+                            <td>
+                              <span class="font-override-name" :style="{ fontFamily: fontStack(font) }">{{ font }}</span>
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                :value="fontOverrideValue(font)"
+                                placeholder="Replacement font"
+                                spellcheck="false"
+                                :aria-label="'Replacement for ' + font"
+                                @input="setFontOverride(font, $event.target.value)"
+                              >
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <small v-else>No extension fonts were found.</small>
+                    </div>
                   </div>
                   <div v-else-if="settingsCategory === 'chat'" class="settings-options">
                     <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">

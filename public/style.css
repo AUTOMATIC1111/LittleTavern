@@ -1716,6 +1716,51 @@ html.tavern-background-fade .chat-column::before {
   margin-top: 0.6rem;
 }
 
+.font-override-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.25rem;
+  margin-top: 0.4rem;
+}
+
+.font-override-table th {
+  padding: 0 0 0.1rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.font-override-table td {
+  padding: 0;
+  vertical-align: middle;
+}
+
+.font-override-table th:first-child,
+.font-override-table td:first-child {
+  width: 1%;
+  padding-right: 0.75rem;
+  white-space: nowrap;
+}
+
+.font-override-name {
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.font-override-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.font-override-row.is-changed input {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
 .settings-field textarea {
   font-family: var(--font-mono);
   font-size: 0.78rem;

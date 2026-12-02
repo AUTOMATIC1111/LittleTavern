@@ -2,7 +2,7 @@ TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
-server.js: HTTP server, API routes including loopback-only public extension routes, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated font face CSS, resolved font file serving, font refresh and clear routes, wasm MIME type, graceful shutdown, static file serving, and extension module serving that hides server.js and test directories
+server.js: HTTP server, API routes including loopback-only public extension routes, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated aliased font face CSS, declared font family listing, resolved font file serving, arbitrary replacement font family resolution, font refresh and clear routes, wasm MIME type, graceful shutdown, static file serving, and extension module serving that hides server.js and test directories
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading, JSON and buffer response helpers, and response compression
@@ -16,12 +16,12 @@ lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
 lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
 lib/settings.js: per-user settings cached read, write, and serialized updates
-lib/ui-settings.js: per-user UI settings defaults, animation mode validation, validation, persistence, quick settings pins, and cache protection settings
+lib/ui-settings.js: per-user UI settings defaults, animation mode validation, font override and subset validation, persistence, quick settings pins, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets, shared fonts, and tabs, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
-lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, and refresh and clear actions
+lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, global family aliases that keep the original family name while serving replacement files, arbitrary replacement family CSS resolution, and refresh and clear actions
 lib/extension-server.js: server-side extension request dispatch, public loopback extension routes, handler loading, startup hook loading, and cached asset access
 lib/characters.js: character card discovery, cached metadata index, paging with truncated creator note previews, creation, import, export, lorebook and author note normalization and persistence, avatar storage with optional resizing, trash and restore, card asset cleanup, and greeting sync that skips group pointer chats
 lib/avatar-resize.js: optional sharp-based avatar downscaling to a 512x1024 box with format, orientation, resized dimensions, and metadata preservation, and graceful fallback when sharp is missing
@@ -38,7 +38,7 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images and an in-chat request error panel, character author note fields, character editor with a Changes tab and an Overrides extension anchor, HTML settings including the animations mode, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers and inactive block status, settings including image generation profiles, quick settings pin buttons and panel, and extension views
+public/index.html: Vue shell and profile picker, tabbed chat with message images and an in-chat request error panel, character author note fields, character editor with a Changes tab and an Overrides extension anchor, HTML settings including animations, a Fonts category with subsets and per-family replacement inputs, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers and inactive block status, settings including image generation profiles, quick settings pin buttons and panel, and extension views
 public/app.js: Vue app creation, global error reporting, component registration including quick pins and request parameter fields, notes and autosize directives, extension loading, and browser mount
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
@@ -53,13 +53,13 @@ public/app/files.js: dropped file handling and base character card import handle
 public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, stored prompt and profile, prompt image resolution, reconcile, restore, chat-scoped image URLs, opening generated images in the image tab, and avatar image methods, computed state, extension avatar writes, and pending avatar staging
 public/app/providers.js: provider connections, parameters, raw model listing and model source keys, testing, vision support, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, and backend methods and computed state
-public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset selection and stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
+public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset and font override editing, replacement font warming before stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
 public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, quick entry descriptions, and quick entry computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/character-changes.js: per-field, greeting, tag, lorebook, and avatar change collection with hunk-level line diffs and partial revert
 public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
 public/greetings.js: shared greeting list normalization and greeting message shape
-public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, text styles, animation modes and freeze resolution, validation, and clamping
+public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, font override normalization and validation, text styles, animation modes and freeze resolution, validation, and clamping
 public/quick-settings.js: quick pinnable core setting catalog with labels and descriptions, pin id prefixes and label resolver, and parameter pin id helpers
 public/request-parameters.js: shared request parameter editor conversion, slider and wide field detection, and extra parameter JSON formatting and validation
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert
@@ -77,7 +77,7 @@ public/card-files.js: dropped file checks for PNG character card metadata, JSON 
 public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
-public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
+public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, font family resolution, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
 public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, full image previews, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, avatar provider, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append and inline flags, required context block with prompt include filtering, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
@@ -278,7 +278,7 @@ tests/character-settings.test.js: per-character settings read, save, and seriali
 tests/app-tools.test.js: tool group four-state selection and override request tests
 tests/deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-tests/ui-settings.test.js: UI settings defaults, merge, validation, action button layout, and clamping tests
+tests/ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
 tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, revert, save, and onApply tests
 tests/image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
@@ -306,7 +306,7 @@ tests/reasoning-panel.test.js: shared reasoning panel start, stream, status badg
 tests/app-swipe.test.js: headless swipe switching, swipe regeneration, conflict handling, and continuation tests
 tests/app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 tests/app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, extension avatar write, and staged avatar tests
-tests/server-api.test.js: health, authentication, user isolation, malformed and oversized bodies, response compression, traversal, group handle resolution, group image access, purged group reference cleanup, and corrupt registry startup tests
+tests/server-api.test.js: health, authentication, replacement font family resolution, user isolation, malformed and oversized bodies, response compression, traversal, group handle resolution, group image access, purged group reference cleanup, and corrupt registry startup tests
 tests/users-integrity.test.js: user registry validation tests
 tests/ui-errors.test.js: UI error reporting and teardown tests
 tests/forms.test.js: character and provider form defaults, author note mapping, and change detection tests

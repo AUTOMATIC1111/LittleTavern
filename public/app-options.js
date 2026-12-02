@@ -267,6 +267,7 @@ export const appOptions = {
       ],
       settingsCategories: [
         { id: 'interface', group: 'main', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic' },
+        { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
@@ -277,6 +278,7 @@ export const appOptions = {
       ],
       fontSubsetOptions: FONT_SUBSETS,
       requiredFontSubsets: [],
+      fontFamilies: [],
       textStyleRows: [
         { key: 'plain', label: 'Plain' },
         { key: 'quoted', label: 'Quoted' },

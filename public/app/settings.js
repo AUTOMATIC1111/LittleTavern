@@ -38,6 +38,7 @@ function uiSettingsPayload(settings) {
     reasoningMode: settings.reasoningMode,
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
+    fontOverrides: settings.fontOverrides || {},
     characterPageSize: settings.characterPageSize,
     customCss: settings.customCss,
     personaId: settings.personaId,
@@ -162,6 +163,9 @@ export const settingsMethods = {
       this.requiredFontSubsets = Array.isArray(subsets.required)
         ? subsets.required.filter(item => item && typeof item.id === 'string')
         : [];
+      this.fontFamilies = Array.isArray(subsets.families)
+        ? subsets.families.filter(family => typeof family === 'string' && family.trim())
+        : [];
       this.uiSettings = { ...this.uiSettings, ...data.settings };
       if (!data.stored) applied = await this.migrateUiSettings();
     } catch (error) {
@@ -261,12 +265,25 @@ export const settingsMethods = {
     if (!this.settingsDraft) return;
     const previousPageSize = this.uiSettings.characterPageSize;
     const previousSubsets = JSON.stringify(this.uiSettings.fontSubsets);
+    const previousOverrides = JSON.stringify(this.uiSettings.fontOverrides || {});
     const data = await httpApi.saveUiSettings(uiSettingsPayload(this.settingsDraft));
     this.uiSettings = { ...this.uiSettings, ...data.settings };
     this.syncSettingsDraft();
     this.textStylePicker = null;
     this.applyUiSettings();
-    if (JSON.stringify(this.uiSettings.fontSubsets) !== previousSubsets) this.reloadStylesheet();
+    const subsetsChanged = JSON.stringify(this.uiSettings.fontSubsets) !== previousSubsets;
+    const overridesChanged = JSON.stringify(this.uiSettings.fontOverrides || {}) !== previousOverrides;
+    if (overridesChanged) {
+      const families = [...new Set(Object.values(this.uiSettings.fontOverrides || {}))];
+      try {
+        for (let index = 0; index < families.length; index += 16) {
+          await httpApi.resolveFonts(families.slice(index, index + 16));
+        }
+      } catch (error) {
+        this.showError(error.message, 'Fonts not loaded');
+      }
+    }
+    if (subsetsChanged || overridesChanged) this.reloadStylesheet();
     if (this.uiSettings.characterPageSize !== previousPageSize) {
       this.characterPage = 1;
       this.loadCharacters().catch(error => this.showError(error.message));
@@ -333,6 +350,26 @@ export const settingsMethods = {
       ? current.filter(item => item !== id)
       : [...current, id];
     this.settingsDraft = { ...this.settingsDraft, fontSubsets: normalizeFontSubsets(next) };
+  },
+  fontStack(font) {
+    return JSON.stringify(String(font));
+  },
+  fontOverrideValue(font) {
+    const overrides = this.settingsDraft?.fontOverrides;
+    return overrides && typeof overrides === 'object' && typeof overrides[font] === 'string'
+      ? overrides[font]
+      : '';
+  },
+  setFontOverride(font, value) {
+    if (!this.settingsDraft) return;
+    const overrides = { ...(this.settingsDraft.fontOverrides || {}) };
+    const text = String(value ?? '');
+    if (text) overrides[font] = text;
+    else delete overrides[font];
+    this.settingsDraft = { ...this.settingsDraft, fontOverrides: overrides };
+  },
+  fontOverrideChanged(font) {
+    return this.settingsFieldChanged(['fontOverrides', font]);
   },
   async refreshFonts() {
     if (this.fontCacheBusy) return;
@@ -696,5 +733,9 @@ export const settingsComputed = {
   animationModeTitle() {
     const system = this.systemReduceMotion ? 'Reduce Motion is on' : 'Reduce Motion is off';
     return `Use system setting follows your operating system's Reduce Motion preference. The system currently reports: ${system}.`;
+  },
+  fontOverrideCount() {
+    const overrides = this.settingsDraft?.fontOverrides;
+    return overrides && typeof overrides === 'object' ? Object.keys(overrides).length : 0;
   },
 };

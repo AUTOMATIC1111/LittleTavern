@@ -53,6 +53,41 @@ export function normalizeFontSubsets(value) {
   return FONT_SUBSETS.map(subset => subset.id).filter(id => selected.has(id));
 }
 
+const MAX_FONT_OVERRIDES = 200;
+const MAX_FONT_FAMILY_LENGTH = 100;
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+export function isValidFontOverrides(value) {
+  if (!isRecord(value)) return false;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_FONT_OVERRIDES) return false;
+  return entries.every(([family, replacement]) => (
+    typeof family === 'string'
+    && family.length <= MAX_FONT_FAMILY_LENGTH
+    && typeof replacement === 'string'
+    && replacement.length <= MAX_FONT_FAMILY_LENGTH
+    && !CONTROL_CHARACTERS.test(family)
+    && !CONTROL_CHARACTERS.test(replacement)
+  ));
+}
+
+export function normalizeFontOverrides(value) {
+  if (!isRecord(value)) return {};
+  const result = {};
+  let count = 0;
+  for (const [family, replacement] of Object.entries(value)) {
+    const key = typeof family === 'string' ? family.trim() : '';
+    const target = typeof replacement === 'string' ? replacement.trim() : '';
+    if (!key || !target) continue;
+    if (key.length > MAX_FONT_FAMILY_LENGTH || target.length > MAX_FONT_FAMILY_LENGTH) continue;
+    if (CONTROL_CHARACTERS.test(key) || CONTROL_CHARACTERS.test(target)) continue;
+    result[key] = target;
+    count += 1;
+    if (count >= MAX_FONT_OVERRIDES) break;
+  }
+  return result;
+}
+
 export const NUMERIC_UI_SETTINGS = Object.freeze({
   fontScale: { min: 0.8, max: 1.4 },
   chatWidth: { min: 30, max: 80, integer: true },
