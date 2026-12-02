@@ -85,6 +85,18 @@ export const DEFAULT_MACRO_MESSAGE = Object.freeze({
 });
 
 export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
+  image_prompt_from_image: {
+    label: 'Image prompt from image',
+    description: 'Used when turning an image into an image generation prompt.',
+    role: 'system',
+    text: 'Describe this image as a concise image generation prompt. Focus on the character appearance, face, hair, clothing, pose, framing, lighting, and art style. Do not mention emotions, expression, dialogue, or explanations. Output only the prompt.'
+  },
+  image_prompt_from_character: {
+    label: 'Image prompt from character',
+    description: 'Used when turning character fields and the first greeting into an image generation prompt.',
+    role: 'system',
+    text: 'Turn the following character description, personality, scenario, and first greeting into one concise image generation prompt. Describe the character appearance, face, hair, clothing, pose, framing, lighting, and art style. Do not mention emotions, expression, dialogue, or explanations. Output only the prompt.'
+  },
   group_preamble: {
     label: 'Group chat',
     description: 'Added to group chat prompts. Placeholders: {{group}}, {{user}}.',

@@ -1,0 +1,5 @@
+{
+  "name": "Emotions",
+  "version": "1.0.0",
+  "description": "Give characters emotion portraits and a model-written emotion tag, generated from one accepted base prompt."
+}

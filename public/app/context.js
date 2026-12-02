@@ -181,6 +181,22 @@ export const contextMethods = {
   contextBlockDescription(block) {
     return this.contextBlockDefinition(block?.kind)?.description || '';
   },
+  contextBlockStatus(block) {
+    const definition = this.contextBlockDefinition(block?.kind);
+    if (!definition || typeof definition.inactive !== 'function') return '';
+    try {
+      const value = definition.inactive({
+        mode: 'generation',
+        chat: this.chatInfo(),
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName
+      });
+      return typeof value === 'string' ? value.trim() : '';
+    } catch (error) {
+      console.error(`Context block status failed for ${block.kind}`, error);
+      return '';
+    }
+  },
   contextBlockVisible(block) {
     const requires = blockRequires(block);
     if (requires && !enabledExtensionIds.has(requires)) return false;

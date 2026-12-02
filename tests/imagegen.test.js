@@ -214,6 +214,49 @@ test('generates images through a profile connection and the a1111 provider', asy
   await imagegen.deleteImagegenConnection(user, 'Local A1111');
 });
 
+test('overrides the profile seed for a single request', async () => {
+  await imagegen.createImagegenConnection(user, connectionInput());
+  await imagegen.createImagegenProfile(user, profileInput());
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(JSON.stringify({
+      images: [png.toString('base64')],
+      info: JSON.stringify({ width: 832, height: 1216, seed: 1234 })
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await imagegen.generateImage(
+    user,
+    { profile: 'Soft portrait', prompt: 'a forest spirit', seed: 1234, batchSize: 3 },
+    { fetch: fakeFetch }
+  );
+
+  assert.equal(JSON.parse(calls[0].options.body).seed, 1234);
+  assert.equal(JSON.parse(calls[0].options.body).batch_size, 3);
+  assert.equal(result.images[0].seed, 1234);
+
+  await assert.rejects(
+    imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', seed: 'nope' }, { fetch: fakeFetch }),
+    /Seed must be an integer/
+  );
+  await assert.rejects(
+    imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', batchSize: 0 }, { fetch: fakeFetch }),
+    /Batch size must be a positive integer/
+  );
+  await assert.rejects(
+    imagegen.generateImage(user, { profile: 'Soft portrait', prompt: 'x', batchSize: 9 }, { fetch: fakeFetch }),
+    /Batch size must be at most 8/
+  );
+
+  await imagegen.deleteImagegenProfile(user, 'Soft portrait');
+  await imagegen.deleteImagegenConnection(user, 'Local A1111');
+});
+
 test('fits a requested aspect ratio into the profile resolution', async () => {
   await imagegen.createImagegenConnection(user, connectionInput());
   await imagegen.createImagegenProfile(user, profileInput());

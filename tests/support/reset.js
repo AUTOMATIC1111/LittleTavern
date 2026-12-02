@@ -1,6 +1,7 @@
 import {
   actionButtons,
   anchorItems,
+  avatarProviders,
   authorNoteSources,
   characterEditTabs,
   chatBlockers,
@@ -35,6 +36,7 @@ import { resetExtensionDataCache } from '../../public/extension-core/storage.js'
 
 const lists = [
   anchorItems,
+  avatarProviders,
   actionButtons,
   authorNoteSources,
   characterEditTabs,

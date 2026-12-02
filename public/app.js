@@ -15,6 +15,7 @@ import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
 import MessageImages from './components/message-images.js';
 import ReasoningPanel from './components/reasoning-panel.js';
+import FadeImage from './components/fade-image.js';
 
 const app = createApp(appOptions);
 
@@ -221,6 +222,7 @@ export function mountApp() {
   app.component('imagegen-connections', ImagegenConnections);
   app.component('message-images', MessageImages);
   app.component('reasoning-panel', ReasoningPanel);
+  app.component('fade-image', FadeImage);
   registerSpeakerTool();
 
   startExtensions(extensionApi)

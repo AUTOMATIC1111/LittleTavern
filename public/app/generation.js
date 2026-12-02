@@ -444,7 +444,12 @@ export const generationMethods = {
 
     try {
       await this.ensureToolsLoaded();
-      const toolDefinitions = this.enabledToolDefinitions();
+      const toolDefinitions = this.enabledToolDefinitions({
+        mode: 'generation',
+        chat: this.chatInfo(),
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName
+      });
       const toolMap = this.enabledToolMap();
       const end = swipeIndex === null ? this.messages.length : swipeIndex;
       const built = await this.assemblePrompt({

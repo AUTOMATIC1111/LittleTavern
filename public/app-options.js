@@ -11,7 +11,7 @@ import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS } from './merge-settings.j
 import { bindApp } from './extension-core/services.js';
 import { declaredTabsReady, extensionsReady } from './extension-core/loader.js';
 import { emit as emitExtensionEvent } from './extension-core/events.js';
-import { actionButtons as registeredActionButtons } from './extension-core/registry.js';
+import { actionButtons as registeredActionButtons, avatarProviders } from './extension-core/registry.js';
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
@@ -593,10 +593,11 @@ export const appOptions = {
     },
     inlineToolPartShowsContent(part) {
       if (!part || part.type !== 'tool' || part.inline !== true) return true;
-      if (part.hidden !== true) return true;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      const hidden = part.hidden === true || tool?.hidden === true;
+      if (!hidden) return true;
       if (part.error) return true;
       if (Array.isArray(part.images) && part.images.length > 0) return true;
-      const tool = this.availableTools.find(item => item.name === part.name);
       return Boolean(tool && tool.component);
     },
     messageDisplayParts(message) {
@@ -621,8 +622,11 @@ export const appOptions = {
       const output = [];
       let buffer = '';
       let bufferIndex = -1;
+      let visibleStart = false;
+      let trimStart = false;
       const pushText = (text, index) => {
         if (!text) return;
+        if (String(text).trim()) visibleStart = true;
         const last = output[output.length - 1];
         if (last && last.type === 'text') {
           last.text += text;
@@ -635,6 +639,11 @@ export const appOptions = {
         const entry = queue && queue.length > 0 ? queue.shift() : null;
         if (entry) used.add(entry);
         return entry;
+      };
+      const dropStartWhitespace = () => {
+        if (!trimStart) return;
+        const firstText = output.findIndex(part => part.type === 'text');
+        if (firstText !== -1 && !String(output[firstText].text ?? '').trim()) output.splice(firstText, 1);
       };
       const flush = () => {
         if (!buffer) {
@@ -654,10 +663,11 @@ export const appOptions = {
         for (const call of calls) {
           pushText(text.slice(cursor, call.start), index);
           const entry = take(call.name);
+          const shown = entry
+            ? (this.inlineToolPartShowsContent(entry.part) || entry.part.name === 'speaker')
+            : call.name === 'speaker';
           if (entry) {
-            if (this.inlineToolPartShowsContent(entry.part) || entry.part.name === 'speaker') {
-              output.push({ ...entry.part, displayIndex: entry.index });
-            }
+            if (shown) output.push({ ...entry.part, displayIndex: entry.index });
           } else if (call.name === 'speaker') {
             output.push({
               type: 'tool',
@@ -667,6 +677,13 @@ export const appOptions = {
               arguments: JSON.stringify(call.arguments),
               displayIndex: index
             });
+          }
+          if (shown) {
+            dropStartWhitespace();
+            visibleStart = true;
+            trimStart = false;
+          } else if (!visibleStart) {
+            trimStart = true;
           }
           cursor = call.end;
         }
@@ -680,12 +697,23 @@ export const appOptions = {
         }
         if (part?.type === 'tool' && part.inline === true) return;
         flush();
+        dropStartWhitespace();
         output.push({ ...part, displayIndex: index });
+        visibleStart = true;
+        trimStart = false;
       });
       flush();
       for (const entry of inline) {
         if (used.has(entry)) continue;
         output.push({ ...entry.part, displayIndex: entry.index });
+      }
+      if (trimStart) {
+        const firstText = output.findIndex(part => part.type === 'text');
+        if (firstText !== -1) {
+          const text = String(output[firstText].text ?? '').replace(/^\s+/, '');
+          if (text) output[firstText] = { ...output[firstText], text };
+          else output.splice(firstText, 1);
+        }
       }
       return output;
     },
@@ -736,14 +764,34 @@ export const appOptions = {
         };
       });
     },
-    segmentAvatarUrl(segment) {
+    extensionAvatarUrl(context) {
+      for (const provider of avatarProviders) {
+        try {
+          const url = provider(context);
+          if (typeof url === 'string' && url) return url;
+        } catch (error) {
+          console.error('Extension avatar provider failed', error);
+        }
+      }
+      return null;
+    },
+    segmentAvatarUrl(segment, index) {
       if (!segment) return null;
+      const characterId = segment.speaker?.id || (this.isGroupChat ? null : this.selectedCharacter?.id);
+      const override = this.extensionAvatarUrl({
+        segment,
+        message: segment.message || null,
+        speaker: segment.speaker || null,
+        characterId,
+        index
+      });
+      if (override) return override;
       if (segment.speaker) return segment.speaker.avatarUrl;
       if (this.isUserMessage(segment.message)) return this.userMessageAvatar(segment.message);
       return null;
     },
-    segmentHasAvatar(segment) {
-      return Boolean(this.segmentAvatarUrl(segment));
+    segmentHasAvatar(segment, index) {
+      return Boolean(this.segmentAvatarUrl(segment, index));
     },
     segmentName(segment) {
       if (!segment) return '';
@@ -860,9 +908,14 @@ export const appOptions = {
       if (!this.isUserMessage(message)) return null;
       return this.activePersona?.avatarUrl || null;
     },
-    messageAvatar(message) {
+    messageAvatar(message, index) {
       if (!this.isCharacterMessage(message)) return null;
-      return this.openChatAvatarUrl;
+      const override = this.extensionAvatarUrl({
+        message,
+        characterId: this.selectedCharacter?.id,
+        index
+      });
+      return override || this.openChatAvatarUrl;
     },
     chatPreview(chat, characterName = '') {
       const text = substitute(chat?.lastMessage ?? '', characterName || this.selectedCharacter?.name || 'Character', this.activeUserName);

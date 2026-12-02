@@ -1,6 +1,7 @@
 import { h, reactive } from 'vue';
 
 export const anchorItems = reactive([]);
+export const avatarProviders = reactive([]);
 export const actionButtons = reactive([]);
 export const settingsPanels = reactive([]);
 export const messageBodyRenderers = reactive([]);
@@ -207,6 +208,17 @@ export function registerAnchor(item) {
     throw new Error('Extension anchor must be a valid anchor name');
   }
   return register(anchorItems, item);
+}
+
+export function registerAvatarProvider(provider) {
+  if (typeof provider !== 'function') {
+    throw new Error('Avatar provider must be a function');
+  }
+  avatarProviders.push(provider);
+  return () => {
+    const index = avatarProviders.indexOf(provider);
+    if (index !== -1) avatarProviders.splice(index, 1);
+  };
 }
 
 export function registerSettingsPanel(item) {
@@ -481,6 +493,12 @@ export function registerContextBlock(item) {
   if (item.modes !== undefined && (!Array.isArray(item.modes) || item.modes.some(mode => typeof mode !== 'string'))) {
     throw new Error('Context block modes must be an array of strings');
   }
+  if (item.include !== undefined && typeof item.include !== 'function') {
+    throw new Error('Context block include must be a function');
+  }
+  if (item.inactive !== undefined && typeof item.inactive !== 'function') {
+    throw new Error('Context block inactive must be a function');
+  }
   if (item.legacyTexts !== undefined && (!Array.isArray(item.legacyTexts) || item.legacyTexts.some(text => typeof text !== 'string'))) {
     throw new Error('Context block legacyTexts must be an array of strings');
   }
@@ -501,6 +519,8 @@ export function registerContextBlock(item) {
     requires: typeof item.requires === 'string' ? item.requires.trim() : '',
     removable: item.removable !== false,
     modes: Array.isArray(item.modes) ? item.modes.slice() : [],
+    include: typeof item.include === 'function' ? item.include : null,
+    inactive: typeof item.inactive === 'function' ? item.inactive : null,
     legacyTexts: Array.isArray(item.legacyTexts) ? item.legacyTexts.slice() : [],
     order: Number.isFinite(item.order) ? item.order : 0
   };

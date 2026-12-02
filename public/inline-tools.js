@@ -303,8 +303,19 @@ export function visibleInlineToolText(text, tools) {
   return scanInlineToolText(text, tools).visible;
 }
 
+function withToolHidden(tool, part) {
+  if (!tool || typeof tool !== 'object') return part;
+  if (tool.hidden === true) {
+    return part.hidden === true ? part : { ...part, hidden: true };
+  }
+  if (part.hidden !== true) return part;
+  const next = { ...part };
+  delete next.hidden;
+  return next;
+}
+
 function previewPart(tool, args, part) {
-  if (typeof tool?.preview !== 'function') return part;
+  if (typeof tool?.preview !== 'function') return withToolHidden(tool, part);
   try {
     const output = normalizeToolOutput(tool.preview(args, part));
     const next = {
@@ -315,9 +326,9 @@ function previewPart(tool, args, part) {
     };
     if (output.data) next.data = output.data;
     else delete next.data;
-    return next;
+    return withToolHidden(tool, next);
   } catch {
-    return part;
+    return withToolHidden(tool, part);
   }
 }
 
@@ -352,7 +363,7 @@ export function syncInlineToolParts(parts, tools) {
     if (match) {
       match.used = true;
       const part = match.part;
-      if (part.name === call.name && part.arguments === argumentsText) return part;
+      if (part.name === call.name && part.arguments === argumentsText) return withToolHidden(tool, part);
       return previewPart(tool, call.arguments, { ...part, name: call.name, arguments: argumentsText });
     }
     created += 1;

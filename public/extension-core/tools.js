@@ -114,6 +114,10 @@ export function registerTool(tool) {
   if (tool.inline !== undefined && typeof tool.inline !== 'boolean') throw new Error('Tool inline must be a boolean');
   if (tool.blockBreak !== undefined && typeof tool.blockBreak !== 'boolean') throw new Error('Tool blockBreak must be a boolean');
   if (tool.core !== undefined && typeof tool.core !== 'boolean') throw new Error('Tool core must be a boolean');
+  if (tool.enabledByDefault !== undefined && typeof tool.enabledByDefault !== 'boolean') {
+    throw new Error('Tool enabledByDefault must be a boolean');
+  }
+  if (tool.include !== undefined && typeof tool.include !== 'function') throw new Error('Tool include must be a function');
   if (tool.validateResult !== undefined && typeof tool.validateResult !== 'function') {
     throw new Error('Tool validateResult must be a function');
   }
@@ -156,7 +160,9 @@ export function registerTool(tool) {
     hidden: tool.hidden === true,
     inline: tool.inline === true,
     blockBreak: tool.blockBreak === true,
-    core: tool.core === true
+    core: tool.core === true,
+    enabledByDefault: tool.enabledByDefault === true,
+    include: tool.include
   };
   registeredTools.push(item);
 

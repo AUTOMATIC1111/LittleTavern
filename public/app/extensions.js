@@ -214,16 +214,30 @@ export const extensionsMethods = {
     const key = `${kind}:${toolId}`;
     this.toolDetailsOpen[key] = !this.toolDetailsOpen[key];
   },
+  isToolGloballyEnabled(tool) {
+    const value = this.toolsDraft[tool.id];
+    if (typeof value === 'boolean') return value;
+    return tool.group ? false : tool.enabledByDefault === true;
+  },
   isToolEnabled(tool) {
     const override = this.toolOverrides[toolSelectionKey(tool)];
     if (typeof override === 'boolean') return override;
-    if (!tool.group) return this.toolsDraft[tool.id] === true;
+    if (!tool.group) return this.isToolGloballyEnabled(tool);
     const group = this.toolGroups.find(item => item.id === `group:${tool.group.id}`);
     return Boolean(group?.enabled);
   },
-  enabledToolDefinitions() {
+  enabledToolDefinitions(context = {}) {
     const tools = this.availableTools
-      .filter(tool => tool.core !== true && this.isToolEnabled(tool));
+      .filter(tool => tool.core !== true && this.isToolEnabled(tool))
+      .filter(tool => {
+        if (typeof tool.include !== 'function') return true;
+        try {
+          return Boolean(tool.include(context));
+        } catch (error) {
+          console.error(`Tool include failed for ${tool.id}`, error);
+          return false;
+        }
+      });
     if (!tools.some(tool => tool.inline !== true)) return [];
     return tools.map(tool => ({
       type: 'function',
@@ -241,8 +255,20 @@ export const extensionsMethods = {
     }
     return map;
   },
-  enabledInlineTools() {
-    const tools = this.inlineTools.filter(tool => tool.core !== true && this.isToolEnabled(tool));
+  enabledInlineTools(context = {}) {
+    const tools = this.inlineTools.filter(tool => {
+      if (tool.core === true) return false;
+      if (!this.isToolEnabled(tool)) return false;
+      if (typeof tool.include === 'function') {
+        try {
+          return Boolean(tool.include(context));
+        } catch (error) {
+          console.error(`Inline tool include failed for ${tool.id}`, error);
+          return false;
+        }
+      }
+      return true;
+    });
     if (this.isGroupChat) {
       const speaker = this.inlineTools.find(tool => tool.name === 'speaker');
       if (speaker) tools.push(speaker);
@@ -335,7 +361,7 @@ export const extensionsComputed = {
       group.tools.push(tool);
     }
     return [...groups.values()].map(group => {
-      const enabled = group.tools.some(tool => this.toolsDraft[tool.id] === true);
+      const enabled = group.tools.some(tool => this.isToolGloballyEnabled(tool));
       const override = this.toolOverrides[group.id];
       const hasOverride = typeof override === 'boolean';
       return {

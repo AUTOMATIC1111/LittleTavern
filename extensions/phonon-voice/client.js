@@ -758,11 +758,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       component: SettingsPanel,
       order: 76
     }),
-    api.ui.registerCharacterEditTab({
-      id: 'phonon-voice',
-      label: 'Voice',
-      description: 'Choose this character’s Phonon voice.',
-      icon: 'icon-phonon-voice',
+    api.ui.registerAnchor({
+      id: 'phonon-voice.overrides',
+      anchor: 'character.overrides',
       component: CharacterVoice,
       order: 91
     }),

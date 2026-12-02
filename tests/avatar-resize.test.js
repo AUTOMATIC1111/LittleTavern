@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { resizeAvatar } from '../lib/avatar-resize.js';
+import { resizeAvatar, resizeAvatarInfo } from '../lib/avatar-resize.js';
 
 function fakeSharp(metadata, options = {}) {
   const calls = [];
@@ -34,8 +34,14 @@ function fakeSharp(metadata, options = {}) {
       calls.push(['webp', value]);
       return pipeline;
     },
-    async toBuffer() {
+    async toBuffer(callOptions) {
       if (options.bufferError) throw new Error('encode failed');
+      if (callOptions?.resolveWithObject) {
+        return {
+          data: Buffer.from('resized-avatar'),
+          info: callOptions.info || { width: 512, height: 722 }
+        };
+      }
       return Buffer.from('resized-avatar');
     }
   };
@@ -68,6 +74,22 @@ test('downscales large avatars inside a 512 by 1024 box', async () => {
     ['withMetadata', { orientation: 1 }],
     ['png', { compressionLevel: 9 }]
   ]);
+});
+
+test('reports the dimensions of the resized avatar', async () => {
+  const sharp = fakeSharp({ width: 2800, height: 3945, format: 'png' });
+  const result = await resizeAvatarInfo(Buffer.from('original'), sharp);
+  assert.deepEqual(result, {
+    buffer: Buffer.from('resized-avatar'),
+    width: 512,
+    height: 722
+  });
+});
+
+test('reports the view dimensions of an avatar that is left untouched', async () => {
+  const buffer = Buffer.from('original');
+  const result = await resizeAvatarInfo(buffer, fakeSharp({ width: 800, height: 400, orientation: 6, format: 'jpeg' }));
+  assert.deepEqual(result, { buffer, width: 400, height: 800 });
 });
 
 test('uses JPEG for unknown avatar formats', async () => {

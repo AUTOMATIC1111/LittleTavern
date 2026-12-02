@@ -4,6 +4,8 @@ import { createBrowserEnvironment, jsonResponse } from './support/browser-enviro
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { on } from '../public/extension-core/events.js';
+import { bindApp } from '../public/extension-core/services.js';
+import { api } from '../public/api.js';
 
 function imageResponse(id) {
   return {
@@ -240,6 +242,45 @@ test('rejects an image upload when the character is missing', async () => {
       app.extensionAttachImage(0, { base64: 'AAECAw==', mime: 'image/png' }),
       /No chat is open/
     );
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('stages a character avatar through the extension API', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    const url = api.characters.stageAvatar(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
+    assert.ok(url);
+    assert.ok(app.avatarPendingFile);
+    assert.equal(app.avatarPendingUrl, url);
+    assert.equal(app.characterEditDirty, true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('sets a character avatar through the extension API', async () => {
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/characters/iris/avatar', () => ({
+    hasAvatar: true,
+    avatarUrl: '/api/characters/iris/avatar?v=2'
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    const avatar = await api.characters.setAvatar('iris', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
+    assert.deepEqual(avatar, { hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=2' });
+    assert.equal(app.selectedCharacter.hasAvatar, true);
+    assert.equal(app.selectedCharacter.avatarUrl, '/api/characters/iris/avatar?v=2');
+    assert.equal(env.requests.at(-1).method, 'PUT');
+    assert.equal(env.requests.at(-1).path, '/api/characters/iris/avatar');
   } finally {
     await harness.dispose();
   }

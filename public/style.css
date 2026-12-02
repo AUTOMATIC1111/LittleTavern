@@ -947,6 +947,47 @@ html.tavern-background-fade .chat-column::before {
   object-position: top center;
 }
 
+.fade-image {
+  position: relative;
+  display: block;
+}
+
+.fade-image-previous {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.fade-image-current {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: cover;
+  object-position: top center;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.fade-image.has-previous .fade-image-current {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.fade-image-current.visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-image-current {
+    transition: none;
+  }
+}
+
 .portrait-initial {
   display: grid;
   width: 100%;

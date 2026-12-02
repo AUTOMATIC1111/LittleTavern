@@ -26,6 +26,8 @@ test('loads the default context when nothing is stored', async () => {
   assert.equal(blockKinds(context).filter(kind => kind === 'input').length, 1);
   assert.equal(context.prompts.impersonate.enabled, false);
   assert.equal(context.prompts.impersonate.text, shared.DEFAULT_LIFECYCLE_PROMPTS.impersonate.text);
+  assert.equal(context.prompts.image_prompt_from_image.text, shared.DEFAULT_LIFECYCLE_PROMPTS.image_prompt_from_image.text);
+  assert.equal(context.prompts.image_prompt_from_character.role, 'system');
 });
 
 test('saves and reloads a normalized context', async () => {

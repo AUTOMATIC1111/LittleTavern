@@ -65,6 +65,14 @@ export function sendMessage(text) {
   return requireApp().extensionSendMessage(text);
 }
 
+export function setCharacterAvatar(characterId, blob) {
+  return requireApp().extensionSetCharacterAvatar(characterId, blob);
+}
+
+export function stageCharacterAvatar(blob) {
+  return requireApp().extensionStageCharacterAvatar(blob);
+}
+
 export function notify(message) {
   requireApp().extensionNotify(message);
 }
@@ -103,6 +111,10 @@ export function resolveMessageImageData(image) {
 
 export function openImagePreview(src, alt) {
   requireApp().extensionOpenImagePreview(src, alt);
+}
+
+export function isToolEnabled(tool) {
+  return requireApp().isToolEnabled(tool);
 }
 
 export function renderMarkdown(text) {

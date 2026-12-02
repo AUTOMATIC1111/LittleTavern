@@ -408,6 +408,39 @@ test('keeps extra fields on inline tool parts matched back to text', () => {
   assert.equal(inline.callId, 'inline-0-1');
 });
 
+test('marks hidden inline tool parts from the tool definition', () => {
+  const tools = [{
+    name: 'emotion',
+    inline: true,
+    hidden: true,
+    parameters: {
+      type: 'object',
+      properties: { emotion: { type: 'string' } },
+      required: ['emotion']
+    }
+  }];
+
+  const added = syncInlineToolParts([
+    { type: 'text', text: '<emotion>joy</emotion>' }
+  ], tools).find(part => part.type === 'tool');
+  assert.equal(added.hidden, true);
+
+  const matched = syncInlineToolParts([
+    { type: 'text', text: '<emotion>joy</emotion>' },
+    {
+      type: 'tool',
+      inline: true,
+      name: 'emotion',
+      callId: 'inline-0-1',
+      arguments: '{"emotion":"joy"}',
+      result: '',
+      display: '',
+      error: ''
+    }
+  ], tools).find(part => part.type === 'tool');
+  assert.equal(matched.hidden, true);
+});
+
 
 test('drops removed inline macros and creates previews for added ones', () => {
   const tools = [{

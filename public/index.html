@@ -250,7 +250,7 @@
             <component :is="tab.component"></component>
           </aside>
           <div v-if="portraitOpen && portraitEntity" class="character-portrait">
-            <img v-if="portraitEntity.hasAvatar" :src="portraitEntity.avatarUrl" :alt="portraitEntity.name">
+            <fade-image v-if="portraitHasAvatar" :key="`${portraitTarget}:${portraitEntity.id}`" :src="portraitAvatarUrl" :alt="portraitEntity.name"></fade-image>
             <span v-else class="portrait-initial" aria-hidden="true">{{ initial(portraitEntity.name) }}</span>
           </div>
         </div>
@@ -296,18 +296,18 @@
                   <template v-for="(segment, segmentIndex) in messageRenderSegments(message, index)" :key="segmentIndex">
                     <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
                       <template v-if="segment.speaker">
-                        <button v-if="segmentIsPrimary(segment)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                          <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                        <button v-if="segmentIsPrimary(segment)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment, index) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" alt="">
                           <template v-else>{{ initial(segment.speaker.name) }}</template>
                         </button>
-                        <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="toggleSpeakerPortrait(segment.speaker)">
-                          <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                        <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment, index) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="toggleSpeakerPortrait(segment.speaker)">
+                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" alt="">
                           <template v-else>{{ initial(segment.speaker.name) }}</template>
                         </button>
                       </template>
                       <template v-else>
-                        <button v-if="isCharacterMessage(segment.message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(segment.message) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                          <img v-if="messageAvatar(segment.message)" :src="messageAvatar(segment.message)" alt="">
+                        <button v-if="isCharacterMessage(segment.message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(segment.message, index) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                          <img v-if="messageAvatar(segment.message, index)" :src="messageAvatar(segment.message, index)" alt="">
                           <template v-else>{{ initial(messageName(segment.message)) }}</template>
                         </button>
                         <button v-else-if="isUserMessage(segment.message) && activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(segment.message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
@@ -490,12 +490,12 @@
                 <article v-if="(isGenerating && !streamingSettled || streamingText) && swipeTargetIndex === null" class="message draft">
                   <template v-for="(segment, segmentIndex) in streamingSpeakerSegments" :key="segmentIndex">
                     <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
-                      <button v-if="segment.speaker && segment.speaker.id === selectedCharacter.id" type="button" class="avatar avatar-button" :class="{ 'avatar-image': Boolean(segment.speaker && segment.speaker.hasAvatar) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                        <img v-if="segment.speaker && segment.speaker.hasAvatar" :src="segment.speaker.avatarUrl" alt="">
+                      <button v-if="segment.speaker && segment.speaker.id === selectedCharacter.id" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
+                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
                         <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
                       </button>
-                      <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': Boolean(segment.speaker && segment.speaker.hasAvatar) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
-                        <img v-if="segment.speaker && segment.speaker.hasAvatar" :src="segment.speaker.avatarUrl" alt="">
+                      <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
+                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
                         <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
                       </button>
                       <template v-if="segmentIndex === 0">
@@ -648,7 +648,7 @@
                   <div class="character-edit-actions">
                     <span class="badge badge-filled character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
                     <template v-if="!selectedCharacter.deleted">
-                      <button v-if="characterEditDirty" type="button" class="btn btn-ghost btn-sm" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
+                      <button v-if="characterEditRevertable" type="button" class="btn btn-ghost btn-sm" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
                       <button v-if="characterEditDirty" type="submit" class="btn btn-primary" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
                       <button type="button" class="btn btn-secondary character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
                         PNG
@@ -825,6 +825,7 @@
                         <button type="button" class="btn btn-ghost btn-sm" :disabled="!characterEditForm.context_override" @click="clearContextOverride">Unset</button>
                       </div>
                     </div>
+                    <extension-anchor name="character.overrides" :character-id="selectedCharacter.id"></extension-anchor>
                   </div>
                   <div v-show="characterEditTab === 'lorebook'" class="form-grid">
                     <p v-if="!lorebookExtensionAvailable" class="muted">
@@ -1254,7 +1255,7 @@
                   @reorder="reorderContextBlocks"
                 >
                   <template #default="{ draggingIndex, wouldMove, start, end }">
-                  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: block.enabled === false && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
+                  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: (block.enabled === false || Boolean(contextBlockStatus(block))) && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
                     <div class="context-handle" :class="{ 'has-toggle': contextBlockCanToggle(block) }">
                       <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                       <button v-if="contextBlockCanToggle(block)" type="button" class="context-toggle" :class="{ on: block.enabled !== false }" :aria-pressed="block.enabled !== false" @click="block.enabled = block.enabled === false">{{ block.enabled === false ? 'OFF' : 'ON' }}</button>
@@ -1269,7 +1270,7 @@
                       </div>
                       <template v-else>
                         <div class="context-block-head">
-                          <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}</span>
+                          <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}{{ contextBlockStatus(block) ? ' - ' + contextBlockStatus(block) : '' }}</span>
                           <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
                           <div v-if="contextBlockCanEditRole(block)" class="segmented" role="group" aria-label="Role">
                             <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>

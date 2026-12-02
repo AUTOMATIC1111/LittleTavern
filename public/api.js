@@ -17,6 +17,8 @@ import {
   notify,
   showToast,
   sendMessage,
+  setCharacterAvatar,
+  stageCharacterAvatar,
   openTemporaryTab as openTemporaryTabService,
   openSettingsPanel as openSettingsPanelService,
   attachMessageImage,
@@ -24,6 +26,8 @@ import {
   closeTemporaryTab as closeTemporaryTabService,
   buildMessageContext,
   getLifecyclePrompt,
+  openImagePreview,
+  isToolEnabled,
   renderMarkdown,
   scrollToBottom,
   getComposerDraft,
@@ -44,6 +48,7 @@ import { runGenerationRounds } from './generation-runner.js';
 import {
   registerActionButton,
   registerAnchor,
+  registerAvatarProvider,
   registerAuthorNoteSource,
   registerChatBlocker,
   registerComposerPlaceholder,
@@ -129,6 +134,11 @@ import {
  * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component rendered in the character editor.
  * @property {number} [order]
+ * @property {boolean} [fill] Let the tab fill the editor body height instead of the normal form grid.
+ * @property {() => boolean} [dirty] Synchronous check for unsaved tab state. It keeps the editor Apply button visible until it returns false.
+ * @property {() => boolean} [revertable] Synchronous check for preview-only state that the editor Revert button can discard even when dirty returns false.
+ * @property {() => void|Promise<void>} [apply] Commit tab changes when the editor Apply runs.
+ * @property {() => void|Promise<void>} [revert] Reload the tab draft when the editor Revert runs.
  */
 
 /**
@@ -173,6 +183,13 @@ import {
  *   group id are enabled together with one checkbox in the Tools tab.
  * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
  *   sending them to the model.
+ * @property {boolean} [inline] Offer the tool as an inline macro written in reply text.
+ * @property {string} [inlineExample] Example macro tag shown in inline macro definitions.
+ * @property {boolean} [blockBreak] Remove surrounding whitespace and start a new block when the macro is stripped.
+ * @property {boolean} [core] Keep the tool out of the Tools tab and fallback function definitions.
+ * @property {boolean} [enabledByDefault] Treat the tool as enabled until the user selects another setting.
+ * @property {(context: {mode: string, chat: ChatInfo|null, characterName: string, userName: string}) => boolean} [include]
+ *   Decides whether the tool is offered as an inline macro for this prompt. Called before prompt assembly.
  */
 
 /**
@@ -349,7 +366,16 @@ function validateFlushHandler(handler) {
 }
 
 function validateCharacterEditTab(tab) {
-  return validateTabWithLabel(tab, 'Character edit tab');
+  validateTabWithLabel(tab, 'Character edit tab');
+  if (tab.fill !== undefined && typeof tab.fill !== 'boolean') {
+    throw new Error('Character edit tab fill must be a boolean');
+  }
+  for (const key of ['dirty', 'revertable', 'apply', 'revert']) {
+    if (tab[key] !== undefined && typeof tab[key] !== 'function') {
+      throw new Error(`Character edit tab ${key} must be a function`);
+    }
+  }
+  return tab;
 }
 
 function validateSettingsPanel(panel) {
@@ -684,6 +710,34 @@ export const api = Object.freeze({
     },
 
     /**
+     * Replace the character avatar with an image blob. The editor preview and
+     * character list entry update when the current character matches.
+     * @param {string} id
+     * @param {Blob} blob
+     * @returns {Promise<{hasAvatar: boolean, avatarUrl: string|null}>}
+     */
+    setAvatar(id, blob) {
+      if (typeof id !== 'string' || !id) throw new Error('Character id is required');
+      if (!blob || typeof blob !== 'object' || typeof blob.type !== 'string') {
+        throw new Error('Avatar must be a Blob');
+      }
+      return setCharacterAvatar(id, blob);
+    },
+
+    /**
+     * Stage an avatar for the open character editor. It is uploaded when the
+     * editor's Apply is pressed and discarded on Revert.
+     * @param {Blob} blob
+     * @returns {string} The local preview URL.
+     */
+    stageAvatar(blob) {
+      if (!blob || typeof blob !== 'object' || typeof blob.type !== 'string') {
+        throw new Error('Avatar must be a Blob');
+      }
+      return stageCharacterAvatar(blob);
+    },
+
+    /**
      * Open the character sidebars for picking a single character to attach.
      * Resolves with {character} or null when canceled.
      * @returns {Promise<{character: Object}|null>}
@@ -751,8 +805,12 @@ export const api = Object.freeze({
      * Register a block that this extension needs in every context builder.
      * The app inserts it when missing, hides it when the extension is disabled,
      * and keeps the label, lock state, and modes in memory. Its id must use the
-     * extension.block format, for example autosuggest.nudge.
-     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, modes?: string[], legacyTexts?: string[], order?: number}} block
+     * extension.block format, for example autosuggest.nudge. When include is set,
+     * it receives { mode, chat, characterName, userName } and the block is left
+     * out of a prompt when it returns false. When inactive is set, it returns
+     * an empty string while active or a short reason while inactive; the reason
+     * is shown after the block label and the block is dimmed.
+     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, legacyTexts?: string[], order?: number}} block
      * @returns {() => void} Unregister function.
      */
     registerBlock(block) {
@@ -825,7 +883,8 @@ export const api = Object.freeze({
 
     /**
      * Stream a raw prompt through the default provider. The callback receives
-     * the same normalized events as normal chat generation.
+     * the same normalized events as normal chat generation. Pass an empty
+     * tools array to send the request without tools.
      * @param {Object[]} messages
      * @param {{signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
@@ -859,9 +918,14 @@ export const api = Object.freeze({
           ...options.params
         };
       }
-      if (Array.isArray(options.tools) && options.tools.length > 0) {
-        requestOptions.tools = options.tools;
-        if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
+      if (Array.isArray(options.tools)) {
+        if (options.tools.length > 0) {
+          requestOptions.tools = options.tools;
+          if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
+        } else {
+          delete requestOptions.tools;
+          delete requestOptions.tool_choice;
+        }
       }
       await streamGenerate(messages, options.signal, event => {
         if (typeof options.onEvent === 'function') options.onEvent(event);
@@ -1034,10 +1098,11 @@ export const api = Object.freeze({
   imagegen: Object.freeze({
     /**
      * Generate images through a named image generation profile.
-     * @param {{profile: string, prompt: string, aspectRatio?: number|string|number[]}} request
+     * @param {{profile: string, prompt: string, aspectRatio?: number|string|number[], seed?: number, batchSize?: number}} request
      *   aspectRatio is a width to height ratio such as "16:9", 16 / 9, or [16, 9].
      *   When set, the profile resolution is fitted to about the same pixel count
-     *   with the requested ratio.
+     *   with the requested ratio. seed and batchSize override the profile values
+     *   for this request.
      * @param {{signal?: AbortSignal}} [options]
      * @returns {Promise<{images: Object[]}>}
      */
@@ -1057,6 +1122,16 @@ export const api = Object.freeze({
       const payload = { profile: request.profile, prompt: request.prompt };
       if (request.aspectRatio !== undefined && request.aspectRatio !== null) {
         payload.aspectRatio = request.aspectRatio;
+      }
+      if (request.seed !== undefined && request.seed !== null) {
+        if (!Number.isInteger(request.seed)) throw new Error('Image generation seed must be an integer');
+        payload.seed = request.seed;
+      }
+      if (request.batchSize !== undefined && request.batchSize !== null) {
+        if (!Number.isInteger(request.batchSize) || request.batchSize < 1) {
+          throw new Error('Image generation batch size must be a positive integer');
+        }
+        payload.batchSize = request.batchSize;
       }
       return httpApi.imagegenGenerate(payload, { signal: options.signal });
     },
@@ -1103,6 +1178,9 @@ export const api = Object.freeze({
      * in the reply text. Inline macros execute as soon as they arrive and do
      * not send results back to the model. They are also offered as fallback
      * function tools, whose descriptions prefer the inline macro form.
+     *
+     * Set include to decide per prompt whether the macro is offered; it
+     * receives {mode, chat, characterName, userName}.
      * @param {Tool} tool
      * @returns {() => void} Unregister function.
      */
@@ -1116,6 +1194,19 @@ export const api = Object.freeze({
      */
     list() {
       return registeredTools.map(tool => ({ ...tool }));
+    },
+
+    /**
+     * Whether a registered tool is enabled for the current character,
+     * including per-character overrides and default-enabled tools.
+     * @param {string} idOrName Tool id or model name.
+     * @returns {boolean}
+     */
+    enabled(idOrName) {
+      const key = String(idOrName ?? '');
+      const tool = registeredTools.find(item => item.id === key || item.name === key);
+      if (!tool) return false;
+      return isToolEnabled(tool);
     },
 
     /**
@@ -1216,6 +1307,32 @@ export const api = Object.freeze({
     },
 
     /**
+     * Register an avatar source for chat messages and character portraits.
+     * The provider receives { message, segment, speaker, characterId, index,
+     * portrait, chat, messages, excludeIndex, streamingParts,
+     * streamingSpeakerId } and returns an image URL, or null to use the normal
+     * avatar. index is the message index when available. portrait is true when
+     * resolving the large character portrait, with the current chat messages
+     * supplied, excludeIndex naming a message to leave out, and streaming parts
+     * supplied while a reply is generated. Providers run in registration order.
+     * @param {(context: {message?: MessageLike, segment?: Object, speaker?: Object, characterId?: string, index?: number, portrait?: boolean, chat?: Object, messages?: MessageLike[], excludeIndex?: number|null, streamingParts?: Object[], streamingSpeakerId?: string|null}) => string|null} provider
+     * @returns {() => void} Unregister function.
+     */
+    registerAvatarProvider(provider) {
+      return registerAvatarProvider(provider);
+    },
+
+    /**
+     * Open the shared full-size image dialog.
+     * @param {string} src
+     * @param {string} [alt]
+     */
+    openImagePreview(src, alt = 'Image') {
+      if (typeof src !== 'string' || !src) return;
+      openImagePreview(src, alt);
+    },
+
+    /**
      * Show reasoning streamed by an extension above the composer.
      * start() returns a controller for the current panel. A newer start()
      * replaces the previous panel, and stale controllers stop updating it.
@@ -1312,6 +1429,8 @@ export const api = Object.freeze({
      * avatar the user currently sees. Mutate form and lorebook to stage edits;
      * the editor's Apply button saves them. Set fill to true to make the tab
      * use the remaining editor height instead of scrolling with the page.
+     * Provide dirty, revertable, apply, and revert hooks to keep the editor
+     * buttons in sync with staged tab state and to commit or reload it.
      * @param {CharacterEditTab} tab
      * @returns {() => void} Unregister function.
      */

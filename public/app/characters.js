@@ -3,7 +3,7 @@ import { characterCardName, characterCardPng, characterFileName, downloadBlob } 
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
-import { anchorItems } from '../extension-core/registry.js';
+import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
@@ -528,7 +528,7 @@ export const charactersMethods = {
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
   },
-  revertCharacterEditor() {
+  async revertCharacterEditor() {
     if (!this.characterEditOriginal) return;
     this.characterEditForm = {
       ...this.characterEditOriginal,
@@ -542,6 +542,14 @@ export const charactersMethods = {
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
+    for (const tab of characterEditTabs) {
+      if (typeof tab.revert !== 'function') continue;
+      try {
+        await tab.revert();
+      } catch (error) {
+        this.showError(error.message, 'Revert failed');
+      }
+    }
   },
   revertCharacterChange(groupKey, hunkKey = null) {
     if (this.characterEditSaving || this.extensionBusy) return;
@@ -632,10 +640,15 @@ export const charactersMethods = {
       this.characterEditSaving = false;
     }
   },
+  confirmDiscardCharacterEdit() {
+    if (!this.characterEditRevertable) return true;
+    return window.confirm('Discard unsaved character changes?');
+  },
   async toggleCharacterSource() {
     if (this.extensionBusy) return;
     const next = this.characterSource === 'deleted' ? 'active' : 'deleted';
     if (next === 'deleted' && this.deletedCharacterCount === 0) return;
+    if (!this.confirmDiscardCharacterEdit()) return;
     this.characterSource = next;
     this.characterPage = 1;
     this.error = '';
@@ -717,6 +730,10 @@ export const charactersMethods = {
       if (this.avatarRemovePending) {
         const avatar = await httpApi.removeAvatar(this.selectedCharacter.id);
         character = { ...character, ...avatar };
+      }
+      for (const tab of characterEditTabs) {
+        if (typeof tab.apply !== 'function') continue;
+        await tab.apply();
       }
       this.applyCharacterEditor(character);
       if (this.selectedCharacter) {
@@ -819,6 +836,7 @@ export const charactersMethods = {
   },
   async selectCharacter(character, openFirst = false, options = {}) {
     if (this.extensionBusy) return;
+    if (this.selectedCharacter && character && this.selectedCharacter.id !== character.id && !this.confirmDiscardCharacterEdit()) return;
     await this.runExtensionFlushes();
     if (this.extensionBusy) return;
     this.saveChatDraft();
@@ -974,7 +992,28 @@ export const charactersComputed = {
     if (!this.characterEditOriginal) return false;
     if (this.avatarPendingFile || this.avatarRemovePending) return true;
     if (this.characterLorebookChanged) return true;
-    return CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field));
+    if (CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field))) return true;
+    return characterEditTabs.some(tab => {
+      if (typeof tab.dirty !== 'function') return false;
+      try {
+        return Boolean(tab.dirty());
+      } catch (error) {
+        console.error('Character edit tab dirty check failed', error);
+        return false;
+      }
+    });
+  },
+  characterEditRevertable() {
+    if (this.characterEditDirty) return true;
+    return characterEditTabs.some(tab => {
+      if (typeof tab.revertable !== 'function') return false;
+      try {
+        return Boolean(tab.revertable());
+      } catch (error) {
+        console.error('Character edit tab revert check failed', error);
+        return false;
+      }
+    });
   },
   characterChanges() {
     if (this.characterEditTab !== 'changes') return [];
@@ -1033,6 +1072,36 @@ export const charactersComputed = {
     if (this.portraitTarget === 'persona' && this.activePersona) return this.activePersona;
     if (this.portraitTarget === 'speaker' && this.portraitSpeaker) return this.portraitSpeaker;
     return this.selectedCharacter;
+  },
+  portraitEmotionUrl() {
+    const entity = this.portraitEntity;
+    if (!entity) return null;
+    return this.extensionAvatarUrl({
+      portrait: true,
+      characterId: entity.id,
+      chat: this.chatInfo(),
+      messages: this.messages,
+      excludeIndex: this.isGenerating && Number.isInteger(this.swipeTargetIndex) ? this.swipeTargetIndex : null
+    });
+  },
+  portraitAvatarUrl() {
+    const entity = this.portraitEntity;
+    if (!entity) return null;
+    let streaming = null;
+    if (this.isGenerating) {
+      const segments = this.streamingSpeakerSegments;
+      const segment = segments.length > 0 ? segments[segments.length - 1] : null;
+      streaming = this.extensionAvatarUrl({
+        portrait: true,
+        characterId: entity.id,
+        streamingParts: segment?.parts || this.streamingParts,
+        streamingSpeakerId: segment?.speaker?.id || null
+      });
+    }
+    return streaming || this.portraitEmotionUrl || entity.avatarUrl || null;
+  },
+  portraitHasAvatar() {
+    return Boolean(this.portraitAvatarUrl);
   },
   characterGreetingList() {
     return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { api } from '../public/api.js';
 import { bindApp } from '../public/extension-core/services.js';
-import { actionButtons, characterEditTabs, enabledExtensionIds, settingsPanels } from '../public/extension-core/registry.js';
+import { actionButtons, anchorItems, enabledExtensionIds, settingsPanels } from '../public/extension-core/registry.js';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { prepareChat } from './support/chat-fixture.js';
@@ -116,15 +116,15 @@ test('registers message, settings, and character controls', async () => {
     assert.equal(settingsPanels[0].id, 'extension:phonon-voice');
     assert.equal(settingsPanels[0].label, 'Phonon Voice');
 
-    assert.deepEqual(characterEditTabs.map(item => item.id), ['phonon-voice']);
-    assert.equal(characterEditTabs[0].label, 'Voice');
+    assert.deepEqual(anchorItems.map(item => item.id), ['phonon-voice.overrides']);
+    assert.equal(anchorItems[0].anchor, 'character.overrides');
   } finally {
     await handle.close();
   }
 
   assert.equal(actionButtons.length, 0);
   assert.equal(settingsPanels.length, 0);
-  assert.equal(characterEditTabs.length, 0);
+  assert.equal(anchorItems.length, 0);
   await harness.dispose();
 });
 
@@ -358,7 +358,7 @@ test('saves a per-character voice', async () => {
 
   const runtime = fakeRuntime();
   const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
-  const tab = characterEditTabs.find(item => item.id === 'phonon-voice');
+  const tab = anchorItems.find(item => item.id === 'phonon-voice.overrides');
 
   try {
     assert.ok(tab);

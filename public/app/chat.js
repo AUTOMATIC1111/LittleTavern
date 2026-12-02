@@ -975,8 +975,14 @@ export const chatMethods = {
     const macroRole = ['system', 'user', 'assistant'].includes(macroDefinitions.role)
       ? macroDefinitions.role
       : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
-    const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(), {
-      functionTools: this.enabledToolDefinitions().length > 0,
+    const toolContext = {
+      mode: typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : mode,
+      chat: this.chatInfo(),
+      characterName: promptName,
+      userName: this.activeUserName
+    };
+    const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(toolContext), {
+      functionTools: this.enabledToolDefinitions(toolContext).length > 0,
       macroDefinitions,
       macroMessage
     });
@@ -1011,7 +1017,22 @@ export const chatMethods = {
       if (!isExtensionBlockKind(block.kind)) return true;
       const definition = contextBlocks.find(item => item.id === block.kind);
       if (!definition) return false;
-      return definition.modes.length === 0 || definition.modes.includes(blockMode);
+      if (definition.modes.length > 0 && !definition.modes.includes(blockMode)) return false;
+      if (typeof definition.include === 'function') {
+        try {
+          const included = definition.include({
+            mode: blockMode,
+            chat: this.chatInfo(),
+            characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+            userName: this.activeUserName
+          });
+          if (!included) return false;
+        } catch (error) {
+          console.error(`Context block include failed for ${block.kind}`, error);
+          return false;
+        }
+      }
+      return true;
     });
     if (blocks.length === doc.blocks.length && blocks.every((block, index) => block === doc.blocks[index])) return doc;
     return { ...doc, blocks };
@@ -1083,7 +1104,12 @@ export const chatMethods = {
     let tools = [];
     try {
       await this.ensureToolsLoaded();
-      tools = this.enabledToolDefinitions();
+      tools = this.enabledToolDefinitions({
+        mode: mode === 'inspect' ? 'generation' : mode,
+        chat: this.chatInfo(),
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName
+      });
     } catch {}
 
     return {

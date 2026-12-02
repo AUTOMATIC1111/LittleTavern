@@ -361,16 +361,20 @@ export const imagesMethods = {
     this.avatarPendingFile = null;
     this.avatarPendingUrl = '';
   },
-  uploadAvatar(event) {
-    const input = event.target;
-    const file = input.files?.[0] ?? null;
-    input.value = '';
-    if (!file || !this.selectedCharacter) return;
+  stageCharacterAvatar(file) {
+    if (!file) return;
     this.clearPendingAvatarUpload();
     this.avatarPendingFile = file;
     this.avatarPendingUrl = URL.createObjectURL(file);
     this.avatarRemovePending = false;
     this.avatarError = '';
+  },
+  uploadAvatar(event) {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file || !this.selectedCharacter) return;
+    this.stageCharacterAvatar(file);
   },
   requestAvatarRemoval() {
     if (this.extensionBusy) return;
@@ -379,6 +383,22 @@ export const imagesMethods = {
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = hadPersistedAvatar;
     this.avatarError = '';
+  },
+  extensionStageCharacterAvatar(blob) {
+    this.stageCharacterAvatar(blob);
+    return this.avatarPendingUrl;
+  },
+  async extensionSetCharacterAvatar(characterId, blob) {
+    const info = await httpApi.uploadAvatar(characterId, blob);
+    if (this.selectedCharacter?.id === characterId) {
+      this.clearPendingAvatarUpload();
+      this.avatarRemovePending = false;
+      this.avatarError = '';
+      this.selectedCharacter = { ...this.selectedCharacter, ...info };
+    }
+    const listed = Array.isArray(this.characters) ? this.characters.find(character => character.id === characterId) : null;
+    if (listed) Object.assign(listed, info);
+    return info;
   },
 };
 
