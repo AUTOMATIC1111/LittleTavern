@@ -755,10 +755,11 @@ export const api = Object.freeze({
     /**
      * Open the character sidebars for picking a single character to attach.
      * Resolves with {character} or null when canceled.
+     * @param {{excludeCharacterId?: string}} [options] Character card hidden from the picker.
      * @returns {Promise<{character: Object}|null>}
      */
-    pickCharacter() {
-      return pickCharacterChat({ characterOnly: true });
+    pickCharacter(options = {}) {
+      return pickCharacterChat({ ...options, characterOnly: true });
     },
 
     /**

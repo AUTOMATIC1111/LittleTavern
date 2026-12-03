@@ -40,13 +40,32 @@ test('writes card fields, tags, and greetings as files', () => {
   assert.equal(state.form.name, 'Aria');
   assert.equal(state.form.description, 'A wandering scholar.');
   assert.equal(state.form.tags, 'scholar, mage');
-  assert.deepEqual(state.form.alternate_greetings, ['Aria looks up.', 'Aria closes the book.']);
+  assert.equal(state.form.first_mes, 'Aria looks up.');
+  assert.deepEqual(state.form.alternate_greetings, ['Aria closes the book.']);
   assert.equal(readFile(state, 'character/tags.txt').text, '1: scholar\n2: mage');
+  assert.match(readFile(state, greetingPath(1)).text, /Aria looks up\./);
   assert.throws(() => writeFile(state, greetingPath(4), 'Gap'), /next/);
 
   deleteFile(state, greetingPath(1));
-  assert.deepEqual(state.form.alternate_greetings, ['Aria closes the book.']);
+  assert.equal(state.form.first_mes, 'Aria closes the book.');
+  assert.deepEqual(state.form.alternate_greetings, []);
   assert.throws(() => writeFile(state, 'source/chat.txt', 'Nope'), /read-only/);
+});
+
+test('labels greeting edits with the editor greeting number', () => {
+  const state = stateFor({
+    form: characterFormFromCard({ name: 'Aria', first_mes: 'Hello.', alternate_greetings: ['One.', 'Two.'] })
+  });
+  const write = executeTool('write_file', { path: 'character/greetings/2.txt', content: 'Changed.' }, state);
+  assert.match(write.result, /greeting 2 in the editor/);
+  assert.equal(state.form.alternate_greetings[0], 'Changed.');
+  const replace = executeTool('replace_in_file', { path: 'character/greetings/1.txt', find: 'Hello.', replace: 'Hi.' }, state);
+  assert.match(replace.result, /greeting 1 in the editor/);
+  assert.equal(state.form.first_mes, 'Hi.');
+  assert.throws(() => executeTool('write_file', { path: 'character/greetings/0.txt', content: 'Nope.' }, state), /start at 1/);
+  assert.throws(() => executeTool('read_file', { path: 'character/greetings/0.txt' }, state), /start at 1/);
+  assert.throws(() => executeTool('read_file', { path: 'character/first_mes.txt' }, state), /replaced by character\/greetings\/1\.txt/);
+  assert.throws(() => executeTool('write_file', { path: 'character/first_mes.txt', content: 'Nope.' }, state), /replaced by character\/greetings\/1\.txt/);
 });
 
 test('keeps the name within the character limit', () => {
@@ -105,6 +124,7 @@ test('builds one source directory per character id', () => {
     name: 'Hana',
     description: 'A cook.',
     tags: ['cook'],
+    first_mes: 'Hana waves.',
     alternate_greetings: ['Hello.']
   };
   const source = buildSource({
@@ -124,7 +144,8 @@ test('builds one source directory per character id', () => {
   assert.equal(source.key, 'hana\u0000Campfire');
   assert.match(source.files['chat.txt'], /Chat: Campfire/);
   assert.equal(source.files['description.txt'], 'A cook.');
-  assert.equal(source.files['greetings/1.txt'], 'Hello.');
+  assert.equal(source.files['greetings/1.txt'], 'Hana waves.');
+  assert.equal(source.files['greetings/2.txt'], 'Hello.');
   assert.match(source.files['tags.txt'], /cook/);
 
   const second = buildSource({
@@ -211,6 +232,10 @@ test('reports missing card fields and builds a prompt', () => {
   assert.match(prompt, /character\/name\.txt/);
   assert.match(prompt, /character\/lorebook\.json/);
   assert.match(prompt, /source\/ is read-only/);
+  assert.match(prompt, /character\/greetings\/1\.txt is the first greeting/);
+  assert.match(prompt, /character\/greetings\/2\.txt is the second greeting/);
+  assert.match(prompt, /no character\/greetings\/0\.txt/);
+  assert.doesNotMatch(prompt, /first_mes\.txt/);
   assert.match(prompt, /\{\{char\}\}/);
   assert.doesNotMatch(prompt, /Avatar image:/);
   const avatarPrompt = systemPrompt(state, { avatar: true });
@@ -226,7 +251,8 @@ test('lists files with sizes', () => {
   const state = stateFor();
   const entries = listEntries(state);
   assert.ok(entries.some(entry => entry.path === 'character/description.txt' && entry.size > 0));
-  assert.equal(entries.some(entry => entry.path.endsWith('greetings/1.txt')), false);
+  assert.ok(entries.some(entry => entry.path === 'character/greetings/1.txt'));
+  assert.equal(entries.some(entry => entry.path.endsWith('first_mes.txt')), false);
 });
 
 test('stores text without avatar images and bounds old tool results', () => {

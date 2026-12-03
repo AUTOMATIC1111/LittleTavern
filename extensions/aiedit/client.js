@@ -77,6 +77,7 @@ export function createComponent(api) {
         vision: false,
         bookOverride: undefined,
         picking: false,
+        referencesOpen: false,
         controller: null,
         saveQueue: Promise.resolve(),
         loadedCharacterId: null,
@@ -138,6 +139,9 @@ export function createComponent(api) {
       currentBook() {
         return this.bookOverride !== undefined ? this.bookOverride : this.lorebook;
       },
+      isEditedCharacter(id) {
+        return String(id ?? '') === String(this.characterId ?? '');
+      },
       setBook(value) {
         this.bookOverride = value;
         if (typeof this.setLorebook === 'function') this.setLorebook(value);
@@ -161,6 +165,7 @@ export function createComponent(api) {
         this.prompt = '';
         this.input = '';
         this.bookOverride = undefined;
+        this.referencesOpen = false;
         this.loadedCharacterId = null;
         const characterId = String(this.characterId || '');
         if (!characterId) {
@@ -172,7 +177,8 @@ export function createComponent(api) {
           if (token !== this.loadToken) return;
           const saved = settings?.aiedit;
           if (isObject(saved)) {
-            this.sources = normalizeSources(saved.sources);
+            this.sources = normalizeSources(saved.sources)
+              .filter(source => source.chatName || !this.isEditedCharacter(source.characterId));
             this.conversation = Array.isArray(saved.conversation) ? saved.conversation.filter(isObject) : [];
             this.showAvatar = saved.showAvatar !== false;
             this.prompt = this.conversation.length > 0 && typeof saved.prompt === 'string' ? saved.prompt : '';
@@ -495,20 +501,23 @@ export function createComponent(api) {
           includeCharacters: false
         });
         if (!source) return;
-        const cards = await Promise.all(participants.map(async participant => {
-          try {
-            const result = await api.characters.get(participant.id);
-            return result?.character ?? null;
-          } catch {
-            return null;
-          }
-        }));
+        const cards = await Promise.all(participants
+          .filter(participant => !this.isEditedCharacter(participant.id))
+          .map(async participant => {
+            try {
+              const result = await api.characters.get(participant.id);
+              return result?.character ?? null;
+            } catch {
+              return null;
+            }
+          }));
         if (token !== this.loadToken) return;
         for (const card of cards) {
           if (card) this.upsertCharacterSource(card);
         }
       },
       upsertCharacterSource(character) {
+        if (this.isEditedCharacter(character?.id)) return null;
         const key = sourceKey(character.id, '');
         const existing = this.sources.find(source => source.key === key);
         const source = buildCharacterSource({
@@ -528,9 +537,10 @@ export function createComponent(api) {
         this.picking = true;
         this.error = '';
         try {
-          const selection = await api.characters.pickCharacter();
+          const selection = await api.characters.pickCharacter({ excludeCharacterId: this.characterId });
           if (token !== this.loadToken) return;
           if (!selection?.character) return;
+          if (this.isEditedCharacter(selection.character.id)) return;
           const data = await api.characters.get(selection.character.id);
           if (token !== this.loadToken) return;
           if (!data?.character) throw new Error('Character not found');
@@ -653,36 +663,11 @@ export function createComponent(api) {
     },
     template: `
       <div class="ai-edit">
-        <aside class="ai-edit-side">
-          <section class="ui-card ai-edit-sources">
-            <header class="ai-edit-sources-head">
-              <span class="ai-edit-title">References</span>
-              <span class="muted">{{ sourceCount }}</span>
-            </header>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking || !canIncludeCurrentChat" :title="canIncludeCurrentChat ? 'Attach the open chat of this character' : 'Open a saved chat for this character first'" @click="attachCurrentChat">Attach current chat</button>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="attachAnotherCharacter">Attach another character...</button>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(false)">Attach another chat...</button>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(true)">Attach another chat with characters...</button>
-            <ul v-if="sources.length" class="ai-edit-source-list">
-              <li v-for="source in sources" :key="source.key" class="ai-edit-source">
-                <span class="ai-edit-source-text">
-                  <span class="ai-edit-source-label">{{ source.label }}</span>
-                  <span class="muted ai-edit-source-meta">{{ sourceMeta(source) }}</span>
-                </span>
-                <button type="button" class="icon-button is-sm" title="Refresh source" aria-label="Refresh source" :disabled="running" @click="refreshSource(source)">
-                  <span class="icon icon-refresh" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon-button is-sm" title="Remove source" aria-label="Remove source" :disabled="running" @click="removeSource(source)">&times;</button>
-              </li>
-            </ul>
-            <p v-else class="muted ai-edit-empty-side">Attach a character or chat to let the model read it.</p>
-            <label v-if="avatarUrl" class="checkbox ai-edit-option" :title="conversation.length > 0 ? 'Start a new chat to change this' : ''">
-              <input v-model="showAvatar" type="checkbox" :disabled="running || conversation.length > 0" @change="saveState()">
-              <span>Show the avatar to the model</span>
-            </label>
-          </section>
-        </aside>
         <section class="ai-edit-main">
+          <button type="button" class="icon-button is-bordered ai-edit-references-button" :class="{ active: referencesOpen }" :title="referencesOpen ? 'Close references' : 'References'" :aria-label="referencesOpen ? 'Close references' : 'References'" :aria-expanded="referencesOpen" @click="referencesOpen = !referencesOpen">
+            <span v-if="referencesOpen" class="icon icon-close" aria-hidden="true"></span>
+            <span v-else class="icon icon-ai-references" aria-hidden="true"></span>
+          </button>
           <div ref="chatLog" class="ai-edit-messages">
             <p v-if="loading" class="muted ai-edit-welcome">Loading conversation...</p>
             <p v-else-if="!timeline.length" class="muted ai-edit-welcome">Ask the model to fill the card. It can read attached chats and edit the card directly.</p>
@@ -717,6 +702,33 @@ export function createComponent(api) {
             </template>
             <p v-if="error" class="error ai-edit-error">{{ error }}</p>
           </div>
+          <aside v-if="referencesOpen" class="ui-card ai-edit-references" aria-label="References">
+            <header class="ai-edit-sources-head">
+              <span class="ai-edit-title">References</span>
+              <span class="muted">{{ sourceCount }}</span>
+            </header>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking || !canIncludeCurrentChat" :title="canIncludeCurrentChat ? 'Attach the open chat of this character' : 'Open a saved chat for this character first'" @click="attachCurrentChat">Attach current chat</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="attachAnotherCharacter">Attach another character...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(false)">Attach another chat...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(true)">Attach another chat with characters...</button>
+            <ul v-if="sources.length" class="ai-edit-source-list">
+              <li v-for="source in sources" :key="source.key" class="ai-edit-source">
+                <span class="ai-edit-source-text">
+                  <span class="ai-edit-source-label">{{ source.label }}</span>
+                  <span class="muted ai-edit-source-meta">{{ sourceMeta(source) }}</span>
+                </span>
+                <button type="button" class="icon-button is-sm" title="Refresh source" aria-label="Refresh source" :disabled="running" @click="refreshSource(source)">
+                  <span class="icon icon-refresh" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="icon-button is-sm" title="Remove source" aria-label="Remove source" :disabled="running" @click="removeSource(source)">&times;</button>
+              </li>
+            </ul>
+            <p v-else class="muted ai-edit-empty-side">Attach a character or chat to let the model read it.</p>
+            <label v-if="avatarUrl" class="checkbox ai-edit-option" :title="conversation.length > 0 ? 'Start a new chat to change this' : ''">
+              <input v-model="showAvatar" type="checkbox" :disabled="running || conversation.length > 0" @change="saveState()">
+              <span>Show the avatar to the model</span>
+            </label>
+          </aside>
           <form class="composer ai-edit-composer" @submit.prevent="submit">
             <textarea v-autosize="{ maxLines: 8 }" v-model="input" rows="1" aria-label="AI edit message" placeholder="Describe what should change..." :disabled="loading || picking" @keydown.enter.exact.prevent="submit"></textarea>
             <div class="ai-edit-composer-buttons">

@@ -220,6 +220,7 @@ export const charactersMethods = {
     );
     this.referencePickMode = 'character';
     this.referencePickCharacterOnly = characterOnly;
+    this.referencePickExcludeId = String(options?.excludeCharacterId ?? '');
     this.referencePickCharacter = null;
     this.referenceChats = [];
     this.referenceChatsLoading = false;
@@ -228,6 +229,7 @@ export const charactersMethods = {
     for (const [key, value] of Object.entries(REFERENCE_PICK_STATE)) {
       this[key] = typeof value === 'function' ? value({ characterOnly }) : value;
     }
+    if (this.isSmallScreen()) this.chatPanelOpen = false;
     this.loadCharacters().catch(error => {
       this.referenceChatsError = error.message;
     });
@@ -237,12 +239,18 @@ export const charactersMethods = {
   },
   chooseReferenceCharacter(character) {
     if (!this.referencePickMode || !character || character.deleted) return Promise.resolve([]);
+    if (this.referencePickCharacterOnly && this.referencePickExcludeId
+      && String(character.id) === String(this.referencePickExcludeId)) return Promise.resolve([]);
     if (this.referencePickCharacterOnly) {
       this.finishReferencePick({ character, chat: null });
       return Promise.resolve([]);
     }
     this.referencePickCharacter = character;
     this.referencePickMode = 'chat';
+    if (this.isSmallScreen()) {
+      this.characterPanelOpen = false;
+      this.chatPanelOpen = true;
+    }
     this.referenceChats = [];
     this.referenceChatsError = '';
     this.referenceChatsLoading = true;
@@ -277,6 +285,7 @@ export const charactersMethods = {
     this.referencePickPrevious = null;
     this.referencePickMode = '';
     this.referencePickCharacterOnly = false;
+    this.referencePickExcludeId = '';
     this.referencePickCharacter = null;
     this.referenceChats = [];
     this.referenceChatsLoading = false;

@@ -2,6 +2,7 @@ import {
   CARD_FIELDS,
   TARGET_ROOT,
   deleteFile,
+  greetingIndex,
   listEntries,
   readFile,
   replaceInFile,
@@ -154,6 +155,11 @@ function treeText(entries) {
   return entries.map(entry => `${entry.path} (${entry.size} bytes, ${entry.lines} lines)`).join('\n');
 }
 
+function greetingNote(path) {
+  const index = greetingIndex(path);
+  return index === null ? '' : ` (greeting ${index} in the editor)`;
+}
+
 function sourceText(sources) {
   if (!Array.isArray(sources) || sources.length === 0) return 'No source material is attached.';
   const characters = new Map();
@@ -193,8 +199,13 @@ export function systemPrompt(state, options = {}) {
     'Card files:',
     CARD_FIELDS.map(item => `- ${TARGET_ROOT}/${item.file}: ${item.label}`).join('\n'),
     `- ${TARGET_ROOT}/tags.txt: one tag per line`,
-    `- ${TARGET_ROOT}/greetings/1.txt: alternate greeting 1, then 2.txt, 3.txt, and so on`,
+    `- ${TARGET_ROOT}/greetings/N.txt: greeting N in the editor, starting at 1.txt`,
     `- ${TARGET_ROOT}/lorebook.json: optional lorebook object with name, description, scanDepth, wordBudget, recursiveScanning, enabled, and entries. Each entry has id, name, comment, keysText, secondaryKeysText, content, enabled, constant, position, depth, logic, caseSensitive.`,
+    '',
+    'Greeting numbering:',
+    '- Greetings are numbered from 1 in the editor, in the same order as their files.',
+    `- ${TARGET_ROOT}/greetings/1.txt is the first greeting, ${TARGET_ROOT}/greetings/2.txt is the second greeting, and so on.`,
+    `- There is no ${TARGET_ROOT}/greetings/0.txt.`,
     '',
     'Source material:',
     sourceText(state.sources),
@@ -253,19 +264,19 @@ export function executeTool(name, args, state) {
     }
     case 'write_file': {
       writeFile(state, String(value.path ?? ''), value.content);
-      return { result: `Wrote ${value.path}.` };
+      return { result: `Wrote ${value.path}${greetingNote(value.path)}.` };
     }
     case 'replace_in_file': {
       const count = replaceInFile(state, String(value.path ?? ''), value.find, value.replace, value.all === true);
-      return { result: `Replaced ${count} occurrence${count === 1 ? '' : 's'} in ${value.path}.` };
+      return { result: `Replaced ${count} occurrence${count === 1 ? '' : 's'} in ${value.path}${greetingNote(value.path)}.` };
     }
     case 'replace_lines': {
       const count = replaceLines(state, String(value.path ?? ''), value.start, value.end, value.content);
-      return { result: `Replaced ${count} line${count === 1 ? '' : 's'} in ${value.path}.` };
+      return { result: `Replaced ${count} line${count === 1 ? '' : 's'} in ${value.path}${greetingNote(value.path)}.` };
     }
     case 'delete_file': {
       deleteFile(state, String(value.path ?? ''));
-      return { result: `Deleted ${value.path}.` };
+      return { result: `Deleted ${value.path}${greetingNote(value.path)}.` };
     }
     case 'finish': {
       const problems = targetProblems(state);

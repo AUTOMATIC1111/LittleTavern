@@ -157,7 +157,7 @@ export function characterCardFiles(card) {
     files[item.file] = normalizeText(read ? read(card) : card?.[item.field]);
   }
   files['tags.txt'] = Array.isArray(card?.tags) ? card.tags.join('\n') : '';
-  const greetings = Array.isArray(card?.alternate_greetings) ? card.alternate_greetings : [];
+  const greetings = [card?.first_mes ?? '', ...(Array.isArray(card?.alternate_greetings) ? card.alternate_greetings : [])];
   greetings.forEach((greeting, index) => {
     files[`greetings/${index + 1}.txt`] = normalizeText(greeting);
   });

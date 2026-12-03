@@ -536,6 +536,9 @@ test('attaches another character without a chat', async () => {
 
     const picking = app.attachAnotherCharacter();
     await harness.settle();
+    assert.equal(harness.app.referencePickExcludeId, 'iris');
+    assert.deepEqual(await harness.app.chooseReferenceCharacter({ id: 'iris', name: 'Iris' }), []);
+    assert.equal(harness.app.referencePickMode, 'character');
     await harness.app.loadCharacters();
     harness.app.chooseReferenceCharacter(harness.app.characters[0]);
     await picking;
@@ -750,18 +753,43 @@ test('attaches the open character chat from the current-chat button', async () =
 
     assert.equal(app.canIncludeCurrentChat, true);
     await app.attachCurrentChat();
-    assert.equal(app.sources.length, 2);
-    const chatSource = app.sources.find(source => source.chatName);
-    const characterSource = app.sources.find(source => !source.chatName);
+    assert.equal(app.sources.length, 1);
+    const chatSource = app.sources[0];
+    assert.equal(chatSource.chatName, 'Campfire');
     assert.equal(chatSource.path, 'source/iris');
     assert.equal(chatSource.chatFile, 'chat.txt');
     assert.match(chatSource.files['chat.txt'], /Iris reads by the fire/);
-    assert.equal(characterSource.path, 'source/iris');
-    assert.equal(characterSource.files['description.txt'], 'A mage.');
+    assert.equal(chatSource.files['description.txt'], undefined);
 
-    await app.removeSource(characterSource);
     await app.removeSource(chatSource);
     assert.deepEqual(app.sources, []);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('drops a stored source for the edited character', async () => {
+  const env = createBrowserEnvironment();
+  const storage = characterSettings(env, 'iris');
+  storage.value.aiedit = {
+    sources: [
+      { path: 'source/iris', label: 'Iris', characterId: 'iris', chatName: '', files: { 'description.txt': 'A mage.' } },
+      { path: 'source/iris', label: 'Campfire', characterId: 'iris', chatName: 'Campfire', chatFile: 'chat.txt', files: { 'chat.txt': 'Iris reads by the fire.' } }
+    ]
+  };
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    assert.equal(app.sources.length, 1);
+    assert.equal(app.sources[0].chatName, 'Campfire');
+    assert.equal(app.sources[0].files['description.txt'], undefined);
+    assert.equal(app.upsertCharacterSource({ id: 'iris', name: 'Iris' }), null);
   } finally {
     await ext.close();
     await harness.dispose();

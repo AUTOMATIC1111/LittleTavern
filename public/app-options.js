@@ -215,6 +215,7 @@ export const appOptions = {
       characterTokenRun: 0,
       referencePickMode: '',
       referencePickCharacterOnly: false,
+      referencePickExcludeId: '',
       referencePickCharacter: null,
       referenceChats: [],
       referenceChatsLoading: false,

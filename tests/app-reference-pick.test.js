@@ -55,6 +55,40 @@ test('picks a reference chat through the sidebars and restores them', async () =
   }
 });
 
+test('switches between the reference sidebars on small screens', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    characterRoute(harness.env);
+    harness.env.window.matchMedia = () => ({
+      matches: true,
+      media: '(max-width: 900px)',
+      addEventListener() {},
+      removeEventListener() {}
+    });
+    harness.app.characterPanelOpen = false;
+    harness.app.chatPanelOpen = false;
+
+    const picking = harness.app.extensionPickCharacterChat();
+    assert.equal(harness.app.referencePickMode, 'character');
+    assert.equal(harness.app.characterPanelOpen, true);
+    assert.equal(harness.app.chatPanelOpen, false);
+
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    assert.equal(harness.app.referencePickMode, 'chat');
+    assert.equal(harness.app.characterPanelOpen, false);
+    assert.equal(harness.app.chatPanelOpen, true);
+
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    const selection = await picking;
+    assert.equal(selection.chat.name, 'Campfire');
+    assert.equal(harness.app.characterPanelOpen, false);
+    assert.equal(harness.app.chatPanelOpen, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('cancels the reference pick from the sidebars', async () => {
   const harness = createAppHarness({ mount: false });
   try {

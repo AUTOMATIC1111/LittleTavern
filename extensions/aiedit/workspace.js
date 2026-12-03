@@ -5,7 +5,6 @@ export const CARD_FIELDS = [
   { file: 'description.txt', field: 'description', label: 'Description' },
   { file: 'personality.txt', field: 'personality', label: 'Personality' },
   { file: 'scenario.txt', field: 'scenario', label: 'Scenario' },
-  { file: 'first_mes.txt', field: 'first_mes', label: 'First greeting' },
   { file: 'mes_example.txt', field: 'mes_example', label: 'Example messages' },
   { file: 'system_prompt.txt', field: 'system_prompt', label: 'System prompt' },
   { file: 'post_history_instructions.txt', field: 'post_history_instructions', label: 'Post-history instructions' },
@@ -18,6 +17,16 @@ export const CARD_FIELDS = [
 const TEXT_FILES = new Map(CARD_FIELDS.map(item => [`${TARGET_ROOT}/${item.file}`, item]));
 const SPECIAL_FILES = new Set([`${TARGET_ROOT}/tags.txt`, `${TARGET_ROOT}/lorebook.json`]);
 const GREETING_PATTERN = new RegExp(`^${TARGET_ROOT}/greetings/(\\d{1,2})\\.txt$`);
+const GREETING_ZERO = new RegExp(`^${TARGET_ROOT}/greetings/0+\\.txt$`);
+const FIRST_MES_PATH = `${TARGET_ROOT}/first_mes.txt`;
+
+function greetingStartError() {
+  return new Error('Greeting files start at 1. character/greetings/1.txt is the first greeting.');
+}
+
+function firstMesMovedError() {
+  return new Error('character/first_mes.txt was replaced by character/greetings/1.txt.');
+}
 
 export function normalizeText(value) {
   return String(value ?? '').replace(/\r\n?/g, '\n');
@@ -77,7 +86,7 @@ function numberOrNull(input) {
 }
 
 function greetingList(form) {
-  return Array.isArray(form?.alternate_greetings) ? form.alternate_greetings : [];
+  return [form?.first_mes ?? '', ...(Array.isArray(form?.alternate_greetings) ? form.alternate_greetings : [])];
 }
 
 export function normalizeLorebookDraft(value) {
@@ -193,6 +202,8 @@ export function readFile(state, path, start = 1, count = 200) {
   let content;
   if (isTargetPath(path)) content = targetContent(state, path);
   else if (isSourcePath(path)) content = sourceFileContent(state, path);
+  else if (path === FIRST_MES_PATH) throw firstMesMovedError();
+  else if (GREETING_ZERO.test(path)) throw greetingStartError();
   else throw new Error(`Unknown file: ${path}`);
   if (content === null) throw new Error(`File not found: ${path}`);
   const lines = normalizeText(content).split('\n');
@@ -250,6 +261,8 @@ export function searchFiles(state, query, options = {}) {
 function assertTargetPath(path) {
   if (!isTargetPath(path)) {
     if (isSourcePath(path)) throw new Error(`${path} is read-only`);
+    if (path === FIRST_MES_PATH) throw firstMesMovedError();
+    if (GREETING_ZERO.test(path)) throw greetingStartError();
     throw new Error(`Unknown target file: ${path}`);
   }
 }
@@ -293,9 +306,13 @@ export function writeFile(state, path, content) {
   if (index > list.length + 1) {
     throw new Error(`Write ${greetingPath(list.length + 1)} next to keep greetings in order`);
   }
+  if (index === 1) {
+    state.form.first_mes = text;
+    return;
+  }
   if (!Array.isArray(state.form.alternate_greetings)) state.form.alternate_greetings = [];
-  if (index === state.form.alternate_greetings.length + 1) state.form.alternate_greetings.push(text);
-  else state.form.alternate_greetings[index - 1] = text;
+  if (index === list.length + 1) state.form.alternate_greetings.push(text);
+  else state.form.alternate_greetings[index - 2] = text;
 }
 
 export function replaceInFile(state, path, find, replace, all = false) {
@@ -349,7 +366,9 @@ export function deleteFile(state, path) {
   const index = greetingIndex(path);
   const list = greetingList(state.form);
   if (index > list.length) throw new Error(`File not found: ${path}`);
-  state.form.alternate_greetings.splice(index - 1, 1);
+  const remaining = list.filter((greeting, offset) => offset !== index - 1);
+  state.form.first_mes = remaining[0] ?? '';
+  state.form.alternate_greetings = remaining.slice(1);
 }
 
 export function targetProblems(state) {

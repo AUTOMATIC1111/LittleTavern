@@ -4896,6 +4896,61 @@ small {
     font-size: 0.55rem;
   }
 
+  .character-edit-scroll .edit-tab-content {
+    min-height: calc(100dvh - var(--topbar-height));
+  }
+
+  .character-edit-scroll form.character-edit-fill {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .character-edit-fill .edit-tab-content {
+    display: block;
+    flex: none;
+    min-height: 0;
+  }
+
+  .character-tab-fill {
+    display: block;
+    flex: none;
+    min-height: 0;
+  }
+
+  .character-tab-fill > * {
+    flex: none;
+    min-height: 0;
+  }
+
+  .character-edit-fill .character-edit-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "avatar actions";
+    gap: 0.6rem;
+  }
+
+  .character-edit-fill .character-edit-head .avatar-editor {
+    justify-content: flex-start;
+    align-self: center;
+  }
+
+  .character-edit-fill .character-edit-head .avatar-large {
+    width: 52px;
+    height: 52px;
+    font-size: 1.3rem;
+  }
+
+  .character-edit-fill .character-edit-info {
+    display: none;
+  }
+
+  .character-edit-fill .character-edit-actions {
+    flex-wrap: wrap;
+  }
+
+  .character-edit-fill .character-edit-actions > .character-id {
+    display: none;
+  }
+
   .topbar-account {
     display: none;
   }
