@@ -1,0 +1,334 @@
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.field-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+textarea.auto-grow {
+  overflow: hidden;
+  resize: none;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+label > span {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-head > span:first-child {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.field-count {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.editable-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.editable-picker-combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.editable-picker-input {
+  display: flex;
+  align-items: center;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.editable-picker-input:focus-within {
+  border-color: var(--accent);
+}
+
+.editable-picker-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.editable-picker-input input:focus-visible {
+  outline: none;
+}
+
+.editable-picker-refresh {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.editable-picker-refresh:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.editable-picker-refresh:disabled,
+.editable-picker-refresh.loading {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.editable-picker-refresh .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.editable-picker-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.editable-picker-toggle:hover {
+  color: var(--text);
+}
+
+.editable-picker-toggle .icon {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.editable-picker-toggle.open .icon {
+  transform: rotate(-90deg);
+}
+
+.editable-picker-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 0.15rem;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.3rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.editable-picker-menu.drop-up {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+}
+
+.editable-picker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editable-picker-option:hover {
+  background: rgba(122, 162, 247, 0.075);
+}
+
+.editable-picker-option.active {
+  background: var(--accent-soft);
+}
+
+.editable-picker-description {
+  color: var(--muted);
+  font-size: 0.68rem;
+  word-break: break-all;
+}
+
+.connection-test-actions {
+  display: flex;
+}
+
+.connection-test {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius);
+  background: rgba(158, 206, 106, 0.08);
+  font-size: 0.78rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.connection-test.error {
+  border-color: var(--danger-border);
+  background: rgba(247, 118, 142, 0.1);
+  color: var(--danger);
+}
+
+.connection-test p {
+  margin: 0;
+}
+
+.connection-test-title {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.model-parameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.model-parameters > span {
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 17, 21, 0.45);
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+
+input[readonly] {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+}
+
+.checkbox input {
+  width: auto;
+}
+
+.connection-category {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.connection-category-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-form .settings-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.connection-merge-card {
+  display: block;
+}
+
+.connection-merge-options {
+  justify-content: flex-start;
+  margin-top: 0.65rem;
+}
+
+.secret-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.secret-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-clear {
+  flex: none;
+}
+
+.secret-clear.active {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.connection-form input:-webkit-autofill,
+.connection-form input:-webkit-autofill:hover,
+.connection-form input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-input) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+.connection-form input:autofill {
+  background: var(--surface-input);
+  color: var(--text);
+}
+

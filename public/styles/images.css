@@ -1,0 +1,447 @@
+.imagegen-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.imagegen-profile-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.imagegen-profile-toolbar select {
+  flex: 1;
+  min-width: 200px;
+}
+
+.imagegen-profile-row,
+.imagegen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.imagegen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.imagegen-field textarea {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.imagegen-field small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.imagegen-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.imagegen-checkbox input {
+  width: auto;
+}
+
+.imagegen-clear-secret {
+  align-self: flex-start;
+}
+
+.imagegen-section-title {
+  margin: 0.35rem 0 0;
+}
+
+.imagegen-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.message-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.message-image {
+  position: relative;
+}
+
+.message-image-open {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  line-height: 0;
+  cursor: zoom-in;
+}
+
+.message-image img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(360px, 100%);
+  max-height: 320px;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.message-image-remove,
+.message-image-fullsize,
+.message-image-model {
+  position: absolute;
+  top: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: rgba(15, 17, 21, 0.68);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.message-image-remove {
+  right: 6px;
+}
+
+.message-image-fullsize {
+  right: 38px;
+}
+
+.message-image-model {
+  left: 6px;
+}
+
+.message-image:hover .message-image-remove,
+.message-image:focus-within .message-image-remove,
+.message-image:hover .message-image-fullsize,
+.message-image:focus-within .message-image-fullsize,
+.message-image:hover .message-image-model,
+.message-image:focus-within .message-image-model,
+.message-image-fullsize.active,
+.message-image-model.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message-image-remove:hover {
+  color: var(--danger);
+}
+
+.message-image-fullsize:hover,
+.message-image-fullsize.active,
+.message-image-model:hover,
+.message-image-model.active {
+  color: var(--accent-strong);
+}
+
+.message-image-remove:disabled,
+.message-image-fullsize:disabled,
+.message-image-model:disabled {
+  color: var(--text);
+  cursor: default;
+}
+
+.message-image:hover .message-image-remove:disabled,
+.message-image:focus-within .message-image-remove:disabled,
+.message-image:hover .message-image-fullsize:disabled,
+.message-image:focus-within .message-image-fullsize:disabled,
+.message-image:hover .message-image-model:disabled,
+.message-image:focus-within .message-image-model:disabled {
+  opacity: 0.35;
+}
+
+.message-image-remove .icon,
+.message-image-fullsize .icon,
+.message-image-model .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.message-image.fullsize {
+  max-width: 100%;
+}
+
+.message-image.fullsize img {
+  max-width: 100%;
+  max-height: none;
+}
+
+.image-dialog-backdrop {
+  z-index: 130;
+}
+
+.image-dialog {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 96vw;
+  max-height: 94vh;
+}
+
+.image-dialog img {
+  display: block;
+  max-width: 94vw;
+  max-height: 92vh;
+  border-radius: var(--radius-lg);
+  object-fit: contain;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.image-dialog-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 2;
+  background: rgba(15, 17, 21, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.image-tab-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.image-tab-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.image-tab-prompt-label {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.image-tab-prompt-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.image-tab-ratio-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.image-tab-ratio {
+  padding: 0.12rem 0.4rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.image-tab-ratio:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.image-tab-ratio.active {
+  background: var(--primary-bg);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.image-tab-prompt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.image-tab-prompt-panel:focus-within {
+  border-color: var(--muted);
+}
+
+.image-tab-reasoning {
+  max-height: 26vh;
+  margin: 0;
+  padding: 0 0 0.55rem;
+  overflow-y: auto;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.image-tab-prompt-text {
+  width: 100%;
+  min-height: 140px;
+  padding: 0;
+  resize: vertical;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.image-tab-prompt-text:focus-visible {
+  border: 0;
+}
+
+.image-tab-prompt-text[readonly] {
+  opacity: 0.88;
+}
+
+.image-tab-image {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.image-tab-image-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.image-tab-frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image-tab-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  overflow: hidden;
+}
+
+.image-tab-canvas.placeholder {
+  border: 1px dashed var(--border);
+  background-color: rgba(35, 42, 52, 0.18);
+  background-image:
+    linear-gradient(rgba(122, 162, 247, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(122, 162, 247, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.image-tab-canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-tab-image-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  line-height: 0;
+  cursor: zoom-in;
+}
+
+.image-tab-generating {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+  transform: translateX(-50%);
+  color: var(--text);
+  font-size: 0.78rem;
+  background: rgba(15, 17, 21, 0.38);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.image-tab-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.image-tab-nav {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+  transition: opacity 0.1s ease;
+}
+
+.image-tab-nav:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.image-tab-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
+}
+
+.image-tab-nav-prev .icon {
+  transform: rotate(180deg);
+}
+
+.image-tab-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+

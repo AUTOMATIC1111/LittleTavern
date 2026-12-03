@@ -1,0 +1,305 @@
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: relative;
+  z-index: 40;
+  height: var(--topbar-height);
+  flex: 0 0 var(--topbar-height);
+  display: grid;
+  grid-template-columns: 22% minmax(0, 56%) 22%;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-side {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0 1rem;
+}
+
+.topbar-side-right {
+  justify-content: flex-end;
+  gap: 0.15rem;
+}
+
+.topbar-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.tab {
+  height: 46px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  padding: 0 0.45rem;
+  min-width: 48px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tab-label {
+  display: block;
+  user-select: none;
+}
+
+.tab.active {
+  position: relative;
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
+}
+
+.temporary-tabs {
+  display: flex;
+  align-items: flex-end;
+  margin-left: auto;
+}
+
+.tab-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tab-temporary-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+
+.tab-temporary {
+  border: 1px dashed rgba(122, 162, 247, 0.45);
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--accent-strong);
+}
+
+.tab-temporary-wrap:hover .tab-temporary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tab-temporary.active,
+.tab-temporary-wrap:hover .tab-temporary.active {
+  border-color: rgba(122, 162, 247, 0.45);
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.tab-temporary-wrap .tab-icon {
+  transition: opacity 0.1s ease;
+}
+
+.tab-temporary-wrap:hover .tab-icon {
+  opacity: 0;
+}
+
+.tab-temporary-close {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent-strong);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.1s ease, background-color 0.1s ease;
+}
+
+.tab-temporary-wrap:hover .tab-temporary-close,
+.tab-temporary-close:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tab-temporary-close:hover {
+  background: var(--accent-soft);
+}
+
+.tab-temporary-close .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.temporary-tab {
+  overflow: hidden;
+}
+
+.topbar-account {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.profile-chip {
+  max-width: 16ch;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  padding: 0.3rem 0.45rem;
+  min-width: 48px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  transition: opacity 0.1s ease;
+}
+
+.topbar-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transition: opacity 0.1s ease var(--disabled-dim-delay);
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tavern-chat-width, 56%) minmax(0, 1fr);
+}
+
+.chat-sidebar,
+.character-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: rgba(26, 31, 39, 0.6);
+}
+
+html.tavern-panes-baked .main-pane,
+html.tavern-panes-baked .chat-sidebar,
+html.tavern-panes-baked .character-sidebar {
+  position: relative;
+  isolation: isolate;
+}
+
+html.tavern-panes-baked .main-pane {
+  background-color: rgba(15, 17, 21, 0.7);
+}
+
+html.tavern-panes-baked .chat-sidebar,
+html.tavern-panes-baked .character-sidebar {
+  background-color: rgba(26, 31, 39, 0.6);
+}
+
+html.tavern-panes-baked .main-pane::before,
+html.tavern-panes-baked .chat-sidebar::before,
+html.tavern-panes-baked .character-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+html.tavern-panes-baked .main-pane::before {
+  background-image: linear-gradient(rgba(15, 17, 21, 0.7), rgba(15, 17, 21, 0.7)), var(--tavern-blurred-background-image);
+}
+
+html.tavern-panes-baked .chat-sidebar::before,
+html.tavern-panes-baked .character-sidebar::before {
+  background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
+}
+
+@keyframes tavern-background-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+html.tavern-background-fade .main-pane::before,
+html.tavern-background-fade .chat-sidebar::before,
+html.tavern-background-fade .character-sidebar::before,
+html.tavern-background-fade .chat-column::before {
+  animation: tavern-background-fade 400ms ease;
+}
+
+.chat-column {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-sidebar {
+  flex: 1;
+  border-right: 1px solid var(--border);
+}
+
+.character-sidebar {
+  grid-column: 3;
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.character-sidebar .panel-body {
+  overflow-x: hidden;
+}
+
+.main-pane {
+  grid-column: 2;
+}
+

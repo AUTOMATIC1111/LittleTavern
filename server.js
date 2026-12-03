@@ -33,6 +33,7 @@ import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefe
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { serializeByKey } from './lib/serialize.js';
+import { createBaseStyleReader } from './lib/styles.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.js';
@@ -95,18 +96,7 @@ const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 32 * 1024 * 1024;
 
-let baseStylesCache = null;
-
-async function readBaseStyles() {
-  const target = path.join(PUBLIC_ROOT, 'style.css');
-  const stats = await fs.stat(target);
-  if (baseStylesCache && baseStylesCache.mtimeMs === stats.mtimeMs && baseStylesCache.size === stats.size) {
-    return baseStylesCache.css;
-  }
-  const css = await fs.readFile(target, 'utf8');
-  baseStylesCache = { mtimeMs: stats.mtimeMs, size: stats.size, css };
-  return css;
-}
+const readBaseStyles = createBaseStyleReader(path.join(PUBLIC_ROOT, 'styles'));
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -1715,7 +1705,7 @@ async function handleApi(request, response, pathname) {
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
-    if (url.pathname === '/style.css') {
+    if (url.pathname === '/styles/style.css') {
       await serveStyles(request, response);
       return;
     }

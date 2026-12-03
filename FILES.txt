@@ -2,13 +2,14 @@ TESTING.md: concise test running and test authoring instructions
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
-server.js: HTTP server, API routes including loopback-only public extension routes, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated aliased font face CSS, declared font family listing, resolved font file serving, arbitrary replacement font family resolution, font refresh and clear routes, wasm MIME type, graceful shutdown, static file serving, and extension module serving that hides server.js and test directories
+server.js: HTTP server, API routes including loopback-only public extension routes, character trash with group reference cleanup, health check, extension asset and shared font prefetch at startup, generated aliased font face CSS, declared font family listing, resolved font file serving, arbitrary replacement font family resolution, font refresh and clear routes, wasm MIME type, graceful shutdown, static file serving, inlined base stylesheet serving, and extension module serving that hides server.js and test directories
 lib/users.js: user registry validation, handles, per-user directory setup
 lib/paths.js: storage root, user handle validation, user and character directory paths
 lib/http.js: shared request body reading, JSON and buffer response helpers, and response compression
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/serialize.js: serialized async task queue keyed by string
+lib/styles.js: base stylesheet @import inlining with cycle and path guards, per-file change detection, and cached concatenated CSS
 lib/asset-cache.js: extension-declared asset download with sha256 verification, shared font download with signature checks, cache paths, and background prefetch
 lib/assets.js: asset revision, etag, and file removal helpers
 lib/normalize.js: unique-by-name and option-list normalization helpers
@@ -43,6 +44,8 @@ public/app.js: Vue app creation, global error reporting, component registration 
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/avatar-crop.js: shared round avatar crop normalization, focus position and zoom clamping, object-position transform, cover size, cursor-anchored zoom helpers, and crop mapping between differently shaped images
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
+public/styles/style.css: base stylesheet entry point inside the styles directory, a list of relative @imports resolved and inlined by the server while remaining valid for static serving
+public/styles/*.css: base stylesheet sections in source order, from tokens and icons through shell, chat, messages, markdown, settings, character, images, toasts, and final overrides
 public/app-options.js: Vue app data, remaining display and action methods including inline macro display splitting with leading hidden tag and blank line whitespace removal, extension avatar overrides, motion preference tracking, quick pin controller provide, and assembled computed, watch, and method groups
 public/code-blocks.js: fenced code block download, copy, and collapse actions with filename hints and clipboard fallback
 public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor with extension tab dirty, revertable, apply, and revert hooks, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, unsaved editor discard confirmation, paging, token counts, and import methods and computed state
@@ -323,6 +326,7 @@ tests/extension-tabs.test.js: manifest-declared tabs, in-place content resolutio
 tests/file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
 tests/chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
 tests/generation-runner.test.js: streamed round metadata, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
+tests/styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
 tests/support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
 tests/support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 tests/support/chat-fixture.js: shared chat harness state and save route fixtures

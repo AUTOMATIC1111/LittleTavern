@@ -1,0 +1,109 @@
+/* Changed field highlight */
+.ui-card.changed-field,
+.option-card.changed-field,
+.override-card.changed-field {
+  border-color: var(--warning-border);
+}
+
+.segmented.changed-field .segmented-btn.active {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.option-card.changed-field > .settings-option-text {
+  color: var(--text);
+}
+
+.option-card.changed-field .settings-option-title {
+  color: var(--warning);
+}
+
+.author-note-depth.changed-field {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.text-style-toggle.changed-field {
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.action-button-row.changed-field {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--warning-border);
+  background: var(--warning-soft);
+}
+
+.action-button-row.changed-field.is-dragging {
+  background: transparent;
+}
+
+.action-button-row.changed-field .action-button-name {
+  color: var(--warning);
+}
+
+.settings-panel-head.changed-field h3,
+.settings-panel-head.changed-field .settings-panel-current {
+  color: var(--warning);
+}
+
+.override-card.changed-field .persona-override-name,
+.override-card.changed-field .context-override-name {
+  color: var(--warning);
+}
+
+.greeting-card.changed-field {
+  border-color: var(--warning-border);
+  background: rgba(224, 175, 104, 0.08);
+}
+
+.greeting-card.changed-field .greeting-snippet {
+  color: var(--warning);
+}
+
+.changed-field > span,
+.changed-field .field-head > span:first-child {
+  color: var(--warning);
+}
+
+.changed-field input[type="checkbox"] {
+  accent-color: var(--warning);
+}
+
+.changed-field > input:not([type="checkbox"]),
+.changed-field > textarea,
+.changed-field > select,
+.changed-field .secret-field input,
+.changed-field .slider-input,
+.changed-field .editable-picker-input {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.changed-field .slider-input-range::-webkit-slider-runnable-track,
+.changed-field .slider-input-range::-moz-range-track {
+  background: var(--warning-border);
+}
+
+.changed-field .slider-input-range::-webkit-slider-thumb,
+.changed-field .slider-input-range::-moz-range-thumb {
+  background: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning-border);
+}
+
+.changed-field .slider-input-range::-moz-range-progress {
+  background: var(--warning);
+}
+
+.context-block.changed-field,
+.context-prompt.changed-field {
+  border-color: var(--warning);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--panel-raised);
+}
+
+.context-block.changed-field.is-dragging,
+.context-prompt.changed-field.is-dragging {
+  background: var(--panel-raised);
+}
+
+

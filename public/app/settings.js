@@ -290,17 +290,17 @@ export const settingsMethods = {
     }
   },
   reloadStylesheet() {
-    const link = document.querySelector('link[rel="stylesheet"][href^="/style.css"]');
+    const link = document.querySelector('link[rel="stylesheet"][href^="/styles/style.css"]');
     if (!link) return;
     const container = link.parentNode;
     for (const pending of container.querySelectorAll('link[data-stylesheet-refresh]')) pending.remove();
     const next = link.cloneNode();
-    next.href = `/style.css?refresh=${Date.now()}`;
+    next.href = `/styles/style.css?refresh=${Date.now()}`;
     next.dataset.stylesheetRefresh = '';
     next.addEventListener('load', () => {
       if (!next.isConnected) return;
       delete next.dataset.stylesheetRefresh;
-      for (const other of container.querySelectorAll('link[rel="stylesheet"][href^="/style.css"]')) {
+      for (const other of container.querySelectorAll('link[rel="stylesheet"][href^="/styles/style.css"]')) {
         if (other !== next) other.remove();
       }
     }, { once: true });
