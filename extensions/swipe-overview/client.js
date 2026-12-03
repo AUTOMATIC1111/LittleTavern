@@ -1,0 +1,347 @@
+function countWords(text) {
+  const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
+  return matches ? matches.length : 0;
+}
+
+function objectValue(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
+export function swipeOverviewEntries(message) {
+  const swipes = Array.isArray(message?.swipes) ? message.swipes : [];
+  const infos = Array.isArray(message?.swipe_info) ? message.swipe_info : [];
+  const current = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
+  return swipes.map((text, index) => {
+    const info = objectValue(infos[index]) || {};
+    const extra = objectValue(info.extra) || {};
+    const speaker = objectValue(extra.speaker);
+    const messageParts = objectValue(message?.extra)?.parts;
+    const parts = Array.isArray(extra.parts) && extra.parts.length > 0
+      ? extra.parts
+      : (index === current && Array.isArray(messageParts) && messageParts.length > 0 ? messageParts : null);
+    return {
+      index,
+      text: String(text ?? ''),
+      parts,
+      words: countWords(text),
+      date: typeof info.send_date === 'string' ? info.send_date : (typeof message?.send_date === 'string' ? message.send_date : ''),
+      speaker: typeof speaker?.name === 'string' ? speaker.name : '',
+      speakerId: typeof speaker?.id === 'string' ? speaker.id : '',
+      model: typeof extra.model === 'string' ? extra.model : '',
+      reasoning: typeof extra.reasoning === 'string'
+        ? extra.reasoning
+        : (typeof extra.reasoning_content === 'string' ? extra.reasoning_content : '')
+    };
+  });
+}
+
+export function currentSwipeIndex(message) {
+  const length = Array.isArray(message?.swipes) ? message.swipes.length : 0;
+  const value = message?.swipe_id;
+  if (!Number.isInteger(value) || value < 0 || value >= length) return 0;
+  return value;
+}
+
+export function swipeCounterIndex(target) {
+  const counter = target && typeof target.closest === 'function' ? target.closest('.swipes') : null;
+  if (!counter || typeof counter.closest !== 'function') return null;
+  const article = counter.closest('[data-message-index]');
+  if (!article || typeof article.getAttribute !== 'function') return null;
+  const index = Number(article.getAttribute('data-message-index'));
+  return Number.isInteger(index) && index >= 0 ? index : null;
+}
+
+export function swipeEntryBlocks(entry, cleanText = text => text) {
+  const blocks = [];
+  let buffer = '';
+  const flushText = () => {
+    if (!buffer) return;
+    const text = String(cleanText(buffer) ?? '').trim();
+    buffer = '';
+    if (text) blocks.push({ type: 'text', text });
+  };
+  if (Array.isArray(entry?.parts) && entry.parts.length > 0) {
+    entry.parts.forEach((part, partIndex) => {
+      if (!part || typeof part !== 'object') return;
+      if (part.type === 'text') {
+        buffer += String(part.text ?? '');
+        return;
+      }
+      if (part.type !== 'tool' || part.hidden === true) return;
+      flushText();
+      blocks.push({ type: 'tool', part, partIndex });
+    });
+  } else {
+    buffer = String(entry?.text ?? '');
+  }
+  flushText();
+  return blocks;
+}
+
+export const swipeOverviewTemplate = `
+  <div class="tab-scroll swipe-overview">
+    <header class="swipe-overview-head">
+      <div class="swipe-overview-title">
+        <h2>Swipes</h2>
+        <span v-if="entries.length" class="badge badge-plain">{{ entries.length }}</span>
+      </div>
+      <p v-if="message" class="swipe-overview-subline">{{ summary }}</p>
+    </header>
+
+    <div v-if="!entries.length" class="swipe-overview-empty">
+      <p class="muted">This message no longer has swipes.</p>
+    </div>
+
+    <div v-else class="swipe-overview-list">
+      <article
+        v-for="entry in renderedEntries"
+        :key="entry.index"
+        :ref="'swipe' + entry.index"
+        class="message swipe-overview-message"
+        :class="{ current: entry.index === currentIndex }"
+        @click="selectEntry($event, entry.index)"
+      >
+        <div class="message-gutter">
+          <span class="avatar" :class="{ 'avatar-image': showAvatar(entry) }">
+            <img v-if="showAvatar(entry)" :src="avatarUrl(entry)" alt="" @error="markAvatarFailed(entry)">
+            <template v-else>{{ avatarInitial(entry) }}</template>
+          </span>
+          <div class="message-gutter-meta">
+            <span class="message-number">#{{ messageNumber }}</span>
+            <div class="swipe-nav">
+              <span aria-hidden="true"></span>
+              <div class="swipes" :aria-label="(entry.index + 1) + ' of ' + entries.length">
+                <span>{{ entry.index + 1 }}</span>
+                <hr class="swipe-rule" aria-hidden="true">
+                <span>{{ entries.length }}</span>
+              </div>
+              <span aria-hidden="true"></span>
+              <button
+                v-if="entries.length > 1"
+                type="button"
+                class="swipe-overview-delete"
+                title="Delete this swipe"
+                aria-label="Delete this swipe"
+                :disabled="busy"
+                @click.stop="remove(entry.index)"
+              >
+                <span class="icon icon-delete" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="message-main">
+          <header class="message-header">
+            <span class="message-name">{{ entry.name }}</span>
+            <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
+            <span class="message-time">{{ formatDate(entry.date) }}</span>
+          </header>
+
+          <details v-if="entry.reasoning" class="swipe-overview-reasoning">
+            <summary>
+              <span class="icon icon-chevron" aria-hidden="true"></span>
+              <span>Reasoning</span>
+            </summary>
+            <div class="reasoning-block">
+              <div class="markdown-content reasoning-body" v-html="entry.reasoningHtml"></div>
+            </div>
+          </details>
+
+          <template v-for="(block, blockIndex) in entry.blocks" :key="blockIndex">
+            <div v-if="block.type === 'text'" class="markdown-content message-body" v-html="block.html"></div>
+            <component
+              v-else
+              :is="block.component"
+              :part="block.part"
+              :part-index="block.partIndex"
+              :message="message"
+              :index="index"
+              :message-number="index"
+              v-bind="block.bindings"
+            ></component>
+          </template>
+        </div>
+      </article>
+    </div>
+  </div>
+`;
+
+export async function setup(api) {
+  const SwipeOverviewTab = {
+    props: ['index'],
+    template: swipeOverviewTemplate,
+    data() {
+      return {
+        selecting: null,
+        deleting: null,
+        failedAvatars: {}
+      };
+    },
+    mounted() {
+      this.$nextTick(() => this.scrollToCurrent());
+    },
+    computed: {
+      message() {
+        const messages = api.messages.get();
+        if (!Array.isArray(messages) || !Number.isInteger(this.index)) return null;
+        return messages[this.index] || null;
+      },
+      entries() {
+        return swipeOverviewEntries(this.message);
+      },
+      renderedEntries() {
+        const tools = new Map(api.tools.list().map(tool => [tool.name, tool]));
+        return this.entries.map(entry => ({
+          ...entry,
+          name: this.entryName(entry),
+          blocks: this.entryBlocks(entry, tools),
+          reasoningHtml: entry.reasoning ? api.ui.renderMarkdown(entry.reasoning) : ''
+        }));
+      },
+      currentIndex() {
+        return currentSwipeIndex(this.message);
+      },
+      messageNumber() {
+        return String(this.index + 1).padStart(3, '0');
+      },
+      chat() {
+        return api.chat.get();
+      },
+      busy() {
+        return api.activity.busy.value || this.deleting !== null;
+      },
+      summary() {
+        const speaker = this.entryName({ speaker: '' });
+        return `${speaker} · message #${this.messageNumber} · ${this.entries.length} swipes`;
+      }
+    },
+    methods: {
+      entryBlocks(entry, tools) {
+        return swipeEntryBlocks(entry, text => api.tools.stripInline(text))
+          .map(block => {
+            if (block.type === 'text') return { ...block, html: api.ui.renderMarkdown(block.text) };
+            const tool = tools.get(block.part.name);
+            if (!tool?.component) return null;
+            const preview = Boolean(tool.component.props && tool.component.props.preview);
+            return {
+              ...block,
+              component: tool.component,
+              bindings: preview ? { preview: true } : {}
+            };
+          })
+          .filter(Boolean);
+      },
+      entryName(entry) {        const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
+        if (speaker) return speaker;
+        const name = typeof this.message?.name === 'string' ? this.message.name.trim() : '';
+        if (name) return name;
+        return this.chat?.characterName || 'Character';
+      },
+      speakerId(entry) {
+        if (entry.speakerId) return entry.speakerId;
+        if (this.message?.is_user) return '';
+        const chat = this.chat;
+        if (!chat) return '';
+        const characters = Array.isArray(chat.characters) ? chat.characters : [];
+        if (characters.length === 0) return chat.characterId || '';
+        const name = this.entryName(entry);
+        const match = characters.find(item => (
+          item.name === name || (Array.isArray(item.aliases) && item.aliases.includes(name))
+        ));
+        return match?.id || chat.characterId || '';
+      },
+      avatarKey(entry) {
+        return this.speakerId(entry) || 'unknown';
+      },
+      avatarUrl(entry) {
+        const id = this.speakerId(entry);
+        return id ? `/api/characters/${encodeURIComponent(id)}/avatar` : '';
+      },
+      showAvatar(entry) {
+        return Boolean(this.speakerId(entry)) && !this.failedAvatars[this.avatarKey(entry)];
+      },
+      markAvatarFailed(entry) {
+        const key = this.avatarKey(entry);
+        this.failedAvatars = { ...this.failedAvatars, [key]: true };
+      },
+      avatarInitial(entry) {
+        return String(this.entryName(entry)).trim().charAt(0).toUpperCase() || '?';
+      },
+      formatDate(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString();
+      },
+      scrollToCurrent() {
+        const ref = this.$refs[`swipe${this.currentIndex}`];
+        const element = Array.isArray(ref) ? ref[0] : ref;
+        if (element && typeof element.scrollIntoView === 'function') {
+          element.scrollIntoView({ block: 'nearest' });
+        }
+      },
+      selectEntry(event, swipeIndex) {
+        const target = event.target;
+        if (target && typeof target.closest === 'function' && target.closest('a, button, summary, input, select, textarea, label, details')) {
+          return;
+        }
+        const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+          ? window.getSelection()
+          : null;
+        if (selection && !selection.isCollapsed && String(selection.toString()).trim()) return;
+        this.choose(swipeIndex);
+      },
+      async choose(swipeIndex) {
+        if (this.selecting !== null || this.deleting !== null || api.activity.busy.value) return;
+        if (swipeIndex === this.currentIndex) return;
+        const message = api.messages.get()[this.index];
+        if (!message || !Array.isArray(message.swipes)) return;
+        if (swipeIndex < 0 || swipeIndex >= message.swipes.length) return;
+        this.selecting = swipeIndex;
+        try {
+          await api.messages.selectSwipe(this.index, swipeIndex);
+        } catch (error) {
+          api.ui.notify(error.message);
+        } finally {
+          this.selecting = null;
+        }
+      },
+      async remove(swipeIndex) {
+        if (this.deleting !== null || this.selecting !== null || api.activity.busy.value) return;
+        const message = api.messages.get()[this.index];
+        if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
+        if (swipeIndex < 0 || swipeIndex >= message.swipes.length) return;
+        this.deleting = swipeIndex;
+        try {
+          await api.messages.deleteSwipe(this.index, swipeIndex);
+        } catch (error) {
+          api.ui.notify(error.message);
+        } finally {
+          this.deleting = null;
+        }
+      }
+    }
+  };
+
+  function openSwipeTab(index) {
+    api.ui.openTemporaryTab({
+      label: 'Swipes',
+      icon: 'icon-swipe-overview',
+      component: SwipeOverviewTab,
+      props: { index }
+    });
+  }
+
+  function openFromCounter(event) {
+    const index = swipeCounterIndex(event.target);
+    if (index === null) return;
+    openSwipeTab(index);
+  }
+
+  document.addEventListener('click', openFromCounter);
+
+  return () => {
+    document.removeEventListener('click', openFromCounter);
+  };
+}

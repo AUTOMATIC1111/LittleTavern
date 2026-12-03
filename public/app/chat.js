@@ -1205,28 +1205,56 @@ export const chatMethods = {
     this.error = '';
     return this.commitSwipeChange(messages, 'swipe');
   },
-  async deleteSwipe(index) {
+  async commitSwipeDelete(index, swipeIndex = null) {
+    const message = this.messages[index];
+    if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return false;
+    const rawCurrent = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
+    const current = Math.min(Math.max(rawCurrent, 0), message.swipes.length - 1);
+    const target = Number.isInteger(swipeIndex)
+      ? Math.min(Math.max(swipeIndex, 0), message.swipes.length - 1)
+      : current;
+    const swipes = message.swipes.filter((item, itemIndex) => itemIndex !== target);
+    const info = Array.isArray(message.swipe_info)
+      ? message.swipe_info.filter((item, itemIndex) => itemIndex !== target)
+      : [];
+    while (info.length < swipes.length) info.push({ extra: {} });
+    const base = { ...message, swipes, swipe_info: info };
+    const next = target === current
+      ? Math.min(current, swipes.length - 1)
+      : (target < current ? current - 1 : current);
+    const updated = target === current
+      ? withSwipeIndex(base, next, swipeExtraKeys)
+      : { ...base, swipe_id: next };
+    const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
+    this.error = '';
+    await this.commitSwipeChange(messages, 'swipe-delete');
+    return true;
+  },
+  async deleteSwipe(index, swipeIndex = null) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     await this.runExtensionFlushes();
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
-    const message = this.messages[index];
-    if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
-    const rawCurrent = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
-    const current = Math.min(Math.max(rawCurrent, 0), message.swipes.length - 1);
-    const swipes = message.swipes.filter((item, itemIndex) => itemIndex !== current);
-    const info = Array.isArray(message.swipe_info)
-      ? message.swipe_info.filter((item, itemIndex) => itemIndex !== current)
-      : [];
-    while (info.length < swipes.length) info.push({ extra: {} });
-    const next = Math.min(current, swipes.length - 1);
-    const updated = withSwipeIndex({ ...message, swipes, swipe_info: info }, next, swipeExtraKeys);
-    const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
-    this.error = '';
     try {
-      await this.commitSwipeChange(messages, 'swipe-delete');
+      await this.commitSwipeDelete(index, swipeIndex);
     } catch (error) {
       if (error.status !== 409) this.showError(error.message, 'Save failed');
     }
+  },
+  async extensionDeleteSwipe(index, swipeIndex) {
+    assertChatOpen(this);
+    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    if (this.extensionBusy) throw new Error('Another extension action is running');
+    const message = this.messages[index];
+    if (!message) throw new Error('Message not found');
+    if (!Array.isArray(message.swipes) || message.swipes.length < 2) throw new Error('Message has no swipes to delete');
+    if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
+      throw new Error('Swipe not found');
+    }
+    await this.runExtensionFlushes();
+    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
+    if (this.extensionBusy) throw new Error('Another extension action is running');
+    await this.commitSwipeDelete(index, swipeIndex);
+    return this.chatInfo();
   },
   async reloadConflict() {
     if (!this.selectedChat || this.conflictSaving) return;

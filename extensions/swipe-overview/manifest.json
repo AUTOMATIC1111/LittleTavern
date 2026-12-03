@@ -1,0 +1,5 @@
+{
+  "name": "Swipe overview",
+  "version": "1.0.0",
+  "description": "Browse every swipe of a message in a temporary tab and pick the one to show in chat."
+}

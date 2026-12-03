@@ -1,0 +1,137 @@
+.icon-swipe-overview { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20opacity%3D%220.32%22%20x%3D%222.5%22%20y%3D%226%22%20width%3D%225.5%22%20height%3D%2212%22%20rx%3D%221.4%22%2F%3E%3Crect%20opacity%3D%220.32%22%20x%3D%2216%22%20y%3D%226%22%20width%3D%225.5%22%20height%3D%2212%22%20rx%3D%221.4%22%2F%3E%3Crect%20x%3D%227%22%20y%3D%223.5%22%20width%3D%2210%22%20height%3D%2217%22%20rx%3D%222%22%2F%3E%3C%2Fsvg%3E"); }
+
+.swipe-overview-head h2 {
+  font-size: 1rem;
+}
+
+.swipe-overview-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.swipe-overview-subline {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.swipe-overview-empty {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.messages .swipes {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.messages .swipes:hover {
+  background: var(--hover-surface);
+  color: var(--text);
+}
+
+.swipe-overview-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -0.75rem;
+}
+
+.swipe-overview-message.message {
+  padding: 1.2rem 0.75rem 1.75rem;
+  border-bottom: 0;
+  border-radius: var(--radius-lg);
+}
+
+.swipe-overview-message {
+  position: relative;
+}
+
+.swipe-overview-message:not(.current) {
+  cursor: pointer;
+}
+
+.swipe-overview-message.current {
+  background: var(--accent-soft);
+}
+
+.swipe-overview-message .message-gutter-meta:hover {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.swipe-overview-delete {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-self: center;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.swipe-overview-delete:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.swipe-overview-delete:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.swipe-overview-delete .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.swipe-overview-reasoning {
+  margin: 0.15rem 0 0;
+}
+
+.swipe-overview-reasoning summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.swipe-overview-reasoning summary::-webkit-details-marker {
+  display: none;
+}
+
+.swipe-overview-reasoning summary .icon {
+  width: 12px;
+  height: 12px;
+  transition: transform 120ms ease;
+}
+
+.swipe-overview-reasoning[open] summary {
+  color: var(--text);
+}
+
+.swipe-overview-reasoning[open] summary .icon {
+  transform: rotate(90deg);
+}
+
+.swipe-overview-reasoning .reasoning-block {
+  margin: 0.35rem 0 0.6rem;
+}
+
+.swipe-overview-message .message-body {
+  margin-top: 0.25rem;
+}
+
+.swipe-overview-message .artifact-message {
+  margin: 0.45rem 0;
+}

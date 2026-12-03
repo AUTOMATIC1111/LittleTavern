@@ -112,6 +112,52 @@ test('keeps the new swipe on conflict and reverts on other save errors', async (
   }
 });
 
+test('deletes a chosen swipe and keeps the visible swipe when deleting others', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      mes: 'Second.',
+      send_date: 's2',
+      extra: { reasoning: 'Two.' },
+      swipes: ['First.', 'Second.', 'Third.'],
+      swipe_id: 1,
+      swipe_info: [
+        { send_date: 's1', extra: {} },
+        { send_date: 's2', gen_started: 'g2', gen_finished: 'f2', extra: { reasoning: 'Two.' } },
+        { send_date: 's3', extra: {} }
+      ]
+    }];
+
+    await app.deleteSwipe(0, 0);
+    const afterFirst = app.messages[0];
+    assert.deepEqual(afterFirst.swipes, ['Second.', 'Third.']);
+    assert.deepEqual(afterFirst.swipe_info.map(item => item.send_date), ['s2', 's3']);
+    assert.equal(afterFirst.swipe_id, 0);
+    assert.equal(afterFirst.mes, 'Second.');
+    assert.equal(afterFirst.extra.reasoning, 'Two.');
+    assert.equal(afterFirst.send_date, 's2');
+
+    await app.extensionDeleteSwipe(0, 0);
+    const afterSecond = app.messages[0];
+    assert.deepEqual(afterSecond.swipes, ['Third.']);
+    assert.deepEqual(afterSecond.swipe_info.map(item => item.send_date), ['s3']);
+    assert.equal(afterSecond.swipe_id, 0);
+    assert.equal(afterSecond.mes, 'Third.');
+    assert.equal(afterSecond.extra.reasoning, undefined);
+    assert.equal(afterSecond.send_date, 's3');
+
+    const saves = harness.requests('PUT', '/api/characters/iris/chats/tavern');
+    assert.equal(saves.length, 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('generates a new swipe on the target message', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

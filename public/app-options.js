@@ -62,6 +62,10 @@ function shortTabLabel(label) {
   return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
 }
 
+function stripLeadingBlankLines(text) {
+  return String(text ?? '').replace(/^(?:[ \t]*\r?\n)+/, '');
+}
+
 function actionCatalog(layout) {
   return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
 }
@@ -628,10 +632,12 @@ export const appOptions = {
     },
     renderMessage(message) {
       const text = this.substituteNames(message?.mes ?? '');
-      return this.renderMarkdown(message?.is_user ? text : visibleInlineToolText(text, this.inlineTools));
+      const visible = message?.is_user ? text : visibleInlineToolText(text, this.inlineTools);
+      return this.renderMarkdown(stripLeadingBlankLines(visible));
     },
     renderPartText(part) {
-      return this.renderMarkdown(visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools));
+      const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools);
+      return this.renderMarkdown(stripLeadingBlankLines(text));
     },
     renderReasoning(message) {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
@@ -747,7 +753,10 @@ export const appOptions = {
           buffer += String(part.text ?? '');
           return;
         }
-        if (part?.type === 'tool' && part.inline === true) return;
+        if (part?.type === 'tool' && part.inline === true) {
+          if (part.hidden === true && !visibleStart && !String(buffer).trim()) trimStart = true;
+          return;
+        }
         flush();
         dropStartWhitespace();
         output.push({ ...part, displayIndex: index });

@@ -608,6 +608,19 @@ test('keeps text joined around hidden inline macros that render nothing', async 
     assert.deepEqual(view.map(part => part.type), ['text']);
     assert.equal(view[0].text, 'One  two');
 
+    const split = {
+      mes: '\n\nTwo',
+      extra: {
+        parts: [
+          { type: 'tool', inline: true, hidden: true, callId: 'c', name: 'quiet_note', arguments: '{"text":"c"}', result: '', display: '', error: '' },
+          { type: 'text', text: '\n\nTwo' }
+        ]
+      }
+    };
+    const splitView = app.messageDisplayParts(split);
+    assert.equal(splitView[0].text, 'Two');
+    assert.equal(app.renderPartText({ type: 'text', text: '\n\nTwo' }), '<p class="markdown-paragraph">Two</p>');
+
     app.resetStreamState();
     app.appendStreamingText('One ');
     app.pushStreamingTool({ type: 'tool', inline: true, hidden: true, callId: 'b', name: 'quiet_note', arguments: '{"text":"b"}', pending: true });

@@ -53,6 +53,10 @@ export function selectSwipe(index, swipeIndex) {
   return requireApp().extensionSelectSwipe(index, swipeIndex);
 }
 
+export function deleteSwipe(index, swipeIndex) {
+  return requireApp().extensionDeleteSwipe(index, swipeIndex);
+}
+
 export function attachMessageImage(index, image, options) {
   return requireApp().extensionAttachImage(index, image, options);
 }

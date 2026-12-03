@@ -14,6 +14,7 @@ import {
   replaceMessages,
   removeMessage,
   selectSwipe,
+  deleteSwipe as deleteSwipeService,
   notify,
   showToast,
   sendMessage,
@@ -508,6 +509,20 @@ export const api = Object.freeze({
       if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
       if (!Number.isInteger(swipeIndex) || swipeIndex < 0) throw new Error('swipeIndex must be a non-negative integer');
       return selectSwipe(index, swipeIndex);
+    },
+
+    /**
+     * Delete one swipe from a message and persist the chat.
+     * @param {number} index Message index.
+     * @param {number} [swipeIndex] Swipe index; defaults to the current swipe.
+     * @returns {Promise<ChatInfo>}
+     */
+    async deleteSwipe(index, swipeIndex) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      if (swipeIndex !== undefined && (!Number.isInteger(swipeIndex) || swipeIndex < 0)) {
+        throw new Error('swipeIndex must be a non-negative integer');
+      }
+      return deleteSwipeService(index, swipeIndex);
     },
 
     /**
