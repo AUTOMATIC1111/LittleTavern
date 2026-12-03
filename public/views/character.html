@@ -1,0 +1,24 @@
+<section v-show="activeTab === 'character'" class="tab-panel settings-tab">
+  <div class="tab-scroll always-scroll character-edit-scroll">
+    <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
+    <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading, 'character-edit-fill': characterEditFill }" @submit.prevent="saveCharacterEditor">
+      <!-- @include /views/character/header.html -->
+      <div class="edit-tab-content" :inert="selectedCharacter.deleted">
+        <!-- @include /views/character/main.html -->
+        <!-- @include /views/character/greetings.html -->
+        <!-- @include /views/character/overrides.html -->
+        <!-- @include /views/character/lorebook.html -->
+        <!-- @include /views/character/metadata.html -->
+        <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid" :class="{ 'character-tab-fill': characterEditFill && characterEditTab === tab.id }">
+          <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :character-id="selectedCharacter.id" :lorebook="characterLorebook" :set-lorebook="setCharacterLorebook" :reasoning-mode="uiSettings.reasoningMode" :avatar-url="avatarPreviewUrl"></component>
+        </div>
+        <!-- @include /views/character/persona.html -->
+        <!-- @include /views/character/changes.html -->
+      </div>
+    </form>
+    <div v-else class="empty-state">
+      <p class="empty">Select a character to edit.</p>
+      <button v-if="!characterPanelOpen" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
+    </div>
+  </div>
+</section>

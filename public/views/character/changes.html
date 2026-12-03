@@ -1,0 +1,27 @@
+<div v-show="characterEditTab === 'changes'" class="form-grid character-changes">
+  <p v-if="characterChanges.length === 0" class="muted">No unsaved changes.</p>
+  <template v-else>
+    <p class="muted character-changes-summary">Apply saves these changes to the card. Revert discards them, or revert a single block.</p>
+    <section v-for="section in characterChangeSections" :key="section.name" class="character-change-section">
+      <h3 class="character-changes-section-title">{{ section.name }}</h3>
+      <article v-for="group in section.groups" :key="group.key" class="ui-card character-change">
+        <header class="character-change-head">
+          <span class="character-change-name">
+            <span class="character-change-title">{{ group.label }}</span>
+            <span v-if="group.note" class="character-change-note">{{ group.note }}</span>
+          </span>
+          <button v-if="group.revert" type="button" class="btn btn-ghost btn-sm character-change-revert" :disabled="characterEditSaving || extensionBusy" @click="revertCharacterChange(group.key)">Revert</button>
+        </header>
+        <div v-if="group.lines && group.lines.length" class="character-diff-lines">
+          <div v-for="(line, index) in group.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">{{ line.type === 'gap' ? '...' : (line.text || ' ') }}</div>
+        </div>
+        <div v-for="hunk in group.hunks" :key="hunk.key" class="character-change-hunk">
+          <div class="character-diff-lines">
+            <div v-for="(line, index) in hunk.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">{{ line.text || ' ' }}</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm character-change-revert" :disabled="characterEditSaving || extensionBusy" @click="revertCharacterChange(group.key, hunk.key)">Revert</button>
+        </div>
+      </article>
+    </section>
+  </template>
+</div>

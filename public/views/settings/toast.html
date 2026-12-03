@@ -1,0 +1,14 @@
+<div v-if="settingsCategory === 'toast'" class="settings-options">
+  <div class="toast-demo-actions">
+    <button type="button" class="btn btn-ghost btn-sm" @click="showErrorToast">Show error toast</button>
+    <button type="button" class="btn btn-ghost btn-sm" @click="showInfoToast">Show info toast</button>
+  </div>
+  <settings-field tag="label" label="Toast Duration (s)" setting-id="toast:toastDuration" pin :changed="settingsFieldChanged('toastDuration')">
+    <slider-input :model-value="settingsDraft.toastDuration" :min="1" :max="15" :step="0.5" input-label="Toast duration" @update:model-value="setToastDuration"></slider-input>
+    <small>How long a toast stays on screen before it leaves.</small>
+  </settings-field>
+  <settings-field tag="label" label="Animation Speed (ms)" setting-id="toast:toastAnimation" pin :changed="settingsFieldChanged('toastAnimation')">
+    <slider-input :model-value="settingsDraft.toastAnimation" :min="40" :max="600" :step="10" input-label="Toast animation speed" @update:model-value="setToastAnimation"></slider-input>
+    <small>How long the entrance and exit animations take.</small>
+  </settings-field>
+</div>

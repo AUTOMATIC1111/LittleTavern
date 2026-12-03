@@ -1,0 +1,41 @@
+<section v-show="activeTab === 'chat'" class="tab-panel chat-tab">
+<p v-if="error" class="error banner">{{ error }}</p>
+<div v-if="chatConflict" class="banner conflict-banner">
+  <div class="conflict-text">
+    <strong>This chat changed elsewhere.</strong>
+    <span>{{ chatConflict.message }}</span>
+  </div>
+  <div class="conflict-actions">
+    <button type="button" class="btn btn-secondary" :disabled="conflictSaving" @click="overwriteConflict">Keep mine</button>
+    <button type="button" class="btn btn-secondary" :disabled="conflictSaving" @click="reloadConflict">Reload chat</button>
+  </div>
+</div>
+
+<div v-if="chatLoading && !selectedChat" class="center-screen">
+  <p class="muted loading-message">Loading chat...</p>
+</div>
+
+<div v-else-if="!selectedChat" class="center-screen">
+  <div class="empty-chat">
+    <p class="muted" v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</p>
+    <p class="muted" v-else>Select a character from the character list.</p>
+    <button v-if="selectedCharacter" type="button" class="btn btn-secondary" @click="startNewChat">Start a chat</button>
+    <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
+  </div>
+</div>
+
+<template v-else>
+  <div class="chat-header-actions">
+    <button v-if="selectedChat" type="button" class="icon-button group-chat-button" :class="{ active: groupAddMode }" :aria-pressed="groupAddMode" title="Add character to chat" aria-label="Add character to chat" :disabled="isGenerating || extensionBusy || chatLoading" @click="toggleGroupAddMode">
+      <span class="icon icon-group-add" aria-hidden="true"></span>
+    </button>
+    <extension-anchor name="chat.header.actions"></extension-anchor>
+  </div>
+
+  <!-- @include /views/chat/messages.html -->
+
+  <p v-if="chatWarnings.length" class="warnings">{{ chatWarnings.join(' ') }}</p>
+
+  <!-- @include /views/chat/composer.html -->
+</template>
+</section>

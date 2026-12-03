@@ -1,0 +1,141 @@
+<form class="split-body settings-body connection-form" @submit.prevent="saveProvider">
+  <header class="settings-head">
+    <h2>{{ providerOriginalId === null ? 'New connection' : providerOriginalId }}</h2>
+    <div class="settings-head-actions">
+      <button
+        v-if="providerHasChanges && providerOriginalId !== null"
+        type="button"
+        class="btn btn-secondary"
+        :disabled="providerSaving"
+        title="Revert unsaved changes"
+        @click="revertProviderChanges"
+      >Revert</button>
+      <button v-if="providerHasChanges" type="submit" class="btn btn-primary" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
+      <button
+        v-if="providerOriginalId !== null"
+        type="button"
+        class="icon-button is-danger connection-delete"
+        :disabled="providerSaving"
+        title="Delete connection"
+        aria-label="Delete connection"
+        @click="deleteProvider"
+      >
+        <span class="icon icon-delete" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <settings-field tag="label" label="Connection id">
+    <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
+  </settings-field>
+
+  <settings-field tag="label" label="Backend type" :changed="providerFieldChanges.type">
+    <select v-model="providerForm.type" aria-label="Backend type" @change="onProviderTypeChange">
+      <option v-for="backend in backends" :key="backend.id" :value="backend.id">{{ backend.name }}</option>
+      <option v-if="providerForm.type && !selectedBackend" :value="providerForm.type">{{ providerForm.type }} (unavailable)</option>
+    </select>
+  </settings-field>
+
+  <settings-field tag="label" label="Base URL" :changed="providerFieldChanges.baseUrl">
+    <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
+    <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
+  </settings-field>
+
+  <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
+    <div class="secret-field">
+      <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
+      <button
+        v-if="selectedProviderHasKey"
+        type="button"
+        class="icon-button secret-clear"
+        :class="{ active: providerForm.clearApiKey }"
+        :aria-pressed="providerForm.clearApiKey"
+        :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
+        aria-label="Clear stored key"
+        @click="providerForm.clearApiKey = !providerForm.clearApiKey"
+      >
+        <span class="icon icon-delete" aria-hidden="true"></span>
+      </button>
+    </div>
+  </settings-field>
+
+  <settings-field tag="label" label="Model" setting-id="conn:model" pin :changed="providerFieldChanges.defaultModel">
+    <editable-picker
+      v-model="providerForm.defaultModel"
+      :load-options="loadProviderModelOptions"
+      :source-key="providerModelSourceKey"
+      :can-refresh="providerBackendSupportsModelListing"
+      placeholder="Leave empty to use the server default"
+      input-label="Model"
+      @error="handleProviderPickerError"
+    ></editable-picker>
+  </settings-field>
+
+  <settings-field class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
+    <div class="segmented large connection-merge-options" role="group" aria-label="Adjacent messages from same role">
+      <button v-for="option in mergeAdjacentOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.adjacent === option.id }" :aria-pressed="providerForm.merge.adjacent === option.id" :title="option.description" @click="providerForm.merge.adjacent = option.id">{{ option.label }}</button>
+    </div>
+  </settings-field>
+
+  <settings-field class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
+    <div class="segmented large connection-merge-options" role="group" aria-label="System message in the middle of chat">
+      <button v-for="option in mergeSystemOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.system === option.id }" :aria-pressed="providerForm.merge.system === option.id" :title="option.description" @click="providerForm.merge.system = option.id">{{ option.label }}</button>
+    </div>
+  </settings-field>
+
+  <div v-if="providerConnectionOptions.length" class="settings-options">
+    <label
+      v-for="option in providerConnectionOptions"
+      :key="option.name"
+      class="option-card settings-option"
+      :class="{ 'changed-field': providerFieldChanges.options }"
+    >
+      <input v-model="providerForm.options[option.name]" type="checkbox" :aria-label="option.label">
+      <span class="settings-option-text">
+        <span class="settings-option-title">{{ option.label }}</span>
+        <span v-if="option.description" class="settings-option-description">{{ option.description }}</span>
+      </span>
+    </label>
+  </div>
+
+  <settings-field label="Request parameters" head-tag="div" :changed="providerFieldChanges.defaultParams">
+    <template #head>
+      <button v-if="providerParameterFields.length" type="button" class="btn btn-ghost btn-sm parameter-edit-button" @click="openParameterDialog">Edit...</button>
+    </template>
+    <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
+  </settings-field>
+
+  <div class="connection-test-actions">
+    <button type="button" class="btn btn-secondary" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>
+  </div>
+
+  <div v-if="providerError || providerTestError" class="connection-test error">
+    <p>{{ providerError || providerTestError }}</p>
+  </div>
+
+  <div v-else-if="providerTestResult" class="connection-test">
+    <p class="connection-test-title">Connection OK</p>
+    <p>
+      <span class="muted">Model:</span>
+      <template v-if="providerTestResult.model">
+        {{ providerTestResult.model.name }}<span v-if="providerTestResult.model.id !== providerTestResult.model.name" class="muted"> ({{ providerTestResult.model.id }})</span>
+      </template>
+      <template v-else>Server default</template>
+    </p>
+    <p>
+      <span class="muted">Capabilities:</span>
+      {{ providerTestResult.model && providerTestResult.model.capabilities.length ? providerTestResult.model.capabilities.join(', ') : 'none reported' }}
+    </p>
+    <p>
+      <span class="muted">Token counting:</span>
+      <template v-if="providerTestResult.tokenCounting.supported">
+        <template v-if="providerTestResult.tokenCounting.ok">{{ providerTestResult.tokenCounting.count }} tokens</template>
+        <template v-else>failed: {{ providerTestResult.tokenCounting.error }}</template>
+      </template>
+      <template v-else>not supported</template>
+    </p>
+    <div v-if="providerTestResult.model && Object.keys(providerTestResult.model.parameters).length" class="model-parameters">
+      <span v-for="(value, key) in providerTestResult.model.parameters" :key="key">{{ parameterLabel(key) }}: {{ parameterValue(key, value) }}</span>
+    </div>
+  </div>
+</form>

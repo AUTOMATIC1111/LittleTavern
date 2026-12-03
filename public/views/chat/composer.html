@@ -1,0 +1,45 @@
+<div class="composer-dock">
+  <button v-if="showScrollToBottom" type="button" class="scroll-to-bottom" title="Scroll to bottom" aria-label="Scroll to bottom" @click="scrollToBottomFromButton">
+    <span class="icon icon-arrow-down" aria-hidden="true"></span>
+  </button>
+  <reasoning-panel></reasoning-panel>
+  <extension-anchor name="chat.composer.before"></extension-anchor>
+  <form class="composer" :style="{ '--composer-actions-count': composerActionEntries.length }" @submit.prevent="submitComposer">
+    <textarea
+      ref="composerInput"
+      v-model="draftMessage"
+      v-autosize="{ maxLines: 10 }"
+      rows="1"
+      :placeholder="composerPlaceholder"
+      aria-label="Message"
+      :disabled="extensionBusy || chatLoading || chatConflict || chatBlocked"
+      @keydown.enter.exact="composerEnter"
+    ></textarea>
+    <div v-if="composerActionEntries.length" class="composer-actions">
+      <template v-for="item in composerActionEntries" :key="item.id">
+        <div v-if="item.kind === 'dropdown'" class="action-dropdown">
+          <button type="button" class="composer-action-button action-dropdown-toggle" :class="{ open: chatboxMenuOpen }" :aria-expanded="chatboxMenuOpen" title="More actions" aria-label="More actions" @click.stop="toggleChatboxMenu">
+            <span class="icon icon-actions-dropdown" aria-hidden="true"></span>
+          </button>
+          <div v-if="chatboxMenuOpen" class="action-dropdown-menu" @click.stop>
+            <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
+              <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index); closeActionMenus()">
+                <span class="icon icon-regenerate" aria-hidden="true"></span>
+              </button>
+              <component v-else :is="child.component" :message="composerActionContext.message" :index="composerActionContext.index" @click="closeActionMenus"></component>
+              <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
+            </div>
+          </div>
+        </div>
+        <button v-else-if="item.core" type="button" class="composer-action-button" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index)">
+          <span class="icon icon-regenerate" aria-hidden="true"></span>
+        </button>
+        <component v-else :is="item.component" :message="composerActionContext.message" :index="composerActionContext.index"></component>
+      </template>
+    </div>
+    <button type="submit" class="composer-button" :class="{ stop: isGenerating || extensionCanCancel }" :disabled="!isGenerating && !extensionCanCancel && (extensionBusy || chatLoading || chatConflict || chatBlocked)" :title="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')" :aria-label="isGenerating ? 'Stop generating' : (extensionCanCancel ? 'Stop current operation' : 'Send message')">
+      <span class="icon icon-send composer-icon" aria-hidden="true"></span>
+      <span class="icon icon-stop" aria-hidden="true"></span>
+    </button>
+  </form>
+</div>

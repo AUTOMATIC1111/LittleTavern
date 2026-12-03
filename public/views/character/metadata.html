@@ -1,0 +1,15 @@
+<div v-show="characterEditTab === 'metadata'" class="form-grid">
+  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('tags') }">
+    <div class="field-head">
+      <span>Tags to Embed</span>
+    </div>
+    <input v-model="characterEditForm.tags" type="text" placeholder="tag one, tag two" aria-label="Tags to embed">
+  </label>
+  <div class="ui-card notes-card" :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
+    <div class="field-head">
+      <span>Creator's Notes</span>
+    </div>
+    <textarea v-if="!creatorNotesHtml || characterCreatorNotesEditing" ref="creatorNotesEditInput" v-autosize v-model="characterEditForm.creator_notes" rows="2" aria-label="Creator's notes" @blur="stopCreatorNotesEdit"></textarea>
+    <div v-else class="notes-preview notes-edit-surface" v-notes-preview="creatorNotesHtml" @mousedown.prevent @click="startCreatorNotesEdit($event)"></div>
+  </div>
+</div>

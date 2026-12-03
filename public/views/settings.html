@@ -1,0 +1,43 @@
+<section v-show="activeTab === 'settings'" class="tab-panel settings-tab">
+  <div class="split-layout settings-layout">
+    <aside class="split-nav settings-nav">
+      <input v-model="settingsSearch" type="search" class="settings-search" placeholder="Search settings" aria-label="Search settings">
+      <nav class="settings-categories">
+        <div v-for="group in visibleSettingsGroups" :key="group.id" class="settings-category-group">
+          <span class="section-heading settings-category-heading">{{ group.label }}</span>
+          <button v-for="category in group.categories" :key="category.id" type="button" class="selectable settings-category" :class="{ active: settingsCategory === category.id }" @click="selectSettingsCategory(category.id)">{{ category.label }}</button>
+        </div>
+        <p v-if="!visibleSettingsGroups.length" class="empty">No settings found.</p>
+      </nav>
+    </aside>
+    <div class="split-body settings-body">
+      <p v-if="uiSettingsError" class="error">{{ uiSettingsError }}</p>
+      <header class="settings-head">
+        <h2>{{ activeSettingsCategory && settingsCategoryVisible ? activeSettingsCategory.label : 'Settings' }}</h2>
+        <div v-if="settingsHasChanges" class="settings-head-actions">
+          <button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="applySettings">Apply</button>
+          <button type="button" class="btn btn-secondary" :disabled="settingsSaving" @click="revertSettings">Revert</button>
+        </div>
+      </header>
+      <template v-if="activeSettingsCategory && settingsCategoryVisible">
+        <!-- @include /views/settings/interface.html -->
+        <!-- @include /views/settings/fonts.html -->
+        <!-- @include /views/settings/chat.html -->
+        <!-- @include /views/settings/buttons.html -->
+        <!-- @include /views/settings/characters.html -->
+        <!-- @include /views/settings/toast.html -->
+        <!-- @include /views/settings/context.html -->
+        <div v-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
+          <component :is="activeExtensionSettingsPanel.component"></component>
+        </div>
+      </template>
+      <p v-else class="empty">No settings match your search.</p>
+      <keep-alive>
+        <imagegen-connections v-if="settingsCategory === 'imagegen-connections' && settingsCategoryVisible" class="settings-options"></imagegen-connections>
+      </keep-alive>
+      <keep-alive>
+        <imagegen-profiles v-if="settingsCategory === 'imagegen' && settingsCategoryVisible" class="settings-options"></imagegen-profiles>
+      </keep-alive>
+    </div>
+  </div>
+</section>

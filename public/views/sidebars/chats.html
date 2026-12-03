@@ -1,0 +1,75 @@
+<aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
+  <div class="panel-body">
+    <template v-if="referencePickMode === 'character'">
+      <div class="reference-pick-notice">
+        <span>Choose a character, then a chat.</span>
+        <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+      </div>
+      <p class="empty reference-pick-hint">Choose a character on the right first.</p>
+    </template>
+    <template v-else-if="referencePickMode === 'chat'">
+      <div class="reference-pick-notice">
+        <span>Choose a chat to attach.</span>
+        <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+      </div>
+      <p v-if="referencePickCharacter" class="muted reference-pick-character">{{ referencePickCharacter.name }}</p>
+      <p v-if="referenceChatsLoading" class="empty">Loading chats...</p>
+      <p v-else-if="referenceChatsError" class="error">{{ referenceChatsError }}</p>
+      <p v-else-if="!referenceChats.length" class="empty">No chats for this character.</p>
+      <div v-else class="list">
+        <div v-for="chat in referenceChats" :key="chat.name" class="chat-item-row">
+          <button type="button" class="selectable list-item chat-item" :disabled="Boolean(chat.error)" @click="pickReferenceChat(chat)">
+            <span class="item-title">{{ chat.name }}</span>
+            <span class="chat-preview">{{ chatPreview(chat, referencePickCharacter ? referencePickCharacter.name : '') || 'No messages yet' }}</span>
+            <span class="chat-meta">
+              {{ chat.messageCount }} messages
+              <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+            </span>
+            <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
+          </button>
+        </div>
+      </div>
+    </template>
+    <template v-else-if="selectedCharacter">
+      <div class="list">
+        <div class="new-chat-row">
+          <button type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+            <span class="item-title">New chat</span>
+            <span class="chat-preview">Start a fresh conversation</span>
+          </button>
+          <button type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
+            <span class="icon icon-chat-import" aria-hidden="true"></span>
+          </button>
+        </div>
+        <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
+        <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
+          <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+            <span class="item-title">{{ chat.name }}</span>
+            <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
+            <span class="chat-meta">
+              {{ chat.messageCount }} messages
+              <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
+            </span>
+            <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
+            <span v-else-if="chat.group || chat.groupRef" class="chat-group-meta">
+              <span class="chat-group-label">Group chat:</span>
+              <span v-for="participant in (chat.groupCharacters || [])" :key="participant.id" class="badge badge-filled">{{ participant.name }}</span>
+            </span>
+          </button>
+          <div class="chat-item-actions">
+            <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
+              <span class="icon icon-rename" aria-hidden="true"></span>
+            </button>
+            <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
+              <span class="icon icon-export" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="icon-button is-sm chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
+              <span class="icon icon-delete" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+    <p v-else class="empty">Choose a character from the right panel.</p>
+  </div>
+</aside>

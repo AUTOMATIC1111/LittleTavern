@@ -1,0 +1,30 @@
+<div v-show="characterEditTab === 'main'" class="form-grid">
+  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('description') }">
+    <div class="field-head">
+      <span>Description</span>
+      <span class="field-count">{{ characterFieldCount('description') }}</span>
+    </div>
+    <textarea v-autosize v-model="characterEditForm.description" rows="2" aria-label="Description"></textarea>
+  </label>
+  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('personality') }">
+    <div class="field-head">
+      <span>Personality</span>
+      <span class="field-count">{{ characterFieldCount('personality') }}</span>
+    </div>
+    <textarea v-autosize v-model="characterEditForm.personality" rows="2" aria-label="Personality"></textarea>
+  </label>
+  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('scenario') }">
+    <div class="field-head">
+      <span>Scenario</span>
+      <span class="field-count">{{ characterFieldCount('scenario') }}</span>
+    </div>
+    <textarea v-autosize v-model="characterEditForm.scenario" rows="2" aria-label="Scenario"></textarea>
+  </label>
+  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('mes_example') }">
+    <div class="field-head">
+      <span>Example messages</span>
+      <span class="field-count">{{ characterFieldCount('mes_example') }}</span>
+    </div>
+    <textarea v-autosize v-model="characterEditForm.mes_example" rows="2" aria-label="Example messages"></textarea>
+  </label>
+</div>

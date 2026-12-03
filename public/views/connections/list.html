@@ -1,0 +1,15 @@
+<aside class="split-nav settings-nav connection-list">
+  <span class="section-heading settings-category-heading">Connections</span>
+  <button type="button" class="selectable list-item new-connection-item btn-dashed" @click="startNewProvider">
+    <span class="item-title">New connection</span>
+  </button>
+  <nav v-if="providers.length" class="settings-categories">
+    <div class="settings-category-group">
+      <button v-for="provider in providers" :key="provider.id" type="button" class="selectable settings-category connection-category" :class="{ active: providerOriginalId === provider.id }" :title="provider.baseUrl" @click="selectProviderConnection(provider)">
+        <span class="connection-category-name">{{ provider.id }}</span>
+        <span v-if="provider.id === activeProviderId" class="badge badge-filled badge-upper">active</span>
+      </button>
+    </div>
+  </nav>
+  <p v-else class="empty">No connections yet.</p>
+</aside>

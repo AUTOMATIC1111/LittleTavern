@@ -1,0 +1,84 @@
+<aside v-show="characterPanelOpen" class="character-sidebar">
+  <div v-if="referencePickMode" class="reference-pick-notice character-pick-notice">
+    <span>{{ referencePickCharacterOnly ? 'Choose a character to attach.' : 'Choose a character for the chat reference.' }}</span>
+    <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
+  </div>
+  <p v-if="referencePickMode === 'character' && referenceChatsError" class="error reference-pick-error">{{ referenceChatsError }}</p>
+  <header class="panel-header">
+    <div class="character-pager">
+      <button type="button" class="icon-button is-sm" title="First page" aria-label="First page" :disabled="characterPage <= 1" @click="goToCharacterPage(1)">
+        <span class="icon icon-page-first" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon-button is-sm" title="Previous page" aria-label="Previous page" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">
+        <span class="icon icon-page-prev" aria-hidden="true"></span>
+      </button>
+      <span class="character-page-stack">
+        <span class="character-page">{{ characterPage }} / {{ characterPageCount }}</span>
+        <span class="character-count">{{ characterCountLabel }}</span>
+      </span>
+      <button type="button" class="icon-button is-sm" title="Next page" aria-label="Next page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">
+        <span class="icon icon-page-next" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon-button is-sm" title="Last page" aria-label="Last page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPageCount)">
+        <span class="icon icon-page-last" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="panel-actions">
+      <template v-if="!referencePickMode && characterSource !== 'deleted'">
+        <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden" @change="importCard">
+        <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
+          <span class="icon icon-import" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
+          <span class="icon icon-add" aria-hidden="true"></span>
+        </button>
+      </template>
+      <button v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
+        <span class="icon icon-deleted-characters" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+  <div class="panel-body">
+    <div class="character-tools">
+      <input v-model="characterSearch" type="search" class="character-search" placeholder="Search characters" aria-label="Search characters">
+      <select v-model="characterSort" class="character-sort" aria-label="Sort characters">
+        <option value="name-asc">Name A-Z</option>
+        <option value="name-desc">Name Z-A</option>
+        <option value="created-desc">Created newest</option>
+        <option value="created-asc">Created oldest</option>
+        <option value="updated-desc">Updated newest</option>
+        <option value="updated-asc">Updated oldest</option>
+        <option value="last-message-desc">Last message newest</option>
+        <option value="last-message-asc">Last message oldest</option>
+        <option value="chats-desc">Most chats</option>
+        <option value="chats-asc">Fewest chats</option>
+        <option value="random">Random</option>
+      </select>
+    </div>
+    <div v-if="characters.length" class="character-list">
+      <div v-for="character in characters" :key="character.id" class="character-card-wrap">
+        <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'reference-pick-target': referencePickMode && referencePickCharacter && referencePickCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy || (referencePickCharacterOnly && referencePickExcludeId === character.id)" @click="handleCharacterCardClick(character)">
+          <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
+            <img v-if="character.hasAvatar" :src="character.avatarUrl" :style="avatarImageStyle(character)" @load="rememberImageSize" alt="">
+            <template v-else>{{ initial(character.name) }}</template>
+          </span>
+          <span class="character-info">
+            <span class="item-title">{{ character.name }}</span>
+            <span v-if="character.creatorNotes" class="character-sub" :title="character.creatorNotes">{{ character.creatorNotes }}</span>
+            <span v-if="!character.hasCard" class="badge badge-filled badge-upper">chats only</span>
+            <span v-else-if="!character.creatorNotes && character.id !== character.name" class="character-sub">{{ character.id }}</span>
+          </span>
+        </button>
+        <button v-if="canAddToGroup(character)" type="button" class="character-group-add" title="Add to chat" aria-label="Add to chat" :disabled="groupAdding" @click.stop="addGroupCharacter(character)">+</button>
+        <button v-else-if="groupAddMode && isGroupParticipant(character.id) && character.id !== groupOwnerId" type="button" class="character-group-remove" title="Remove from chat" aria-label="Remove from chat" :disabled="groupAdding || isGenerating || extensionBusy || chatLoading" @click.stop="removeGroupCharacter(character)">&minus;</button>
+      </div>
+    </div>
+    <div v-else-if="characterAllTotal" class="empty">
+      <p>No characters match your search.</p>
+    </div>
+    <div v-else class="empty">
+      <p>No characters yet.</p>
+      <p>Create one with the plus button above.</p>
+    </div>
+  </div>
+</aside>

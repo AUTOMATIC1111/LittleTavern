@@ -78,6 +78,24 @@ test('compresses compressible responses when the client asks for it', async () =
   });
 });
 
+test('serves the assembled index without view include markers', async () => {
+  await withServer(async server => {
+    const response = await fetch(`${server.url}/`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    const html = await response.text();
+    assert.doesNotMatch(html, /@include/);
+    assert.match(html, /class="workspace"/);
+    assert.match(html, /class="tab-panel chat-tab"/);
+
+    const alias = await fetch(`${server.url}/index.html`);
+    assert.equal(await alias.text(), html);
+
+    const cached = await fetch(`${server.url}/`, { headers: { 'if-none-match': response.headers.get('etag') } });
+    assert.equal(cached.status, 304);
+  });
+});
+
 test('serves HEAD without a body and without compressing', async () => {
   await withServer(async server => {
     const response = await fetch(`${server.url}/app.js`, {

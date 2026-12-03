@@ -1,0 +1,30 @@
+<div v-if="settingsCategory === 'context'" class="settings-options">
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('lorebooksEnabled') }">
+    <input type="checkbox" v-model="settingsDraft.lorebooksEnabled" aria-label="Enable Lorebooks">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Enable Lorebooks</span>
+      <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
+    </span>
+    <quick-pin setting-id="context:lorebooksEnabled"></quick-pin>
+  </label>
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
+    <input type="checkbox" v-model="settingsDraft.allowDisruptiveContext" aria-label="Allow disruptive context positioning">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Allow disruptive context positioning</span>
+      <span class="settings-option-description">When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.</span>
+    </span>
+    <quick-pin setting-id="context:allowDisruptiveContext"></quick-pin>
+  </label>
+  <settings-field tag="label" label="Max insertion depth" setting-id="context:maxContextDepth" pin :changed="settingsFieldChanged('maxContextDepth')">
+    <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
+    <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
+  </settings-field>
+  <settings-field tag="label" label="Max tool call rounds" setting-id="context:maxToolRounds" pin :changed="settingsFieldChanged('maxToolRounds')">
+    <slider-input :model-value="settingsDraft.maxToolRounds" :min="0" :max="100" :step="1" input-label="Max tool call rounds" @update:model-value="setMaxToolRounds"></slider-input>
+    <small>How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.</small>
+  </settings-field>
+  <p v-if="contextError" class="error">{{ contextError }}</p>
+  <div v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" class="extension-settings-panel">
+    <component :is="panel.component"></component>
+  </div>
+</div>

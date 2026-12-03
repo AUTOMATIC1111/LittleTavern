@@ -1,0 +1,21 @@
+<div v-if="characterModalOpen" class="modal-backdrop" @click.self="closeCharacterModal">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="character-modal-title">
+    <header class="modal-header">
+      <h2 id="character-modal-title">New character</h2>
+      <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeCharacterModal">
+        <span class="icon icon-close" aria-hidden="true"></span>
+      </button>
+    </header>
+    <form class="modal-body form-grid" @submit.prevent="createCharacter">
+      <label>
+        <span>Name</span>
+        <input v-model.trim="newCharacterName" type="text" maxlength="100" aria-label="Character name" required>
+      </label>
+      <p v-if="characterError" class="error">{{ characterError }}</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost btn-sm" @click="closeCharacterModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" :disabled="characterSaving || !newCharacterName">Create character</button>
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,8 @@
+<div v-if="imageDialogOpen" class="modal-backdrop image-dialog-backdrop" @click.self="closeImageDialog">
+  <div class="image-dialog" role="dialog" aria-modal="true" aria-label="Image preview">
+    <button type="button" class="icon-button image-dialog-close" title="Close" aria-label="Close" @click="closeImageDialog">
+      <span class="icon icon-close" aria-hidden="true"></span>
+    </button>
+    <img :src="imageDialogSrc" :alt="imageDialogAlt">
+  </div>
+</div>

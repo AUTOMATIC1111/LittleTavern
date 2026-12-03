@@ -1,0 +1,110 @@
+<div v-if="settingsCategory === 'chat'" class="settings-options">
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">
+    <input type="checkbox" v-model="settingsDraft.autoLoadLastChat" aria-label="Restore Last Chat">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Restore Last Chat</span>
+      <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
+    </span>
+    <quick-pin setting-id="chat:autoLoadLastChat"></quick-pin>
+  </label>
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
+    <input type="checkbox" v-model="settingsDraft.allowImages" aria-label="Show Images">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Show Images</span>
+      <span class="settings-option-description">Render image links in messages and previews.</span>
+    </span>
+    <quick-pin setting-id="chat:allowImages"></quick-pin>
+  </label>
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
+    <input type="checkbox" v-model="settingsDraft.renderChatHtml" aria-label="Render HTML in Chat">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Render HTML in Chat</span>
+      <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
+    </span>
+    <quick-pin setting-id="chat:renderChatHtml"></quick-pin>
+  </label>
+  <settings-field tag="label" label="Chat Width (%)" setting-id="chat:chatWidth" pin :changed="settingsFieldChanged('chatWidth')">
+    <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
+  </settings-field>
+  <settings-field label="Show reasoning" setting-id="chat:reasoningMode" pin :changed="settingsFieldChanged('reasoningMode')">
+    <div class="segmented large reasoning-mode-group" role="group" aria-label="Show reasoning">
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
+    </div>
+  </settings-field>
+  <settings-field label="Text Styles">
+    <table class="text-style-table">
+      <thead>
+        <tr>
+          <th scope="col">Format</th>
+          <th scope="col">Foreground</th>
+          <th scope="col">Background</th>
+          <th scope="col">Style</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in textStyleRows" :key="row.key">
+          <th scope="row">
+            <div class="markdown-content message-body text-style-sample" :style="textStylePreviewStyle(row.key)">
+              <span v-if="row.key === 'plain'">Plain</span>
+              <span v-else-if="row.key === 'quoted'" class="quoted">"Quoted"</span>
+              <template v-else-if="row.key === 'italic'"><span>*</span><em>Italic</em><span>*</span></template>
+              <template v-else-if="row.key === 'bold'"><span>**</span><strong>Bold</strong><span>**</span></template>
+              <template v-else-if="row.key === 'code'"><span>`</span><code>Backticked</code><span>`</span></template>
+              <template v-else><span>~~</span><del>Strikethrough</del><span>~~</span></template>
+            </div>
+          </th>
+          <td>
+            <div class="text-style-color-field" :class="{ 'changed-field': settingsFieldChanged(['textStyles', row.key, 'color']) }">
+              <input type="text" class="text-style-color-input" :value="settingsDraft.textStyles[row.key].color" placeholder="#aabbcc" maxlength="64" :aria-label="`${row.label} foreground color`" @input="setTextStyleColor(row.key, 'color', $event.target.value)">
+              <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} foreground color`" @click="openTextStylePicker(row.key, 'color', `${row.label} foreground`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(settingsDraft.textStyles[row.key].color) }"></span></button>
+            </div>
+          </td>
+          <td>
+            <div class="text-style-color-field" :class="{ 'changed-field': settingsFieldChanged(['textStyles', row.key, 'background']) }">
+              <input type="text" class="text-style-color-input" :value="settingsDraft.textStyles[row.key].background" placeholder="none" maxlength="64" :aria-label="`${row.label} background color`" @input="setTextStyleColor(row.key, 'background', $event.target.value)">
+              <button type="button" class="text-style-color-preview" :aria-label="`Pick ${row.label} background color`" @click="openTextStylePicker(row.key, 'background', `${row.label} background`)"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePreviewColor(settingsDraft.textStyles[row.key].background) }"></span></button>
+            </div>
+          </td>
+          <td>
+            <div class="text-style-toggles">
+              <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].monospace, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'monospace']) }" :aria-pressed="settingsDraft.textStyles[row.key].monospace" :title="`Monospace for ${row.label}`" :aria-label="`Monospace for ${row.label}`" @click="toggleTextStyle(row.key, 'monospace')">
+                <span class="icon icon-style-monospace" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].italic, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'italic']) }" :aria-pressed="settingsDraft.textStyles[row.key].italic" :title="`Italic for ${row.label}`" :aria-label="`Italic for ${row.label}`" @click="toggleTextStyle(row.key, 'italic')">
+                <span class="icon icon-style-italic" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="text-style-toggle" :class="{ active: settingsDraft.textStyles[row.key].bold, 'changed-field': settingsFieldChanged(['textStyles', row.key, 'bold']) }" :aria-pressed="settingsDraft.textStyles[row.key].bold" :title="`Bold for ${row.label}`" :aria-label="`Bold for ${row.label}`" @click="toggleTextStyle(row.key, 'bold')">
+                <span class="icon icon-style-bold" aria-hidden="true"></span>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-if="textStylePicker" class="text-style-picker-backdrop" @click="closeTextStylePicker">
+      <div class="text-style-picker" @click.stop>
+        <span class="text-style-picker-title">{{ textStylePicker.label }}</span>
+        <div class="text-style-swatches">
+          <button v-for="swatch in textStyleSwatches" :key="swatch" type="button" class="text-style-swatch" :class="{ active: textStylePicker.color === swatch }" :style="{ backgroundColor: swatch }" :aria-label="swatch" @click="setTextStylePickerColor(swatch)"></button>
+        </div>
+        <div class="text-style-picker-row">
+          <label class="text-style-picker-preview-wrap">
+            <span class="text-style-color-preview text-style-picker-preview" aria-hidden="true"><span class="text-style-color-fill" :style="{ backgroundColor: textStylePickerPreviewColor() }"></span></span>
+            <input class="text-style-picker-native" type="color" :value="textStylePicker.color" aria-label="Choose color" @input="setTextStylePickerColor($event.target.value)">
+          </label>
+          <input class="text-style-alpha-slider" type="range" min="0" max="1" step="0.01" :value="textStylePicker.alpha" aria-label="Alpha" @input="setTextStylePickerAlpha($event.target.value)">
+          <span class="text-style-alpha-label">Alpha</span>
+        </div>
+        <div class="text-style-picker-actions">
+          <button type="button" class="btn btn-secondary" @click="clearTextStylePickerColor">Clear</button>
+          <button type="button" class="btn btn-secondary" @click="closeTextStylePicker">Done</button>
+        </div>
+      </div>
+    </div>
+  </settings-field>
+  <div v-for="panel in extensionSettingsPanelsIn('chat')" :key="panel.id" class="extension-settings-panel">
+    <component :is="panel.component"></component>
+  </div>
+</div>

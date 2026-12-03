@@ -1,0 +1,19 @@
+<aside v-show="toastPanelOpen" class="character-sidebar toast-sidebar">
+  <div class="panel-body">
+    <div v-if="toastHistory.length" class="toast-history-list">
+      <div v-for="toast in toastHistory" :key="toast.id" class="toast-history-entry">
+        <div class="toast-item" :class="toastClass(toast)">
+          <div class="toast-body">
+            <div class="toast-title">{{ toast.title }}</div>
+            <div class="toast-msg">{{ toast.message }}</div>
+            <button v-if="toast.action" type="button" class="toast-action" @click="runToastAction(toast)">{{ toast.action.label }}</button>
+          </div>
+        </div>
+        <small class="toast-history-time">{{ formatToastTime(toast.timestamp) }}</small>
+      </div>
+    </div>
+    <div v-else class="empty">
+      <p>Toasts you see will be kept here.</p>
+    </div>
+  </div>
+</aside>

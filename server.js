@@ -34,6 +34,7 @@ import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionSer
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
 import { serializeByKey } from './lib/serialize.js';
 import { createBaseStyleReader } from './lib/styles.js';
+import { createIndexReader } from './lib/views.js';
 import { loadUiSettings, saveUiSettings } from './lib/ui-settings.js';
 import { loadContexts, saveContexts } from './lib/context.js';
 import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.js';
@@ -97,6 +98,7 @@ const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
 const MAX_CHAT_IMAGE_BYTES = 32 * 1024 * 1024;
 
 const readBaseStyles = createBaseStyleReader(path.join(PUBLIC_ROOT, 'styles'));
+const readIndexHtml = createIndexReader(PUBLIC_ROOT);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -1155,6 +1157,38 @@ async function serveStyles(request, response) {
   sendBuffer(response, 200, Buffer.from(css, 'utf8'), headers);
 }
 
+async function serveIndex(request, response) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  let page;
+  try {
+    page = await readIndexHtml();
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      sendJson(response, 404, { error: 'Not found' });
+      return;
+    }
+    throw error;
+  }
+
+  const headers = {
+    'Content-Type': MIME_TYPES['.html'],
+    'Cache-Control': 'no-cache',
+    Vary: 'Accept-Encoding',
+    ETag: page.etag,
+    'X-Content-Type-Options': 'nosniff'
+  };
+  if (etagMatches(request, page.etag)) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+  sendBuffer(response, 200, Buffer.from(page.html, 'utf8'), headers);
+}
+
 const FONT_FILE = /^\/api\/fonts\/([a-z0-9][a-z0-9._-]{0,199})$/;
 
 async function serveFont(request, response, pathname) {
@@ -1707,6 +1741,10 @@ const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/styles/style.css') {
       await serveStyles(request, response);
+      return;
+    }
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      await serveIndex(request, response);
       return;
     }
     if (url.pathname.startsWith('/api/fonts/')

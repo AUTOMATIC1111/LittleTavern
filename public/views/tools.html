@@ -1,0 +1,73 @@
+<section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
+  <div class="tab-scroll">
+    <div v-if="toolGroups.length" class="extension-list">
+      <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
+        <div class="tool-group-head">
+          <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span><span v-if="!group.grouped" class="tool-detail-pills">
+            <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">definitions</button>
+            <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'json')">JSON</button>
+          </span></span>
+          <div class="segmented tool-state-picker" role="group" :aria-label="'Availability for ' + group.name">
+            <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn tool-state-btn" :class="{ active: group.selection === option.id }" :disabled="(option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted)" :aria-pressed="group.selection === option.id" :aria-label="'Availability for ' + group.name + ': ' + option.label" :title="option.label" @click="setToolGroupSelection(group.id, option.id)"><span class="icon" :class="option.icon" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <span class="extension-divider" aria-hidden="true"></span>
+        <template v-if="!group.grouped">
+          <span class="extension-description">{{ group.summary }}</span>
+          <article v-if="toolDetailsOpen['definitions:' + group.tools[0].id]" class="ui-card tool-definition tool-detail-reveal">
+            <header class="tool-definition-head">
+              <span v-if="toolDetails[group.tools[0].id].view.type" class="badge badge-plain badge-upper">{{ toolDetails[group.tools[0].id].view.type }}</span>
+            </header>
+            <p v-if="toolDetails[group.tools[0].id].view.description" class="tool-definition-description">{{ toolDetails[group.tools[0].id].view.description }}</p>
+            <div v-if="toolDetails[group.tools[0].id].view.parameters.length" class="tool-definition-params">
+              <div v-for="param in toolDetails[group.tools[0].id].view.parameters" :key="param.key" class="tool-definition-param" :style="{ paddingLeft: (0.45 + param.depth * 0.9) + 'rem' }">
+                <div class="tool-definition-param-head">
+                  <code class="tool-definition-param-name">{{ param.name }}</code>
+                  <span v-if="param.type" class="tool-definition-param-type">{{ param.type }}</span>
+                  <span v-if="param.required" class="tool-definition-param-required">required</span>
+                </div>
+                <p v-if="param.description" class="tool-definition-param-description">{{ param.description }}</p>
+                <p v-if="param.values.length" class="tool-definition-param-meta">values: {{ param.values.join(', ') }}</p>
+                <p v-if="param.fallback" class="tool-definition-param-meta">default: {{ param.fallback }}</p>
+              </div>
+            </div>
+            <p v-else class="tool-definition-empty">No parameters.</p>
+          </article>
+          <pre v-if="toolDetailsOpen['json:' + group.tools[0].id]" class="tool-definitions-json">{{ toolDetails[group.tools[0].id].json }}</pre>
+        </template>
+        <div v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry">
+          <div class="extension-tool-line">
+            <span class="extension-tool-name">{{ tool.name }}<span v-if="tool.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
+            <span class="tool-detail-pills">
+              <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + tool.id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + tool.id])" @click="toggleToolDetails(tool.id, 'definitions')">definitions</button>
+              <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + tool.id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + tool.id])" @click="toggleToolDetails(tool.id, 'json')">JSON</button>
+            </span>
+          </div>
+          <span class="extension-tool-summary">{{ tool.summary || tool.description }}</span>
+          <article v-if="toolDetailsOpen['definitions:' + tool.id]" class="ui-card tool-definition tool-detail-reveal">
+            <header class="tool-definition-head">
+              <span v-if="toolDetails[tool.id].view.type" class="badge badge-plain badge-upper">{{ toolDetails[tool.id].view.type }}</span>
+            </header>
+            <p v-if="toolDetails[tool.id].view.description" class="tool-definition-description">{{ toolDetails[tool.id].view.description }}</p>
+            <div v-if="toolDetails[tool.id].view.parameters.length" class="tool-definition-params">
+              <div v-for="param in toolDetails[tool.id].view.parameters" :key="param.key" class="tool-definition-param" :style="{ paddingLeft: (0.45 + param.depth * 0.9) + 'rem' }">
+                <div class="tool-definition-param-head">
+                  <code class="tool-definition-param-name">{{ param.name }}</code>
+                  <span v-if="param.type" class="tool-definition-param-type">{{ param.type }}</span>
+                  <span v-if="param.required" class="tool-definition-param-required">required</span>
+                </div>
+                <p v-if="param.description" class="tool-definition-param-description">{{ param.description }}</p>
+                <p v-if="param.values.length" class="tool-definition-param-meta">values: {{ param.values.join(', ') }}</p>
+                <p v-if="param.fallback" class="tool-definition-param-meta">default: {{ param.fallback }}</p>
+              </div>
+            </div>
+            <p v-else class="tool-definition-empty">No parameters.</p>
+          </article>
+          <pre v-if="toolDetailsOpen['json:' + tool.id]" class="tool-definitions-json">{{ toolDetails[tool.id].json }}</pre>
+        </div>
+      </div>
+    </div>
+    <p v-else class="empty">No tools are available. Enable an extension that provides tools.</p>
+    <p v-if="toolsError" class="error">{{ toolsError }}</p>
+  </div>
+</section>

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inlineViewIncludes } from '../lib/views.js';
 
 const VOID_TAGS = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source', 'area', 'base', 'col', 'embed', 'param', 'track', 'wbr']);
 
@@ -52,8 +55,17 @@ function balance(template) {
 }
 
 test('index template tags balance', async () => {
-  const template = await fs.readFile(new URL('../public/index.html', import.meta.url), 'utf8');
-  const result = balance(template);
+  const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
+  const { html, files } = await inlineViewIncludes(path.join(publicRoot, 'index.html'), publicRoot);
+  const result = balance(html);
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.remaining, []);
+
+  for (const entry of files) {
+    const source = await fs.readFile(entry.file, 'utf8');
+    const part = balance(source);
+    const name = path.relative(publicRoot, entry.file);
+    assert.deepEqual(part.errors, [], name);
+    assert.deepEqual(part.remaining, [], name);
+  }
 });

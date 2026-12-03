@@ -1,0 +1,19 @@
+<section v-show="activeTab === 'extensions'" class="tab-panel settings-tab">
+  <div class="tab-scroll">
+    <div v-if="extensionsList.length" class="extension-list">
+      <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item">
+        <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
+        <span class="extension-info">
+          <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
+          <span class="extension-description">{{ extension.description }}</span>
+        </span>
+      </label>
+    </div>
+    <p v-else class="empty">No extensions found.</p>
+    <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
+    <p class="muted">Apply saves changes and reloads the page.</p>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
+    </div>
+  </div>
+</section>

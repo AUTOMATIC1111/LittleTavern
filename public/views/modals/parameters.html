@@ -1,0 +1,37 @@
+<div v-if="parameterDialogOpen" class="modal-backdrop" @click.self="closeParameterDialog">
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="parameter-dialog-title">
+    <header class="modal-header">
+      <h2 id="parameter-dialog-title">Request parameters</h2>
+      <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeParameterDialog">
+        <span class="icon icon-close" aria-hidden="true"></span>
+      </button>
+    </header>
+    <div class="modal-body">
+      <section v-for="group in providerParameterGroups" :key="group.name" class="parameter-group">
+        <h3 class="section-heading parameter-group-title">{{ group.name }}</h3>
+        <div class="parameter-grid">
+          <request-parameter-field
+            v-for="field in group.fields"
+            :key="field.name"
+            :field="field"
+            :model-value="parameterDialogValues[field.name]"
+            @update:model-value="parameterDialogValues[field.name] = $event"
+          ></request-parameter-field>
+        </div>
+      </section>
+      <section class="parameter-group">
+        <div class="parameter-group-head">
+          <h3 class="section-heading parameter-group-title">Extra parameters</h3>
+          <quick-pin setting-id="conn:extras"></quick-pin>
+        </div>
+        <textarea v-model="parameterDialogExtra" class="parameter-extra-text" :class="{ invalid: parameterDialogExtraInvalid }" rows="8" spellcheck="false" :aria-invalid="parameterDialogExtraInvalid" aria-label="Extra parameters JSON"></textarea>
+      </section>
+      <p v-if="parameterDialogError" class="error">{{ parameterDialogError }}</p>
+    </div>
+    <div class="modal-footer parameter-dialog-footer">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost btn-sm" @click="closeParameterDialog">Cancel</button>
+      <button type="button" class="btn btn-primary" @click="saveParameterDialog">Apply</button>
+    </div>
+  </section>
+</div>

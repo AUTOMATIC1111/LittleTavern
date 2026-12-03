@@ -1,0 +1,47 @@
+<div v-show="characterEditTab === 'greetings'" class="form-grid">
+  <extension-anchor
+    name="character.greetings"
+    :form="characterEditForm"
+    :original="characterEditOriginal"
+    :greeting-index="characterGreetingIndex"
+  ></extension-anchor>
+  <reorderable-list
+    :items="characterGreetingList"
+    item-selector=".greeting-card"
+    layout="grid"
+    class="greeting-grid"
+    @reorder="moveGreeting($event.from, $event.to)"
+  >
+    <template #default="{ draggingIndex, dropMarker, wouldMove, start, end }">
+      <div v-for="(greeting, index) in characterGreetingList" :key="index" class="greeting-card" :class="{ active: index === characterGreetingIndex, 'changed-field': greetingChanged(index), 'is-dragging': wouldMove && draggingIndex === index, 'drop-before': dropMarker && dropMarker.index === index && dropMarker.side === 'before', 'drop-after': dropMarker && dropMarker.index === index && dropMarker.side === 'after' }">
+        <span class="drag-handle greeting-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+        <button type="button" class="greeting-select" @click="selectGreeting(index)">
+          <span class="greeting-number">#{{ index + 1 }}:</span>
+          <span class="greeting-snippet">{{ greetingSnippet(greeting) }}</span>
+        </button>
+        <button type="button" class="greeting-delete" title="Delete greeting" aria-label="Delete greeting" @click="deleteGreeting(index)">&times;</button>
+      </div>
+      <button type="button" class="btn btn-dashed" @click="addGreeting">Add greeting</button>
+    </template>
+  </reorderable-list>
+  <div class="greeting-preview">
+    <article class="message">
+      <div class="message-gutter">
+        <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
+          <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :style="avatarImageStyle(selectedCharacter)" @load="rememberImageSize" alt="">
+          <template v-else>{{ initial(characterEditForm.name) }}</template>
+        </span>
+        <span class="message-number">#{{ messageNumber(0) }}</span>
+      </div>
+      <div class="message-main">
+        <header class="message-header">
+          <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
+          <span class="message-time">{{ greetingPreviewDate() }}</span>
+          <span class="field-count greeting-count">{{ characterFieldCount('greeting') }}</span>
+        </header>
+        <textarea v-if="characterGreetingEditing" ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
+        <div v-else class="markdown-content message-body greeting-edit-surface" v-html="greetingPreviewHtml" @mousedown.prevent @click="startGreetingEdit($event)"></div>
+      </div>
+    </article>
+  </div>
+</div>

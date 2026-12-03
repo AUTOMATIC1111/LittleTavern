@@ -1,0 +1,38 @@
+<div v-if="settingsCategory === 'buttons'" class="settings-options">
+  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('hideMessageButtons') }">
+    <input type="checkbox" v-model="settingsDraft.hideMessageButtons" aria-label="Hide Message Buttons Until Hover">
+    <span class="settings-option-text">
+      <span class="settings-option-title">Hide Message Buttons Until Hover</span>
+      <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible.</span>
+    </span>
+    <quick-pin setting-id="buttons:hideMessageButtons"></quick-pin>
+  </label>
+  <settings-field label="Message Buttons">
+    <small class="placement-legend">
+      <span class="placement-legend-item"><span class="icon icon-placement-chatbox" aria-hidden="true"></span>: Chatbox</span>
+      <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Chatbox dropdown</span>
+      <span class="placement-legend-item"><span class="icon icon-placement-message" aria-hidden="true"></span>: Message</span>
+      <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Message dropdown</span>
+      <span class="placement-legend-item"><span class="icon icon-placement-hidden" aria-hidden="true"></span>: Hide</span>
+    </small>
+    <reorderable-list
+      :items="settingsActionButtonCatalog"
+      item-selector=".action-button-row"
+      class="action-button-list"
+      @reorder="reorderActionButtons"
+    >
+      <template #default="{ draggingIndex, wouldMove, start, end }">
+      <div v-for="(item, index) in settingsActionButtonCatalog" :key="item.id" class="action-button-row" :class="{ 'is-dragging': wouldMove && draggingIndex === index, 'changed-field': settingsActionButtonChanged(item) }">
+        <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+        <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
+        <span class="action-button-name" :title="item.label">{{ item.label }}</span>
+        <div v-if="item.kind !== 'dropdown'" class="segmented large button-placement" role="group" :aria-label="`${item.label} placement`">
+          <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn placement-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
+            <span class="icon" :class="option.icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+      </template>
+    </reorderable-list>
+  </settings-field>
+</div>

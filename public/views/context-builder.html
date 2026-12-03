@@ -1,0 +1,47 @@
+<section v-show="activeTab === 'context-builder'" class="tab-panel settings-tab">
+  <div class="tab-scroll context-builder">
+    <header class="context-builder-head">
+      <h2>Context Builder</h2>
+      <div class="context-toolbar">
+        <div class="context-toolbar-left">
+          <select class="context-select" :value="contextOriginalName" aria-label="Context builder" @change="changeContext">
+            <option v-for="entry in contexts" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
+          </select>
+          <button type="button" class="icon-button is-bordered context-icon-button" title="Add context builder" aria-label="Add context builder" :disabled="contextSaving" @click="createContext">+</button>
+          <button type="button" class="icon-button is-bordered context-icon-button" title="Rename context builder" aria-label="Rename context builder" :disabled="contextSaving || !contextOriginalName" @click="renameContext">
+            <span class="icon icon-rename" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon-button is-bordered context-icon-button" title="Delete context builder" aria-label="Delete context builder" :disabled="contextSaving || !contextOriginalName" @click="deleteContext">
+            <span class="icon icon-delete" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="btn btn-secondary" @click="triggerContextImport">Import</button>
+          <button type="button" class="btn btn-secondary" @click="exportContext">Export</button>
+        </div>
+        <div v-if="contextHasChanges" class="context-toolbar-right">
+          <button type="button" class="btn btn-primary" :disabled="contextSaving" @click="applyContext">Apply</button>
+          <button type="button" class="btn btn-secondary" :disabled="contextSaving" @click="revertContext">Revert</button>
+        </div>
+      </div>
+      <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden" @change="importContextFile">
+    </header>
+
+    <p v-if="contextError" class="error">{{ contextError }}</p>
+
+    <div class="edit-tabs" role="tablist" aria-label="Context builder sections">
+      <button type="button" class="selectable edit-tab" :class="{ active: contextBuilderTab === 'layout' }" role="tab" :aria-selected="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @click="selectContextBuilderTab('layout')">
+        <span class="icon icon-context-layout" aria-hidden="true"></span>
+        Context Layout
+      </button>
+      <button type="button" class="selectable edit-tab" :class="{ active: contextBuilderTab === 'prompts' }" role="tab" :aria-selected="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @click="selectContextBuilderTab('prompts')">
+        <span class="icon icon-context-prompts" aria-hidden="true"></span>
+        Prompt Overrides
+      </button>
+    </div>
+
+    <template v-if="contextDoc">
+      <!-- @include /views/context-builder/layout.html -->
+
+      <!-- @include /views/context-builder/prompts.html -->
+    </template>
+  </div>
+</section>

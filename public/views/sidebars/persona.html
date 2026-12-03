@@ -1,0 +1,26 @@
+<aside v-show="personaPanelOpen" class="character-sidebar persona-sidebar">
+  <header class="panel-header">
+    <div>
+      <h2>Personas</h2>
+      <p class="muted">{{ personas.length }} total</p>
+    </div>
+  </header>
+  <div class="panel-body">
+    <div v-if="personas.length" class="character-list">
+      <button v-for="persona in personas" :key="persona.id" type="button" class="selectable character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
+        <span class="avatar" :class="{ 'avatar-image': persona.hasAvatar }" aria-hidden="true">
+          <img v-if="persona.hasAvatar" :src="persona.avatarUrl" :style="avatarImageStyle(persona)" @load="rememberImageSize" alt="">
+          <template v-else>{{ initial(persona.name) }}</template>
+        </span>
+        <span class="character-info">
+          <span class="item-title">{{ persona.name }}</span>
+          <span v-if="uiSettings.personaId === persona.id" class="badge badge-filled badge-upper">active</span>
+        </span>
+      </button>
+    </div>
+    <div v-else class="empty">
+      <p>No personas yet.</p>
+      <p>Mark a character as a persona in the Character tab.</p>
+    </div>
+  </div>
+</aside>

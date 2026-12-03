@@ -1,0 +1,14 @@
+<div v-show="characterEditTab === 'lorebook'" class="form-grid">
+  <p v-if="!lorebookExtensionAvailable" class="muted">
+    <template v-if="selectedCharacter.lorebookEntries">Lorebook is embedded with {{ selectedCharacter.lorebookEntries }} {{ selectedCharacter.lorebookEntries === 1 ? 'entry' : 'entries' }}.</template>
+    <template v-else>No lorebook is embedded.</template>
+  </p>
+  <extension-anchor
+    v-else
+    name="character.lorebook"
+    :lorebook="characterLorebook"
+    :original="characterLorebookOriginal"
+    :set-lorebook="setCharacterLorebook"
+    :max-context-depth="uiSettings.maxContextDepth"
+  ></extension-anchor>
+</div>

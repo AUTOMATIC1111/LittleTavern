@@ -1,0 +1,17 @@
+<div v-if="settingsCategory === 'interface'" class="settings-options">
+  <settings-field tag="label" label="Font Scale (x)" setting-id="ui:fontScale" pin :changed="settingsFieldChanged('fontScale')">
+    <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" input-label="Font Scale" @update:model-value="setFontScale"></slider-input>
+  </settings-field>
+  <settings-field label="Animations" setting-id="ui:animations" pin :changed="settingsFieldChanged('animations')">
+    <div class="segmented large animations-mode-group" role="group" aria-label="Animations">
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.animations === 'allow' }" :aria-pressed="settingsDraft.animations === 'allow'" @click="setAnimations('allow')">Allow</button>
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.animations === 'suppress' }" :aria-pressed="settingsDraft.animations === 'suppress'" @click="setAnimations('suppress')">Suppress</button>
+      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.animations === 'system' }" :aria-pressed="settingsDraft.animations === 'system'" :title="animationModeTitle" @click="setAnimations('system')">Use system setting</button>
+    </div>
+  </settings-field>
+  <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
+    <span>Custom CSS</span>
+    <small>Applied to the whole app.</small>
+    <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
+  </label>
+</div>

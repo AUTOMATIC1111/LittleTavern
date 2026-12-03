@@ -10,6 +10,7 @@ lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/serialize.js: serialized async task queue keyed by string
 lib/styles.js: base stylesheet @import inlining with cycle and path guards, per-file change detection, and cached concatenated CSS
+lib/views.js: index HTML view include inlining with indentation propagation, cycle and path guards, per-file change detection, cached assembled page, and a combined weak etag
 lib/asset-cache.js: extension-declared asset download with sha256 verification, shared font download with signature checks, cache paths, and background prefetch
 lib/assets.js: asset revision, etag, and file removal helpers
 lib/normalize.js: unique-by-name and option-list normalization helpers
@@ -39,7 +40,47 @@ lib/model-catalog.js: OpenAI model listing fetch and model metadata normalizatio
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
 lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell and profile picker, tabbed chat with message images and an in-chat request error panel, character author note fields, character editor with a Changes tab and an Overrides extension anchor, HTML settings including animations, a Fonts category with subsets and per-family replacement inputs, isolated click-to-edit Creator's Notes preview, context builder prompt overrides including macro wrappers and inactive block status, settings including image generation profiles, quick settings pin buttons and panel, and extension views
+public/index.html: Vue shell entry point: document head, loading and profile branches, app shell skeleton, and `<!-- @include /views/... -->` markers assembled by lib/views.js; the actual panels live under public/views
+public/views/picker.html: profile list, new profile form, and selection errors for the profile screen
+public/views/topbar.html: topbar with chat and sidebar toggles, main view tabs, temporary tab indicator, and profile logout
+public/views/panel-menu.html: overflow panel menu for quick settings, extension panels, toasts, personas, and log out
+public/views/toasts.html: toast overlay stack with title, message, optional action, and dismiss control
+public/views/chat.html: chat tab shell with error and conflict banners, loading and empty states, header actions, and the messages and composer includes
+public/views/chat/messages.html: message list with speaker segments, swipes, editing, attached images, reasoning panels, the request error panel, and response actions
+public/views/chat/composer.html: composer form with attachment strip, action buttons, autosizing textarea, and send and stop controls
+public/views/character.html: character editor shell with loading and empty states, form branches, extension tab panels, and the edit tab includes
+public/views/character/header.html: avatar upload and crop, character name and creator fields, card actions, and the edit tab bar
+public/views/character/main.html: description, personality, scenario, and example dialogue fields
+public/views/character/greetings.html: greeting reorder list, greetings extension anchor, and greeting preview
+public/views/character/overrides.html: system prompt, post-history instructions, default author note, context override, and the overrides extension anchor
+public/views/character/lorebook.html: lorebook extension anchor and the missing-extension fallback
+public/views/character/metadata.html: tags field and the isolated Creator's Notes preview
+public/views/character/persona.html: persona opt-in, persona context fields, and persona prompt overrides
+public/views/character/changes.html: grouped unsaved change sections with per-block revert
+public/views/connections.html: connections tab shell with the connection list and form includes
+public/views/connections/list.html: new connection button and the connection category list
+public/views/connections/form.html: connection fields, API key controls, merge options, test actions and results, and request parameters
+public/views/extensions.html: extension list with enable toggles, version, description, and the apply and reload action
+public/views/tools.html: tool groups with availability picker, inline markers, and definitions and JSON detail toggles
+public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
+public/views/context-builder/layout.html: context block list with role picker, depth, enabled toggles, and extension blocks
+public/views/context-builder/prompts.html: lifecycle prompt editors with role pickers, macro wrappers, and macro definitions
+public/views/settings.html: settings tab shell with search, category nav, apply and revert header, category includes, and the image generation panels
+public/views/settings/interface.html: font scale, animation mode, and custom CSS
+public/views/settings/fonts.html: font subset selection, per-family replacement table, and font cache actions
+public/views/settings/chat.html: chat toggles, chat width, reasoning mode, and the text style table with the color picker
+public/views/settings/buttons.html: message button visibility, placement legend, and the button placement reorder list
+public/views/settings/characters.html: characters per page and Creator's Notes HTML rendering
+public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
+public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, tool rounds, and extension settings panels
+public/views/sidebars/chats.html: chat list with reference picking, groups, new chat, and per-chat actions
+public/views/sidebars/quick.html: pinned quick settings entries with inline controls and drag reordering
+public/views/sidebars/character.html: character list with paging, import, new character, and trash actions
+public/views/sidebars/persona.html: persona list with selection and persona actions
+public/views/sidebars/toasts.html: toast history list with the messages and actions from earlier toasts
+public/views/modals/character.html: new character dialog with name entry and creation errors
+public/views/modals/parameters.html: request parameter dialog with grouped fields, extra parameters JSON, and apply
+public/views/modals/image.html: full-size image preview dialog
 public/app.js: Vue app creation, global error reporting, component registration including quick pins and request parameter fields, notes and autosize directives, extension loading, and browser mount
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/avatar-crop.js: shared round avatar crop normalization, focus position and zoom clamping, object-position transform, cover size, cursor-anchored zoom helpers, and crop mapping between differently shaped images
@@ -117,6 +158,7 @@ public/components/imagegen-helpers.js: shared image generation editor cloning, f
 public/components/image-tab.js: shared image generation temporary tab with prompt streaming, background auto generation that keeps its progress and errors in the reasoning panel above the composer until the image attaches to chat, message image browsing with stored prompts, aspect ratio override buttons hidden for locked profiles and fixed 16:9 generation, attach toggle, gallery, and extension-provided image actions
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/fade-image.js: crossfades a source change by holding the previous image until the next one loads and fades it in, restoring the previous image when the source fails
+public/components/settings-field.js: settings card wrapper that renders a label or div root, an optional field head with label and quick pin, a head slot, and the changed-field class
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles

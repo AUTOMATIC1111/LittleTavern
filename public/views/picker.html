@@ -1,0 +1,16 @@
+<section class="picker">
+  <h1>Little Tavern</h1>
+  <p class="muted">Choose a profile. Profiles keep chats and settings separate.</p>
+  <div v-if="users.length" class="profile-list">
+    <button v-for="profile in users" :key="profile.id" type="button" class="profile-button" @click="selectUser(profile)">
+      <span class="profile-name">{{ profile.name }}</span>
+      <span class="profile-role">{{ profile.role }}</span>
+    </button>
+  </div>
+  <p v-else class="empty">No profiles yet. Create one below.</p>
+  <form class="create-profile" @submit.prevent="createUser">
+    <input v-model.trim="newUserName" type="text" maxlength="64" placeholder="New profile name" aria-label="New profile name">
+    <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create</button>
+  </form>
+  <p v-if="error" class="error">{{ error }}</p>
+</section>
