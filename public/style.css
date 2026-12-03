@@ -1246,9 +1246,23 @@ html.tavern-background-fade .chat-column::before {
   filter: brightness(1.08);
 }
 
+.avatar-croppable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.avatar-croppable:active {
+  cursor: grabbing;
+}
+
 .avatar-edit-wrap {
   position: relative;
   display: inline-flex;
+}
+
+.avatar-edit-wrap.changed-field > .avatar {
+  box-shadow: 0 0 0 6px var(--warning-border);
 }
 
 .avatar-remove {
@@ -3740,6 +3754,17 @@ input[type="color"]::-webkit-color-swatch {
       "avatar"
       "actions"
       "fields";
+  }
+
+  .character-edit-head .avatar-editor {
+    justify-content: center;
+    align-self: center;
+  }
+
+  .character-edit-head .avatar-large {
+    width: 256px;
+    height: 256px;
+    font-size: 5.5rem;
   }
 }
 

@@ -9,6 +9,7 @@ import { collectCharacterChanges, revertCharacterChange } from '../character-cha
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
+import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
 
 const REFERENCE_PICK_STATE = {
   characterPanelOpen: true,
@@ -476,12 +477,18 @@ export const charactersMethods = {
       this.characterEditOriginal = null;
       this.characterLorebook = null;
       this.characterLorebookOriginal = null;
+      this.characterAvatarCrop = null;
+      this.characterAvatarCropOriginal = null;
       this.characterEditError = '';
       return;
     }
     if (this.characterEditId === this.selectedCharacter.id) return;
     this.characterEditLoading = true;
     this.characterEditError = '';
+    this.characterAvatarCrop = normalizeAvatarCrop(this.selectedCharacter.avatarCrop);
+    this.characterAvatarCropOriginal = this.characterAvatarCrop;
+    this.avatarDrag = null;
+    this.avatarPinch = null;
     try {
       const request = this.selectedCharacter.deleted
         ? httpApi.deletedCharacter(this.selectedCharacter.id)
@@ -525,6 +532,8 @@ export const charactersMethods = {
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
     this.characterEditError = '';
+    this.characterAvatarCrop = normalizeAvatarCrop(card?.avatarCrop);
+    this.characterAvatarCropOriginal = this.characterAvatarCrop;
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
   },
@@ -536,6 +545,7 @@ export const charactersMethods = {
       persona_fields: [...this.characterEditOriginal.persona_fields]
     };
     this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
+    this.characterAvatarCrop = this.characterAvatarCropOriginal;
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
@@ -568,9 +578,11 @@ export const charactersMethods = {
       original: this.characterEditOriginal,
       lorebook: this.characterLorebook,
       lorebookOriginal: this.characterLorebookOriginal,
+      avatarCropOriginal: this.characterAvatarCropOriginal,
       setLorebook: value => {
         this.characterLorebook = value;
-      }
+      },
+      setAvatarCrop: this.setCharacterAvatarCrop
     });
     if (!changed) return;
     this.characterGreetingIndex = Math.max(0, Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1));
@@ -717,7 +729,8 @@ export const charactersMethods = {
     try {
       const payload = {
         ...this.characterEditForm,
-        tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+        tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean),
+        avatar_crop: this.avatarRemovePending ? null : this.characterAvatarCrop
       };
       if (this.characterLorebookChanged) payload.lorebook = lorebookPayload(this.characterLorebook);
       const data = await httpApi.updateCharacter(this.selectedCharacter.id, payload);
@@ -869,6 +882,12 @@ export const charactersMethods = {
     }
     if (shouldLoadEditor) this.characterEditLoading = true;
     this.characterEditError = '';
+    if (this.characterEditId !== character.id) {
+      this.characterAvatarCrop = normalizeAvatarCrop(character.avatarCrop);
+      this.characterAvatarCropOriginal = this.characterAvatarCrop;
+      this.avatarDrag = null;
+      this.avatarPinch = null;
+    }
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
     this.avatarError = '';
@@ -993,6 +1012,7 @@ export const charactersComputed = {
   characterEditDirty() {
     if (!this.characterEditOriginal) return false;
     if (this.avatarPendingFile || this.avatarRemovePending) return true;
+    if (this.characterAvatarCropChanged) return true;
     if (this.characterLorebookChanged) return true;
     if (CHARACTER_EDIT_FIELDS.some(field => this.characterFieldChanged(field))) return true;
     return characterEditTabs.some(tab => {
@@ -1017,6 +1037,12 @@ export const charactersComputed = {
       }
     });
   },
+  characterAvatarCropChanged() {
+    return !sameAvatarCrop(this.characterAvatarCrop, this.characterAvatarCropOriginal);
+  },
+  avatarEditorChanged() {
+    return Boolean(this.avatarPendingFile || this.avatarRemovePending || this.characterAvatarCropChanged);
+  },
   characterChanges() {
     if (this.characterEditTab !== 'changes') return [];
     return collectCharacterChanges({
@@ -1025,7 +1051,9 @@ export const charactersComputed = {
       lorebook: this.characterLorebook,
       lorebookOriginal: this.characterLorebookOriginal,
       avatarPendingFile: this.avatarPendingFile,
-      avatarRemovePending: this.avatarRemovePending
+      avatarRemovePending: this.avatarRemovePending,
+      avatarCrop: this.characterAvatarCrop,
+      avatarCropOriginal: this.characterAvatarCropOriginal
     });
   },
   characterChangeSections() {

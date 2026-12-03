@@ -1,4 +1,5 @@
 import { api as httpApi } from '../http.js';
+import { AVATAR_CROP_CENTER, AVATAR_CROP_ZOOM_MIN, avatarCoverScale, avatarCropImageStyle, avatarCropStyle, focusAvatarCrop, mapAvatarCrop, normalizeAvatarCrop, zoomAvatarCrop } from '../avatar-crop.js';
 import { addMessageImage, base64ToBlob, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
 import { openImageTab } from '../components/image-tab.js';
 import { assertChatWritable } from './guards.js';
@@ -353,7 +354,7 @@ export const imagesMethods = {
     }
   },
   triggerAvatarUpload() {
-    if (this.extensionBusy) return;
+    if (this.extensionBusy || this.avatarCropSuppressClick) return;
     this.$refs.avatarInput?.click();
   },
   clearPendingAvatarUpload() {
@@ -367,6 +368,7 @@ export const imagesMethods = {
     this.avatarPendingFile = file;
     this.avatarPendingUrl = URL.createObjectURL(file);
     this.avatarRemovePending = false;
+    this.characterAvatarCrop = null;
     this.avatarError = '';
   },
   uploadAvatar(event) {
@@ -383,6 +385,196 @@ export const imagesMethods = {
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = hadPersistedAvatar;
     this.avatarError = '';
+  },
+  rememberImageSize(event) {
+    const image = event?.currentTarget;
+    const src = image?.getAttribute?.('src');
+    const width = image?.naturalWidth;
+    const height = image?.naturalHeight;
+    if (!src || !width || !height) return;
+    const current = this.imageSizes[src];
+    if (current && current.width === width && current.height === height) return;
+    this.imageSizes = { ...this.imageSizes, [src]: { width, height } };
+  },
+  avatarImageStyle(entity, url) {
+    const src = url || entity?.avatarUrl;
+    if (!src) return null;
+    const crop = normalizeAvatarCrop(entity?.avatarCrop);
+    if (!crop) return null;
+    return avatarCropStyle(mapAvatarCrop(crop, this.imageSizes[entity?.avatarUrl], this.imageSizes[src]));
+  },
+  avatarCropBase() {
+    return this.characterAvatarCrop || { zoom: AVATAR_CROP_ZOOM_MIN, x: AVATAR_CROP_CENTER, y: AVATAR_CROP_CENTER };
+  },
+  avatarCropPointerDown(event) {
+    if (!this.avatarPreviewUrl || this.extensionBusy || this.selectedCharacter?.deleted) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const image = event.currentTarget.querySelector('img');
+    if (!image?.naturalWidth || !image?.naturalHeight) return;
+    const base = this.avatarCropBase();
+    const drag = this.avatarDrag;
+    if (event.pointerType === 'touch') {
+      if (this.avatarPinch) return;
+      if (drag && drag.pointerType === 'touch' && drag.pointerId !== event.pointerId) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        this.avatarPinch = {
+          firstId: drag.pointerId,
+          firstX: drag.lastX,
+          firstY: drag.lastY,
+          secondId: event.pointerId,
+          secondX: event.clientX,
+          secondY: event.clientY,
+          startMidX: (drag.lastX + event.clientX) / 2,
+          startMidY: (drag.lastY + event.clientY) / 2,
+          startDistance: Math.max(1, Math.hypot(event.clientX - drag.lastX, event.clientY - drag.lastY)),
+          left: rect.left,
+          top: rect.top,
+          size: drag.size,
+          cover: drag.cover,
+          x: base.x,
+          y: base.y,
+          zoom: base.zoom
+        };
+        this.avatarDrag = null;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        return;
+      }
+    }
+    this.avatarDrag = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      x: base.x,
+      y: base.y,
+      zoom: base.zoom,
+      size: Math.max(1, event.currentTarget.clientWidth),
+      cover: avatarCoverScale(image?.naturalWidth, image?.naturalHeight),
+      moved: false
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (event.pointerType === 'mouse') event.preventDefault();
+  },
+  avatarCropPointerMove(event) {
+    const pinch = this.avatarPinch;
+    if (pinch) {
+      if (event.pointerId === pinch.firstId) {
+        pinch.firstX = event.clientX;
+        pinch.firstY = event.clientY;
+      } else if (event.pointerId === pinch.secondId) {
+        pinch.secondX = event.clientX;
+        pinch.secondY = event.clientY;
+      } else {
+        return;
+      }
+      this.applyAvatarPinch();
+      return;
+    }
+    const drag = this.avatarDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
+    const horizontal = drag.zoom * drag.cover.x - 1;
+    const vertical = drag.zoom * drag.cover.y - 1;
+    this.characterAvatarCrop = focusAvatarCrop(
+      drag.zoom,
+      horizontal > 0.0001 ? drag.x - dx / (drag.size * horizontal) : drag.x,
+      vertical > 0.0001 ? drag.y - dy / (drag.size * vertical) : drag.y,
+      drag.cover
+    );
+  },
+  applyAvatarPinch() {
+    const pinch = this.avatarPinch;
+    if (!pinch) return;
+    const midX = (pinch.firstX + pinch.secondX) / 2;
+    const midY = (pinch.firstY + pinch.secondY) / 2;
+    const distance = Math.max(1, Math.hypot(pinch.secondX - pinch.firstX, pinch.secondY - pinch.firstY));
+    const pointX = (pinch.startMidX - pinch.left) / Math.max(1, pinch.size);
+    const pointY = (pinch.startMidY - pinch.top) / Math.max(1, pinch.size);
+    const zoomed = zoomAvatarCrop({ zoom: pinch.zoom, x: pinch.x, y: pinch.y }, distance / pinch.startDistance, pointX, pointY, pinch.cover);
+    const zoom = zoomed?.zoom ?? AVATAR_CROP_ZOOM_MIN;
+    const focusX = zoomed?.x ?? AVATAR_CROP_CENTER;
+    const focusY = zoomed?.y ?? AVATAR_CROP_CENTER;
+    const horizontal = zoom * pinch.cover.x - 1;
+    const vertical = zoom * pinch.cover.y - 1;
+    this.characterAvatarCrop = focusAvatarCrop(
+      zoom,
+      horizontal > 0.0001 ? focusX - (midX - pinch.startMidX) / (pinch.size * horizontal) : focusX,
+      vertical > 0.0001 ? focusY - (midY - pinch.startMidY) / (pinch.size * vertical) : focusY,
+      pinch.cover
+    );
+  },
+  avatarCropPointerUp(event) {
+    const pinch = this.avatarPinch;
+    if (pinch) {
+      const releasedFirst = event.pointerId === pinch.firstId;
+      if (!releasedFirst && event.pointerId !== pinch.secondId) return;
+      this.avatarPinch = null;
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      const remaining = releasedFirst
+        ? { pointerId: pinch.secondId, x: pinch.secondX, y: pinch.secondY }
+        : { pointerId: pinch.firstId, x: pinch.firstX, y: pinch.firstY };
+      const base = this.avatarCropBase();
+      this.avatarDrag = {
+        pointerId: remaining.pointerId,
+        pointerType: 'touch',
+        startX: remaining.x,
+        startY: remaining.y,
+        lastX: remaining.x,
+        lastY: remaining.y,
+        x: base.x,
+        y: base.y,
+        zoom: base.zoom,
+        size: pinch.size,
+        cover: pinch.cover,
+        moved: true
+      };
+      this.suppressAvatarCropClick();
+      return;
+    }
+    const drag = this.avatarDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    this.avatarDrag = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag.moved) return;
+    this.suppressAvatarCropClick();
+  },
+  avatarCropPointerDrop(event) {
+    if (this.avatarPinch && (event.pointerId === this.avatarPinch.firstId || event.pointerId === this.avatarPinch.secondId)) {
+      this.avatarPinch = null;
+    }
+    if (this.avatarDrag?.pointerId === event.pointerId) this.avatarDrag = null;
+  },
+  suppressAvatarCropClick() {
+    this.avatarCropSuppressClick = true;
+    setTimeout(() => {
+      this.avatarCropSuppressClick = false;
+    }, 0);
+  },
+  avatarCropWheel(event) {
+    if (!this.avatarPreviewUrl || this.extensionBusy || this.selectedCharacter?.deleted) return;
+    event.preventDefault();
+    const image = event.currentTarget.querySelector('img');
+    if (!image?.naturalWidth || !image?.naturalHeight) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const pointX = (event.clientX - rect.left) / Math.max(1, rect.width);
+    const pointY = (event.clientY - rect.top) / Math.max(1, rect.height);
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1);
+    const cover = avatarCoverScale(image.naturalWidth, image.naturalHeight);
+    this.characterAvatarCrop = zoomAvatarCrop(this.characterAvatarCrop, Math.exp(-pixels * 0.0015), pointX, pointY, cover);
+  },
+  setCharacterAvatarCrop(value) {
+    this.characterAvatarCrop = normalizeAvatarCrop(value);
   },
   extensionStageCharacterAvatar(blob) {
     this.stageCharacterAvatar(blob);
@@ -410,5 +602,8 @@ export const imagesComputed = {
   },
   avatarCanRemove() {
     return Boolean(this.avatarPreviewUrl);
+  },
+  characterAvatarCropStyle() {
+    return avatarCropImageStyle({ avatarUrl: this.avatarPreviewUrl, avatarCrop: this.characterAvatarCrop });
   },
 };

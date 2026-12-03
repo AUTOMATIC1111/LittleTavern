@@ -363,7 +363,8 @@ export const chatMethods = {
       id,
       name: card?.name || participant?.name || speaker.name || id || 'Character',
       hasAvatar: Boolean(card?.hasAvatar),
-      avatarUrl: card?.avatarUrl || null
+      avatarUrl: card?.avatarUrl || null,
+      avatarCrop: card?.avatarCrop || null
     };
   },
   resolveMessageSpeaker(value) {
@@ -629,6 +630,10 @@ export const chatMethods = {
     this.characterEditError = '';
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
+    this.characterAvatarCrop = null;
+    this.characterAvatarCropOriginal = null;
+    this.avatarDrag = null;
+    this.avatarPinch = null;
     this.characterGreetingIndex = 0;
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;

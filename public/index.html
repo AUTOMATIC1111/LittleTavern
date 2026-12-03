@@ -330,21 +330,21 @@
                     <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
                       <template v-if="segment.speaker">
                         <button v-if="segmentIsPrimary(segment)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment, index) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" alt="">
+                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment, index))" @load="rememberImageSize" alt="">
                           <template v-else>{{ initial(segment.speaker.name) }}</template>
                         </button>
                         <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment, index) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="toggleSpeakerPortrait(segment.speaker)">
-                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" alt="">
+                          <img v-if="segmentHasAvatar(segment, index)" :src="segmentAvatarUrl(segment, index)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment, index))" @load="rememberImageSize" alt="">
                           <template v-else>{{ initial(segment.speaker.name) }}</template>
                         </button>
                       </template>
                       <template v-else>
                         <button v-if="isCharacterMessage(segment.message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': messageAvatar(segment.message, index) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                          <img v-if="messageAvatar(segment.message, index)" :src="messageAvatar(segment.message, index)" alt="">
+                          <img v-if="messageAvatar(segment.message, index)" :src="messageAvatar(segment.message, index)" :style="avatarImageStyle(selectedCharacter, messageAvatar(segment.message, index))" @load="rememberImageSize" alt="">
                           <template v-else>{{ initial(messageName(segment.message)) }}</template>
                         </button>
                         <button v-else-if="isUserMessage(segment.message) && activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': userMessageAvatar(segment.message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="togglePersonaPortrait">
-                          <img v-if="userMessageAvatar(segment.message)" :src="userMessageAvatar(segment.message)" alt="">
+                          <img v-if="userMessageAvatar(segment.message)" :src="userMessageAvatar(segment.message)" :style="avatarImageStyle(activePersona, userMessageAvatar(segment.message))" @load="rememberImageSize" alt="">
                           <template v-else>{{ initial(messageName(segment.message)) }}</template>
                         </button>
                         <span v-else-if="!isUserMessage(segment.message)" class="avatar" aria-hidden="true">{{ initial(messageName(segment.message)) }}</span>
@@ -524,11 +524,11 @@
                   <template v-for="(segment, segmentIndex) in streamingSpeakerSegments" :key="segmentIndex">
                     <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
                       <button v-if="segment.speaker && segment.speaker.id === selectedCharacter.id" type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" title="Toggle character image" aria-label="Toggle character image" @click="toggleCharacterPortrait">
-                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment))" @load="rememberImageSize" alt="">
                         <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
                       </button>
                       <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
-                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" alt="">
+                        <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment))" @load="rememberImageSize" alt="">
                         <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
                       </button>
                       <template v-if="segmentIndex === 0">
@@ -647,9 +647,9 @@
                 <div class="character-edit-top">
                   <div class="character-edit-head">
                     <div class="avatar-editor" :inert="selectedCharacter.deleted">
-                      <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove }">
-                        <button type="button" class="avatar avatar-large avatar-button" :class="{ 'avatar-image': Boolean(avatarPreviewUrl) }" :disabled="extensionBusy" title="Upload avatar" aria-label="Upload avatar" @click="triggerAvatarUpload">
-                          <img v-if="avatarPreviewUrl" :src="avatarPreviewUrl" alt="">
+                      <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove, 'changed-field': avatarEditorChanged }">
+                        <button type="button" class="avatar avatar-large avatar-button" :class="{ 'avatar-image': Boolean(avatarPreviewUrl), 'avatar-croppable': Boolean(avatarPreviewUrl) }" :disabled="extensionBusy" title="Upload avatar. Drag to position, scroll to zoom." aria-label="Upload avatar" @click="triggerAvatarUpload" @pointerdown="avatarCropPointerDown" @pointermove="avatarCropPointerMove" @pointerup="avatarCropPointerUp" @pointercancel="avatarCropPointerDrop" @lostpointercapture="avatarCropPointerDrop" @wheel="avatarCropWheel" @dragstart.prevent>
+                          <img v-if="avatarPreviewUrl" :src="avatarPreviewUrl" :style="characterAvatarCropStyle" @load="rememberImageSize" draggable="false" alt="">
                           <template v-else>{{ initial(selectedCharacter.name) }}</template>
                         </button>
                         <button v-if="avatarCanRemove && !selectedCharacter.deleted" type="button" class="avatar-remove" title="Remove avatar" aria-label="Remove avatar" :disabled="extensionBusy" @click.stop="requestAvatarRemoval">&times;</button>
@@ -802,7 +802,7 @@
                       <article class="message">
                         <div class="message-gutter">
                           <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
-                            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" alt="">
+                            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :style="avatarImageStyle(selectedCharacter)" @load="rememberImageSize" alt="">
                             <template v-else>{{ initial(characterEditForm.name) }}</template>
                           </span>
                           <span class="message-number">#{{ messageNumber(0) }}</span>
@@ -914,7 +914,7 @@
                       </div>
                       <div class="persona-override-body">
                         <span class="avatar" :class="{ 'avatar-image': personaOverrideInfo && personaOverrideInfo.hasAvatar }" aria-hidden="true">
-                          <img v-if="personaOverrideInfo && personaOverrideInfo.hasAvatar" :src="personaOverrideInfo.avatarUrl" alt="">
+                          <img v-if="personaOverrideInfo && personaOverrideInfo.hasAvatar" :src="personaOverrideInfo.avatarUrl" :style="avatarImageStyle(personaOverrideInfo)" @load="rememberImageSize" alt="">
                           <template v-else-if="personaOverrideInfo">{{ initial(personaOverrideInfo.name) }}</template>
                           <template v-else>?</template>
                         </span>
@@ -1887,7 +1887,7 @@
               <div v-for="character in characters" :key="character.id" class="character-card-wrap">
                 <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'reference-pick-target': referencePickMode && referencePickCharacter && referencePickCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy" @click="handleCharacterCardClick(character)">
                   <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
-                    <img v-if="character.hasAvatar" :src="character.avatarUrl" alt="">
+                    <img v-if="character.hasAvatar" :src="character.avatarUrl" :style="avatarImageStyle(character)" @load="rememberImageSize" alt="">
                     <template v-else>{{ initial(character.name) }}</template>
                   </span>
                   <span class="character-info">
@@ -1922,7 +1922,7 @@
             <div v-if="personas.length" class="character-list">
               <button v-for="persona in personas" :key="persona.id" type="button" class="selectable character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
                 <span class="avatar" :class="{ 'avatar-image': persona.hasAvatar }" aria-hidden="true">
-                  <img v-if="persona.hasAvatar" :src="persona.avatarUrl" alt="">
+                  <img v-if="persona.hasAvatar" :src="persona.avatarUrl" :style="avatarImageStyle(persona)" @load="rememberImageSize" alt="">
                   <template v-else>{{ initial(persona.name) }}</template>
                 </span>
                 <span class="character-info">

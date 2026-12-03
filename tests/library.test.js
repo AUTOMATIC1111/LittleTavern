@@ -542,6 +542,49 @@ test('stores a context builder override on the character card', async () => {
   assert.equal(updated.contextOverride, '');
 });
 
+test('stores an avatar crop on the character card and exports it as an extension field', async () => {
+  const created = await characters.createCharacter(user, { name: 'Crop Holder' });
+
+  const updated = await characters.updateCharacter(user, created.id, {
+    name: 'Crop Holder',
+    avatar_crop: { zoom: 1.8, x: 0.25, y: 0.75 }
+  });
+  assert.deepEqual(updated.avatarCrop, { zoom: 1.8, x: 0.25, y: 0.75 });
+
+  const card = await characters.getCharacterCard(user, created.id);
+  assert.deepEqual(card.avatarCrop, { zoom: 1.8, x: 0.25, y: 0.75 });
+
+  const listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
+  assert.deepEqual(listed.avatarCrop, { zoom: 1.8, x: 0.25, y: 0.75 });
+
+  const exported = await characters.exportCharacterCard(user, created.id);
+  assert.deepEqual(exported.data.extensions.little_tavern.avatar_crop, { zoom: 1.8, x: 0.25, y: 0.75 });
+
+  const reimported = await characters.importCharacterCard(user, {
+    data: Buffer.from(JSON.stringify(exported)),
+    filename: 'crop-holder.json'
+  });
+  assert.deepEqual((await characters.getCharacterCard(user, reimported.id)).avatarCrop, { zoom: 1.8, x: 0.25, y: 0.75 });
+
+  await writeFile('characters/Hand Crop/card.json', JSON.stringify({
+    data: {
+      name: 'Hand Crop',
+      extensions: { little_tavern: { avatar_crop: { zoom: 2, x: 0.25, y: -0.25 } } }
+    }
+  }));
+  assert.deepEqual((await characters.getCharacterCard(user, 'Hand Crop')).avatarCrop, { zoom: 2, x: 0.25, y: 0 });
+
+  const clamped = await characters.updateCharacter(user, created.id, {
+    name: 'Crop Holder',
+    avatar_crop: { zoom: 20, x: 9, y: -9 }
+  });
+  assert.deepEqual(clamped.avatarCrop, { zoom: 8, x: 1, y: 0 });
+
+  await characters.updateCharacter(user, created.id, { name: 'Crop Holder', avatar_crop: null });
+  const cleared = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Crop Holder', 'card.json'), 'utf8'));
+  assert.equal(cleared.data.extensions?.little_tavern?.avatar_crop, undefined);
+});
+
 test('deletes a character with its chats and avatar', async () => {
   const png = pngCard({ data: { name: 'Doomed' } });
   await characters.importCharacterCard(user, { data: png, filename: 'doomed.png' });

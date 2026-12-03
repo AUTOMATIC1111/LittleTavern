@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment, jsonResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
+import { characterFormFromCard } from '../public/forms.js';
 import { on } from '../public/extension-core/events.js';
 import { bindApp } from '../public/extension-core/services.js';
 import { api } from '../public/api.js';
@@ -255,11 +256,227 @@ test('stages a character avatar through the extension API', async () => {
     const app = prepareChat(harness);
     app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
     app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterAvatarCrop = { zoom: 2, x: 0.25, y: 0.5 };
     const url = api.characters.stageAvatar(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
     assert.ok(url);
     assert.ok(app.avatarPendingFile);
     assert.equal(app.avatarPendingUrl, url);
     assert.equal(app.characterEditDirty, true);
+    assert.equal(app.characterAvatarCrop, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('tracks avatar crop changes as draft edits', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterAvatarCropOriginal = null;
+
+    app.setCharacterAvatarCrop({ zoom: 2, x: 0.25, y: 0.5 });
+    assert.deepEqual(app.characterAvatarCrop, { zoom: 2, x: 0.25, y: 0.5 });
+    assert.equal(app.characterEditDirty, true);
+    assert.equal(app.avatarEditorChanged, true);
+
+    app.setCharacterAvatarCrop({ zoom: 1, x: 0.5, y: 0.5 });
+    assert.equal(app.characterAvatarCrop, null);
+    assert.equal(app.characterEditDirty, false);
+    assert.equal(app.avatarEditorChanged, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+function avatarBox() {
+  return {
+    clientWidth: 128,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 128, height: 128 }),
+    querySelector: () => ({ naturalWidth: 512, naturalHeight: 512 }),
+    setPointerCapture() {},
+    hasPointerCapture: () => false,
+    releasePointerCapture() {}
+  };
+}
+
+test('pans and zooms the avatar crop with pointer gestures', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { ...app.selectedCharacter, hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=1' };
+    app.characterAvatarCrop = { zoom: 2, x: 0.5, y: 0.5 };
+    const box = avatarBox();
+    const unloaded = { ...avatarBox(), querySelector: () => ({ naturalWidth: 0, naturalHeight: 0 }) };
+
+    app.avatarCropPointerDown({ pointerId: 9, pointerType: 'mouse', button: 0, clientX: 64, clientY: 64, currentTarget: unloaded, preventDefault() {} });
+    assert.equal(app.avatarDrag, null);
+    app.avatarCropWheel({ deltaY: -100, deltaMode: 0, clientX: 64, clientY: 64, currentTarget: unloaded, preventDefault() {} });
+    assert.deepEqual(app.characterAvatarCrop, { zoom: 2, x: 0.5, y: 0.5 });
+
+    app.avatarCropPointerDown({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 64, clientY: 64, currentTarget: box, preventDefault() {} });
+    app.avatarCropPointerMove({ pointerId: 1, clientX: 74, clientY: 64 });
+    assert.deepEqual(app.characterAvatarCrop, { zoom: 2, x: 0.4219, y: 0.5 });
+
+    app.avatarCropPointerDrop({ pointerId: 1 });
+    assert.equal(app.avatarDrag, null);
+
+    app.avatarCropPointerDown({ pointerId: 2, pointerType: 'mouse', button: 0, clientX: 64, clientY: 64, currentTarget: box, preventDefault() {} });
+    app.avatarCropPointerUp({ pointerId: 2, currentTarget: box });
+    assert.equal(app.avatarDrag, null);
+    assert.equal(app.avatarCropSuppressClick, false);
+
+    app.avatarCropWheel({ deltaY: -100, deltaMode: 0, clientX: 64, clientY: 64, currentTarget: box, preventDefault() {} });
+    assert.ok(app.characterAvatarCrop.zoom > 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('pinches the avatar crop with two touch pointers', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { ...app.selectedCharacter, hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=1' };
+    app.characterAvatarCrop = { zoom: 2, x: 0.5, y: 0.5 };
+    const box = avatarBox();
+
+    app.avatarCropPointerDown({ pointerId: 1, pointerType: 'touch', button: 0, clientX: 40, clientY: 64, currentTarget: box });
+    app.avatarCropPointerDown({ pointerId: 2, pointerType: 'touch', button: 0, clientX: 88, clientY: 64, currentTarget: box });
+    assert.equal(app.avatarPinch.firstId, 1);
+    assert.equal(app.avatarDrag, null);
+
+    app.avatarCropPointerMove({ pointerId: 2, clientX: 104, clientY: 64 });
+    assert.equal(app.characterAvatarCrop.zoom, 2.6667);
+    assert.equal(app.characterAvatarCrop.x, 0.4625);
+
+    app.avatarCropPointerUp({ pointerId: 2, currentTarget: box });
+    assert.equal(app.avatarPinch, null);
+    assert.equal(app.avatarDrag.pointerId, 1);
+    assert.equal(app.avatarCropSuppressClick, true);
+
+    const before = app.characterAvatarCrop.x;
+    app.avatarCropPointerMove({ pointerId: 1, clientX: 30, clientY: 64 });
+    assert.ok(app.characterAvatarCrop.x > before);
+
+    app.avatarCropPointerUp({ pointerId: 1, currentTarget: box });
+    assert.equal(app.avatarDrag, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('clears the avatar crop immediately when switching characters', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/bob/chats', () => ({ chats: [] }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.characterEditId = 'iris';
+    app.characterAvatarCrop = { zoom: 3, x: 0.2, y: 0.8 };
+    app.characterAvatarCropOriginal = { zoom: 3, x: 0.2, y: 0.8 };
+    app.avatarDrag = { pointerId: 1 };
+    app.avatarPinch = { firstId: 1 };
+
+    await app.selectCharacter(
+      { id: 'bob', name: 'Bob', hasAvatar: true, avatarUrl: '/api/characters/bob/avatar?v=1', avatarCrop: { zoom: 2.5, x: 0.1, y: 0.9 } },
+      false,
+      { keepEmpty: true }
+    );
+
+    assert.equal(app.selectedCharacter.id, 'bob');
+    assert.deepEqual(app.characterAvatarCrop, { zoom: 2.5, x: 0.1, y: 0.9 });
+    assert.deepEqual(app.characterAvatarCropOriginal, { zoom: 2.5, x: 0.1, y: 0.9 });
+    assert.equal(app.avatarDrag, null);
+    assert.equal(app.avatarPinch, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('sends the avatar crop with the saved character card', async () => {
+  const env = createBrowserEnvironment();
+  const bodies = [];
+  env.route('PUT', '/api/characters/iris', request => {
+    bodies.push(request.json);
+    return {
+      character: {
+        id: 'iris',
+        name: 'Iris',
+        hasAvatar: true,
+        avatarUrl: '/api/characters/iris/avatar?v=1',
+        avatarCrop: request.json.avatar_crop
+      }
+    };
+  });
+  env.route('DELETE', '/api/characters/iris/avatar', () => ({ hasAvatar: false, avatarUrl: null }));
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=1' }],
+    personas: [],
+    total: 1,
+    allTotal: 1,
+    pageCount: 1,
+    page: 1
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { ...app.selectedCharacter, hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=1' };
+    const form = characterFormFromCard({ name: 'Iris' });
+    app.characterEditOriginal = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
+    app.characterEditForm = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
+    app.characterAvatarCrop = { zoom: 2, x: 0.25, y: 0.5 };
+    app.characterAvatarCropOriginal = { zoom: 2, x: 0.25, y: 0.5 };
+
+    await app.saveCharacterEditor();
+    assert.deepEqual(bodies[0].avatar_crop, { zoom: 2, x: 0.25, y: 0.5 });
+    assert.equal(app.characterEditError, '');
+
+    app.requestAvatarRemoval();
+    await app.saveCharacterEditor();
+    assert.equal(bodies[1].avatar_crop, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('maps an avatar crop onto a differently shaped avatar override', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  bindApp(harness.app);
+  try {
+    const app = prepareChat(harness);
+    const avatarUrl = '/api/characters/iris/avatar?v=1';
+    const spriteUrl = '/api/extensions/emotions/image?character=iris&label=joy&v=3';
+    app.imageSizes = {
+      [avatarUrl]: { width: 512, height: 512 },
+      [spriteUrl]: { width: 512, height: 1024 }
+    };
+    const entity = { avatarUrl, avatarCrop: { zoom: 2, x: 0.3, y: 0.6 } };
+
+    assert.deepEqual(app.avatarImageStyle(entity), {
+      objectPosition: '30% 60%',
+      transform: 'scale(2)',
+      transformOrigin: '30% 60%'
+    });
+    assert.deepEqual(app.avatarImageStyle(entity, spriteUrl), {
+      objectPosition: '30% 53.33%',
+      transform: 'scale(2)',
+      transformOrigin: '30% 53.33%'
+    });
+    assert.equal(app.avatarImageStyle({ avatarUrl, avatarCrop: null }, spriteUrl), null);
+
+    app.rememberImageSize({ currentTarget: { getAttribute: () => '/sprite.png', naturalWidth: 256, naturalHeight: 512 } });
+    assert.deepEqual(app.imageSizes['/sprite.png'], { width: 256, height: 512 });
   } finally {
     await harness.dispose();
   }

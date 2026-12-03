@@ -11,8 +11,13 @@ function changeContext(form, original, options = {}) {
     lorebookOriginal: options.lorebookOriginal ?? null,
     avatarPendingFile: options.avatarPendingFile ?? null,
     avatarRemovePending: options.avatarRemovePending ?? false,
+    avatarCrop: options.avatarCrop ?? null,
+    avatarCropOriginal: options.avatarCropOriginal ?? null,
     setLorebook(value) {
       this.lorebook = value;
+    },
+    setAvatarCrop(value) {
+      this.avatarCrop = value;
     }
   };
 }
@@ -200,6 +205,26 @@ test('reverts boolean fields and avatar changes', () => {
 
   revertGroup(context, groupByKey(groups, 'field:persona'));
   assert.equal(form.persona, false);
+});
+
+test('collects and reverts an avatar crop change', () => {
+  const card = { name: 'Iris' };
+  const form = characterFormFromCard(card);
+  const crop = { zoom: 2, x: 0.25, y: 0.5 };
+  const context = changeContext(form, form, { avatarCrop: crop, avatarCropOriginal: null });
+  const group = groupByKey(collectCharacterChanges(context), 'avatar-crop');
+  assert.equal(group.label, 'Avatar crop');
+  assert.equal(group.section, 'Avatar');
+  assert.deepEqual(group.lines.map(line => line.type), ['del', 'add']);
+  assert.equal(group.lines[0].text, 'Centered at 1x');
+  assert.equal(group.lines[1].text, '2x at 25% / 50%');
+
+  revertGroup(context, group);
+  assert.equal(context.avatarCrop, null);
+  assert.equal(groupByKey(collectCharacterChanges(context), 'avatar-crop'), undefined);
+
+  const unchanged = changeContext(form, form, { avatarCrop: crop, avatarCropOriginal: { ...crop } });
+  assert.equal(groupByKey(collectCharacterChanges(unchanged), 'avatar-crop'), undefined);
 });
 
 test('reverts a removed greeting after an edited one at its original index', () => {

@@ -11,6 +11,8 @@ function loadEditor(app, card) {
   app.characterLorebookOriginal = null;
   app.avatarPendingFile = null;
   app.avatarRemovePending = false;
+  app.characterAvatarCrop = null;
+  app.characterAvatarCropOriginal = null;
   app.characterEditTab = 'changes';
 }
 
@@ -74,6 +76,28 @@ test('reverts structural changes and the avatar', async () => {
     harness.app.revertCharacterChange(avatar.key);
     assert.equal(harness.app.avatarRemovePending, false);
     assert.deepEqual(harness.app.characterChanges, []);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('reverts an avatar crop from the changes tab', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    loadEditor(harness.app, { name: 'Iris', avatarCrop: { zoom: 2, x: 0.25, y: 0.5 } });
+    harness.app.characterAvatarCrop = { zoom: 2, x: 0.25, y: 0.5 };
+    harness.app.characterAvatarCropOriginal = { zoom: 2, x: 0.25, y: 0.5 };
+
+    harness.app.setCharacterAvatarCrop({ zoom: 3, x: 0.75, y: 0.25 });
+    const group = harness.app.characterChanges.find(item => item.key === 'avatar-crop');
+    assert.equal(group.lines[1].text, '3x at 75% / 25%');
+
+    harness.app.revertCharacterChange(group.key);
+    assert.deepEqual(harness.app.characterAvatarCrop, { zoom: 2, x: 0.25, y: 0.5 });
+    assert.deepEqual(harness.app.characterChanges, []);
+
+    harness.app.setCharacterAvatarCrop(null);
+    assert.equal(harness.app.characterChanges.find(item => item.key === 'avatar-crop').lines[1].text, 'Centered at 1x');
   } finally {
     await harness.dispose();
   }

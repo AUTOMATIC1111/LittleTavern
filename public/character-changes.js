@@ -1,3 +1,5 @@
+import { normalizeAvatarCrop, sameAvatarCrop } from './avatar-crop.js';
+
 const TEXT_FIELDS = [
   { field: 'description', label: 'Description', section: 'Main' },
   { field: 'personality', label: 'Personality', section: 'Main' },
@@ -22,6 +24,12 @@ const LOREBOOK_META = ['name', 'comment', 'keysText', 'secondaryKeysText', 'enab
 
 function normalizedText(value) {
   return String(value ?? '').replace(/\r\n?/g, '\n');
+}
+
+function avatarCropText(value) {
+  const crop = normalizeAvatarCrop(value);
+  if (!crop) return 'Centered at 1x';
+  return `${crop.zoom}x at ${Math.round(crop.x * 100)}% / ${Math.round(crop.y * 100)}%`;
 }
 
 function splitLines(value) {
@@ -540,6 +548,19 @@ export function collectCharacterChanges(context) {
     groups.push(structuralGroup('avatar', 'Avatar', 'Avatar', [line], { type: 'avatar' }));
   }
 
+  if (!sameAvatarCrop(context.avatarCrop, context.avatarCropOriginal)) {
+    groups.push(structuralGroup(
+      'avatar-crop',
+      'Avatar crop',
+      'Avatar',
+      [
+        { type: 'del', text: avatarCropText(context.avatarCropOriginal) },
+        { type: 'add', text: avatarCropText(context.avatarCrop) }
+      ],
+      { type: 'avatar-crop' }
+    ));
+  }
+
   for (const item of TEXT_FIELDS) {
     if (item.structural) {
       const before = item.format(original[item.field]);
@@ -737,6 +758,11 @@ export function revertCharacterChange(group, hunk, context) {
     return replaceTextRange(group.target, action, context);
   }
   if (action.type === 'field') return revertField(action, context);
+  if (action.type === 'avatar-crop') {
+    if (typeof context.setAvatarCrop !== 'function') return false;
+    context.setAvatarCrop(context.avatarCropOriginal ?? null);
+    return true;
+  }
   if (action.type === 'greeting-add' || action.type === 'greeting-remove' || action.type === 'greetings-order') {
     return revertGreeting(action, context);
   }
