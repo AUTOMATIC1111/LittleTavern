@@ -885,3 +885,29 @@
   padding: 0.45rem 0 0.1rem;
 }
 
+@media (hover: none) {
+  .note-trash-hidden .note-delete,
+  .note-trash-hidden .note-style-button {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .note-delete,
+  .note-style-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .note-delete {
+    top: -0.6rem;
+    right: 0.25rem;
+  }
+
+  .note-style-button {
+    top: 2rem;
+    right: 0.25rem;
+  }
+}
+

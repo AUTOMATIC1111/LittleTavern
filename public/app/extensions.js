@@ -455,6 +455,7 @@ export const extensionsWatch = {
     if (this.activeTab === 'tools') this.loadToolOverrides(character?.id ?? null);
   },
   visibleExtensionTabs(tabs, previous) {
+    this.scheduleTabsScrollState();
     if (!previous.some(tab => tab.id === this.activeTab)) return;
     if (tabs.some(tab => tab.id === this.activeTab)) return;
     this.activeTab = 'chat';

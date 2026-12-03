@@ -250,6 +250,11 @@ export const generationMethods = {
     }
     this.sendMessage();
   },
+  composerEnter(event) {
+    if (window.matchMedia?.('(pointer: coarse)').matches) return;
+    event.preventDefault();
+    this.sendMessage();
+  },
   async sendMessage() {
     if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
     await this.runExtensionFlushes();

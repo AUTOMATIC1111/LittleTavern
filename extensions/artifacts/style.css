@@ -6,6 +6,10 @@
   margin: 0.4rem 0 0.65rem;
 }
 
+.artifact-message:has(.artifact-style-button) {
+  padding-right: 26px;
+}
+
 .message-main:has(> .artifact-message ~ .artifact-message) {
   display: flex;
   flex-wrap: wrap;
@@ -112,6 +116,27 @@
 
 .artifact-message.artifact-preview {
   margin: 0;
+}
+
+@media (hover: none) {
+  .artifact-style-button {
+    top: 4px !important;
+    right: 4px;
+    left: auto !important;
+    opacity: 1;
+    pointer-events: auto;
+    background: rgba(15, 17, 21, 0.72);
+    border-color: var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+  }
+}
+
+@media (pointer: coarse) {
+  .artifact-style-button {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 

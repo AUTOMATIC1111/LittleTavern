@@ -7,11 +7,11 @@ const CHATBOX_PLACEMENTS = new Set(['chatbox', 'chatboxMenu', 'message', 'messag
 const MESSAGE_PLACEMENTS = new Set(['message', 'messageMenu', 'hidden']);
 
 export const ACTION_PLACEMENT_OPTIONS = [
-  { id: 'chatbox', label: 'Chatbox' },
-  { id: 'chatboxMenu', label: '', icon: 'icon-actions-dropdown', title: 'Chatbox dropdown' },
-  { id: 'message', label: 'Message' },
-  { id: 'messageMenu', label: '', icon: 'icon-actions-dropdown', title: 'Message dropdown' },
-  { id: 'hidden', label: 'Hide' }
+  { id: 'chatbox', icon: 'icon-placement-chatbox', title: 'Chatbox' },
+  { id: 'chatboxMenu', icon: 'icon-actions-dropdown', title: 'Chatbox dropdown' },
+  { id: 'message', icon: 'icon-placement-message', title: 'Message' },
+  { id: 'messageMenu', icon: 'icon-actions-dropdown', title: 'Message dropdown' },
+  { id: 'hidden', icon: 'icon-placement-hidden', title: 'Hide' }
 ];
 
 export const MESSAGE_PLACEMENT_OPTIONS = ACTION_PLACEMENT_OPTIONS.filter(option => (

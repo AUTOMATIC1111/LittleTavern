@@ -299,3 +299,34 @@ test('guards chat rename and delete while generating', async () => {
     await harness.dispose();
   }
 });
+
+test('composer Enter sends on desktop and inserts a newline on touch', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+
+  try {
+    let prevented = 0;
+    let sent = 0;
+    app.sendMessage = async () => {
+      sent += 1;
+    };
+
+    app.composerEnter({ preventDefault: () => { prevented += 1; } });
+    assert.equal(prevented, 1);
+    assert.equal(sent, 1);
+
+    env.window.matchMedia = query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener() {},
+      removeEventListener() {}
+    });
+
+    app.composerEnter({ preventDefault: () => { prevented += 1; } });
+    assert.equal(prevented, 1);
+    assert.equal(sent, 1);
+  } finally {
+    await harness.dispose();
+  }
+});

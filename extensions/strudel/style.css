@@ -490,3 +490,15 @@
   width: 15px;
   height: 15px;
 }
+
+@media (pointer: coarse) {
+  .strudel-row-action {
+    position: relative;
+  }
+
+  .strudel-row-action::after {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+  }
+}

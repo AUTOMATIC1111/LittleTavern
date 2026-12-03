@@ -67,6 +67,7 @@ export default {
     const loading = ref(false);
     const open = ref(false);
     const visible = ref(false);
+    const dropUp = ref(false);
 
     let sourceListener = null;
     let observer = null;
@@ -175,10 +176,21 @@ export default {
       }
     }
 
+    function updateMenuDirection() {
+      const element = root.value;
+      if (!element || typeof window === 'undefined') return;
+      if (!window.matchMedia?.('(pointer: coarse)').matches) {
+        dropUp.value = false;
+        return;
+      }
+      dropUp.value = element.getBoundingClientRect().bottom + 228 > window.innerHeight;
+    }
+
     async function toggle() {
       if (options.value.length === 0) return;
       open.value = !open.value;
       if (!open.value) return;
+      updateMenuDirection();
       await nextTick();
       scrollSelectedIntoView();
     }
@@ -199,6 +211,7 @@ export default {
       const result = await requestOptions(true, true);
       if (!result || key !== sourceKey.value || options.value.length === 0) return;
       open.value = true;
+      updateMenuDirection();
       await nextTick();
       scrollSelectedIntoView();
     }
@@ -248,6 +261,7 @@ export default {
       options,
       loading,
       open,
+      dropUp,
       value,
       refreshTitle,
       toggle,
@@ -277,7 +291,7 @@ export default {
               <span class="icon icon-chevron" aria-hidden="true"></span>
             </button>
           </div>
-          <div v-if="options.length && open" ref="menu" class="editable-picker-menu">
+          <div v-if="options.length && open" ref="menu" class="editable-picker-menu" :class="{ 'drop-up': dropUp }">
             <button
               v-for="option in options"
               :key="option.value"

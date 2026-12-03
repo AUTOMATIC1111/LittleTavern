@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>Little Tavern</title>
   <link rel="icon" type="image/png" href="/favicon-small.png">
   <link rel="stylesheet" href="/style.css">
@@ -51,17 +51,17 @@
             <span class="icon tab-icon icon-chats" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Chats') }}</span>
           </button>
-          <button v-if="quickSettingsVisible" type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" :aria-pressed="chatPanelOpen && sidebarTab === 'quick'" title="Quick settings" aria-label="Toggle quick settings" @click="toggleSidebarTab('quick')">
+          <button v-if="quickSettingsVisible" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" :aria-pressed="chatPanelOpen && sidebarTab === 'quick'" title="Quick settings" aria-label="Toggle quick settings" @click="toggleSidebarTab('quick')">
             <span class="icon tab-icon icon-quick" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Quick') }}</span>
           </button>
-          <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
+          <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
             <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
           </button>
         </div>
         <div class="topbar-main">
-          <nav class="tabs" role="tablist" aria-label="Main views">
+          <nav ref="tabsEl" class="tabs" :class="{ 'can-scroll-left': tabsCanScrollLeft, 'can-scroll-right': tabsCanScrollRight }" role="tablist" aria-label="Main views" @scroll.passive="onTabsScroll">
             <button type="button" class="selectable tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" title="Chat" @click="selectTab('chat')">
               <span class="icon tab-icon icon-tab-chat" aria-hidden="true"></span>
               <span class="tab-label">{{ shortTabLabel('Chat') }}</span>
@@ -114,11 +114,11 @@
           </div>
         </div>
         <div class="topbar-side topbar-side-right">
-          <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
+          <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
             <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
           </button>
-          <button type="button" class="selectable tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
+          <button type="button" class="selectable tab topbar-secondary-tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
             <span class="icon tab-icon icon-toasts" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Toasts') }}</span>
           </button>
@@ -126,14 +126,47 @@
             <span class="icon tab-icon icon-characters" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Characters') }}</span>
           </button>
-          <button type="button" class="selectable tab" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Personas" aria-label="Toggle persona list" @click="togglePersonas">
+          <button type="button" class="selectable tab topbar-menu-toggle" :class="{ active: panelMenuOpen || panelMenuPanelOpen }" :aria-expanded="panelMenuOpen" title="Tabs" aria-label="Toggle tabs menu" @click.stop="togglePanelMenu">
+            <span class="icon tab-icon icon-panels" aria-hidden="true"></span>
+            <span class="tab-label">{{ shortTabLabel('Tabs') }}</span>
+          </button>
+          <button type="button" class="selectable tab topbar-secondary-tab" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Personas" aria-label="Toggle persona list" @click="togglePersonas">
             <span class="icon tab-icon icon-persona" aria-hidden="true"></span>
             <span class="tab-label">{{ shortTabLabel('Personas') }}</span>
           </button>
         </div>
       </header>
 
+      <div v-if="panelMenuOpen" class="topbar-panel-menu" role="group" aria-label="Tabs">
+        <button v-if="quickSettingsVisible" type="button" class="topbar-panel-menu-item" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" @click="toggleSidebarTab('quick'); closePanelMenu()">
+          <span class="icon icon-quick" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">Quick settings</span>
+        </button>
+        <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" @click="toggleSidebarTab(tab.id); closePanelMenu()">
+          <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">{{ tab.label }}</span>
+        </button>
+        <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: rightExtensionPanelId === tab.id }" @click="toggleExtensionRightPanel(tab.id); closePanelMenu()">
+          <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">{{ tab.label }}</span>
+        </button>
+        <button type="button" class="topbar-panel-menu-item" :class="{ active: toastPanelOpen }" @click="toggleToasts(); closePanelMenu()">
+          <span class="icon icon-toasts" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">Toasts</span>
+        </button>
+        <button type="button" class="topbar-panel-menu-item" :class="{ active: personaPanelOpen }" @click="togglePersonas(); closePanelMenu()">
+          <span class="icon icon-persona" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">Personas</span>
+        </button>
+        <div class="topbar-panel-menu-divider" aria-hidden="true"></div>
+        <button type="button" class="topbar-panel-menu-item" :disabled="extensionBusy" @click="switchProfile(); closePanelMenu()">
+          <span class="icon icon-switch" aria-hidden="true"></span>
+          <span class="topbar-panel-menu-label">Log out</span>
+        </button>
+      </div>
+
       <div class="workspace" :class="{ 'hide-chats': !chatPanelOpen, 'hide-characters': !characterPanelOpen, 'hide-personas': !personaPanelOpen, 'hide-toasts': !toastPanelOpen, 'hide-extension-right': !rightExtensionPanelId }">
+        <div v-if="mobilePanelOpen" class="mobile-panel-backdrop" aria-hidden="true" @click="closeMobilePanels"></div>
         <div class="chat-column">
           <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
             <div class="panel-body">
@@ -574,7 +607,7 @@
                   :placeholder="composerPlaceholder"
                   aria-label="Message"
                   :disabled="extensionBusy || chatLoading || chatConflict || chatBlocked"
-                  @keydown.enter.exact.prevent="sendMessage"
+                  @keydown.enter.exact="composerEnter"
                 ></textarea>
                 <div v-if="composerActionEntries.length" class="composer-actions">
                   <template v-for="item in composerActionEntries" :key="item.id">
@@ -1663,7 +1696,7 @@
                       <input type="checkbox" v-model="settingsDraft.hideMessageButtons" aria-label="Hide Message Buttons Until Hover">
                       <span class="settings-option-text">
                         <span class="settings-option-title">Hide Message Buttons Until Hover</span>
-                        <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message.</span>
+                        <span class="settings-option-description">Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible.</span>
                       </span>
                       <quick-pin setting-id="buttons:hideMessageButtons"></quick-pin>
                     </label>
@@ -1671,7 +1704,13 @@
                       <span class="settings-field-head">
                         <span>Message Buttons</span>
                       </span>
-                      <small>Drag the buttons to change their order. Choose where each button appears, or hide it.</small>
+                      <small class="placement-legend">
+                        <span class="placement-legend-item"><span class="icon icon-placement-chatbox" aria-hidden="true"></span>: Chatbox</span>
+                        <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Chatbox dropdown</span>
+                        <span class="placement-legend-item"><span class="icon icon-placement-message" aria-hidden="true"></span>: Message</span>
+                        <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Message dropdown</span>
+                        <span class="placement-legend-item"><span class="icon icon-placement-hidden" aria-hidden="true"></span>: Hide</span>
+                      </small>
                       <reorderable-list
                         :items="settingsActionButtonCatalog"
                         item-selector=".action-button-row"
@@ -1683,10 +1722,9 @@
                           <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
                           <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
                           <span class="action-button-name" :title="item.label">{{ item.label }}</span>
-                          <div v-if="item.kind !== 'dropdown'" class="segmented large" role="group" :aria-label="`${item.label} placement`">
-                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
-                              <span v-if="option.label">{{ option.label }}</span>
-                              <span v-if="option.icon" class="icon segmented-icon" :class="option.icon" aria-hidden="true"></span>
+                          <div v-if="item.kind !== 'dropdown'" class="segmented large button-placement" role="group" :aria-label="`${item.label} placement`">
+                            <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn placement-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
+                              <span class="icon" :class="option.icon" aria-hidden="true"></span>
                             </button>
                           </div>
                         </div>

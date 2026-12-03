@@ -266,3 +266,17 @@
   font-family: var(--font-mono);
   font-size: 0.85rem;
 }
+
+@media (hover: none) {
+  .emotion-card .emotion-card-delete:not(:disabled) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .emotion-card .emotion-card-delete:not(:disabled) {
+    width: 34px;
+    height: 34px;
+  }
+}

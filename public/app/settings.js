@@ -481,6 +481,25 @@ export const settingsMethods = {
     if (value === '' || value === null || value === undefined) return;
     this.setNumericUiSetting('maxToolRounds', Math.round(Number(value)));
   },
+  togglePanelMenu() {
+    this.panelMenuOpen = !this.panelMenuOpen;
+  },
+  closePanelMenu() {
+    this.panelMenuOpen = false;
+  },
+  closeMobilePanels() {
+    if (this.referencePickMode) {
+      this.cancelReferencePick();
+      return;
+    }
+    this.panelMenuOpen = false;
+    this.chatPanelOpen = false;
+    this.characterPanelOpen = false;
+    this.personaPanelOpen = false;
+    this.toastPanelOpen = false;
+    this.rightExtensionPanelId = '';
+    this.savePanelState();
+  },
   toggleChats() {
     this.toggleSidebarTab('chats');
   },

@@ -302,3 +302,15 @@
     max-height: 40vh;
   }
 }
+
+@media (pointer: coarse) {
+  .ai-edit-clear {
+    position: relative;
+  }
+
+  .ai-edit-clear::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}

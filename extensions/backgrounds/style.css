@@ -124,3 +124,10 @@
   flex-direction: column;
   gap: 0.6rem;
 }
+
+@media (pointer: coarse) {
+  .backgrounds-delete {
+    width: 2rem;
+    height: 2rem;
+  }
+}

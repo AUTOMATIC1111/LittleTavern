@@ -167,6 +167,9 @@ export const appOptions = {
       personaPanelOpen: false,
       toastPanelOpen: false,
       rightExtensionPanelId: '',
+      panelMenuOpen: false,
+      tabsCanScrollLeft: false,
+      tabsCanScrollRight: false,
       portraitOpen: true,
       portraitTarget: 'character',
       portraitSpeaker: null,
@@ -417,6 +420,13 @@ export const appOptions = {
     settingsBaselineActionButtonCatalog() {
       return actionCatalog(this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons);
     },
+    mobilePanelOpen() {
+      return Boolean(this.chatPanelOpen || this.characterPanelOpen || this.personaPanelOpen || this.toastPanelOpen || this.rightExtensionPanelId);
+    },
+    panelMenuPanelOpen() {
+      const leftPanel = this.chatPanelOpen && this.sidebarTab !== 'chats';
+      return Boolean(leftPanel || this.rightExtensionPanelId || this.toastPanelOpen || this.personaPanelOpen);
+    },
     composerActionContext() {
       const index = this.messages.length - 1;
       return { index, message: index >= 0 ? this.messages[index] : null };
@@ -433,6 +443,12 @@ export const appOptions = {
     ...providersWatch,
     ...contextWatch,
     ...charactersWatch,
+    'uiSettings.fontScale'() {
+      this.scheduleTabsScrollState();
+    },
+    temporaryTab() {
+      this.scheduleTabsScrollState();
+    },
     draftMessage(value) {
       emitExtensionEvent('composerChanged', { text: String(value ?? '') });
       this.saveChatDraft(value);
@@ -454,6 +470,7 @@ export const appOptions = {
     this.systemReduceMotion = Boolean(this.motionQuery?.matches);
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
+    this.scheduleTabsScrollState();
   },
   beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
@@ -494,8 +511,27 @@ export const appOptions = {
         if (typeof element.autosize === 'function') element.autosize();
       }
     },
+    updateTabsScrollState() {
+      const element = this.$refs.tabsEl;
+      if (!element) {
+        this.tabsCanScrollLeft = false;
+        this.tabsCanScrollRight = false;
+        return;
+      }
+      const max = element.scrollWidth - element.clientWidth;
+      this.tabsCanScrollLeft = element.scrollLeft > 1;
+      this.tabsCanScrollRight = max > 1 && element.scrollLeft < max - 1;
+    },
+    scheduleTabsScrollState() {
+      this.$nextTick(() => this.updateTabsScrollState());
+    },
+    onTabsScroll() {
+      this.updateTabsScrollState();
+    },
     handleResize() {
+      this.scheduleTabsScrollState();
       const small = this.isSmallScreen();
+      if (!small) this.panelMenuOpen = false;
       if (small === this.wasSmall) return;
       this.wasSmall = small;
       if (small) {
@@ -563,9 +599,14 @@ export const appOptions = {
     },
     handleDocumentClick(event) {
       if (!event.target?.closest?.('.action-dropdown')) this.closeActionMenus();
+      if (this.panelMenuOpen && !event.target?.closest?.('.topbar-panel-menu, .topbar-menu-toggle')) this.closePanelMenu();
     },
     handleKeydown(event) {
       if (event.key !== 'Escape') return;
+      if (this.panelMenuOpen) {
+        this.closePanelMenu();
+        return;
+      }
       if (this.characterModalOpen) {
         this.closeCharacterModal();
         return;

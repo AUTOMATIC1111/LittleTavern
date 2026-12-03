@@ -149,3 +149,74 @@ test('returns to chat when a selected main tab becomes hidden', async () => {
     await harness.dispose();
   }
 });
+
+test('mobile panel menu toggles, reflects menu panels, and closes all panels', async () => {
+  const harness = createAppHarness({ mount: false });
+  const app = harness.app;
+  app.user = user;
+  try {
+    app.chatPanelOpen = true;
+    app.sidebarTab = 'chats';
+    assert.equal(app.panelMenuPanelOpen, false);
+
+    app.sidebarTab = 'logprobs';
+    assert.equal(app.panelMenuPanelOpen, true);
+
+    app.sidebarTab = 'quick';
+    assert.equal(app.panelMenuPanelOpen, true);
+
+    app.chatPanelOpen = false;
+    app.rightExtensionPanelId = 'notes';
+    assert.equal(app.panelMenuPanelOpen, true);
+
+    app.togglePanelMenu();
+    assert.equal(app.panelMenuOpen, true);
+    app.closePanelMenu();
+    assert.equal(app.panelMenuOpen, false);
+
+    app.togglePanelMenu();
+    app.characterPanelOpen = true;
+    app.personaPanelOpen = true;
+    app.toastPanelOpen = true;
+    assert.equal(app.mobilePanelOpen, true);
+
+    app.closeMobilePanels();
+    assert.equal(app.panelMenuOpen, false);
+    assert.equal(app.chatPanelOpen, false);
+    assert.equal(app.characterPanelOpen, false);
+    assert.equal(app.personaPanelOpen, false);
+    assert.equal(app.toastPanelOpen, false);
+    assert.equal(app.rightExtensionPanelId, '');
+    assert.equal(app.mobilePanelOpen, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('tracks when the main tabs can scroll in each direction', async () => {
+  const harness = createAppHarness({ mount: false });
+  const app = harness.app;
+  try {
+    app.$refs.tabsEl = { scrollWidth: 400, clientWidth: 300, scrollLeft: 0 };
+    app.updateTabsScrollState();
+    assert.equal(app.tabsCanScrollLeft, false);
+    assert.equal(app.tabsCanScrollRight, true);
+
+    app.$refs.tabsEl.scrollLeft = 50;
+    app.updateTabsScrollState();
+    assert.equal(app.tabsCanScrollLeft, true);
+    assert.equal(app.tabsCanScrollRight, true);
+
+    app.$refs.tabsEl.scrollLeft = 100;
+    app.updateTabsScrollState();
+    assert.equal(app.tabsCanScrollLeft, true);
+    assert.equal(app.tabsCanScrollRight, false);
+
+    app.$refs.tabsEl = { scrollWidth: 300, clientWidth: 300, scrollLeft: 0 };
+    app.updateTabsScrollState();
+    assert.equal(app.tabsCanScrollLeft, false);
+    assert.equal(app.tabsCanScrollRight, false);
+  } finally {
+    await harness.dispose();
+  }
+});
