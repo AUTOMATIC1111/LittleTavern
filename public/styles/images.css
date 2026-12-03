@@ -211,7 +211,7 @@
   top: 0.6rem;
   right: 0.6rem;
   z-index: 2;
-  background: rgba(15, 17, 21, 0.7);
+  background: var(--bg-glass);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -355,8 +355,8 @@
   border: 1px dashed var(--border);
   background-color: rgba(35, 42, 52, 0.18);
   background-image:
-    linear-gradient(rgba(122, 162, 247, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(122, 162, 247, 0.08) 1px, transparent 1px);
+    linear-gradient(var(--accent-faint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--accent-faint) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -419,7 +419,7 @@
   border-radius: 50%;
   color: var(--text);
   cursor: pointer;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .image-tab-nav:hover:not(:disabled) {
@@ -430,7 +430,7 @@
 .image-tab-nav:disabled {
   opacity: 0.3;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .image-tab-nav-prev .icon {

@@ -192,7 +192,7 @@
   resize: none;
   overflow: hidden;
   outline: none;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .composer textarea::placeholder {
@@ -201,7 +201,7 @@
 
 .composer textarea:disabled {
   opacity: 0.6;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .composer .composer-button {
@@ -265,7 +265,7 @@
 .composer .composer-button:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .composer .composer-button.stop {
@@ -310,7 +310,7 @@
 }
 
 .composer-actions .composer-action-button {
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .composer-actions .message-action:hover:not(:disabled),
@@ -325,7 +325,7 @@
 .composer-actions .action-btn:disabled {
   opacity: 0.35;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .composer-actions .message-action .icon,
@@ -353,7 +353,7 @@
   background: rgba(22, 27, 35, 0.58);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 24px var(--shadow-soft);
   backdrop-filter: blur(12px) saturate(130%);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
 }

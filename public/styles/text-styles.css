@@ -60,7 +60,7 @@
   padding: 0;
   overflow: hidden;
   background-color: transparent;
-  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.08) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.08) 75%), linear-gradient(45deg, rgba(255, 255, 255, 0.08) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.08) 75%);
+  background-image: linear-gradient(45deg, var(--highlight-soft) 25%, transparent 25%, transparent 75%, var(--highlight-soft) 75%), linear-gradient(45deg, var(--highlight-soft) 25%, transparent 25%, transparent 75%, var(--highlight-soft) 75%);
   background-position: 0 0, 4px 4px;
   background-size: 8px 8px;
   border: 1px solid var(--border);
@@ -125,7 +125,7 @@
   aspect-ratio: 1;
   padding: 0;
   background-color: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--highlight-soft);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -215,7 +215,7 @@
 .text-style-toggle.active {
   color: var(--accent-strong);
   background: var(--accent-soft);
-  border-color: rgba(122, 162, 247, 0.45);
+  border-color: var(--accent-border-strong);
 }
 
 .text-style-toggle .icon {

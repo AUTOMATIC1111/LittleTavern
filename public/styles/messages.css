@@ -69,7 +69,7 @@
 .message-gutter-meta:hover {
   z-index: 5;
   background: rgba(22, 27, 35, 0.55);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px var(--shadow-soft);
   backdrop-filter: blur(10px) saturate(130%);
   -webkit-backdrop-filter: blur(10px) saturate(130%);
 }
@@ -272,7 +272,7 @@
   color: var(--muted);
   cursor: pointer;
   font-size: 0.7rem;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .message-action:hover {
@@ -285,7 +285,7 @@
 .message-action:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .message-action .icon {
@@ -381,7 +381,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .segmented .segmented-btn {
@@ -413,7 +413,7 @@
 .segmented-btn:disabled {
   opacity: 0.45;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .segmented.large .segmented-btn {

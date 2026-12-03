@@ -250,7 +250,7 @@
     bottom: 0;
     width: var(--mobile-panel-width);
     z-index: 30;
-    background: rgba(7, 9, 13, 0.8);
+    background: var(--bg-deep);
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
     transition: left 160ms ease, right 160ms ease;
   }
@@ -298,7 +298,7 @@
 
   html.tavern-panes-baked .chat-column {
     isolation: isolate;
-    background-color: rgba(7, 9, 13, 0.8);
+    background-color: var(--bg-deep);
   }
 
   html.tavern-panes-baked .chat-column::before {
@@ -307,7 +307,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image: linear-gradient(rgba(7, 9, 13, 0.8), rgba(7, 9, 13, 0.8)), var(--tavern-blurred-background-image);
+    background-image: linear-gradient(var(--bg-deep), var(--bg-deep)), var(--tavern-blurred-background-image);
     background-position: center;
     background-size: cover;
     background-repeat: no-repeat;
@@ -323,7 +323,7 @@
   }
 
   html.tavern-panes-baked .character-sidebar::before {
-    background-image: linear-gradient(rgba(7, 9, 13, 0.8), rgba(7, 9, 13, 0.8)), var(--tavern-blurred-background-image);
+    background-image: linear-gradient(var(--bg-deep), var(--bg-deep)), var(--tavern-blurred-background-image);
   }
 
 

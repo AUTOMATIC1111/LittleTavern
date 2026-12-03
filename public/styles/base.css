@@ -28,6 +28,8 @@
   --accent-strong: #9ab8ff;
   --accent-soft: rgba(122, 162, 247, 0.15);
   --accent-border: rgba(122, 162, 247, 0.4);
+  --accent-border-strong: rgba(122, 162, 247, 0.45);
+  --accent-faint: rgba(122, 162, 247, 0.08);
   --primary-bg: rgba(122, 162, 247, 0.12);
   --primary-bg-hover: rgba(122, 162, 247, 0.2);
   --surface-card: rgba(35, 42, 52, 0.75);
@@ -35,6 +37,10 @@
   --surface-active: #2f3f5c;
   --hover-surface: rgba(35, 42, 52, 0.35);
   --hover-blur: blur(4px);
+  --bg-glass: rgba(15, 17, 21, 0.7);
+  --panel-glass: rgba(26, 31, 39, 0.6);
+  --bg-deep: rgba(7, 9, 13, 0.8);
+  --highlight-soft: rgba(255, 255, 255, 0.08);
   --danger: #f7768e;
   --danger-soft: rgba(247, 118, 142, 0.12);
   --danger-border: rgba(247, 118, 142, 0.4);
@@ -46,6 +52,7 @@
   --success-border: rgba(158, 206, 106, 0.35);
   --diff-add-bg: rgba(86, 182, 102, 0.16);
   --diff-del-bg: rgba(223, 73, 73, 0.16);
+  --shadow-soft: rgba(0, 0, 0, 0.35);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius-sm: 6px;
   --radius-control: 7px;
@@ -57,7 +64,9 @@
   --tavern-blur: 6px;
   --tavern-font-scale: 1;
   --tavern-tool-color: #2ac3de;
+  --text-on-accent: #0f1115;
   --disabled-dim-delay: 0.5s;
+  --fade: opacity 0.1s ease;
   font-size: calc(16px * var(--tavern-font-scale));
 }
 

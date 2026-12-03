@@ -101,7 +101,7 @@
 }
 
 .tab-temporary {
-  border: 1px dashed rgba(122, 162, 247, 0.45);
+  border: 1px dashed var(--accent-border-strong);
   border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
   color: var(--accent-strong);
@@ -114,13 +114,13 @@
 
 .tab-temporary.active,
 .tab-temporary-wrap:hover .tab-temporary.active {
-  border-color: rgba(122, 162, 247, 0.45);
+  border-color: var(--accent-border-strong);
   border-style: dashed;
   background: var(--bg);
 }
 
 .tab-temporary-wrap .tab-icon {
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .tab-temporary-wrap:hover .tab-icon {
@@ -144,7 +144,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateX(-50%);
-  transition: opacity 0.1s ease, background-color 0.1s ease;
+  transition: var(--fade), background-color 0.1s ease;
 }
 
 .tab-temporary-wrap:hover .tab-temporary-close,
@@ -199,13 +199,13 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   line-height: 1;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .topbar-button:disabled {
   opacity: 0.5;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .workspace {
@@ -221,7 +221,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: rgba(26, 31, 39, 0.6);
+  background: var(--panel-glass);
 }
 
 html.tavern-panes-baked .main-pane,
@@ -232,12 +232,12 @@ html.tavern-panes-baked .character-sidebar {
 }
 
 html.tavern-panes-baked .main-pane {
-  background-color: rgba(15, 17, 21, 0.7);
+  background-color: var(--bg-glass);
 }
 
 html.tavern-panes-baked .chat-sidebar,
 html.tavern-panes-baked .character-sidebar {
-  background-color: rgba(26, 31, 39, 0.6);
+  background-color: var(--panel-glass);
 }
 
 html.tavern-panes-baked .main-pane::before,
@@ -255,12 +255,12 @@ html.tavern-panes-baked .character-sidebar::before {
 }
 
 html.tavern-panes-baked .main-pane::before {
-  background-image: linear-gradient(rgba(15, 17, 21, 0.7), rgba(15, 17, 21, 0.7)), var(--tavern-blurred-background-image);
+  background-image: linear-gradient(var(--bg-glass), var(--bg-glass)), var(--tavern-blurred-background-image);
 }
 
 html.tavern-panes-baked .chat-sidebar::before,
 html.tavern-panes-baked .character-sidebar::before {
-  background-image: linear-gradient(rgba(26, 31, 39, 0.6), rgba(26, 31, 39, 0.6)), var(--tavern-blurred-background-image);
+  background-image: linear-gradient(var(--panel-glass), var(--panel-glass)), var(--tavern-blurred-background-image);
 }
 
 @keyframes tavern-background-fade {

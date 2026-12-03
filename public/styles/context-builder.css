@@ -204,7 +204,7 @@
 }
 
 .context-drag-handle:hover {
-  background: rgba(122, 162, 247, 0.08);
+  background: var(--accent-faint);
 }
 
 .context-toggle {

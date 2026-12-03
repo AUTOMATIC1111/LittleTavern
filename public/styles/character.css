@@ -120,7 +120,7 @@
 .character-export-button:disabled {
   opacity: 0.5;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .character-export-button .icon {

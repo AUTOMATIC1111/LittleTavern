@@ -151,7 +151,7 @@ label > span {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 30px var(--shadow-soft);
 }
 
 .editable-picker-menu.drop-up {

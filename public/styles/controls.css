@@ -65,13 +65,13 @@
   font-size: 0.8rem;
   line-height: 1.2;
   cursor: pointer;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .btn:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .btn-primary {
@@ -132,7 +132,7 @@
   border-radius: var(--radius-control);
   color: var(--muted);
   cursor: pointer;
-  transition: opacity 0.1s ease;
+  transition: var(--fade);
 }
 
 .icon-button:hover {
@@ -151,7 +151,7 @@
 .icon-button:disabled {
   opacity: 0.4;
   cursor: default;
-  transition: opacity 0.1s ease var(--disabled-dim-delay);
+  transition: var(--fade) var(--disabled-dim-delay);
 }
 
 .icon-button.is-sm {
