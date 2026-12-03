@@ -692,7 +692,7 @@ export const charactersMethods = {
     try {
       await this.runExtensionFlushes();
       await httpApi.purgeCharacter(character.id);
-      clearCharacterChatDrafts(localStorage, this.user, character.id);
+      clearCharacterChatDrafts(localStorage, this.user, character.originalId || character.id);
       this.clearSelection();
       await this.loadCharacters();
       if (this.deletedCharacterCount === 0) {

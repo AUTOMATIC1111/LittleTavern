@@ -279,6 +279,10 @@ test('switches swipe index and restores per-swipe extras', () => {
   assert.equal(withSwipeIndex({ mes: 'Only.' }, 0).mes, 'Only.');
 
   const cleared = withSwipeIndex(message, 0, ['custom']);
+  assert.equal(cleared.mes, 'First.');
+  assert.equal(cleared.send_date, undefined);
+  assert.equal(cleared.gen_started, undefined);
+  assert.equal(cleared.gen_finished, undefined);
   assert.equal(cleared.extra.reasoning, 'First reason.');
   assert.equal(cleared.extra.model, 'first-model');
   assert.equal('usage' in cleared.extra, false);

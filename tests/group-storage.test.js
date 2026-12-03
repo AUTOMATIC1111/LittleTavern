@@ -437,3 +437,26 @@ test('orders group dummies by the primary chat file time', async () => {
   assert.equal(chats[0].name, 'morning walk');
   assert.equal(chats[1].name, added.dummyName);
 });
+
+test('keeps long group dummy names within the chat name limit', async () => {
+  await writeCard('Longowner', 'Longowner');
+  await writeCard('Longguest', 'Longguest');
+  const longName = 'x'.repeat(100);
+  const created = await storage.saveChat(user, 'Longowner', longName, {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+  await storage.saveChat(user, 'Longguest', longName, {
+    header: storage.createChatHeader(),
+    messages: []
+  }, { expectedRevision: null });
+
+  const added = await group.addGroupCharacter(user, 'Longowner', longName, 'Longguest', {
+    expectedRevision: created.revision
+  });
+
+  assert.ok(added.dummyName.length <= storage.MAX_CHAT_NAME_LENGTH);
+  assert.notEqual(added.dummyName, longName);
+  const dummy = await storage.loadChat(user, 'Longguest', added.dummyName);
+  assert.equal(group.groupRefMetadata(dummy.header).chatName, longName);
+});

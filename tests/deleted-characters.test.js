@@ -117,3 +117,16 @@ test('rejects deleted character records with path separators', async () => {
 
   assert.ok((await characters.listCharacters(user)).some(character => character.id === 'Traversal Target'));
 });
+
+test('keeps the original id when deleting a recreated character in the same second', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-02T03:04:05Z').getTime() });
+  await characters.createCharacter(user, { name: 'Repeat' });
+  const first = await characters.deleteCharacter(user, 'Repeat');
+  await characters.createCharacter(user, { name: 'Repeat' });
+  const second = await characters.deleteCharacter(user, 'Repeat');
+
+  assert.notEqual(second.deleted, first.deleted);
+  const records = await characters.listDeletedCharacters(user);
+  assert.equal(records.find(item => item.id === first.deleted).originalId, 'Repeat');
+  assert.equal(records.find(item => item.id === second.deleted).originalId, 'Repeat');
+});

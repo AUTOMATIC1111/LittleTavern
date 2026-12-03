@@ -1283,9 +1283,12 @@
                         </div>
                         <template v-if="block.kind === 'field'">
                           <textarea v-autosize v-model="block.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
-                          <select v-model="block.field" class="context-block-select" :title="contextFieldDescription(block.field)" aria-label="Field">
-                            <option v-for="field in contextFields" :key="field.id" :value="field.id">{{ field.label }}</option>
-                          </select>
+                          <div class="context-field-row">
+                            <select v-model="block.field" class="context-block-select" :title="contextFieldDescription(block.field)" aria-label="Field">
+                              <option v-for="field in contextFields" :key="field.id" :value="field.id">{{ field.label }}</option>
+                            </select>
+                            <span v-if="contextBlockOffNote(block)" class="muted context-block-off-note" :title="contextBlockOffNote(block)">{{ contextBlockOffNote(block) }}</span>
+                          </div>
                           <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
                         </template>
                         <textarea v-else v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>

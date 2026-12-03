@@ -181,6 +181,13 @@ export const contextMethods = {
   contextBlockDescription(block) {
     return this.contextBlockDefinition(block?.kind)?.description || '';
   },
+  contextBlockOffNote(block) {
+    if (!block || block.enabled !== false || block.kind !== 'field') return '';
+    if (block.field === 'lorebook.before_char' || block.field === 'lorebook.after_char') {
+      return 'OFF: lorebook entries will not be inserted into context.';
+    }
+    return '';
+  },
   contextBlockStatus(block) {
     const definition = this.contextBlockDefinition(block?.kind);
     if (!definition || typeof definition.inactive !== 'function') return '';

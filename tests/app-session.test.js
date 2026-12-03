@@ -5,6 +5,7 @@ import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes } from './support/chat-fixture.js';
 import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
 import { registerTool } from '../public/extension-core/tools.js';
+import { readChatDraft, writeChatDraft } from '../public/session-prefs.js';
 
 function sessionEnvironment() {
   const env = createBrowserEnvironment();
@@ -176,6 +177,34 @@ test('remembers unsent composer text per chat', async () => {
 
     await app.openChat({ name: 'attic' });
     assert.equal(app.draftMessage, 'Second draft');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+
+test('clears drafts by original id when purging a deleted character', async () => {
+  const env = createBrowserEnvironment();
+  env.route('DELETE', '/api/trash/characters/2026-01-01-00-00-00-Alice-2', () => ({
+    deleted: '2026-01-01-00-00-00-Alice-2',
+    found: true
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = {
+    id: '2026-01-01-00-00-00-Alice-2',
+    originalId: 'Alice',
+    name: 'Alice',
+    deleted: true
+  };
+  app.clearSelection = () => {};
+  app.loadCharacters = async () => {};
+  writeChatDraft(env.storage, app.user, 'Alice', 'tavern', 'Half-written');
+
+  try {
+    await app.purgeSelectedCharacter();
+    assert.equal(readChatDraft(env.storage, app.user, 'Alice', 'tavern'), '');
   } finally {
     await harness.dispose();
   }

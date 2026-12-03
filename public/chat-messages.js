@@ -307,8 +307,15 @@ export function withSwipeIndex(message, index, extraKeys = []) {
 
   if (info && typeof info === 'object') {
     if (typeof info.send_date === 'string') updated.send_date = info.send_date;
+    else delete updated.send_date;
     if (typeof info.gen_started === 'string') updated.gen_started = info.gen_started;
+    else delete updated.gen_started;
     if (typeof info.gen_finished === 'string') updated.gen_finished = info.gen_finished;
+    else delete updated.gen_finished;
+  } else {
+    delete updated.send_date;
+    delete updated.gen_started;
+    delete updated.gen_finished;
   }
 
   const infoExtra = isPlainObjectValue(info?.extra) ? info.extra : null;
