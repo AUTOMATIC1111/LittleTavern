@@ -12,9 +12,7 @@
           <span class="icon icon-refresh" aria-hidden="true"></span>
         </button>
         <span class="spacer"></span>
-        <div v-if="!entry.hideRole" class="segmented" role="group" aria-label="Role">
-          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.prompts[entry.key].role === option.id }" :aria-pressed="contextDoc.prompts[entry.key].role === option.id" @click="contextDoc.prompts[entry.key].role = option.id">{{ option.label }}</button>
-        </div>
+        <segmented-control v-if="!entry.hideRole" v-model="contextDoc.prompts[entry.key].role" :options="contextRoleOptions" label="Role"></segmented-control>
       </div>
       <textarea v-autosize :value="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label" @input="setContextPromptText(entry.key, $event.target.value)"></textarea>
     </div>
@@ -41,9 +39,7 @@
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook Message</span>
         <span class="spacer"></span>
-        <div class="segmented" role="group" aria-label="Lorebook message role">
-          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.lorebookMessage.role === option.id }" :aria-pressed="contextDoc.lorebookMessage.role === option.id" title="Role used for lorebook entries" @click="contextDoc.lorebookMessage.role = option.id">{{ option.label }}</button>
-        </div>
+        <segmented-control v-model="contextDoc.lorebookMessage.role" :options="contextRoleOptions" label="Lorebook message role" title="Role used for lorebook entries"></segmented-control>
         <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Reset to default" aria-label="Reset to default" @click="resetLorebookMessage">
           <span class="icon icon-delete" aria-hidden="true"></span>
         </button>
@@ -59,9 +55,7 @@
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group Character</span>
         <span class="spacer"></span>
-        <div class="segmented" role="group" aria-label="Group character role">
-          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.groupCharacterMessage.role === option.id }" :aria-pressed="contextDoc.groupCharacterMessage.role === option.id" title="Role used for each group character definition" @click="contextDoc.groupCharacterMessage.role = option.id">{{ option.label }}</button>
-        </div>
+        <segmented-control v-model="contextDoc.groupCharacterMessage.role" :options="contextRoleOptions" label="Group character role" title="Role used for each group character definition"></segmented-control>
         <button type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Reset to default" aria-label="Reset to default" @click="resetGroupCharacterMessage">
           <span class="icon icon-delete" aria-hidden="true"></span>
         </button>
@@ -82,9 +76,7 @@
           <span class="icon icon-refresh" aria-hidden="true"></span>
         </button>
         <span class="spacer"></span>
-        <div class="segmented" role="group" aria-label="Macro definitions role">
-          <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: contextDoc.macroDefinitionsMessage.role === option.id }" :aria-pressed="contextDoc.macroDefinitionsMessage.role === option.id" title="Role used for the macro definitions block" @click="setContextMacroDefinitionsField('role', option.id)">{{ option.label }}</button>
-        </div>
+        <segmented-control :model-value="contextDoc.macroDefinitionsMessage.role" :options="contextRoleOptions" label="Macro definitions role" title="Role used for the macro definitions block" @update:model-value="setContextMacroDefinitionsField('role', $event)"></segmented-control>
       </div>
       <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroDefinitionsField('before', $event.target.value)"></textarea>
       <div class="context-system-message-label">Generated macro definitions</div>

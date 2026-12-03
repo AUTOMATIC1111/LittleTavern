@@ -85,7 +85,7 @@
   margin: -0.35em;
 }
 
-.tool-state-picker .tool-state-btn {
+.tool-state-picker .segmented-btn {
   min-width: 2.1rem;
   padding: 0.28rem 0.5rem;
 }

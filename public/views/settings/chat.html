@@ -27,11 +27,7 @@
     <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
   </settings-field>
   <settings-field label="Show reasoning" setting-id="chat:reasoningMode" pin :changed="settingsFieldChanged('reasoningMode')">
-    <div class="segmented large reasoning-mode-group" role="group" aria-label="Show reasoning">
-      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'hidden' }" :aria-pressed="settingsDraft.reasoningMode === 'hidden'" @click="setReasoningMode('hidden')">Hidden</button>
-      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'streaming' }" :aria-pressed="settingsDraft.reasoningMode === 'streaming'" @click="setReasoningMode('streaming')">When streaming</button>
-      <button type="button" class="segmented-btn" :class="{ active: settingsDraft.reasoningMode === 'always' }" :aria-pressed="settingsDraft.reasoningMode === 'always'" @click="setReasoningMode('always')">Always</button>
-    </div>
+    <segmented-control :model-value="settingsDraft.reasoningMode" :options="coreSettingOptions('chat:reasoningMode')" label="Show reasoning" large class="reasoning-mode-group" @update:model-value="setReasoningMode"></segmented-control>
   </settings-field>
   <settings-field label="Text Styles">
     <table class="text-style-table">

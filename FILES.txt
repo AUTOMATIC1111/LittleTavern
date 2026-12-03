@@ -159,6 +159,7 @@ public/components/image-tab.js: shared image generation temporary tab with promp
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/fade-image.js: crossfades a source change by holding the previous image until the next one loads and fades it in, restoring the previous image when the source fails
 public/components/settings-field.js: settings card wrapper that renders a label or div root, an optional field head with label and quick pin, a head slot, and the changed-field class
+public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, and the changed-field class
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles
@@ -223,7 +224,7 @@ extensions/phonon-voice/tests/phonon-engine.test.js: device auto resolution for 
 extensions/phonon-voice/tests/phonon-library.test.js: engine download, integrity check, install status, file serving, and clear tests
 extensions/phonon-voice/tests/phonon-speech.test.js: markdown cleanup, speakable checks, group speaker segments, quote span splitting, and message key tests
 extensions/phonon-voice/tests/phonon-voice-client.test.js: registration, message playback with a character voice, author voice narration, matching author voice, repeated playback of one loaded engine, auto-read, and per-character voice save tests
-extensions/authors-note/client.js: chat author note left sidebar panel with depth and role controls, chat and character note push choice, read-only character note display, per-chat sidecar storage, and prompt author note provider
+extensions/authors-note/client.js: chat author note left sidebar panel with depth and role controls, the shared segmented control for chat and character note choice, read-only character note display, per-chat sidecar storage, and prompt author note provider
 extensions/authors-note/tests/authors-note.test.js: chat author note normalization, mode selection, registration, metadata saving, and prompt assembly tests
 extensions/stats/client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
 extensions/stats/history.js: stat normalization and stat state derivation from tool call history

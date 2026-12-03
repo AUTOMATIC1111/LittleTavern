@@ -753,6 +753,12 @@ export const settingsComputed = {
     const system = this.systemReduceMotion ? 'Reduce Motion is on' : 'Reduce Motion is off';
     return `Use system setting follows your operating system's Reduce Motion preference. The system currently reports: ${system}.`;
   },
+  animationOptions() {
+    const title = this.animationModeTitle;
+    return this.coreSettingOptions('ui:animations').map(option => (
+      option.id === 'system' ? { ...option, title } : option
+    ));
+  },
   fontOverrideCount() {
     const overrides = this.settingsDraft?.fontOverrides;
     return overrides && typeof overrides === 'object' ? Object.keys(overrides).length : 0;

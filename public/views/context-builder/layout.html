@@ -23,9 +23,7 @@
         <div class="context-block-head">
           <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}{{ contextBlockStatus(block) ? ' - ' + contextBlockStatus(block) : '' }}</span>
           <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
-          <div v-if="contextBlockCanEditRole(block)" class="segmented" role="group" aria-label="Role">
-            <button v-for="option in contextRoleOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: block.role === option.id }" :aria-pressed="block.role === option.id" @click="block.role = option.id">{{ option.label }}</button>
-          </div>
+          <segmented-control v-if="contextBlockCanEditRole(block)" v-model="block.role" :options="contextRoleOptions" label="Role"></segmented-control>
           <button v-if="contextBlockRemovable(block)" type="button" class="icon-button is-sm is-bordered is-danger context-remove" title="Remove section" aria-label="Remove section" @click="removeContextBlock(block)">
             <span class="icon icon-delete" aria-hidden="true"></span>
           </button>

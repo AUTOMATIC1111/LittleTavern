@@ -13,6 +13,9 @@ function quickPinsOf(settings) {
 }
 
 export const quickSettingsMethods = {
+  coreSettingOptions(id) {
+    return quickCoreSetting(id)?.options || [];
+  },
   isQuickPinned(id) {
     return quickPinsOf(this.uiSettings).includes(id);
   },

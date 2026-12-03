@@ -7,9 +7,14 @@
             <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">definitions</button>
             <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'json')">JSON</button>
           </span></span>
-          <div class="segmented tool-state-picker" role="group" :aria-label="'Availability for ' + group.name">
-            <button v-for="option in toolSelectionOptions" :key="option.id" type="button" class="segmented-btn tool-state-btn" :class="{ active: group.selection === option.id }" :disabled="(option.id === 2 || option.id === 3) && (!selectedCharacter || selectedCharacter.deleted)" :aria-pressed="group.selection === option.id" :aria-label="'Availability for ' + group.name + ': ' + option.label" :title="option.label" @click="setToolGroupSelection(group.id, option.id)"><span class="icon" :class="option.icon" aria-hidden="true"></span></button>
-          </div>
+          <segmented-control
+            :model-value="group.selection"
+            :options="toolSelectionOptionsResolved"
+            :label="'Availability for ' + group.name"
+            icon-only
+            class="tool-state-picker"
+            @update:model-value="setToolGroupSelection(group.id, $event)"
+          ></segmented-control>
         </div>
         <span class="extension-divider" aria-hidden="true"></span>
         <template v-if="!group.grouped">

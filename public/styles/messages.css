@@ -424,7 +424,7 @@
   flex: none;
 }
 
-.segmented.button-placement .placement-btn {
+.segmented.button-placement .segmented-btn {
   display: inline-grid;
   flex: none;
   place-items: center;

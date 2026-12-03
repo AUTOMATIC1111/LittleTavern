@@ -26,11 +26,16 @@
         <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
         <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
         <span class="action-button-name" :title="item.label">{{ item.label }}</span>
-        <div v-if="item.kind !== 'dropdown'" class="segmented large button-placement" role="group" :aria-label="`${item.label} placement`">
-          <button v-for="option in actionButtonPlacementOptions(item)" :key="option.id" type="button" class="segmented-btn placement-btn" :class="{ active: item.placement === option.id }" :aria-pressed="item.placement === option.id" :title="option.title || option.label" :aria-label="option.title || option.label" @click="setActionButtonPlacement(item, option.id)">
-            <span class="icon" :class="option.icon" aria-hidden="true"></span>
-          </button>
-        </div>
+        <segmented-control
+          v-if="item.kind !== 'dropdown'"
+          :model-value="item.placement"
+          :options="actionButtonPlacementOptions(item)"
+          :label="`${item.label} placement`"
+          large
+          icon-only
+          class="button-placement"
+          @update:model-value="setActionButtonPlacement(item, $event)"
+        ></segmented-control>
       </div>
       </template>
     </reorderable-list>

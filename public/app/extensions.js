@@ -372,9 +372,14 @@ export const extensionsComputed = {
       };
     });
   },
+  toolSelectionOptionsResolved() {
+    const unavailable = !this.selectedCharacter || this.selectedCharacter.deleted;
+    return this.toolSelectionOptions.map(option => (
+      (option.id === 2 || option.id === 3) && unavailable ? { ...option, disabled: true } : option
+    ));
+  },
   toolDetails() {
-    const details = {};
-    for (const tool of this.availableTools) {
+    const details = {};    for (const tool of this.availableTools) {
       if (tool.core === true) continue;
       const definition = {
         type: 'function',

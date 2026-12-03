@@ -72,15 +72,11 @@
   </settings-field>
 
   <settings-field class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
-    <div class="segmented large connection-merge-options" role="group" aria-label="Adjacent messages from same role">
-      <button v-for="option in mergeAdjacentOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.adjacent === option.id }" :aria-pressed="providerForm.merge.adjacent === option.id" :title="option.description" @click="providerForm.merge.adjacent = option.id">{{ option.label }}</button>
-    </div>
+    <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" large class="connection-merge-options"></segmented-control>
   </settings-field>
 
   <settings-field class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
-    <div class="segmented large connection-merge-options" role="group" aria-label="System message in the middle of chat">
-      <button v-for="option in mergeSystemOptions" :key="option.id" type="button" class="segmented-btn" :class="{ active: providerForm.merge.system === option.id }" :aria-pressed="providerForm.merge.system === option.id" :title="option.description" @click="providerForm.merge.system = option.id">{{ option.label }}</button>
-    </div>
+    <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" large class="connection-merge-options"></segmented-control>
   </settings-field>
 
   <div v-if="providerConnectionOptions.length" class="settings-options">

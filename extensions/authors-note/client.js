@@ -165,40 +165,12 @@ export async function setup(api) {
     await saveChain;
   }
 
-  const PushChoice = {
-    props: {
-      modelValue: { type: String, default: '' },
-      options: { type: Array, default: () => [] },
-      label: { type: String, default: '' }
-    },
-    emits: ['update:modelValue'],
-    template: `
-      <div class="segmented" role="group" :aria-label="label">
-        <button
-          v-for="option in options"
-          :key="option.id"
-          type="button"
-          class="segmented-btn"
-          :class="{ active: option.id === modelValue }"
-          :aria-pressed="option.id === modelValue"
-          @click="choose(option.id)"
-        >{{ option.label }}</button>
-      </div>
-    `,
-    methods: {
-      choose(id) {
-        if (id !== this.modelValue) this.$emit('update:modelValue', id);
-      }
-    }
-  };
-
   const AuthorsNotePanel = {
-    components: { PushChoice },
     template: `
       <div class="panel-body authors-note-body">
         <div v-if="hasCharacterNote" class="authors-note-choice">
           <span class="authors-note-label">Use note:</span>
-          <push-choice :model-value="mode" :options="modes" label="Which author note to use" @update:model-value="chooseMode"></push-choice>
+          <segmented-control :model-value="mode" :options="modes" label="Which author note to use" @update:model-value="chooseMode"></segmented-control>
         </div>
         <div class="authors-note-editor">
           <div class="authors-note-head">
@@ -215,17 +187,7 @@ export async function setup(api) {
             @blur="save"
           ></textarea>
           <div class="author-note-controls">
-            <div class="segmented" role="group" aria-label="Chat author's note role">
-              <button
-                v-for="role in roles"
-                :key="role.id"
-                type="button"
-                class="segmented-btn"
-                :class="{ active: noteRole === role.id }"
-                :aria-pressed="noteRole === role.id"
-                @click="chooseRole(role.id)"
-              >{{ role.label }}</button>
-            </div>
+            <segmented-control :model-value="noteRole" :options="roles" label="Chat author's note role" @update:model-value="chooseRole"></segmented-control>
             <span class="author-note-depth-label">at depth</span>
             <input
               v-model.number="noteDepth"
