@@ -78,8 +78,8 @@ export default {
         <template #head>
           <component v-if="field.head" :is="field.head"></component>
         </template>
-        <settings-control :field="field" :value="value(field)" :settings="settings" surface="panel" @update:model-value="set(field, $event)"></settings-control>
         <small v-if="hint(field)">{{ hint(field) }}</small>
+        <settings-control :field="field" :value="value(field)" :settings="settings" surface="panel" @update:model-value="set(field, $event)"></settings-control>
       </settings-field>
     </template>
   `

@@ -152,7 +152,7 @@ export default {
 
     function secretPlaceholder(field) {
       if (field.secret && state.configuredSecrets[field.name] && !state.clearedSecrets[field.name]) {
-        return 'Configured, leave blank to keep';
+        return 'Leave blank to keep';
       }
       return '';
     }
@@ -258,16 +258,19 @@ export default {
       <p v-if="state.loading" class="muted">Loading image generation connections...</p>
       <p v-else-if="!state.providers.length" class="muted">No image generation provider extensions are enabled. Enable one in the Extensions tab first.</p>
       <template v-else>
-        <div class="imagegen-profile-toolbar">
-          <select :value="state.selectedName" aria-label="Image generation connection" @change="onSelect">
-            <option value="">New connection</option>
-            <option v-for="connection in state.connections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
-          </select>
-          <button type="button" class="btn btn-secondary" @click="newConnection">New</button>
-        </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
-        <template v-if="state.draft">
-          <div class="imagegen-profile-row">
+        <div class="imagegen-panel">
+          <div class="ui-card imagegen-profile-toolbar">
+            <select :value="state.selectedName" aria-label="Image generation connection" @change="onSelect">
+              <option value="">New connection</option>
+              <option v-for="connection in state.connections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
+            </select>
+            <div class="imagegen-toolbar-actions">
+              <icon-button class="is-bordered is-lg" icon="icon-new-connection" label="New connection" :disabled="state.saving || state.deleting" @click="newConnection"></icon-button>
+              <icon-button v-if="state.originalName" class="is-bordered is-lg is-danger" icon="icon-delete" label="Delete connection" :disabled="state.saving || state.deleting" @click="remove"></icon-button>
+            </div>
+          </div>
+          <template v-if="state.draft">
             <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Connection name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Connection name">
@@ -278,11 +281,9 @@ export default {
                 <option v-for="provider in state.providers" :key="provider.id" :value="provider.id">{{ provider.name }}</option>
               </select>
             </label>
-          </div>
 
-          <template v-if="configFields.length">
-            <h3 class="section-heading imagegen-section-title">Connection</h3>
-            <div class="imagegen-grid">
+            <template v-if="configFields.length">
+              <h3 class="section-heading imagegen-section-title">Connection</h3>
               <imagegen-field
                 v-for="field in configFields"
                 :key="field.name"
@@ -294,13 +295,9 @@ export default {
                 :changed="editor.changed(['draft', 'config', field.name]) || editor.changed(['clearedSecrets', field.name])"
                 @clear="clearSecret(field)"
               ></imagegen-field>
-            </div>
+            </template>
           </template>
-
-          <div class="imagegen-actions">
-            <button v-if="state.originalName" type="button" class="btn btn-danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
-          </div>
-        </template>
+        </div>
       </template>
     </div>
   `

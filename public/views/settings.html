@@ -9,16 +9,13 @@
         </div>
         <p v-if="!visibleSettingsGroups.length" class="empty">No settings found.</p>
       </nav>
+      <div v-if="settingsHasChanges" class="settings-nav-actions">
+        <button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="applySettings">Apply</button>
+        <button type="button" class="btn btn-secondary" :disabled="settingsSaving" @click="revertSettings">Revert</button>
+      </div>
     </aside>
     <div class="split-body settings-body">
       <p v-if="uiSettingsError" class="error">{{ uiSettingsError }}</p>
-      <header class="settings-head">
-        <h2>{{ activeSettingsCategory && settingsCategoryVisible ? activeSettingsCategory.label : 'Settings' }}</h2>
-        <div v-if="settingsHasChanges" class="settings-head-actions">
-          <button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="applySettings">Apply</button>
-          <button type="button" class="btn btn-secondary" :disabled="settingsSaving" @click="revertSettings">Revert</button>
-        </div>
-      </header>
       <template v-if="activeSettingsCategory && settingsCategoryVisible">
         <!-- @include /views/settings/interface.html -->
         <!-- @include /views/settings/fonts.html -->
@@ -27,7 +24,7 @@
         <!-- @include /views/settings/characters.html -->
         <!-- @include /views/settings/toast.html -->
         <!-- @include /views/settings/context.html -->
-        <div v-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
+        <div v-if="activeExtensionSettingsPanel" class="settings-options">
           <extension-settings-panel :panel="activeExtensionSettingsPanel"></extension-settings-panel>
         </div>
       </template>

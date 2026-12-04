@@ -206,7 +206,7 @@ export async function setup(api, extension) {
     fields: [
       {
         path: 'volume',
-        label: 'Volume',
+        label: 'Sound volume',
         type: 'custom',
         hint: 'Controls every Strudel sound played in chat.',
         panelControl: StrudelVolume,

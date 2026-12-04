@@ -79,7 +79,5 @@
       </div>
     </div>
   </settings-field>
-  <div v-for="panel in extensionSettingsPanelsIn('chat')" :key="panel.id" class="extension-settings-panel">
-    <extension-settings-panel :panel="panel"></extension-settings-panel>
-  </div>
+  <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('chat')" :key="panel.id" :panel="panel"></extension-settings-panel>
 </div>

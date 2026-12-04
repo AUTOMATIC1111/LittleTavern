@@ -10,7 +10,5 @@
     <small>How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.</small>
   </settings-field>
   <p v-if="contextError" class="error">{{ contextError }}</p>
-  <div v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" class="extension-settings-panel">
-    <extension-settings-panel :panel="panel"></extension-settings-panel>
-  </div>
+  <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" :panel="panel"></extension-settings-panel>
 </div>

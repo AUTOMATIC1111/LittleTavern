@@ -65,7 +65,7 @@ public/views/tools.html: tool groups with availability picker, inline markers, a
 public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
 public/views/context-builder/layout.html: context block list with role picker, depth, enabled toggles, and extension blocks
 public/views/context-builder/prompts.html: lifecycle prompt editors with role pickers, macro wrappers, and macro definitions
-public/views/settings.html: settings tab shell with search, category nav, apply and revert header, category includes, generated extension panels, and the image generation panels
+public/views/settings.html: settings tab shell with search, category nav with apply and revert actions, category includes, generated extension panels, and the image generation panels
 public/views/settings/interface.html: font scale, animation mode, and custom CSS
 public/views/settings/fonts.html: font subset selection, per-family replacement table, and font cache actions
 public/views/settings/chat.html: chat toggles, chat width, reasoning mode, and the text style table with the color picker

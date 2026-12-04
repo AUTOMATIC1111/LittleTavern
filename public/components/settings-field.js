@@ -12,8 +12,10 @@ export default {
     <component :is="tag" class="ui-card settings-field" :class="{ 'changed-field': changed }">
       <component v-if="label || pin || $slots.head" :is="headTag" class="settings-field-head">
         <span v-if="label">{{ label }}</span>
-        <quick-pin v-if="pin" :setting-id="settingId"></quick-pin>
-        <slot name="head"></slot>
+        <span v-if="pin || $slots.head" class="settings-field-tail">
+          <slot name="head"></slot>
+          <quick-pin v-if="pin" :setting-id="settingId"></quick-pin>
+        </span>
       </component>
       <slot></slot>
     </component>

@@ -380,7 +380,7 @@ export async function setup(extensionApi, extension) {
       }
     },
     template: `
-      <div class="emotions-settings">
+      <div class="settings-options emotions-settings">
         <settings-fields :settings="settingsDraft"></settings-fields>
         <p class="muted">{{ count }} emotions configured.</p>
       </div>

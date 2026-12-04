@@ -52,9 +52,25 @@
 }
 
 .settings-categories {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+}
+
+.settings-nav-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.4rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.settings-nav-actions .btn {
+  flex: 1;
+  min-width: 0;
 }
 
 .settings-category-group {
@@ -121,6 +137,18 @@
   gap: 0.6rem;
 }
 
+.settings-options > :is(.ui-card, .option-card) + :is(.ui-card, .option-card) {
+  margin-top: -0.6rem;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.settings-options > :is(.ui-card, .option-card):has(+ :is(.ui-card, .option-card)) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .ui-card,
 .option-card,
 .override-card {
@@ -166,7 +194,13 @@
 }
 
 .settings-field {
+  display: flex;
+  flex-direction: column;
   gap: 0.4rem;
+}
+
+.settings-field .segmented {
+  justify-content: flex-start;
 }
 
 .settings-panel-head {
@@ -200,6 +234,14 @@
   gap: 1rem;
   color: var(--text);
   font-size: 0.9rem;
+}
+
+.settings-field-tail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .option-card > .quick-pin {

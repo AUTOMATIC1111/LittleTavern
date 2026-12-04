@@ -1,7 +1,32 @@
 .imagegen-profiles {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
+}
+
+.imagegen-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.imagegen-panel > .ui-card,
+.imagegen-panel > .option-card {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.imagegen-panel > :last-child {
+  border-bottom: 0;
+}
+
+.imagegen-panel > :is(.ui-card, .option-card).changed-field {
+  box-shadow: inset 0 0 0 1px var(--warning-border);
 }
 
 .imagegen-profile-toolbar {
@@ -12,16 +37,20 @@
 }
 
 .imagegen-profile-toolbar select {
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
-.imagegen-profile-row,
-.imagegen-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.6rem;
+.imagegen-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
+
+.icon-new-connection { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M5.5%203h2.2v4.5H5.5V3Zm4.8%200h2.2v4.5h-2.2V3Z%22%2F%3E%3Cpath%20d%3D%22M3.5%208.5h11v3.4c0%202.6-1.9%204.6-4.4%205.1V21H7.9v-4c-2.5-.5-4.4-2.5-4.4-5.1V8.5Z%22%2F%3E%3Cpath%20d%3D%22M17.6%207.5h2.2v3.1h3.1v2.2h-3.1v3.1h-2.2v-3.1h-3.1v-2.2h3.1V7.5Z%22%2F%3E%3C%2Fsvg%3E"); }
+
+.icon-new-profile { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20opacity%3D%220.38%22%20x%3D%222.5%22%20y%3D%225.2%22%20width%3D%2211.5%22%20height%3D%222.6%22%20rx%3D%221.2%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%224%22%20width%3D%223.4%22%20height%3D%225%22%20rx%3D%221.2%22%2F%3E%3Crect%20opacity%3D%220.38%22%20x%3D%222.5%22%20y%3D%2210.7%22%20width%3D%2211.5%22%20height%3D%222.6%22%20rx%3D%221.2%22%2F%3E%3Crect%20x%3D%224.5%22%20y%3D%229.5%22%20width%3D%223.4%22%20height%3D%225%22%20rx%3D%221.2%22%2F%3E%3Crect%20opacity%3D%220.38%22%20x%3D%222.5%22%20y%3D%2216.2%22%20width%3D%2211.5%22%20height%3D%222.6%22%20rx%3D%221.2%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2215%22%20width%3D%223.4%22%20height%3D%225%22%20rx%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M17.6%207.5h2.2v3.1h3.1v2.2h-3.1v3.1h-2.2v-3.1h-3.1v-2.2h3.1V7.5Z%22%2F%3E%3C%2Fsvg%3E"); }
 
 .imagegen-field {
   display: flex;
@@ -50,18 +79,11 @@
   width: auto;
 }
 
-.imagegen-clear-secret {
-  align-self: flex-start;
-}
-
 .imagegen-section-title {
-  margin: 0.35rem 0 0;
-}
-
-.imagegen-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  background: var(--panel-raised);
+  border-bottom: 1px solid var(--border);
 }
 
 .message-images {

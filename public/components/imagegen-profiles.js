@@ -117,20 +117,34 @@ export const ImagegenField = {
         :placeholder="field.placeholder || (field.nullable ? 'Random' : '')"
         :aria-label="field.label"
       >
+      <div v-else-if="field.type === 'password'" class="secret-field">
+        <input
+          :value="modelValue"
+          :type="inputType"
+          autocomplete="new-password"
+          data-lpignore="true"
+          data-1p-ignore
+          data-bwignore
+          data-form-type="other"
+          :placeholder="secretHint || field.placeholder || ''"
+          :aria-label="field.label"
+          @input="onTextInput"
+        >
+        <icon-button v-if="showSecretClear" icon="icon-delete" :label="'Clear ' + field.label" class="secret-clear" @click="$emit('clear')"></icon-button>
+      </div>
       <input
         v-else
         :value="modelValue"
         :type="inputType"
-        :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
+        autocomplete="off"
         data-lpignore="true"
         data-1p-ignore
         data-bwignore
         data-form-type="other"
-        :placeholder="secretHint || field.placeholder || ''"
+        :placeholder="field.placeholder || ''"
         :aria-label="field.label"
         @input="onTextInput"
       >
-      <button v-if="showSecretClear" type="button" class="btn btn-ghost btn-sm imagegen-clear-secret" @click="$emit('clear')">Clear</button>
       <small v-if="field.description">{{ field.description }}</small>
     </div>
   `
@@ -406,16 +420,19 @@ export default {
       <p v-else-if="!state.providers.length" class="muted">No image generation provider extensions are enabled. Enable one in the Extensions tab first.</p>
       <p v-else-if="!state.connections.length" class="muted">No image generation connections. Create one in Settings > Image generation > Connections first.</p>
       <template v-else>
-        <div class="imagegen-profile-toolbar">
-          <select :value="state.selectedName" aria-label="Image generation profile" @change="onSelect">
-            <option value="">New profile</option>
-            <option v-for="profile in state.profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
-          </select>
-          <button type="button" class="btn btn-secondary" @click="newProfile">New</button>
-        </div>
         <p v-if="state.error" class="error">{{ state.error }}</p>
-        <template v-if="state.draft">
-          <div class="imagegen-profile-row">
+        <div class="imagegen-panel">
+          <div class="ui-card imagegen-profile-toolbar">
+            <select :value="state.selectedName" aria-label="Image generation profile" @change="onSelect">
+              <option value="">New profile</option>
+              <option v-for="profile in state.profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
+            </select>
+            <div class="imagegen-toolbar-actions">
+              <icon-button class="is-bordered is-lg" icon="icon-new-profile" label="New profile" :disabled="state.saving || state.deleting" @click="newProfile"></icon-button>
+              <icon-button v-if="state.originalName" class="is-bordered is-lg is-danger" icon="icon-delete" label="Delete profile" :disabled="state.saving || state.deleting" @click="remove"></icon-button>
+            </div>
+          </div>
+          <template v-if="state.draft">
             <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Profile name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Profile name">
@@ -426,10 +443,8 @@ export default {
                 <option v-for="connection in availableConnections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
               </select>
             </label>
-          </div>
 
-          <h3 class="section-heading imagegen-section-title">Prompt</h3>
-          <div class="imagegen-grid">
+            <h3 class="section-heading imagegen-section-title">Prompt</h3>
             <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
               <span class="settings-field-head"><span>Prompt prefix</span></span>
               <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
@@ -440,11 +455,9 @@ export default {
               <textarea v-model="state.draft.promptSuffix" rows="3" placeholder="Text appended to every prompt" aria-label="Prompt suffix"></textarea>
               <small>Added after the generated image prompt.</small>
             </label>
-          </div>
 
-          <template v-for="group in parameterGroups" :key="group.name">
-            <h3 class="section-heading imagegen-section-title">{{ group.name }}</h3>
-            <div class="imagegen-grid">
+            <template v-for="group in parameterGroups" :key="group.name">
+              <h3 class="section-heading imagegen-section-title">{{ group.name }}</h3>
               <imagegen-field
                 v-for="field in group.fields"
                 :key="field.name"
@@ -452,24 +465,20 @@ export default {
                 :field="field"
                 :changed="editor.changed(['draft', 'params', field.name])"
               ></imagegen-field>
-            </div>
-          </template>
+            </template>
 
-          <template v-if="hasResolution">
-            <h3 class="section-heading imagegen-section-title">Resolution</h3>
-            <label class="option-card settings-option" :class="{ 'changed-field': editor.changed('draft.lockAspectRatio') }">
-              <input type="checkbox" v-model="state.draft.lockAspectRatio" aria-label="Lock aspect ratio">
-              <span class="settings-option-text">
-                <span class="settings-option-title">Lock aspect ratio</span>
-                <span class="settings-option-description">Ignore aspect ratio overrides from the IMG tab and extensions. Every generation uses the width and height above.</span>
-              </span>
-            </label>
+            <template v-if="hasResolution">
+              <h3 class="section-heading imagegen-section-title">Resolution</h3>
+              <label class="option-card settings-option" :class="{ 'changed-field': editor.changed('draft.lockAspectRatio') }">
+                <input type="checkbox" v-model="state.draft.lockAspectRatio" aria-label="Lock aspect ratio">
+                <span class="settings-option-text">
+                  <span class="settings-option-title">Lock aspect ratio</span>
+                  <span class="settings-option-description">Ignore aspect ratio overrides from the IMG tab and extensions. Every generation uses the width and height above.</span>
+                </span>
+              </label>
+            </template>
           </template>
-
-          <div class="imagegen-actions">
-            <button v-if="state.originalName" type="button" class="btn btn-danger" :disabled="state.saving || state.deleting" @click="remove">{{ state.deleting ? 'Deleting...' : 'Delete' }}</button>
-          </div>
-        </template>
+        </div>
       </template>
     </div>
   `
