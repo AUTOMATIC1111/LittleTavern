@@ -1,3 +1,5 @@
+import { resolveSpeaker, speakerSegments, splitTextOnSpeaker } from '@tavern/group-chat';
+
 function countWords(text) {
   const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
   return matches ? matches.length : 0;
@@ -40,6 +42,23 @@ export function currentSwipeIndex(message) {
   const value = message?.swipe_id;
   if (!Number.isInteger(value) || value < 0 || value >= length) return 0;
   return value;
+}
+
+export function swipeEntrySpeakerParts(entry) {
+  const parts = Array.isArray(entry?.parts) && entry.parts.length > 0 ? entry.parts : null;
+  if (!parts) return splitTextOnSpeaker(entry?.text ?? '');
+  if (!parts.some(part => part?.type === 'text' && String(part.text ?? '').includes('<speaker'))) return parts;
+  const output = [];
+  for (const part of parts) {
+    if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') continue;
+    if (part?.type === 'text') output.push(...splitTextOnSpeaker(part.text));
+    else output.push(part);
+  }
+  return output;
+}
+
+export function swipeEntrySpeakerSegments(entry, participants, initialSpeaker = null) {
+  return speakerSegments(swipeEntrySpeakerParts(entry), initialSpeaker, participants);
 }
 
 export function swipeCounterIndex(target) {
@@ -101,67 +120,73 @@ export const swipeOverviewTemplate = `
         :class="{ current: entry.index === currentIndex }"
         @click="selectEntry($event, entry.index)"
       >
-        <div class="message-gutter">
-          <span class="avatar" :class="{ 'avatar-image': showAvatar(entry) }">
-            <img v-if="showAvatar(entry)" :src="avatarUrl(entry)" alt="" @error="markAvatarFailed(entry)">
-            <template v-else>{{ avatarInitial(entry) }}</template>
-          </span>
-          <div class="message-gutter-meta">
-            <span class="message-number">#{{ messageNumber }}</span>
-            <div class="swipe-nav">
-              <span aria-hidden="true"></span>
-              <div class="swipes" :aria-label="(entry.index + 1) + ' of ' + entries.length">
-                <span>{{ entry.index + 1 }}</span>
-                <hr class="swipe-rule" aria-hidden="true">
-                <span>{{ entries.length }}</span>
+        <template v-for="(segment, segmentIndex) in entry.segments" :key="segmentIndex">
+          <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+            <span class="avatar" :class="{ 'avatar-image': showAvatar(segment) }">
+              <img v-if="showAvatar(segment)" :src="avatarUrl(segment)" alt="" @error="markAvatarFailed(segment)">
+              <template v-else>{{ avatarInitial(segment) }}</template>
+            </span>
+            <div v-if="segmentIndex === 0" class="message-gutter-meta">
+              <span class="message-number">#{{ messageNumber }}</span>
+              <div class="swipe-nav">
+                <span aria-hidden="true"></span>
+                <div class="swipes" :aria-label="(entry.index + 1) + ' of ' + entries.length">
+                  <span>{{ entry.index + 1 }}</span>
+                  <hr class="swipe-rule" aria-hidden="true">
+                  <span>{{ entries.length }}</span>
+                </div>
+                <span aria-hidden="true"></span>
+                <button
+                  v-if="entries.length > 1"
+                  type="button"
+                  class="swipe-overview-delete"
+                  title="Delete this swipe"
+                  aria-label="Delete this swipe"
+                  :disabled="busy"
+                  @click.stop="remove(entry.index)"
+                >
+                  <span class="icon icon-delete" aria-hidden="true"></span>
+                </button>
               </div>
-              <span aria-hidden="true"></span>
-              <button
-                v-if="entries.length > 1"
-                type="button"
-                class="swipe-overview-delete"
-                title="Delete this swipe"
-                aria-label="Delete this swipe"
-                :disabled="busy"
-                @click.stop="remove(entry.index)"
-              >
-                <span class="icon icon-delete" aria-hidden="true"></span>
-              </button>
             </div>
           </div>
-        </div>
 
-        <div class="message-main">
-          <header class="message-header">
-            <span class="message-name">{{ entry.name }}</span>
-            <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
-            <span class="message-time">{{ formatDate(entry.date) }}</span>
-          </header>
+          <div class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+            <header class="message-header">
+              <span class="message-name">{{ segment.name }}</span>
+              <template v-if="segmentIndex === 0">
+                <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
+                <span class="message-time">{{ formatDate(entry.date) }}</span>
+              </template>
+            </header>
 
-          <details v-if="entry.reasoning" class="swipe-overview-reasoning">
-            <summary>
-              <span class="icon icon-chevron" aria-hidden="true"></span>
-              <span>Reasoning</span>
-            </summary>
-            <div class="reasoning-block">
-              <div class="markdown-content reasoning-body" v-html="entry.reasoningHtml"></div>
-            </div>
-          </details>
+            <template v-if="segmentIndex === 0">
+              <details v-if="entry.reasoning" class="swipe-overview-reasoning">
+                <summary>
+                  <span class="icon icon-chevron" aria-hidden="true"></span>
+                  <span>Reasoning</span>
+                </summary>
+                <div class="reasoning-block">
+                  <div class="markdown-content reasoning-body" v-html="entry.reasoningHtml"></div>
+                </div>
+              </details>
+            </template>
 
-          <template v-for="(block, blockIndex) in entry.blocks" :key="blockIndex">
-            <div v-if="block.type === 'text'" class="markdown-content message-body" v-html="block.html"></div>
-            <component
-              v-else
-              :is="block.component"
-              :part="block.part"
-              :part-index="block.partIndex"
-              :message="message"
-              :index="index"
-              :message-number="index"
-              v-bind="block.bindings"
-            ></component>
-          </template>
-        </div>
+            <template v-for="(block, blockIndex) in segment.blocks" :key="blockIndex">
+              <div v-if="block.type === 'text'" class="markdown-content message-body" v-html="block.html"></div>
+              <component
+                v-else
+                :is="block.component"
+                :part="block.part"
+                :part-index="block.partIndex"
+                :message="message"
+                :index="index"
+                :message-number="index"
+                v-bind="block.bindings"
+              ></component>
+            </template>
+          </div>
+        </template>
       </article>
     </div>
   </div>
@@ -192,12 +217,15 @@ export async function setup(api) {
       },
       renderedEntries() {
         const tools = new Map(api.tools.list().map(tool => [tool.name, tool]));
-        return this.entries.map(entry => ({
-          ...entry,
-          name: this.entryName(entry),
-          blocks: this.entryBlocks(entry, tools),
-          reasoningHtml: entry.reasoning ? api.ui.renderMarkdown(entry.reasoning) : ''
-        }));
+        return this.entries.map(entry => {
+          const segments = this.entrySegments(entry, tools);
+          return {
+            ...entry,
+            segments,
+            name: segments[0]?.name || this.entryName(entry),
+            reasoningHtml: entry.reasoning ? api.ui.renderMarkdown(entry.reasoning) : ''
+          };
+        });
       },
       currentIndex() {
         return currentSwipeIndex(this.message);
@@ -207,6 +235,15 @@ export async function setup(api) {
       },
       chat() {
         return api.chat.get();
+      },
+      participants() {
+        const chat = this.chat;
+        const characters = Array.isArray(chat?.characters) ? chat.characters : [];
+        if (characters.length > 0) return characters;
+        if (chat?.characterId) {
+          return [{ id: chat.characterId, name: chat.characterName || chat.characterId, aliases: [] }];
+        }
+        return [];
       },
       busy() {
         return api.activity.busy.value || this.deleting !== null;
@@ -232,41 +269,59 @@ export async function setup(api) {
           })
           .filter(Boolean);
       },
-      entryName(entry) {        const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
+      entrySegments(entry, tools) {
+        const initial = this.initialSpeaker(entry);
+        return swipeEntrySpeakerSegments(entry, this.participants, initial).map(segment => {
+          const name = segment.speaker?.name || this.entryName(entry);
+          return {
+            id: this.speakerIdFor(segment.speaker),
+            name,
+            blocks: this.entryBlocks({ ...entry, parts: segment.parts }, tools)
+          };
+        });
+      },
+      initialSpeaker(entry) {
+        if (this.message?.is_user) return null;
+        const source = String(entry?.speaker || entry?.speakerId || this.message?.name || '').trim();
+        if (!source) return null;
+        return resolveSpeaker(source, this.participants);
+      },
+      speakerIdFor(speaker) {
+        if (!speaker) return '';
+        const participants = this.participants;
+        if (speaker.id) {
+          const byId = participants.find(item => item.id === speaker.id);
+          if (byId) return byId.id;
+        }
+        const name = String(speaker.name || '').trim();
+        if (!name) return '';
+        const match = participants.find(item => (
+          item.name === name || (Array.isArray(item.aliases) && item.aliases.includes(name))
+        ));
+        return match?.id || '';
+      },
+      entryName(entry) {
+        const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
         if (speaker) return speaker;
         const name = typeof this.message?.name === 'string' ? this.message.name.trim() : '';
         if (name) return name;
         return this.chat?.characterName || 'Character';
       },
-      speakerId(entry) {
-        if (entry.speakerId) return entry.speakerId;
-        if (this.message?.is_user) return '';
-        const chat = this.chat;
-        if (!chat) return '';
-        const characters = Array.isArray(chat.characters) ? chat.characters : [];
-        if (characters.length === 0) return chat.characterId || '';
-        const name = this.entryName(entry);
-        const match = characters.find(item => (
-          item.name === name || (Array.isArray(item.aliases) && item.aliases.includes(name))
-        ));
-        return match?.id || chat.characterId || '';
+      avatarKey(segment) {
+        return segment?.id || 'unknown';
       },
-      avatarKey(entry) {
-        return this.speakerId(entry) || 'unknown';
+      avatarUrl(segment) {
+        return segment?.id ? `/api/characters/${encodeURIComponent(segment.id)}/avatar` : '';
       },
-      avatarUrl(entry) {
-        const id = this.speakerId(entry);
-        return id ? `/api/characters/${encodeURIComponent(id)}/avatar` : '';
+      showAvatar(segment) {
+        return Boolean(segment?.id) && !this.failedAvatars[this.avatarKey(segment)];
       },
-      showAvatar(entry) {
-        return Boolean(this.speakerId(entry)) && !this.failedAvatars[this.avatarKey(entry)];
-      },
-      markAvatarFailed(entry) {
-        const key = this.avatarKey(entry);
+      markAvatarFailed(segment) {
+        const key = this.avatarKey(segment);
         this.failedAvatars = { ...this.failedAvatars, [key]: true };
       },
-      avatarInitial(entry) {
-        return String(this.entryName(entry)).trim().charAt(0).toUpperCase() || '?';
+      avatarInitial(segment) {
+        return String(segment?.name || '').trim().charAt(0).toUpperCase() || '?';
       },
       formatDate(value) {
         if (!value) return '';

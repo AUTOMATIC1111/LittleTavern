@@ -4,7 +4,15 @@ import { compile } from 'vue';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { actionButtons } from '../../../public/extension-core/registry.js';
-import { currentSwipeIndex, swipeCounterIndex, swipeEntryBlocks, swipeOverviewEntries, swipeOverviewTemplate } from '../client.js';
+import {
+  currentSwipeIndex,
+  swipeCounterIndex,
+  swipeEntryBlocks,
+  swipeEntrySpeakerParts,
+  swipeEntrySpeakerSegments,
+  swipeOverviewEntries,
+  swipeOverviewTemplate
+} from '../client.js';
 
 test('builds swipe entries with speaker, time, and model metadata', () => {
   const message = {
@@ -66,6 +74,35 @@ test('merges hidden macro whitespace and keeps visible tool parts', () => {
 
   const plain = swipeEntryBlocks({ text: '\n\nPlain.' });
   assert.deepEqual(plain, [{ type: 'text', text: 'Plain.' }]);
+});
+
+test('splits a swipe into speaker segments using text tags and stored speaker parts', () => {
+  const participants = [
+    { id: 'sophie', name: 'Sophie' },
+    { id: 'nina', name: 'Nina' }
+  ];
+  const entry = {
+    parts: [
+      { type: 'text', text: '<speaker>Sophie</speaker> One.' },
+      { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Sophie"}' },
+      { type: 'text', text: ' Two. <speaker>Nina</speaker> Three.' },
+      { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Nina"}' },
+      { type: 'text', text: ' Four.' }
+    ]
+  };
+
+  const parts = swipeEntrySpeakerParts(entry);
+  assert.equal(parts.filter(part => part.type === 'tool' && part.name === 'speaker').length, 2);
+
+  const segments = swipeEntrySpeakerSegments(entry, participants, { id: 'sophie', name: 'Sophie' });
+  assert.deepEqual(segments.map(segment => segment.speaker.name), ['Sophie', 'Nina']);
+  assert.deepEqual(
+    segments.map(segment => segment.parts.filter(part => part.type === 'text').map(part => part.text).join('').trim()),
+    ['One. Two.', 'Three. Four.']
+  );
+
+  const plain = swipeEntrySpeakerSegments({ text: '<speaker>Nina</speaker> Hello.' }, participants);
+  assert.equal(plain[0].speaker.name, 'Nina');
 });
 
 test('resolves the message index from a swipe counter click', () => {  const article = { getAttribute: name => (name === 'data-message-index' ? '7' : null) };

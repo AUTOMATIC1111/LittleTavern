@@ -460,3 +460,23 @@ test('keeps long group dummy names within the chat name limit', async () => {
   const dummy = await storage.loadChat(user, 'Longguest', added.dummyName);
   assert.equal(group.groupRefMetadata(dummy.header).chatName, longName);
 });
+
+test('hides group participants whose character no longer exists', async () => {
+  await writeCard('Nora', 'Nora');
+  await writeCard('Olga', 'Olga');
+  await storage.saveChat(user, 'Nora', 'lost member', {
+    header: storage.createChatHeader({
+      group: {
+        characters: [
+          { id: 'Nora', name: 'Nora' },
+          { id: 'Missing', name: 'Nina' },
+          { id: 'Olga', name: 'Olga' }
+        ]
+      }
+    }),
+    messages: []
+  }, { expectedRevision: null });
+
+  const chats = await group.decorateGroupChats(user, 'Nora', await storage.listChats(user, 'Nora'));
+  assert.deepEqual(chats[0].groupCharacters.map(item => item.id), ['Nora', 'Olga']);
+});

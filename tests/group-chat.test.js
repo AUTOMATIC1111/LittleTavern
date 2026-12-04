@@ -17,7 +17,7 @@ import { MarkdownStreamParser } from '../public/parser.js';
 const KEEP_MERGE = { adjacent: 'keep' };
 import { registeredTools } from '../public/extension-core/tools.js';
 import { createAppHarness } from './support/app-harness.js';
-import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
+import { createBrowserEnvironment, jsonResponse, streamResponse } from './support/browser-environment.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
 import { actionButtons, messageBodyRenderers } from '../public/extension-core/registry.js';
@@ -58,6 +58,14 @@ test('matches speaker names by whole tokens and rejects partial tokens', () => {
     assert.equal(resolveSpeaker(tag, [{ id: name.toLowerCase(), name }]).id, '');
   }
   assert.equal(resolveSpeaker('bbo', [{ id: 'bob', name: 'Bob' }]).id, 'bob');
+});
+
+test('prefers an id match over a duplicate participant name', () => {
+  const roster = [
+    { id: 'Nina (orig)', name: 'Nina' },
+    { id: 'Nina', name: 'Nina (orig)' }
+  ];
+  assert.equal(resolveSpeaker('Nina', roster).id, 'Nina');
 });
 
 test('registers the speaker tool with resolved participant data', async () => {
@@ -225,6 +233,47 @@ test('splits a group app message into speaker segments', async () => {
   }
 });
 
+test('drops deleted group members so speaker names resolve to the live character', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'sophie', name: 'Sophie', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'sophie', name: 'Sophie', description: 'The host.', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: [
+            { id: 'sophie', name: 'Sophie' },
+            { id: 'Nina (orig)', name: 'Nina' },
+            { id: 'Nina', name: 'Nina (orig)' }
+          ]
+        }
+      }
+    };
+    harness.env.route('GET', /^\/api\/characters\/Nina%20\(orig\)$/, () => (
+      jsonResponse({ error: 'Character not found' }, { status: 404 })
+    ));
+    harness.env.route('GET', '/api/characters/Nina', () => ({
+      character: { id: 'Nina', name: 'Nina (orig)', hasAvatar: true, avatarUrl: '/api/characters/Nina/avatar' }
+    }));
+
+    await app.ensureGroupCards();
+    assert.deepEqual(app.groupParticipants.map(participant => participant.id), ['sophie', 'Nina']);
+
+    app.messages = [{
+      name: 'Nina (orig)',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>Nina</speaker> Hello.'
+    }];
+    const [segment] = app.messageSegments(app.messages[0], 0);
+    assert.equal(segment.speaker.id, 'Nina');
+    assert.equal(app.segmentAvatarUrl(segment), '/api/characters/Nina/avatar');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('splits stored text speaker tags without inline tool parts', async () => {
   const harness = createAppHarness({ mount: false });
   try {
@@ -350,6 +399,99 @@ test('does not let the stored speaker override text before the first speaker tag
       segments.map(segment => segment.parts.filter(part => part.type === 'text').map(part => part.text).join('')),
       ['Alice waves.', 'Hi.']
     );
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('splits speaker tags into visual segments in single-character chats', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: 'Hello there. <speaker>Aaa</speaker> How are you?'
+    }];
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Aaa']);
+    assert.equal(segments[0].speaker.id, 'iris');
+    assert.equal(segments[1].speaker.id, '');
+    assert.equal(segments[0].isLast, false);
+    assert.equal(segments[1].isLast, true);
+    assert.deepEqual(
+      segments.map(segment => segment.message.mes),
+      ['Hello there.', 'How are you?']
+    );
+    assert.equal(app.segmentIsPrimary(segments[1]), false);
+    assert.equal(app.segmentAvatarUrl(segments[1]), null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps untagged single-character messages as one legacy segment', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: 'Just talking.'
+    }];
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].speaker, null);
+    assert.equal(segments[0].parts, null);
+    assert.equal(segments[0].message, app.messages[0]);
+    assert.equal(segments[0].isLast, true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('resolves a tag matching the character name to the character in single-character chats', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl: '/iris.png' };
+    app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.', hasAvatar: true, avatarUrl: '/iris.png' };
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>Iris</speaker> Speaking as myself.'
+    }];
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].speaker.id, 'iris');
+    assert.equal(segments[0].speaker.name, 'Iris');
+    assert.equal(app.segmentIsPrimary(segments[0]), true);
+    assert.equal(app.segmentAvatarUrl(segments[0]), '/iris.png');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('pins the stored speaker to the character while live segments show the tag', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
+    app.resetStreamState();
+    app.draftStartSpeaker = { id: 'iris', name: 'Iris' };
+    app.draftSpeaker = { id: 'iris', name: 'Iris' };
+    app.appendStreamingText('<speaker>Aaa</speaker> Hello.');
+    const live = app.streamingSpeakerSegments.find(segment => segment.parts.length > 0);
+    assert.equal(live.speaker.name, 'Aaa');
+    const snapshot = app.generationSnapshot();
+    assert.equal(snapshot.speaker.id, 'iris');
+    assert.equal(snapshot.speaker.name, 'Iris');
   } finally {
     await harness.dispose();
   }
@@ -885,6 +1027,7 @@ test('uses the selected character as the streaming speaker in single-character c
   try {
     const app = prepareChat(harness);
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl: '/api/characters/iris/avatar' };
+    app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.', hasAvatar: true, avatarUrl: '/api/characters/iris/avatar' };
     app.resetStreamState();
     app.appendStreamingText('Hello');
     const segments = app.streamingSpeakerSegments;

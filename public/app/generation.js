@@ -233,7 +233,9 @@ export const generationMethods = {
       parts: needsStoredParts(parts) ? parts : [],
       startedAt: this.generationStartedAt || finishedAt,
       finishedAt,
-      speaker: firstSegment?.speaker || this.draftStartSpeaker || this.draftSpeaker
+      speaker: this.isGroupChat
+        ? (firstSegment?.speaker || this.draftStartSpeaker || this.draftSpeaker)
+        : (this.draftStartSpeaker || this.draftSpeaker)
     };
   },
   stopGeneration() {

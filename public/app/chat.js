@@ -201,7 +201,8 @@ export const chatMethods = {
             name: participant.name,
             description: '',
             hasAvatar: false,
-            avatarUrl: null
+            avatarUrl: null,
+            missing: true
           }];
         }
         return [participant.id, null];
@@ -1304,16 +1305,18 @@ export const chatComputed = {
   groupParticipants() {
     const group = groupFromHeader(this.chatHeader);
     if (group) {
-      return group.characters.map(participant => {
-        const card = this.groupCards?.[participant.id]
-          || (participant.id === this.selectedCharacter?.id ? this.selectedCharacter : null);
-        const name = card?.name || participant.name;
-        return {
-          ...participant,
-          name,
-          aliases: name !== participant.name ? [participant.name] : []
-        };
-      });
+      return group.characters
+        .filter(participant => this.groupCards?.[participant.id]?.missing !== true)
+        .map(participant => {
+          const card = this.groupCards?.[participant.id]
+            || (participant.id === this.selectedCharacter?.id ? this.selectedCharacter : null);
+          const name = card?.name || participant.name;
+          return {
+            ...participant,
+            name,
+            aliases: name !== participant.name ? [participant.name] : []
+          };
+        });
     }
     if (!this.selectedCharacter) return [];
     return [{ id: this.selectedCharacter.id, name: this.selectedCharacter.name, aliases: [] }];
@@ -1347,7 +1350,6 @@ export const chatComputed = {
     return lastSpeakerFromChain(this.messageSpeakerChain, this.groupParticipants[0] || null);
   },
   streamingSpeakerSegments() {
-    if (!this.isGroupChat) return [{ speaker: this.selectedCharacter, parts: this.streamingParts, isLast: true }];
     const initialSpeaker = this.speakerInfo(this.draftStartSpeaker || this.draftSpeaker || this.currentSpeaker);
     let speaker = initialSpeaker;
     const segments = [];

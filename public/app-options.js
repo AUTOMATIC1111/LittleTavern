@@ -761,13 +761,14 @@ export const appOptions = {
       return this.messageSegments(message, index);
     },
     messageSegments(message, index) {
-      if (!this.isGroupChat || !message || message.is_user || message.is_system) {
+      if (!message || message.is_user || message.is_system) {
         return [{ speaker: null, parts: null, message, isLast: true }];
       }
-      const entry = this.messageSpeakerEntry(index);
       if (this.resolveMessageBody(message, index)) {
+        if (!this.isGroupChat) return [{ speaker: null, parts: null, message, isLast: true }];
+        const bodyEntry = this.messageSpeakerEntry(index);
         return [{
-          speaker: this.speakerInfo(entry?.first || entry?.start || this.groupParticipants[0] || null),
+          speaker: this.speakerInfo(bodyEntry?.first || bodyEntry?.start || this.groupParticipants[0] || null),
           parts: null,
           message,
           isLast: true
@@ -775,8 +776,15 @@ export const appOptions = {
       }
       const display = this.messageDisplayParts(message);
       const parts = display || splitTextOnSpeaker(message.mes);
+      if (!this.isGroupChat && !parts.some(part => part?.type === 'tool' && part.name === 'speaker')) {
+        return [{ speaker: null, parts: null, message, isLast: true }];
+      }
+      const entry = this.isGroupChat ? this.messageSpeakerEntry(index) : null;
+      const initialSpeaker = this.isGroupChat
+        ? (entry?.first || entry?.start || this.groupParticipants[0] || null)
+        : (this.groupParticipants[0] || null);
       const hadStoredParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
-      const segments = speakerSegments(parts, entry?.first || entry?.start || this.groupParticipants[0] || null, this.groupParticipants);
+      const segments = speakerSegments(parts, initialSpeaker, this.groupParticipants);
       return segments.map((segment, segmentIndex) => {
         const isLast = segmentIndex === segments.length - 1;
         const text = segment.parts
@@ -813,7 +821,9 @@ export const appOptions = {
     },
     segmentAvatarUrl(segment, index) {
       if (!segment) return null;
-      const characterId = segment.speaker?.id || (this.isGroupChat ? null : this.selectedCharacter?.id);
+      const characterId = segment.speaker
+        ? (segment.speaker.id || null)
+        : (this.isGroupChat ? null : this.selectedCharacter?.id);
       const override = this.extensionAvatarUrl({
         segment,
         message: segment.message || null,

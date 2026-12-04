@@ -25,6 +25,8 @@
 }
 
 .message-gutter .avatar {
+  position: relative;
+  z-index: 1;
   width: 46px;
   height: 46px;
 }

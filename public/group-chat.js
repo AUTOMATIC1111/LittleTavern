@@ -113,7 +113,10 @@ export function resolveSpeaker(value, participants) {
     };
   });
 
-  const exact = normalized.find(item => item.name === target || item.id === target || item.names.includes(target));
+  const exactId = normalized.find(item => item.id === target);
+  if (exactId) return { id: exactId.participant.id, name: exactId.participant.name, raw };
+
+  const exact = normalized.find(item => item.name === target || item.names.includes(target));
   if (exact) return { id: exact.participant.id, name: exact.participant.name, raw };
 
   const targetTokens = target.split(' ');

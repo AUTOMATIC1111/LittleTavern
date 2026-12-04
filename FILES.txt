@@ -290,7 +290,7 @@ extensions/local-history/tests/client.test.js: chat snapshot undo and redo tests
 extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, impersonation context action, and a declared reasoning counting setting
 extensions/message-context/tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 extensions/message-context/tests/client.test.js: impersonation context action and tab opening tests
-extensions/swipe-overview/client.js: swipe counter click, temporary chat-style swipes transcript with portrait, name, ghost anchor, date, message number, chat swipe counter, per-swipe delete, reasoning disclosure, clickable swipe selection, stored-part rendering with inline tool cards, and whitespace cleanup around hidden macros
+extensions/swipe-overview/client.js: swipe counter click, temporary chat-style swipes transcript with per-speaker segments, portraits, names, ghost anchor, date, message number, chat swipe counter, per-swipe delete, reasoning disclosure, clickable swipe selection, stored-part rendering with inline tool cards, and whitespace cleanup around hidden macros
 extensions/swipe-overview/manifest.json: swipe overview extension manifest
 extensions/swipe-overview/style.css: chat-style swipe transcript without separators, pronounced padded current message highlight, clickable rows, delete control, reasoning disclosure, inline tool card spacing, clickable counter, and icons
 extensions/swipe-overview/tests/swipe-overview.test.js: swipe entry metadata extraction, stored part block merging and hidden macro whitespace, current swipe index, swipe counter index, absent message action, and tab template tests
@@ -391,6 +391,6 @@ tests/support/extension-harness.js: extension client setup with manifest tab exp
 tests/support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 tests/support/server-process.js: child server startup, health wait, output capture, and shutdown helper
 tests/support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, and aggregated summary
-tests/support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, and @tavern/tabs to their public browser modules
+tests/support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 tests/fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
 .gitignore: ignores storage, cache, and node_modules
