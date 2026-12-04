@@ -237,18 +237,18 @@ test('quick numeric inputs show the value that was actually stored', async () =>
   const harness = createAppHarness({ environment: quickEnvironment(), mount: false });
   try {
     const app = harness.app;
-    app.uiSettings = { ...app.uiSettings, maxContextDepth: 1000, quickSettings: ['context:maxContextDepth'] };
+    app.uiSettings = { ...app.uiSettings, maxContextDepth: 10, quickSettings: ['context:maxContextDepth'] };
     const entry = app.quickSettingEntries[0];
     const input = { value: '9999' };
 
     app.commitQuickCore(entry, { target: input });
-    assert.equal(app.uiSettings.maxContextDepth, 1000);
-    assert.equal(input.value, 1000);
+    assert.equal(app.uiSettings.maxContextDepth, 10);
+    assert.equal(input.value, 10);
 
-    input.value = '77';
+    input.value = '7';
     app.commitQuickCore(entry, { target: input });
-    assert.equal(app.uiSettings.maxContextDepth, 77);
-    assert.equal(input.value, 77);
+    assert.equal(app.uiSettings.maxContextDepth, 7);
+    assert.equal(input.value, 7);
   } finally {
     await harness.dispose();
   }

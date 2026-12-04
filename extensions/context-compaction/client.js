@@ -57,7 +57,7 @@ function normalizeSettings(stored) {
     wordThreshold: numberOr(source.wordThreshold, DEFAULTS.wordThreshold, 1, 100000000),
     keepMessages: Math.round(numberOr(source.keepMessages, DEFAULTS.keepMessages, 1, 200)),
     minCharacterResponses: Math.round(numberOr(source.minCharacterResponses, DEFAULTS.minCharacterResponses, 0, 2000)),
-    contextWindowOverride: Math.round(numberOr(source.contextWindowOverride, DEFAULTS.contextWindowOverride, 0, 100000000))
+    contextWindowOverride: Math.round(numberOr(source.contextWindowOverride, DEFAULTS.contextWindowOverride, 0, 1000000))
   };
 }
 
@@ -801,8 +801,7 @@ export async function setup(api, extension) {
         </settings-field>
 
         <settings-field v-if="draft.triggerMode === 'percent'" tag="label" label="Compact at" :changed="changed('percentThreshold')">
-          <template #head><span class="muted">{{ draft.percentThreshold }}%</span></template>
-          <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
+          <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" unit="%" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
         </settings-field>
 
         <settings-field v-else-if="draft.triggerMode === 'tokens'" tag="label" label="Compact at token count" :changed="changed('tokenThreshold')">
@@ -838,7 +837,7 @@ export async function setup(api, extension) {
             </span>
           </template>
           <small>If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.</small>
-          <input type="number" min="0" step="512" :value="draft.contextWindowOverride" placeholder="Auto-detect" aria-label="Context length fallback" @change="setWindowOverride">
+          <slider-input :model-value="draft.contextWindowOverride || null" :min="0" :max="1000000" :step="1000" input-label="Context length fallback" @update:model-value="setWindowOverride"></slider-input>
         </settings-field>
       </div>
     `,
@@ -885,9 +884,8 @@ export async function setup(api, extension) {
       setMinCharacterResponses(value) {
         settingsState.draft.minCharacterResponses = Math.round(numberOr(value, DEFAULTS.minCharacterResponses, 0, 2000));
       },
-      setWindowOverride(event) {
-        settingsState.draft.contextWindowOverride = Math.round(numberOr(event.target.value, 0, 0, 100000000));
-        event.target.value = settingsState.draft.contextWindowOverride || '';
+      setWindowOverride(value) {
+        settingsState.draft.contextWindowOverride = Math.round(numberOr(value, 0, 0, 1000000));
       },
       refreshWindow() {
         refreshDetection(api, true).catch(() => {});

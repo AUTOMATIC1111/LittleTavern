@@ -1,7 +1,7 @@
 import { decodeImageData, detectImageMime } from '../../lib/image-utils.js';
 import { createTimeoutSignal, describeFetchError, upstreamErrorMessage } from '../../lib/net.js';
 
-const DEFAULT_TIMEOUT_MS = 300000;
+const DEFAULT_TIMEOUT_SECONDS = 120;
 
 function rootUrl(baseUrl) {
   const url = new URL(baseUrl);
@@ -50,8 +50,8 @@ async function interrupt(baseUrl, config, fetchImpl) {
 async function generate({ prompt, config, params, signal }, context = {}) {
   const fetchImpl = context.fetch ?? globalThis.fetch;
   const baseUrl = rootUrl(config.baseUrl);
-  const timeoutMs = Number.isFinite(config.timeoutMs) ? config.timeoutMs : DEFAULT_TIMEOUT_MS;
-  const control = createTimeoutSignal(signal, timeoutMs);
+  const timeoutSeconds = Number.isFinite(config.timeoutSeconds) ? config.timeoutSeconds : DEFAULT_TIMEOUT_SECONDS;
+  const control = createTimeoutSignal(signal, timeoutSeconds * 1000);
   const onAbort = () => {
     interrupt(baseUrl, config, fetchImpl);
   };
@@ -138,13 +138,13 @@ export default {
     { name: 'baseUrl', label: 'Base URL', type: 'url', default: 'http://127.0.0.1:7860', group: 'Connection' },
     { name: 'username', label: 'Username', type: 'text', default: '', group: 'Connection' },
     { name: 'password', label: 'Password', type: 'password', default: '', group: 'Connection' },
-    { name: 'timeoutMs', label: 'Timeout (ms)', type: 'integer', default: DEFAULT_TIMEOUT_MS, min: 1000, max: 600000, group: 'Connection' }
+    { name: 'timeoutSeconds', label: 'Timeout', type: 'integer', default: DEFAULT_TIMEOUT_SECONDS, min: 1, max: 120, unit: 's', group: 'Connection' }
   ],
   parameters: [
     { name: 'model', label: 'Model', type: 'text', default: '', group: 'Generation', description: 'Checkpoint title. Leave empty to use the active model.' },
     { name: 'negativePrompt', label: 'Negative prompt', type: 'textarea', default: '', group: 'Generation' },
-    { name: 'width', label: 'Width', type: 'integer', default: 832, min: 64, max: 4096, step: 8, group: 'Image' },
-    { name: 'height', label: 'Height', type: 'integer', default: 1216, min: 64, max: 4096, step: 8, group: 'Image' },
+    { name: 'width', label: 'Width', type: 'integer', default: 832, min: 64, max: 4096, step: 64, unit: 'px', group: 'Image' },
+    { name: 'height', label: 'Height', type: 'integer', default: 1216, min: 64, max: 4096, step: 64, unit: 'px', group: 'Image' },
     { name: 'batchSize', label: 'Batch size', type: 'integer', default: 1, min: 1, max: 8, group: 'Image' },
     { name: 'seed', label: 'Seed', type: 'integer', default: null, nullable: true, group: 'Image', description: 'Leave empty for a random seed.' },
     { name: 'steps', label: 'Steps', type: 'integer', default: 25, min: 1, max: 150, group: 'Sampling' },

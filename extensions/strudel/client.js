@@ -1327,7 +1327,7 @@ export async function setup(api, extension) {
     template: `
       <div class="settings-options">
         <settings-field tag="label" label="Volume" :changed="volumeChanged">
-          <slider-input :model-value="volumeValue" :min="0" :max="100" :step="1" input-label="Strudel volume" @update:model-value="setVolume"></slider-input>
+          <slider-input :model-value="volumeValue" :min="0" :max="100" :step="1" unit="%" input-label="Strudel volume" @update:model-value="setVolume"></slider-input>
           <small>Controls every Strudel sound played in chat.</small>
         </settings-field>
         <settings-toggle

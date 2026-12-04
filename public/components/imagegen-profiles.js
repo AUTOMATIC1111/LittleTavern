@@ -3,9 +3,13 @@ import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
 import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-draft.js';
 import { clone, defaultFor, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
+import SliderInput from './slider-input.js';
 
 export const ImagegenField = {
   name: 'ImagegenField',
+  components: {
+    SliderInput
+  },
   props: {
     field: {
       type: Object,
@@ -48,6 +52,11 @@ export const ImagegenField = {
     },
     showSecretClear() {
       return Boolean(this.field.secret) && this.secretConfigured && !this.secretCleared;
+    },
+    usesSlider() {
+      if (this.field.type !== 'number' && this.field.type !== 'integer') return false;
+      if (this.field.nullable) return false;
+      return Number.isFinite(this.field.min) && Number.isFinite(this.field.max);
     }
   },
   methods: {
@@ -89,6 +98,15 @@ export const ImagegenField = {
       >
         <option v-for="option in field.options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option>
       </select>
+      <slider-input
+        v-else-if="usesSlider"
+        v-model="value"
+        :min="field.min"
+        :max="field.max"
+        :step="field.step ?? (field.type === 'integer' ? 1 : 'any')"
+        :unit="field.unit || ''"
+        :input-label="field.label"
+      ></slider-input>
       <input
         v-else-if="field.type === 'number' || field.type === 'integer'"
         v-model.number="value"

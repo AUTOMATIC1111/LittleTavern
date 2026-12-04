@@ -215,32 +215,27 @@ export async function setup(api, extension) {
         ></settings-toggle>
 
         <settings-field tag="label" label="Requests kept" :changed="changed('maxRequests')">
-          <template #head><span class="muted">{{ draft.maxRequests }}</span></template>
           <slider-input :model-value="draft.maxRequests" :min="1" :max="100" :step="1" input-label="Requests kept" @update:model-value="setInteger('maxRequests', $event, 1, 100)"></slider-input>
           <small>How many recent requests to keep in memory for comparison.</small>
         </settings-field>
 
         <settings-field tag="label" label="Minimum context characters" :changed="changed('minChars')">
-          <template #head><span class="muted">{{ draft.minChars.toLocaleString() }}</span></template>
           <slider-input :model-value="draft.minChars" :min="0" :max="500000" :step="1000" input-label="Minimum context characters" @update:model-value="setInteger('minChars', $event, 0, 500000)"></slider-input>
           <small>Ignore requests shorter than this. Applies to both the new request and stored baselines.</small>
         </settings-field>
 
         <settings-field tag="label" label="Minimum cache loss" :changed="changed('breakPercent')">
-          <template #head><span class="muted">{{ draft.breakPercent }}%</span></template>
-          <slider-input :model-value="draft.breakPercent" :min="1" :max="100" :step="1" input-label="Minimum cache loss percentage" @update:model-value="setInteger('breakPercent', $event, 1, 100)"></slider-input>
+          <slider-input :model-value="draft.breakPercent" :min="1" :max="100" :step="1" unit="%" input-label="Minimum cache loss percentage" @update:model-value="setInteger('breakPercent', $event, 1, 100)"></slider-input>
           <small>Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.</small>
         </settings-field>
 
         <settings-field tag="label" label="Minimum similarity" :changed="changed('similarityPercent')">
-          <template #head><span class="muted">{{ draft.similarityPercent }}%</span></template>
-          <slider-input :model-value="draft.similarityPercent" :min="1" :max="100" :step="1" input-label="Minimum similarity percentage" @update:model-value="setInteger('similarityPercent', $event, 1, 100)"></slider-input>
+          <slider-input :model-value="draft.similarityPercent" :min="1" :max="100" :step="1" unit="%" input-label="Minimum similarity percentage" @update:model-value="setInteger('similarityPercent', $event, 1, 100)"></slider-input>
           <small>Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.</small>
         </settings-field>
 
         <settings-field tag="label" label="Request lifetime" :changed="changed('ttlMinutes')">
-          <template #head><span class="muted">{{ draft.ttlMinutes }} min</span></template>
-          <slider-input :model-value="draft.ttlMinutes" :min="1" :max="120" :step="1" input-label="Request lifetime in minutes" @update:model-value="setInteger('ttlMinutes', $event, 1, 120)"></slider-input>
+          <slider-input :model-value="draft.ttlMinutes" :min="1" :max="120" :step="1" unit="min" input-label="Request lifetime in minutes" @update:model-value="setInteger('ttlMinutes', $event, 1, 120)"></slider-input>
           <small>Minutes before a stored request is treated as too old to compare.</small>
         </settings-field>
       </div>
@@ -270,6 +265,7 @@ export async function setup(api, extension) {
     api.ui.registerSettingsPanel({
       extension,
       component: SettingsPanel,
+      keywords: 'cache loss minimum cache loss context characters similarity request lifetime',
       order: 50
     }),
     settings.dispose

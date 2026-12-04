@@ -82,7 +82,7 @@ test('saves, merges, and reloads UI settings', async () => {
     },
     fontSubsets: ['latin', 'runic'],
     fontOverrides: { ' Caveat ': ' Playwrite AU SA ' },
-    characterPageSize: 50,
+    characterPageSize: 25,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
     actionButtons: {
@@ -110,7 +110,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.reasoningMode, 'always');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
-  assert.equal(saved.characterPageSize, 50);
+  assert.equal(saved.characterPageSize, 25);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.textStyles.quoted.color, '#ABCDEF');
@@ -154,8 +154,8 @@ test('clamps stored values while reading', async () => {
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.chatWidth, 80);
-  assert.equal(loaded.settings.characterPageSize, 200);
-  assert.equal(loaded.settings.maxContextDepth, 1000);
+  assert.equal(loaded.settings.characterPageSize, 25);
+  assert.equal(loaded.settings.maxContextDepth, 10);
   assert.equal(loaded.settings.maxToolRounds, 100);
   assert.equal(loaded.settings.customCss, '');
   assert.equal(loaded.settings.toastDuration, 30);
@@ -199,8 +199,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { hideMessageButtons: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { lorebooksEnabled: 1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { allowDisruptiveContext: 1 }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: -1 }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 1001 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 0 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 11 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxContextDepth: 4.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: -1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: 101 }));
@@ -215,7 +215,7 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { fontOverrides: { Caveat: 4 } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontOverrides: [] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 201 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 26 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));

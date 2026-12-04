@@ -581,8 +581,8 @@ export async function setup(api, extension) {
           :changed="changed('blur')"
           @update:model-value="updateBlur"
         ></settings-toggle>
-        <settings-field tag="label" label="Blur Strength (px)" :changed="changed('blurStrength')">
-          <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
+        <settings-field tag="label" label="Blur Strength" :changed="changed('blurStrength')">
+          <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" unit="px" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
         </settings-field>
         <settings-field tag="label" label="Image generation profile" :changed="changed('profile')">
           <select :value="draft.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">

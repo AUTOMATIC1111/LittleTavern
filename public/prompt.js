@@ -63,7 +63,7 @@ function imageMessage(message, imageUrls) {
 function normalizeMaxContextDepth(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return DEFAULT_MAX_CONTEXT_DEPTH;
-  return Math.max(0, Math.round(number));
+  return Math.min(10, Math.max(1, Math.round(number)));
 }
 
 function groupContext(options) {

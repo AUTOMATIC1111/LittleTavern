@@ -851,9 +851,9 @@ export const charactersMethods = {
       this.showError(error.message);
     }
   },
-  setCharacterPageSize() {
+  setCharacterPageSize(value) {
     if (!this.settingsDraft) return;
-    const size = Math.min(200, Math.max(5, Math.round(Number(this.settingsDraft.characterPageSize) || 20)));
+    const size = Math.min(25, Math.max(5, Math.round(Number(value) || 20)));
     this.settingsDraft = { ...this.settingsDraft, characterPageSize: size };
   },
   async selectCharacter(character, openFirst = false, options = {}) {

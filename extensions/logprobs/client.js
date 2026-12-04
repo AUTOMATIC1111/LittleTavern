@@ -263,7 +263,6 @@ export async function setup(api, extension) {
           @update:model-value="setShowReasoning"
         ></settings-toggle>
         <settings-field tag="label" label="Alternatives per token" :changed="changedCount">
-          <template #head><span class="muted">{{ count }}</span></template>
           <slider-input :model-value="count" :min="1" :max="20" :step="1" input-label="Alternatives per token" @update:model-value="setCount"></slider-input>
         </settings-field>
         <p class="muted">How many alternative tokens to request for each generated token.</p>

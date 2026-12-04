@@ -235,10 +235,15 @@ export function registerSettingsPanel(item) {
     throw new Error('Extension settings panel extension name is required');
   }
 
+  const keywords = [
+    typeof item.extension.description === 'string' ? item.extension.description : '',
+    typeof item.keywords === 'string' ? item.keywords : ''
+  ].filter(Boolean).join(' ');
+
   return register(settingsPanels, {
     id: `extension:${item.extension.id}`,
     label: item.extension.name.trim(),
-    keywords: typeof item.extension.description === 'string' ? item.extension.description : '',
+    keywords,
     category: typeof item.category === 'string' ? item.category.trim() : '',
     component: item.component,
     order: item.order

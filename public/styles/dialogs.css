@@ -158,23 +158,41 @@
 
 .slider-input-edit {
   flex: 0 0 66px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
   width: 66px;
+  min-width: 0;
   padding: 0.1rem 0.2rem;
+}
+
+.slider-input-edit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
-  text-align: left;
+  text-align: right;
   font-size: 0.8rem;
   appearance: textfield;
   -moz-appearance: textfield;
 }
 
-.slider-input-edit:focus-visible {
+.slider-input-unit {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
+}
+
+.slider-input-edit-input:focus-visible {
   outline: none;
 }
 
-.slider-input-edit::-webkit-inner-spin-button,
-.slider-input-edit::-webkit-outer-spin-button {
+.slider-input-edit-input::-webkit-inner-spin-button,
+.slider-input-edit-input::-webkit-outer-spin-button {
   margin: 0;
   appearance: none;
   -webkit-appearance: none;

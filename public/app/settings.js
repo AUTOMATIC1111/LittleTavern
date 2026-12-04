@@ -481,6 +481,10 @@ export const settingsMethods = {
     if (value === '' || value === null || value === undefined) return;
     this.setNumericUiSetting('maxToolRounds', Math.round(Number(value)));
   },
+  setMaxContextDepth(value) {
+    if (value === '' || value === null || value === undefined) return;
+    this.setNumericUiSetting('maxContextDepth', Math.round(Number(value)));
+  },
   togglePanelMenu() {
     this.panelMenuOpen = !this.panelMenuOpen;
   },

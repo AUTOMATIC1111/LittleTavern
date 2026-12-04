@@ -4,6 +4,7 @@ import { createBrowserEnvironment, streamResponse } from '../../../tests/support
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { on } from '../../../public/extension-core/events.js';
+import { settingsPanels } from '../../../public/extension-core/registry.js';
 import { streamGenerate } from '../../../public/http.js';
 import {
   diffHunks,
@@ -181,6 +182,9 @@ test('alerts on a cache break and opens the diff tab from the toast action', asy
       ttlMinutes: 10
     }
   });
+
+  const panel = settingsPanels.find(item => item.id === 'extension:cache-alert');
+  assert.ok(panel.keywords.includes('cache loss'));
 
   const shared = [
     { role: 'user', content: 'U'.repeat(200) },

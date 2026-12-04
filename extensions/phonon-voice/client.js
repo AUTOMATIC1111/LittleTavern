@@ -494,8 +494,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         setAuthorVoice(event) {
           settings.draft.authorVoice = event.target.value;
         },
-        setVolume(event) {
-          settings.draft.volume = clamp(event.target.value, 0, 1, 0.8);
+        setVolumePercent(value) {
+          if (value === '' || value === null || value === undefined) return;
+          settings.draft.volume = clamp(Number(value) / 100, 0, 1, 0.8);
         },
         setDevice(event) {
           settings.draft.device = event.target.value;
@@ -569,8 +570,8 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       voiceGroups() {
         return groupVoices(state.voices);
       },
-      volumeLabel() {
-        return `${Math.round(settings.draft.volume * 100)}%`;
+      volumePercent() {
+        return Math.round(settings.draft.volume * 100);
       },
       deviceOptions() {
         const options = [
@@ -641,8 +642,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         </settings-field>
 
         <settings-field tag="label" label="Volume" :changed="settings.changed('volume')">
-          <template #head><span class="phonon-value">{{ volumeLabel }}</span></template>
-          <input type="range" min="0" max="1" step="0.05" :value="settings.draft.volume" aria-label="Speech volume" @input="setVolume">
+          <slider-input :model-value="volumePercent" :min="0" :max="100" :step="5" unit="%" input-label="Speech volume" @update:model-value="setVolumePercent"></slider-input>
         </settings-field>
 
         <settings-field tag="label" label="Device" :changed="settings.changed('device')">

@@ -79,12 +79,6 @@
   transition: width 0.2s ease;
 }
 
-.phonon-value {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-
 .phonon-character {
   display: flex;
   flex-direction: column;

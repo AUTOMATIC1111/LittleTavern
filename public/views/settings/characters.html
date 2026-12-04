@@ -1,6 +1,6 @@
 <div v-if="settingsCategory === 'characters'" class="settings-options">
   <settings-field tag="label" label="Characters Per Page" setting-id="characters:characterPageSize" pin :changed="settingsFieldChanged('characterPageSize')">
-    <input type="number" min="5" max="200" step="1" v-model.number="settingsDraft.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
+    <slider-input :model-value="settingsDraft.characterPageSize" :min="5" :max="25" :step="1" input-label="Characters per page" @update:model-value="setCharacterPageSize"></slider-input>
     <small>How many characters the character list shows on each page.</small>
   </settings-field>
   <settings-toggle v-model="settingsDraft.renderNotesHtml" label="Render HTML in Creator's Notes" description="Show the rendered Creator's Notes preview with markdown, HTML, and CSS." setting-id="characters:renderNotesHtml" pin :changed="settingsFieldChanged('renderNotesHtml')"></settings-toggle>

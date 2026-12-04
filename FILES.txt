@@ -148,7 +148,7 @@ public/lorebook.js: lorebook activation by keys, scan depth, recursion, keyword-
 public/components/editable-picker.js: reusable editable picker with shared raw option sources, hidden-element visibility guard, automatic refresh when visible or when the source changes, manual-only load errors, selected option highlight and scroll, inline refresh control that opens on success, and flat full-width option rows
 public/option-source-cache.js: shared option source cache with request deduplication, subscriber notifications, load timestamps, error state, and pruning of unused unloaded entries
 public/provider-model-source.js: model option source key normalization from provider id, type, base URL, connection options, stored-key presence, committed unsaved key state, and pending clear-key draft
-public/components/slider-input.js: reusable number input paired with a range slider
+public/components/slider-input.js: reusable number input paired with a range slider, with an optional unit suffix inside the edit box
 public/components/quick-pin.js: connected quick settings pin and unpin control that resolves its label from the registry and toggles through the provided controller
 public/components/request-parameter-field.js: shared request parameter label, pin, and control renderer used by the connection dialog and quick settings, with label focus and invalid JSON styling
 public/components/extension-anchor.js: renders extension components registered at named message and chat anchors

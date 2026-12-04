@@ -77,7 +77,6 @@ const definitions = [
     label: 'Characters Per Page',
     kind: 'number',
     step: 1,
-    slider: false,
     description: 'How many characters the character list shows on each page.'
   },
   {
@@ -107,7 +106,6 @@ const definitions = [
     label: 'Max insertion depth',
     kind: 'number',
     step: 1,
-    slider: false,
     description: 'Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.'
   },
   {

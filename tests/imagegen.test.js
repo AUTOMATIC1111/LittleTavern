@@ -27,7 +27,7 @@ function connectionInput(overrides = {}) {
       baseUrl: 'http://a1111.test:8050',
       username: 'user',
       password: 'pass',
-      timeoutMs: 30000
+      timeoutSeconds: 30
     },
     ...overrides
   };
@@ -79,7 +79,7 @@ test('creates, masks, renames, and deletes connections', async () => {
 
   await imagegen.createImagegenProfile(user, profileInput());
   await imagegen.updateImagegenConnection(user, 'Local A1111', {
-    config: { baseUrl: 'http://a1111.test:8050', username: 'user', timeoutMs: 30000 }
+    config: { baseUrl: 'http://a1111.test:8050', username: 'user', timeoutSeconds: 30 }
   });
   let stored = await settings.loadSettings(user);
   assert.equal(stored.imagegen.connections['Local A1111'].config.password, 'pass');
