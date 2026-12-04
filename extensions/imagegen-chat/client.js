@@ -178,27 +178,24 @@ export async function setup(api, extension) {
   const ProfileSettingsPanel = {
     template: `
       <div class="imagegen-chat-settings">
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('profile') }">
-          <span class="settings-field-head"><span>Profile</span></span>
+        <settings-field tag="label" label="Profile" :changed="changed('profile')">
           <select :value="draft.profile" :disabled="loading" aria-label="Chat image generation profile" @change="choose">
             <option value="">Select a profile</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
           <small>Used by the Generate Image button in the chat composer.</small>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('toolProfile') }">
-          <span class="settings-field-head"><span>Tool profile</span></span>
+        </settings-field>
+        <settings-field tag="label" label="Tool profile" :changed="changed('toolProfile')">
           <select :value="draft.toolProfile" :disabled="loading" aria-label="Image tool profile" @change="chooseTool">
             <option value="">Use profile above</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
           <small>Used by the generate_image tool. Leave empty to use the profile above.</small>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('aspectRatios') }">
-          <span class="settings-field-head"><span>Aspect ratio buttons</span></span>
+        </settings-field>
+        <settings-field tag="label" label="Aspect ratio buttons" :changed="changed('aspectRatios')">
           <input type="text" :value="draft.aspectRatios" :disabled="loading" aria-label="Image aspect ratios" placeholder="16:9, 4:3, 1:1" @input="chooseRatios">
           <small>Comma-separated ratios offered above the image prompt in the IMG tab. Leave empty to use only the profile resolution.</small>
-        </label>
+        </settings-field>
         <p v-if="error" class="error">{{ error }}</p>
         <p v-else-if="!loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
       </div>

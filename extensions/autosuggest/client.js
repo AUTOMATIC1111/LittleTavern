@@ -447,19 +447,17 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="autosuggest-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': autoRequestChanged }">
-          <input type="checkbox" :checked="autoRequest" aria-label="Automatic suggestions request" @change="toggleAutoRequest">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Automatic suggestions request</span>
-            <span class="settings-option-description">When on, a reply without suggestions triggers a separate request to generate them.</span>
-          </span>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': countChanged }">
-          <span class="settings-field-head"><span>Suggestions per reply</span></span>
+        <settings-toggle
+          :model-value="autoRequest"
+          label="Automatic suggestions request"
+          description="When on, a reply without suggestions triggers a separate request to generate them."
+          :changed="autoRequestChanged"
+          @update:model-value="toggleAutoRequest"
+        ></settings-toggle>
+        <settings-field tag="label" label="Suggestions per reply" :changed="countChanged">
           <slider-input :model-value="count" :min="1" :max="10" :step="1" input-label="Suggestions per reply" @update:model-value="setCount"></slider-input>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': clickChanged }">
-          <span class="settings-field-head"><span>When a direction is clicked</span></span>
+        </settings-field>
+        <settings-field tag="label" label="When a direction is clicked" :changed="clickChanged">
           <select :value="clickAction" aria-label="Direction click action" @change="chooseClick">
             <option value="none">Nothing</option>
             <option value="compose">Put in chatbox</option>
@@ -467,14 +465,14 @@ export async function setup(api, extension) {
             <option value="impersonate">Impersonate with direction</option>
           </select>
           <small>Nothing leaves the pills static. Impersonate writes a user-style reply from the direction and leaves it in the chatbox without sending.</small>
-        </label>
-        <label class="option-card settings-option" :class="{ 'changed-field': reasoningChanged }">
-          <input type="checkbox" :checked="showReasoning" aria-label="Show separate suggestion reasoning" @change="toggleReasoning">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Show reasoning for separate suggestions</span>
-            <span class="settings-option-description">Shows the model's reasoning above the composer while a separate suggestion request runs. Off by default.</span>
-          </span>
-        </label>
+        </settings-field>
+        <settings-toggle
+          :model-value="showReasoning"
+          label="Show reasoning for separate suggestions"
+          description="Shows the model's reasoning above the composer while a separate suggestion request runs. Off by default."
+          :changed="reasoningChanged"
+          @update:model-value="toggleReasoning"
+        ></settings-toggle>
       </div>
     `,
     computed: {
@@ -504,8 +502,8 @@ export async function setup(api, extension) {
       }
     },
     methods: {
-      toggleAutoRequest(event) {
-        settingsDraft.draft.autoRequest = event.target.checked;
+      toggleAutoRequest(value) {
+        settingsDraft.draft.autoRequest = value;
       },
       setCount(value) {
         const count = Number.parseInt(String(value ?? ''), 10);
@@ -515,8 +513,8 @@ export async function setup(api, extension) {
       chooseClick(event) {
         settingsDraft.draft.clickAction = event.target.value;
       },
-      toggleReasoning(event) {
-        settingsDraft.draft.showSeparateReasoning = event.target.checked;
+      toggleReasoning(value) {
+        settingsDraft.draft.showSeparateReasoning = value;
       }
     }
   };

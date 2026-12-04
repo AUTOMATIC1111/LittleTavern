@@ -79,12 +79,8 @@ export function setup(api) {
   const HistoryActions = {
     template: `
       <div class="chat-history-actions">
-        <button type="button" class="icon-button" title="Undo" aria-label="Undo" :disabled="!undoEnabled" @click="undo">
-          <span class="icon icon-undo" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="icon-button" title="Redo" aria-label="Redo" :disabled="!redoEnabled" @click="redo">
-          <span class="icon icon-redo" aria-hidden="true"></span>
-        </button>
+        <icon-button icon="icon-undo" label="Undo" :disabled="!undoEnabled" @click="undo"></icon-button>
+        <icon-button icon="icon-redo" label="Redo" :disabled="!redoEnabled" @click="redo"></icon-button>
       </div>
     `,
     computed: {

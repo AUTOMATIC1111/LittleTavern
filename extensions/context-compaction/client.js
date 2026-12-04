@@ -784,66 +784,62 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="compaction-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': changed('automatic') }">
-          <input type="checkbox" :checked="draft.automatic" aria-label="Enable context compaction" @change="setAutomatic">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Automatic compaction</span>
-            <span class="settings-option-description">After a reply, summarize older messages once the trigger is reached and move the summary into the chat.</span>
-          </span>
-        </label>
+        <settings-toggle
+          :model-value="draft.automatic"
+          label="Automatic compaction"
+          description="After a reply, summarize older messages once the trigger is reached and move the summary into the chat."
+          :changed="changed('automatic')"
+          @update:model-value="setAutomatic"
+        ></settings-toggle>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('triggerMode') }">
-          <span class="settings-field-head"><span>Trigger mode</span></span>
+        <settings-field tag="label" label="Trigger mode" :changed="changed('triggerMode')">
           <select :value="draft.triggerMode" aria-label="Trigger mode" @change="setMode">
             <option value="percent">Percentage of context window</option>
             <option value="tokens">Absolute token count</option>
             <option value="words">Absolute word count</option>
           </select>
-        </label>
+        </settings-field>
 
-        <label v-if="draft.triggerMode === 'percent'" class="ui-card settings-field" :class="{ 'changed-field': changed('percentThreshold') }">
-          <span class="settings-field-head">
-            <span>Compact at</span>
-            <span class="muted">{{ draft.percentThreshold }}%</span>
-          </span>
+        <settings-field v-if="draft.triggerMode === 'percent'" tag="label" label="Compact at" :changed="changed('percentThreshold')">
+          <template #head><span class="muted">{{ draft.percentThreshold }}%</span></template>
           <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
-        </label>
+        </settings-field>
 
-        <label v-else-if="draft.triggerMode === 'tokens'" class="ui-card settings-field" :class="{ 'changed-field': changed('tokenThreshold') }">
-          <span class="settings-field-head"><span>Compact at token count</span></span>
+        <settings-field v-else-if="draft.triggerMode === 'tokens'" tag="label" label="Compact at token count" :changed="changed('tokenThreshold')">
           <slider-input :model-value="draft.tokenThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction token threshold" @update:model-value="setTokens"></slider-input>
           <small>Includes the system prompt, summary, and recent messages.</small>
-        </label>
+        </settings-field>
 
-        <label v-else class="ui-card settings-field" :class="{ 'changed-field': changed('wordThreshold') }">
-          <span class="settings-field-head"><span>Compact at word count</span></span>
+        <settings-field v-else tag="label" label="Compact at word count" :changed="changed('wordThreshold')">
           <slider-input :model-value="draft.wordThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction word threshold" @update:model-value="setWords"></slider-input>
           <small>Counts words in the prompt that would be sent to the model.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('keepMessages') }">
-          <span class="settings-field-head"><span>Keep recent character messages</span></span>
+        <settings-field tag="label" label="Keep recent character messages" :changed="changed('keepMessages')">
           <slider-input :model-value="draft.keepMessages" :min="1" :max="200" :step="1" input-label="Character messages kept outside the summary" @update:model-value="setKeep"></slider-input>
           <small>Latest character replies kept outside the summary, along with the user messages leading into them.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('minCharacterResponses') }">
-          <span class="settings-field-head"><span>Minimum character replies before compacting</span></span>
+        <settings-field tag="label" label="Minimum character replies before compacting" :changed="changed('minCharacterResponses')">
           <slider-input :model-value="draft.minCharacterResponses" :min="0" :max="2000" :step="1" input-label="Minimum character replies since the previous summary" @update:model-value="setMinCharacterResponses"></slider-input>
           <small>Do not create a new summary until this many character replies have appeared after the previous summary. Set to 0 to disable.</small>
-        </label>
+        </settings-field>
 
-        <div class="ui-card settings-field compaction-window" :class="{ 'changed-field': changed('contextWindowOverride') }">
-          <span class="settings-field-head">
-            <span>Context length fallback</span>
+        <settings-field class="compaction-window" label="Context length fallback" :changed="changed('contextWindowOverride')">
+          <template #head>
             <span class="compaction-window-status">
               <span class="muted">{{ windowStatus }}</span>
-              <button type="button" class="icon-button" title="Detect context length again" aria-label="Detect context length again" :disabled="detectionState.status === 'loading'" @click="refreshWindow"><span class="icon icon-refresh"></span></button>
+              <icon-button
+                icon="icon-refresh"
+                label="Detect context length again"
+                :disabled="detectionState.status === 'loading'"
+                @click="refreshWindow"
+              ></icon-button>
             </span>
-          </span>
+          </template>
           <small>If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.</small>
           <input type="number" min="0" step="512" :value="draft.contextWindowOverride" placeholder="Auto-detect" aria-label="Context length fallback" @change="setWindowOverride">
-        </div>
+        </settings-field>
       </div>
     `,
     computed: {
@@ -868,8 +864,8 @@ export async function setup(api, extension) {
       changed(path) {
         return settingsState.changed(path);
       },
-      setAutomatic(event) {
-        settingsState.draft.automatic = event.target.checked;
+      setAutomatic(value) {
+        settingsState.draft.automatic = value;
       },
       setMode(event) {
         settingsState.draft.triggerMode = MODES.includes(event.target.value) ? event.target.value : DEFAULTS.triggerMode;

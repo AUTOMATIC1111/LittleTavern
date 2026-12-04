@@ -535,9 +535,14 @@ export async function setup(api, extension) {
         <div class="message-tool-editor-head">
           <span class="message-tool-name">{{ part.name }}</span>
           <span class="message-tool-call-id">{{ part.callId }}</span>
-          <button type="button" class="icon-button is-sm is-danger tool-edit-delete" title="Delete tool call" aria-label="Delete tool call" data-tool-delete :disabled="saving" @click="remove">
-            <span class="icon icon-delete" aria-hidden="true"></span>
-          </button>
+          <icon-button
+            icon="icon-delete"
+            label="Delete tool call"
+            class="is-sm is-danger tool-edit-delete"
+            data-tool-delete
+            :disabled="saving"
+            @click="remove"
+          ></icon-button>
         </div>
         <label class="tool-edit-field">
           <span class="tool-edit-label">Request JSON</span>
@@ -631,13 +636,13 @@ export async function setup(api, extension) {
   const MessageEditingSettings = {
     template: `
       <div class="message-editing-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': changed }">
-          <input type="checkbox" :checked="toolEditing" aria-label="Edit tool calls" @change="setToolEditing">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Edit tool calls and results</span>
-            <span class="settings-option-description">Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected.</span>
-          </span>
-        </label>
+        <settings-toggle
+          :model-value="toolEditing"
+          label="Edit tool calls and results"
+          description="Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected."
+          :changed="changed"
+          @update:model-value="setToolEditing"
+        ></settings-toggle>
       </div>
     `,
     computed: {
@@ -649,8 +654,8 @@ export async function setup(api, extension) {
       }
     },
     methods: {
-      setToolEditing(event) {
-        settings.draft.toolEditing = event.target.checked === true;
+      setToolEditing(value) {
+        settings.draft.toolEditing = value === true;
       }
     }
   };

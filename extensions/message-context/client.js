@@ -979,18 +979,13 @@ ${text}`;
 
   const ContextSettings = {
     template: `
-      <label class="option-card settings-option" :class="{ 'changed-field': changed }">
-        <input
-          type="checkbox"
-          :checked="countReasoning"
-          aria-label="Count Reasoning in Context"
-          @change="setCountReasoning"
-        >
-        <span class="settings-option-text">
-          <span class="settings-option-title">Count Reasoning in Context</span>
-          <span class="settings-option-description">Include reasoning blocks when calculating context token totals and the context map. Reasoning from tool call rounds is always counted because it is sent back to the model. Backends may strip other reasoning from the actual model context. Off by default.</span>
-        </span>
-      </label>
+      <settings-toggle
+        :model-value="countReasoning"
+        label="Count Reasoning in Context"
+        description="Include reasoning blocks when calculating context token totals and the context map. Reasoning from tool call rounds is always counted because it is sent back to the model. Backends may strip other reasoning from the actual model context. Off by default."
+        :changed="changed"
+        @update:model-value="setCountReasoning"
+      ></settings-toggle>
     `,
     computed: {
       countReasoning() {
@@ -1001,8 +996,8 @@ ${text}`;
       }
     },
     methods: {
-      setCountReasoning(event) {
-        settings.draft.countReasoning = event.target.checked;
+      setCountReasoning(value) {
+        settings.draft.countReasoning = value;
       }
     }
   };

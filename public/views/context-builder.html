@@ -7,13 +7,26 @@
           <select class="context-select" :value="contextOriginalName" aria-label="Context builder" @change="changeContext">
             <option v-for="entry in contexts" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
           </select>
-          <button type="button" class="icon-button is-bordered context-icon-button" title="Add context builder" aria-label="Add context builder" :disabled="contextSaving" @click="createContext">+</button>
-          <button type="button" class="icon-button is-bordered context-icon-button" title="Rename context builder" aria-label="Rename context builder" :disabled="contextSaving || !contextOriginalName" @click="renameContext">
-            <span class="icon icon-rename" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="icon-button is-bordered context-icon-button" title="Delete context builder" aria-label="Delete context builder" :disabled="contextSaving || !contextOriginalName" @click="deleteContext">
-            <span class="icon icon-delete" aria-hidden="true"></span>
-          </button>
+          <icon-button
+            label="Add context builder"
+            class="is-bordered context-icon-button"
+            :disabled="contextSaving"
+            @click="createContext"
+          >+</icon-button>
+          <icon-button
+            icon="icon-rename"
+            label="Rename context builder"
+            class="is-bordered context-icon-button"
+            :disabled="contextSaving || !contextOriginalName"
+            @click="renameContext"
+          ></icon-button>
+          <icon-button
+            icon="icon-delete"
+            label="Delete context builder"
+            class="is-bordered context-icon-button"
+            :disabled="contextSaving || !contextOriginalName"
+            @click="deleteContext"
+          ></icon-button>
           <button type="button" class="btn btn-secondary" @click="triggerContextImport">Import</button>
           <button type="button" class="btn btn-secondary" @click="exportContext">Export</button>
         </div>

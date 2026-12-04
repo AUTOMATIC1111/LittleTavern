@@ -664,10 +664,16 @@ export function createComponent(api) {
     template: `
       <div class="ai-edit">
         <section class="ai-edit-main">
-          <button type="button" class="icon-button is-bordered ai-edit-references-button" :class="{ active: referencesOpen }" :title="referencesOpen ? 'Close references' : 'References'" :aria-label="referencesOpen ? 'Close references' : 'References'" :aria-expanded="referencesOpen" @click="referencesOpen = !referencesOpen">
+          <icon-button
+            :label="referencesOpen ? 'Close references' : 'References'"
+            class="is-bordered ai-edit-references-button"
+            :class="{ active: referencesOpen }"
+            :aria-expanded="referencesOpen"
+            @click="referencesOpen = !referencesOpen"
+          >
             <span v-if="referencesOpen" class="icon icon-close" aria-hidden="true"></span>
             <span v-else class="icon icon-ai-references" aria-hidden="true"></span>
-          </button>
+          </icon-button>
           <div ref="chatLog" class="ai-edit-messages">
             <p v-if="loading" class="muted ai-edit-welcome">Loading conversation...</p>
             <p v-else-if="!timeline.length" class="muted ai-edit-welcome">Ask the model to fill the card. It can read attached chats and edit the card directly.</p>
@@ -717,10 +723,14 @@ export function createComponent(api) {
                   <span class="ai-edit-source-label">{{ source.label }}</span>
                   <span class="muted ai-edit-source-meta">{{ sourceMeta(source) }}</span>
                 </span>
-                <button type="button" class="icon-button is-sm" title="Refresh source" aria-label="Refresh source" :disabled="running" @click="refreshSource(source)">
-                  <span class="icon icon-refresh" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon-button is-sm" title="Remove source" aria-label="Remove source" :disabled="running" @click="removeSource(source)">&times;</button>
+                <icon-button
+                  icon="icon-refresh"
+                  label="Refresh source"
+                  class="is-sm"
+                  :disabled="running"
+                  @click="refreshSource(source)"
+                ></icon-button>
+                <icon-button label="Remove source" class="is-sm" :disabled="running" @click="removeSource(source)">&times;</icon-button>
               </li>
             </ul>
             <p v-else class="muted ai-edit-empty-side">Attach a character or chat to let the model read it.</p>

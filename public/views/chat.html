@@ -26,9 +26,16 @@
 
 <template v-else>
   <div class="chat-header-actions">
-    <button v-if="selectedChat" type="button" class="icon-button group-chat-button" :class="{ active: groupAddMode }" :aria-pressed="groupAddMode" title="Add character to chat" aria-label="Add character to chat" :disabled="isGenerating || extensionBusy || chatLoading" @click="toggleGroupAddMode">
-      <span class="icon icon-group-add" aria-hidden="true"></span>
-    </button>
+    <icon-button
+      icon="icon-group-add"
+      label="Add character to chat"
+      class="group-chat-button"
+      v-if="selectedChat"
+      :class="{ active: groupAddMode }"
+      :aria-pressed="groupAddMode"
+      :disabled="isGenerating || extensionBusy || chatLoading"
+      @click="toggleGroupAddMode"
+    ></icon-button>
     <extension-anchor name="chat.header.actions"></extension-anchor>
   </div>
 

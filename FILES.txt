@@ -162,8 +162,11 @@ public/components/fade-image.js: crossfades a source change by holding the previ
 public/components/settings-field.js: settings card wrapper that renders a label or div root, an optional field head with label and quick pin, a head slot, and the changed-field class
 public/components/settings-toggle.js: checkbox settings card bound through v-model with label, optional description, optional quick pin, and the changed-field class
 public/components/edit-tab.js: section pill tab button with icon, full label, active state, tab role and aria-selected
+public/components/icon-button.js: icon-only button with generated type, title, aria-label, and icon span, with slot content fallback
 public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, and the changed-field class
 public/components/tab-button.js: tab-strip button with icon and abbreviated label, active state, tab or pressed or expanded accessibility mode, and optional secondary responsive class
+public/components/toggle-pill.js: ON and OFF pill bound through v-model with optional on and off titles
+public/components/tool-definition.js: tool definition parameters and JSON detail cards used by the tools tab
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles

@@ -206,58 +206,43 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="cache-alert-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': changed('enabled') }">
-          <input type="checkbox" :checked="draft.enabled" aria-label="Enable cache alerts" @change="setEnabled">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Enable cache alerts</span>
-            <span class="settings-option-description">Watch the prompt sent for every generation request and report when it no longer shares a cached prefix with a similar recent request.</span>
-          </span>
-        </label>
+        <settings-toggle
+          :model-value="draft.enabled"
+          label="Enable cache alerts"
+          description="Watch the prompt sent for every generation request and report when it no longer shares a cached prefix with a similar recent request."
+          :changed="changed('enabled')"
+          @update:model-value="setEnabled"
+        ></settings-toggle>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('maxRequests') }">
-          <span class="settings-field-head">
-            <span>Requests kept</span>
-            <span class="muted">{{ draft.maxRequests }}</span>
-          </span>
+        <settings-field tag="label" label="Requests kept" :changed="changed('maxRequests')">
+          <template #head><span class="muted">{{ draft.maxRequests }}</span></template>
           <slider-input :model-value="draft.maxRequests" :min="1" :max="100" :step="1" input-label="Requests kept" @update:model-value="setInteger('maxRequests', $event, 1, 100)"></slider-input>
           <small>How many recent requests to keep in memory for comparison.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('minChars') }">
-          <span class="settings-field-head">
-            <span>Minimum context characters</span>
-            <span class="muted">{{ draft.minChars.toLocaleString() }}</span>
-          </span>
+        <settings-field tag="label" label="Minimum context characters" :changed="changed('minChars')">
+          <template #head><span class="muted">{{ draft.minChars.toLocaleString() }}</span></template>
           <slider-input :model-value="draft.minChars" :min="0" :max="500000" :step="1000" input-label="Minimum context characters" @update:model-value="setInteger('minChars', $event, 0, 500000)"></slider-input>
           <small>Ignore requests shorter than this. Applies to both the new request and stored baselines.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('breakPercent') }">
-          <span class="settings-field-head">
-            <span>Minimum cache loss</span>
-            <span class="muted">{{ draft.breakPercent }}%</span>
-          </span>
+        <settings-field tag="label" label="Minimum cache loss" :changed="changed('breakPercent')">
+          <template #head><span class="muted">{{ draft.breakPercent }}%</span></template>
           <slider-input :model-value="draft.breakPercent" :min="1" :max="100" :step="1" input-label="Minimum cache loss percentage" @update:model-value="setInteger('breakPercent', $event, 1, 100)"></slider-input>
           <small>Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('similarityPercent') }">
-          <span class="settings-field-head">
-            <span>Minimum similarity</span>
-            <span class="muted">{{ draft.similarityPercent }}%</span>
-          </span>
+        <settings-field tag="label" label="Minimum similarity" :changed="changed('similarityPercent')">
+          <template #head><span class="muted">{{ draft.similarityPercent }}%</span></template>
           <slider-input :model-value="draft.similarityPercent" :min="1" :max="100" :step="1" input-label="Minimum similarity percentage" @update:model-value="setInteger('similarityPercent', $event, 1, 100)"></slider-input>
           <small>Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('ttlMinutes') }">
-          <span class="settings-field-head">
-            <span>Request lifetime</span>
-            <span class="muted">{{ draft.ttlMinutes }} min</span>
-          </span>
+        <settings-field tag="label" label="Request lifetime" :changed="changed('ttlMinutes')">
+          <template #head><span class="muted">{{ draft.ttlMinutes }} min</span></template>
           <slider-input :model-value="draft.ttlMinutes" :min="1" :max="120" :step="1" input-label="Request lifetime in minutes" @update:model-value="setInteger('ttlMinutes', $event, 1, 120)"></slider-input>
           <small>Minutes before a stored request is treated as too old to compare.</small>
-        </label>
+        </settings-field>
       </div>
     `,
     computed: {
@@ -269,8 +254,8 @@ export async function setup(api, extension) {
       changed(path) {
         return settings.changed(path);
       },
-      setEnabled(event) {
-        settings.draft.enabled = event.target.checked;
+      setEnabled(value) {
+        settings.draft.enabled = value;
       },
       setInteger(key, value, min, max) {
         const number = Number(value);

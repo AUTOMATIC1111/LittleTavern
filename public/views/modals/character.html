@@ -2,9 +2,7 @@
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="character-modal-title">
     <header class="modal-header">
       <h2 id="character-modal-title">New character</h2>
-      <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeCharacterModal">
-        <span class="icon icon-close" aria-hidden="true"></span>
-      </button>
+      <icon-button icon="icon-close" label="Close" @click="closeCharacterModal"></icon-button>
     </header>
     <form class="modal-body form-grid" @submit.prevent="createCharacter">
       <label>

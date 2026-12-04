@@ -7,7 +7,8 @@ export default {
     icon: { type: String, default: '' },
     active: { type: Boolean, default: false },
     title: { type: String, default: '' },
-    accessibleLabel: { type: String, default: '' },    pressed: { type: Boolean, default: false },
+    accessibleLabel: { type: String, default: '' },
+    pressed: { type: Boolean, default: false },
     expanded: { type: Boolean, default: null },
     secondary: { type: Boolean, default: false }
   },

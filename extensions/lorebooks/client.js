@@ -138,14 +138,22 @@ const component = {
       <template v-if="lorebook">
         <article class="context-prompt lorebook-book" :class="{ 'changed-field': bookChanged }">
           <div class="context-handle">
-            <button type="button" class="context-toggle" :class="{ on: lorebook.enabled !== false }" :aria-pressed="lorebook.enabled !== false" :title="lorebook.enabled === false ? 'Enable lorebook' : 'Disable lorebook'" @click="lorebook.enabled = lorebook.enabled === false">{{ lorebook.enabled === false ? 'OFF' : 'ON' }}</button>
+            <toggle-pill
+              :model-value="lorebook.enabled !== false"
+              title-on="Disable lorebook"
+              title-off="Enable lorebook"
+              @update:model-value="lorebook.enabled = $event"
+            ></toggle-pill>
           </div>
           <div class="context-prompt-main">
             <div class="lorebook-book-row">
               <input v-model.trim="lorebook.name" type="text" class="lorebook-book-name" placeholder="Lorebook name" aria-label="Lorebook name" title="Name shown for this lorebook in editors and exports">
-              <button type="button" class="icon-button is-bordered is-danger lorebook-remove" title="Delete lorebook" aria-label="Delete lorebook" @click="deleteBook">
-                <span class="icon icon-delete" aria-hidden="true"></span>
-              </button>
+              <icon-button
+                icon="icon-delete"
+                label="Delete lorebook"
+                class="is-bordered is-danger lorebook-remove"
+                @click="deleteBook"
+              ></icon-button>
             </div>
             <textarea v-autosize v-model="lorebook.description" rows="1" class="lorebook-book-description" placeholder="Description" aria-label="Lorebook description" title="Optional description of this lorebook"></textarea>
             <div class="lorebook-meta lorebook-book-meta">
@@ -174,7 +182,12 @@ const component = {
             <article v-for="(entry, index) in lorebook.entries" :key="entry.id ?? index" class="context-block lorebook-entry" :class="{ disabled: entry.enabled === false, 'changed-field': entryChanged(entry), 'is-dragging': wouldMove && draggingIndex === index }">
               <div class="context-handle has-toggle">
                 <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
-                <button type="button" class="context-toggle" :class="{ on: entry.enabled !== false }" :aria-pressed="entry.enabled !== false" :title="entry.enabled === false ? 'Enable entry' : 'Disable entry'" @click="entry.enabled = entry.enabled === false">{{ entry.enabled === false ? 'OFF' : 'ON' }}</button>
+                <toggle-pill
+                  :model-value="entry.enabled !== false"
+                  title-on="Disable entry"
+                  title-off="Enable entry"
+                  @update:model-value="entry.enabled = $event"
+                ></toggle-pill>
               </div>
               <div class="context-block-main lorebook-entry-main">
                 <div class="lorebook-entry-head">
@@ -185,9 +198,12 @@ const component = {
                   <input v-if="isDepthPosition(entry)" v-model.number="entry.depth" type="number" min="0" step="1" class="lorebook-depth-input" placeholder="Depth" aria-label="Depth" title="Insertion depth in messages from the end of the chat">
                   <span v-if="isDepthPosition(entry) && entry.depth > maxContextDepth" class="muted lorebook-depth-hint">using {{ maxContextDepth }}</span>
                   <button type="button" class="segmented-btn lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
-                  <button type="button" class="icon-button is-bordered is-danger lorebook-remove" title="Delete entry" aria-label="Delete entry" @click="deleteEntry(entry)">
-                    <span class="icon icon-delete" aria-hidden="true"></span>
-                  </button>
+                  <icon-button
+                    icon="icon-delete"
+                    label="Delete entry"
+                    class="is-bordered is-danger lorebook-remove"
+                    @click="deleteEntry(entry)"
+                  ></icon-button>
                 </div>
                 <div v-show="!entry.constant" class="lorebook-keys-row">
                   <input v-model="entry.keysText" type="text" placeholder="Primary keys (comma separated)" aria-label="Primary keys" title="Comma-separated words that activate this entry. Empty means it never triggers unless Constant.">

@@ -2,9 +2,7 @@
   <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="parameter-dialog-title">
     <header class="modal-header">
       <h2 id="parameter-dialog-title">Request parameters</h2>
-      <button type="button" class="icon-button" title="Close" aria-label="Close" @click="closeParameterDialog">
-        <span class="icon icon-close" aria-hidden="true"></span>
-      </button>
+      <icon-button icon="icon-close" label="Close" @click="closeParameterDialog"></icon-button>
     </header>
     <div class="modal-body">
       <section v-for="group in providerParameterGroups" :key="group.name" class="parameter-group">

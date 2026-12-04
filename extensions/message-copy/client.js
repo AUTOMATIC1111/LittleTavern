@@ -68,16 +68,13 @@ export async function setup(api, extension) {
 
   const CopySettings = {
     template: `
-      <label class="ui-card settings-field" :class="{ 'changed-field': changed }">
-        <span class="settings-field-head">
-          <span>Copy format</span>
-        </span>
+      <settings-field tag="label" label="Copy format" :changed="changed">
         <select :value="format" aria-label="Copy format" @change="setFormat">
           <option value="markdown">Markdown</option>
           <option value="plaintext">Plain text</option>
         </select>
         <small>Choose how message text is copied to the clipboard.</small>
-      </label>
+      </settings-field>
     `,
     computed: {
       format() {

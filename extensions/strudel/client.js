@@ -1317,34 +1317,33 @@ export async function setup(api, extension) {
         if (!Number.isFinite(percent)) return;
         settingsState.draft.volume = clampVolume(percent / 100);
       },
-      toggleEditButton(event) {
-        settingsState.draft.showEditButton = event.target.checked;
+      toggleEditButton(value) {
+        settingsState.draft.showEditButton = value;
       },
-      toggleSoundTab(event) {
-        settingsState.draft.showSoundTab = event.target.checked;
+      toggleSoundTab(value) {
+        settingsState.draft.showSoundTab = value;
       }
     },
     template: `
       <div class="settings-options">
-        <label class="ui-card settings-field" :class="{ 'changed-field': volumeChanged }">
-          <span class="settings-field-head"><span>Volume</span></span>
+        <settings-field tag="label" label="Volume" :changed="volumeChanged">
           <slider-input :model-value="volumeValue" :min="0" :max="100" :step="1" input-label="Strudel volume" @update:model-value="setVolume"></slider-input>
           <small>Controls every Strudel sound played in chat.</small>
-        </label>
-        <label class="option-card settings-option" :class="{ 'changed-field': editChanged }">
-          <input type="checkbox" :checked="showEditButton" aria-label="Show edit button" @change="toggleEditButton">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Show edit button</span>
-            <span class="settings-option-description">Shows edit actions on in-chat sound pills and Strudel code blocks.</span>
-          </span>
-        </label>
-        <label class="option-card settings-option" :class="{ 'changed-field': soundTabChanged }">
-          <input type="checkbox" :checked="showSoundTab" aria-label="Show SOUND tab" @change="toggleSoundTab">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Show SOUND tab</span>
-            <span class="settings-option-description">Adds the SOUND panel to the right sidebar.</span>
-          </span>
-        </label>
+        </settings-field>
+        <settings-toggle
+          :model-value="showEditButton"
+          label="Show edit button"
+          description="Shows edit actions on in-chat sound pills and Strudel code blocks."
+          :changed="editChanged"
+          @update:model-value="toggleEditButton"
+        ></settings-toggle>
+        <settings-toggle
+          :model-value="showSoundTab"
+          label="Show SOUND tab"
+          description="Adds the SOUND panel to the right sidebar."
+          :changed="soundTabChanged"
+          @update:model-value="toggleSoundTab"
+        ></settings-toggle>
       </div>
     `
   };

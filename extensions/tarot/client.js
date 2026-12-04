@@ -326,7 +326,7 @@ export async function setup(api, extension) {
     components: { TarotCard },
     template: `
       <div class="tarot-settings">
-        <div class="ui-card settings-field settings-panel-head" :class="{ 'changed-field': changed }">
+        <settings-field class="settings-panel-head" :changed="changed">
           <h3>Card style</h3>
           <p class="settings-panel-current">Currently selected: {{ selectedStyle.name }}</p>
           <div class="tarot-style-grid">
@@ -345,7 +345,7 @@ export async function setup(api, extension) {
               <tarot-card :card="previewCard(index)" :style="item" />
             </div>
           </div>
-        </div>
+        </settings-field>
       </div>
     `,
     computed: {

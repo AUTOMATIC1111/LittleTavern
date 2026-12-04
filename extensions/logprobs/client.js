@@ -109,7 +109,7 @@ export async function setup(api, extension) {
     template: `
       <div class="logprobs-panel">
         <div class="logprobs-scroll">
-          <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><button v-if="hasPrefix && index === firstTokenIndex" type="button" class="icon-button is-sm logprobs-redo" title="Redo generation from here" aria-label="Redo generation from here" :disabled="!canRedo" @click="redo"><span class="icon icon-regenerate" aria-hidden="true"></span></button><span
+          <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><icon-button icon="icon-regenerate" label="Redo generation from here" class="is-sm logprobs-redo" v-if="hasPrefix && index === firstTokenIndex" :disabled="!canRedo" @click="redo"></icon-button><span
             v-if="token.prefix"
             class="logprobs-prefix"
           >{{ token.token }}</span><span
@@ -255,20 +255,17 @@ export async function setup(api, extension) {
   const SettingsPanel = {
     template: `
       <div class="logprobs-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': changedReasoning }">
-          <input type="checkbox" :checked="showReasoning" aria-label="Show reasoning tokens" @change="setShowReasoning">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Show reasoning tokens</span>
-            <span class="settings-option-description">Include reasoning tokens in the logprobs view.</span>
-          </span>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': changedCount }">
-          <span class="settings-field-head">
-            <span>Alternatives per token</span>
-            <span class="muted">{{ count }}</span>
-          </span>
+        <settings-toggle
+          :model-value="showReasoning"
+          label="Show reasoning tokens"
+          description="Include reasoning tokens in the logprobs view."
+          :changed="changedReasoning"
+          @update:model-value="setShowReasoning"
+        ></settings-toggle>
+        <settings-field tag="label" label="Alternatives per token" :changed="changedCount">
+          <template #head><span class="muted">{{ count }}</span></template>
           <slider-input :model-value="count" :min="1" :max="20" :step="1" input-label="Alternatives per token" @update:model-value="setCount"></slider-input>
-        </label>
+        </settings-field>
         <p class="muted">How many alternative tokens to request for each generated token.</p>
       </div>
     `,
@@ -290,8 +287,8 @@ export async function setup(api, extension) {
       setCount(value) {
         settings.draft.count = clampCount(value);
       },
-      setShowReasoning(event) {
-        settings.draft.showReasoning = event.target.checked;
+      setShowReasoning(value) {
+        settings.draft.showReasoning = value;
       }
     }
   };

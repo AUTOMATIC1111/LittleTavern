@@ -57,15 +57,28 @@
             </span>
           </button>
           <div class="chat-item-actions">
-            <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Rename chat" aria-label="Rename chat" :disabled="extensionBusy" @click="renameChat(chat)">
-              <span class="icon icon-rename" aria-hidden="true"></span>
-            </button>
-            <button v-if="!chat.groupRef" type="button" class="icon-button is-sm chat-action" title="Export chat" aria-label="Export chat" @click="downloadChat(chat)">
-              <span class="icon icon-export" aria-hidden="true"></span>
-            </button>
-            <button type="button" class="icon-button is-sm chat-action" title="Delete chat" aria-label="Delete chat" :disabled="extensionBusy" @click="deleteChat(chat)">
-              <span class="icon icon-delete" aria-hidden="true"></span>
-            </button>
+            <icon-button
+              icon="icon-rename"
+              label="Rename chat"
+              class="is-sm chat-action"
+              v-if="!chat.groupRef"
+              :disabled="extensionBusy"
+              @click="renameChat(chat)"
+            ></icon-button>
+            <icon-button
+              icon="icon-export"
+              label="Export chat"
+              class="is-sm chat-action"
+              v-if="!chat.groupRef"
+              @click="downloadChat(chat)"
+            ></icon-button>
+            <icon-button
+              icon="icon-delete"
+              label="Delete chat"
+              class="is-sm chat-action"
+              :disabled="extensionBusy"
+              @click="deleteChat(chat)"
+            ></icon-button>
           </div>
         </div>
       </div>

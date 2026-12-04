@@ -21,6 +21,9 @@ import SettingsToggle from './components/settings-toggle.js';
 import SegmentedControl from './components/segmented-control.js';
 import TabButton from './components/tab-button.js';
 import EditTab from './components/edit-tab.js';
+import IconButton from './components/icon-button.js';
+import TogglePill from './components/toggle-pill.js';
+import ToolDefinition from './components/tool-definition.js';
 
 const app = createApp(appOptions);
 
@@ -233,6 +236,9 @@ export function mountApp() {
   app.component('segmented-control', SegmentedControl);
   app.component('tab-button', TabButton);
   app.component('edit-tab', EditTab);
+  app.component('icon-button', IconButton);
+  app.component('toggle-pill', TogglePill);
+  app.component('tool-definition', ToolDefinition);
   registerSpeakerTool();
 
   startExtensions(extensionApi)

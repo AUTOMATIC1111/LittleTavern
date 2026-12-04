@@ -5,9 +5,8 @@
   <settings-field label="Animations" setting-id="ui:animations" pin :changed="settingsFieldChanged('animations')">
     <segmented-control :model-value="settingsDraft.animations" :options="animationOptions" label="Animations" large class="animations-mode-group" @update:model-value="setAnimations"></segmented-control>
   </settings-field>
-  <label class="ui-card settings-field" :class="{ 'changed-field': settingsFieldChanged('customCss') }">
-    <span>Custom CSS</span>
+  <settings-field tag="label" label="Custom CSS" :changed="settingsFieldChanged('customCss')">
     <small>Applied to the whole app.</small>
     <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
-  </label>
+  </settings-field>
 </div>

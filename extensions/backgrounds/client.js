@@ -574,25 +574,23 @@ export async function setup(api, extension) {
   const BackgroundsSettings = {
     template: `
       <div class="backgrounds-settings">
-        <label class="option-card settings-option" :class="{ 'changed-field': changed('blur') }">
-          <input type="checkbox" :checked="draft.blur" aria-label="Enable Blur" @change="updateBlur">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Enable Blur</span>
-            <span class="settings-option-description">Apply a blurred background behind the chat and sidebars.</span>
-          </span>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('blurStrength') }">
-          <span class="settings-field-head"><span>Blur Strength (px)</span></span>
+        <settings-toggle
+          :model-value="draft.blur"
+          label="Enable Blur"
+          description="Apply a blurred background behind the chat and sidebars."
+          :changed="changed('blur')"
+          @update:model-value="updateBlur"
+        ></settings-toggle>
+        <settings-field tag="label" label="Blur Strength (px)" :changed="changed('blurStrength')">
           <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed('profile') }">
-          <span class="settings-field-head"><span>Image generation profile</span></span>
+        </settings-field>
+        <settings-field tag="label" label="Image generation profile" :changed="changed('profile')">
           <select :value="draft.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
             <option value="">Select a profile</option>
             <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
           </select>
           <small>Used by the Generate background button in the chat composer.</small>
-        </label>
+        </settings-field>
         <p v-if="profileState.error" class="error">{{ profileState.error }}</p>
         <p v-else-if="!profileState.loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
       </div>
@@ -612,9 +610,9 @@ export async function setup(api, extension) {
       changed(path) {
         return Boolean(settingsDraft?.changed(path));
       },
-      updateBlur(event) {
+      updateBlur(value) {
         if (!settingsDraft) return;
-        settingsDraft.draft.blur = event.target.checked;
+        settingsDraft.draft.blur = value;
       },
       previewBlurStrength(value) {
         if (!settingsDraft) return;

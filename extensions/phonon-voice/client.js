@@ -500,8 +500,8 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         setDevice(event) {
           settings.draft.device = event.target.value;
         },
-        toggleAutoRead(event) {
-          settings.draft.autoRead = event.target.checked;
+        toggleAutoRead(value) {
+          settings.draft.autoRead = value;
         }
       };
     },
@@ -620,8 +620,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
           </div>
         </div>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('voice') }">
-          <span class="settings-field-head"><span>Default voice</span></span>
+        <settings-field tag="label" label="Default voice" :changed="settings.changed('voice')">
           <select :value="settings.draft.voice" aria-label="Default voice" :disabled="state.catalogLoading" @change="setVoice">
             <option value="">Default</option>
             <optgroup v-for="group in voiceGroups" :key="group.locale" :label="group.label">
@@ -629,10 +628,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
             </optgroup>
           </select>
           <small>{{ voiceNote }}</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('authorVoice') }">
-          <span class="settings-field-head"><span>Author's voice</span></span>
+        <settings-field tag="label" label="Author's voice" :changed="settings.changed('authorVoice')">
           <select :value="settings.draft.authorVoice" aria-label="Author's voice" :disabled="state.catalogLoading" @change="setAuthorVoice">
             <option value="">Default</option>
             <optgroup v-for="group in voiceGroups" :key="group.locale" :label="group.label">
@@ -640,28 +638,27 @@ export async function createVoiceExtension(api, extension, deps = {}) {
             </optgroup>
           </select>
           <small>Default reads the whole message in one voice. Pick a different voice to read quoted dialogue in the character's voice and everything outside quotes in this one.</small>
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('volume') }">
-          <span class="settings-field-head"><span>Volume</span><span class="phonon-value">{{ volumeLabel }}</span></span>
+        <settings-field tag="label" label="Volume" :changed="settings.changed('volume')">
+          <template #head><span class="phonon-value">{{ volumeLabel }}</span></template>
           <input type="range" min="0" max="1" step="0.05" :value="settings.draft.volume" aria-label="Speech volume" @input="setVolume">
-        </label>
+        </settings-field>
 
-        <label class="ui-card settings-field" :class="{ 'changed-field': settings.changed('device') }">
-          <span class="settings-field-head"><span>Device</span></span>
+        <settings-field tag="label" label="Device" :changed="settings.changed('device')">
           <select :value="settings.draft.device" aria-label="Speech device" @change="setDevice">
             <option v-for="option in deviceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
           <small>{{ deviceNote }}</small>
-        </label>
+        </settings-field>
 
-        <label class="option-card settings-option" :class="{ 'changed-field': settings.changed('autoRead') }">
-          <input type="checkbox" :checked="settings.draft.autoRead" aria-label="Read new messages automatically" @change="toggleAutoRead">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Read new messages</span>
-            <span class="settings-option-description">Speaks each new character reply when the chat is visible.</span>
-          </span>
-        </label>
+        <settings-toggle
+          :model-value="settings.draft.autoRead"
+          label="Read new messages"
+          description="Speaks each new character reply when the chat is visible."
+          :changed="settings.changed('autoRead')"
+          @update:model-value="toggleAutoRead"
+        ></settings-toggle>
 
         <p v-if="state.error" class="phonon-error">{{ state.error }}</p>
       </div>
@@ -727,8 +724,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     },
     template: `
       <div class="phonon-character">
-        <label class="ui-card settings-field">
-          <span class="settings-field-head"><span>Voice</span></span>
+        <settings-field tag="label" label="Voice">
           <select :value="voice" aria-label="Character voice" :disabled="loading" @change="save">
             <option value="">Default voice</option>
             <optgroup v-for="group in groups" :key="group.locale" :label="group.label">
@@ -736,7 +732,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
             </optgroup>
           </select>
           <small>Used when this character speaks in a chat. The voice downloads on first use.</small>
-        </label>
+        </settings-field>
         <p v-if="error" class="phonon-error">{{ error }}</p>
       </div>
     `

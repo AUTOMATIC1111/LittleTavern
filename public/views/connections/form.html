@@ -11,17 +11,14 @@
         @click="revertProviderChanges"
       >Revert</button>
       <button v-if="providerHasChanges" type="submit" class="btn btn-primary" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
-      <button
+      <icon-button
+        icon="icon-delete"
+        label="Delete connection"
+        class="is-danger connection-delete"
         v-if="providerOriginalId !== null"
-        type="button"
-        class="icon-button is-danger connection-delete"
         :disabled="providerSaving"
-        title="Delete connection"
-        aria-label="Delete connection"
         @click="deleteProvider"
-      >
-        <span class="icon icon-delete" aria-hidden="true"></span>
-      </button>
+      ></icon-button>
     </div>
   </header>
 
@@ -44,18 +41,16 @@
   <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
     <div class="secret-field">
       <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
-      <button
+      <icon-button
+        icon="icon-delete"
+        label="Clear stored key"
+        :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
+        class="secret-clear"
         v-if="selectedProviderHasKey"
-        type="button"
-        class="icon-button secret-clear"
         :class="{ active: providerForm.clearApiKey }"
         :aria-pressed="providerForm.clearApiKey"
-        :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
-        aria-label="Clear stored key"
         @click="providerForm.clearApiKey = !providerForm.clearApiKey"
-      >
-        <span class="icon icon-delete" aria-hidden="true"></span>
-      </button>
+      ></icon-button>
     </div>
   </settings-field>
 

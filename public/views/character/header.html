@@ -46,15 +46,23 @@
           JSON
           <span class="icon icon-character-export" aria-hidden="true"></span>
         </button>
-        <button type="button" class="icon-button is-danger character-delete" title="Delete character" aria-label="Delete character" :disabled="extensionBusy || characterEditSaving || characterEditLoading" @click="deleteSelectedCharacter">
-          <span class="icon icon-delete" aria-hidden="true"></span>
-        </button>
+        <icon-button
+          icon="icon-delete"
+          label="Delete character"
+          class="is-danger character-delete"
+          :disabled="extensionBusy || characterEditSaving || characterEditLoading"
+          @click="deleteSelectedCharacter"
+        ></icon-button>
       </template>
       <template v-else>
         <button type="button" class="btn btn-secondary" :disabled="characterEditSaving" @click="restoreSelectedCharacter">Restore</button>
-        <button type="button" class="icon-button is-danger character-delete" title="Delete permanently" aria-label="Delete permanently" :disabled="characterEditSaving" @click="purgeSelectedCharacter">
-          <span class="icon icon-delete" aria-hidden="true"></span>
-        </button>
+        <icon-button
+          icon="icon-delete"
+          label="Delete permanently"
+          class="is-danger character-delete"
+          :disabled="characterEditSaving"
+          @click="purgeSelectedCharacter"
+        ></icon-button>
       </template>
     </div>
   </div>

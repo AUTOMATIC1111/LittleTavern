@@ -108,9 +108,7 @@ export function setup(api) {
 
   const ParentButton = {
     template: `
-      <button v-if="parent" type="button" class="icon-button" :title="label" :aria-label="label" :disabled="disabled" @click="open">
-        <span class="icon icon-branch-parent" aria-hidden="true"></span>
-      </button>
+      <icon-button icon="icon-branch-parent" :label="label" v-if="parent" :disabled="disabled" @click="open"></icon-button>
     `,
     computed: {
       parent() {

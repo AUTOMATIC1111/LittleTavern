@@ -6,36 +6,59 @@
   <p v-if="referencePickMode === 'character' && referenceChatsError" class="error reference-pick-error">{{ referenceChatsError }}</p>
   <header class="panel-header">
     <div class="character-pager">
-      <button type="button" class="icon-button is-sm" title="First page" aria-label="First page" :disabled="characterPage <= 1" @click="goToCharacterPage(1)">
-        <span class="icon icon-page-first" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="icon-button is-sm" title="Previous page" aria-label="Previous page" :disabled="characterPage <= 1" @click="goToCharacterPage(characterPage - 1)">
-        <span class="icon icon-page-prev" aria-hidden="true"></span>
-      </button>
+      <icon-button
+        icon="icon-page-first"
+        label="First page"
+        class="is-sm"
+        :disabled="characterPage <= 1"
+        @click="goToCharacterPage(1)"
+      ></icon-button>
+      <icon-button
+        icon="icon-page-prev"
+        label="Previous page"
+        class="is-sm"
+        :disabled="characterPage <= 1"
+        @click="goToCharacterPage(characterPage - 1)"
+      ></icon-button>
       <span class="character-page-stack">
         <span class="character-page">{{ characterPage }} / {{ characterPageCount }}</span>
         <span class="character-count">{{ characterCountLabel }}</span>
       </span>
-      <button type="button" class="icon-button is-sm" title="Next page" aria-label="Next page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPage + 1)">
-        <span class="icon icon-page-next" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="icon-button is-sm" title="Last page" aria-label="Last page" :disabled="characterPage >= characterPageCount" @click="goToCharacterPage(characterPageCount)">
-        <span class="icon icon-page-last" aria-hidden="true"></span>
-      </button>
+      <icon-button
+        icon="icon-page-next"
+        label="Next page"
+        class="is-sm"
+        :disabled="characterPage >= characterPageCount"
+        @click="goToCharacterPage(characterPage + 1)"
+      ></icon-button>
+      <icon-button
+        icon="icon-page-last"
+        label="Last page"
+        class="is-sm"
+        :disabled="characterPage >= characterPageCount"
+        @click="goToCharacterPage(characterPageCount)"
+      ></icon-button>
     </div>
     <div class="panel-actions">
       <template v-if="!referencePickMode && characterSource !== 'deleted'">
         <input ref="cardImportInput" type="file" accept="image/png,application/json,.png,.json" class="hidden" @change="importCard">
-        <button type="button" class="icon-button" title="Import character card" aria-label="Import character card" :disabled="extensionBusy || cardImporting" @click="triggerCardImport">
-          <span class="icon icon-import" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="icon-button" title="New character" aria-label="New character" :disabled="extensionBusy" @click="openCharacterModal">
-          <span class="icon icon-add" aria-hidden="true"></span>
-        </button>
+        <icon-button
+          icon="icon-import"
+          label="Import character card"
+          :disabled="extensionBusy || cardImporting"
+          @click="triggerCardImport"
+        ></icon-button>
+        <icon-button icon="icon-add" label="New character" :disabled="extensionBusy" @click="openCharacterModal"></icon-button>
       </template>
-      <button v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')" type="button" class="icon-button" :class="{ active: characterSource === 'deleted' }" :aria-pressed="characterSource === 'deleted'" title="Deleted characters" aria-label="Deleted characters" :disabled="extensionBusy" @click="toggleCharacterSource">
-        <span class="icon icon-deleted-characters" aria-hidden="true"></span>
-      </button>
+      <icon-button
+        icon="icon-deleted-characters"
+        label="Deleted characters"
+        v-if="!referencePickMode && (deletedCharacterCount > 0 || characterSource === 'deleted')"
+        :class="{ active: characterSource === 'deleted' }"
+        :aria-pressed="characterSource === 'deleted'"
+        :disabled="extensionBusy"
+        @click="toggleCharacterSource"
+      ></icon-button>
     </div>
   </header>
   <div class="panel-body">

@@ -364,11 +364,10 @@ export async function setup(extensionApi, extension) {
   const SettingsPanel = {
     template: `
       <div class="emotions-settings">
-        <label class="ui-card settings-field" :class="{ 'changed-field': changed }">
-          <span class="settings-field-head"><span>Emotion list</span></span>
+        <settings-field tag="label" label="Emotion list" :changed="changed">
           <textarea v-model="text" rows="24" spellcheck="false" aria-label="Emotion list"></textarea>
           <small>One emotion per line. Write <code>label</code> or <code>label: prompt addition</code>. A bare label is also used as the prompt addition. The default list has 28 emotions. The prompt only offers labels that already have an image for the character or group participant.</small>
-        </label>
+        </settings-field>
         <p class="muted">{{ count }} emotions configured.</p>
       </div>
     `,
@@ -955,12 +954,18 @@ export async function setup(extensionApi, extension) {
             <div class="emotions-panel-head">
               <h3 class="emotions-panel-title">Base picture</h3>
               <div class="emotions-infer-actions">
-                <button type="button" class="icon-button" title="Infer prompt from image" aria-label="Infer prompt from image" :disabled="inferring || generatingBase || running" @click="inferPrompt('image')">
-                  <span class="icon icon-emotions-infer" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon-button" title="Infer prompt from character fields" aria-label="Infer prompt from character fields" :disabled="inferring || generatingBase || running" @click="inferPrompt('character')">
-                  <span class="icon icon-emotions-infer-text" aria-hidden="true"></span>
-                </button>
+                <icon-button
+                  icon="icon-emotions-infer"
+                  label="Infer prompt from image"
+                  :disabled="inferring || generatingBase || running"
+                  @click="inferPrompt('image')"
+                ></icon-button>
+                <icon-button
+                  icon="icon-emotions-infer-text"
+                  label="Infer prompt from character fields"
+                  :disabled="inferring || generatingBase || running"
+                  @click="inferPrompt('character')"
+                ></icon-button>
               </div>
             </div>
             <div ref="baseRow" class="emotions-base">
@@ -1023,9 +1028,14 @@ export async function setup(extensionApi, extension) {
                   <span class="emotion-card-label">{{ emotion.label }}</span>
                   <span class="emotion-card-phrase" :title="emotion.phrase">{{ emotion.phrase }}</span>
                 </div>
-                <button v-if="imageByLabel.get(emotion.label)" type="button" class="icon-button emotion-card-delete" title="Delete image" aria-label="Delete image" :disabled="generatingBase || running || inferring" @click.stop="deleteEmotion(imageByLabel.get(emotion.label))">
-                  <span class="icon icon-delete" aria-hidden="true"></span>
-                </button>
+                <icon-button
+                  icon="icon-delete"
+                  label="Delete image"
+                  class="emotion-card-delete"
+                  v-if="imageByLabel.get(emotion.label)"
+                  :disabled="generatingBase || running || inferring"
+                  @click.stop="deleteEmotion(imageByLabel.get(emotion.label))"
+                ></icon-button>
               </div>
             </div>
             <p v-else class="muted">No emotions configured. Add them in Settings, Emotions.</p>

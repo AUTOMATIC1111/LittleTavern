@@ -342,12 +342,13 @@ export async function setup(api, extension) {
               @blur="onBlur"
             ></div>
           </div>
-          <button type="button" class="icon-button note-style-button" title="Change note style" aria-label="Change note style" @click.stop="toggleStyleMenu">
-            <span class="icon icon-note-style" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="icon-button note-delete" title="Delete note" aria-label="Delete note" @click.stop="remove">
-            <span class="icon icon-delete" aria-hidden="true"></span>
-          </button>
+          <icon-button
+            icon="icon-note-style"
+            label="Change note style"
+            class="note-style-button"
+            @click.stop="toggleStyleMenu"
+          ></icon-button>
+          <icon-button icon="icon-delete" label="Delete note" class="note-delete" @click.stop="remove"></icon-button>
         </div>
       </div>
     `,
@@ -544,7 +545,7 @@ export async function setup(api, extension) {
   const NotesSettings = {
     template: `
       <div class="notes-settings">
-        <div class="ui-card settings-field settings-panel-head" :class="{ 'changed-field': changed }">
+        <settings-field class="settings-panel-head" :changed="changed">
           <h3>Default note style</h3>
           <p class="settings-panel-current">Currently selected: {{ selectedName }}</p>
           <div class="note-style-grid">
@@ -565,7 +566,7 @@ export async function setup(api, extension) {
               </div>
             </div>
           </div>
-        </div>
+        </settings-field>
       </div>
     `,
     computed: {

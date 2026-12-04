@@ -445,23 +445,20 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
               <div v-if="artifact.footer" class="artifact__footer">{{ artifact.footer }}</div>
             </div>
           </div>
-          <button
+          <icon-button
+            icon="icon-artifact-style"
+            label="Choose artifact style"
+            class="artifact-style-button"
             v-if="!preview && choices.length > 1"
-            type="button"
-            class="icon-button artifact-style-button"
             :class="{ 'is-visible': styleButtonShown }"
             :style="buttonStyle"
-            title="Choose artifact style"
-            aria-label="Choose artifact style"
             :aria-expanded="pickerOpen ? 'true' : 'false'"
             @mouseenter="showStyleButton"
             @mouseleave="scheduleStyleButtonHide"
             @focus="showStyleButton"
             @blur="scheduleStyleButtonHide"
             @click.stop="togglePicker"
-          >
-            <span class="icon icon-artifact-style" aria-hidden="true"></span>
-          </button>
+          ></icon-button>
           <teleport to="body">
             <div v-if="!preview && pickerOpen" ref="picker" class="artifact-style-menu" :style="pickerStyle" @click.stop>
               <div class="artifact-style-stack">
@@ -497,28 +494,22 @@ function createFitSettingsPanel(settings) {
   return {
     template: `
       <div class="settings-options">
-        <label class="option-card settings-option" :class="{ 'changed-field': autoFitChanged }">
-          <input type="checkbox" :checked="autoFit" aria-label="Shrink artifact body text to fit" @change="setAutoFit">
-          <span class="settings-option-text">
-            <span class="settings-option-title">Shrink body text to fit</span>
-            <span class="settings-option-description">When on, wide body lines shrink so most of them fit the card. Turn off to keep the skin's text size and let lines wrap.</span>
-          </span>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': minFontChanged }">
-          <span class="settings-field-head">
-            <span>Minimum text size</span>
-          </span>
+        <settings-toggle
+          :model-value="autoFit"
+          label="Shrink body text to fit"
+          description="When on, wide body lines shrink so most of them fit the card. Turn off to keep the skin's text size and let lines wrap."
+          :changed="autoFitChanged"
+          @update:model-value="setAutoFit"
+        ></settings-toggle>
+        <settings-field tag="label" label="Minimum text size" :changed="minFontChanged">
           <input type="text" :value="minFontSize" placeholder="6pt" spellcheck="false" aria-label="Minimum artifact text size" @input="setMinFont" @change="commitMinFont">
           <small>Accepts CSS sizes such as 6pt, 8px, or 0.5rem. The fit will not go below this size.</small>
-        </label>
-        <label class="ui-card settings-field" :class="{ 'changed-field': styleChoicesChanged }">
-          <span class="settings-field-head">
-            <span>Style alternatives</span>
-            <span class="muted">{{ styleChoices }}</span>
-          </span>
+        </settings-field>
+        <settings-field tag="label" label="Style alternatives" :changed="styleChoicesChanged">
+          <template #head><span class="muted">{{ styleChoices }}</span></template>
           <slider-input :model-value="styleChoices" :min="0" :max="10" :step="1" input-label="Artifact style alternatives" @update:model-value="setStyleChoices"></slider-input>
           <small>How many alternate skins to offer when hovering an artifact. 0 hides the style button.</small>
-        </label>
+        </settings-field>
       </div>
     `,
     computed: {
@@ -542,8 +533,8 @@ function createFitSettingsPanel(settings) {
       }
     },
     methods: {
-      setAutoFit(event) {
-        settings.draft.autoFit = event.target.checked;
+      setAutoFit(value) {
+        settings.draft.autoFit = value;
       },
       setMinFont(event) {
         settings.draft.minFontSize = event.target.value;
