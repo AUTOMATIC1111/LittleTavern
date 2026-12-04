@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+function decodeEntities(text) {
+  return String(text)
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function decoderDocument() {
+  return {
+    createElement() {
+      let html = '';
+      return {
+        children: [],
+        get innerHTML() {
+          return html;
+        },
+        set innerHTML(value) {
+          html = String(value);
+          this.children = [{
+            getAttribute(name) {
+              const quoted = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const match = new RegExp(`${quoted}="([^"]*)"`).exec(html);
+              return match ? decodeEntities(match[1]) : null;
+            }
+          }];
+        },
+        get textContent() {
+          return decodeEntities(html);
+        },
+        set textContent(value) {
+          html = String(value);
+        }
+      };
+    }
+  };
+}
+
+globalThis.document = decoderDocument();
+
+const { compile } = await import('vue');
+const { readFile } = await import('node:fs/promises');
+const AsyncSelect = (await import('../public/components/async-select.js')).default;
+const SettingsControl = (await import('../public/components/settings-control.js')).default;
+const SettingsFields = (await import('../public/components/settings-fields.js')).default;
+const ExtensionSettingsPanel = (await import('../public/components/extension-settings-panel.js')).default;
+const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
+
+test('compiles the generated settings component templates', () => {
+  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel]) {
+    assert.doesNotThrow(() => compile(component.template));
+  }
+});
+
+test('compiles the quick sidebar view', () => {
+  assert.doesNotThrow(() => compile(quickView));
+});
+
+test('compiles control branches with expressions joined by and', () => {
+  const template = '<div v-if="a"></div><div v-else-if="b && c"></div><div v-else-if="d"></div>';
+  assert.doesNotThrow(() => compile(template));
+});

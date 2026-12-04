@@ -2,7 +2,8 @@ import { api as httpApi } from '../http.js';
 import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS, normalizeMergeSettings } from '../merge-settings.js';
 import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
-import { QUICK_PIN_PREFIX, quickCoreSetting } from '../quick-settings.js';
+import { QUICK_PIN_PREFIX, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
+import { findSettingField } from '../setting-fields.js';
 import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
 import { clampNumericUiSetting } from '../ui-settings-schema.js';
 
@@ -233,6 +234,36 @@ export const quickSettingsMethods = {
       if (entry.kind === 'param' || entry.kind === 'extra') this.flushQuickDraft(entry);
     }
   },
+  setQuickExtension(entry, raw) {
+    if (!entry?.field || !entry.settings?.setValue) return;
+    if (!entry.settings.setValue(entry.field.path, raw)) return;
+    if (this.quickExtensionTimers[entry.id]) clearTimeout(this.quickExtensionTimers[entry.id]);
+    this.quickExtensionTimers = {
+      ...this.quickExtensionTimers,
+      [entry.id]: setTimeout(() => this.flushQuickExtension(entry), SAVE_DELAY)
+    };
+  },
+  async flushQuickExtension(entry) {
+    if (!entry?.field || !entry.settings?.commitPath) return;
+    if (this.quickExtensionTimers[entry.id]) clearTimeout(this.quickExtensionTimers[entry.id]);
+    const timers = { ...this.quickExtensionTimers };
+    delete timers[entry.id];
+    this.quickExtensionTimers = timers;
+    try {
+      await entry.settings.commitPath(entry.field.path);
+    } catch (error) {
+      this.showError(error.message, 'Setting not saved');
+    }
+  },
+  flushQuickExtensionSaves() {
+    for (const entry of this.quickSettingEntries) {
+      if (entry.kind === 'extension' && this.quickExtensionTimers[entry.id]) this.flushQuickExtension(entry);
+    }
+  },
+  clearQuickExtensionTimers() {
+    for (const timer of Object.values(this.quickExtensionTimers)) clearTimeout(timer);
+    this.quickExtensionTimers = {};
+  },
   discardQuickProviderPatches(id) {
     if (!id) return;
     if (this.quickProviderTimers[id]) clearTimeout(this.quickProviderTimers[id]);
@@ -314,6 +345,7 @@ export const quickSettingsMethods = {
   },
   flushQuickSaves() {
     this.flushQuickDraftSaves();
+    this.flushQuickExtensionSaves();
     if (this.quickUiPatch) this.flushQuickUiSave();
     for (const id of Object.keys(this.quickProviderPatches)) this.flushQuickProviderPatch(id);
   }
@@ -363,6 +395,31 @@ export const quickSettingsComputed = {
           label: core.label,
           description: core.description || '',
           value: this.uiSettings[core.key]
+        });
+        continue;
+      }
+      const extension = parseExtensionPin(id);
+      if (extension) {
+        const found = findSettingField(extension.extensionId, extension.path);
+        if (!found) continue;
+        let active = true;
+        if (typeof found.field.show === 'function') {
+          try {
+            active = Boolean(found.field.show(found.settings.draft));
+          } catch {
+            active = true;
+          }
+        }
+        const description = found.field.description || found.field.hint || '';
+        entries.push({
+          id,
+          kind: 'extension',
+          field: found.field,
+          settings: found.settings,
+          label: found.field.label,
+          description: active ? description : `${description} Not active in the current mode.`.trim(),
+          unit: found.field.unit || '',
+          value: found.settings.value(extension.path)
         });
         continue;
       }

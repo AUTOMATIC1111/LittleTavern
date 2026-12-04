@@ -187,18 +187,6 @@ export async function setup(api, extension) {
     console.error('Failed to load tarot settings', error);
   }
 
-  const settingsState = await api.settings.createDraft({
-    id: extension.id,
-    defaults: { styleId: initialStyle },
-    normalize: value => ({
-      styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE
-    }),
-    async save(value) {
-      await api.storage.set(extension.id, { ...baseData, style: value.styleId });
-    }
-  });
-  const settings = settingsState.applied;
-
   const TarotCard = {
     props: ['card', 'style'],
     template: `
@@ -322,44 +310,20 @@ export async function setup(api, extension) {
     }
   };
 
-  const TarotSettings = {
+  const TarotStyleGrid = {
     components: { TarotCard },
-    template: `
-      <div class="tarot-settings">
-        <settings-field class="settings-panel-head" :changed="changed">
-          <h3>Card style</h3>
-          <p class="settings-panel-current">Currently selected: {{ selectedStyle.name }}</p>
-          <div class="tarot-style-grid">
-            <div
-              v-for="(item, index) in styles"
-              :key="item.id"
-              class="tarot-style-option"
-              :class="{ selected: item.id === selectedId }"
-              role="button"
-              tabindex="0"
-              :aria-pressed="item.id === selectedId ? 'true' : 'false'"
-              @click="choose(item.id)"
-              @keydown.enter.prevent="choose(item.id)"
-              @keydown.space.prevent="choose(item.id)"
-            >
-              <tarot-card :card="previewCard(index)" :style="item" />
-            </div>
-          </div>
-        </settings-field>
-      </div>
-    `,
+    props: {
+      value: { type: String, default: '' },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
     computed: {
       styles() {
         return STYLES;
       },
-      selectedId() {
-        return settingsState.draft.styleId;
-      },
       selectedStyle() {
-        return styleById(settingsState.draft.styleId);
-      },
-      changed() {
-        return settingsState.changed('styleId');
+        return styleById(this.value);
       }
     },
     methods: {
@@ -367,10 +331,77 @@ export async function setup(api, extension) {
         return CARDS[index % CARDS.length];
       },
       choose(id) {
-        settingsState.draft.styleId = id;
+        this.$emit('update:modelValue', id);
       }
-    }
+    },
+    template: `
+      <div class="tarot-settings">
+        <p class="settings-panel-current">Currently selected: {{ selectedStyle.name }}</p>
+        <div class="tarot-style-grid">
+          <div
+            v-for="(item, index) in styles"
+            :key="item.id"
+            class="tarot-style-option"
+            :class="{ selected: item.id === value }"
+            role="button"
+            tabindex="0"
+            :aria-pressed="item.id === value ? 'true' : 'false'"
+            @click="choose(item.id)"
+            @keydown.enter.prevent="choose(item.id)"
+            @keydown.space.prevent="choose(item.id)"
+          >
+            <tarot-card :card="previewCard(index)" :style="item" />
+          </div>
+        </div>
+      </div>
+    `
   };
+
+  const TarotStyleSelect = {
+    props: {
+      value: { type: String, default: '' },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    computed: {
+      styles() {
+        return STYLES;
+      }
+    },
+    methods: {
+      choose(event) {
+        this.$emit('update:modelValue', event.target.value);
+      }
+    },
+    template: `
+      <select :value="value" aria-label="Card style" @change="choose">
+        <option v-for="item in styles" :key="item.id" :value="item.id">{{ item.name }}</option>
+      </select>
+    `
+  };
+
+  const settingsState = await api.settings.define({
+    id: extension.id,
+    defaults: { styleId: initialStyle },
+    normalize: value => ({
+      styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE
+    }),
+    fields: [
+      {
+        path: 'styleId',
+        label: 'Card style',
+        type: 'custom',
+        description: 'Choose the artwork and frame style used for drawn cards.',
+        panelControl: TarotStyleGrid,
+        quickControl: TarotStyleSelect
+      }
+    ],
+    async save(value) {
+      await api.storage.set(extension.id, { ...baseData, style: value.styleId });
+    }
+  });
+  const settings = settingsState.applied;
 
   function drawText(cards) {
     if (!cards.length) return '';
@@ -467,7 +498,7 @@ export async function setup(api, extension) {
     }),
     api.ui.registerSettingsPanel({
       extension,
-      component: TarotSettings,
+      settings: settingsState,
       order: 40
     }),
     settingsState.dispose

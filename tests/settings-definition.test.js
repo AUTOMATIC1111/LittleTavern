@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { effect } from 'vue';
 import { createBrowserEnvironment } from './support/browser-environment.js';
-import { applySettingsDrafts, clearSettingsDrafts, openSettingsDraft, revertSettingsDrafts } from '../public/settings-draft.js';
+import { applySettingsDrafts, clearSettingsDrafts, defineSettings, revertSettingsDrafts } from '../public/settings-definition.js';
 import { primeExtensionData, resetExtensionDataCache } from '../public/extension-core/storage.js';
 import { MacroRun } from '../public/macros.js';
 
@@ -20,7 +20,7 @@ function storageEnvironment(initial) {
 test('loads stored settings over defaults, saves merged data, and reverts edits', async () => {
   const { env, state } = storageEnvironment({ format: 'plaintext', unrelated: 1 });
   try {
-    const settings = await openSettingsDraft({
+    const settings = await defineSettings({
       id: 'test',
       defaults: { format: 'markdown', count: 5 },
       normalize: value => ({
@@ -57,7 +57,7 @@ test('loads stored settings over defaults, saves merged data, and reverts edits'
 test('dirty state stays reactive after applying', async () => {
   const { env } = storageEnvironment({ format: 'plaintext' });
   try {
-    const settings = await openSettingsDraft({
+    const settings = await defineSettings({
       id: 'test',
       defaults: { format: 'markdown' },
       normalize: value => ({ format: value.format })
@@ -84,7 +84,7 @@ test('dirty state stays reactive after applying', async () => {
 test('publishes applied values to getopt and hides declared secret paths', async () => {
   const { env } = storageEnvironment({ count: 3, token: 'secret-value' });
   try {
-    const settings = await openSettingsDraft({
+    const settings = await defineSettings({
       id: 'test',
       defaults: { count: 1, token: '' },
       normalize: value => ({ count: value.count, token: value.token }),
@@ -110,7 +110,7 @@ test('uses a custom save and runs onApply after saving', async () => {
   try {
     let saved = null;
     let applied = null;
-    const settings = await openSettingsDraft({
+    const settings = await defineSettings({
       id: 'test',
       defaults: { count: 1 },
       normalize: value => ({ count: value.count }),
@@ -137,7 +137,7 @@ test('uses primed extension data without requesting it', async () => {
   const { env } = storageEnvironment({ count: 1 });
   primeExtensionData([{ id: 'test', data: { count: 9 } }]);
   try {
-    const settings = await openSettingsDraft({
+    const settings = await defineSettings({
       id: 'test',
       defaults: { count: 0 },
       normalize: value => ({ count: value.count })

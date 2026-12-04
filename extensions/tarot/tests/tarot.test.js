@@ -28,7 +28,7 @@ test('draws and shuffles from the deck recorded in chat history', async () => {
       async set() {}
     },
     settings: {
-      async createDraft() {
+      async define() {
         return { applied: { styleId: DEFAULT_STYLE }, dispose() {} };
       }
     },

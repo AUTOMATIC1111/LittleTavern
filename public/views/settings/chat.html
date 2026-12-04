@@ -80,6 +80,6 @@
     </div>
   </settings-field>
   <div v-for="panel in extensionSettingsPanelsIn('chat')" :key="panel.id" class="extension-settings-panel">
-    <component :is="panel.component"></component>
+    <extension-settings-panel :panel="panel"></extension-settings-panel>
   </div>
 </div>

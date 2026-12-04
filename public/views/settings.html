@@ -28,7 +28,7 @@
         <!-- @include /views/settings/toast.html -->
         <!-- @include /views/settings/context.html -->
         <div v-if="activeExtensionSettingsPanel" class="settings-options extension-settings-panel">
-          <component :is="activeExtensionSettingsPanel.component"></component>
+          <extension-settings-panel :panel="activeExtensionSettingsPanel"></extension-settings-panel>
         </div>
       </template>
       <p v-else class="empty">No settings match your search.</p>

@@ -2,7 +2,7 @@ import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
 import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
-import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-draft.js';
+import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 
 const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";

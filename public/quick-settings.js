@@ -1,3 +1,4 @@
+import { findSettingField } from './setting-fields.js';
 import { NUMERIC_UI_SETTINGS } from './ui-settings-schema.js';
 
 const definitions = [
@@ -158,8 +159,21 @@ export const QUICK_PIN_PREFIX = Object.freeze({
   adjacent: 'conn:merge:adjacent',
   system: 'conn:merge:system',
   param: 'conn:param:',
-  extras: 'conn:extras'
+  extras: 'conn:extras',
+  extension: 'ext:'
 });
+
+export function extensionPinId(extensionId, path) {
+  return `${QUICK_PIN_PREFIX.extension}${extensionId}:${path}`;
+}
+
+export function parseExtensionPin(id) {
+  if (typeof id !== 'string' || !id.startsWith(QUICK_PIN_PREFIX.extension)) return null;
+  const rest = id.slice(QUICK_PIN_PREFIX.extension.length);
+  const colon = rest.indexOf(':');
+  if (colon <= 0 || colon === rest.length - 1) return null;
+  return { extensionId: rest.slice(0, colon), path: rest.slice(colon + 1) };
+}
 
 export function quickParamPinId(name) {
   return `${QUICK_PIN_PREFIX.param}${name}`;
@@ -178,6 +192,12 @@ export function quickPinLabel(id, fallback = '') {
   if (CONNECTION_LABELS[id]) return CONNECTION_LABELS[id];
   if (typeof id === 'string' && id.startsWith(QUICK_PIN_PREFIX.param)) {
     return id.slice(QUICK_PIN_PREFIX.param.length);
+  }
+  const extension = parseExtensionPin(id);
+  if (extension) {
+    const found = findSettingField(extension.extensionId, extension.path);
+    if (found) return found.field.label;
+    return fallback || extension.path;
   }
   return fallback || id;
 }

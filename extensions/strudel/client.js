@@ -173,7 +173,29 @@ export async function setup(api, extension) {
     ? [...new Set(stored.excluded.filter(id => typeof id === 'string' && id))]
     : [];
 
-  const settingsState = await api.settings.createDraft({
+  const StrudelVolume = {
+    props: {
+      value: { type: Number, default: 0.8 },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    computed: {
+      percent() {
+        return Math.round(Number(this.value) * 100);
+      }
+    },
+    methods: {
+      set(value) {
+        const percent = Number(value);
+        if (!Number.isFinite(percent)) return;
+        this.$emit('update:modelValue', clampVolume(percent / 100));
+      }
+    },
+    template: `<slider-input :model-value="percent" :min="0" :max="100" :step="1" unit="%" input-label="Strudel volume" @update:model-value="set"></slider-input>`
+  };
+
+  const settingsState = await api.settings.define({
     id: extension.id,
     defaults: { volume: DEFAULT_VOLUME, showEditButton: true, showSoundTab: false },
     normalize: value => ({
@@ -181,6 +203,28 @@ export async function setup(api, extension) {
       showEditButton: value.showEditButton !== false,
       showSoundTab: value.showSoundTab === true
     }),
+    fields: [
+      {
+        path: 'volume',
+        label: 'Volume',
+        type: 'custom',
+        hint: 'Controls every Strudel sound played in chat.',
+        panelControl: StrudelVolume,
+        quickControl: StrudelVolume
+      },
+      {
+        path: 'showEditButton',
+        label: 'Show edit button',
+        type: 'boolean',
+        description: 'Shows edit actions on in-chat sound pills and Strudel code blocks.'
+      },
+      {
+        path: 'showSoundTab',
+        label: 'Show SOUND tab',
+        type: 'boolean',
+        description: 'Adds the SOUND panel to the right sidebar.'
+      }
+    ],
     save: async value => {
       stored = { ...stored, ...value };
       await api.storage.set(extension.id, stored);
@@ -1290,68 +1334,10 @@ export async function setup(api, extension) {
     `
   };
 
-  const StrudelSettings = {
-    computed: {
-      volumeValue() {
-        return Math.round(settingsState.draft.volume * 100);
-      },
-      volumeChanged() {
-        return settingsState.changed('volume');
-      },
-      showEditButton() {
-        return settingsState.draft.showEditButton;
-      },
-      editChanged() {
-        return settingsState.changed('showEditButton');
-      },
-      showSoundTab() {
-        return settingsState.draft.showSoundTab;
-      },
-      soundTabChanged() {
-        return settingsState.changed('showSoundTab');
-      }
-    },
-    methods: {
-      setVolume(value) {
-        const percent = Number(value);
-        if (!Number.isFinite(percent)) return;
-        settingsState.draft.volume = clampVolume(percent / 100);
-      },
-      toggleEditButton(value) {
-        settingsState.draft.showEditButton = value;
-      },
-      toggleSoundTab(value) {
-        settingsState.draft.showSoundTab = value;
-      }
-    },
-    template: `
-      <div class="settings-options">
-        <settings-field tag="label" label="Volume" :changed="volumeChanged">
-          <slider-input :model-value="volumeValue" :min="0" :max="100" :step="1" unit="%" input-label="Strudel volume" @update:model-value="setVolume"></slider-input>
-          <small>Controls every Strudel sound played in chat.</small>
-        </settings-field>
-        <settings-toggle
-          :model-value="showEditButton"
-          label="Show edit button"
-          description="Shows edit actions on in-chat sound pills and Strudel code blocks."
-          :changed="editChanged"
-          @update:model-value="toggleEditButton"
-        ></settings-toggle>
-        <settings-toggle
-          :model-value="showSoundTab"
-          label="Show SOUND tab"
-          description="Adds the SOUND panel to the right sidebar."
-          :changed="soundTabChanged"
-          @update:model-value="toggleSoundTab"
-        ></settings-toggle>
-      </div>
-    `
-  };
-
   strudelSoundsTab.provide({ component: SoundPanel, when: () => settings.showSoundTab });
 
   const disposers = [
-    api.ui.registerSettingsPanel({ extension, component: StrudelSettings, order: 80 }),
+    api.ui.registerSettingsPanel({ extension, settings: settingsState, order: 80 }),
     api.tools.register(composeTool),
     api.events.on('messagesChanged', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];

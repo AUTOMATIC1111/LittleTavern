@@ -68,6 +68,7 @@ export async function setup(api, extension) {
     profile: ''
   });
   const profiles = reactive([]);
+  let profilesPromise = null;
   const profileState = reactive({
     loading: false,
     error: ''
@@ -330,20 +331,31 @@ export async function setup(api, extension) {
   }
 
   async function loadProfiles() {
-    if (profileState.loading) return;
-    profileState.loading = true;
-    profileState.error = '';
+    if (profilesPromise) return profilesPromise;
+    profilesPromise = (async () => {
+      profileState.loading = true;
+      profileState.error = '';
+      try {
+        await api.imagegen.refresh();
+        const available = api.imagegen.profiles()
+          .filter(profile => profile.available !== false)
+          .map(profile => ({ name: profile.name }));
+        profiles.splice(0, profiles.length, ...available);
+      } catch (error) {
+        profileState.error = error.message;
+      } finally {
+        profileState.loading = false;
+      }
+    })();
     try {
-      await api.imagegen.refresh();
-      const available = api.imagegen.profiles()
-        .filter(profile => profile.available !== false)
-        .map(profile => ({ name: profile.name }));
-      profiles.splice(0, profiles.length, ...available);
-    } catch (error) {
-      profileState.error = error.message;
+      return await profilesPromise;
     } finally {
-      profileState.loading = false;
+      profilesPromise = null;
     }
+  }
+
+  function profileOptions() {
+    return profiles.map(profile => ({ id: profile.name, label: profile.name }));
   }
 
   async function choose(image) {
@@ -571,64 +583,6 @@ export async function setup(api, extension) {
 
   let settingsDraft;
 
-  const BackgroundsSettings = {
-    template: `
-      <div class="backgrounds-settings">
-        <settings-toggle
-          :model-value="draft.blur"
-          label="Enable Blur"
-          description="Apply a blurred background behind the chat and sidebars."
-          :changed="changed('blur')"
-          @update:model-value="updateBlur"
-        ></settings-toggle>
-        <settings-field tag="label" label="Blur Strength" :changed="changed('blurStrength')">
-          <slider-input :model-value="draft.blurStrength" :min="0" :max="30" :step="1" unit="px" input-label="Blur Strength" @update:model-value="previewBlurStrength"></slider-input>
-        </settings-field>
-        <settings-field tag="label" label="Image generation profile" :changed="changed('profile')">
-          <select :value="draft.profile" :disabled="profileState.loading" aria-label="Background image generation profile" @change="chooseProfile">
-            <option value="">Select a profile</option>
-            <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
-          </select>
-          <small>Used by the Generate background button in the chat composer.</small>
-        </settings-field>
-        <p v-if="profileState.error" class="error">{{ profileState.error }}</p>
-        <p v-else-if="!profileState.loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
-      </div>
-    `,
-    computed: {
-      draft() {
-        return settingsDraft?.draft || { blur: blurState.enabled, blurStrength: blurState.strength, profile: state.profile };
-      },
-      profiles() {
-        return profiles;
-      },
-      profileState() {
-        return profileState;
-      }
-    },
-    methods: {
-      changed(path) {
-        return Boolean(settingsDraft?.changed(path));
-      },
-      updateBlur(value) {
-        if (!settingsDraft) return;
-        settingsDraft.draft.blur = value;
-      },
-      previewBlurStrength(value) {
-        if (!settingsDraft) return;
-        settingsDraft.draft.blurStrength = clampBlurStrength(value);
-      },
-      chooseProfile(event) {
-        if (!settingsDraft) return;
-        settingsDraft.draft.profile = event.target.value;
-      }
-    },
-    mounted() {
-      loadProfiles();
-    }
-  };
-
-
   const GenerateBackgroundButton = {
     template: `
       <button type="button" class="message-action backgrounds-generate" :disabled="disabled" title="Generate background" aria-label="Generate background" @click="run">
@@ -668,11 +622,6 @@ export async function setup(api, extension) {
     order: 11,
     when: () => api.imagegen.available.value
   });
-  const disposeSettings = api.ui.registerSettingsPanel({
-    extension,
-    component: BackgroundsSettings,
-    order: 31
-  });
   const disposePrompt = api.context.registerPrompt({
     id: 'backgrounds.prompt',
     label: 'Prompt for generating background',
@@ -696,7 +645,7 @@ export async function setup(api, extension) {
   } catch (error) {
     console.error('Failed to load selected background', error);
   }
-  settingsDraft = await api.settings.createDraft({
+  settingsDraft = await api.settings.define({
     id: extension.id,
     defaults: { blur: true, blurStrength: 12, profile: '' },
     normalize: value => ({
@@ -704,6 +653,37 @@ export async function setup(api, extension) {
       blurStrength: clampBlurStrength(value.blurStrength),
       profile: typeof value.profile === 'string' ? value.profile : ''
     }),
+    fields: [
+      {
+        path: 'blur',
+        label: 'Enable Blur',
+        type: 'boolean',
+        description: 'Apply a blurred background behind the chat and sidebars.'
+      },
+      {
+        path: 'blurStrength',
+        label: 'Blur Strength',
+        type: 'number',
+        min: 0,
+        max: 30,
+        step: 1,
+        integer: true,
+        unit: 'px'
+      },
+      {
+        path: 'profile',
+        label: 'Image generation profile',
+        type: 'text',
+        emptyLabel: 'Select a profile',
+        emptyText: 'No image generation profiles. Create one in Settings > Image generation > Profiles.',
+        hint: 'Used by the Generate background button in the chat composer.',
+        loadOptions: async () => {
+          await loadProfiles();
+          if (profileState.error) throw new Error(profileState.error);
+          return profileOptions();
+        }
+      }
+    ],
     onApply(value) {
       blurState.enabled = value.blur;
       blurState.strength = value.blurStrength;
@@ -714,6 +694,11 @@ export async function setup(api, extension) {
   blurState.enabled = settingsDraft.applied.blur;
   blurState.strength = settingsDraft.applied.blurStrength;
   state.profile = settingsDraft.applied.profile;
+  const disposeSettings = api.ui.registerSettingsPanel({
+    extension,
+    settings: settingsDraft,
+    order: 31
+  });
   try {
     await api.imagegen.refresh();
   } catch {}

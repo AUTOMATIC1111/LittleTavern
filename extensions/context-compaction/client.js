@@ -704,10 +704,124 @@ async function manualCompact(api) {
 
 export async function setup(api, extension) {
   clearCompactedHistory();
-  const settingsState = await api.settings.createDraft({
+
+  const ContextWindowStatus = {
+    template: `
+      <span class="compaction-window-status">
+        <span class="muted">{{ status }}</span>
+        <icon-button icon="icon-refresh" label="Detect context length again" :disabled="detectionState.status === 'loading'" @click="refresh"></icon-button>
+      </span>
+    `,
+    computed: {
+      detectionState() {
+        return detection;
+      },
+      status() {
+        if (detection.status === 'loading') return 'Detecting...';
+        if (detection.status === 'ready') return `Auto: ${detection.value}`;
+        if (detection.status === 'missing') return 'Not reported';
+        if (detection.status === 'error') return 'Detection failed';
+        return 'Not checked';
+      }
+    },
+    mounted() {
+      if (detection.status === 'idle') refreshDetection(api).catch(() => {});
+    },
+    methods: {
+      refresh() {
+        refreshDetection(api, true).catch(() => {});
+      }
+    }
+  };
+
+  const settingsState = await api.settings.define({
     id: extension.id,
     defaults: DEFAULTS,
-    normalize: normalizeSettings
+    normalize: normalizeSettings,
+    fields: [
+      {
+        path: 'automatic',
+        label: 'Automatic compaction',
+        type: 'boolean',
+        description: 'After a reply, summarize older messages once the trigger is reached and move the summary into the chat.'
+      },
+      {
+        path: 'triggerMode',
+        label: 'Trigger mode',
+        type: 'enum',
+        control: 'select',
+        options: [
+          { id: 'percent', label: 'Percentage of context window' },
+          { id: 'tokens', label: 'Absolute token count' },
+          { id: 'words', label: 'Absolute word count' }
+        ]
+      },
+      {
+        path: 'percentThreshold',
+        label: 'Compact at',
+        type: 'number',
+        min: 10,
+        max: 100,
+        step: 1,
+        integer: true,
+        unit: '%',
+        show: values => values.triggerMode === 'percent'
+      },
+      {
+        path: 'tokenThreshold',
+        label: 'Compact at token count',
+        type: 'number',
+        min: 1,
+        max: 200000,
+        step: 100,
+        integer: true,
+        show: values => values.triggerMode === 'tokens',
+        hint: 'Includes the system prompt, summary, and recent messages.'
+      },
+      {
+        path: 'wordThreshold',
+        label: 'Compact at word count',
+        type: 'number',
+        min: 1,
+        max: 200000,
+        step: 100,
+        integer: true,
+        show: values => values.triggerMode === 'words',
+        hint: 'Counts words in the prompt that would be sent to the model.'
+      },
+      {
+        path: 'keepMessages',
+        label: 'Keep recent character messages',
+        type: 'number',
+        min: 1,
+        max: 200,
+        step: 1,
+        integer: true,
+        hint: 'Latest character replies kept outside the summary, along with the user messages leading into them.'
+      },
+      {
+        path: 'minCharacterResponses',
+        label: 'Minimum character replies before compacting',
+        type: 'number',
+        min: 0,
+        max: 2000,
+        step: 1,
+        integer: true,
+        hint: 'Do not create a new summary until this many character replies have appeared after the previous summary. Set to 0 to disable.'
+      },
+      {
+        path: 'contextWindowOverride',
+        label: 'Context length fallback',
+        type: 'number',
+        min: 0,
+        max: 1000000,
+        step: 1000,
+        integer: true,
+        emptyAs: 0,
+        head: ContextWindowStatus,
+        hint: 'If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.'
+      }
+    ]
   });
   settings = settingsState.applied;
 
@@ -781,118 +895,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const SettingsPanel = {
-    template: `
-      <div class="compaction-settings">
-        <settings-toggle
-          :model-value="draft.automatic"
-          label="Automatic compaction"
-          description="After a reply, summarize older messages once the trigger is reached and move the summary into the chat."
-          :changed="changed('automatic')"
-          @update:model-value="setAutomatic"
-        ></settings-toggle>
-
-        <settings-field tag="label" label="Trigger mode" :changed="changed('triggerMode')">
-          <select :value="draft.triggerMode" aria-label="Trigger mode" @change="setMode">
-            <option value="percent">Percentage of context window</option>
-            <option value="tokens">Absolute token count</option>
-            <option value="words">Absolute word count</option>
-          </select>
-        </settings-field>
-
-        <settings-field v-if="draft.triggerMode === 'percent'" tag="label" label="Compact at" :changed="changed('percentThreshold')">
-          <slider-input :model-value="draft.percentThreshold" :min="10" :max="100" :step="1" unit="%" input-label="Context compaction percentage" @update:model-value="setPercent"></slider-input>
-        </settings-field>
-
-        <settings-field v-else-if="draft.triggerMode === 'tokens'" tag="label" label="Compact at token count" :changed="changed('tokenThreshold')">
-          <slider-input :model-value="draft.tokenThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction token threshold" @update:model-value="setTokens"></slider-input>
-          <small>Includes the system prompt, summary, and recent messages.</small>
-        </settings-field>
-
-        <settings-field v-else tag="label" label="Compact at word count" :changed="changed('wordThreshold')">
-          <slider-input :model-value="draft.wordThreshold" :min="1" :max="200000" :step="100" input-label="Context compaction word threshold" @update:model-value="setWords"></slider-input>
-          <small>Counts words in the prompt that would be sent to the model.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Keep recent character messages" :changed="changed('keepMessages')">
-          <slider-input :model-value="draft.keepMessages" :min="1" :max="200" :step="1" input-label="Character messages kept outside the summary" @update:model-value="setKeep"></slider-input>
-          <small>Latest character replies kept outside the summary, along with the user messages leading into them.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Minimum character replies before compacting" :changed="changed('minCharacterResponses')">
-          <slider-input :model-value="draft.minCharacterResponses" :min="0" :max="2000" :step="1" input-label="Minimum character replies since the previous summary" @update:model-value="setMinCharacterResponses"></slider-input>
-          <small>Do not create a new summary until this many character replies have appeared after the previous summary. Set to 0 to disable.</small>
-        </settings-field>
-
-        <settings-field class="compaction-window" label="Context length fallback" :changed="changed('contextWindowOverride')">
-          <template #head>
-            <span class="compaction-window-status">
-              <span class="muted">{{ windowStatus }}</span>
-              <icon-button
-                icon="icon-refresh"
-                label="Detect context length again"
-                :disabled="detectionState.status === 'loading'"
-                @click="refreshWindow"
-              ></icon-button>
-            </span>
-          </template>
-          <small>If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.</small>
-          <slider-input :model-value="draft.contextWindowOverride || null" :min="0" :max="1000000" :step="1000" input-label="Context length fallback" @update:model-value="setWindowOverride"></slider-input>
-        </settings-field>
-      </div>
-    `,
-    computed: {
-      draft() {
-        return settingsState.draft;
-      },
-      detectionState() {
-        return detection;
-      },
-      windowStatus() {
-        if (detection.status === 'loading') return 'Detecting...';
-        if (detection.status === 'ready') return `Auto: ${detection.value}`;
-        if (detection.status === 'missing') return 'Not reported';
-        if (detection.status === 'error') return 'Detection failed';
-        return 'Not checked';
-      }
-    },
-    mounted() {
-      if (detection.status === 'idle') refreshDetection(api).catch(() => {});
-    },
-    methods: {
-      changed(path) {
-        return settingsState.changed(path);
-      },
-      setAutomatic(value) {
-        settingsState.draft.automatic = value;
-      },
-      setMode(event) {
-        settingsState.draft.triggerMode = MODES.includes(event.target.value) ? event.target.value : DEFAULTS.triggerMode;
-      },
-      setPercent(value) {
-        settingsState.draft.percentThreshold = numberOr(value, DEFAULTS.percentThreshold, 1, 100);
-      },
-      setTokens(value) {
-        settingsState.draft.tokenThreshold = numberOr(value, DEFAULTS.tokenThreshold, 1, 100000000);
-      },
-      setWords(value) {
-        settingsState.draft.wordThreshold = numberOr(value, DEFAULTS.wordThreshold, 1, 100000000);
-      },
-      setKeep(value) {
-        settingsState.draft.keepMessages = Math.round(numberOr(value, DEFAULTS.keepMessages, 1, 200));
-      },
-      setMinCharacterResponses(value) {
-        settingsState.draft.minCharacterResponses = Math.round(numberOr(value, DEFAULTS.minCharacterResponses, 0, 2000));
-      },
-      setWindowOverride(value) {
-        settingsState.draft.contextWindowOverride = Math.round(numberOr(value, 0, 0, 1000000));
-      },
-      refreshWindow() {
-        refreshDetection(api, true).catch(() => {});
-      }
-    }
-  };
-
   const disposers = [
     api.ui.registerActionButton({
       id: 'context-compaction.compact',
@@ -919,7 +921,7 @@ export async function setup(api, extension) {
     }),
     api.ui.registerSettingsPanel({
       extension,
-      component: SettingsPanel,
+      settings: settingsState,
       order: 30
     }),
     settingsState.dispose,

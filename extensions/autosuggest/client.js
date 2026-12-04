@@ -105,7 +105,7 @@ export async function setup(api, extension) {
   let directionPanel = null;
   let directionReady = false;
 
-  const settingsDraft = await api.settings.createDraft({
+  const settingsDraft = await api.settings.define({
     id: extension.id,
     defaults: { autoRequest: true, clickAction: 'none', showSeparateReasoning: false, count: 4 },
     normalize: value => {
@@ -118,7 +118,43 @@ export async function setup(api, extension) {
         showSeparateReasoning: value.showSeparateReasoning === true,
         count: Number.isFinite(count) ? Math.min(10, Math.max(1, count)) : 4
       };
-    }
+    },
+    fields: [
+      {
+        path: 'autoRequest',
+        label: 'Automatic suggestions request',
+        type: 'boolean',
+        description: 'When on, a reply without suggestions triggers a separate request to generate them.'
+      },
+      {
+        path: 'count',
+        label: 'Suggestions per reply',
+        type: 'number',
+        min: 1,
+        max: 10,
+        step: 1,
+        integer: true
+      },
+      {
+        path: 'clickAction',
+        label: 'When a direction is clicked',
+        type: 'enum',
+        control: 'select',
+        options: [
+          { id: 'none', label: 'Nothing' },
+          { id: 'compose', label: 'Put in chatbox' },
+          { id: 'composeSend', label: 'Put in chatbox and send' },
+          { id: 'impersonate', label: 'Impersonate with direction' }
+        ],
+        hint: 'Nothing leaves the pills static. Impersonate writes a user-style reply from the direction and leaves it in the chatbox without sending.'
+      },
+      {
+        path: 'showSeparateReasoning',
+        label: 'Show reasoning for separate suggestions',
+        type: 'boolean',
+        description: 'Shows the model reasoning above the composer while a separate suggestion request runs. Off by default.'
+      }
+    ]
   });
 
   function clearStreaming() {
@@ -444,81 +480,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const SettingsPanel = {
-    template: `
-      <div class="autosuggest-settings">
-        <settings-toggle
-          :model-value="autoRequest"
-          label="Automatic suggestions request"
-          description="When on, a reply without suggestions triggers a separate request to generate them."
-          :changed="autoRequestChanged"
-          @update:model-value="toggleAutoRequest"
-        ></settings-toggle>
-        <settings-field tag="label" label="Suggestions per reply" :changed="countChanged">
-          <slider-input :model-value="count" :min="1" :max="10" :step="1" input-label="Suggestions per reply" @update:model-value="setCount"></slider-input>
-        </settings-field>
-        <settings-field tag="label" label="When a direction is clicked" :changed="clickChanged">
-          <select :value="clickAction" aria-label="Direction click action" @change="chooseClick">
-            <option value="none">Nothing</option>
-            <option value="compose">Put in chatbox</option>
-            <option value="composeSend">Put in chatbox and send</option>
-            <option value="impersonate">Impersonate with direction</option>
-          </select>
-          <small>Nothing leaves the pills static. Impersonate writes a user-style reply from the direction and leaves it in the chatbox without sending.</small>
-        </settings-field>
-        <settings-toggle
-          :model-value="showReasoning"
-          label="Show reasoning for separate suggestions"
-          description="Shows the model's reasoning above the composer while a separate suggestion request runs. Off by default."
-          :changed="reasoningChanged"
-          @update:model-value="toggleReasoning"
-        ></settings-toggle>
-      </div>
-    `,
-    computed: {
-      autoRequest() {
-        return settingsDraft.draft.autoRequest;
-      },
-      autoRequestChanged() {
-        return settingsDraft.changed('autoRequest');
-      },
-      count() {
-        return settingsDraft.draft.count;
-      },
-      countChanged() {
-        return settingsDraft.changed('count');
-      },
-      clickAction() {
-        return settingsDraft.draft.clickAction;
-      },
-      clickChanged() {
-        return settingsDraft.changed('clickAction');
-      },
-      showReasoning() {
-        return settingsDraft.draft.showSeparateReasoning;
-      },
-      reasoningChanged() {
-        return settingsDraft.changed('showSeparateReasoning');
-      }
-    },
-    methods: {
-      toggleAutoRequest(value) {
-        settingsDraft.draft.autoRequest = value;
-      },
-      setCount(value) {
-        const count = Number.parseInt(String(value ?? ''), 10);
-        if (!Number.isFinite(count)) return;
-        settingsDraft.draft.count = Math.min(10, Math.max(1, count));
-      },
-      chooseClick(event) {
-        settingsDraft.draft.clickAction = event.target.value;
-      },
-      toggleReasoning(value) {
-        settingsDraft.draft.showSeparateReasoning = value;
-      }
-    }
-  };
-
   const disposers = [
     api.messages.registerSwipeExtraKey('autosuggest'),
     api.context.registerPrompt({
@@ -585,7 +546,7 @@ export async function setup(api, extension) {
       component: StreamingPills,
       order: 30
     }),
-    api.ui.registerSettingsPanel({ extension, component: SettingsPanel, order: 40 }),
+    api.ui.registerSettingsPanel({ extension, settings: settingsDraft, order: 40 }),
     api.events.on('chatOpened', payload => {
       resetSession();
       rememberMessages(payload?.messages);

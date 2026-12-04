@@ -161,10 +161,71 @@ const BreakTab = {
 };
 
 export async function setup(api, extension) {
-  const settings = await api.settings.createDraft({
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: DEFAULT_SETTINGS,
-    normalize: normalizeSettings
+    normalize: normalizeSettings,
+    fields: [
+      {
+        path: 'enabled',
+        label: 'Enable cache alerts',
+        type: 'boolean',
+        description: 'Watch the prompt sent for every generation request and report when it no longer shares a cached prefix with a similar recent request.'
+      },
+      {
+        path: 'maxRequests',
+        label: 'Requests kept',
+        type: 'number',
+        min: 1,
+        max: 100,
+        step: 1,
+        integer: true,
+        hint: 'How many recent requests to keep in memory for comparison.'
+      },
+      {
+        path: 'minChars',
+        label: 'Minimum context characters',
+        type: 'number',
+        min: 0,
+        max: 500000,
+        step: 1000,
+        integer: true,
+        hint: 'Ignore requests shorter than this. Applies to both the new request and stored baselines.'
+      },
+      {
+        path: 'breakPercent',
+        label: 'Minimum cache loss',
+        type: 'number',
+        min: 1,
+        max: 100,
+        step: 1,
+        integer: true,
+        unit: '%',
+        hint: 'Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.'
+      },
+      {
+        path: 'similarityPercent',
+        label: 'Minimum similarity',
+        type: 'number',
+        min: 1,
+        max: 100,
+        step: 1,
+        integer: true,
+        unit: '%',
+        hint: 'Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.'
+      },
+      {
+        path: 'ttlMinutes',
+        label: 'Request lifetime',
+        type: 'number',
+        min: 1,
+        max: 120,
+        step: 1,
+        integer: true,
+        unit: 'min',
+        hint: 'Minutes before a stored request is treated as too old to compare.'
+      }
+    ]
   });
   const entries = [];
 
@@ -203,68 +264,11 @@ export async function setup(api, extension) {
     if (result.decision === 'alert') alert(result, now);
   }
 
-  const SettingsPanel = {
-    template: `
-      <div class="cache-alert-settings">
-        <settings-toggle
-          :model-value="draft.enabled"
-          label="Enable cache alerts"
-          description="Watch the prompt sent for every generation request and report when it no longer shares a cached prefix with a similar recent request."
-          :changed="changed('enabled')"
-          @update:model-value="setEnabled"
-        ></settings-toggle>
-
-        <settings-field tag="label" label="Requests kept" :changed="changed('maxRequests')">
-          <slider-input :model-value="draft.maxRequests" :min="1" :max="100" :step="1" input-label="Requests kept" @update:model-value="setInteger('maxRequests', $event, 1, 100)"></slider-input>
-          <small>How many recent requests to keep in memory for comparison.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Minimum context characters" :changed="changed('minChars')">
-          <slider-input :model-value="draft.minChars" :min="0" :max="500000" :step="1000" input-label="Minimum context characters" @update:model-value="setInteger('minChars', $event, 0, 500000)"></slider-input>
-          <small>Ignore requests shorter than this. Applies to both the new request and stored baselines.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Minimum cache loss" :changed="changed('breakPercent')">
-          <slider-input :model-value="draft.breakPercent" :min="1" :max="100" :step="1" unit="%" input-label="Minimum cache loss percentage" @update:model-value="setInteger('breakPercent', $event, 1, 100)"></slider-input>
-          <small>Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Minimum similarity" :changed="changed('similarityPercent')">
-          <slider-input :model-value="draft.similarityPercent" :min="1" :max="100" :step="1" unit="%" input-label="Minimum similarity percentage" @update:model-value="setInteger('similarityPercent', $event, 1, 100)"></slider-input>
-          <small>Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Request lifetime" :changed="changed('ttlMinutes')">
-          <slider-input :model-value="draft.ttlMinutes" :min="1" :max="120" :step="1" unit="min" input-label="Request lifetime in minutes" @update:model-value="setInteger('ttlMinutes', $event, 1, 120)"></slider-input>
-          <small>Minutes before a stored request is treated as too old to compare.</small>
-        </settings-field>
-      </div>
-    `,
-    computed: {
-      draft() {
-        return settings.draft;
-      }
-    },
-    methods: {
-      changed(path) {
-        return settings.changed(path);
-      },
-      setEnabled(value) {
-        settings.draft.enabled = value;
-      },
-      setInteger(key, value, min, max) {
-        const number = Number(value);
-        if (!Number.isFinite(number)) return;
-        settings.draft[key] = Math.min(max, Math.max(min, Math.round(number)));
-      }
-    }
-  };
-
   const disposers = [
     api.events.on('requestPrepared', watchRequest),
     api.ui.registerSettingsPanel({
       extension,
-      component: SettingsPanel,
+      settings,
       keywords: 'cache loss minimum cache loss context characters similarity request lifetime',
       order: 50
     }),

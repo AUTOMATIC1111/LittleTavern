@@ -349,7 +349,7 @@ function randomSeed() {
 export async function setup(extensionApi, extension) {
   api = extensionApi;
 
-  const settingsDraft = await api.settings.createDraft({
+  const settingsDraft = await api.settings.define({
     id: extension.id,
     defaults: { emotionsText: DEFAULT_EMOTIONS_TEXT },
     normalize: value => {
@@ -358,35 +358,33 @@ export async function setup(extensionApi, extension) {
         emotionsText,
         labelList: emotionLabelList(emotionsText)
       };
-    }
+    },
+    fields: [
+      {
+        path: 'emotionsText',
+        label: 'Emotion list',
+        type: 'textarea',
+        rows: 24,
+        hint: 'One emotion per line. Write label or label: prompt addition. A bare label is also used as the prompt addition. The default list has 28 emotions. The prompt only offers labels that already have an image for the character or group participant.'
+      }
+    ]
   });
 
   const SettingsPanel = {
-    template: `
-      <div class="emotions-settings">
-        <settings-field tag="label" label="Emotion list" :changed="changed">
-          <textarea v-model="text" rows="24" spellcheck="false" aria-label="Emotion list"></textarea>
-          <small>One emotion per line. Write <code>label</code> or <code>label: prompt addition</code>. A bare label is also used as the prompt addition. The default list has 28 emotions. The prompt only offers labels that already have an image for the character or group participant.</small>
-        </settings-field>
-        <p class="muted">{{ count }} emotions configured.</p>
-      </div>
-    `,
+    setup() {
+      return { settingsDraft };
+    },
     computed: {
-      text: {
-        get() {
-          return settingsDraft.draft.emotionsText;
-        },
-        set(value) {
-          settingsDraft.draft.emotionsText = String(value ?? '');
-        }
-      },
-      changed() {
-        return settingsDraft.changed('emotionsText');
-      },
       count() {
         return parseEmotionConfig(settingsDraft.draft.emotionsText).length;
       }
-    }
+    },
+    template: `
+      <div class="emotions-settings">
+        <settings-fields :settings="settingsDraft"></settings-fields>
+        <p class="muted">{{ count }} emotions configured.</p>
+      </div>
+    `
   };
 
   const EmotionTab = {
@@ -1069,6 +1067,7 @@ export async function setup(extensionApi, extension) {
     api.ui.registerSettingsPanel({
       extension,
       component: SettingsPanel,
+      settings: settingsDraft,
       order: 60
     }),
     api.context.registerBlock({

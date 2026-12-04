@@ -96,7 +96,93 @@ export async function createVoiceExtension(api, extension, deps = {}) {
   let downloadAnnounced = false;
   let audioPrompted = false;
 
-  const settings = await api.settings.createDraft({
+  const firefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
+  const deviceOptions = [
+    { id: 'auto', label: 'Auto' },
+    { id: 'cpu', label: 'CPU' }
+  ];
+  if (typeof navigator !== 'undefined' && navigator.gpu) deviceOptions.push({ id: 'webgpu', label: 'WebGPU' });
+  const deviceHint = firefox
+    ? 'Auto uses the CPU in Firefox: this engine takes about 80 seconds to compile its WebGPU shaders in Firefox, so the CPU starts far sooner. Pick WebGPU to wait it out anyway.'
+    : 'Auto uses WebGPU when the browser offers it and the CPU otherwise.';
+
+  const VoiceSelect = {
+    props: {
+      value: { type: String, default: '' },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    data() {
+      return {
+        loading: !state.voices.length,
+        error: ''
+      };
+    },
+    computed: {
+      groups() {
+        return groupVoices(state.voices);
+      }
+    },
+    mounted() {
+      this.load();
+    },
+    methods: {
+      async load() {
+        if (state.voices.length) {
+          this.loading = false;
+          return;
+        }
+        this.loading = true;
+        this.error = '';
+        try {
+          await ensureCatalog();
+          if (!state.voices.length && state.catalogError) this.error = state.catalogError;
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.loading = false;
+        }
+      },
+      choose(event) {
+        this.$emit('update:modelValue', event.target.value);
+      }
+    },
+    template: `
+      <div>
+        <select :value="value" :disabled="loading" :aria-label="field.label" @change="choose">
+          <option value="">{{ field.emptyLabel || 'Default' }}</option>
+          <optgroup v-for="group in groups" :key="group.locale" :label="group.label">
+            <option v-for="voice in group.voices" :key="voice.name" :value="voice.name">{{ voice.name }}{{ voice.gender ? ' (' + voice.gender + ')' : '' }}</option>
+          </optgroup>
+        </select>
+        <p v-if="error" class="phonon-error">{{ error }}</p>
+      </div>
+    `
+  };
+
+  const VolumeControl = {
+    props: {
+      value: { type: Number, default: 0.8 },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    computed: {
+      percent() {
+        return Math.round(Number(this.value) * 100);
+      }
+    },
+    methods: {
+      set(value) {
+        if (value === '' || value === null || value === undefined) return;
+        this.$emit('update:modelValue', clamp(Number(value) / 100, 0, 1, 0.8));
+      }
+    },
+    template: `<slider-input :model-value="percent" :min="0" :max="100" :step="5" unit="%" input-label="Speech volume" @update:model-value="set"></slider-input>`
+  };
+
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: {
       voice: '',
@@ -112,6 +198,47 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       autoRead: value.autoRead === true,
       device: value.device === 'cpu' || value.device === 'webgpu' ? value.device : 'auto'
     }),
+    fields: [
+      {
+        path: 'voice',
+        label: 'Default voice',
+        type: 'custom',
+        emptyLabel: 'Default',
+        hint: 'Catalog voices download when first used. Leave empty to use the model default.',
+        panelControl: VoiceSelect,
+        quickControl: VoiceSelect
+      },
+      {
+        path: 'authorVoice',
+        label: 'Author\'s voice',
+        type: 'custom',
+        emptyLabel: 'Default',
+        hint: 'Default reads the whole message in one voice. Pick a different voice to read quoted dialogue in the character\'s voice and everything outside quotes in this one.',
+        panelControl: VoiceSelect,
+        quickControl: VoiceSelect
+      },
+      {
+        path: 'volume',
+        label: 'Volume',
+        type: 'custom',
+        panelControl: VolumeControl,
+        quickControl: VolumeControl
+      },
+      {
+        path: 'device',
+        label: 'Device',
+        type: 'enum',
+        control: 'select',
+        options: deviceOptions,
+        hint: deviceHint
+      },
+      {
+        path: 'autoRead',
+        label: 'Read new messages',
+        type: 'boolean',
+        description: 'Speaks each new character reply when the chat is visible.'
+      }
+    ],
     onApply(value) {
       if (state.engine && loadedDevice !== value.device) {
         stopPlayback();
@@ -487,22 +614,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         },
         test() {
           testVoice();
-        },
-        setVoice(event) {
-          settings.draft.voice = event.target.value;
-        },
-        setAuthorVoice(event) {
-          settings.draft.authorVoice = event.target.value;
-        },
-        setVolumePercent(value) {
-          if (value === '' || value === null || value === undefined) return;
-          settings.draft.volume = clamp(Number(value) / 100, 0, 1, 0.8);
-        },
-        setDevice(event) {
-          settings.draft.device = event.target.value;
-        },
-        toggleAutoRead(value) {
-          settings.draft.autoRead = value;
         }
       };
     },
@@ -511,9 +622,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       ensureCatalog();
     },
     computed: {
-      firefox() {
-        return typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
-      },
       libraryInstalled() {
         return state.library?.installed === true;
       },
@@ -546,18 +654,12 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         if (state.engine) {
           if (state.info?.device === 'webgpu') return 'Running on the GPU through WebGPU.';
           if (state.info?.threads === 1 && state.info?.threadsReason) {
-            const faster = this.firefox ? '' : ' WebGPU is faster where the browser offers it.';
+            const faster = firefox ? '' : ' WebGPU is faster where the browser offers it.';
             return `${state.info.threadsReason}.${faster}`;
           }
           return 'Running on the CPU through WebAssembly.';
         }
         return 'Phonon 31M English, about 65 MB, Apache 2.0. Downloads once and stays in the browser cache.';
-      },
-      deviceNote() {
-        if (this.firefox) {
-          return 'Auto uses the CPU in Firefox: this engine takes about 80 seconds to compile its WebGPU shaders in Firefox, so the CPU starts far sooner. Pick WebGPU to wait it out anyway.';
-        }
-        return 'Auto uses WebGPU when the browser offers it and the CPU otherwise.';
       },
       engineButtonLabel() {
         if (this.libraryInstalling) return 'Installing...';
@@ -567,29 +669,8 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         if (state.loading) return state.progressLabel || 'Preparing...';
         return state.engine ? 'Model ready' : 'Download and prepare';
       },
-      voiceGroups() {
-        return groupVoices(state.voices);
-      },
-      volumePercent() {
-        return Math.round(settings.draft.volume * 100);
-      },
-      deviceOptions() {
-        const options = [
-          { value: 'auto', label: 'Auto' },
-          { value: 'cpu', label: 'CPU' }
-        ];
-        if (typeof navigator !== 'undefined' && navigator.gpu) {
-          options.push({ value: 'webgpu', label: 'WebGPU' });
-        }
-        return options;
-      },
       testLabel() {
         return state.testing ? 'Stop test' : 'Test voice';
-      },
-      voiceNote() {
-        if (state.catalogLoading) return 'Loading the voice catalog.';
-        if (state.catalogError) return state.catalogError;
-        return 'Catalog voices download when first used. Leave empty to use the model default.';
       }
     },
     template: `
@@ -621,45 +702,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
           </div>
         </div>
 
-        <settings-field tag="label" label="Default voice" :changed="settings.changed('voice')">
-          <select :value="settings.draft.voice" aria-label="Default voice" :disabled="state.catalogLoading" @change="setVoice">
-            <option value="">Default</option>
-            <optgroup v-for="group in voiceGroups" :key="group.locale" :label="group.label">
-              <option v-for="voice in group.voices" :key="voice.name" :value="voice.name">{{ voice.name }}{{ voice.gender ? ' (' + voice.gender + ')' : '' }}</option>
-            </optgroup>
-          </select>
-          <small>{{ voiceNote }}</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Author's voice" :changed="settings.changed('authorVoice')">
-          <select :value="settings.draft.authorVoice" aria-label="Author's voice" :disabled="state.catalogLoading" @change="setAuthorVoice">
-            <option value="">Default</option>
-            <optgroup v-for="group in voiceGroups" :key="group.locale" :label="group.label">
-              <option v-for="voice in group.voices" :key="voice.name" :value="voice.name">{{ voice.name }}{{ voice.gender ? ' (' + voice.gender + ')' : '' }}</option>
-            </optgroup>
-          </select>
-          <small>Default reads the whole message in one voice. Pick a different voice to read quoted dialogue in the character's voice and everything outside quotes in this one.</small>
-        </settings-field>
-
-        <settings-field tag="label" label="Volume" :changed="settings.changed('volume')">
-          <slider-input :model-value="volumePercent" :min="0" :max="100" :step="5" unit="%" input-label="Speech volume" @update:model-value="setVolumePercent"></slider-input>
-        </settings-field>
-
-        <settings-field tag="label" label="Device" :changed="settings.changed('device')">
-          <select :value="settings.draft.device" aria-label="Speech device" @change="setDevice">
-            <option v-for="option in deviceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-          <small>{{ deviceNote }}</small>
-        </settings-field>
-
-        <settings-toggle
-          :model-value="settings.draft.autoRead"
-          label="Read new messages"
-          description="Speaks each new character reply when the chat is visible."
-          :changed="settings.changed('autoRead')"
-          @update:model-value="toggleAutoRead"
-        ></settings-toggle>
-
+        <settings-fields :settings="settings"></settings-fields>
         <p v-if="state.error" class="phonon-error">{{ state.error }}</p>
       </div>
     `
@@ -752,6 +795,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     api.ui.registerSettingsPanel({
       extension,
       component: SettingsPanel,
+      settings,
       order: 76
     }),
     api.ui.registerAnchor({

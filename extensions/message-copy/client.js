@@ -33,12 +33,24 @@ async function writeClipboard(text) {
 }
 
 export async function setup(api, extension) {
-  const settings = await api.settings.createDraft({
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: { format: 'markdown' },
     normalize: value => ({
       format: value.format === 'plaintext' ? 'plaintext' : 'markdown'
-    })
+    }),
+    fields: [
+      {
+        path: 'format',
+        label: 'Copy format',
+        type: 'enum',
+        description: 'Choose how message text is copied to the clipboard.',
+        options: [
+          { id: 'markdown', label: 'Markdown' },
+          { id: 'plaintext', label: 'Plain text' }
+        ]
+      }
+    ]
   });
 
   async function copyMessage(message) {
@@ -66,31 +78,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const CopySettings = {
-    template: `
-      <settings-field tag="label" label="Copy format" :changed="changed">
-        <select :value="format" aria-label="Copy format" @change="setFormat">
-          <option value="markdown">Markdown</option>
-          <option value="plaintext">Plain text</option>
-        </select>
-        <small>Choose how message text is copied to the clipboard.</small>
-      </settings-field>
-    `,
-    computed: {
-      format() {
-        return settings.draft.format;
-      },
-      changed() {
-        return settings.changed('format');
-      }
-    },
-    methods: {
-      setFormat(event) {
-        settings.draft.format = event.target.value === 'plaintext' ? 'plaintext' : 'markdown';
-      }
-    }
-  };
-
   const disposers = [
     api.ui.registerActionButton({
       id: 'message-copy.button',
@@ -103,7 +90,7 @@ export async function setup(api, extension) {
     }),
     api.ui.registerSettingsPanel({
       extension,
-      component: CopySettings,
+      settings,
       category: 'chat',
       order: 20
     }),

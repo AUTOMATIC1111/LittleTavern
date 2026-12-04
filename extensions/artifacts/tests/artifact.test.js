@@ -583,12 +583,13 @@ test('setup registers a minimum text size setting', async () => {
         }
       },
       settings: {
-        async createDraft(options) {
+        async define(options) {
           drafts.push(options);
           const applied = { ...options.defaults };
           return {
             applied,
             draft: { ...applied },
+            fields: options.fields,
             changed() {
               return false;
             },
@@ -609,11 +610,9 @@ test('setup registers a minimum text size setting', async () => {
     assert.deepEqual(drafts[0].normalize({ styleChoices: 3.7 }), { autoFit: true, minFontSize: '6pt', styleChoices: 3 });
     assert.equal(panels.length, 1);
     assert.equal(panels[0].order, 45);
-    assert.match(panels[0].component.template, /Shrink body text to fit/);
-    assert.match(panels[0].component.template, /Minimum text size/);
-    assert.match(panels[0].component.template, /Style alternatives/);
-    assert.match(panels[0].component.template, /type="text"/);
-    assert.equal(panels[0].component.template.includes('slider-input'), true);
+    assert.deepEqual(panels[0].settings.fields.map(field => field.path), ['autoFit', 'minFontSize', 'styleChoices']);
+    assert.equal(panels[0].settings.fields[1].type, 'text');
+    assert.equal(panels[0].settings.fields[2].min, 0);
     dispose();
   } finally {
     globalThis.fetch = original;

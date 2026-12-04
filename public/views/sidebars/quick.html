@@ -10,8 +10,13 @@
                 <input type="checkbox" :checked="entry.value === true" :aria-label="entry.label" @change="setQuickCore(entry, $event.target.checked)">
                 <span class="quick-entry-label">{{ entry.label }}</span>
               </label>
+              <label v-else-if="entry.kind === 'extension' && entry.field.type === 'boolean'" class="quick-check">
+                <input type="checkbox" :checked="entry.value === true" :aria-label="entry.label" @change="setQuickExtension(entry, $event.target.checked)">
+                <span class="quick-entry-label">{{ entry.label }}</span>
+              </label>
               <span v-else class="quick-entry-label">{{ entry.label }}</span>
               <span v-if="entry.kind === 'core' && entry.setting.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.setting.unit }}</span>
+              <span v-if="entry.kind === 'extension' && entry.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.unit }}</span>
               <quick-pin :setting-id="entry.id" :label="entry.label"></quick-pin>
             </div>
             <template v-if="entry.kind === 'core' && entry.setting.kind !== 'boolean'">
@@ -19,6 +24,7 @@
               <slider-input v-else-if="entry.setting.slider" :model-value="entry.value" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :input-label="entry.label" @update:model-value="setQuickCore(entry, $event)"></slider-input>
               <input v-else type="number" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :value="entry.value" :aria-label="entry.label" @change="commitQuickCore(entry, $event)">
             </template>
+            <settings-control v-else-if="entry.kind === 'extension' && entry.field.type !== 'boolean'" :field="entry.field" :value="entry.value" :settings="entry.settings" surface="quick" @update:model-value="setQuickExtension(entry, $event)"></settings-control>
             <editable-picker v-else-if="entry.kind === 'model'" :model-value="entry.value" :load-options="loadQuickProviderModelOptions" :source-key="quickModelSourceKey" :can-refresh="quickActiveProviderSupportsModelListing" placeholder="Server default" input-label="Model" @update:model-value="setQuickModel" @commit="flushQuickModel" @error="showError($event, 'Models not loaded')"></editable-picker>
             <segmented-control v-else-if="entry.kind === 'merge'" :model-value="entry.value" :options="entry.options" :label="entry.label" large class="quick-segmented" @update:model-value="setQuickMerge(entry.part, $event)"></segmented-control>
             <request-parameter-field v-else-if="entry.kind === 'param'" :field="entry.field" :model-value="quickDraftEditorValue(entry)" :show-label="false" :show-pin="false" :invalid="quickParamInvalid(entry)" @update:model-value="setQuickDraft(entry, $event)" @commit="flushQuickParam(entry)"></request-parameter-field>

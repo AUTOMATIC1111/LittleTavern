@@ -115,7 +115,7 @@ test('loads the stored default note style and normalizes missing names', async (
   });
   try {
     const panel = settingsPanels.find(item => item.id === 'extension:notes');
-    assert.equal(panel.component.computed.selectedName.call({}), 'Thermal Paper Receipt');
+    assert.equal(panel.settings.applied.defaultStyle, 'Thermal Paper Receipt');
   } finally {
     await handle.close();
   }
@@ -126,7 +126,7 @@ test('loads the stored default note style and normalizes missing names', async (
   });
   try {
     const panel = settingsPanels.find(item => item.id === 'extension:notes');
-    assert.equal(panel.component.computed.selectedName.call({}), DEFAULT_STYLE_NAME);
+    assert.equal(panel.settings.applied.defaultStyle, DEFAULT_STYLE_NAME);
   } finally {
     await handle.close();
     await harness.dispose();

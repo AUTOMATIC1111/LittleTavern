@@ -234,6 +234,7 @@ export const appOptions = {
       quickProviderSaving: {},
       quickDrafts: {},
       quickDraftTimers: {},
+      quickExtensionTimers: {},
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -466,6 +467,7 @@ export const appOptions = {
     for (const timer of Object.values(this.quickProviderTimers || {})) clearTimeout(timer);
     this.flushQuickSaves();
     this.clearQuickDrafts();
+    this.clearQuickExtensionTimers();
     this.clearPendingAvatarUpload();
   },
   methods: {

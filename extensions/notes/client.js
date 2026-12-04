@@ -117,10 +117,88 @@ export async function setup(api, extension) {
     console.error('Failed to load note settings', error);
   }
 
-  const settingsState = await api.settings.createDraft({
+  const NoteStyleGrid = {
+    props: {
+      value: { type: String, default: '' },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    computed: {
+      styles() {
+        return NOTE_STYLES;
+      },
+      selectedName() {
+        return this.value;
+      }
+    },
+    methods: {
+      choose(name) {
+        this.$emit('update:modelValue', name);
+      }
+    },
+    template: `
+      <div class="notes-settings">
+        <p class="settings-panel-current">Currently selected: {{ selectedName }}</p>
+        <div class="note-style-grid">
+          <div
+            v-for="item in styles"
+            :key="item.cls"
+            class="note-style-choice"
+            :class="{ selected: item.name === selectedName }"
+            role="button"
+            tabindex="0"
+            :aria-pressed="item.name === selectedName ? 'true' : 'false'"
+            @click="choose(item.name)"
+            @keydown.enter.prevent="choose(item.name)"
+            @keydown.space.prevent="choose(item.name)"
+          >
+            <div class="message-note" :class="item.cls">
+              <div class="message-note-inner">{{ item.name }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `
+  };
+
+  const NoteStyleSelect = {
+    props: {
+      value: { type: String, default: '' },
+      field: { type: Object, default: null },
+      settings: { type: Object, default: null }
+    },
+    emits: ['update:modelValue'],
+    computed: {
+      styles() {
+        return NOTE_STYLES;
+      }
+    },
+    methods: {
+      choose(event) {
+        this.$emit('update:modelValue', event.target.value);
+      }
+    },
+    template: `
+      <select :value="value" aria-label="Default note style" @change="choose">
+        <option v-for="item in styles" :key="item.cls" :value="item.name">{{ item.name }}</option>
+      </select>
+    `
+  };
+
+  const settingsState = await api.settings.define({
     id: extension.id,
     defaults: { defaultStyle: initialDefaultStyle },
     normalize: value => ({ defaultStyle: normalizeDefaultStyle(value.defaultStyle) }),
+    fields: [
+      {
+        path: 'defaultStyle',
+        label: 'Default note style',
+        type: 'custom',
+        panelControl: NoteStyleGrid,
+        quickControl: NoteStyleSelect
+      }
+    ],
     async save(value) {
       baseData = { ...baseData, defaultNoteStyle: value.defaultStyle };
       await api.storage.set(extension.id, baseData);
@@ -542,51 +620,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const NotesSettings = {
-    template: `
-      <div class="notes-settings">
-        <settings-field class="settings-panel-head" :changed="changed">
-          <h3>Default note style</h3>
-          <p class="settings-panel-current">Currently selected: {{ selectedName }}</p>
-          <div class="note-style-grid">
-            <div
-              v-for="item in styles"
-              :key="item.cls"
-              class="note-style-choice"
-              :class="{ selected: item.name === selectedName }"
-              role="button"
-              tabindex="0"
-              :aria-pressed="item.name === selectedName ? 'true' : 'false'"
-              @click="choose(item.name)"
-              @keydown.enter.prevent="choose(item.name)"
-              @keydown.space.prevent="choose(item.name)"
-            >
-              <div class="message-note" :class="item.cls">
-                <div class="message-note-inner">{{ item.name }}</div>
-              </div>
-            </div>
-          </div>
-        </settings-field>
-      </div>
-    `,
-    computed: {
-      styles() {
-        return NOTE_STYLES;
-      },
-      selectedName() {
-        return settingsState.draft.defaultStyle;
-      },
-      changed() {
-        return settingsState.changed('defaultStyle');
-      }
-    },
-    methods: {
-      choose(name) {
-        settingsState.draft.defaultStyle = name;
-      }
-    }
-  };
-
   notesTab.provide({ component: NotesPanel, when: () => state.notes.length > 0 });
 
   const disposers = [
@@ -608,7 +641,7 @@ export async function setup(api, extension) {
     }),
     api.ui.registerSettingsPanel({
       extension,
-      component: NotesSettings,
+      settings: settingsState,
       order: 40
     }),
     api.chat.registerFlush({ id: FLUSH_ID, flush: flushAll }),

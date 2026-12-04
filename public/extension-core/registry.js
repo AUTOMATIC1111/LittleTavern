@@ -40,7 +40,7 @@ function tabList(placement) {
   throw new Error(`Unknown tab placement: ${placement}`);
 }
 
-function register(list, item) {
+function register(list, item, { requireComponent = true } = {}) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
     throw new Error('Extension item must be an object');
   }
@@ -50,9 +50,11 @@ function register(list, item) {
   if (list.some(existing => existing.id === item.id)) {
     throw new Error(`Duplicate extension item id: ${item.id}`);
   }
-  const componentType = typeof item.component;
-  if ((componentType !== 'object' || !item.component) && componentType !== 'function') {
-    throw new Error('Extension item component is required');
+  if (requireComponent) {
+    const componentType = typeof item.component;
+    if ((componentType !== 'object' || !item.component) && componentType !== 'function') {
+      throw new Error('Extension item component is required');
+    }
   }
   if (item.when !== undefined && typeof item.when !== 'function') {
     throw new Error('Extension item when must be a function');
@@ -246,8 +248,12 @@ export function registerSettingsPanel(item) {
     keywords,
     category: typeof item.category === 'string' ? item.category.trim() : '',
     component: item.component,
+    settings: item.settings || null,
+    fields: Array.isArray(item.fields)
+      ? item.fields
+      : (Array.isArray(item.settings?.fields) ? item.settings.fields : null),
     order: item.order
-  });
+  }, { requireComponent: Boolean(item.component) });
 }
 
 export function registerMessageBody(item) {

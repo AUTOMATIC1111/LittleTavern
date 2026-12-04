@@ -18,8 +18,9 @@ function selectedToolProfile() {
 
 export async function setup(api, extension) {
   const profiles = reactive([]);
+  let profilesPromise = null;
 
-  const settingsDraft = await api.settings.createDraft({
+  const settingsDraft = await api.settings.define({
     id: extension.id,
     defaults: { profile: '', toolProfile: '', aspectRatios: DEFAULT_ASPECT_RATIOS },
     normalize: value => ({
@@ -29,6 +30,41 @@ export async function setup(api, extension) {
         typeof value.aspectRatios === 'string' ? value.aspectRatios : DEFAULT_ASPECT_RATIOS
       ).join(', ')
     }),
+    fields: [
+      {
+        path: 'profile',
+        label: 'Profile',
+        type: 'text',
+        emptyLabel: 'Select a profile',
+        emptyText: 'No image generation profiles. Create one in Settings > Image generation > Profiles.',
+        hint: 'Used by the Generate Image button in the chat composer.',
+        loadOptions: async () => {
+          await loadProfiles();
+          if (state.profilesError) throw new Error(state.profilesError);
+          return profileOptions();
+        }
+      },
+      {
+        path: 'toolProfile',
+        label: 'Tool profile',
+        type: 'text',
+        emptyLabel: 'Use profile above',
+        emptyText: 'No image generation profiles. Create one in Settings > Image generation > Profiles.',
+        hint: 'Used by the generate_image tool. Leave empty to use the profile above.',
+        loadOptions: async () => {
+          await loadProfiles();
+          if (state.profilesError) throw new Error(state.profilesError);
+          return profileOptions();
+        }
+      },
+      {
+        path: 'aspectRatios',
+        label: 'Aspect ratio buttons',
+        type: 'text',
+        placeholder: '16:9, 4:3, 1:1',
+        hint: 'Comma-separated ratios offered above the image prompt in the IMG tab. Leave empty to use only the profile resolution.'
+      }
+    ],
     onApply(value) {
       state.profile = value.profile;
       state.toolProfile = value.toolProfile;
@@ -44,24 +80,35 @@ export async function setup(api, extension) {
   } catch {}
 
   async function loadProfiles() {
-    if (state.profilesLoading) return;
-    state.profilesLoading = true;
-    state.profilesError = '';
+    if (profilesPromise) return profilesPromise;
+    profilesPromise = (async () => {
+      state.profilesLoading = true;
+      state.profilesError = '';
+      try {
+        await api.imagegen.refresh();
+        const available = api.imagegen.profiles()
+          .filter(profile => profile.available !== false)
+          .map(profile => ({
+            name: profile.name,
+            width: Number.isInteger(profile.params?.width) ? profile.params.width : 0,
+            height: Number.isInteger(profile.params?.height) ? profile.params.height : 0
+          }));
+        profiles.splice(0, profiles.length, ...available);
+      } catch (error) {
+        state.profilesError = error.message;
+      } finally {
+        state.profilesLoading = false;
+      }
+    })();
     try {
-      await api.imagegen.refresh();
-      const available = api.imagegen.profiles()
-        .filter(profile => profile.available !== false)
-        .map(profile => ({
-          name: profile.name,
-          width: Number.isInteger(profile.params?.width) ? profile.params.width : 0,
-          height: Number.isInteger(profile.params?.height) ? profile.params.height : 0
-        }));
-      profiles.splice(0, profiles.length, ...available);
-    } catch (error) {
-      state.profilesError = error.message;
+      return await profilesPromise;
     } finally {
-      state.profilesLoading = false;
+      profilesPromise = null;
     }
+  }
+
+  function profileOptions() {
+    return profiles.map(profile => ({ id: profile.name, label: profile.name }));
   }
 
   const imageJobs = new Map();
@@ -175,65 +222,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const ProfileSettingsPanel = {
-    template: `
-      <div class="imagegen-chat-settings">
-        <settings-field tag="label" label="Profile" :changed="changed('profile')">
-          <select :value="draft.profile" :disabled="loading" aria-label="Chat image generation profile" @change="choose">
-            <option value="">Select a profile</option>
-            <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
-          </select>
-          <small>Used by the Generate Image button in the chat composer.</small>
-        </settings-field>
-        <settings-field tag="label" label="Tool profile" :changed="changed('toolProfile')">
-          <select :value="draft.toolProfile" :disabled="loading" aria-label="Image tool profile" @change="chooseTool">
-            <option value="">Use profile above</option>
-            <option v-for="profile in profiles" :key="profile.name" :value="profile.name">{{ profile.name }}</option>
-          </select>
-          <small>Used by the generate_image tool. Leave empty to use the profile above.</small>
-        </settings-field>
-        <settings-field tag="label" label="Aspect ratio buttons" :changed="changed('aspectRatios')">
-          <input type="text" :value="draft.aspectRatios" :disabled="loading" aria-label="Image aspect ratios" placeholder="16:9, 4:3, 1:1" @input="chooseRatios">
-          <small>Comma-separated ratios offered above the image prompt in the IMG tab. Leave empty to use only the profile resolution.</small>
-        </settings-field>
-        <p v-if="error" class="error">{{ error }}</p>
-        <p v-else-if="!loading && !profiles.length" class="muted">No image generation profiles. Create one in Settings > Image generation > Profiles.</p>
-      </div>
-    `,
-    computed: {
-      draft() {
-        return settingsDraft.draft;
-      },
-      profiles() {
-        return profiles;
-      },
-      loading() {
-        return state.profilesLoading;
-      },
-      error() {
-        return state.profilesError;
-      }
-    },
-    methods: {
-      changed(path) {
-        return settingsDraft.changed(path);
-      },
-      choose(event) {
-        settingsDraft.draft.profile = event.target.value;
-      },
-      chooseTool(event) {
-        settingsDraft.draft.toolProfile = event.target.value;
-      },
-      chooseRatios(event) {
-        settingsDraft.draft.aspectRatios = event.target.value;
-      }
-    },
-    mounted() {
-      loadProfiles();
-    }
-  };
-
-
   const disposers = [
     api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
     api.ui.registerImageTabAspectRatios(() => state.aspectRatios),
@@ -245,7 +233,7 @@ export async function setup(api, extension) {
       text: DEFAULT_PROMPT,
       order: 10
     }),
-    api.ui.registerSettingsPanel({ extension, component: ProfileSettingsPanel, order: 30 }),
+    api.ui.registerSettingsPanel({ extension, settings: settingsDraft, order: 30 }),
     settingsDraft.dispose,
     registerImageTool(),
     api.events.on('chatOpened', payload => {

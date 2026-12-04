@@ -93,10 +93,18 @@ export async function setup(api, extension) {
     saving: false
   });
 
-  const settings = await api.settings.createDraft({
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: { toolEditing: false },
     normalize: value => ({ toolEditing: value.toolEditing === true }),
+    fields: [
+      {
+        path: 'toolEditing',
+        label: 'Edit tool calls and results',
+        type: 'boolean',
+        description: 'Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected.'
+      }
+    ],
     onApply(value) {
       state.toolEditing = value.toolEditing;
       if (!value.toolEditing) {
@@ -633,33 +641,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const MessageEditingSettings = {
-    template: `
-      <div class="message-editing-settings">
-        <settings-toggle
-          :model-value="toolEditing"
-          label="Edit tool calls and results"
-          description="Show request JSON and result text fields for tool calls while editing a message. Invalid changes are rejected."
-          :changed="changed"
-          @update:model-value="setToolEditing"
-        ></settings-toggle>
-      </div>
-    `,
-    computed: {
-      toolEditing() {
-        return settings.draft.toolEditing;
-      },
-      changed() {
-        return settings.changed('toolEditing');
-      }
-    },
-    methods: {
-      setToolEditing(value) {
-        settings.draft.toolEditing = value === true;
-      }
-    }
-  };
-
   const ReasoningEditor = {
     props: ['message', 'index'],
     template: `<textarea class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
@@ -701,7 +682,7 @@ export async function setup(api, extension) {
       order: 10
     }),
     api.ui.registerReasoningBody({ id: 'message-editing.reasoning', when: (message, index) => isEditing(index), component: ReasoningEditor, order: 10 }),
-    api.ui.registerSettingsPanel({ extension, component: MessageEditingSettings, category: 'chat', order: 15 }),
+    api.ui.registerSettingsPanel({ extension, settings, category: 'chat', order: 15 }),
     settings.dispose,
     api.events.on('chatOpened', () => cancelEditing()),
     api.events.on('chatClosed', () => cancelEditing())

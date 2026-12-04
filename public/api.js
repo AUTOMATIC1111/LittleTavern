@@ -42,7 +42,7 @@ import { importHandlers, registerImportHandler } from './extension-core/imports.
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
-import { openSettingsDraft } from './settings-draft.js';
+import { defineSettings } from './settings-definition.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import { runGenerationRounds } from './generation-runner.js';
@@ -394,7 +394,23 @@ function validateSettingsPanel(panel) {
     throw new Error('Settings panel extension name is required');
   }
   if (panel.component === undefined) {
-    throw new Error('Settings panel component is required');
+    const hasFields = (Array.isArray(panel.fields) && panel.fields.length > 0)
+      || (Array.isArray(panel.settings?.fields) && panel.settings.fields.length > 0);
+    if (!hasFields) throw new Error('Settings panel component or fields is required');
+    for (const key of ['value', 'setValue', 'changed']) {
+      if (typeof panel.settings?.[key] !== 'function') {
+        throw new Error(`Settings panel fields require a settings definition with ${key}`);
+      }
+    }
+    if (!panel.settings?.draft || typeof panel.settings.draft !== 'object') {
+      throw new Error('Settings panel fields require a settings definition');
+    }
+  }
+  if (panel.fields !== undefined && !Array.isArray(panel.fields)) {
+    throw new Error('Settings panel fields must be an array');
+  }
+  if (panel.settings !== undefined && (!panel.settings || typeof panel.settings !== 'object' || Array.isArray(panel.settings))) {
+    throw new Error('Settings panel settings must be a settings definition');
   }
   if (panel.order !== undefined && !Number.isFinite(panel.order)) {
     throw new Error('Settings panel order must be a number');
@@ -1461,6 +1477,10 @@ export const api = Object.freeze({
     /**
      * Register a settings panel for this extension. It appears as its own
      * category in Settings, named after the extension.
+     *
+     * Pass the settings definition as `settings` to generate the panel from its
+     * declared `fields`, or pass a component for a custom layout. A panel with
+     * both renders the component.
      * @param {SettingsPanel} panel
      * @returns {() => void} Unregister function.
      */
@@ -1599,20 +1619,27 @@ export const api = Object.freeze({
 
   settings: Object.freeze({
     /**
-     * Create a settings draft that the Settings tab can apply and revert.
-     * Loads this extension's stored data, fills missing keys from defaults,
-     * and returns reactive `draft` and `applied` objects.
+     * Define this extension's settings and load its stored values.
+     * Declares the defaults, normalization, persistence, and optional fields,
+     * and returns the definition with reactive `draft` and `applied` objects.
      *
      * Bind settings controls to `draft`. Read runtime behavior from `applied`.
      * When Apply is clicked, `draft` is normalized and saved, `applied` is
      * updated, and the optional onApply callback runs. When Revert is clicked,
      * `draft` is restored from the last applied values.
      *
-     * By default the draft is saved by merging it into the extension's stored
-     * data. Pass save(value, stored) to write a different storage shape.
+     * By default the values are saved by merging them into the extension's
+     * stored data. Pass save(value, stored) to write a different storage shape.
      *
      * Pass secret as dot paths to keep those applied values out of the getopt
      * prompt macro. Declaring a parent path hides its whole subtree.
+     *
+     * Declare `fields` to standardize the panel and make settings pinnable to
+     * Quick. Each field has path, label, type, and optional description, hint,
+     * options, min, max, step, unit, show, head, panelControl, quickControl,
+     * loadOptions, emptyLabel, emptyText, placeholder, rows, canPin, and order.
+     * A field without a custom control renders the shared control for its type;
+     * the same declaration supplies the Quick entry and the pin label.
      *
      * Add the returned dispose function to the setup cleanup.
      *
@@ -1622,11 +1649,16 @@ export const api = Object.freeze({
      *   normalize?: (value: Object) => Object,
      *   save?: (value: Object, stored: Object) => Promise<void>,
      *   onApply?: (value: Object) => void,
-     *   secret?: string[]
+     *   secret?: string[],
+     *   fields?: Object[]
      * }} options
      * @returns {Promise<{
      *   draft: Object,
      *   applied: Object,
+     *   fields: Object[],
+     *   value: (path: string) => any,
+     *   setValue: (path: string, value: any) => boolean,
+     *   commitPath: (path: string) => Promise<void>,
      *   hasChanges: () => boolean,
      *   changed: (path?: string | string[]) => boolean,
      *   reset: () => void,
@@ -1634,7 +1666,7 @@ export const api = Object.freeze({
      * }>}
      *
      * @example
-     * const settings = await api.settings.createDraft({
+     * const settings = await api.settings.define({
      *   id: extension.id,
      *   defaults: { format: 'markdown' },
      *   normalize: value => ({
@@ -1651,8 +1683,8 @@ export const api = Object.freeze({
      *   `
      * };
      */
-    createDraft(options) {
-      return openSettingsDraft(options);
+    define(options) {
+      return defineSettings(options);
     }
   }),
 

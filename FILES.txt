@@ -65,7 +65,7 @@ public/views/tools.html: tool groups with availability picker, inline markers, a
 public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
 public/views/context-builder/layout.html: context block list with role picker, depth, enabled toggles, and extension blocks
 public/views/context-builder/prompts.html: lifecycle prompt editors with role pickers, macro wrappers, and macro definitions
-public/views/settings.html: settings tab shell with search, category nav, apply and revert header, category includes, and the image generation panels
+public/views/settings.html: settings tab shell with search, category nav, apply and revert header, category includes, generated extension panels, and the image generation panels
 public/views/settings/interface.html: font scale, animation mode, and custom CSS
 public/views/settings/fonts.html: font subset selection, per-family replacement table, and font cache actions
 public/views/settings/chat.html: chat toggles, chat width, reasoning mode, and the text style table with the color picker
@@ -74,7 +74,7 @@ public/views/settings/characters.html: characters per page and Creator's Notes H
 public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
 public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, tool rounds, and extension settings panels
 public/views/sidebars/chats.html: chat list with reference picking, groups, new chat, and per-chat actions
-public/views/sidebars/quick.html: pinned quick settings entries with inline controls and drag reordering
+public/views/sidebars/quick.html: pinned quick settings entries with inline controls, extension field controls, and drag reordering
 public/views/sidebars/character.html: character list with paging, import, new character, and trash actions
 public/views/sidebars/persona.html: persona list with selection and persona actions
 public/views/sidebars/toasts.html: toast history list with the messages and actions from earlier toasts
@@ -99,16 +99,17 @@ public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, stored prompt and profile, prompt image resolution, reconcile, restore, chat-scoped image URLs, opening generated images in the image tab, and avatar image methods, computed state, avatar crop drag, wheel, and two-finger pinch interaction gated on a loaded image, loaded image size registry, extension avatar crop mapping, extension avatar writes, and pending avatar staging that resets the crop
 public/app/providers.js: provider connections, parameters, raw model listing and model source keys, testing, vision support, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset and font override editing, replacement font warming before stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
-public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, quick entry descriptions, and quick entry computed state
+public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, extension field entries with debounced per-path commits, quick entry descriptions, and quick entry computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/character-changes.js: per-field, greeting, tag, lorebook, avatar, and avatar crop change collection with hunk-level line diffs and partial revert
 public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, font override normalization and validation, text styles, animation modes and freeze resolution, validation, and clamping
-public/quick-settings.js: quick pinnable core setting catalog with labels and descriptions, pin id prefixes and label resolver, and parameter pin id helpers
+public/quick-settings.js: quick pinnable core setting catalog with labels and descriptions, pin id prefixes and label resolver, extension pin id helpers and label lookup, and parameter pin id helpers
 public/tab-label.js: short label map and fallback abbreviation used by tab buttons for topbar and section tabs
 public/request-parameters.js: shared request parameter editor conversion, slider and wide field detection, and extra parameter JSON formatting and validation
-public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert
+public/settings-definition.js: settings definition registry, storage-backed definitions with defaults, normalize, save, onApply, and declared fields, secret option paths, field coercion and per-path change checks, applied option publication, per-definition serialized writes, single-path commits that leave other staged edits alone, global apply and revert for draft editors
+public/setting-fields.js: standard extension setting field descriptors with type, option, and async source validation, value coercion, dot-path read and write helpers, and a reactive field registry for panel rendering and pin label lookup
 public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
 public/primitives.js: shared plain object guard, message reasoning lookup, and list move helper
 public/fuzzy.js: shared Damerau-Levenshtein edit distance and closest-candidate fuzzy matching used by speakers, artifacts, ask styles, and sound names
@@ -124,9 +125,9 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, font family resolution, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection and deletion, full image previews, reasoning panels, provider metadata with shared copied model lists, and opening extension settings panels
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection and deletion, full image previews, reasoning panels, provider metadata with shared copied model lists, declared extension setting fields, generated settings panels, and opening extension settings panels
 public/extension-core/events.js: extension event bus
-public/extension-core/registry.js: enabled extension ids, extension anchor, avatar provider, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append and inline flags, required context block with prompt include filtering, settings panel, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
+public/extension-core/registry.js: enabled extension ids, extension anchor, avatar provider, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append and inline flags, required context block with prompt include filtering, settings panel with optional draft and declared fields, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions with immediate disabled dim for slow reasons
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
@@ -161,6 +162,10 @@ public/components/message-images.js: shared message image gallery rendered inlin
 public/components/fade-image.js: crossfades a source change by holding the previous image until the next one loads and fades it in, restoring the previous image when the source fails
 public/components/settings-field.js: settings card wrapper that renders a label or div root, an optional field head with label and quick pin, a head slot, and the changed-field class
 public/components/settings-toggle.js: checkbox settings card bound through v-model with label, optional description, optional quick pin, and the changed-field class
+public/components/settings-control.js: shared field control renderer for boolean, enum, number, slider, text, textarea, async option lists, and custom panel and quick components
+public/components/async-select.js: field select with loaded options, loading guard, empty label, and error or empty text
+public/components/settings-fields.js: generated settings panel rows from declared fields with order, show predicates, pins, head components, and custom panel controls
+public/components/extension-settings-panel.js: extension settings panel that renders a custom component or the generated field list
 public/components/edit-tab.js: section pill tab button with icon, full label, active state, tab role and aria-selected
 public/components/icon-button.js: icon-only button with generated type, title, aria-label, and icon span, with slot content fallback
 public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, and the changed-field class
@@ -170,7 +175,7 @@ public/components/tool-definition.js: tool definition parameters and JSON detail
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles
-extensions/artifacts/client.js: catalog fetch, inline artifact tool registration, generated description, argument parsing, themed card renderer, on-demand skin style injection with automatic freeze overrides and SMIL stripping, auto-fit switch and CSS-size minimum text edit in the settings draft and panel, body fit refitting on resize and font load, hover style button with a leave delay and a style picker of full-size ranked alternatives in a fixed chat-width overlay backed by a stored per-part skin override, and freeze event synchronization
+extensions/artifacts/client.js: catalog fetch, inline artifact tool registration, generated description, argument parsing, themed card renderer, on-demand skin style injection with automatic freeze overrides and SMIL stripping, declared auto-fit, minimum text size, and style alternative fields in a generated settings panel, body fit refitting on resize and font load, hover style button with a leave delay and a style picker of full-size ranked alternatives in a fixed chat-width overlay backed by a stored per-part skin override, and freeze event synchronization
 extensions/artifacts/format.js: artifact metadata, title, body, and footer parsing, object aliases and fallback selection, tag synonym expansion, tag-weighted skin resolution and ranked style alternatives with resolver-consistent tie order, and tool description lists
 extensions/artifacts/fit.js: artifact body text fit that measures each body line at its base font and picks the largest tried font scale where most lines fit, bounded by a CSS-length minimum text size and a minimum line count, and clears any fitted size when auto-fit is off
 extensions/artifacts/library.js: artifact source discovery, skin marker, object definition, and tag synonym parsing, per-entry CSS validation, object synthesis, fallback flags, and cached catalog JSON with ETag
@@ -185,7 +190,7 @@ extensions/aiedit/references.js: chat transcript formatting, participant cards, 
 extensions/aiedit/workspace.js: card field to file mapping, editor-numbered greeting files with the first greeting at greetings/1.txt, line reading and replacement, search, tags, lorebook JSON normalization, and target validation
 extensions/aiedit/tests/aiedit-extension.test.js: headless AI edit registration, live tool writes, conversation persistence, character-only, chat-only, and chat-with-separate-characters attachment including group participants, current-chat button, send-continue and stop behavior, clear conversation, failed-message restore, tool errors, and avatar vision tests
 extensions/aiedit/tests/aiedit-workspace.test.js: card file mapping, greetings, tags, lorebook normalization, search, character-id source directories, sequential chat files, chat-only and character-only sources, prompt avatar context, stored avatar image and legacy note stripping, and old-request tests
-extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, suggestion count setting, context nudge block, and prompt registration
+extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, declared automatic request, count, click action, and reasoning fields, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
 extensions/autosuggest/tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests
 extensions/dialogue-format/client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, and immediate card form updates
@@ -195,29 +200,29 @@ extensions/dialogue-format/tests/dialogue-format.test.js: dialogue format detect
 extensions/emotions/manifest.json: emotion portrait extension with model emotion tags, character editor tab, and image generation
 extensions/emotions/config.js: default 28 emotion labels with Danbooru tag phrases, textarea parsing, prompt composition, and emotion tag lookup from text and parts
 extensions/emotions/generation.js: missing-emotion batch runner with accepted base prompt, seed, profile, progress, cancellation, and per-emotion failure continuation
-extensions/emotions/client.js: default-enabled emotion inline tool listed in Tools with available labels in its macro definition, system reminder block that dims when the tool is disabled, cached avatar provider, per-speaker emotion timeline, character editor tab, local draft staging with unload and discard warnings, editor dirty, revertable, apply, and revert hooks, settings panel, always-visible status line, base and emotion generation without tools for prompt inference, image and character-field image prompt inference with streamed readonly prompt and core CNTX prompt overrides, queued generation, full image previews, per-emotion deletion, delete all, Generate missing and Cancel toggle with count, profile and seed controls, and profile aspect sizing for the base preview
+extensions/emotions/client.js: default-enabled emotion inline tool listed in Tools with available labels in its macro definition, system reminder block that dims when the tool is disabled, cached avatar provider, per-speaker emotion timeline, character editor tab, local draft staging with unload and discard warnings, editor dirty, revertable, apply, and revert hooks, a declared emotion list field with a live count, always-visible status line, base and emotion generation without tools for prompt inference, image and character-field image prompt inference with streamed readonly prompt and core CNTX prompt overrides, queued generation, full image previews, per-emotion deletion, delete all, Generate missing and Cancel toggle with count, profile and seed controls, and profile aspect sizing for the base preview
 extensions/emotions/server.js: per-character emotion state, portrait and base image save with stored resized dimensions, serve, delete, base metadata, and character-scoped storage
 extensions/emotions/style.css: emotion tab and infer icons, panel layout, base preview scaling, prompt, profile, and seed controls, profile-ratio emotion grid, theme-aware hover deletion hidden while disabled, progress, and settings textarea
 extensions/emotions/tests/emotion-config.test.js: emotion config parsing, prompt composition, tag lookup, and missing-emotion batch tests
 extensions/emotions/tests/emotion-extension.test.js: emotion tool macro definition, tools list and default-enabled state, system reminder gating and disabled status, whitespace cleanup, character tab, staged commit lock, accepted base capture, settings panel, multi-speaker portrait, prompt inference without tools and cancellation, stale load guard, and message avatar provider tests
 extensions/emotions/tests/emotion-server.test.js: emotion state, portrait save, serve, delete, base image, and validation tests
-extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion, text merging, and inline macro part sync on save
+extensions/message-editing/client.js: per-part message, reasoning, and tool call editing extension client with tool deletion, text merging, inline macro part sync on save, and a declared tool editing settings field
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/tests/message-editing-validation.test.js: tool call request and result validation tests
 extensions/message-editing/tests/client.test.js: reasoning and inline macro text editing, inline macro part repair on unchanged saves, and registration and teardown tests
 extensions/message-continue/client.js: message continue extension client, real and inline tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
 extensions/message-continue/tests/client.test.js: chat blocker, tool availability, continuation rounds and tool parts, end chat, plain and split text, continuation handler, and swipe metadata tests
 extensions/message-branch/client.js: per-message branch creation and parent chat return
-extensions/message-copy/client.js: message copying with markdown and plain text settings
+extensions/message-copy/client.js: message copying with markdown and plain text settings and a generated settings field
 extensions/message-massdelete/client.js: chatbox menu action, hover range selection overlay, and single-change range deletion
 extensions/message-massdelete/tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
 extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
 extensions/message-impersonate/tests/client.test.js: impersonate action and core reasoning panel, and tool-less request tests
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
-extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, default style settings, blur saving, delete, prompt filtering, and right sidebar panel
+extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, a default style field with a custom style grid and compact quick select, blur saving, delete, prompt filtering, and right sidebar panel
 extensions/notes/tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests
 extensions/phonon-voice/manifest.json: extension manifest with the pinned phonon-tts runtime version, tarball size, and sha512 integrity
-extensions/phonon-voice/client.js: client-only Phonon voice extension with message play button, settings panel, per-character voice control in the character Overrides tab, auto-read, device selection, author voice for narration, and playback state
+extensions/phonon-voice/client.js: client-only Phonon voice extension with message play button, engine cards and declared voice, volume, device, and auto-read settings fields, per-character voice control in the character Overrides tab, auto-read, device selection, author voice for narration, and playback state
 extensions/phonon-voice/engine.js: lazy phonon-tts library import, engine install polling, model spec, PhononTTS loading, device info, and cache disposal
 extensions/phonon-voice/voices.js: pinned phonon-voices catalog fetch, JSONL parsing, English filtering, voice URL building, and locale grouping
 extensions/phonon-voice/speech.js: message text extraction, markdown cleanup, speakable checks, group speaker segment splitting, and quoted dialogue spans
@@ -238,7 +243,7 @@ extensions/stats/history.js: stat normalization and stat state derivation from t
 extensions/stats/tests/stats-history.test.js: stat state derivation from chat tool call history tests
 extensions/stats/tests/client.test.js: stat tools and macros during generation and continuations tests
 extensions/strudel/manifest.json: extension manifest for the Strudel sound player
-extensions/strudel/client.js: SOUND right sidebar tab with shipped, user, character card, and in-chat sound lists, LLM visibility toggles, independent music and effects playing pills, temporary sound editor tab with play, multi-title save, and live mini-notation highlighting, draft-based volume and visibility settings, the playsound and compose tools with loop markers, and play and open-in-editor actions on strudel fenced code blocks
+extensions/strudel/client.js: SOUND right sidebar tab with shipped, user, character card, and in-chat sound lists, LLM visibility toggles, independent music and effects playing pills, temporary sound editor tab with play, multi-title save, and live mini-notation highlighting, declared volume and visibility settings with a percent quick control, the playsound and compose tools with loop markers, and play and open-in-editor actions on strudel fenced code blocks
 extensions/strudel/player.js: two independent Strudel repls sharing one audio context, separate music and effects orbits with immediate orbit silence on stop, a same-origin soundfont base, lazy library initialization, sample map and soundfont prebake, pattern sound preloading, master volume, one-shot effect timing, looping music, and latency-compensated active hap source-location reads for the editor highlighter
 extensions/strudel/server.js: sounds listing and user sound save routes, strudel library file serving, the same-origin soundfont proxy with an on-disk cache, and the startup warm hook
 extensions/strudel/library.js: pinned Strudel module graph download, jsDelivr ESM import rewriting, guarded core scheduler lookahead and latency patches, sample map mirroring, cache build, and library status
@@ -248,7 +253,7 @@ extensions/strudel/sounds/: built-in effect and music snippets in the /// title 
 extensions/strudel/tests/strudel-editor.test.js: editor playback source keeps the title line and cuts before the second sound block
 extensions/strudel/tests/strudel-library.test.js: core scheduler lookahead patch and module patch guards
 extensions/strudel/tests/strudel-sounds.test.js: shipped sound suppression by same-titled user sounds and unique shipped display names
-extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and style settings panel
+extensions/tarot/client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and a card style setting with a generated panel and compact quick control
 extensions/tarot/deck.js: full tarot card index and selectable card style definitions
 extensions/tarot/cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
 extensions/tarot/fonts/: vendored Cinzel and Cormorant Garamond variable font files
@@ -271,18 +276,18 @@ extensions/tool-web/html.js: tolerant HTML parser, entity decoding, and readable
 extensions/tool-web/search.js: DuckDuckGo and Bing result parsing, redirect unwrapping, and markdown formatting
 extensions/tool-web/response.js: bounded response body reading, stream decompression, and HTTP response wrapping
 extensions/tool-web/tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests
-extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and settings
+extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and declared reasoning and alternatives settings fields
 extensions/logprobs/tests/client.test.js: alternative continuation, redo from a prefix swipe, and chosen-logprob continuation tests
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting with a cached per-model message-envelope probe, and session headers
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, width and height resolution declaration, and txt2img requests
-extensions/imagegen-chat/client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, profile and offered aspect ratio settings, and Context Builder prompt registration
+extensions/imagegen-chat/client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, declared profile, tool profile, and aspect ratio fields with async profile options, and Context Builder prompt registration
 extensions/imagegen-chat/aspect-ratios.js: offered aspect ratio list normalization, validation, deduplication, and count limit
 extensions/imagegen-chat/tests/imagegen-chat.test.js: offered aspect ratio list normalization and count limit tests
 extensions/local-history/client.js: local history extension client
 extensions/local-history/tests/client.test.js: chat snapshot undo and redo tests
-extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, and impersonation context action
+extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, impersonation context action, and a declared reasoning counting setting
 extensions/message-context/tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
 extensions/message-context/tests/client.test.js: impersonation context action and tab opening tests
 extensions/swipe-overview/client.js: swipe counter click, temporary chat-style swipes transcript with portrait, name, ghost anchor, date, message number, chat swipe counter, per-swipe delete, reasoning disclosure, clickable swipe selection, stored-part rendering with inline tool cards, and whitespace cleanup around hidden macros
@@ -290,14 +295,14 @@ extensions/swipe-overview/manifest.json: swipe overview extension manifest
 extensions/swipe-overview/style.css: chat-style swipe transcript without separators, pronounced padded current message highlight, clickable rows, delete control, reasoning disclosure, inline tool card spacing, clickable counter, and icons
 extensions/swipe-overview/tests/swipe-overview.test.js: swipe entry metadata extraction, stored part block merging and hidden macro whitespace, current swipe index, swipe counter index, absent message action, and tab template tests
 extensions/lorebooks/client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab
-extensions/cache-alert/client.js: request watcher, cache break alerts, visual diff tab, and settings panel
+extensions/cache-alert/client.js: request watcher, cache break alerts, visual diff tab, and declared cache threshold settings fields
 extensions/cache-alert/logic.js: request line building, similarity, shared prefix, break calculation, registry replacement, and multi-hunk line diff
 extensions/cache-alert/tests/cache-alert.test.js: request line building, similarity and break decisions, TTL eviction, request event, alert toast action, and diff tab tests
-extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, lazy context window detection, settings, and streaming UI
+extensions/context-compaction/client.js: context compaction summary messages, manual chatbox action, per-swipe summary IDs, prompt context with lorebook info, prompt transform, history search and view tools, lazy context window detection, declared settings fields with mode-dependent visibility and a context window status head, and streaming UI
 extensions/context-compaction/history.js: compacted message tokenization, BM25 search, ranking, snippets, and view formatting
 extensions/context-compaction/tests/context-compaction-history.test.js: compacted message tokenization, BM25 ranking, snippets, pagination, view formatting, and tool capture tests
 extensions/context-compaction/tests/client.test.js: prompt summary setup and rewrite, swipe regeneration summaries, manual chatbox compaction, tool definitions in summary prompts, and inline macro definitions tests
-extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, blur settings, background generation button with fixed 16:9 images, inline background scene tool with local and server semantic matching, profile settings, and Context Builder prompt registration
+extensions/backgrounds/client.js: backgrounds tab, upload, deletion, selection, baked blurred background rendering, declared blur and profile settings fields with async profile options, background generation button with fixed 16:9 images, inline background scene tool with local and server semantic matching, and Context Builder prompt registration
 extensions/backgrounds/server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
 extensions/backgrounds/metadata.js: background filename labels, text normalization, and non-scene background set
 extensions/backgrounds/synonyms.js: plural-aware synonym index construction from generated groups and word lists, and longest-phrase text expansion
@@ -339,7 +344,7 @@ tests/deleted-characters.test.js: character trash listing, restore id allocation
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
-tests/settings-draft.test.js: settings draft load, defaults, dirty tracking, revert, save, and onApply tests
+tests/settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
 tests/image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
 tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
 tests/tools.test.js: enabled tool state and per-character override tests
@@ -360,6 +365,8 @@ tests/app-panel-state.test.js: saved extension sidebar tab retention across dela
 tests/app-providers.test.js: connection selection activation, pending quick draft saving before a switch, and deleted active connection draft discard tests
 tests/option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 tests/quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
+tests/extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
+tests/component-templates.test.js: runtime compilation of the generated settings and async select component templates, including and-joined control expressions
 tests/app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 tests/reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 tests/app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests

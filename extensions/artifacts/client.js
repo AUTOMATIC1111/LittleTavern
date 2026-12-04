@@ -490,65 +490,6 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
   };
 }
 
-function createFitSettingsPanel(settings) {
-  return {
-    template: `
-      <div class="settings-options">
-        <settings-toggle
-          :model-value="autoFit"
-          label="Shrink body text to fit"
-          description="When on, wide body lines shrink so most of them fit the card. Turn off to keep the skin's text size and let lines wrap."
-          :changed="autoFitChanged"
-          @update:model-value="setAutoFit"
-        ></settings-toggle>
-        <settings-field tag="label" label="Minimum text size" :changed="minFontChanged">
-          <input type="text" :value="minFontSize" placeholder="6pt" spellcheck="false" aria-label="Minimum artifact text size" @input="setMinFont" @change="commitMinFont">
-          <small>Accepts CSS sizes such as 6pt, 8px, or 0.5rem. The fit will not go below this size.</small>
-        </settings-field>
-        <settings-field tag="label" label="Style alternatives" :changed="styleChoicesChanged">
-          <template #head><span class="muted">{{ styleChoices }}</span></template>
-          <slider-input :model-value="styleChoices" :min="0" :max="10" :step="1" input-label="Artifact style alternatives" @update:model-value="setStyleChoices"></slider-input>
-          <small>How many alternate skins to offer when hovering an artifact. 0 hides the style button.</small>
-        </settings-field>
-      </div>
-    `,
-    computed: {
-      autoFit() {
-        return settings.draft.autoFit;
-      },
-      autoFitChanged() {
-        return settings.changed('autoFit');
-      },
-      minFontSize() {
-        return settings.draft.minFontSize;
-      },
-      minFontChanged() {
-        return settings.changed('minFontSize');
-      },
-      styleChoices() {
-        return settings.draft.styleChoices;
-      },
-      styleChoicesChanged() {
-        return settings.changed('styleChoices');
-      }
-    },
-    methods: {
-      setAutoFit(value) {
-        settings.draft.autoFit = value;
-      },
-      setMinFont(event) {
-        settings.draft.minFontSize = event.target.value;
-      },
-      commitMinFont(event) {
-        settings.draft.minFontSize = normalizeMinFontSize(event.target.value, settings.applied.minFontSize);
-      },
-      setStyleChoices(value) {
-        settings.draft.styleChoices = normalizeStyleChoices(value);
-      }
-    }
-  };
-}
-
 export function createArtifactTool(catalog, options = {}) {
   const objects = Array.isArray(catalog?.objects) ? catalog.objects : [];
   const skins = Array.isArray(catalog?.skins) ? catalog.skins : [];
@@ -607,15 +548,39 @@ export async function setup(api, extension) {
   if (!Array.isArray(catalog?.skins) || catalog.skins.length === 0) return () => {};
 
   let settings = null;
-  if (api.settings?.createDraft && extension?.id) {
-    settings = await api.settings.createDraft({
+  if (api.settings?.define && extension?.id) {
+    settings = await api.settings.define({
       id: extension.id,
       defaults: { autoFit: true, minFontSize: DEFAULT_MIN_FONT_SIZE, styleChoices: 0 },
       normalize: value => ({
         autoFit: value?.autoFit !== false,
         minFontSize: normalizeMinFontSize(value?.minFontSize),
         styleChoices: normalizeStyleChoices(value?.styleChoices)
-      })
+      }),
+      fields: [
+        {
+          path: 'autoFit',
+          label: 'Shrink body text to fit',
+          type: 'boolean',
+          description: 'When on, wide body lines shrink so most of them fit the card. Turn off to keep the skin text size and let lines wrap.'
+        },
+        {
+          path: 'minFontSize',
+          label: 'Minimum text size',
+          type: 'text',
+          hint: 'Accepts CSS sizes such as 6pt, 8px, or 0.5rem. The fit will not go below this size.'
+        },
+        {
+          path: 'styleChoices',
+          label: 'Style alternatives',
+          type: 'number',
+          min: 0,
+          max: 10,
+          step: 1,
+          integer: true,
+          hint: 'How many alternate skins to offer when hovering an artifact. 0 hides the style button.'
+        }
+      ]
     });
   }
 
@@ -627,7 +592,7 @@ export async function setup(api, extension) {
   if (settings) {
     disposers.push(api.ui.registerSettingsPanel({
       extension,
-      component: createFitSettingsPanel(settings),
+      settings,
       order: 45
     }));
     disposers.push(settings.dispose);

@@ -76,13 +76,31 @@ function withAlternative(message, tokens, position, alternative) {
 }
 
 export async function setup(api, extension) {
-  const settings = await api.settings.createDraft({
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: { count: DEFAULT_COUNT, showReasoning: false },
     normalize: value => ({
       count: clampCount(value.count),
       showReasoning: value.showReasoning === true
-    })
+    }),
+    fields: [
+      {
+        path: 'showReasoning',
+        label: 'Show reasoning tokens',
+        type: 'boolean',
+        description: 'Include reasoning tokens in the logprobs view.'
+      },
+      {
+        path: 'count',
+        label: 'Alternatives per token',
+        type: 'number',
+        min: 1,
+        max: 20,
+        step: 1,
+        integer: true,
+        hint: 'How many alternative tokens to request for each generated token.'
+      }
+    ]
   });
   const state = reactive({
     tokens: [],
@@ -252,46 +270,6 @@ export async function setup(api, extension) {
     }
   };
 
-  const SettingsPanel = {
-    template: `
-      <div class="logprobs-settings">
-        <settings-toggle
-          :model-value="showReasoning"
-          label="Show reasoning tokens"
-          description="Include reasoning tokens in the logprobs view."
-          :changed="changedReasoning"
-          @update:model-value="setShowReasoning"
-        ></settings-toggle>
-        <settings-field tag="label" label="Alternatives per token" :changed="changedCount">
-          <slider-input :model-value="count" :min="1" :max="20" :step="1" input-label="Alternatives per token" @update:model-value="setCount"></slider-input>
-        </settings-field>
-        <p class="muted">How many alternative tokens to request for each generated token.</p>
-      </div>
-    `,
-    computed: {
-      count() {
-        return settings.draft.count;
-      },
-      showReasoning() {
-        return settings.draft.showReasoning;
-      },
-      changedCount() {
-        return settings.changed('count');
-      },
-      changedReasoning() {
-        return settings.changed('showReasoning');
-      }
-    },
-    methods: {
-      setCount(value) {
-        settings.draft.count = clampCount(value);
-      },
-      setShowReasoning(value) {
-        settings.draft.showReasoning = value;
-      }
-    }
-  };
-
   logprobsTab.provide({ component: LogprobsPanel, when: () => visibleTokens().some(token => !token.prefix) });
 
   const disposers = [
@@ -299,7 +277,7 @@ export async function setup(api, extension) {
     api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
     api.ui.registerSettingsPanel({
       extension,
-      component: SettingsPanel,
+      settings,
       order: 25
     }),
     settings.dispose,

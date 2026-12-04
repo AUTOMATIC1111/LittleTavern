@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue';
 import { api as httpApi } from '../http.js';
 import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
-import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-draft.js';
+import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { clone, defaultFor, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
 import SliderInput from './slider-input.js';
 

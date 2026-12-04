@@ -70,11 +70,12 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
 
     assert.equal(swipeExtraKeys.has('autosuggest'), true);
     assert.equal(settingsPanels[0].id, 'extension:autosuggest');
-    const panel = settingsPanels[0].component;
-    assert.equal(panel.computed.autoRequest.call({}), true);
-    assert.equal(panel.computed.count.call({}), 4);
-    assert.equal(panel.computed.clickAction.call({}), 'none');
-    assert.equal(panel.computed.showReasoning.call({}), false);
+    assert.deepEqual(settingsPanels[0].fields.map(field => field.path), ['autoRequest', 'count', 'clickAction', 'showSeparateReasoning']);
+    const stored = settingsPanels[0].settings.applied;
+    assert.equal(stored.autoRequest, true);
+    assert.equal(stored.count, 4);
+    assert.equal(stored.clickAction, 'none');
+    assert.equal(stored.showSeparateReasoning, false);
 
     assert.equal(contextPrompts.length, 3);
     const instructions = contextPrompts.find(item => item.id === 'autosuggest.instructions');

@@ -475,10 +475,18 @@ export function buildResponseMap(parts, exactCounts = {}) {
 }
 
 export async function setup(api, extension) {
-  const settings = await api.settings.createDraft({
+  const settings = await api.settings.define({
     id: extension.id,
     defaults: { countReasoning: false },
-    normalize: value => ({ countReasoning: value.countReasoning === true })
+    normalize: value => ({ countReasoning: value.countReasoning === true }),
+    fields: [
+      {
+        path: 'countReasoning',
+        label: 'Count Reasoning in Context',
+        type: 'boolean',
+        description: 'Include reasoning blocks when calculating context token totals and the context map. Reasoning from tool call rounds is always counted because it is sent back to the model. Backends may strip other reasoning from the actual model context. Off by default.'
+      }
+    ]
   });
   const impersonation = reactive({ context: null });
 
@@ -977,31 +985,6 @@ ${text}`;
     }
   };
 
-  const ContextSettings = {
-    template: `
-      <settings-toggle
-        :model-value="countReasoning"
-        label="Count Reasoning in Context"
-        description="Include reasoning blocks when calculating context token totals and the context map. Reasoning from tool call rounds is always counted because it is sent back to the model. Backends may strip other reasoning from the actual model context. Off by default."
-        :changed="changed"
-        @update:model-value="setCountReasoning"
-      ></settings-toggle>
-    `,
-    computed: {
-      countReasoning() {
-        return settings.draft.countReasoning;
-      },
-      changed() {
-        return settings.changed('countReasoning');
-      }
-    },
-    methods: {
-      setCountReasoning(value) {
-        settings.draft.countReasoning = value;
-      }
-    }
-  };
-
   const disposers = [
     api.ui.registerActionButton({
       id: 'message-context.button',
@@ -1020,7 +1003,7 @@ ${text}`;
     }),
     api.ui.registerSettingsPanel({
       extension,
-      component: ContextSettings,
+      settings,
       category: 'context',
       order: 20
     }),
