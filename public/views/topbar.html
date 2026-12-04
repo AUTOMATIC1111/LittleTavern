@@ -1,59 +1,23 @@
 <header class="topbar">
   <div class="topbar-side">
-    <button type="button" class="selectable tab" :class="{ active: chatPanelOpen && sidebarTab === 'chats' }" :aria-pressed="chatPanelOpen && sidebarTab === 'chats'" title="Chats" aria-label="Toggle chat list" @click="toggleChats">
-      <span class="icon tab-icon icon-chats" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Chats') }}</span>
-    </button>
-    <button v-if="quickSettingsVisible" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" :aria-pressed="chatPanelOpen && sidebarTab === 'quick'" title="Quick settings" aria-label="Toggle quick settings" @click="toggleSidebarTab('quick')">
-      <span class="icon tab-icon icon-quick" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Quick') }}</span>
-    </button>
-    <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" :aria-pressed="chatPanelOpen && sidebarTab === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleSidebarTab(tab.id)">
-      <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
-    </button>
+    <tab-button label="Chats" icon="icon-chats" :active="chatPanelOpen && sidebarTab === 'chats'" pressed accessible-label="Toggle chat list" @select="toggleChats"></tab-button>
+    <tab-button v-if="quickSettingsVisible" label="Quick" icon="icon-quick" :active="chatPanelOpen && sidebarTab === 'quick'" pressed secondary title="Quick settings" accessible-label="Toggle quick settings" @select="toggleSidebarTab('quick')"></tab-button>
+    <tab-button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" :label="tab.label" :icon="tab.icon" :active="chatPanelOpen && sidebarTab === tab.id" pressed secondary :accessible-label="tab.label" @select="toggleSidebarTab(tab.id)"></tab-button>
   </div>
   <div class="topbar-main">
     <nav ref="tabsEl" class="tabs" :class="{ 'can-scroll-left': tabsCanScrollLeft, 'can-scroll-right': tabsCanScrollRight }" role="tablist" aria-label="Main views" @scroll.passive="onTabsScroll">
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'chat' }" role="tab" :aria-selected="activeTab === 'chat'" title="Chat" @click="selectTab('chat')">
-        <span class="icon tab-icon icon-tab-chat" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Chat') }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'character' }" role="tab" :aria-selected="activeTab === 'character'" title="Character" @click="selectTab('character')">
-        <span class="icon tab-icon icon-tab-character" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Character') }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'connections' }" role="tab" :aria-selected="activeTab === 'connections'" title="Connections" @click="selectTab('connections')">
-        <span class="icon tab-icon icon-tab-connections" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Connections') }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'extensions' }" role="tab" :aria-selected="activeTab === 'extensions'" title="Extensions" @click="selectTab('extensions')">
-        <span class="icon tab-icon icon-tab-extensions" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Extensions') }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'tools' }" role="tab" :aria-selected="activeTab === 'tools'" title="Tools" @click="selectTab('tools')">
-        <span class="icon tab-icon icon-tab-tools" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Tools') }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'context-builder' }" role="tab" :aria-selected="activeTab === 'context-builder'" title="Context Builder" @click="selectTab('context-builder')">
-        <span class="icon tab-icon icon-tab-context" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Context Builder') }}</span>
-      </button>
-      <button v-for="tab in visibleExtensionTabs" :key="tab.id" type="button" class="selectable tab" :class="{ active: activeTab === tab.id }" role="tab" :aria-selected="activeTab === tab.id" :title="tab.label" @click="selectTab(tab.id)">
-        <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
-      </button>
-      <button type="button" class="selectable tab" :class="{ active: activeTab === 'settings' }" role="tab" :aria-selected="activeTab === 'settings'" title="Settings" @click="selectTab('settings')">
-        <span class="icon tab-icon icon-tab-settings" aria-hidden="true"></span>
-        <span class="tab-label">{{ shortTabLabel('Settings') }}</span>
-      </button>
+      <tab-button label="Chat" icon="icon-tab-chat" :active="activeTab === 'chat'" @select="selectTab('chat')"></tab-button>
+      <tab-button label="Character" icon="icon-tab-character" :active="activeTab === 'character'" @select="selectTab('character')"></tab-button>
+      <tab-button label="Connections" icon="icon-tab-connections" :active="activeTab === 'connections'" @select="selectTab('connections')"></tab-button>
+      <tab-button label="Extensions" icon="icon-tab-extensions" :active="activeTab === 'extensions'" @select="selectTab('extensions')"></tab-button>
+      <tab-button label="Tools" icon="icon-tab-tools" :active="activeTab === 'tools'" @select="selectTab('tools')"></tab-button>
+      <tab-button label="Context Builder" icon="icon-tab-context" :active="activeTab === 'context-builder'" @select="selectTab('context-builder')"></tab-button>
+      <tab-button v-for="tab in visibleExtensionTabs" :key="tab.id" :label="tab.label" :icon="tab.icon" :active="activeTab === tab.id" @select="selectTab(tab.id)"></tab-button>
+      <tab-button label="Settings" icon="icon-tab-settings" :active="activeTab === 'settings'" @select="selectTab('settings')"></tab-button>
     </nav>
     <div v-if="temporaryTab" class="temporary-tabs">
       <div class="tab-temporary-wrap">
-        <button type="button" class="selectable tab tab-temporary" :class="{ active: activeTab === 'temporary' }" role="tab" :aria-selected="activeTab === 'temporary'" :title="temporaryTab.label" @click="selectTab('temporary')">
-          <span class="icon tab-icon" :class="temporaryTab.icon" aria-hidden="true"></span>
-          <span class="tab-label">{{ shortTabLabel(temporaryTab.label) }}</span>
-        </button>
+        <tab-button class="tab-temporary" :label="temporaryTab.label" :icon="temporaryTab.icon" :active="activeTab === 'temporary'" @select="selectTab('temporary')"></tab-button>
         <button type="button" class="tab-temporary-close" title="Close tab" aria-label="Close tab" @click="closeTemporaryTab">
           <span class="icon icon-close" aria-hidden="true"></span>
         </button>
@@ -67,25 +31,10 @@
     </div>
   </div>
   <div class="topbar-side topbar-side-right">
-    <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="selectable tab topbar-secondary-tab" :class="{ active: rightExtensionPanelId === tab.id }" :aria-pressed="rightExtensionPanelId === tab.id" :title="tab.label" :aria-label="tab.label" @click="toggleExtensionRightPanel(tab.id)">
-      <span v-if="tab.icon" class="icon tab-icon" :class="tab.icon" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
-    </button>
-    <button type="button" class="selectable tab topbar-secondary-tab" :class="{ active: toastPanelOpen }" :aria-pressed="toastPanelOpen" title="Toasts" aria-label="Toggle toast history" @click="toggleToasts">
-      <span class="icon tab-icon icon-toasts" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Toasts') }}</span>
-    </button>
-    <button type="button" class="selectable tab" :class="{ active: characterPanelOpen }" :aria-pressed="characterPanelOpen" title="Characters" aria-label="Toggle character list" @click="toggleCharacters">
-      <span class="icon tab-icon icon-characters" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Characters') }}</span>
-    </button>
-    <button type="button" class="selectable tab topbar-menu-toggle" :class="{ active: panelMenuOpen || panelMenuPanelOpen }" :aria-expanded="panelMenuOpen" title="Tabs" aria-label="Toggle tabs menu" @click.stop="togglePanelMenu">
-      <span class="icon tab-icon icon-panels" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Tabs') }}</span>
-    </button>
-    <button type="button" class="selectable tab topbar-secondary-tab" :class="{ active: personaPanelOpen }" :aria-pressed="personaPanelOpen" title="Personas" aria-label="Toggle persona list" @click="togglePersonas">
-      <span class="icon tab-icon icon-persona" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Personas') }}</span>
-    </button>
+    <tab-button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" :label="tab.label" :icon="tab.icon" :active="rightExtensionPanelId === tab.id" pressed secondary :accessible-label="tab.label" @select="toggleExtensionRightPanel(tab.id)"></tab-button>
+    <tab-button label="Toasts" icon="icon-toasts" :active="toastPanelOpen" pressed secondary accessible-label="Toggle toast history" @select="toggleToasts"></tab-button>
+    <tab-button label="Characters" icon="icon-characters" :active="characterPanelOpen" pressed accessible-label="Toggle character list" @select="toggleCharacters"></tab-button>
+    <tab-button class="topbar-menu-toggle" label="Tabs" icon="icon-panels" :active="panelMenuOpen || panelMenuPanelOpen" :expanded="panelMenuOpen" accessible-label="Toggle tabs menu" @select="togglePanelMenu"></tab-button>
+    <tab-button label="Personas" icon="icon-persona" :active="personaPanelOpen" pressed secondary accessible-label="Toggle persona list" @select="togglePersonas"></tab-button>
   </div>
 </header>

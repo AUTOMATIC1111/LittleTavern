@@ -106,6 +106,7 @@ public/greeting-caret.js: rendered preview click position to raw markdown offset
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, font override normalization and validation, text styles, animation modes and freeze resolution, validation, and clamping
 public/quick-settings.js: quick pinnable core setting catalog with labels and descriptions, pin id prefixes and label resolver, and parameter pin id helpers
+public/tab-label.js: short label map and fallback abbreviation used by tab buttons for topbar and section tabs
 public/request-parameters.js: shared request parameter editor conversion, slider and wide field detection, and extra parameter JSON formatting and validation
 public/settings-draft.js: settings draft registry, storage-backed extension drafts with defaults, normalize, save and onApply, secret option paths, dirty and per-path change checks, applied option publication, global apply and revert
 public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
@@ -159,7 +160,10 @@ public/components/image-tab.js: shared image generation temporary tab with promp
 public/components/message-images.js: shared message image gallery rendered inline at a tool call or after the message body
 public/components/fade-image.js: crossfades a source change by holding the previous image until the next one loads and fades it in, restoring the previous image when the source fails
 public/components/settings-field.js: settings card wrapper that renders a label or div root, an optional field head with label and quick pin, a head slot, and the changed-field class
+public/components/settings-toggle.js: checkbox settings card bound through v-model with label, optional description, optional quick pin, and the changed-field class
+public/components/edit-tab.js: section pill tab button with icon, full label, active state, tab role and aria-selected
 public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, and the changed-field class
+public/components/tab-button.js: tab-strip button with icon and abbreviated label, active state, tab or pressed or expanded accessibility mode, and optional secondary responsive class
 public/components/reasoning-panel.js: shared composer reasoning panel component
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles

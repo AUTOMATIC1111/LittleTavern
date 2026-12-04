@@ -1063,22 +1063,10 @@ export async function setup(api, extension) {
           </div>
           <div v-if="state.error" class="ui-card strudel-error-card">{{ state.error }}</div>
           <div class="edit-tabs strudel-sound-tabs" role="tablist" aria-label="Sound source">
-            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'shipped' }" :aria-selected="state.soundTab === 'shipped'" title="Shipped sounds" @click="setTab('shipped')">
-              <span class="icon icon-strudel-shipped" aria-hidden="true"></span>
-              Shipped
-            </button>
-            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'user' }" :aria-selected="state.soundTab === 'user'" title="Your sounds" @click="setTab('user')">
-              <span class="icon icon-strudel-user" aria-hidden="true"></span>
-              Yours
-            </button>
-            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'character' }" :aria-selected="state.soundTab === 'character'" title="Sounds from the character card" @click="setTab('character')">
-              <span class="icon icon-strudel-character" aria-hidden="true"></span>
-              Card
-            </button>
-            <button type="button" role="tab" class="selectable edit-tab" :class="{ active: state.soundTab === 'chat' }" :aria-selected="state.soundTab === 'chat'" title="Sounds found in this chat" @click="setTab('chat')">
-              <span class="icon icon-strudel-chat" aria-hidden="true"></span>
-              Chat
-            </button>
+            <edit-tab label="Shipped" icon="icon-strudel-shipped" :active="state.soundTab === 'shipped'" title="Shipped sounds" @select="setTab('shipped')"></edit-tab>
+            <edit-tab label="Yours" icon="icon-strudel-user" :active="state.soundTab === 'user'" title="Your sounds" @select="setTab('user')"></edit-tab>
+            <edit-tab label="Card" icon="icon-strudel-character" :active="state.soundTab === 'character'" title="Sounds from the character card" @select="setTab('character')"></edit-tab>
+            <edit-tab label="Chat" icon="icon-strudel-chat" :active="state.soundTab === 'chat'" title="Sounds found in this chat" @select="setTab('chat')"></edit-tab>
           </div>
           <p v-if="loading" class="strudel-note">Loading sounds...</p>
           <div v-else-if="listSounds.length" class="strudel-rows">

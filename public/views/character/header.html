@@ -61,37 +61,13 @@
   <p v-if="avatarError" class="error">{{ avatarError }}</p>
   <p v-if="characterEditError" class="error">{{ characterEditError }}</p>
   <div class="edit-tabs character-edit-tabs" role="tablist" aria-label="Character edit sections">
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'main' }" role="tab" :aria-selected="characterEditTab === 'main'" title="Core definitions for the character and scenario." @click="selectCharacterEditTab('main')">
-      <span class="icon icon-char-main" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Main') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'greetings' }" role="tab" :aria-selected="characterEditTab === 'greetings'" title="Starting messages for new chats." @click="selectCharacterEditTab('greetings')">
-      <span class="icon icon-char-greetings" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Greetings') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'overrides' }" role="tab" :aria-selected="characterEditTab === 'overrides'" title="Card-specific instructions that take priority over your global prompt setup." @click="selectCharacterEditTab('overrides')">
-      <span class="icon icon-char-overrides" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Overrides') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'lorebook' }" role="tab" :aria-selected="characterEditTab === 'lorebook'" title="Details the character recalls when they become relevant." @click="selectCharacterEditTab('lorebook')">
-      <span class="icon icon-char-lorebook" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Lorebook') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'metadata' }" role="tab" :aria-selected="characterEditTab === 'metadata'" title="Reference information for organizing, crediting, and identifying the card." @click="selectCharacterEditTab('metadata')">
-      <span class="icon icon-char-metadata" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Metadata') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'persona' }" role="tab" :aria-selected="characterEditTab === 'persona'" title="Control who you are when speaking with this character." @click="selectCharacterEditTab('persona')">
-      <span class="icon icon-persona" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Persona') }}</span>
-    </button>
-    <button type="button" class="selectable edit-tab" :class="{ active: characterEditTab === 'changes' }" role="tab" :aria-selected="characterEditTab === 'changes'" title="Review unsaved changes to this card." @click="selectCharacterEditTab('changes')">
-      <span class="icon icon-char-changes" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel('Changes') }}</span>
-    </button>
-    <button v-for="tab in characterExtensionTabs" :key="tab.id" type="button" class="selectable edit-tab" :class="{ active: characterEditTab === tab.id }" role="tab" :aria-selected="characterEditTab === tab.id" :title="tab.description" @click="selectCharacterEditTab(tab.id)">
-      <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortTabLabel(tab.label) }}</span>
-    </button>
+    <tab-button label="Main" icon="icon-char-main" :active="characterEditTab === 'main'" title="Core definitions for the character and scenario." @select="selectCharacterEditTab('main')"></tab-button>
+    <tab-button label="Greetings" icon="icon-char-greetings" :active="characterEditTab === 'greetings'" title="Starting messages for new chats." @select="selectCharacterEditTab('greetings')"></tab-button>
+    <tab-button label="Overrides" icon="icon-char-overrides" :active="characterEditTab === 'overrides'" title="Card-specific instructions that take priority over your global prompt setup." @select="selectCharacterEditTab('overrides')"></tab-button>
+    <tab-button label="Lorebook" icon="icon-char-lorebook" :active="characterEditTab === 'lorebook'" title="Details the character recalls when they become relevant." @select="selectCharacterEditTab('lorebook')"></tab-button>
+    <tab-button label="Metadata" icon="icon-char-metadata" :active="characterEditTab === 'metadata'" title="Reference information for organizing, crediting, and identifying the card." @select="selectCharacterEditTab('metadata')"></tab-button>
+    <tab-button label="Persona" icon="icon-persona" :active="characterEditTab === 'persona'" title="Control who you are when speaking with this character." @select="selectCharacterEditTab('persona')"></tab-button>
+    <tab-button label="Changes" icon="icon-char-changes" :active="characterEditTab === 'changes'" title="Review unsaved changes to this card." @select="selectCharacterEditTab('changes')"></tab-button>
+    <tab-button v-for="tab in characterExtensionTabs" :key="tab.id" :label="tab.label" :icon="tab.icon" :active="characterEditTab === tab.id" :title="tab.description" @select="selectCharacterEditTab(tab.id)"></tab-button>
   </div>
 </div>

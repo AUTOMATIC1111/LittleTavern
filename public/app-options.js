@@ -31,37 +31,6 @@ import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
 
-const TAB_SHORT_LABELS = {
-  chat: 'CHAT',
-  chats: 'CHATS',
-  character: 'CHAR',
-  characters: 'CHARS',
-  connections: 'CONN',
-  'context builder': 'CNTX',
-  extensions: 'EXT',
-  backgrounds: 'BCGR',
-  "author's note": 'AUTH',
-  context: 'CTX',
-  logprobs: 'PROBS',
-  personas: 'PERS',
-  settings: 'CFG',
-  main: 'MAIN',
-  greetings: 'GREET',
-  overrides: 'OVERR',
-  lorebook: 'LORE',
-  metadata: 'META',
-  persona: 'PERS',
-  changes: 'CHANG',
-  emotions: 'EMOT',
-  'ai edit': 'AIEDIT'
-};
-
-function shortTabLabel(label) {
-  const value = String(label ?? '').trim();
-  if (!value) return '';
-  return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
-}
-
 function stripLeadingBlankLines(text) {
   return String(text ?? '').replace(/^(?:[ \t]*\r?\n)+/, '');
 }
@@ -512,9 +481,6 @@ export const appOptions = {
     ...quickSettingsMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
-    },
-    shortTabLabel(label) {
-      return shortTabLabel(label);
     },
     resizeAutosizeTextareas() {
       const elements = this.$el?.querySelectorAll('textarea.auto-grow') ?? [];

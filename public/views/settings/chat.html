@@ -1,28 +1,7 @@
 <div v-if="settingsCategory === 'chat'" class="settings-options">
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('autoLoadLastChat') }">
-    <input type="checkbox" v-model="settingsDraft.autoLoadLastChat" aria-label="Restore Last Chat">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Restore Last Chat</span>
-      <span class="settings-option-description">Open your last chat when the app starts, and the most recent chat when you select a character.</span>
-    </span>
-    <quick-pin setting-id="chat:autoLoadLastChat"></quick-pin>
-  </label>
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowImages') }">
-    <input type="checkbox" v-model="settingsDraft.allowImages" aria-label="Show Images">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Show Images</span>
-      <span class="settings-option-description">Render image links in messages and previews.</span>
-    </span>
-    <quick-pin setting-id="chat:allowImages"></quick-pin>
-  </label>
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderChatHtml') }">
-    <input type="checkbox" v-model="settingsDraft.renderChatHtml" aria-label="Render HTML in Chat">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Render HTML in Chat</span>
-      <span class="settings-option-description">Render sanitized HTML from cards and model output in messages and greetings.</span>
-    </span>
-    <quick-pin setting-id="chat:renderChatHtml"></quick-pin>
-  </label>
+  <settings-toggle v-model="settingsDraft.autoLoadLastChat" label="Restore Last Chat" description="Open your last chat when the app starts, and the most recent chat when you select a character." setting-id="chat:autoLoadLastChat" pin :changed="settingsFieldChanged('autoLoadLastChat')"></settings-toggle>
+  <settings-toggle v-model="settingsDraft.allowImages" label="Show Images" description="Render image links in messages and previews." setting-id="chat:allowImages" pin :changed="settingsFieldChanged('allowImages')"></settings-toggle>
+  <settings-toggle v-model="settingsDraft.renderChatHtml" label="Render HTML in Chat" description="Render sanitized HTML from cards and model output in messages and greetings." setting-id="chat:renderChatHtml" pin :changed="settingsFieldChanged('renderChatHtml')"></settings-toggle>
   <settings-field tag="label" label="Chat Width (%)" setting-id="chat:chatWidth" pin :changed="settingsFieldChanged('chatWidth')">
     <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" input-label="Chat Width" @update:model-value="setChatWidth"></slider-input>
   </settings-field>

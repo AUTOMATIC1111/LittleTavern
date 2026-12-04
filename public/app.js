@@ -17,7 +17,10 @@ import MessageImages from './components/message-images.js';
 import ReasoningPanel from './components/reasoning-panel.js';
 import FadeImage from './components/fade-image.js';
 import SettingsField from './components/settings-field.js';
+import SettingsToggle from './components/settings-toggle.js';
 import SegmentedControl from './components/segmented-control.js';
+import TabButton from './components/tab-button.js';
+import EditTab from './components/edit-tab.js';
 
 const app = createApp(appOptions);
 
@@ -226,7 +229,10 @@ export function mountApp() {
   app.component('reasoning-panel', ReasoningPanel);
   app.component('fade-image', FadeImage);
   app.component('settings-field', SettingsField);
+  app.component('settings-toggle', SettingsToggle);
   app.component('segmented-control', SegmentedControl);
+  app.component('tab-button', TabButton);
+  app.component('edit-tab', EditTab);
   registerSpeakerTool();
 
   startExtensions(extensionApi)

@@ -3,12 +3,5 @@
     <input type="number" min="5" max="200" step="1" v-model.number="settingsDraft.characterPageSize" aria-label="Characters per page" @change="setCharacterPageSize">
     <small>How many characters the character list shows on each page.</small>
   </settings-field>
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('renderNotesHtml') }">
-    <input type="checkbox" v-model="settingsDraft.renderNotesHtml" aria-label="Render HTML in Creator's Notes">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Render HTML in Creator's Notes</span>
-      <span class="settings-option-description">Show the rendered Creator's Notes preview with markdown, HTML, and CSS.</span>
-    </span>
-    <quick-pin setting-id="characters:renderNotesHtml"></quick-pin>
-  </label>
+  <settings-toggle v-model="settingsDraft.renderNotesHtml" label="Render HTML in Creator's Notes" description="Show the rendered Creator's Notes preview with markdown, HTML, and CSS." setting-id="characters:renderNotesHtml" pin :changed="settingsFieldChanged('renderNotesHtml')"></settings-toggle>
 </div>

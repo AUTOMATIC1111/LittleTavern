@@ -80,18 +80,14 @@
   </settings-field>
 
   <div v-if="providerConnectionOptions.length" class="settings-options">
-    <label
+    <settings-toggle
       v-for="option in providerConnectionOptions"
       :key="option.name"
-      class="option-card settings-option"
-      :class="{ 'changed-field': providerFieldChanges.options }"
-    >
-      <input v-model="providerForm.options[option.name]" type="checkbox" :aria-label="option.label">
-      <span class="settings-option-text">
-        <span class="settings-option-title">{{ option.label }}</span>
-        <span v-if="option.description" class="settings-option-description">{{ option.description }}</span>
-      </span>
-    </label>
+      v-model="providerForm.options[option.name]"
+      :label="option.label"
+      :description="option.description || ''"
+      :changed="providerFieldChanges.options"
+    ></settings-toggle>
   </div>
 
   <settings-field label="Request parameters" head-tag="div" :changed="providerFieldChanges.defaultParams">

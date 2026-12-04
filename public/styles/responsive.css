@@ -157,13 +157,6 @@
     font-size: 0.55rem;
   }
 
-  .character-edit-tabs .edit-tab {
-    height: 42px;
-    padding: 0 0.4rem;
-    min-width: 42px;
-    font-size: 0.55rem;
-  }
-
   .character-edit-scroll .edit-tab-content {
     min-height: calc(100dvh - var(--topbar-height));
   }

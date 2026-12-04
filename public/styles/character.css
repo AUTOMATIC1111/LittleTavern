@@ -269,32 +269,6 @@
   display: none;
 }
 
-.character-edit-tabs .edit-tab {
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.18rem;
-  height: 46px;
-  padding: 0 0.45rem;
-  min-width: 48px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1;
-}
-
-.character-edit-tabs .edit-tab .icon {
-  width: 18px;
-  height: 18px;
-}
-
-.character-edit-tabs .edit-tab.active {
-  background: var(--bg);
-  border-color: var(--border);
-}
-
 .edit-tab-content {
   display: grid;
   gap: 0.8rem;

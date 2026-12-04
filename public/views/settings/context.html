@@ -1,20 +1,6 @@
 <div v-if="settingsCategory === 'context'" class="settings-options">
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('lorebooksEnabled') }">
-    <input type="checkbox" v-model="settingsDraft.lorebooksEnabled" aria-label="Enable Lorebooks">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Enable Lorebooks</span>
-      <span class="settings-option-description">Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.</span>
-    </span>
-    <quick-pin setting-id="context:lorebooksEnabled"></quick-pin>
-  </label>
-  <label class="option-card settings-option" :class="{ 'changed-field': settingsFieldChanged('allowDisruptiveContext') }">
-    <input type="checkbox" v-model="settingsDraft.allowDisruptiveContext" aria-label="Allow disruptive context positioning">
-    <span class="settings-option-text">
-      <span class="settings-option-title">Allow disruptive context positioning</span>
-      <span class="settings-option-description">When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place.</span>
-    </span>
-    <quick-pin setting-id="context:allowDisruptiveContext"></quick-pin>
-  </label>
+  <settings-toggle v-model="settingsDraft.lorebooksEnabled" label="Enable Lorebooks" description="Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor." setting-id="context:lorebooksEnabled" pin :changed="settingsFieldChanged('lorebooksEnabled')"></settings-toggle>
+  <settings-toggle v-model="settingsDraft.allowDisruptiveContext" label="Allow disruptive context positioning" description="When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place." setting-id="context:allowDisruptiveContext" pin :changed="settingsFieldChanged('allowDisruptiveContext')"></settings-toggle>
   <settings-field tag="label" label="Max insertion depth" setting-id="context:maxContextDepth" pin :changed="settingsFieldChanged('maxContextDepth')">
     <input v-model.number="settingsDraft.maxContextDepth" type="number" min="0" max="1000" step="1" aria-label="Max insertion depth">
     <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
