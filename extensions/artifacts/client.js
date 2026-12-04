@@ -19,7 +19,7 @@ function normalizeStyleChoices(value) {
 }
 
 const EXAMPLE = `<artifact>
-receipt: thermal, crumpled
+receipt: thermal, folded
 # STARLIGHT DINER
 2x Black Coffee          $6.00
 1x Cherry Pie            $5.50
