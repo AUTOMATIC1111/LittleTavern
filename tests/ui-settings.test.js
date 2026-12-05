@@ -49,6 +49,8 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.allowDisruptiveContext, false);
   assert.equal(result.settings.maxContextDepth, 4);
   assert.equal(result.settings.maxToolRounds, 100);
+  assert.equal(result.settings.chatboxMaxButtons, 4);
+  assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
 });
 
@@ -75,6 +77,8 @@ test('saves, merges, and reloads UI settings', async () => {
     allowDisruptiveContext: true,
     maxContextDepth: 8,
     maxToolRounds: 12,
+    chatboxMaxButtons: 3,
+    messageMaxButtons: 4,
     reasoningMode: 'always',
     textStyles: {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
@@ -107,6 +111,8 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.allowDisruptiveContext, true);
   assert.equal(saved.maxContextDepth, 8);
   assert.equal(saved.maxToolRounds, 12);
+  assert.equal(saved.chatboxMaxButtons, 3);
+  assert.equal(saved.messageMaxButtons, 4);
   assert.equal(saved.reasoningMode, 'always');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
@@ -143,12 +149,14 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.allowDisruptiveContext, true);
   assert.equal(partial.maxContextDepth, 8);
   assert.equal(partial.maxToolRounds, 12);
+  assert.equal(partial.chatboxMaxButtons, 3);
+  assert.equal(partial.messageMaxButtons, 4);
   assert.equal(partial.reasoningMode, 'always');
 });
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, maxToolRounds: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, maxToolRounds: 500, chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -157,6 +165,8 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.characterPageSize, 25);
   assert.equal(loaded.settings.maxContextDepth, 10);
   assert.equal(loaded.settings.maxToolRounds, 100);
+  assert.equal(loaded.settings.chatboxMaxButtons, 10);
+  assert.equal(loaded.settings.messageMaxButtons, 10);
   assert.equal(loaded.settings.customCss, '');
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
@@ -205,6 +215,10 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: -1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: 101 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: 4.5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 0 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 11 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 2.5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { messageMaxButtons: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));

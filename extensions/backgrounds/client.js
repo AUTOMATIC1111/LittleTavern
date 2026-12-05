@@ -617,6 +617,7 @@ export async function setup(api, extension) {
     scope: 'last',
     menu: false,
     label: 'Generate background',
+    description: 'Generates a background image from the recent chat.',
     icon: 'icon-backgrounds-generate',
     defaultPlacement: 'hidden',
     order: 11,

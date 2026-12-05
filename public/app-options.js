@@ -54,6 +54,8 @@ export const appOptions = {
       allowDisruptiveContext: false,
       maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
       maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
+      chatboxMaxButtons: 4,
+      messageMaxButtons: 10,
       reasoningMode: 'streaming',
       textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
       fontSubsets: [...DEFAULT_FONT_SUBSETS],
@@ -263,7 +265,7 @@ export const appOptions = {
         { id: 'interface', group: 'main', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
-        { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu' },
+        { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary compaction suggest image prompt continue impersonate aiedit' },
@@ -417,7 +419,7 @@ export const appOptions = {
     composerActionEntries() {
       const context = this.composerActionContext;
       const visible = item => this.actionButtonItemVisible(item, context.message, context.index, 'chatbox');
-      return resolveActionButtonEntries(this.actionButtonCatalog, 'chatbox', 'chatboxMenu', visible);
+      return resolveActionButtonEntries(this.actionButtonCatalog, 'chatbox', 'chatboxMenu', visible, this.uiSettings.chatboxMaxButtons);
     },
   },
 
@@ -538,13 +540,13 @@ export const appOptions = {
     },
     messageActionEntries(message, index) {
       const visible = item => this.actionButtonItemVisible(item, message, index, 'message');
-      return resolveActionButtonEntries(this.actionButtonCatalog, 'message', 'messageMenu', visible);
+      return resolveActionButtonEntries(this.actionButtonCatalog, 'message', 'messageMenu', visible, this.uiSettings.messageMaxButtons);
     },
     actionButtonPlacementOptions(item) {
       return getActionButtonPlacementOptions(item);
     },
     setActionButtonPlacement(item, placement) {
-      if (item.kind === 'dropdown' || !ACTION_PLACEMENTS.has(placement)) return;
+      if (item.kind === 'dropdown' || placement === 'chatboxMenu' || placement === 'messageMenu' || !ACTION_PLACEMENTS.has(placement)) return;
       const rows = this.settingsActionButtonCatalog.map(row => ({
         ...row,
         placement: row.id === item.id ? placement : row.placement

@@ -672,8 +672,8 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
-    api.ui.registerActionButton({ id: 'message-editing.edit', component: MessageEditActions, scope: 'message', menu: false, label: 'Edit', icon: 'icon-edit', order: 10 }),
-    api.ui.registerActionButton({ id: 'message-editing.delete', component: MessageDeleteAction, scope: 'message', menu: false, label: 'Delete', icon: 'icon-delete', order: 11 }),
+    api.ui.registerActionButton({ id: 'message-editing.edit', component: MessageEditActions, scope: 'message', menu: false, label: 'Edit', description: 'Opens the message editor to change text, reasoning, and tool calls.', icon: 'icon-edit', order: 10 }),
+    api.ui.registerActionButton({ id: 'message-editing.delete', component: MessageDeleteAction, scope: 'message', menu: false, label: 'Delete', description: 'Deletes this message from the chat.', icon: 'icon-delete', order: 11 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),
     api.ui.registerToolBody({
       id: 'message-editing.tool',

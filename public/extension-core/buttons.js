@@ -3,25 +3,24 @@ export const MESSAGE_DROPDOWN_ID = 'core.message-dropdown';
 
 export const ACTION_PLACEMENTS = new Set(['chatbox', 'chatboxMenu', 'message', 'messageMenu', 'hidden']);
 
-const CHATBOX_PLACEMENTS = new Set(['chatbox', 'chatboxMenu', 'message', 'messageMenu', 'hidden']);
-const MESSAGE_PLACEMENTS = new Set(['message', 'messageMenu', 'hidden']);
+const CHATBOX_PLACEMENTS = new Set(['chatbox', 'message', 'hidden']);
+const MESSAGE_PLACEMENTS = new Set(['message', 'hidden']);
 
 export const ACTION_PLACEMENT_OPTIONS = [
   { id: 'chatbox', icon: 'icon-placement-chatbox', title: 'Chatbox' },
-  { id: 'chatboxMenu', icon: 'icon-actions-dropdown', title: 'Chatbox dropdown' },
   { id: 'message', icon: 'icon-placement-message', title: 'Message' },
-  { id: 'messageMenu', icon: 'icon-actions-dropdown', title: 'Message dropdown' },
   { id: 'hidden', icon: 'icon-placement-hidden', title: 'Hide' }
 ];
 
 export const MESSAGE_PLACEMENT_OPTIONS = ACTION_PLACEMENT_OPTIONS.filter(option => (
-  option.id === 'message' || option.id === 'messageMenu' || option.id === 'hidden'
+  option.id === 'message' || option.id === 'hidden'
 ));
 
 export const CORE_ACTION_BUTTONS = [
   {
     id: 'core.regenerate',
     label: 'Generate new swipe',
+    description: 'Generates a new swipe for the last message.',
     icon: 'icon-regenerate',
     scope: 'last',
     menu: false,
@@ -54,12 +53,17 @@ export function normalizeActionButtonLayout(value, isValidId = isValidButtonId) 
   return { order, placements };
 }
 
+function toInlinePlacement(placement) {
+  if (placement === 'chatboxMenu') return 'chatbox';
+  if (placement === 'messageMenu') return 'message';
+  return placement;
+}
+
 export function actionButtonDefaultPlacement(item) {
-  const fallback = item.scope === 'last'
-    ? (item.menu ? 'chatboxMenu' : 'chatbox')
-    : (item.menu ? 'messageMenu' : 'message');
-  if (ACTION_PLACEMENTS.has(item.defaultPlacement) && actionButtonAllowedPlacements(item).has(item.defaultPlacement)) {
-    return item.defaultPlacement;
+  const fallback = item.scope === 'last' ? 'chatbox' : 'message';
+  const declared = toInlinePlacement(item.defaultPlacement);
+  if (actionButtonAllowedPlacements(item).has(declared)) {
+    return declared;
   }
   return fallback;
 }
@@ -88,6 +92,7 @@ function normalizeButton(item) {
     scope,
     menu,
     label: item.label || item.id,
+    description: item.description || '',
     icon: item.icon || 'icon-actions-default',
     defaultPlacement: actionButtonDefaultPlacement({ scope, menu, defaultPlacement: item.defaultPlacement }),
     order: Number.isFinite(item.order) ? item.order : 0
@@ -96,7 +101,8 @@ function normalizeButton(item) {
 
 function resolvePlacement(item, placement) {
   if (item.kind === 'dropdown') return item.placement;
-  if (ACTION_PLACEMENTS.has(placement) && actionButtonAllowedPlacements(item).has(placement)) return placement;
+  const inline = toInlinePlacement(placement);
+  if (ACTION_PLACEMENTS.has(inline) && actionButtonAllowedPlacements(item).has(inline)) return inline;
   return item.defaultPlacement;
 }
 
@@ -108,6 +114,7 @@ export function buildActionButtonCatalog(registered, layout) {
       id: CHATBOX_DROPDOWN_ID,
       kind: 'dropdown',
       label: 'Chatbox dropdown',
+      description: 'Holds chatbox buttons that do not fit within the button limit.',
       icon: 'icon-actions-dropdown',
       placement: 'chatboxMenu',
       order: 1000
@@ -116,6 +123,7 @@ export function buildActionButtonCatalog(registered, layout) {
       id: MESSAGE_DROPDOWN_ID,
       kind: 'dropdown',
       label: 'Message dropdown',
+      description: 'Holds message buttons that do not fit within the button limit.',
       icon: 'icon-actions-dropdown',
       placement: 'messageMenu',
       order: 1001
@@ -142,20 +150,37 @@ export function buildActionButtonCatalog(registered, layout) {
   return rows;
 }
 
-export function actionButtonEntries(catalog, inlinePlacement, menuPlacement, visible) {
-  const rows = [];
-  for (const item of catalog) {
-    if (item.kind === 'dropdown') {
-      if (item.placement !== menuPlacement) continue;
-      const items = catalog.filter(child => (
-        child.kind === 'action'
-        && child.placement === menuPlacement
-        && visible(child)
-      ));
-      if (items.length) rows.push({ ...item, items });
-      continue;
-    }
-    if (item.placement === inlinePlacement && visible(item)) rows.push(item);
+export function actionButtonEntries(catalog, inlinePlacement, menuPlacement, visible, maxButtons = Infinity) {
+  const rows = catalog.filter(item => (
+    item.kind === 'action'
+    && item.placement === inlinePlacement
+    && visible(item)
+  ));
+  const dropdown = catalog.find(item => item.kind === 'dropdown' && item.placement === menuPlacement);
+  if (!dropdown) return rows;
+  if (!Number.isFinite(maxButtons)) return rows;
+
+  const limit = Math.max(1, Math.floor(maxButtons));
+  if (rows.length <= limit) return rows;
+
+  const area = catalog.filter(item => (
+    item === dropdown
+    || (item.kind === 'action' && item.placement === inlinePlacement && visible(item))
+  ));
+  const dropdownIndex = area.indexOf(dropdown);
+  const inlineSlots = limit - 1;
+  const inlineRows = [];
+  const menuRows = [];
+
+  if (dropdownIndex <= inlineSlots) {
+    inlineRows.push(...rows.slice(0, dropdownIndex));
+    inlineRows.push(...rows.slice(dropdownIndex, inlineSlots));
+    menuRows.push(...rows.slice(inlineSlots));
+  } else {
+    inlineRows.push(...rows.slice(0, inlineSlots));
+    menuRows.push(...rows.slice(inlineSlots));
   }
-  return rows;
+
+  inlineRows.splice(Math.min(dropdownIndex, inlineSlots), 0, { ...dropdown, items: menuRows });
+  return inlineRows;
 }

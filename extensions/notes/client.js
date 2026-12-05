@@ -630,6 +630,7 @@ export async function setup(api, extension) {
       menu: true,
       defaultPlacement: 'chatboxMenu',
       label: 'Add note',
+      description: 'Adds a paper note to the chat.',
       icon: 'icon-notes',
       order: 45
     }),

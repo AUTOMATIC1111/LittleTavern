@@ -992,6 +992,7 @@ ${text}`;
       scope: 'message',
       menu: false,
       label: 'Context',
+      description: 'Shows the context that was sent for this message.',
       icon: 'icon-context',
       order: 20
     }),

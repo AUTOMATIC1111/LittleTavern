@@ -85,6 +85,7 @@ export async function setup(api, extension) {
       scope: 'message',
       menu: false,
       label: 'Copy',
+      description: 'Copies the message text to the clipboard.',
       icon: 'icon-copy',
       order: 12
     }),

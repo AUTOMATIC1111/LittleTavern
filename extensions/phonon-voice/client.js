@@ -788,6 +788,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       scope: 'message',
       menu: false,
       label: 'Read aloud',
+      description: 'Reads the message aloud with the selected voice.',
       icon: 'icon-phonon-voice',
       order: 14,
       when: context => isSpeakable(context?.message, text => api.tools.stripInline(text))

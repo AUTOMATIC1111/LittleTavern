@@ -267,6 +267,7 @@ export async function setup(api, extension) {
       menu: false,
       defaultPlacement: 'message',
       label: 'OOC guidance',
+      description: 'Shows or hides the out-of-character guidance field for the last character message.',
       icon: 'icon-guidance',
       order: 25,
       when: ({ index }) => !api.activity.busy.value && state.targetIndex >= 0 && index === state.targetIndex

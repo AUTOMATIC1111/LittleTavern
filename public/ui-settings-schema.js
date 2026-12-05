@@ -95,7 +95,9 @@ export const NUMERIC_UI_SETTINGS = Object.freeze({
   toastAnimation: { min: 40, max: 1000 },
   characterPageSize: { min: 5, max: 25, integer: true },
   maxContextDepth: { min: 1, max: 10, integer: true },
-  maxToolRounds: { min: 0, max: 100, integer: true }
+  maxToolRounds: { min: 0, max: 100, integer: true },
+  chatboxMaxButtons: { min: 1, max: 10, integer: true },
+  messageMaxButtons: { min: 1, max: 10, integer: true }
 });
 
 

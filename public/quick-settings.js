@@ -73,6 +73,22 @@ const definitions = [
     description: 'Show edit, regenerate, and other message buttons only when hovering over a message.'
   },
   {
+    id: 'buttons:chatboxMaxButtons',
+    key: 'chatboxMaxButtons',
+    label: 'Max Chatbox Buttons',
+    kind: 'number',
+    step: 1,
+    description: 'How many buttons fit in the chatbox before the rest move into the (...) menu. The menu button counts toward the limit.'
+  },
+  {
+    id: 'buttons:messageMaxButtons',
+    key: 'messageMaxButtons',
+    label: 'Max Message Buttons',
+    kind: 'number',
+    step: 1,
+    description: 'How many buttons fit on a message before the rest move into the (...) menu. The menu button counts toward the limit.'
+  },
+  {
     id: 'characters:characterPageSize',
     key: 'characterPageSize',
     label: 'Characters Per Page',

@@ -223,7 +223,7 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
-    api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
+    api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', description: 'Generates an image from the recent chat.', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
     api.ui.registerImageTabAspectRatios(() => state.aspectRatios),
     api.context.registerPrompt({
       id: 'imagegen-chat.prompt',

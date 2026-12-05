@@ -35,6 +35,8 @@ function uiSettingsPayload(settings) {
     allowDisruptiveContext: settings.allowDisruptiveContext === true,
     maxContextDepth: settings.maxContextDepth,
     maxToolRounds: settings.maxToolRounds,
+    chatboxMaxButtons: settings.chatboxMaxButtons,
+    messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
@@ -484,6 +486,14 @@ export const settingsMethods = {
   setMaxContextDepth(value) {
     if (value === '' || value === null || value === undefined) return;
     this.setNumericUiSetting('maxContextDepth', Math.round(Number(value)));
+  },
+  setChatboxMaxButtons(value) {
+    if (value === '' || value === null || value === undefined) return;
+    this.setNumericUiSetting('chatboxMaxButtons', Math.round(Number(value)));
+  },
+  setMessageMaxButtons(value) {
+    if (value === '' || value === null || value === undefined) return;
+    this.setNumericUiSetting('messageMaxButtons', Math.round(Number(value)));
   },
   togglePanelMenu() {
     this.panelMenuOpen = !this.panelMenuOpen;

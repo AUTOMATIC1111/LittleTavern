@@ -957,6 +957,7 @@ export async function setup(api, extension) {
       menu: true,
       defaultPlacement: 'chatboxMenu',
       label: 'Compact context',
+      description: 'Compacts the chat history into a summary to free context space.',
       icon: 'icon-compaction',
       order: 35,
       when: () => Boolean(api.chat.get())

@@ -2,10 +2,9 @@
   <settings-toggle v-model="settingsDraft.hideMessageButtons" label="Hide Message Buttons Until Hover" description="Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible." setting-id="buttons:hideMessageButtons" pin :changed="settingsFieldChanged('hideMessageButtons')"></settings-toggle>
   <settings-field label="Message Buttons">
     <small class="placement-legend">
+      Choose where to place them:
       <span class="placement-legend-item"><span class="icon icon-placement-chatbox" aria-hidden="true"></span>: Chatbox</span>
-      <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Chatbox dropdown</span>
       <span class="placement-legend-item"><span class="icon icon-placement-message" aria-hidden="true"></span>: Message</span>
-      <span class="placement-legend-item"><span class="icon icon-actions-dropdown" aria-hidden="true"></span>: Message dropdown</span>
       <span class="placement-legend-item"><span class="icon icon-placement-hidden" aria-hidden="true"></span>: Hide</span>
     </small>
     <reorderable-list
@@ -18,7 +17,7 @@
       <div v-for="(item, index) in settingsActionButtonCatalog" :key="item.id" class="action-button-row" :class="{ 'is-dragging': wouldMove && draggingIndex === index, 'changed-field': settingsActionButtonChanged(item) }">
         <span class="drag-handle action-button-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
         <span class="icon action-button-icon" :class="item.icon" aria-hidden="true"></span>
-        <span class="action-button-name" :title="item.label">{{ item.label }}</span>
+        <span class="action-button-name" :title="item.description || item.label">{{ item.label }}</span>
         <segmented-control
           v-if="item.kind !== 'dropdown'"
           :model-value="item.placement"
@@ -32,5 +31,13 @@
       </div>
       </template>
     </reorderable-list>
+  </settings-field>
+  <settings-field tag="label" label="Max buttons in chatbox" setting-id="buttons:chatboxMaxButtons" pin :changed="settingsFieldChanged('chatboxMaxButtons')">
+    <slider-input :model-value="settingsDraft.chatboxMaxButtons" :min="1" :max="10" :step="1" input-label="Max buttons in chatbox" @update:model-value="setChatboxMaxButtons"></slider-input>
+    <small>Buttons beyond this limit move into the (...) menu. The menu button counts toward the limit.</small>
+  </settings-field>
+  <settings-field tag="label" label="Max buttons in message" setting-id="buttons:messageMaxButtons" pin :changed="settingsFieldChanged('messageMaxButtons')">
+    <slider-input :model-value="settingsDraft.messageMaxButtons" :min="1" :max="10" :step="1" input-label="Max buttons in message" @update:model-value="setMessageMaxButtons"></slider-input>
+    <small>Buttons beyond this limit move into the (...) menu. The menu button counts toward the limit.</small>
   </settings-field>
 </div>

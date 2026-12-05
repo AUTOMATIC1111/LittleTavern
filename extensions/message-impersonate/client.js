@@ -182,7 +182,7 @@ export function setup(api) {
   };
 
   const disposers = [
-    api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', icon: 'icon-impersonate', order: 20 }),
+    api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', description: 'Generates an impersonated message into the composer.', icon: 'icon-impersonate', order: 20 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
       else cancelPanel();

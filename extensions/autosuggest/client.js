@@ -531,6 +531,7 @@ export async function setup(api, extension) {
       menu: false,
       defaultPlacement: 'chatboxMenu',
       label: 'Suggest replies',
+      description: 'Requests suggested replies without sending a message.',
       icon: 'icon-autosuggest',
       order: 30,
       when: ({ message, index }) => isCharacterMessage(message) && index === state.lastCharacterMessageIndex

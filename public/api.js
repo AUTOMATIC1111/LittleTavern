@@ -112,9 +112,10 @@ import {
  * @property {Object|Function} component Vue component rendering a single icon button.
  * @property {'message'|'last'} scope Whether the button belongs to all messages or the last message.
  * @property {string} label Name shown in the action button configuration.
+ * @property {string} [description] Sentence shown as a tooltip in the action button configuration.
  * @property {string} icon CSS icon class shown in the action button configuration.
- * @property {boolean} [menu] Default to the dropdown placement.
- * @property {'chatbox'|'chatboxMenu'|'message'|'messageMenu'|'hidden'} [defaultPlacement] Initial placement.
+ * @property {boolean} [menu] Retained for compatibility. Overflow into the dropdown is automatic.
+ * @property {'chatbox'|'chatboxMenu'|'message'|'messageMenu'|'hidden'} [defaultPlacement] Initial placement. Menu placements fall back to their inline area.
  * @property {(context: {message?: MessageLike, index?: number, area: 'message'|'chatbox'}) => boolean} [when]
  * @property {number} [order]
  */
@@ -297,6 +298,9 @@ function validateActionButton(action) {
   if (typeof action.icon !== 'string' || !action.icon.trim()) {
     throw new Error('Action button icon is required');
   }
+  if (action.description !== undefined && typeof action.description !== 'string') {
+    throw new Error('Action button description must be a string');
+  }
   if (action.menu !== undefined && typeof action.menu !== 'boolean') {
     throw new Error('Action button menu must be a boolean');
   }
@@ -306,6 +310,7 @@ function validateActionButton(action) {
   return {
     ...action,
     label: action.label.trim(),
+    description: typeof action.description === 'string' ? action.description.trim() : '',
     icon: action.icon.trim(),
     menu: action.menu === true
   };

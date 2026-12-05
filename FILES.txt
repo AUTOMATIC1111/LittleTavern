@@ -18,7 +18,7 @@ lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard
 lib/plain-text.js: generic HTML, markdown, and entity stripping to plain text
 lib/settings.js: per-user settings cached read, write, and serialized updates
-lib/ui-settings.js: per-user UI settings defaults, animation mode validation, font override and subset validation, persistence, quick settings pins, and cache protection settings
+lib/ui-settings.js: per-user UI settings defaults including button overflow limits, animation mode validation, font override and subset validation, persistence, quick settings pins, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
 lib/extensions.js: extension manifests including declared assets, shared fonts, and tabs, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
@@ -70,7 +70,7 @@ public/views/settings.html: settings tab shell with search, category nav with ap
 public/views/settings/interface.html: font scale, animation mode, and custom CSS
 public/views/settings/fonts.html: font subset selection, per-family replacement table, and font cache actions
 public/views/settings/chat.html: chat toggles, chat width, reasoning mode, and the text style table with the color picker
-public/views/settings/buttons.html: message button visibility, placement legend, and the button placement reorder list
+public/views/settings/buttons.html: message button visibility, placement legend, the button placement reorder list with description tooltips, and chatbox and message overflow limits
 public/views/settings/characters.html: characters per page and Creator's Notes HTML rendering
 public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
 public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, tool rounds, and extension settings panels
@@ -131,7 +131,7 @@ public/http.js: client HTTP helpers including per-character settings, chat data,
 public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list and a required request type, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection and deletion, full image previews, reasoning panels, provider metadata with shared copied model lists and request type routes, request-type-aware vision support and token counting, declared extension setting fields, generated settings panels, and opening extension settings panels
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, avatar provider, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append, inline, and before and after wrapper flags, required context block with prompt include filtering, settings panel with optional draft and declared fields, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
-public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
+public/extension-core/buttons.js: action button scopes, placement catalog, labels and descriptions, automatic overflow into the dropdown by per-area button limit, dropdown row position, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions with immediate disabled dim for slow reasons
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
 public/extension-core/services.js: bridge from extension API to the Vue app, including avatar writes, staged avatar previews, tool enabled state, and opening extension settings panels
@@ -351,11 +351,11 @@ tests/character-settings.test.js: per-character settings read, save, and seriali
 tests/app-tools.test.js: tool group four-state selection and override request tests
 tests/deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-tests/ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, and clamping tests
+tests/ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, and clamping tests
 tests/settings-lock.test.js: serialized settings update tests
 tests/settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
 tests/image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
-tests/action-buttons.test.js: action button catalog, placement, menu, and layout tests
+tests/action-buttons.test.js: action button catalog, placement, overflow, dropdown position, and layout tests
 tests/tools.test.js: enabled tool state and per-character override tests
 tests/background-name.test.js: background name suggestion from image prompt tests
 tests/image-tab.test.js: image prompt request tool options, aspect ratio label parsing, and inline prompt cleanup tests
