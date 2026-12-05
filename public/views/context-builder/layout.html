@@ -45,7 +45,13 @@
           </div>
           <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
         </template>
-        <textarea v-else v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
+        <template v-else>
+          <div v-if="block.kind === 'text' && block.role === 'assistant'" class="context-reasoning-row">
+            <textarea v-autosize v-model="block.reasoning" rows="1" class="context-block-text" placeholder="Reasoning" aria-label="Reasoning"></textarea>
+            <span v-if="contextBlockReasoningHint(block)" class="context-reasoning-hint" :title="contextBlockReasoningHint(block)" :aria-label="contextBlockReasoningHint(block)" role="note" tabindex="0">!</span>
+          </div>
+          <textarea v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
+        </template>
       </template>
     </div>
 

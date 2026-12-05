@@ -381,3 +381,32 @@ test('a dropped context file is claimed and imported as a new builder', async ()
     await harness.dispose();
   }
 });
+
+test('shows a reasoning hint when the backend drops the block', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const app = harness.app;
+    app.providers = [{ id: 'go', type: 'opencode-go', defaultParams: { reasoning_effort: 'max' } }];
+    app.activeProviderId = 'go';
+    app.backends = [{ id: 'opencode-go', name: 'OpenCode Go', reasoningPlacement: 'trailing' }];
+
+    const doc = app.contextDoc;
+    const inputIndex = doc.blocks.findIndex(block => block.kind === 'input');
+    const before = { id: 'reason-before', kind: 'text', enabled: true, role: 'assistant', label: '', field: '', before: '', after: '', text: 'Plan.', reasoning: 'Hidden.' };
+    const after = { id: 'reason-after', kind: 'text', enabled: true, role: 'assistant', label: '', field: '', before: '', after: '', text: 'Plan.', reasoning: 'Hidden.' };
+    doc.blocks.splice(inputIndex, 0, before);
+    doc.blocks.push(after);
+
+    assert.equal(app.contextBlockReasoningHint(before), 'go will ignore this');
+    assert.equal(app.contextBlockReasoningHint(after), '');
+
+    before.role = 'user';
+    assert.equal(app.contextBlockReasoningHint(before), '');
+    before.role = 'assistant';
+    before.reasoning = '';
+    assert.equal(app.contextBlockReasoningHint(before), '');
+  } finally {
+    await harness.dispose();
+  }
+});

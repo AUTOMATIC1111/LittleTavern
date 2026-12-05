@@ -33,6 +33,7 @@ test('lists the built-in backend and extension backends', async () => {
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
   assert.equal(generic.builtin, true);
+  assert.equal(generic.reasoningPlacement, 'none');
   const genericTemperature = generic.requestParameters.find(parameter => parameter.name === 'temperature');
   assert.equal(genericTemperature.type, 'number');
   assert.equal(genericTemperature.min, 0);
@@ -44,6 +45,7 @@ test('lists the built-in backend and extension backends', async () => {
   const llamacpp = list.find(backend => backend.id === 'llamacpp');
   assert.equal(llamacpp.builtin, false);
   assert.equal(llamacpp.reasoningField, 'reasoning_content');
+  assert.equal(llamacpp.reasoningPlacement, 'unknown');
   assert.equal(llamacpp.supportsTokenCounting, true);
   assert.ok(llamacpp.requestParameters.length > 0);
 
@@ -69,6 +71,7 @@ test('lists the built-in backend and extension backends', async () => {
 
   const opencodeGo = list.find(backend => backend.id === 'opencode-go');
   assert.equal(opencodeGo.reasoningField, 'reasoning_content');
+  assert.equal(opencodeGo.reasoningPlacement, 'trailing');
   assert.equal(opencodeGo.defaultBaseUrl, 'https://opencode.ai/inference/go/openai/v1');
   assert.equal(opencodeGo.supportsModelListing, true);
   assert.equal(opencodeGo.supportsTokenCounting, true);

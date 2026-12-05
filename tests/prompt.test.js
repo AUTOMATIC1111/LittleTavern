@@ -235,6 +235,33 @@ test('renders layout fields with before and after text', () => {
   ]);
 });
 
+test('renders reasoning from assistant text blocks', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'text', role: 'assistant', text: 'Visible line.', reasoning: 'Hidden plan.' },
+      { kind: 'text', role: 'assistant', text: '', reasoning: 'Only a thought.' },
+      { kind: 'text', role: 'user', text: 'User line.', reasoning: 'Not sent.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [], null, {
+    layout,
+    merge: KEEP_MERGE,
+    inputIndex: -1
+  });
+
+  assert.deepEqual(built.messages, [
+    { role: 'assistant', content: 'Visible line.', reasoning_content: 'Hidden plan.' },
+    { role: 'assistant', content: '', reasoning_content: 'Only a thought.' },
+    { role: 'user', content: 'User line.' }
+  ]);
+  assert.deepEqual(
+    built.segments.filter(segment => segment.category === 'reasoning').map(segment => segment.text),
+    ['Hidden plan.', 'Only a thought.']
+  );
+});
+
 test('renders inline function calling definitions at their field', () => {
   const layout = normalizeContextDocument({
     blocks: [

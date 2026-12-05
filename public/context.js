@@ -246,7 +246,7 @@ export function createDefaultContext() {
     macroDefinitionsMessage: { ...DEFAULT_MACRO_DEFINITIONS_MESSAGE },
     macroMessage: { ...DEFAULT_MACRO_MESSAGE },
     blocks: [
-      { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT },
+      { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT, reasoning: '' },
       { id: 'inline-definitions', kind: 'field', enabled: true, role: 'system', label: '', field: INLINE_DEFINITIONS_FIELD_ID, before: '', after: '', text: '' },
       { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
@@ -286,6 +286,7 @@ function normalizeBlock(block, usedIds) {
     before: textValue(block.before, MAX_BLOCK_TEXT),
     after: textValue(block.after, MAX_BLOCK_TEXT),
     text: textValue(block.text, MAX_BLOCK_TEXT),
+    reasoning: textValue(block.reasoning, MAX_BLOCK_TEXT),
     requires: requiresValue(block.requires) || inferredRequires
   };
   if (kind === 'chat' || kind === 'input') {
@@ -300,6 +301,7 @@ function normalizeBlock(block, usedIds) {
     normalized.before = '';
     normalized.after = '';
   }
+  if (kind !== 'text') normalized.reasoning = '';
   if (extensionKind) normalized.label = '';
   if (kind === 'field') {
     normalized.text = '';

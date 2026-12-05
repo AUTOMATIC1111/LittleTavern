@@ -205,6 +205,7 @@ export default {
   name: 'OpenCode Go',
   description: 'OpenCode Go subscription over its OpenAI-compatible API.',
   reasoningField: 'reasoning_content',
+  reasoningPlacement: 'trailing',
   defaultBaseUrl: DEFAULT_BASE_URL,
   baseUrlPlaceholder: DEFAULT_BASE_URL,
   supportsTokenCounting: true,

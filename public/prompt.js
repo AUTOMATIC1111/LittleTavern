@@ -629,9 +629,15 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
       }
     } else {
       const content = substitute(block.text, name, userName, run);
-      if (!content.trim()) continue;
-      pushRendered(rendered, { role: block.role, content }, true);
-      segments.push({ category: roleCategory(block.role), text: content });
+      const reasoning = block.kind === 'text' && block.role === 'assistant'
+        ? substitute(String(block.reasoning ?? ''), name, userName, run)
+        : '';
+      if (!content.trim() && !reasoning.trim()) continue;
+      const message = { role: block.role, content };
+      if (reasoning.trim()) message.reasoning_content = reasoning;
+      pushRendered(rendered, message, true);
+      if (reasoning.trim()) segments.push({ category: 'reasoning', text: reasoning });
+      if (content.trim()) segments.push({ category: roleCategory(block.role), text: content });
     }
 
     if (!explicitLorebook.has('after_char') && index === anchors.characterEnd - 1) {

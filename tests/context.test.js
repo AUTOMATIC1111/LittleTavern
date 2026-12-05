@@ -64,6 +64,26 @@ test('saves and reloads a normalized context', async () => {
   assert.deepEqual(loaded, saved);
 });
 
+test('keeps reasoning on text blocks and drops it from other kinds', () => {
+  const normalized = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'text', role: 'assistant', text: 'Visible.', reasoning: 'Hidden thought.' },
+      { kind: 'text', role: 'user', text: 'User text.', reasoning: 'Kept while the role changes.' },
+      { kind: 'comment', text: 'Comment.', reasoning: 'Dropped.' },
+      { kind: 'field', field: 'character.description', reasoning: 'Dropped.' }
+    ]
+  });
+
+  const assistant = normalized.blocks.find(block => block.text === 'Visible.');
+  assert.equal(assistant.reasoning, 'Hidden thought.');
+  const user = normalized.blocks.find(block => block.text === 'User text.');
+  assert.equal(user.reasoning, 'Kept while the role changes.');
+  const comment = normalized.blocks.find(block => block.text === 'Comment.');
+  assert.equal(comment.reasoning, '');
+  const field = normalized.blocks.find(block => block.kind === 'field' && block.field === 'character.description');
+  assert.equal(field.reasoning, '');
+});
+
 test('preserves extension prompt overrides through export and import', () => {
   const normalized = shared.normalizeContextDocument({
     prompts: {

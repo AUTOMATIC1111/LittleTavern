@@ -70,6 +70,7 @@ export const contextMethods = {
     const active = this.contexts.find(entry => entry.name === this.contextActive) || this.contexts[0];
     this.contextActive = active.name;
     this.selectContext(active.name);
+    this.ensureBackendInfo().catch(() => {});
   },
   selectContextBuilderTab(tab) {
     if (this.contextBuilderTab === tab) return;
@@ -224,6 +225,44 @@ export const contextMethods = {
     if (block?.kind === 'text' || block?.kind === 'field') return true;
     return Boolean(this.contextBlockDefinition(block?.kind));
   },
+  contextBlockReasoningHint(block) {
+    if (!block || block.kind !== 'text' || block.role !== 'assistant' || block.enabled === false) return '';
+    const reasoning = typeof block.reasoning === 'string' ? block.reasoning.trim() : '';
+    if (!reasoning) return '';
+    const provider = this.currentTokenProvider();
+    if (!provider) return '';
+    const backend = this.backends.find(item => item.id === (provider.type || 'generic')) || null;
+    const placement = backend?.reasoningPlacement || 'unknown';
+    if (provider.defaultParams?.reasoning_effort === 'none' || placement === 'none') {
+      return `${provider.id} will ignore this`;
+    }
+    if (placement === 'trailing' && !this.contextBlockIsTrailing(block)) {
+      return `${provider.id} will ignore this`;
+    }
+    return '';
+  },
+  contextBlockIsTrailing(block) {
+    const blocks = (this.contextDoc?.blocks || []).filter(item => this.contextBlockVisible(item));
+    const index = blocks.findIndex(item => item?.id === block?.id);
+    if (index === -1) return false;
+    const inputIndex = blocks.findIndex(item => item?.kind === 'input');
+    if (inputIndex === -1 || index < inputIndex) return false;
+    for (let cursor = index + 1; cursor < blocks.length; cursor += 1) {
+      if (this.contextBlockProducesMessage(blocks[cursor])) return false;
+    }
+    return true;
+  },
+  contextBlockProducesMessage(block) {
+    if (!block || block.enabled === false) return false;
+    if (block.kind === 'comment') return false;
+    if (block.kind === 'chat' || block.kind === 'input') return true;
+    if (block.kind === 'text') {
+      const text = typeof block.text === 'string' ? block.text.trim() : '';
+      const reasoning = block.role === 'assistant' && typeof block.reasoning === 'string' ? block.reasoning.trim() : '';
+      return Boolean(text || reasoning);
+    }
+    return true;
+  },
   contextBlockRemovable(block) {
     return !this.contextBlockLocked(block);
   },
@@ -373,7 +412,7 @@ export const contextMethods = {
     } else if (kind === 'comment') {
       block = { id, kind, enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' };
     } else {
-      block = { id, kind: 'text', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' };
+      block = { id, kind: 'text', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '', reasoning: '' };
     }
     this.contextDoc.blocks.push(block);
     this.$nextTick(() => this.scrollToContextBlock(block.id));
@@ -545,6 +584,7 @@ export const contextMethods = {
       || saved.before !== block.before
       || saved.after !== block.after
       || saved.text !== block.text
+      || saved.reasoning !== block.reasoning
       || saved.requires !== block.requires;
   },
   contextPromptChanged(key) {

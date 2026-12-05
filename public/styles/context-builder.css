@@ -319,3 +319,31 @@
   justify-content: flex-start;
 }
 
+.context-reasoning-row {
+  position: relative;
+}
+
+.context-reasoning-row .context-block-text {
+  padding-right: 1.7rem;
+}
+
+.context-reasoning-hint {
+  position: absolute;
+  top: 50%;
+  right: -0.45rem;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 1px solid var(--warning-border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--warning);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  transform: translateY(-50%);
+}
+
