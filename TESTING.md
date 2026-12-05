@@ -26,7 +26,7 @@ npm run lint
 
 Use Node's built-in runner with `node:test` and `node:assert/strict`. Always run through `npm test` because it loads `tests/support/vue-loader.mjs`, which resolves `vue` to the vendored build.
 
-Add a new test by creating `tests/name.test.js` (or `extensions/<id>/tests/name.test.js` when the test only exercises one extension) and adding a line to `FILES.txt`. The test runner discovers test files automatically.
+Add a new test by creating `tests/name.test.js` (or `extensions/<id>/tests/name.test.js` when the test only exercises one extension) and adding a line to the FILES.txt of that directory. The test runner discovers test files automatically.
 
 Tests for a single extension live in `extensions/<id>/tests/` and import shared helpers from `../../../tests/support/`. Tests that drive the whole app, or several extensions together, stay in `tests/`. Shared helpers, fixtures, and the runner stay in `tests/support/`.
 

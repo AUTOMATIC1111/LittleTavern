@@ -1,0 +1,2 @@
+client.js: chat author note left sidebar panel with depth and role controls, the shared segmented control for chat and character note choice, read-only character note display, per-chat sidecar storage, and prompt author note provider
+tests/authors-note.test.js: chat author note normalization, mode selection, registration, metadata saving, and prompt assembly tests

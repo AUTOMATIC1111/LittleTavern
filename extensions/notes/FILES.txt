@@ -1,0 +1,2 @@
+client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, a default style field with a custom style grid and compact quick select, blur saving, delete, prompt filtering, and right sidebar panel
+tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests

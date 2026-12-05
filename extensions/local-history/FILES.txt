@@ -1,0 +1,2 @@
+client.js: local history extension client
+tests/client.test.js: chat snapshot undo and redo tests

@@ -1,0 +1,4 @@
+client.js: ask tool definition with optional style names and typo-tolerant matching, pending clickable answer state, frozen timer results, lazy theme stylesheet loading, timeout and cancellation results, and ask card component that swaps the timer for the terminal status in place
+style.css: shared ask card style wrapper and muted answered timer base styles
+styles.css: 90 scoped ask card theme styles across haiku, fable, opus, muse, neon, carbon, and earlier collections, terminal status placement in the timer slot, and freeze rule hooks
+tests/tool-ask.test.js: ask tool registration, style name resolution, argument normalization, clicked answers, frozen timers, timeout, cancellation, and font route tests

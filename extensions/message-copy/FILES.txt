@@ -1,0 +1,1 @@
+client.js: message copying with markdown and plain text settings and a generated settings field

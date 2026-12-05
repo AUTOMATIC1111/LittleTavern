@@ -1,0 +1,4 @@
+client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, a literal name to macro fix button whose Everything scope also covers main and override text fields, and immediate card form updates
+format.js: dialogue span scanning, format detection, strict action and speech conversion, thought markers, emphasis removal, literal character and user name to macro replacement, and raw region protection
+examples.js: example message speaker block splitting and conversion with preserved speaker prefixes
+tests/dialogue-format.test.js: dialogue format detection and conversion, thought, emphasis, name macro fixing with scope including main and override fields, example speaker blocks, anchor registration, and card form mutation tests

@@ -1,0 +1,2 @@
+client.js: inline hidden placeholder tool definition and last-turn composer placeholder provider
+tests/tool-messagebox-placeholder.test.js: last-turn composer placeholder provider, edit revert, and tool execution tests

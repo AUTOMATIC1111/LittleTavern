@@ -1,0 +1,5 @@
+client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, and a card style setting with a generated panel and compact quick control
+deck.js: full tarot card index and selectable card style definitions
+cards/: downscaled major and minor arcana artwork with embedded generation prompts where present
+fonts/: vendored Cinzel and Cormorant Garamond variable font files
+tests/tarot.test.js: tarot deck history derivation and draw and shuffle tool tests

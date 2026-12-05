@@ -1,0 +1,1 @@
+client.js: message ghost extension client and prompt filtering

@@ -1,0 +1,1 @@
+client.js: lorebook editor component, book and entry editing, book enable toggle, word budget, position and depth controls, key logic, case sensitivity, reordering, and added-entry message tab

@@ -1,0 +1,1 @@
+imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, width and height resolution declaration, and txt2img requests

@@ -1,0 +1,6 @@
+client.js: web_search and web_fetch tool definitions and extension server calls
+server.js: search and fetch routes, public address checks, redirect following, page cache, and chunk pagination
+html.js: tolerant HTML parser, entity decoding, and readable text extraction with markdown links and tables
+search.js: DuckDuckGo and Bing result parsing, redirect unwrapping, and markdown formatting
+response.js: bounded response body reading, stream decompression, and HTTP response wrapping
+tests/tool-web.test.js: web extraction, search parsing, page pagination, and web tool registration tests

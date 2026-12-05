@@ -1,0 +1,15 @@
+manifest.json: extension manifest with the pinned phonon-tts runtime version, tarball size, and sha512 integrity
+client.js: client-only Phonon voice extension with message play button, engine cards and declared voice, volume, device, and auto-read settings fields, per-character voice control in the character Overrides tab, auto-read, device selection, author voice for narration, and playback state
+engine.js: lazy phonon-tts library import, engine install polling, model spec, PhononTTS loading, device info, and cache disposal
+voices.js: pinned phonon-voices catalog fetch, JSONL parsing, English filtering, voice URL building, and locale grouping
+speech.js: message text extraction, markdown cleanup, speakable checks, group speaker segment splitting, and quoted dialogue spans
+player.js: 24 kHz Web Audio player with queue-ahead pacing, cancellation, and context cleanup
+server.js: engine library status, install, clear, and ETag file routes
+library.js: npm tarball download, sha512 and size verification, extraction into the cache, installed marker, and library file reads
+archive.js: dependency-free gzipped tar extraction with checksum, path, size, and file count guards
+style.css: Phonon voice icons and settings card styles
+tests/phonon-archive.test.js: gzipped tar extraction, prefix stripping, path traversal, and empty archive tests
+tests/phonon-engine.test.js: device auto resolution for Firefox and other browsers tests
+tests/phonon-library.test.js: engine download, integrity check, install status, file serving, and clear tests
+tests/phonon-speech.test.js: markdown cleanup, speakable checks, group speaker segments, quote span splitting, and message key tests
+tests/phonon-voice-client.test.js: registration, message playback with a character voice, author voice narration, matching author voice, repeated playback of one loaded engine, auto-read, and per-character voice save tests

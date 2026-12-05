@@ -1,0 +1,2 @@
+client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
+tests/client.test.js: impersonate action and core reasoning panel, and tool-less request tests

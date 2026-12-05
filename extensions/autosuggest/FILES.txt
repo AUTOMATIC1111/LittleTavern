@@ -1,0 +1,3 @@
+client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, declared automatic request, count, click action, and reasoning fields, context nudge block, and prompt registration
+suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
+tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests

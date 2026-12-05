@@ -1,0 +1,2 @@
+client.js: chatbox menu action, hover range selection overlay, and single-change range deletion
+tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests

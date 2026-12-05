@@ -1,0 +1,1 @@
+backend.js: OpenCode Go backend type, model catalog metadata, trailing-only reasoning placement, token counting with a cached per-model message-envelope probe, and session headers

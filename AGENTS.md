@@ -1,4 +1,4 @@
-Read FILES.txt for quick file index, don't spawn an agent to study the code. If you add a new file that is meant to be committed, add it to FILES.txt (or edit if something changes drastically).
+Read FILES.txt for quick file index, don't spawn an agent to study the code. Core files are in the main FILES.txt; each extension and the top-level tests have their own FILES.txt next to them. If you add a new file that is meant to be committed, add it to the FILES.txt of the closest directory that has one (or edit if something changes drastically).
 
 Read notes.txt at start, and leave notes for yourself for later for things that can't be inferred from existing files (like environment, running commands, interacting with user, etc...).
 

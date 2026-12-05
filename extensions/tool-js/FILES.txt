@@ -1,0 +1,2 @@
+client.js: sandboxed JavaScript tool definition, iframe and worker bootstrap, output truncation, and timeout
+tests/tool-js.test.js: sandbox document, script escaping, and JavaScript tool registration tests

@@ -1,0 +1,4 @@
+client.js: inline stat register, set, and unregister macros with real fallbacks, edit previews, real stat read tool, in-memory history cache, and per-message stat rows
+history.js: stat normalization and stat state derivation from tool call history
+tests/stats-history.test.js: stat state derivation from chat tool call history tests
+tests/client.test.js: stat tools and macros during generation and continuations tests

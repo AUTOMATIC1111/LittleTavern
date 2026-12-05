@@ -1,0 +1,2 @@
+client.js: dice roller tool definition, result text format, dice expression evaluator, result parser, and roll card renderer
+tests/tool-roll.test.js: dice result formatting and parsing tests

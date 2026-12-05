@@ -1,0 +1,82 @@
+activity.test.js: busy reason nesting, slow-flag body dim class, reset, and cancel handler tests
+author-note.test.js: author note normalization and character card default tests
+avatar-crop.test.js: avatar crop normalization, comparison, object-position transform, cover size, cursor-anchored zoom, crop mapping across image shapes, and extension portrait tests
+storage.test.js: storage format, revision, backup, and path tests
+group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, and aggregate deletion tests
+group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
+providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
+backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
+library.test.js: character, chat, card import, author note, export, and avatar tests
+avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
+card-import.test.js: PNG and JSON card parsing and depth prompt tests
+parser.test.js: markdown escaping and rendering tests
+html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
+prompt.test.js: prompt assembly, inline definitions, and author note depth tests
+macros.test.js: macro resolution, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
+lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
+context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
+app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, extension block adoption, and extension wrapper prompt editing and revert tests
+extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
+character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks and unsaved discard confirmation tests
+asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
+fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
+fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
+imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, per-request seed and batch size overrides with provider limits, aspect ratio fitting and profile locks, and generation tests
+imagegen-status.test.js: client image generation status freshness and forced refresh tests
+character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
+character-settings.test.js: per-character settings read, save, and serialized update tests
+app-tools.test.js: tool group four-state selection and override request tests
+deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
+image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
+ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, and clamping tests
+settings-lock.test.js: serialized settings update tests
+settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
+image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
+action-buttons.test.js: action button catalog, placement, overflow, dropdown position, and layout tests
+tools.test.js: enabled tool state and per-character override tests
+background-name.test.js: background name suggestion from image prompt tests
+image-tab.test.js: image prompt request tool options, aspect ratio label parsing, and inline prompt cleanup tests
+inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering, extra field preservation when syncing matched parts, queued execution, and parallel and serial execution tests
+app-session.test.js: headless app session, same-chat click reuse, and streamed generation tests
+app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
+temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
+app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, abort, stream error, and save conflict tests
+app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
+app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
+index-template.test.js: app template tag balance test
+character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, tags, persona fields, lorebook entries, avatar, and avatar crop tests
+fade-image.test.js: pending source swap cancellation tests
+app-options.test.js: grouped method, computed, and watch spread and collision tests
+app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests
+app-providers.test.js: connection selection activation, pending quick draft saving before a switch, and deleted active connection draft discard tests
+option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
+quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
+extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
+component-templates.test.js: runtime compilation of the generated settings and async select component templates, including and-joined control expressions
+app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
+reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
+app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests
+app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
+app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, and cropped avatar override tests
+server-api.test.js: health, authentication, replacement font family resolution, user isolation, malformed and oversized bodies, response compression, traversal, group handle resolution, group image access, purged group reference cleanup, and corrupt registry startup tests
+users-integrity.test.js: user registry validation tests
+llm-request-types.test.js: manifest request type normalization, merged catalog visibility, configurable routes for disabled extension types, routed generation and token counting, validation errors, and provider deletion cleanup tests
+ui-errors.test.js: UI error reporting and teardown tests
+forms.test.js: character and provider form defaults, author note mapping, and change detection tests
+greeting-caret.test.js: rendered greeting click offset to raw markdown mapping with markdown and macro tests
+session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and legacy UI settings tests
+sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
+extension-tabs.test.js: manifest-declared tabs, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
+file-drop.test.js: dropped file handler registry, drag listeners, and character card file detection tests
+chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
+generation-runner.test.js: streamed round metadata, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
+styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
+support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
+support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
+support/chat-fixture.js: shared chat harness state and save route fixtures
+support/extension-harness.js: extension client setup with manifest tab exports, extension data routes, and teardown helper
+support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
+support/server-process.js: child server startup, health wait, output capture, and shutdown helper
+support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, and aggregated summary
+support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
+fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture

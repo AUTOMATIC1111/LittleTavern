@@ -1,0 +1,3 @@
+client.js: request watcher, cache break alerts, visual diff tab, and declared cache threshold settings fields
+logic.js: request line building, similarity, shared prefix, break calculation, registry replacement, and multi-hunk line diff
+tests/cache-alert.test.js: request line building, similarity and break decisions, TTL eviction, request event, alert toast action, and diff tab tests
