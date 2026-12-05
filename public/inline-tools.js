@@ -71,7 +71,10 @@ export function generateInlineToolDefinitions(tools, options = {}) {
   const example = [...inlineTools].sort((left, right) => (
     examples.get(left).length - examples.get(right).length || left.name.localeCompare(right.name)
   ))[0];
-  const usage = 'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes.';
+  const multiValue = inlineTools.some(tool => parameterEntries(tool).length > 1);
+  const jsonUsage = 'Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes.';
+  const plainUsage = 'Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME>. Do not use XML attributes.';
+  const usage = `Only the macros listed below are available. ${multiValue ? jsonUsage : plainUsage}`;
   const functionFallback = 'Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed.';
   const noFunctionFallback = 'Do not call a function for these macros.';
   const otherToolsLine = 'All other tools cannot be used as macros because their results must be returned to you. Call them as tools.';
@@ -92,13 +95,14 @@ export function generateInlineToolDefinitions(tools, options = {}) {
     const toolLines = [`${tool.name}: ${tool.description || tool.summary || ''}`];
     const toolExample = examples.get(tool);
     toolLines.push(`Example: ${toolExample}`);
-    toolLines.push(`Arguments: ${tool.parameters ? JSON.stringify(tool.parameters) : 'none'}`);
+    if (parameterEntries(tool).length > 1) toolLines.push(`Arguments: ${JSON.stringify(tool.parameters)}`);
     const block = toolLines.join('\n');
     lines.push(macroMessage ? `${macroMessage.before ?? ''}${block}${macroMessage.after ?? ''}` : block);
   }
   const body = lines.join('\n');
   if (!macroDefinitions) return body.trim();
   let before = String(macroDefinitions.before ?? '').replaceAll('{{macro_example}}', leadingExample);
+  if (!multiValue) before = before.replaceAll(jsonUsage, plainUsage);
   if (!functionTools) {
     before = before.replaceAll(functionFallback, noFunctionFallback);
     before = before.replace(`${otherToolsLine}\n`, '');

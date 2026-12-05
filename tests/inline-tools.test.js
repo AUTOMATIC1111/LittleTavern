@@ -123,6 +123,9 @@ test('generates macro definitions only for inline tools', () => {
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
   assert.match(text, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
   assert.match(text, /background: Change the background\./);
+  assert.match(text, /move: Move somewhere\.\nExample: <move>\{"x":0,"y":0\}<\/move>\nArguments: \{"type":"object"/);
+  assert.doesNotMatch(text, /background: Change the background\.\nExample: <background>example<\/background>\nArguments:/);
+  assert.doesNotMatch(text, /end_chat: End the chat\.\nExample: <end_chat><\/end_chat>\nArguments:/);
   assert.doesNotMatch(text, /lookup/);
 });
 
@@ -156,7 +159,8 @@ test('wraps the macro definitions block and each single macro', () => {
     macroMessage: { before: '<Macro>\n', after: '\n</Macro>\n' }
   });
 
-  assert.match(text, /^<Macros>\nCustom intro\.\n\nWrite exactly like this:\n<note>example<\/note>\n\n<Macro>\nnote: Write a note\.\nExample: <note>example<\/note>\nArguments:/);
+  assert.match(text, /^<Macros>\nCustom intro\.\n\nWrite exactly like this:\n<note>example<\/note>\n\n<Macro>\nnote: Write a note\.\nExample: <note>example<\/note>\n<\/Macro>/);
+  assert.doesNotMatch(text, /Arguments:/);
   assert.equal(text.match(/Write exactly like this:/g).length, 1);
   assert.doesNotMatch(text, /You can include scene macros/);
   assert.match(text, /\n<\/Macro>\n\n<\/Macros>$/);
@@ -175,7 +179,8 @@ test('keeps the leading tool example when the custom preamble omits macro_exampl
     macroDefinitions: { before: '<Macros>\nCustom intro without a placeholder.\n\n', after: '\n</Macros>' }
   });
 
-  assert.match(text, /note: Write a note\.\nExample: <note>example<\/note>\nArguments:/);
+  assert.match(text, /note: Write a note\.\nExample: <note>example<\/note>\n/);
+  assert.doesNotMatch(text, /Arguments:/);
   assert.doesNotMatch(text, /\{\{macro_example\}\}/);
 });
 
@@ -195,6 +200,8 @@ test('uses the full configurable preamble and adapts it when no function tools e
   assert.match(withFunctions, /Prefer the inline macro form over the fallback function form\./);
   assert.match(withFunctions, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
   assert.doesNotMatch(withFunctions, /\{\{macro_example\}\}/);
+  assert.doesNotMatch(withFunctions, /\{"key":value\}/);
+  assert.doesNotMatch(withFunctions, /Arguments:/);
 
   const withoutFunctions = generateInlineToolDefinitions(tools, {
     functionTools: false,
@@ -219,6 +226,8 @@ test('does not mention fallback function calls when no function tools exist', ()
   assert.doesNotMatch(text, /fallback function form/);
   assert.doesNotMatch(text, /function API/);
   assert.doesNotMatch(text, /cannot be used as macros/);
+  assert.doesNotMatch(text, /\{"key":value\}/);
+  assert.doesNotMatch(text, /Arguments:/);
 });
 
 test('runs inline tools immediately and keeps the call out of execution order', async () => {
