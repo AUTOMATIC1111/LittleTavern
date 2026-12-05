@@ -63,6 +63,24 @@ test('collects no groups when the draft matches the card', () => {
   assert.deepEqual(collectCharacterChanges(changeContext(form, original)), []);
 });
 
+test('tracks and reverts attached card extension fields', () => {
+  const card = { name: 'Iris', extensions: { little_tavern: { persona: false } } };
+  const form = characterFormFromCard(card);
+  const original = characterFormFromCard(card);
+  form.extensions = {
+    little_tavern: { persona: false },
+    strudel: { sounds: [{ title: 'Bell; music=1', code: 's("bell")' }] }
+  };
+
+  const context = changeContext(form, original);
+  const group = groupByKey(collectCharacterChanges(context), 'extensions');
+  assert.equal(group.label, 'Card extensions');
+  assert.equal(group.note, 'Extension fields changed.');
+
+  revertGroup(context, group);
+  assert.deepEqual(form.extensions, { little_tavern: { persona: false } });
+});
+
 test('reverts one changed section without touching another', () => {
   const card = { name: 'Iris', description: 'First paragraph.\nUnchanged.\nSecond paragraph.' };
   const original = characterFormFromCard(card);

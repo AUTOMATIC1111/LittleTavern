@@ -2,6 +2,8 @@ import { reactive, watch } from 'vue';
 import { closestMatch } from '@tavern/fuzzy';
 import { tabSlot } from '@tavern/tabs';
 import { createStrudelPlayer } from './player.js';
+import { normalizeCardSoundConfig } from './card-config.js';
+import { readCardSounds, writeCardSounds } from './card.js';
 import { formatSoundCatalog, groupSounds } from './categories.js';
 import { formatTitle, parseTitle } from './title.js';
 
@@ -17,6 +19,7 @@ const STRUDEL_GROUP = {
   summary: 'Play clips and compose Strudel code.'
 };
 export const strudelSoundsTab = tabSlot();
+let characterSoundsTab = null;
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -161,8 +164,33 @@ export async function setup(api, extension) {
     stored = {};
   }
 
+  let cardSoundConfig = normalizeCardSoundConfig(null);
+  try {
+    cardSoundConfig = normalizeCardSoundConfig(await requestJson('/card-sounds'));
+  } catch (error) {
+    console.error('Failed to load Strudel card sound settings', error);
+  }
+
+  let cardConfigWrite = Promise.resolve();
+
+  async function saveCardSoundConfig(value) {
+    const saved = await requestJson('/card-sounds', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value)
+    });
+    cardSoundConfig = normalizeCardSoundConfig(saved);
+    return cardSoundConfig;
+  }
+
+  function queueCardSoundConfig(value) {
+    const run = () => saveCardSoundConfig(value);
+    cardConfigWrite = cardConfigWrite.then(run, run);
+    return cardConfigWrite;
+  }
+
   const excluded = Array.isArray(stored.excluded)
-    ? [...new Set(stored.excluded.filter(id => typeof id === 'string' && id))]
+    ? [...new Set(stored.excluded.filter(id => typeof id === 'string' && id && !id.startsWith('card:')))]
     : [];
 
   const StrudelVolume = {
@@ -189,11 +217,17 @@ export async function setup(api, extension) {
 
   const settingsState = await api.settings.define({
     id: extension.id,
-    defaults: { volume: DEFAULT_VOLUME, showEditButton: true, showSoundTab: false },
+    defaults: {
+      volume: DEFAULT_VOLUME,
+      showEditButton: true,
+      showSoundTab: false,
+      cardSoundsDefault: cardSoundConfig.defaultEnabled ? 'enabled' : 'disabled'
+    },
     normalize: value => ({
       volume: clampVolume(value.volume),
       showEditButton: value.showEditButton !== false,
-      showSoundTab: value.showSoundTab === true
+      showSoundTab: value.showSoundTab === true,
+      cardSoundsDefault: value.cardSoundsDefault === 'disabled' ? 'disabled' : 'enabled'
     }),
     fields: [
       {
@@ -215,15 +249,37 @@ export async function setup(api, extension) {
         label: 'Show SOUND tab',
         type: 'boolean',
         description: 'Adds the SOUND panel to the right sidebar.'
+      },
+      {
+        path: 'cardSoundsDefault',
+        label: "Character card's sounds",
+        type: 'enum',
+        control: 'segmented',
+        options: [
+          { id: 'enabled', label: 'Enabled by default' },
+          { id: 'disabled', label: 'Disabled by default' }
+        ],
+        description: 'Applies only to card sounds you have not enabled or disabled yourself.'
       }
     ],
     save: async value => {
-      stored = { ...stored, ...value };
+      const { cardSoundsDefault, ...rest } = value;
+      stored = { ...stored, ...rest };
+      delete stored.cardSoundsDefault;
+      if (Array.isArray(stored.excluded)) {
+        stored.excluded = stored.excluded.filter(id => !String(id).startsWith('card:'));
+      }
       await api.storage.set(extension.id, stored);
+      await queueCardSoundConfig({
+        defaultEnabled: cardSoundsDefault !== 'disabled',
+        overrides: state.cardSoundOverrides
+      });
     },
     onApply: value => {
       player.setVolume(value.volume);
       syncCodeBlockButtons();
+      state.cardSoundsDefault = value.cardSoundsDefault;
+      refreshTool();
     }
   });
   const settings = settingsState.applied;
@@ -241,6 +297,9 @@ export async function setup(api, extension) {
     scratchError: '',
     saving: false,
     chatSounds: [],
+    cardSounds: [],
+    cardSoundOverrides: { ...cardSoundConfig.overrides },
+    cardSoundsDefault: cardSoundConfig.defaultEnabled ? 'enabled' : 'disabled',
     collapsedGroups: {}
   });
 
@@ -252,8 +311,19 @@ export async function setup(api, extension) {
 
   const userSounds = () => state.sounds.filter(sound => sound.source === 'user');
   const builtInSounds = () => state.sounds.filter(sound => sound.source === 'builtin');
-  const availableToModel = sound => sound.suppressed !== true && !state.excluded.includes(sound.id);
-  const modelToggleable = sound => (sound.source === 'builtin' || sound.source === 'user') && sound.suppressed !== true;
+  const cardSoundAvailable = sound => {
+    const override = state.cardSoundOverrides[sound.id];
+    return override === undefined ? state.cardSoundsDefault === 'enabled' : override === true;
+  };
+  const isCardSoundDefault = sound => sound.source === 'card' && state.cardSoundOverrides[sound.id] === undefined;
+  const availableToModel = sound => {
+    if (sound.source === 'card') return cardSoundAvailable(sound);
+    return sound.suppressed !== true && !state.excluded.includes(sound.id);
+  };
+  const modelToggleable = sound => (
+    (sound.source === 'builtin' || sound.source === 'user' || sound.source === 'card')
+    && sound.suppressed !== true
+  );
   const soundSlot = sound => (sound?.loop === true ? 'music' : 'effects');
   const scratchBlocks = () => parseSoundBlocks(state.scratch);
   const firstScratchBlock = () => scratchBlocks()[0] || null;
@@ -261,11 +331,15 @@ export async function setup(api, extension) {
   const isScratchPlaying = () => state.slots[scratchSlot()]?.id === 'scratch';
 
   function findSound(id) {
-    return state.sounds.find(sound => sound.id === id) || null;
+    return state.sounds.find(sound => sound.id === id)
+      || state.cardSounds.find(sound => sound.id === id)
+      || null;
   }
 
   function findByName(name) {
-    return state.sounds.find(sound => sound.name === name) || null;
+    return state.sounds.find(sound => sound.name === name)
+      || state.cardSounds.find(sound => sound.name === name)
+      || null;
   }
 
   function normalizeSoundName(value) {
@@ -280,7 +354,7 @@ export async function setup(api, extension) {
     const raw = String(value ?? '').trim();
     if (!raw) return { sound: null, fuzzy: false };
     const sounds = toolSounds();
-    const unavailable = state.sounds.find(sound => sound.name === raw);
+    const unavailable = [...state.sounds, ...state.cardSounds].find(sound => sound.name === raw);
     if (unavailable && !sounds.some(sound => sound.id === unavailable.id)) {
       return { sound: null, fuzzy: false };
     }
@@ -299,7 +373,7 @@ export async function setup(api, extension) {
   }
 
   function toolSounds() {
-    return state.sounds.filter(sound => sound.code.trim() && availableToModel(sound));
+    return [...state.sounds, ...state.cardSounds].filter(sound => sound.code.trim() && availableToModel(sound));
   }
 
   function toolDescription() {
@@ -395,8 +469,22 @@ export async function setup(api, extension) {
     }
   }
 
+  function setCardSoundOverride(sound, enabled) {
+    const overrides = { ...state.cardSoundOverrides, [sound.id]: enabled };
+    state.cardSoundOverrides = overrides;
+    cardSoundConfig = { ...cardSoundConfig, overrides };
+    queueCardSoundConfig(cardSoundConfig).catch(error => {
+      api.ui.toast.error(`Could not save card sound setting: ${errorMessage(error)}`, 'Strudel');
+    });
+    refreshTool();
+  }
+
   function toggleModel(sound) {
     if (sound.suppressed) return;
+    if (sound.source === 'card') {
+      setCardSoundOverride(sound, !cardSoundAvailable(sound));
+      return;
+    }
     if (availableToModel(sound)) {
       saveExcluded([...state.excluded, sound.id]);
     } else {
@@ -413,15 +501,38 @@ export async function setup(api, extension) {
     return enabled === targets.length ? 'on' : 'some';
   }
 
+  function groupIsDefault(sounds) {
+    const targets = sounds.filter(modelToggleable);
+    return targets.length > 0 && targets.every(sound => (
+      sound.source === 'card' && state.cardSoundOverrides[sound.id] === undefined
+    ));
+  }
+
   function toggleGroupModel(sounds) {
     const targets = sounds.filter(modelToggleable);
     if (!targets.length) return;
-    const enabled = targets.every(availableToModel);
-    const ids = new Set(targets.map(sound => sound.id));
-    const next = enabled
-      ? [...state.excluded, ...ids]
-      : state.excluded.filter(id => !ids.has(id));
-    saveExcluded(next);
+    const enableAll = !targets.every(availableToModel);
+    const cardTargets = targets.filter(sound => sound.source === 'card');
+    const otherTargets = targets.filter(sound => sound.source !== 'card');
+
+    if (cardTargets.length) {
+      const overrides = { ...state.cardSoundOverrides };
+      for (const sound of cardTargets) overrides[sound.id] = enableAll;
+      state.cardSoundOverrides = overrides;
+      cardSoundConfig = { ...cardSoundConfig, overrides };
+      queueCardSoundConfig(cardSoundConfig).catch(error => {
+        api.ui.toast.error(`Could not save card sound settings: ${errorMessage(error)}`, 'Strudel');
+      });
+    }
+
+    if (otherTargets.length) {
+      const ids = new Set(otherTargets.map(sound => sound.id));
+      const next = enableAll
+        ? state.excluded.filter(id => !ids.has(id))
+        : [...state.excluded, ...ids];
+      saveExcluded(next);
+    }
+
     refreshTool();
   }
 
@@ -442,8 +553,8 @@ export async function setup(api, extension) {
     const known = new Set(state.sounds.map(sound => sound.id));
     const kept = state.excluded.filter(id => known.has(id));
     if (kept.length !== state.excluded.length) state.excluded = kept;
-    refreshTool();
     refreshChatSounds();
+    refreshCardSounds();
     scheduleLibraryPoll();
   }
 
@@ -741,7 +852,7 @@ export async function setup(api, extension) {
     if (payload?.library) state.library = payload.library;
     const nextUser = userSounds();
     remapExclusions(entries, previous, nextUser);
-    refreshTool();
+    refreshCardSounds();
     return nextUser;
   }
 
@@ -891,6 +1002,61 @@ export async function setup(api, extension) {
 
   function refreshChatSounds() {
     state.chatSounds = collectChatSounds(chatMessages);
+  }
+
+  function cardSoundName(title, used) {
+    const base = parseTitle(title).title;
+    let name = base;
+    if (used.has(name)) {
+      let suffix = 2;
+      name = `${base} (card)`;
+      while (used.has(name)) {
+        name = `${base} (card ${suffix})`;
+        suffix += 1;
+      }
+    }
+    used.add(name);
+    return name;
+  }
+
+  function collectCardSounds() {
+    let card = null;
+    try {
+      card = api.chat.character();
+    } catch {
+      card = null;
+    }
+    const attached = readCardSounds(card?.extensions);
+    if (!attached.length) return [];
+    const characterId = String(card?.id || 'card');
+    const used = new Set(state.sounds.map(sound => sound.name));
+    const usedIds = new Set();
+    return attached.map(sound => {
+      const parsed = parseTitle(sound.title);
+      const baseId = `card:${characterId}:${sound.title}`;
+      let id = baseId;
+      let idSuffix = 2;
+      while (usedIds.has(id)) {
+        id = `${baseId}:${idSuffix}`;
+        idSuffix += 1;
+      }
+      usedIds.add(id);
+      return {
+        key: id,
+        id,
+        name: cardSoundName(sound.title, used),
+        title: sound.title,
+        code: sound.code,
+        loop: parsed.loop,
+        category: parsed.category,
+        source: 'card'
+      };
+    });
+  }
+
+  function refreshCardSounds() {
+    state.cardSounds = collectCardSounds();
+    refreshTool();
   }
 
   const PlaySoundPart = {
@@ -1062,6 +1228,161 @@ export async function setup(api, extension) {
     }
   };
 
+  const CharacterSoundsTab = {
+    props: {
+      form: { type: Object, required: true },
+      original: { type: Object, default: null },
+      characterId: { type: String, default: '' }
+    },
+    computed: {
+      state() {
+        return state;
+      },
+      localSounds() {
+        return userSounds();
+      },
+      attached() {
+        return readCardSounds(this.form?.extensions);
+      },
+      cardRows() {
+        return this.attached.map((sound, index) => {
+          const parsed = parseTitle(sound.title);
+          return {
+            key: `char:${index}`,
+            id: `char:${index}`,
+            name: parsed.title,
+            title: sound.title,
+            code: sound.code,
+            loop: parsed.loop,
+            category: parsed.category,
+            source: 'card'
+          };
+        });
+      }
+    },
+    created() {
+      characterSoundsTab = this;
+    },
+    beforeUnmount() {
+      if (characterSoundsTab === this) characterSoundsTab = null;
+    },
+    methods: {
+      isAttached(sound) {
+        return this.attached.some(item => item.title === sound.title);
+      },
+      isDirty() {
+        return JSON.stringify(readCardSounds(this.form?.extensions))
+          !== JSON.stringify(readCardSounds(this.original?.extensions));
+      },
+      setAttached(sounds) {
+        this.form.extensions = writeCardSounds(this.form.extensions, sounds);
+      },
+      addToCard(sound) {
+        if (this.isAttached(sound)) return;
+        this.setAttached([...this.attached, { title: sound.title, code: sound.code }]);
+      },
+      removeFromCard(index) {
+        const next = [...this.attached];
+        next.splice(index, 1);
+        this.setAttached(next);
+      },
+      reorderCard({ from, to }) {
+        const next = [...this.attached];
+        let target = to;
+        if (target > from) target -= 1;
+        const [sound] = next.splice(from, 1);
+        next.splice(target, 0, sound);
+        this.setAttached(next);
+      },
+      isSoundPlaying(sound) {
+        return isRowPlaying(sound);
+      },
+      toggleSound(sound) {
+        toggleRowSound(sound);
+      },
+      editSound(sound) {
+        editRowSound(sound);
+      }
+    },
+    template: `
+      <div class="strudel-card-sounds">
+        <p v-if="state.loading" class="strudel-note">Loading sounds...</p>
+        <div v-else class="strudel-card-sounds-layout">
+          <section class="strudel-card-panel">
+            <header class="strudel-card-panel-head">Yours</header>
+            <p v-if="!localSounds.length" class="strudel-card-panel-empty">No sounds of your own yet.</p>
+            <div v-else class="strudel-card-panel-list">
+              <div v-for="sound in localSounds" :key="sound.id" class="strudel-card-panel-row">
+                <button
+                  type="button"
+                  class="strudel-row-action strudel-row-play"
+                  :class="{ 'is-active': isSoundPlaying(sound) }"
+                  :title="isSoundPlaying(sound) ? 'Stop' : 'Play'"
+                  :aria-label="isSoundPlaying(sound) ? 'Stop' : 'Play'"
+                  :disabled="!sound.code.trim()"
+                  @click.stop="toggleSound(sound)"
+                >
+                  <span class="strudel-icon" :class="isSoundPlaying(sound) ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="strudel-row-action" title="Edit sound" aria-label="Edit sound" @click.stop="editSound(sound)">
+                  <span class="icon icon-strudel-editing" aria-hidden="true"></span>
+                </button>
+                <span class="strudel-card-name">
+                  <span class="strudel-row-title" :title="sound.name">{{ sound.name }}</span>
+                  <span v-if="sound.loop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
+                </span>
+                <span v-if="sound.category" class="strudel-tag">{{ sound.category }}</span>
+                <button
+                  type="button"
+                  class="strudel-row-action"
+                  :disabled="isAttached(sound)"
+                  :title="isAttached(sound) ? 'Already on card' : 'Add to card'"
+                  :aria-label="isAttached(sound) ? 'Already on card' : 'Add to card'"
+                  @click.stop="addToCard(sound)"
+                >
+                  <span class="strudel-icon strudel-icon-add" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="strudel-card-panel">
+            <header class="strudel-card-panel-head">Card</header>
+            <p v-if="!cardRows.length" class="strudel-card-panel-empty">No sounds on this card.</p>
+            <reorderable-list v-else :items="cardRows" item-selector=".strudel-card-panel-row" class="strudel-card-panel-list" @reorder="reorderCard">
+              <template #default="{ draggingIndex, wouldMove, start, end }">
+                <div v-for="(sound, index) in cardRows" :key="sound.key" class="strudel-card-panel-row is-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }">
+                  <span class="drag-handle strudel-card-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
+                  <button
+                    type="button"
+                    class="strudel-row-action strudel-row-play"
+                    :class="{ 'is-active': isSoundPlaying(sound) }"
+                    :title="isSoundPlaying(sound) ? 'Stop' : 'Play'"
+                    :aria-label="isSoundPlaying(sound) ? 'Stop' : 'Play'"
+                    :disabled="!sound.code.trim()"
+                    @click.stop="toggleSound(sound)"
+                  >
+                    <span class="strudel-icon" :class="isSoundPlaying(sound) ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="strudel-row-action" title="Edit sound" aria-label="Edit sound" @click.stop="editSound(sound)">
+                    <span class="icon icon-strudel-editing" aria-hidden="true"></span>
+                  </button>
+                  <span class="strudel-card-name">
+                    <span class="strudel-row-title" :title="sound.name">{{ sound.name }}</span>
+                    <span v-if="sound.loop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
+                  </span>
+                  <span v-if="sound.category" class="strudel-tag">{{ sound.category }}</span>
+                  <button type="button" class="strudel-row-action strudel-row-delete" title="Remove from card" aria-label="Remove from card" @click.stop="removeFromCard(index)">
+                    <span class="icon icon-close" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </template>
+            </reorderable-list>
+          </section>
+        </div>
+      </div>
+    `
+  };
+
   const SoundPanel = {
     computed: {
       state() {
@@ -1073,7 +1394,7 @@ export async function setup(api, extension) {
       listSounds() {
         if (state.soundTab === 'user') return userSounds();
         if (state.soundTab === 'chat') return state.chatSounds;
-        if (state.soundTab === 'character') return [];
+        if (state.soundTab === 'character') return state.cardSounds;
         return builtInSounds();
       },
       groups() {
@@ -1082,13 +1403,14 @@ export async function setup(api, extension) {
       emptyMessage() {
         if (state.soundTab === 'user') return 'No sounds of your own yet. Use the editor to create one.';
         if (state.soundTab === 'chat') return 'No sounds have been played in this chat.';
-        if (state.soundTab === 'character') return 'Sounds from character cards are not supported yet.';
+        if (state.soundTab === 'character') return 'This character card has no attached sounds.';
         return 'No shipped sounds.';
       }
     },
     methods: {
       setTab(tab) {
         state.soundTab = tab;
+        if (tab === 'character') refreshCardSounds();
       },
       isRowPlaying(sound) {
         return isRowPlaying(sound);
@@ -1110,6 +1432,12 @@ export async function setup(api, extension) {
       },
       toggleGroupModel(sounds) {
         toggleGroupModel(sounds);
+      },
+      modelIsDefault(sound) {
+        return isCardSoundDefault(sound);
+      },
+      groupIsDefault(sounds) {
+        return groupIsDefault(sounds);
       },
       isGroupCollapsed(id) {
         return isGroupCollapsed(id);
@@ -1175,7 +1503,7 @@ export async function setup(api, extension) {
                   :aria-label="groupModelState(group.sounds) === 'on' ? 'Hide every sound in this category from the model' : 'Make every sound in this category available to the model'"
                   @click.stop="toggleGroupModel(group.sounds)"
                 >
-                  <span class="icon icon-strudel-llm" aria-hidden="true"></span>
+                  <span class="icon icon-strudel-llm" :class="{ 'is-default': groupIsDefault(group.sounds) }" aria-hidden="true"></span>
                 </button>
               </div>
               <div v-if="!isGroupCollapsed(group.id)" class="strudel-rows">
@@ -1201,7 +1529,6 @@ export async function setup(api, extension) {
                   <span v-if="!sound.code.trim()" class="strudel-tag">empty</span>
                   <span class="strudel-row-fill" aria-hidden="true"></span>
                   <button
-                    v-if="sound.source !== 'character'"
                     type="button"
                     class="strudel-row-action"
                     title="Edit sound"
@@ -1221,7 +1548,7 @@ export async function setup(api, extension) {
                     <span class="icon icon-delete" aria-hidden="true"></span>
                   </button>
                   <button
-                    v-if="sound.source === 'builtin' || sound.source === 'user'"
+                    v-if="sound.source === 'builtin' || sound.source === 'user' || sound.source === 'card'"
                     type="button"
                     class="strudel-row-action strudel-model-toggle"
                     :class="{ 'is-on': availableToModel(sound) }"
@@ -1231,7 +1558,7 @@ export async function setup(api, extension) {
                     :aria-label="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
                     @click.stop="toggleModel(sound)"
                   >
-                    <span class="icon icon-strudel-llm" aria-hidden="true"></span>
+                    <span class="icon icon-strudel-llm" :class="{ 'is-default': modelIsDefault(sound) }" aria-hidden="true"></span>
                   </button>
                 </div>
               </div>
@@ -1405,6 +1732,15 @@ export async function setup(api, extension) {
 
   const disposers = [
     api.ui.registerSettingsPanel({ extension, settings: settingsState, order: 80 }),
+    api.ui.registerCharacterEditTab({
+      id: 'strudel-sounds',
+      label: 'Sounds',
+      description: 'Attach your sounds to this character card. They are copied into the card and exported with it.',
+      icon: 'icon-strudel-tab',
+      order: 70,
+      component: CharacterSoundsTab,
+      dirty: () => Boolean(characterSoundsTab?.isDirty())
+    }),
     api.tools.register(composeTool),
     api.events.on('messagesChanged', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];
@@ -1414,12 +1750,18 @@ export async function setup(api, extension) {
     api.events.on('chatOpened', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];
       refreshChatSounds();
+      refreshCardSounds();
       stopPillSounds();
     }),
     api.events.on('chatClosed', () => {
       chatMessages = [];
       refreshChatSounds();
+      state.cardSounds = [];
+      refreshTool();
       stopPillSounds();
+    }),
+    api.events.on('characterSaved', () => {
+      refreshCardSounds();
     }),
     settingsState.dispose
   ];
@@ -1431,6 +1773,7 @@ export async function setup(api, extension) {
     chatMessages = [];
   }
   refreshChatSounds();
+  refreshCardSounds();
   startCodeBlockActions();
   void player.prepare().catch(() => {});
 
@@ -1440,6 +1783,7 @@ export async function setup(api, extension) {
     if (toolDispose) toolDispose();
     stopVolumeWatch();
     stopAll();
+    characterSoundsTab = null;
     for (const dispose of disposers) dispose();
   };
 }

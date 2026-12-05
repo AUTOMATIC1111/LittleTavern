@@ -532,12 +532,14 @@ export const charactersMethods = {
     this.characterEditForm = {
       ...form,
       alternate_greetings: [...form.alternate_greetings],
-      persona_fields: [...form.persona_fields]
+      persona_fields: [...form.persona_fields],
+      extensions: JSON.parse(JSON.stringify(form.extensions ?? {}))
     };
     this.characterEditOriginal = {
       ...form,
       alternate_greetings: [...form.alternate_greetings],
-      persona_fields: [...form.persona_fields]
+      persona_fields: [...form.persona_fields],
+      extensions: JSON.parse(JSON.stringify(form.extensions ?? {}))
     };
     this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
     this.characterGreetingEditing = false;
@@ -553,7 +555,8 @@ export const charactersMethods = {
     this.characterEditForm = {
       ...this.characterEditOriginal,
       alternate_greetings: [...this.characterEditOriginal.alternate_greetings],
-      persona_fields: [...this.characterEditOriginal.persona_fields]
+      persona_fields: [...this.characterEditOriginal.persona_fields],
+      extensions: JSON.parse(JSON.stringify(this.characterEditOriginal.extensions ?? {}))
     };
     this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
     this.characterAvatarCrop = this.characterAvatarCropOriginal;
@@ -769,6 +772,7 @@ export const charactersMethods = {
       }
       this.characterCard = character;
       this.syncGroupCharacterCard(character);
+      emitExtensionEvent('characterSaved', { character });
       await this.loadCharacters();
       const updated = await this.characterById(this.selectedCharacter.id);
       if (updated) this.selectedCharacter = updated;

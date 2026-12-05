@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { writeAtomicFile } from '../../lib/atomic.js';
 import { CACHE_ROOT, assetDownloadsDisabled } from '../../lib/asset-cache.js';
 import { serializeByKey } from '../../lib/serialize.js';
+import { normalizeCardSoundConfig } from './card-config.js';
 import {
   listBuiltInSounds,
   listUserSounds,
@@ -19,6 +20,7 @@ import {
 } from './library.js';
 
 const SOUNDS_ROOT = path.join(fileURLToPath(new URL('./sounds/', import.meta.url)));
+const CARD_SOUNDS_FILE = 'card-sounds.json';
 const SOUNDFONT_ROOT = path.join(CACHE_ROOT, 'extensions', 'strudel', 'soundfonts');
 const SOUNDFONT_UPSTREAM = 'https://felixroos.github.io/webaudiofontdata/sound';
 const SOUNDFONT_NAME = /^[A-Za-z0-9_.-]+\.js$/;
@@ -38,6 +40,22 @@ async function soundsPayload(dataDir) {
     version: STRUDEL_VERSION,
     library: await strudelLibraryStatus()
   };
+}
+
+async function readCardSoundConfig(dataDir) {
+  const file = path.join(dataDir, CARD_SOUNDS_FILE);
+  try {
+    return normalizeCardSoundConfig(JSON.parse(await fs.readFile(file, 'utf8')));
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return normalizeCardSoundConfig(null);
+    throw error;
+  }
+}
+
+async function saveCardSoundConfig(dataDir, value) {
+  const config = normalizeCardSoundConfig(value);
+  await writeAtomicFile(path.join(dataDir, CARD_SOUNDS_FILE), `${JSON.stringify(config, null, 2)}\n`);
+  return config;
 }
 
 async function readSoundfont(name) {
@@ -76,6 +94,17 @@ export function startup() {
 }
 
 export default async function handle({ method, path: routePath, dataDir, readJson }) {
+  if (routePath === '/card-sounds' || routePath === '/card-sounds/') {
+    if (method === 'GET') {
+      return { json: await readCardSoundConfig(dataDir) };
+    }
+    if (method === 'PUT') {
+      const body = await readJson(BODY_LIMIT);
+      return { json: await saveCardSoundConfig(dataDir, body) };
+    }
+    throw httpError(405, 'Method not allowed');
+  }
+
   if (routePath === '/sounds' || routePath === '/sounds/') {
     if (method === 'GET') {
       return { json: await soundsPayload(dataDir) };

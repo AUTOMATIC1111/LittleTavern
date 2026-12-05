@@ -632,6 +632,17 @@ export function collectCharacterChanges(context) {
   groups.push(...personaFieldGroups(form, original));
   groups.push(...lorebookGroups(context.lorebook, context.lorebookOriginal));
 
+  if (JSON.stringify(original.extensions ?? {}) !== JSON.stringify(form.extensions ?? {})) {
+    groups.push(structuralGroup(
+      'extensions',
+      'Card extensions',
+      'Metadata',
+      [],
+      { type: 'field', field: 'extensions' },
+      'Extension fields changed.'
+    ));
+  }
+
   const sectionOrder = ['Avatar', 'Main', 'Greetings', 'Overrides', 'Lorebook', 'Metadata', 'Persona'];
   return groups.sort((left, right) => sectionOrder.indexOf(left.section) - sectionOrder.indexOf(right.section));
 }
@@ -668,7 +679,11 @@ function replaceTextRange(target, action, context) {
 function revertField(action, context) {
   if (!Object.prototype.hasOwnProperty.call(context.original, action.field)) return false;
   const value = context.original[action.field];
-  context.form[action.field] = Array.isArray(value) ? [...value] : value;
+  context.form[action.field] = Array.isArray(value)
+    ? [...value]
+    : value && typeof value === 'object'
+      ? cloneValue(value)
+      : value;
   return true;
 }
 

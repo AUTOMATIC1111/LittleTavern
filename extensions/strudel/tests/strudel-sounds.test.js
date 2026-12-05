@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mergeSoundLists } from '../sounds.js';
 import { formatTitle, parseTitle } from '../title.js';
 import { formatSoundCatalog, groupSounds } from '../categories.js';
+import { readCardSounds, writeCardSounds } from '../card.js';
+import { normalizeCardSoundConfig } from '../card-config.js';
 
 function userSound(title, id) {
   return { title, code: 'user', id, source: 'user' };
@@ -120,4 +122,65 @@ test('the model catalog leaves playback behavior out of category headers', () =>
     '- Odd one',
     '- Short one'
   ].join('\n'));
+});
+
+test('reads and writes attached card sounds in extension fields', () => {
+  const extensions = {
+    little_tavern: { persona: true },
+    strudel: {
+      extra: 1,
+      sounds: [
+        { title: 'Bell; music=1', code: 's("bell")' },
+        { bad: true }
+      ]
+    }
+  };
+
+  assert.deepEqual(readCardSounds(extensions), [{ title: 'Bell; music=1', code: 's("bell")' }]);
+  assert.deepEqual(readCardSounds({}), []);
+  assert.deepEqual(readCardSounds(null), []);
+  assert.deepEqual(
+    readCardSounds({
+      little_tavern_strudel: { sounds: [{ title: 'New', code: 'new' }] },
+      strudel: { sounds: [{ title: 'Old', code: 'old' }] }
+    }),
+    [{ title: 'New', code: 'new' }]
+  );
+
+  const attached = writeCardSounds(extensions, [{ title: 'Rain', code: 's("rain")' }]);
+  assert.deepEqual(attached, {
+    little_tavern: { persona: true },
+    little_tavern_strudel: { extra: 1, sounds: [{ title: 'Rain', code: 's("rain")' }] }
+  });
+
+  const cleared = writeCardSounds(attached, []);
+  assert.deepEqual(cleared, {
+    little_tavern: { persona: true },
+    little_tavern_strudel: { extra: 1 }
+  });
+
+  assert.deepEqual(writeCardSounds({ strudel: { sounds: [{ title: 'Rain', code: 's("rain")' }] } }, []), {});
+});
+
+test('normalizes card sound defaults and per-card overrides', () => {
+  assert.deepEqual(normalizeCardSoundConfig(null), { defaultEnabled: true, overrides: {} });
+  assert.deepEqual(normalizeCardSoundConfig({ defaultEnabled: false }), { defaultEnabled: false, overrides: {} });
+  assert.deepEqual(
+    normalizeCardSoundConfig({
+      defaultEnabled: false,
+      overrides: {
+        'card:Bell:Bell; music=1': false,
+        'card:Rain:Rain': true,
+        'user:rain': false,
+        'card:Bad:Bad': 'no'
+      }
+    }),
+    {
+      defaultEnabled: false,
+      overrides: {
+        'card:Bell:Bell; music=1': false,
+        'card:Rain:Rain': true
+      }
+    }
+  );
 });

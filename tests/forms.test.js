@@ -32,7 +32,8 @@ test('creates and maps character forms', () => {
     persona: false,
     persona_fields: ['description'],
     persona_override: '',
-    context_override: ''
+    context_override: '',
+    extensions: {}
   });
 
   const form = characterFormFromCard({
@@ -43,7 +44,8 @@ test('creates and maps character forms', () => {
     personaFields: ['description', 'personality'],
     personaOverride: 'mara',
     contextOverride: 'compact',
-    authorNote: { text: 'Stay tense.', depth: 6, role: 'assistant' }
+    authorNote: { text: 'Stay tense.', depth: 6, role: 'assistant' },
+    extensions: { strudel: { sounds: [{ title: 'Bell; music=1', code: 's("bell")' }] } }
   });
   assert.equal(form.name, 'Iris');
   assert.equal(form.tags, 'radio, operator');
@@ -55,6 +57,7 @@ test('creates and maps character forms', () => {
   assert.deepEqual(form.persona_fields, ['description', 'personality']);
   assert.equal(form.persona_override, 'mara');
   assert.equal(form.context_override, 'compact');
+  assert.deepEqual(form.extensions, { strudel: { sounds: [{ title: 'Bell; music=1', code: 's("bell")' }] } });
   assert.equal(CHARACTER_EDIT_FIELDS.includes('post_history_instructions'), true);
 });
 
@@ -104,6 +107,9 @@ test('compares character fields including arrays and persona fields', () => {
   assert.equal(characterFieldChanged({}, null, 'name'), false);
   const crlf = { ...original, description: 'One\r\nTwo' };
   assert.equal(characterFieldChanged({ ...original, description: 'One\nTwo' }, crlf, 'description'), false);
+  const extensions = { strudel: { sounds: [{ title: 'Bell', code: 's("bell")' }] } };
+  assert.equal(characterFieldChanged({ ...original, extensions }, { ...original, extensions: { ...extensions } }, 'extensions'), false);
+  assert.equal(characterFieldChanged({ ...original, extensions: { strudel: { sounds: [] } } }, { ...original, extensions }, 'extensions'), true);
   assert.equal(greetingChanged(['One\r\nTwo'], { first_mes: 'One\nTwo' }, 0), false);
   assert.equal(characterGreetingsChanged(
     { first_mes: 'One\r\nTwo', alternate_greetings: [] },

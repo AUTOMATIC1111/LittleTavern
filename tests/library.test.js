@@ -393,6 +393,10 @@ test('updates a character card and preserves unknown fields', async () => {
     foo: 'bar',
     little_tavern: { persona: true, persona_fields: ['description', 'personality'], creator_notes_plain: 'Best at dusk.' }
   });
+
+  const exported = await characters.exportCharacterCard(user, 'Ines');
+  assert.equal(exported.data.extensions.little_tavern, undefined);
+  assert.equal(exported.data.extensions.foo, 'bar');
   assert.equal(raw.data.name, 'Ines Vale');
   assert.equal(raw.data.personality, 'Calm');
   assert.equal(raw.data.creator, 'Ari');
@@ -529,6 +533,9 @@ test('stores a context builder override on the character card', async () => {
   const card = await characters.getCharacterCard(user, created.id);
   assert.equal(card.contextOverride, 'compact');
 
+  const exported = await characters.exportCharacterCard(user, created.id);
+  assert.equal(exported.data.extensions?.little_tavern?.context_override, undefined);
+
   const listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
   assert.equal(listed.contextOverride, 'compact');
 
@@ -583,6 +590,45 @@ test('stores an avatar crop on the character card and exports it as an extension
   await characters.updateCharacter(user, created.id, { name: 'Crop Holder', avatar_crop: null });
   const cleared = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Crop Holder', 'card.json'), 'utf8'));
   assert.equal(cleared.data.extensions?.little_tavern?.avatar_crop, undefined);
+});
+
+test('stores extension fields on the character card and exports them', async () => {
+  const created = await characters.createCharacter(user, { name: 'Sound Keeper' });
+  const sounds = [{ title: 'Bell; category=music; music=1', code: 's("bell")' }];
+
+  const updated = await characters.updateCharacter(user, created.id, {
+    name: 'Sound Keeper',
+    extensions: { little_tavern_strudel: { sounds } }
+  });
+  assert.deepEqual(updated.extensions.little_tavern_strudel, { sounds });
+
+  const card = await characters.getCharacterCard(user, created.id);
+  assert.deepEqual(card.extensions.little_tavern_strudel, { sounds });
+
+  const exported = await characters.exportCharacterCard(user, created.id);
+  assert.deepEqual(exported.data.extensions.little_tavern_strudel.sounds, sounds);
+
+  const reimported = await characters.importCharacterCard(user, {
+    data: Buffer.from(JSON.stringify(exported)),
+    filename: 'sound-keeper.json'
+  });
+  assert.deepEqual((await characters.getCharacterCard(user, reimported.id)).extensions.little_tavern_strudel.sounds, sounds);
+});
+
+test('exports legacy strudel card sounds under the prefixed extension key', async () => {
+  const sounds = [{ title: 'Bell; music=1', code: 's("bell")' }];
+  await writeFile('characters/Legacy Sounds/card.json', JSON.stringify({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: 'Legacy Sounds',
+      extensions: { strudel: { sounds } }
+    }
+  }));
+
+  const exported = await characters.exportCharacterCard(user, 'Legacy Sounds');
+  assert.equal(exported.data.extensions.strudel, undefined);
+  assert.deepEqual(exported.data.extensions.little_tavern_strudel.sounds, sounds);
 });
 
 test('deletes a character with its chats and avatar', async () => {

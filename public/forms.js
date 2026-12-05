@@ -24,11 +24,16 @@ export const CHARACTER_EDIT_FIELDS = [
   'persona',
   'persona_fields',
   'persona_override',
-  'context_override'
+  'context_override',
+  'extensions'
 ];
 
 function formText(value) {
   return String(value ?? '').replace(/\r\n?/g, '\n');
+}
+
+function formExtensions(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : {};
 }
 
 export function emptyCharacterForm() {
@@ -52,7 +57,8 @@ export function emptyCharacterForm() {
     persona: false,
     persona_fields: ['description'],
     persona_override: '',
-    context_override: ''
+    context_override: '',
+    extensions: {}
   };
 }
 
@@ -77,7 +83,8 @@ export function characterFormFromCard(card) {
     persona: Boolean(card?.persona),
     persona_fields: Array.isArray(card?.personaFields) ? [...card.personaFields] : ['description'],
     persona_override: card?.personaOverride ?? '',
-    context_override: card?.contextOverride ?? ''
+    context_override: card?.contextOverride ?? '',
+    extensions: formExtensions(card?.extensions)
   };
 }
 
@@ -114,6 +121,9 @@ export function characterFieldChanged(form, original, field) {
   if (!original) return false;
   const current = form?.[field];
   const previous = original[field];
+  if (field === 'extensions') {
+    return JSON.stringify(current ?? {}) !== JSON.stringify(previous ?? {});
+  }
   if (Array.isArray(current) || Array.isArray(previous)) {
     const left = Array.isArray(current) ? current : [];
     const right = Array.isArray(previous) ? previous : [];
