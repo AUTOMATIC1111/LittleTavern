@@ -1,0 +1,58 @@
+.action-input {
+  position: relative;
+  width: 100%;
+}
+
+.action-input-scroll {
+  display: flow-root;
+}
+
+.action-input-scroll.is-scrolling {
+  overflow-y: auto;
+}
+
+.action-input-spacer {
+  float: right;
+  margin: 0.55rem 0.6rem 0 0;
+  pointer-events: none;
+}
+
+.action-input-actions {
+  position: absolute;
+  top: 0.55rem;
+  right: calc(0.6rem + var(--action-input-scrollbar, 0px));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.12rem;
+  max-width: calc(100% - 1.2rem);
+}
+
+.action-input-editor {
+  display: block;
+  min-height: 56px;
+  padding: 0.9rem 1rem;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  resize: none;
+  outline: none;
+  transition: var(--fade);
+}
+
+.action-input-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.action-input.is-disabled .action-input-editor {
+  opacity: 0.6;
+  transition: var(--fade) var(--disabled-dim-delay);
+}

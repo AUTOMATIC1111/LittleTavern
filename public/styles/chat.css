@@ -205,15 +205,14 @@
 }
 
 .composer .composer-button {
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.55rem;
   display: inline-grid;
   place-items: center;
   width: 42px;
   height: 42px;
   padding: 0;
   background: var(--primary-bg);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
   border: 0;
   border-radius: var(--radius-control);
   color: var(--accent-strong);
@@ -278,16 +277,9 @@
 }
 
 .composer-actions {
-  position: absolute;
-  right: 3.7rem;
-  bottom: 0.9rem;
   display: flex;
   align-items: center;
   gap: 0.08rem;
-}
-
-.composer textarea {
-  padding-right: calc(3.6rem + var(--composer-actions-count, 0) * 2.02rem);
 }
 
 .action-btn {
@@ -302,7 +294,9 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  background: transparent;
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--muted);
@@ -403,6 +397,8 @@
   height: 30px;
   padding: 0;
   background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--muted);

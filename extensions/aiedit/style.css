@@ -244,27 +244,6 @@
   overflow: hidden;
 }
 
-.composer.ai-edit-composer textarea {
-  min-height: 96px;
-  padding-right: 3.6rem;
-}
-
-.ai-edit-composer-buttons {
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.55rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.composer.ai-edit-composer .composer-button {
-  position: static;
-  right: auto;
-  bottom: auto;
-}
-
 .ai-edit-clear {
   display: inline-grid;
   place-items: center;
@@ -273,7 +252,9 @@
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: transparent;
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+  backdrop-filter: var(--hover-blur);
+  -webkit-backdrop-filter: var(--hover-blur);
   color: var(--muted);
   cursor: pointer;
 }
@@ -285,8 +266,11 @@
 }
 
 .ai-edit-clear:disabled {
-  opacity: 0.35;
   cursor: default;
+}
+
+.ai-edit-clear:disabled .icon {
+  opacity: 0.35;
 }
 
 .ai-edit-clear .icon {

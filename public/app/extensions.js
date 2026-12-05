@@ -75,12 +75,7 @@ export const extensionsMethods = {
     this.$nextTick(() => {
       const element = this.$refs.composerInput;
       if (!element) return;
-      element.scrollTop = element.scrollHeight;
-      if (typeof element.setSelectionRange === 'function') {
-        try {
-          element.setSelectionRange(text.length, text.length);
-        } catch {}
-      }
+      if (typeof element.selectEnd === 'function') element.selectEnd();
     });
   },
   async extensionReplaceMessages(messages, options = {}) {

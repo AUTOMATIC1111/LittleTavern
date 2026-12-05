@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
 import { installCodeBlockActions } from './code-blocks.js';
+import { autosizeLimit } from './autosize.js';
 import { api as extensionApi } from './api.js';
 import { startExtensions } from './extension-core/loader.js';
 import { registerSpeakerTool } from './group-chat.js';
@@ -28,6 +29,7 @@ import EditTab from './components/edit-tab.js';
 import IconButton from './components/icon-button.js';
 import TogglePill from './components/toggle-pill.js';
 import ToolDefinition from './components/tool-definition.js';
+import ActionInput from './components/action-input.js';
 
 const app = createApp(appOptions);
 
@@ -193,17 +195,7 @@ function scheduleAutosize(element) {
 app.directive('autosize', {
   mounted(element, binding) {
     element.classList.add('auto-grow');
-    const maxLines = Number(binding.value?.maxLines) || 0;
-    if (maxLines > 0) {
-      const styles = getComputedStyle(element);
-      const fontSize = Number.parseFloat(styles.fontSize) || 16;
-      const lineHeight = Number.parseFloat(styles.lineHeight) || fontSize * 1.45;
-      const padding = (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0);
-      const border = (Number.parseFloat(styles.borderTopWidth) || 0) + (Number.parseFloat(styles.borderBottomWidth) || 0);
-      element.autosizeLimit = lineHeight * maxLines + padding + border;
-    } else {
-      element.autosizeLimit = 0;
-    }
+    element.autosizeLimit = autosizeLimit(element, binding.value?.maxLines);
     const resize = () => scheduleAutosize(element);
     element.autosize = resize;
     element.addEventListener('input', resize);
@@ -247,6 +239,7 @@ export function mountApp() {
   app.component('icon-button', IconButton);
   app.component('toggle-pill', TogglePill);
   app.component('tool-definition', ToolDefinition);
+  app.component('action-input', ActionInput);
   registerSpeakerTool();
 
   startExtensions(extensionApi)

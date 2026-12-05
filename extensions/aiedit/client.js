@@ -319,6 +319,10 @@ export function createComponent(api) {
         if (this.canSend) return this.send();
         if (this.canResume) return this.runTurn();
       },
+      composerEnter(event) {
+        event.preventDefault();
+        this.submit();
+      },
       async clearConversation() {
         if (this.running || this.picking || this.conversation.length === 0) return;
         if (!window.confirm('Clear this AI edit conversation?')) return;
@@ -741,16 +745,22 @@ export function createComponent(api) {
             </label>
           </aside>
           <form class="composer ai-edit-composer" @submit.prevent="submit">
-            <textarea v-autosize="{ maxLines: 8 }" v-model="input" rows="1" aria-label="AI edit message" placeholder="Describe what should change..." :disabled="loading || picking" @keydown.enter.exact.prevent="submit"></textarea>
-            <div class="ai-edit-composer-buttons">
+            <action-input
+              v-model="input"
+              :disabled="loading || picking"
+              placeholder="Describe what should change..."
+              aria-label="AI edit message"
+              max-height="25dvh"
+              @enter="composerEnter"
+            >
+              <button type="button" class="ai-edit-clear" title="Clear chat" aria-label="Clear chat" :disabled="running || picking || !conversation.length" @click="clearConversation">
+                <span class="icon icon-delete" aria-hidden="true"></span>
+              </button>
               <button :type="running ? 'button' : 'submit'" class="composer-button" :class="{ stop: running }" :disabled="!canSubmit" :title="running ? 'Stop' : (canResume ? 'Continue' : 'Send')" :aria-label="running ? 'Stop' : (canResume ? 'Continue' : 'Send')" @click="running ? stopEdit() : null">
                 <span class="icon icon-send composer-icon" aria-hidden="true"></span>
                 <span class="icon icon-stop" aria-hidden="true"></span>
               </button>
-              <button type="button" class="ai-edit-clear" title="Clear chat" aria-label="Clear chat" :disabled="running || picking || !conversation.length" @click="clearConversation">
-                <span class="icon icon-delete" aria-hidden="true"></span>
-              </button>
-            </div>
+            </action-input>
           </form>
         </section>
       </div>

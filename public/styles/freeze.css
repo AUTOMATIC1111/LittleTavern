@@ -53,7 +53,8 @@ body.freeze .reference-pick-notice::after {
 @media (pointer: coarse) {
   input,
   textarea,
-  select {
+  select,
+  .action-input-editor {
     font-size: max(16px, 1rem) !important;
   }
 
