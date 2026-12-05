@@ -1,0 +1,293 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
+import { createAppHarness } from '../../../tests/support/app-harness.js';
+import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
+import { setupExtension } from '../../../tests/support/extension-harness.js';
+import { actionButtons, anchorItems, contextPrompts, flushHandlers, promptTransforms, settingsPanels } from '../../../public/extension-core/registry.js';
+import { createDefaultContext } from '../../../public/context.js';
+import {
+  DEFAULT_BEFORE,
+  GUIDANCE_EXTRA_KEY,
+  VISIBILITY_SETTING,
+  WRAPPER_PROMPT_ID,
+  lastConversationIndex,
+  normalizeGuidance,
+  storedGuidance,
+  wrapGuidance
+} from '../client.js';
+
+function assistant(guidance = '', sendDate = 's1') {
+  const extra = guidance ? { [GUIDANCE_EXTRA_KEY]: guidance } : {};
+  return {
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: sendDate,
+    mes: 'Hello.',
+    extra
+  };
+}
+
+function user(mes = 'Hi.') {
+  return {
+    name: 'Reader',
+    is_user: true,
+    is_system: false,
+    send_date: 's2',
+    mes,
+    extra: {}
+  };
+}
+
+function fieldItem() {
+  return anchorItems.find(item => item.id === 'message-guidance.field');
+}
+
+function toggleItem() {
+  return actionButtons.find(item => item.id === 'message-guidance.toggle');
+}
+
+function sendEvent(api, app, messages) {
+  api.events.emit('messagesChanged', {
+    source: 'test',
+    messages,
+    chat: app.chatInfo()
+  });
+}
+
+test('normalizes guidance helpers', () => {
+  assert.equal(normalizeGuidance('  be bolder  '), 'be bolder');
+  assert.equal(normalizeGuidance(null), '');
+  assert.equal(storedGuidance({ extra: { [GUIDANCE_EXTRA_KEY]: '  go  ' } }), 'go');
+  assert.equal(wrapGuidance('[OOC: ', ']', ' go '), '[OOC: go]');
+  assert.equal(wrapGuidance('[', ']', '   '), '');
+  assert.equal(lastConversationIndex([user('a'), assistant(), { is_system: true }, { is_system: true }]), 1);
+  assert.equal(lastConversationIndex([]), -1);
+});
+
+test('registers the field, prompts, transform, flush, and settings', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    assert.deepEqual(anchorItems.map(item => item.id), ['message-guidance.field']);
+    assert.equal(anchorItems[0].anchor, 'chat.messages.after');
+    assert.deepEqual(actionButtons.map(item => item.id), ['message-guidance.toggle']);
+    assert.equal(actionButtons[0].scope, 'last');
+    assert.equal(actionButtons[0].defaultPlacement, 'message');
+    assert.equal(actionButtons[0].label, 'OOC guidance');
+    assert.deepEqual(contextPrompts.map(item => item.id), [WRAPPER_PROMPT_ID]);
+    assert.equal(contextPrompts[0].wrapper, true);
+    assert.equal(contextPrompts[0].before, DEFAULT_BEFORE);
+    assert.equal(contextPrompts[0].after, ']');
+    assert.equal(contextPrompts[0].wrapperLabel, 'Guidance');
+    assert.deepEqual(promptTransforms.map(item => item.id), ['message-guidance.prompt']);
+    assert.deepEqual(flushHandlers.map(item => item.id), ['message-guidance.flush']);
+    assert.equal(settingsPanels.length, 1);
+    assert.equal(settingsPanels[0].id, 'extension:message-guidance');
+    assert.equal(settingsPanels[0].category, 'chat');
+    assert.equal(settingsPanels[0].fields.length, 1);
+    assert.equal(settingsPanels[0].fields[0].type, 'enum');
+    assert.equal(settingsPanels[0].fields[0].control, 'segmented');
+    assert.deepEqual(settingsPanels[0].fields[0].options.map(option => option.label), ['Shown', 'Hidden']);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+
+  assert.equal(anchorItems.length, 0);
+  assert.equal(actionButtons.length, 0);
+  assert.equal(contextPrompts.length, 0);
+  assert.equal(promptTransforms.length, 0);
+  assert.equal(flushHandlers.length, 0);
+});
+
+test('saves the field into the assistant message before sending', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant()];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    sendEvent(handle.api, app, app.messages);
+    const field = fieldItem();
+    const toggle = toggleItem();
+    assert.equal(toggle.when({ index: 0 }), true);
+    assert.equal(field.when(), true);
+    assert.equal(field.component.computed.expanded.call({}), false);
+
+    toggle.component.methods.toggle();
+    assert.equal(field.component.computed.expanded.call({}), true);
+    assert.equal(field.component.computed.text.call({}), '');
+
+    field.component.methods.onInput({ target: { value: '  be bolder  ' } });
+    await app.runExtensionFlushes();
+    await harness.settle();
+
+    assert.equal(app.messages[0].extra[GUIDANCE_EXTRA_KEY], 'be bolder');
+    const saves = env.requests.filter(request => (
+      request.method === 'PUT' && request.path === '/api/characters/iris/chats/tavern'
+    ));
+    assert.equal(saves.length, 1);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('wraps stored guidance in the configured CNTX prompts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const doc = createDefaultContext();
+  doc.prompts[WRAPPER_PROMPT_ID] = { enabled: true, role: 'user', before: '<guide> ', after: ' </guide>' };
+  app.contextDoc = doc;
+  app.messages = [assistant('be bolder'), user('Hi there.')];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    const generation = await app.assemblePrompt({ mode: 'generation' });
+    assert.equal(generation.messages.at(-1).content, 'Hi there.\n\n<guide> be bolder </guide>');
+
+    const inspect = await app.assemblePrompt({ mode: 'inspect' });
+    assert.equal(inspect.messages.at(-1).content, 'Hi there.\n\n<guide> be bolder </guide>');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('uses the nearest assistant message and ignores consecutive user messages', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant('be bolder'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    const withNote = await app.assemblePrompt({ mode: 'generation' });
+    assert.equal(withNote.messages.at(-1).content, 'Hi there.\n\n[OOC: be bolder]');
+
+    app.messages = [assistant('be bolder'), user('First.'), user('Second.')];
+    const consecutive = await app.assemblePrompt({ mode: 'generation' });
+    assert.equal(consecutive.messages.at(-1).content, 'Second.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('shows the field by default when the setting is Shown', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant()];
+  const handle = await setupExtension(harness, 'message-guidance', {
+    name: 'Message guidance',
+    storage: { [VISIBILITY_SETTING]: 'shown' }
+  });
+
+  try {
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(fieldItem().when(), true);
+    assert.equal(fieldItem().component.computed.expanded.call({}), true);
+    assert.equal(toggleItem().component.computed.expanded.call({}), true);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('toggles visibility per message, not across messages or chats', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant('', 's1')];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    sendEvent(handle.api, app, app.messages);
+    const field = fieldItem();
+    const toggle = toggleItem();
+    assert.equal(field.component.computed.expanded.call({}), false);
+
+    toggle.component.methods.toggle();
+    assert.equal(field.component.computed.expanded.call({}), true);
+
+    app.messages = [assistant('', 's1'), user('Hi there.'), assistant('', 's2')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(field.component.computed.expanded.call({}), false);
+
+    toggle.component.methods.toggle();
+    assert.equal(field.component.computed.expanded.call({}), true);
+
+    app.messages = [assistant('', 's1')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(field.component.computed.expanded.call({}), true);
+
+    app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'other chat' };
+    sendEvent(handle.api, app, [assistant('', 's1')]);
+    assert.equal(field.component.computed.expanded.call({}), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('does not repeat stored guidance in later requests', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    assistant('be bolder', 's1'),
+    user('Hi there.'),
+    assistant('', 's3'),
+    { ...user('Next.'), send_date: 's4' }
+  ];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    assert.equal(built.messages.at(-1).content, 'Next.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('restores the field and its last text after later messages are deleted', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant('be bolder')];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    sendEvent(handle.api, app, app.messages);
+    const field = fieldItem();
+    assert.equal(field.when(), true);
+    assert.equal(field.component.computed.expanded.call({}), true);
+    assert.equal(field.component.computed.text.call({}), 'be bolder');
+
+    app.messages = [assistant('be bolder'), user('Hi there.')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(field.component.computed.expanded.call({}), false);
+    assert.equal(field.component.computed.active.call({}), false);
+
+    app.messages = [assistant('be bolder')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(field.component.computed.expanded.call({}), true);
+    assert.equal(field.component.computed.active.call({}), true);
+    assert.equal(field.component.computed.text.call({}), 'be bolder');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

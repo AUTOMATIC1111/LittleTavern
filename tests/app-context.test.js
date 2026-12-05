@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
-import { enabledExtensionIds, registerContextBlock } from '../public/extension-core/registry.js';
+import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
 import { createDefaultContext, serializeContextTemplate } from '../public/context.js';
 import { resetExtensionState } from './support/reset.js';
 
@@ -110,6 +110,62 @@ test('auto-toggles and reverts the macro wrappers', async () => {
     assert.equal(message.enabled, false);
   } finally {
     await harness.dispose();
+  }
+});
+
+test('edits and reverts extension wrapper prompts', async () => {
+  resetExtensionState();
+  registerContextPrompt({
+    id: 'test.wrapper',
+    label: 'Test wrapper',
+    role: 'user',
+    before: '<wrapper>',
+    after: '</wrapper>',
+    wrapperLabel: 'Wrapped text',
+    order: 10
+  });
+  const harness = createAppHarness({ environment: contextEnvironment() });
+
+  try {
+    await harness.app.loadContext();
+    const app = harness.app;
+    const entry = app.contextDoc.prompts['test.wrapper'];
+    assert.deepEqual(entry, {
+      enabled: false,
+      role: 'user',
+      text: '',
+      before: '<wrapper>',
+      after: '</wrapper>'
+    });
+    assert.deepEqual(app.contextPromptFields('test.wrapper'), ['before', 'after']);
+
+    app.setContextPromptField('test.wrapper', 'before', '<custom>');
+    assert.equal(entry.enabled, true);
+    assert.equal(app.contextPromptAutoOn['test.wrapper'], true);
+
+    app.setContextPromptField('test.wrapper', 'after', '</custom>');
+    app.setContextPromptField('test.wrapper', 'before', '<wrapper>');
+    assert.equal(entry.enabled, true);
+
+    app.setContextPromptField('test.wrapper', 'after', '</wrapper>');
+    assert.equal(entry.enabled, false);
+    assert.equal(app.contextPromptAutoOn['test.wrapper'], undefined);
+
+    app.setContextPromptField('test.wrapper', 'before', '<custom>');
+    assert.equal(app.contextPromptRevertable('test.wrapper'), true);
+    app.revertLifecyclePrompt('test.wrapper');
+    assert.equal(entry.before, '<wrapper>');
+    assert.equal(entry.after, '</wrapper>');
+    assert.equal(entry.enabled, false);
+    assert.deepEqual(app.resolveLifecyclePrompt('test.wrapper'), {
+      role: 'user',
+      text: '',
+      before: '<wrapper>',
+      after: '</wrapper>'
+    });
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
   }
 });
 

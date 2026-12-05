@@ -812,8 +812,9 @@ export const api = Object.freeze({
     /**
      * Resolve a prompt override from the Context Builder.
      * Accepts lifecycle keys and ids registered through registerPrompt().
+     * Wrapper prompts also return before and after text.
      * @param {string} key
-     * @returns {{role: string, text: string}}
+     * @returns {{role: string, text: string, before?: string, after?: string}}
      */
     prompt(key) {
       if (typeof key !== 'string' || !key) throw new Error('prompt key is required');
@@ -829,8 +830,9 @@ export const api = Object.freeze({
      * when include() returns true. Set inline to render it in an Inline
      * function calling definitions field instead. include receives { mode,
      * chat, characterName, userName }. Set hideRole to hide the role selector
-     * in the Context Builder.
-     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text: string, order?: number, hideRole?: boolean, append?: boolean, inline?: boolean, include?: (context: Object) => boolean}} prompt
+     * in the Context Builder. Pass before and after to render one wrapper
+     * block with text before, a label, and text after instead of a text field.
+     * @param {{id: string, label: string, description?: string, role: 'system'|'user'|'assistant', text?: string, before?: string, after?: string, wrapperLabel?: string, order?: number, hideRole?: boolean, append?: boolean, inline?: boolean, include?: (context: Object) => boolean}} prompt
      * @returns {() => void} Unregister function.
      */
     registerPrompt(prompt) {

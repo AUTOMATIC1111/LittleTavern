@@ -109,7 +109,7 @@ export const appOptions = {
       messages: [],
       savedMessages: null,
       chatLoading: false,
-      initialScrollPending: false,
+      chatRevealPending: false,
       chatOpenSeq: 0,
       followChatEnd: true,
       chatScrollDistance: 0,

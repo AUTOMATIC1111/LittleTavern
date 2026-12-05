@@ -89,17 +89,22 @@ test('preserves extension prompt overrides through export and import', () => {
     prompts: {
       'imagegen-chat.prompt': { role: 'assistant', text: 'Scene prompt.' },
       'backgrounds.prompt': { role: 'user', text: 'Background prompt.' },
+      'message-guidance.wrapper': { enabled: true, role: 'user', before: '<guide>', after: '</guide>' },
       unknown: { role: 'user', text: 'drop me' }
     }
   });
   assert.equal(normalized.prompts['imagegen-chat.prompt'].role, 'assistant');
   assert.equal(normalized.prompts['imagegen-chat.prompt'].text, 'Scene prompt.');
   assert.equal(normalized.prompts['backgrounds.prompt'].role, 'user');
+  assert.equal(normalized.prompts['message-guidance.wrapper'].before, '<guide>');
+  assert.equal(normalized.prompts['message-guidance.wrapper'].after, '</guide>');
   assert.equal(normalized.prompts.unknown, undefined);
 
   const template = shared.serializeContextTemplate(normalized);
   const imported = shared.parseContextTemplate(JSON.stringify(template));
   assert.equal(imported.prompts['backgrounds.prompt'].text, 'Background prompt.');
+  assert.equal(imported.prompts['message-guidance.wrapper'].before, '<guide>');
+  assert.equal(imported.prompts['message-guidance.wrapper'].after, '</guide>');
 });
 
 test('defaults the system message wrappers and preserves overrides', () => {

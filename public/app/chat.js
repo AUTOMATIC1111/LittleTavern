@@ -143,7 +143,7 @@ export const chatMethods = {
     scrollIntent.detach();
     scrollIntent.setUpIntentHandler(null);
     this.chatOpenSeq += 1;
-    this.initialScrollPending = false;
+    this.chatRevealPending = false;
     this.chatScrollDistance = 0;
     this.selectedChat = null;
     this.chatHeader = null;
@@ -497,12 +497,13 @@ export const chatMethods = {
     this.error = '';
     this.chatLoading = true;
     const openSeq = ++this.chatOpenSeq;
+    const reveal = !this.selectedChat;
+    if (reveal) this.chatRevealPending = true;
     this.clearGroupState();
     try {
       const card = await this.ensureCharacterCard();
       if (openSeq !== this.chatOpenSeq) return;
       const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
-      this.initialScrollPending = true;
       this.draftSpeaker = null;
       this.selectedChat = {
         characterId: this.selectedCharacter.id,
@@ -530,11 +531,22 @@ export const chatMethods = {
       this.finishChatLoad(openSeq);
       this.$nextTick(() => this.$refs.composerInput?.focus());
     } catch (error) {
-      if (openSeq === this.chatOpenSeq) this.initialScrollPending = false;
+      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
       this.showError(error.message);
     } finally {
       this.chatLoading = false;
     }
+  },
+  async openChatItem(chat) {
+    const current = this.selectedChat;
+    if (current && !current.draft
+      && current.name === chat.name
+      && current.characterId === this.selectedCharacter?.id) {
+      if (this.isSmallScreen()) this.chatPanelOpen = false;
+      this.$nextTick(() => this.$refs.composerInput?.focus());
+      return true;
+    }
+    return this.openChat(chat);
   },
   async openChat(chat) {
     if (this.extensionBusy) return false;
@@ -553,10 +565,11 @@ export const chatMethods = {
     this.chatLoading = true;
     this.error = '';
     const openSeq = ++this.chatOpenSeq;
+    const reveal = !this.selectedChat;
+    if (reveal) this.chatRevealPending = true;
     try {
       const data = await httpApi.chat(this.selectedCharacter.id, chat.name);
       if (openSeq !== this.chatOpenSeq) return false;
-      this.initialScrollPending = true;
       const groupSource = data.groupSource || (chat.groupRef
         ? {
           characterId: chat.groupRef.characterId,
@@ -604,7 +617,7 @@ export const chatMethods = {
       this.$nextTick(() => this.$refs.composerInput?.focus());
       return true;
     } catch (error) {
-      if (openSeq === this.chatOpenSeq) this.initialScrollPending = false;
+      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
       this.lastErrorMessage = error.message;
       this.showError(error.message);
       return false;
@@ -646,10 +659,6 @@ export const chatMethods = {
   async finishChatLoad(seq) {
     await this.$nextTick();
     if (seq !== this.chatOpenSeq) return;
-    await ensureChatFonts();
-    if (seq !== this.chatOpenSeq) return;
-    await this.$nextTick();
-    if (seq !== this.chatOpenSeq) return;
     const element = this.$refs.messagesEl;
     if (element) {
       this.ensureMessagesObserver();
@@ -658,7 +667,17 @@ export const chatMethods = {
       this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(element.scrollTop);
     }
-    this.initialScrollPending = false;
+    this.chatRevealPending = false;
+    await ensureChatFonts();
+    if (seq !== this.chatOpenSeq) return;
+    await this.$nextTick();
+    if (seq !== this.chatOpenSeq) return;
+    const settled = this.$refs.messagesEl;
+    if (settled && this.followChatEnd) {
+      settled.scrollTop = settled.scrollHeight;
+      this.chatScrollDistance = 0;
+      scrollIntent.noteProgrammatic(settled.scrollTop);
+    }
   },
   scrollMessagesToBottom(force = false) {
     if (!this.followChatEnd && !force) return;

@@ -115,9 +115,19 @@ export const contextMethods = {
       context.prompts = {};
     }
     for (const entry of this.contextPromptEntries) {
-      const current = context.prompts[entry.key];
+      let current = context.prompts[entry.key];
       if (!current || typeof current !== 'object') {
-        context.prompts[entry.key] = { enabled: false, role: entry.role, text: entry.text };
+        const value = { enabled: false, role: entry.role, text: entry.text };
+        if (entry.wrapper) {
+          value.before = entry.before;
+          value.after = entry.after;
+        }
+        context.prompts[entry.key] = value;
+        continue;
+      }
+      if (entry.wrapper) {
+        if (typeof current.before !== 'string') current.before = entry.before;
+        if (typeof current.after !== 'string') current.after = entry.after;
       }
     }
   },
@@ -503,31 +513,48 @@ export const contextMethods = {
       delete this.contextPromptAutoOn.macroMessage;
     }
   },
-  setContextPromptText(key, value) {
+  contextPromptFields(key) {
+    const definition = this.contextPromptEntries.find(entry => entry.key === key);
+    return definition?.wrapper ? ['before', 'after'] : ['text'];
+  },
+  setContextPromptField(key, field, value) {
+    if (field !== 'text' && field !== 'before' && field !== 'after') return;
     const entry = this.contextDoc?.prompts?.[key];
     if (!entry) return;
-    const original = this.contextBaseline?.prompts?.[key]?.text;
+    const original = this.contextBaseline?.prompts?.[key];
     const autoOn = this.contextPromptAutoOn[key] === true;
-    entry.text = value;
-    if (typeof original !== 'string') return;
-    if (entry.enabled !== true && value !== original) {
+    entry[field] = typeof value === 'string' ? value : '';
+    if (!original) return;
+    const fields = this.contextPromptFields(key);
+    const same = fields.every(name => String(entry[name] ?? '') === String(original[name] ?? ''));
+    if (entry.enabled !== true && !same) {
       entry.enabled = true;
       this.contextPromptAutoOn[key] = true;
       return;
     }
-    if (autoOn && entry.enabled === true && value === original) {
+    if (autoOn && entry.enabled === true && same) {
       entry.enabled = false;
       delete this.contextPromptAutoOn[key];
     }
+  },
+  setContextPromptText(key, value) {
+    this.setContextPromptField(key, 'text', value);
   },
   revertLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     if (!definition || !this.contextDoc) return;
     const entry = this.contextDoc.prompts[key];
     if (!entry) return;
-    entry.text = definition.text;
-    const original = this.contextBaseline?.prompts?.[key]?.text;
-    if (this.contextPromptAutoOn[key] === true && entry.enabled === true && typeof original === 'string' && entry.text === original) {
+    if (definition.wrapper) {
+      entry.before = definition.before;
+      entry.after = definition.after;
+    } else {
+      entry.text = definition.text;
+    }
+    const original = this.contextBaseline?.prompts?.[key];
+    const fields = this.contextPromptFields(key);
+    const same = original && fields.every(name => String(entry[name] ?? '') === String(original[name] ?? ''));
+    if (this.contextPromptAutoOn[key] === true && entry.enabled === true && same) {
       entry.enabled = false;
       delete this.contextPromptAutoOn[key];
     }
@@ -591,13 +618,18 @@ export const contextMethods = {
     const saved = this.contextBaseline?.prompts?.[key];
     const current = this.contextDoc?.prompts?.[key];
     if (!saved || !current) return true;
-    return saved.enabled !== current.enabled || saved.role !== current.role || saved.text !== current.text;
+    return saved.enabled !== current.enabled
+      || saved.role !== current.role
+      || saved.text !== current.text
+      || saved.before !== current.before
+      || saved.after !== current.after;
   },
   contextPromptRevertable(key) {
     const entry = this.contextDoc?.prompts?.[key];
     const definition = this.contextPromptEntries.find(item => item.key === key);
     if (!entry || !definition) return false;
-    return String(entry.text ?? '') !== String(definition.text ?? '');
+    return this.contextPromptFields(key)
+      .some(field => String(entry[field] ?? '') !== String(definition[field] ?? ''));
   },
   contextSystemMessageChanged() {
     const saved = this.contextBaseline?.systemMessage;
@@ -701,12 +733,22 @@ export const contextMethods = {
     if (!definition) throw new Error(`Unknown lifecycle prompt: ${key}`);
     const entry = this.effectiveContextDoc?.prompts?.[key];
     if (!entry || entry.enabled !== true) {
-      return { role: definition.role, text: String(definition.text ?? '') };
+      const fallback = { role: definition.role, text: String(definition.text ?? '') };
+      if (definition.wrapper) {
+        fallback.before = String(definition.before ?? '');
+        fallback.after = String(definition.after ?? '');
+      }
+      return fallback;
     }
     const role = this.contextRoleOptions.some(option => option.id === entry.role)
       ? entry.role
       : definition.role;
-    return { role, text: String(entry.text ?? '') };
+    const result = { role, text: String(entry.text ?? '') };
+    if (definition.wrapper) {
+      result.before = typeof entry.before === 'string' ? entry.before : String(definition.before ?? '');
+      result.after = typeof entry.after === 'string' ? entry.after : String(definition.after ?? '');
+    }
+    return result;
   },
   extensionGetLifecyclePrompt(key) {
     return this.resolveLifecyclePrompt(key);
@@ -737,6 +779,10 @@ export const contextComputed = {
         description: prompt.description,
         role: prompt.role,
         text: prompt.text,
+        before: prompt.before,
+        after: prompt.after,
+        wrapper: prompt.wrapper === true,
+        wrapperLabel: prompt.wrapperLabel || '',
         hideRole: prompt.hideRole === true
       });
     }

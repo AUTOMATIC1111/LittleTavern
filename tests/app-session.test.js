@@ -183,6 +183,42 @@ test('remembers unsent composer text per chat', async () => {
 });
 
 
+test('clicking the open chat again does not reload it', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/iris', () => ({
+    character: { id: 'iris', name: 'Iris', first_mes: '', alternate_greetings: [] }
+  }));
+  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r1',
+    messages: [],
+    warnings: []
+  }));
+  env.route('GET', '/api/characters/iris/chats/attic', () => ({
+    header: { chat_metadata: {} },
+    revision: 'r2',
+    messages: [],
+    warnings: []
+  }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+
+  try {
+    await app.openChat({ name: 'tavern' });
+    const tavernLoads = harness.requests('GET', '/api/characters/iris/chats/tavern').length;
+    await app.openChatItem({ name: 'tavern' });
+    assert.equal(harness.requests('GET', '/api/characters/iris/chats/tavern').length, tavernLoads);
+
+    await app.openChatItem({ name: 'attic' });
+    assert.equal(harness.requests('GET', '/api/characters/iris/chats/attic').length, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('clears drafts by original id when purging a deleted character', async () => {
   const env = createBrowserEnvironment();
   env.route('DELETE', '/api/trash/characters/2026-01-01-00-00-00-Alice-2', () => ({

@@ -400,8 +400,12 @@ export function normalizeContextDocument(input) {
     prompts[key] = {
       enabled: entry.enabled === true,
       role: ROLE_IDS.has(entry.role) ? entry.role : 'system',
-      text: typeof entry.text === 'string' ? entry.text.slice(0, MAX_LIFECYCLE_TEXT) : ''
+      text: textValue(entry.text, MAX_LIFECYCLE_TEXT)
     };
+    if (typeof entry.before === 'string' || typeof entry.after === 'string') {
+      prompts[key].before = textValue(entry.before, MAX_LIFECYCLE_TEXT);
+      prompts[key].after = textValue(entry.after, MAX_LIFECYCLE_TEXT);
+    }
     extensionPrompts += 1;
   }
 

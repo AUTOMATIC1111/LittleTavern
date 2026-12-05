@@ -428,8 +428,21 @@ export function registerContextPrompt(item) {
   if (item.role !== 'system' && item.role !== 'user' && item.role !== 'assistant') {
     throw new Error('Context prompt role is invalid');
   }
-  if (typeof item.text !== 'string') {
+  const wrapper = item.before !== undefined || item.after !== undefined;
+  if (item.text !== undefined && typeof item.text !== 'string') {
+    throw new Error('Context prompt text must be a string');
+  }
+  if (!wrapper && item.text === undefined) {
     throw new Error('Context prompt text is required');
+  }
+  if (item.before !== undefined && typeof item.before !== 'string') {
+    throw new Error('Context prompt before must be a string');
+  }
+  if (item.after !== undefined && typeof item.after !== 'string') {
+    throw new Error('Context prompt after must be a string');
+  }
+  if (item.wrapperLabel !== undefined && typeof item.wrapperLabel !== 'string') {
+    throw new Error('Context prompt wrapperLabel must be a string');
   }
   if (item.description !== undefined && typeof item.description !== 'string') {
     throw new Error('Context prompt description must be a string');
@@ -458,7 +471,11 @@ export function registerContextPrompt(item) {
     label: item.label.trim(),
     description: item.description || '',
     role: item.role,
-    text: item.text,
+    text: typeof item.text === 'string' ? item.text : '',
+    before: typeof item.before === 'string' ? item.before : '',
+    after: typeof item.after === 'string' ? item.after : '',
+    wrapper,
+    wrapperLabel: typeof item.wrapperLabel === 'string' ? item.wrapperLabel.trim() : '',
     order: Number.isFinite(item.order) ? item.order : 0,
     hideRole: item.hideRole === true,
     append: item.append === true,

@@ -1,4 +1,4 @@
-<div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': initialScrollPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
+<div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': chatRevealPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
   <div class="messages-inner" ref="messagesContentEl">
     <article v-for="(message, index) in messages" :key="index" :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system, 'group-message': isGroupChat && isCharacterMessage(message) }">
       <template v-for="(segment, segmentIndex) in messageRenderSegments(message, index)" :key="segmentIndex">

@@ -21,9 +21,14 @@
           @click="revertLifecyclePrompt(entry.key)"
         ></icon-button>
         <span class="spacer"></span>
-        <segmented-control v-if="!entry.hideRole" v-model="contextDoc.prompts[entry.key].role" :options="contextRoleOptions" label="Role"></segmented-control>
+        <segmented-control v-if="!entry.hideRole && !entry.wrapper" v-model="contextDoc.prompts[entry.key].role" :options="contextRoleOptions" label="Role"></segmented-control>
       </div>
-      <textarea v-autosize :value="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label" @input="setContextPromptText(entry.key, $event.target.value)"></textarea>
+      <template v-if="entry.wrapper">
+        <textarea v-autosize :value="contextDoc.prompts[entry.key].before" rows="1" class="context-block-text" placeholder="Text before" :aria-label="`${entry.label} text before`" @input="setContextPromptField(entry.key, 'before', $event.target.value)"></textarea>
+        <div class="context-system-message-label">{{ entry.wrapperLabel || 'Text' }}</div>
+        <textarea v-autosize :value="contextDoc.prompts[entry.key].after" rows="1" class="context-block-text" placeholder="Text after" :aria-label="`${entry.label} text after`" @input="setContextPromptField(entry.key, 'after', $event.target.value)"></textarea>
+      </template>
+      <textarea v-else v-autosize :value="contextDoc.prompts[entry.key].text" rows="3" class="context-block-text" :aria-label="entry.label" @input="setContextPromptText(entry.key, $event.target.value)"></textarea>
     </div>
   </article>
   </template>

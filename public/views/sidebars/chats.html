@@ -43,7 +43,7 @@
         </div>
         <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
         <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
-          <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChat(chat)">
+          <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
             <span class="item-title">{{ chat.name }}</span>
             <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
             <span class="chat-meta">

@@ -107,8 +107,8 @@ test('opening a chat reveals it already scrolled to the bottom', async () => {
     await app.openChat({ name: 'tavern' });
     await harness.settle();
 
-    assert.equal(app.initialScrollPending, false);
     assert.equal(messagesEl.scrollTop, 1200);
+    assert.equal(app.chatRevealPending, false);
     assert.equal(app.followChatEnd, true);
   } finally {
     harness.app.resetChatState();
