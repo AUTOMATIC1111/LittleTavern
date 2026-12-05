@@ -36,6 +36,26 @@ test('diff tracks changed line ranges', () => {
   assert.deepEqual(diff.ops.map(op => op.type), ['same', 'del', 'add', 'same', 'add']);
 });
 
+test('marks changed words inside paired diff lines', () => {
+  const card = { name: 'Iris', description: 'She smiled at the old friend.' };
+  const original = characterFormFromCard(card);
+  const form = characterFormFromCard(card);
+  form.description = 'She smiled at the new friend.';
+  const group = groupByKey(collectCharacterChanges(changeContext(form, original)), 'field:description');
+  const removed = group.hunks[0].lines.find(line => line.type === 'del');
+  const added = group.hunks[0].lines.find(line => line.type === 'add');
+  assert.deepEqual(removed.parts, [
+    { type: 'same', text: 'She smiled at the ' },
+    { type: 'del', text: 'old' },
+    { type: 'same', text: ' friend.' }
+  ]);
+  assert.deepEqual(added.parts, [
+    { type: 'same', text: 'She smiled at the ' },
+    { type: 'add', text: 'new' },
+    { type: 'same', text: ' friend.' }
+  ]);
+});
+
 test('collects no groups when the draft matches the card', () => {
   const card = { name: 'Iris', description: 'Old.' };
   const form = characterFormFromCard(card);

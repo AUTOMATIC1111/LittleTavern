@@ -52,12 +52,12 @@ public/views/chat/composer.html: composer form with the reasoning panel, the reu
 public/views/character.html: character editor shell with loading and empty states, form branches, extension tab panels, and the edit tab includes
 public/views/character/header.html: avatar upload and crop, character name and creator fields, card actions, and the edit tab bar
 public/views/character/main.html: description, personality, scenario, and example dialogue fields
-public/views/character/greetings.html: greeting reorder list, greetings extension anchor, and greeting preview
+public/views/character/greetings.html: greeting reorder list, greetings extension anchor with the active user name, and greeting preview
 public/views/character/overrides.html: system prompt, post-history instructions, default author note, context override, and the overrides extension anchor
 public/views/character/lorebook.html: lorebook extension anchor and the missing-extension fallback
 public/views/character/metadata.html: tags field and the isolated Creator's Notes preview
 public/views/character/persona.html: persona opt-in, persona context fields, and persona prompt overrides
-public/views/character/changes.html: grouped unsaved change sections with per-block revert
+public/views/character/changes.html: grouped unsaved change sections with word-level hunk highlighting and per-block revert
 public/views/connections.html: connections tab shell with the connection list and form includes
 public/views/connections/list.html: new connection button and the connection category list
 public/views/connections/form.html: connection fields, API key controls, merge options, test actions and results, and request parameters
@@ -104,7 +104,7 @@ public/app/providers.js: provider connections, parameters, raw model listing and
 public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset and font override editing, replacement font warming before stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
 public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, extension field entries with debounced per-path commits, quick entry descriptions, and quick entry computed state
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
-public/character-changes.js: per-field, greeting, tag, lorebook, avatar, and avatar crop change collection with hunk-level line diffs and partial revert
+public/character-changes.js: per-field, greeting, tag, lorebook, avatar, and avatar crop change collection with hunk-level line diffs, paired changed-word highlighting, and partial revert
 public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
 public/greetings.js: shared greeting list normalization and greeting message shape
 public/ui-settings-schema.js: shared numeric UI setting bounds, default insertion depth, font subset catalog and validation, font override normalization and validation, text styles, animation modes and freeze resolution, validation, and clamping
@@ -199,10 +199,10 @@ extensions/aiedit/tests/aiedit-workspace.test.js: card file mapping, greetings, 
 extensions/autosuggest/client.js: inline suggestions, automatic and manual separate requests, click actions, direction pills, action button, optional separate-request reasoning, declared automatic request, count, click action, and reasoning fields, context nudge block, and prompt registration
 extensions/autosuggest/suggestions.js: suggestion tag parsing, line cleanup, standalone parsing, and tag stripping
 extensions/autosuggest/tests/autosuggest.test.js: suggestion parsing, autosuggest prompts and nudge registration, automatic and manual suggestion requests, and inline suggestion storage tests
-extensions/dialogue-format/client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, and immediate card form updates
-extensions/dialogue-format/format.js: dialogue span scanning, format detection, strict action and speech conversion, thought markers, emphasis removal, and raw region protection
+extensions/dialogue-format/client.js: greetings tab dialogue conversion panel with a scope menu, Novel, Asterisk, and Inverted target buttons, a literal name to macro fix button whose Everything scope also covers main and override text fields, and immediate card form updates
+extensions/dialogue-format/format.js: dialogue span scanning, format detection, strict action and speech conversion, thought markers, emphasis removal, literal character and user name to macro replacement, and raw region protection
 extensions/dialogue-format/examples.js: example message speaker block splitting and conversion with preserved speaker prefixes
-extensions/dialogue-format/tests/dialogue-format.test.js: dialogue format detection and conversion, thoughts, emphasis, example speaker blocks, anchor registration, and card form mutation tests
+extensions/dialogue-format/tests/dialogue-format.test.js: dialogue format detection and conversion, thought, emphasis, name macro fixing with scope including main and override fields, example speaker blocks, anchor registration, and card form mutation tests
 extensions/emotions/manifest.json: emotion portrait extension with model emotion tags, character editor tab, and image generation
 extensions/emotions/config.js: default 28 emotion labels with Danbooru tag phrases, textarea parsing, prompt composition, and emotion tag lookup from text and parts
 extensions/emotions/generation.js: missing-emotion batch runner with accepted base prompt, seed, profile, progress, cancellation, and per-emotion failure continuation
@@ -367,7 +367,7 @@ tests/app-generation.test.js: headless real and inline tool calls, hidden macro 
 tests/app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
 tests/app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
 tests/index-template.test.js: app template tag balance test
-tests/character-changes.test.js: change collection, hunk diffs, greeting alignment, tags, persona fields, lorebook entries, avatar, and avatar crop tests
+tests/character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, tags, persona fields, lorebook entries, avatar, and avatar crop tests
 tests/fade-image.test.js: pending source swap cancellation tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests

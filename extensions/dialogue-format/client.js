@@ -1,4 +1,4 @@
-import { FORMATS, convertText } from './format.js';
+import { FORMATS, convertText, fixNameMentions } from './format.js';
 import { convertExampleText } from './examples.js';
 
 const SCOPES = [
@@ -8,13 +8,17 @@ const SCOPES = [
   { id: 'everything', label: 'Everything' }
 ];
 
+const MAIN_TEXT_FIELDS = ['description', 'personality', 'scenario'];
+const OVERRIDE_TEXT_FIELDS = ['system_prompt', 'post_history_instructions', 'author_note'];
+
 export function createComponent() {
   return {
     name: 'DialogueFormatPanel',
     props: {
       form: { type: Object, required: true },
       original: { type: Object, default: null },
-      greetingIndex: { type: Number, default: 0 }
+      greetingIndex: { type: Number, default: 0 },
+      userName: { type: String, default: '' }
     },
     data() {
       return {
@@ -22,7 +26,8 @@ export function createComponent() {
         scopes: SCOPES,
         scope: 'everything',
         menuOpen: false,
-        error: ''
+        error: '',
+        fixLabel: 'fix {{user}}/{{char}}'
       };
     },
     computed: {
@@ -56,22 +61,44 @@ export function createComponent() {
             targetFormat,
             targetThoughts: 'keep'
           };
-          if (this.scope === 'greeting') this.convertGreeting(this.greetingIndex, options);
-          else if (this.scope === 'allGreetings') this.convertAllGreetings(options);
+          const convert = text => convertText(text, options).text;
+          if (this.scope === 'greeting') this.applyGreeting(this.greetingIndex, convert);
+          else if (this.scope === 'allGreetings') this.applyAllGreetings(convert);
           else if (this.scope === 'examples') this.convertExamplesField(options);
           else {
-            this.convertAllGreetings(options);
+            this.applyAllGreetings(convert);
             this.convertExamplesField(options);
           }
         } catch (error) {
           this.error = error.message || 'Conversion failed.';
         }
       },
-      convertGreeting(index, options) {
+      fixNames() {
+        this.error = '';
+        try {
+          const options = {
+            charName: this.form.name,
+            userName: this.userName
+          };
+          const fix = text => fixNameMentions(text, options);
+          if (this.scope === 'greeting') this.applyGreeting(this.greetingIndex, fix);
+          else if (this.scope === 'allGreetings') this.applyAllGreetings(fix);
+          else if (this.scope === 'examples') this.applyExamplesField(fix);
+          else {
+            this.applyAllGreetings(fix);
+            this.applyExamplesField(fix);
+            this.applyFields(MAIN_TEXT_FIELDS, fix);
+            this.applyFields(OVERRIDE_TEXT_FIELDS, fix);
+          }
+        } catch (error) {
+          this.error = error.message || 'Fixing names failed.';
+        }
+      },
+      applyGreeting(index, transform) {
         if (!Number.isInteger(index) || index < 0) return;
         if (index === 0) {
           const current = String(this.form.first_mes ?? '');
-          const next = convertText(current, options).text;
+          const next = transform(current);
           if (next !== current) this.form.first_mes = next;
           return;
         }
@@ -79,31 +106,41 @@ export function createComponent() {
         const offset = index - 1;
         if (offset >= this.form.alternate_greetings.length) return;
         const alternates = this.form.alternate_greetings.map(item => String(item ?? ''));
-        const next = convertText(alternates[offset], options).text;
+        const next = transform(alternates[offset]);
         if (next === alternates[offset]) return;
         alternates[offset] = next;
         this.form.alternate_greetings = alternates;
       },
-      convertAllGreetings(options) {
+      applyAllGreetings(transform) {
         const first = String(this.form.first_mes ?? '');
-        const nextFirst = convertText(first, options).text;
+        const nextFirst = transform(first);
         if (nextFirst !== first) this.form.first_mes = nextFirst;
         if (!Array.isArray(this.form.alternate_greetings)) return;
         const alternates = this.form.alternate_greetings.map(item => String(item ?? ''));
-        const nextAlternates = alternates.map(item => convertText(item, options).text);
+        const nextAlternates = alternates.map(transform);
         if (nextAlternates.some((item, index) => item !== alternates[index])) {
           this.form.alternate_greetings = nextAlternates;
         }
       },
       convertExamplesField(options) {
-        const current = String(this.form.mes_example ?? '');
-        if (!current) return;
-        const next = convertExampleText(current, {
+        this.applyExamplesField(text => convertExampleText(text, {
           ...options,
           names: [this.form.name],
           convertUnprefixed: false
-        });
+        }));
+      },
+      applyExamplesField(transform) {
+        const current = String(this.form.mes_example ?? '');
+        if (!current) return;
+        const next = transform(current);
         if (next !== current) this.form.mes_example = next;
+      },
+      applyFields(fields, transform) {
+        for (const field of fields) {
+          const current = String(this.form[field] ?? '');
+          const next = transform(current);
+          if (next !== current) this.form[field] = next;
+        }
       }
     },
     template: `
@@ -148,6 +185,13 @@ export function createComponent() {
             title="Plain action, italic speech. Example: She smiled, *Hi.*"
             @click="convert(formats.italicSpeech)"
           >Inverted</button>
+          <span class="dialogue-format-divider" role="separator" aria-orientation="vertical"></span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            title="Replace literal character and user names with macros in greetings, examples, main fields, and overrides."
+            @click="fixNames"
+          >{{ fixLabel }}</button>
         </div>
         <span class="dialogue-format-error" aria-live="polite">{{ error }}</span>
       </section>

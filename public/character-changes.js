@@ -96,6 +96,37 @@ function middleOps(left, right) {
   return sequenceOps(left, right);
 }
 
+function wordTokens(value) {
+  return normalizedText(value).match(/[\p{L}\p{N}_']+|[^\p{L}\p{N}_']+/gu) || [];
+}
+
+function pushPart(parts, type, text) {
+  const last = parts[parts.length - 1];
+  if (last && last.type === type) {
+    last.text += text;
+    return;
+  }
+  parts.push({ type, text });
+}
+
+function wordParts(before, after) {
+  const left = wordTokens(before);
+  const right = wordTokens(after);
+  const beforeParts = [];
+  const afterParts = [];
+  for (const op of middleOps(left, right)) {
+    if (op.type === 'same') {
+      pushPart(beforeParts, 'same', left[op.before]);
+      pushPart(afterParts, 'same', right[op.after]);
+    } else if (op.type === 'del') {
+      pushPart(beforeParts, 'del', left[op.before]);
+    } else {
+      pushPart(afterParts, 'add', right[op.after]);
+    }
+  }
+  return { beforeParts, afterParts };
+}
+
 export function diffLines(before, after) {
   const left = splitLines(before);
   const right = splitLines(after);
@@ -166,8 +197,18 @@ function hunksFromOps(left, right, ops) {
     const afterEnd = afterStart + afterLines.length;
     const lines = [];
     if (beforeStart > 0) lines.push({ type: 'same', text: left[beforeStart - 1] });
-    for (const text of beforeLines) lines.push({ type: 'del', text });
-    for (const text of afterLines) lines.push({ type: 'add', text });
+    const paired = Math.min(beforeLines.length, afterLines.length);
+    for (let offset = 0; offset < paired; offset += 1) {
+      const parts = wordParts(beforeLines[offset], afterLines[offset]);
+      lines.push({ type: 'del', text: beforeLines[offset], parts: parts.beforeParts });
+      lines.push({ type: 'add', text: afterLines[offset], parts: parts.afterParts });
+    }
+    for (let offset = paired; offset < beforeLines.length; offset += 1) {
+      lines.push({ type: 'del', text: beforeLines[offset] });
+    }
+    for (let offset = paired; offset < afterLines.length; offset += 1) {
+      lines.push({ type: 'add', text: afterLines[offset] });
+    }
     if (afterEnd < right.length) lines.push({ type: 'same', text: right[afterEnd] });
     hunks.push({
       key: `${afterStart}:${afterEnd}`,

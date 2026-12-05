@@ -52,6 +52,8 @@
   --success-border: rgba(158, 206, 106, 0.35);
   --diff-add-bg: rgba(86, 182, 102, 0.16);
   --diff-del-bg: rgba(223, 73, 73, 0.16);
+  --diff-add-word-bg: rgba(86, 182, 102, 0.38);
+  --diff-del-word-bg: rgba(223, 73, 73, 0.38);
   --shadow-soft: rgba(0, 0, 0, 0.35);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius-sm: 6px;

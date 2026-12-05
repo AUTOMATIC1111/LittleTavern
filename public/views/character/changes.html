@@ -17,7 +17,12 @@
         </div>
         <div v-for="hunk in group.hunks" :key="hunk.key" class="character-change-hunk">
           <div class="character-diff-lines">
-            <div v-for="(line, index) in hunk.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">{{ line.text || ' ' }}</div>
+            <div v-for="(line, index) in hunk.lines" :key="index" class="character-diff-line" :class="'character-diff-' + line.type">
+              <template v-if="line.parts && line.parts.length">
+                <span v-for="(part, partIndex) in line.parts" :key="partIndex" :class="'character-diff-word-' + part.type">{{ part.text }}</span>
+              </template>
+              <template v-else>{{ line.text || ' ' }}</template>
+            </div>
           </div>
           <button type="button" class="btn btn-ghost btn-sm character-change-revert" :disabled="characterEditSaving || extensionBusy" @click="revertCharacterChange(group.key, hunk.key)">Revert</button>
         </div>

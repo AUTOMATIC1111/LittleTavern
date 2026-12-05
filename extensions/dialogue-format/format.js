@@ -207,6 +207,30 @@ function parseTokens(text, format, sourceThoughts) {
   return tokensFromSpans(text, spans, 'speech', part => parseInlinePlain(part, sourceThoughts));
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function namePattern(name) {
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(name)}(?![\\p{L}\\p{N}_])`, 'gu');
+}
+
+export function fixNameMentions(text, options = {}) {
+  const source = String(text ?? '');
+  if (!source) return source;
+  const raw = protectRaw(source);
+  const replacements = [
+    { name: String(options.charName ?? '').trim(), macro: '{{char}}' },
+    { name: String(options.userName ?? '').trim(), macro: '{{user}}' }
+  ];
+  let output = raw.text;
+  for (const item of replacements) {
+    if (!item.name) continue;
+    output = output.replace(namePattern(item.name), item.macro);
+  }
+  return raw.restore(output);
+}
+
 function hasContent(text) {
   return /[\p{L}\p{N}]/u.test(text);
 }

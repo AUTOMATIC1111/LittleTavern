@@ -390,6 +390,16 @@
   background: var(--diff-del-bg);
 }
 
+.character-diff-word-add {
+  background: var(--diff-add-word-bg);
+  border-radius: 2px;
+}
+
+.character-diff-word-del {
+  background: var(--diff-del-word-bg);
+  border-radius: 2px;
+}
+
 .character-diff-gap {
   color: var(--muted);
   text-align: center;

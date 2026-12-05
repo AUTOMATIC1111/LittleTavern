@@ -18,7 +18,7 @@ const TAB_SHORT_LABELS = {
   lorebook: 'LORE',
   metadata: 'META',
   persona: 'PERS',
-  changes: 'CHANG',
+  changes: 'DIFF',
   emotions: 'EMOT',
   'ai edit': 'AIEDIT'
 };

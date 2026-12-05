@@ -65,6 +65,13 @@
   gap: 0.4rem;
 }
 
+.dialogue-format-divider {
+  width: 1px;
+  min-height: 1.4rem;
+  align-self: stretch;
+  background: var(--border);
+}
+
 .dialogue-format-error {
   min-height: 1.2em;
   color: var(--danger);
