@@ -1,5 +1,8 @@
 {
   "name": "Message continue",
   "version": "1.2.2",
-  "description": "Continue the last message exactly where it stopped, whether a user or character wrote it."
+  "description": "Continue the last message exactly where it stopped, whether a user or character wrote it.",
+  "llmRequestTypes": {
+    "continue": { "description": "Continues the last message in the chat." }
+  }
 }

@@ -376,14 +376,16 @@ export const charactersMethods = {
     ].map(([field, value]) => [field, String(value ?? '')]);
   },
   characterTokenTarget() {
-    const provider = this.currentTokenProvider();
+    const provider = this.requestTypeProvider('chat');
+    const model = this.requestTypeModel('chat');
     const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
     const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
     return {
       provider,
+      model,
       canCountTokens,
       unit: canCountTokens ? 'tokens' : 'words',
-      signature: provider ? `${provider.id}|${provider.type}|${provider.defaultModel || ''}` : null
+      signature: provider ? `${provider.id}|${provider.type}|${model}` : null
     };
   },
   characterTokenStaleFields() {
@@ -452,7 +454,7 @@ export const charactersMethods = {
         return;
       }
       try {
-        const data = await httpApi.countTokens({ provider: target.provider.id, text });
+        const data = await httpApi.countTokens({ llmRequestType: 'chat', text });
         if (run !== this.characterTokenRun) return;
         const valid = Number.isFinite(data.count);
         update(field, {

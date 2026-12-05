@@ -98,6 +98,7 @@ export function suggestBackgroundName(prompt) {
 
 export function imageTabPromptRequestOptions(context, chat) {
   const options = collectGenerationOptions({ chat, mode: 'extension' });
+  options.llmRequestType = 'image-prompt';
   if (Array.isArray(context?.tools) && context.tools.length > 0) {
     options.tools = context.tools;
     options.tool_choice = 'none';

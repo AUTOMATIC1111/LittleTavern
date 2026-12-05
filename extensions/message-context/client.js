@@ -797,7 +797,7 @@ ${text}`;
         const cached = cachedTokenCount(cacheKey);
         if (cached !== undefined) return cached;
         try {
-          const result = await api.tokens.count(text, { model, addSpecial: false });
+          const result = await api.tokens.count(text, { model, addSpecial: false, llmRequestType: 'chat' });
           const count = Number.isFinite(result?.count) ? result.count : null;
           if (count !== null) rememberTokenCount(cacheKey, count);
           return count;
@@ -901,7 +901,7 @@ ${text}`;
           }
 
           try {
-            const result = await api.tokens.count(text, { model, addSpecial: false });
+            const result = await api.tokens.count(text, { model, addSpecial: false, llmRequestType: 'chat' });
             if (this.disposed) return;
             const count = Number.isFinite(result?.count) ? result.count : null;
             if (count === null) {

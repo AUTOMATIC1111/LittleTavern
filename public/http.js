@@ -1,4 +1,5 @@
 import { emit as emitExtensionEvent } from './extension-core/events.js';
+import { requireLlmRequestType } from './llm-request-types.js';
 
 function requestFailure(method, path, message, status) {
   const error = new Error(`${method} ${path} failed: ${message}`);
@@ -123,7 +124,9 @@ export const api = {
   ),
   chatDownloadUrl: (characterId, chatName) => characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/download`),
   providers: () => request('/api/providers'),
-  visionSupport: () => request('/api/vision-support'),
+  visionSupport: (llmRequestType = '') => request(llmRequestType
+    ? `/api/vision-support?type=${encodeURIComponent(llmRequestType)}`
+    : '/api/vision-support'),
   backends: () => request('/api/backends'),
   saveProvider: (id, provider) => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'PUT', provider),
   deleteProvider: id => jsonRequest(`/api/providers/${encodeURIComponent(id)}`, 'DELETE'),
@@ -150,6 +153,9 @@ export const api = {
     tools,
     ...(options.characterId ? { characterId: options.characterId, overrides: options.overrides || {} } : {})
   }),
+  llmRequestTypes: () => request('/api/llm-request-types'),
+  saveLlmRequestRoute: (id, route) => jsonRequest(`/api/llm-request-types/${encodeURIComponent(id)}`, 'PUT', route),
+  deleteLlmRequestRoute: id => jsonRequest(`/api/llm-request-types/${encodeURIComponent(id)}`, 'DELETE'),
   extensions: () => request('/api/extensions'),
   setExtension: (id, enabled) => jsonRequest(`/api/extensions/${encodeURIComponent(id)}`, 'PUT', { enabled }),
   setExtensions: updates => jsonRequest('/api/extensions', 'PUT', { extensions: updates }),
@@ -165,11 +171,13 @@ export const api = {
 
 export async function streamGenerate(messages, signal, onEvent, requestOptions = {}) {
   const path = '/api/generate';
-  const body = { messages, ...requestOptions };
+  const llmRequestType = requireLlmRequestType(requestOptions.llmRequestType);
+  const body = { messages, ...requestOptions, llmRequestType };
   emitExtensionEvent('requestPrepared', {
     messages: body.messages,
     tools: body.tools,
-    model: body.model
+    model: body.model,
+    llmRequestType
   });
   let response;
   try {

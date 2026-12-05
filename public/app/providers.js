@@ -33,16 +33,24 @@ export const providersMethods = {
       const data = await httpApi.providers();
       this.flushQuickDraftsBeforeProviderChange(data.providers, data.defaultProvider);
       this.providers = data.providers;
+      this.providerRoutes = data.routing && typeof data.routing === 'object' ? data.routing : {};
       this.activeProviderId = data.defaultProvider;
     } finally {
       this.providersLoaded = true;
     }
   },
+  async reloadProviderRouting() {
+    try {
+      const data = await httpApi.providers();
+      this.providerRoutes = data.routing && typeof data.routing === 'object' ? data.routing : {};
+      this.resetVisionSupport();
+    } catch {}
+  },
   async ensureVisionSupport() {
     if (this.visionSupportLoaded || this.visionSupportLoading) return this.visionSupported;
     this.visionSupportLoading = true;
     try {
-      const data = await httpApi.visionSupport();
+      const data = await httpApi.visionSupport('chat');
       this.visionSupported = data?.vision === true;
     } catch {
       this.visionSupported = false;
@@ -338,6 +346,7 @@ export const providersMethods = {
       const data = await httpApi.deleteProvider(id);
       this.flushQuickDraftsBeforeProviderChange(data.providers, data.defaultProvider);
       this.providers = data.providers;
+      this.providerRoutes = data.routing && typeof data.routing === 'object' ? data.routing : {};
       this.activeProviderId = data.defaultProvider;
       this.resetVisionSupport();
       if (this.providers.length > 0) {
@@ -490,6 +499,9 @@ export const providersWatch = {
     this.scheduleCharacterTokenCounts(0);
   },
   providers() {
+    this.scheduleCharacterTokenCounts(0);
+  },
+  providerRoutes() {
     this.scheduleCharacterTokenCounts(0);
   },
   backends() {

@@ -54,6 +54,10 @@ test('runs a tool call and feeds the result back into the model', async () => {
     await app.generateReply();
     await harness.settle();
 
+    const generationRequests = harness.requests('POST', '/api/generate');
+    assert.equal(generationRequests.length, 2);
+    assert.ok(generationRequests.every(request => request.json.llmRequestType === 'chat'));
+
     assert.deepEqual(executions, [{ query: 'ivy' }]);
     assert.equal(app.error, '');
     assert.equal(app.isGenerating, false);

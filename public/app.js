@@ -13,6 +13,7 @@ import QuickPin from './components/quick-pin.js';
 import RequestParameterField from './components/request-parameter-field.js';
 import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
+import LlmRoutingTable from './components/llm-routing.js';
 import MessageImages from './components/message-images.js';
 import ReasoningPanel from './components/reasoning-panel.js';
 import FadeImage from './components/fade-image.js';
@@ -231,6 +232,7 @@ export function mountApp() {
   app.component('request-parameter-field', RequestParameterField);
   app.component('imagegen-profiles', ImagegenProfiles);
   app.component('imagegen-connections', ImagegenConnections);
+  app.component('llm-routing-table', LlmRoutingTable);
   app.component('message-images', MessageImages);
   app.component('reasoning-panel', ReasoningPanel);
   app.component('fade-image', FadeImage);

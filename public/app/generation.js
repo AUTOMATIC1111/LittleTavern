@@ -475,6 +475,7 @@ export const generationMethods = {
         mode: 'generation',
         targetIndex: swipeIndex
       });
+      requestOptions.llmRequestType = 'chat';
       if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
       this.generationStartedAt = new Date().toISOString();
 

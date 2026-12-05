@@ -241,6 +241,7 @@ export async function setup(api, extension) {
         signal: generationController.signal,
         tools: context.tools,
         toolChoice: 'none',
+        llmRequestType: 'suggest',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             reasoning?.append(event.text);
@@ -337,6 +338,7 @@ export async function setup(api, extension) {
         signal: generationController.signal,
         tools: context.tools,
         toolChoice: 'none',
+        llmRequestType: 'direction',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             reasoning.append(event.text);

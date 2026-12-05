@@ -906,3 +906,39 @@ test('applies index chat operations through the API', async () => {
     assert.equal(both.status, 400);
   });
 });
+
+test('refuses LLM requests without a declared request type', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Routing' } });
+    assert.equal(user.status, 201);
+
+    const missing = await api(server, '/api/generate', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { messages: [{ role: 'user', content: 'Hi' }] }
+    });
+    assert.equal(missing.status, 400);
+    assert.match(missing.json.error, /llmRequestType/);
+
+    const nullBody = await api(server, '/api/generate', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: null
+    });
+    assert.equal(nullBody.status, 400);
+    assert.match(nullBody.json.error, /Request body must be an object/);
+
+    const unknown = await api(server, '/api/generate', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { llmRequestType: 'missing', messages: [{ role: 'user', content: 'Hi' }] }
+    });
+    assert.equal(unknown.status, 400);
+    assert.match(unknown.json.error, /Unknown llmRequestType/);
+
+    const catalog = await api(server, '/api/llm-request-types', { cookie: user.cookie });
+    assert.equal(catalog.status, 200);
+    assert.ok(catalog.json.requestTypes.some(row => row.id === 'chat'));
+    assert.ok(catalog.json.requestTypes.some(row => row.id === 'compaction'));
+  });
+});

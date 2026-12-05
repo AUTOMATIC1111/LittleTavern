@@ -73,6 +73,7 @@ import {
   testProviderConnection
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
+import { assertLlmRequestType, deleteLlmRequestRoute, listLlmRequestTypes, LlmRequestTypeError, saveLlmRequestRoute } from './lib/llm-request-types.js';
 import { imageMetadataForChat, rememberImageMetadataBatch } from './lib/image-metadata.js';
 import { deleteCharacterImage, readCharacterImage, saveCharacterImage } from './lib/character-images.js';
 import {
@@ -261,6 +262,10 @@ async function handleImportCharacter(request, response) {
 }
 
 function sendProviderError(response, error) {
+  if (error instanceof LlmRequestTypeError) {
+    sendJson(response, 400, { error: error.message });
+    return;
+  }
   if (error instanceof ProviderInputError || error instanceof ProviderConfigError) {
     sendJson(response, 400, { error: error.message });
     return;
@@ -300,9 +305,17 @@ async function handleGenerate(request, response) {
     return;
   }
 
+  let validatedLlmRequestType;
+  try {
+    validatedLlmRequestType = await assertLlmRequestType(body.llmRequestType);
+  } catch (error) {
+    sendProviderError(response, error);
+    return;
+  }
+
   const { controller, release } = createRequestController(response);
 
-  const iterator = streamGenerate(user, body, { signal: controller.signal });
+  const iterator = streamGenerate(user, body, { signal: controller.signal, validatedLlmRequestType });
 
   let first;
   try {
@@ -1065,6 +1078,50 @@ async function handleImagegenRoutes(request, response, pathname) {
   return true;
 }
 
+async function handleLlmRequestTypeRoutes(request, response, pathname) {
+  const listMatch = pathname === '/api/llm-request-types';
+  const itemMatch = pathname.match(/^\/api\/llm-request-types\/([^/]+)$/);
+  if (!listMatch && !itemMatch) return false;
+
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  if (listMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    sendJson(response, 200, await listLlmRequestTypes(user));
+    return true;
+  }
+
+  const id = decodePathPart(itemMatch[1], response, 'Invalid request type');
+  if (id === null) return true;
+
+  if (request.method === 'PUT') {
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    try {
+      sendJson(response, 200, await saveLlmRequestRoute(user, id, parsed.body));
+    } catch (error) {
+      sendProviderError(response, error);
+    }
+    return true;
+  }
+
+  if (request.method === 'DELETE') {
+    try {
+      sendJson(response, 200, await deleteLlmRequestRoute(user, id));
+    } catch (error) {
+      sendProviderError(response, error);
+    }
+    return true;
+  }
+
+  sendJson(response, 405, { error: 'Method not allowed' });
+  return true;
+}
+
 async function handleProviderRoutes(request, response, pathname) {
   const match = pathname.match(/^\/api\/providers\/([^/]+)(?:\/(models|test))?$/);
   if (!match) return false;
@@ -1536,6 +1593,11 @@ async function handleApi(request, response, pathname) {
     if (handled) return;
   }
 
+  if (pathname === '/api/llm-request-types' || pathname.startsWith('/api/llm-request-types/')) {
+    const handled = await handleLlmRequestTypeRoutes(request, response, pathname);
+    if (handled) return;
+  }
+
   if (request.method === 'GET' && pathname === '/api/extensions') {
     const user = await requireUser(request, response);
     if (!user) return;
@@ -1708,8 +1770,10 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'GET' && pathname === '/api/vision-support') {
     const user = await requireUser(request, response);
     if (!user) return;
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    const llmRequestType = params.get('type') || null;
     try {
-      sendJson(response, 200, await getProviderVisionSupport(user, { timeoutMs: 10000 }));
+      sendJson(response, 200, await getProviderVisionSupport(user, { timeoutMs: 10000, llmRequestType }));
     } catch (error) {
       sendProviderError(response, error);
     }

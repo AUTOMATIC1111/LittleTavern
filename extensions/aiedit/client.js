@@ -217,7 +217,7 @@ export function createComponent(api) {
       },
       async loadVision() {
         try {
-          const support = await api.providers.visionSupport();
+          const support = await api.providers.visionSupport('aiedit');
           this.vision = support?.vision === true;
         } catch {
           this.vision = false;
@@ -373,6 +373,7 @@ export function createComponent(api) {
             await api.generate.stream(messages, {
               signal: controller.signal,
               tools,
+              llmRequestType: 'aiedit',
               onEvent: event => {
                 if (controller.signal.aborted || this.conversation !== runConversation) return;
                 if (event.type === 'delta') {

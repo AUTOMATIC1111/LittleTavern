@@ -48,10 +48,11 @@ const AsyncSelect = (await import('../public/components/async-select.js')).defau
 const SettingsControl = (await import('../public/components/settings-control.js')).default;
 const SettingsFields = (await import('../public/components/settings-fields.js')).default;
 const ExtensionSettingsPanel = (await import('../public/components/extension-settings-panel.js')).default;
+const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel]) {
+  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });

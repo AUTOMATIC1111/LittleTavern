@@ -97,6 +97,20 @@ test('publishes declared tabs for installed extensions', async () => {
   ]);
 });
 
+test('publishes declared request types for installed extensions', async () => {
+  const list = await extensions.listExtensions(user);
+  assert.deepEqual(list.find(item => item.id === 'autosuggest').llmRequestTypes, {
+    suggest: { description: 'Writes optional next-step suggestions under a reply.' },
+    direction: { description: 'Writes a reply from a suggestion the user picks.' }
+  });
+  assert.deepEqual(list.find(item => item.id === 'context-compaction').llmRequestTypes, {
+    compaction: { description: 'Summarizes earlier chat messages when the context fills up.' }
+  });
+  assert.deepEqual(list.find(item => item.id === 'emotions').llmRequestTypes, {
+    'image-prompt': { description: 'Writes an image generation prompt from chat context or a reference image.' }
+  });
+});
+
 test('disables and re-enables an extension in user settings', async () => {
   const disabled = await extensions.setExtensionEnabled(user, 'local-history', false);
   const localHistory = disabled.find(item => item.id === 'local-history');

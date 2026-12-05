@@ -156,7 +156,7 @@ test('emits requestPrepared before sending the generation request', async () => 
       [{ role: 'user', content: 'Hello' }],
       null,
       () => {},
-      { tools: [{ type: 'function', function: { name: 'read' } }] }
+      { tools: [{ type: 'function', function: { name: 'read' } }], llmRequestType: 'chat' }
     );
     assert.equal(seen.length, 1);
     assert.equal(seen[0].messages[0].content, 'Hello');

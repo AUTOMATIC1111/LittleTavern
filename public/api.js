@@ -43,6 +43,7 @@ import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './exte
 import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
 import { defineSettings } from './settings-definition.js';
+import { requireLlmRequestType } from './llm-request-types.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import { runGenerationRounds } from './generation-runner.js';
@@ -920,11 +921,13 @@ export const api = Object.freeze({
     },
 
     /**
-     * Stream a raw prompt through the default provider. The callback receives
-     * the same normalized events as normal chat generation. Pass an empty
-     * tools array to send the request without tools.
+     * Stream a raw prompt through the connection for the request type. The
+     * callback receives the same normalized events as normal chat generation.
+     * Pass an empty tools array to send the request without tools.
+     * llmRequestType is required and selects the connection override
+     * configured for that type.
      * @param {Object[]} messages
-     * @param {{signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, onEvent?: (event: Object) => void}} [options]
+     * @param {{llmRequestType: string, signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -934,6 +937,7 @@ export const api = Object.freeze({
       if (options === null || typeof options !== 'object' || Array.isArray(options)) {
         throw new Error('options must be an object');
       }
+      const llmRequestType = requireLlmRequestType(options.llmRequestType);
       if (options.onEvent !== undefined && typeof options.onEvent !== 'function') {
         throw new Error('options.onEvent must be a function');
       }
@@ -950,6 +954,7 @@ export const api = Object.freeze({
         chat: getChat(),
         mode: 'extension'
       });
+      requestOptions.llmRequestType = llmRequestType;
       if (options.params !== undefined) {
         requestOptions.params = {
           ...(requestOptions.params && typeof requestOptions.params === 'object' && !Array.isArray(requestOptions.params) ? requestOptions.params : {}),
@@ -983,6 +988,7 @@ export const api = Object.freeze({
      *
      * @param {Object[]} messages
      * @param {{
+     *   llmRequestType: string,
      *   signal?: AbortSignal,
      *   tools?: Object[],
      *   inlineTools?: Object[],
@@ -1018,6 +1024,7 @@ export const api = Object.freeze({
       if (options === null || typeof options !== 'object' || Array.isArray(options)) {
         throw new Error('options must be an object');
       }
+      const llmRequestType = requireLlmRequestType(options.llmRequestType);
       for (const key of ['onText', 'onReasoning', 'onToolPending', 'onToolPart', 'onToolLimit', 'onAbort']) {
         if (options[key] !== undefined && typeof options[key] !== 'function') {
           throw new Error(`options.${key} must be a function`);
@@ -1040,6 +1047,7 @@ export const api = Object.freeze({
         chat: getChat(),
         mode: 'extension'
       });
+      requestOptions.llmRequestType = llmRequestType;
       if (Array.isArray(options.tools) && options.tools.length > 0) {
         requestOptions.tools = options.tools;
         if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
@@ -1302,26 +1310,29 @@ export const api = Object.freeze({
     },
 
     /**
-     * Whether the default provider model accepts image input.
+     * Whether the model used for a request type accepts image input.
+     * @param {string} [llmRequestType]
      * @returns {Promise<{provider: string|null, model: string|null, vision: boolean}>}
      */
-    visionSupport() {
-      return httpApi.visionSupport();
+    visionSupport(llmRequestType) {
+      return httpApi.visionSupport(llmRequestType ? requireLlmRequestType(llmRequestType) : '');
     }
   }),
 
   tokens: Object.freeze({
     /**
-     * Count tokens for text through the current default provider.
+     * Count tokens for text through the default provider, or the connection
+     * routed to the given request type.
      * Fails when the active backend does not support token counting.
      * @param {string} text
-     * @param {{model?: string, provider?: string, addSpecial?: boolean}} [options]
+     * @param {{llmRequestType?: string, model?: string, provider?: string, addSpecial?: boolean}} [options]
      * @returns {Promise<{count: number, backend: string, provider: string, model: string}>}
      */
     count(text, options = {}) {
       if (typeof text !== 'string') throw new Error('text must be a string');
       const payload = { text };
       if (options && typeof options === 'object') {
+        if (options.llmRequestType) payload.llmRequestType = requireLlmRequestType(options.llmRequestType);
         if (typeof options.model === 'string' && options.model) payload.model = options.model;
         if (typeof options.provider === 'string' && options.provider) payload.provider = options.provider;
         if (typeof options.addSpecial === 'boolean') payload.addSpecial = options.addSpecial;

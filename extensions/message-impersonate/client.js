@@ -101,6 +101,7 @@ export function setup(api) {
         signal: generationController.signal,
         tools: requestContext.tools,
         toolChoice: 'none',
+        llmRequestType: 'impersonate',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             panel.append(event.text);

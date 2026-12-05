@@ -262,6 +262,7 @@ export function setup(api) {
       startedAt = new Date().toISOString();
       const runOptions = {
         signal: generationController.signal,
+        llmRequestType: 'continue',
         onText(text) {
           state.text += text;
           appendPart(parts, { type: 'text', text });

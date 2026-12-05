@@ -303,3 +303,218 @@ test('keeps inline macro definitions in compaction summary prompts', async () =>
     await harness.dispose();
   }
 });
+
+function routeContextWindows(env, tag, chatWindow, compactionWindow) {
+  const chatProvider = `${tag}-chat`;
+  const compactionProvider = `${tag}-compaction`;
+  const chatModel = `${tag}-chat-model`;
+  const compactionModel = `${tag}-compaction-model`;
+  env.route('GET', '/api/providers', () => ({
+    providers: [
+      {
+        id: chatProvider,
+        type: 'generic',
+        baseUrl: `http://${chatProvider}.test`,
+        defaultModel: chatModel,
+        options: {},
+        hasApiKey: true
+      },
+      {
+        id: compactionProvider,
+        type: 'generic',
+        baseUrl: `http://${compactionProvider}.test`,
+        defaultModel: compactionModel,
+        options: {},
+        hasApiKey: true
+      }
+    ],
+    defaultProvider: chatProvider,
+    routing: {
+      chat: { provider: chatProvider, model: chatModel },
+      compaction: { provider: compactionProvider, model: compactionModel }
+    }
+  }));
+  env.route('POST', /\/api\/providers\/[^/]+\/models$/, request => ({
+    models: [
+      request.path.includes(`/${chatProvider}/`)
+        ? { id: chatModel, parameters: { contextLength: chatWindow } }
+        : { id: compactionModel, parameters: { contextLength: compactionWindow } }
+    ]
+  }));
+  return { chatModel, compactionModel };
+}
+
+function routingMessages(model) {
+  return [
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's1', mes: 'Old question.', extra: {} },
+    { name: 'Iris', is_user: false, is_system: false, send_date: 's2', mes: 'Old answer.', extra: {} },
+    { name: 'Reader', is_user: true, is_system: false, send_date: 's3', mes: 'Recent question.', extra: {} },
+    {
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      send_date: 's4',
+      mes: 'Recent answer.',
+      extra: { usage: { total_tokens: 30000 }, model }
+    }
+  ];
+}
+
+test('compacts at the smaller of the chat and compaction context windows', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const route = routeContextWindows(env, 'first', 32000, 128000);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = routingMessages(route.chatModel);
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: true,
+      triggerMode: 'percent',
+      percentThreshold: 90,
+      keepMessages: 1,
+      minCharacterResponses: 0
+    }
+  });
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    assert.ok(app.messages.some(message => message.extra?.contextCompaction?.summary));
+    assert.equal(env.requests.filter(request => request.path === '/api/token-count').length, 0);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('recounts with the compaction tokenizer when the compaction window is smaller', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const route = routeContextWindows(env, 'second', 128000, 8000);
+  const counted = [];
+  env.route('POST', '/api/token-count', request => {
+    counted.push(request.json);
+    return { count: 7500 };
+  });
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const messages = routingMessages(route.chatModel);
+  messages[messages.length - 1].extra.usage.total_tokens = 5000;
+  app.messages = messages;
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: true,
+      triggerMode: 'percent',
+      percentThreshold: 90,
+      keepMessages: 1,
+      minCharacterResponses: 0
+    }
+  });
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    assert.ok(app.messages.some(message => message.extra?.contextCompaction?.summary));
+    assert.equal(counted.length, 1);
+    assert.equal(counted[0].llmRequestType, 'compaction');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('token trigger skips context window detection', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const route = routeContextWindows(env, 'tokens', 32000, 128000);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = routingMessages(route.chatModel);
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: true,
+      triggerMode: 'tokens',
+      tokenThreshold: 1,
+      keepMessages: 1,
+      minCharacterResponses: 0
+    }
+  });
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    assert.ok(app.messages.some(message => message.extra?.contextCompaction?.summary));
+    assert.equal(env.requests.filter(request => request.path === '/api/providers').length, 0);
+    assert.equal(env.requests.filter(request => /\/models$/.test(request.path)).length, 0);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('context window override skips context window detection', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const route = routeContextWindows(env, 'override', 32000, 128000);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Summary text.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = routingMessages(route.chatModel);
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: true,
+      triggerMode: 'percent',
+      percentThreshold: 90,
+      contextWindowOverride: 1000,
+      keepMessages: 1,
+      minCharacterResponses: 0
+    }
+  });
+
+  try {
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (app.messages.some(message => message.extra?.contextCompaction?.summary)) break;
+      await harness.settle();
+    }
+
+    assert.ok(app.messages.some(message => message.extra?.contextCompaction?.summary));
+    assert.equal(env.requests.filter(request => request.path === '/api/providers').length, 0);
+    assert.equal(env.requests.filter(request => /\/models$/.test(request.path)).length, 0);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});

@@ -205,6 +205,7 @@ export const appOptions = {
       backends: [],
       backendsLoaded: false,
       providers: [],
+      providerRoutes: {},
       providersLoaded: false,
       visionSupported: false,
       visionSupportLoaded: false,
@@ -265,6 +266,7 @@ export const appOptions = {
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
+        { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary compaction suggest image prompt continue impersonate aiedit' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', group: 'imagegen', label: 'Profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }
@@ -992,8 +994,27 @@ export const appOptions = {
         second: '2-digit'
       });
     },
-    currentTokenProvider() {
+    requestTypeRoute(llmRequestType) {
+      const routes = this.providerRoutes;
+      if (!routes || typeof routes !== 'object') return null;
+      return routes[llmRequestType] || null;
+    },
+    requestTypeProvider(llmRequestType = 'chat') {
+      const route = this.requestTypeRoute(llmRequestType);
+      if (route?.provider) {
+        const routed = this.providers.find(provider => provider.id === route.provider);
+        if (routed) return routed;
+      }
       return this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0] || null;
+    },
+    requestTypeModel(llmRequestType = 'chat') {
+      const route = this.requestTypeRoute(llmRequestType);
+      const provider = this.requestTypeProvider(llmRequestType);
+      if (route?.model && route.provider === provider?.id) return route.model;
+      return provider?.defaultModel || '';
+    },
+    currentTokenProvider() {
+      return this.requestTypeProvider('chat');
     },
     async refreshSession() {
       this.loading = true;

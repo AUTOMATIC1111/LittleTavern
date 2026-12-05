@@ -259,23 +259,6 @@ function estimateTokens(text, words) {
   return count > 0 ? Math.ceil(count * 1.35) : 0;
 }
 
-function usageTokens(messages) {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const extra = messages[index]?.extra;
-    const usage = isPlainObject(extra?.usage) ? extra.usage : null;
-    const timings = isPlainObject(extra?.timings) ? extra.timings : null;
-    if (Number.isFinite(usage?.total_tokens)) return usage.total_tokens;
-    const prompt = Number.isFinite(usage?.prompt_tokens)
-      ? usage.prompt_tokens
-      : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
-    const completion = Number.isFinite(usage?.completion_tokens)
-      ? usage.completion_tokens
-      : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
-    if (prompt !== null && completion !== null) return prompt + completion;
-  }
-  return null;
-}
-
 async function modelVisibleText(api, messages) {
   const parts = [];
   try {
@@ -292,81 +275,149 @@ async function modelVisibleText(api, messages) {
   return parts.join('\n\n');
 }
 
-async function countContextTokens(api, text, words) {
+async function countContextTokens(api, text, words, llmRequestType) {
   if (!text.trim()) return 0;
   try {
-    const result = await api.tokens.count(text, { addSpecial: false });
+    const result = await api.tokens.count(text, { addSpecial: false, llmRequestType });
     if (Number.isFinite(result?.count)) return result.count;
   } catch {}
   return estimateTokens(text, words);
 }
 
-async function measureContext(api, messages) {
-  const tokens = usageTokens(messages);
+async function providerCatalog(api) {
+  try {
+    const data = await api.providers.list();
+    return {
+      providers: Array.isArray(data?.providers) ? data.providers : [],
+      defaultProvider: typeof data?.defaultProvider === 'string' ? data.defaultProvider : '',
+      routing: isPlainObject(data?.routing) ? data.routing : {}
+    };
+  } catch {
+    return { providers: [], defaultProvider: '', routing: {} };
+  }
+}
+
+function routeModelFor(catalog, llmRequestType) {
+  const route = catalog.routing[llmRequestType] || null;
+  const routed = route?.provider
+    ? catalog.providers.find(provider => provider.id === route.provider) || null
+    : null;
+  const provider = routed
+    || catalog.providers.find(provider => provider.id === catalog.defaultProvider)
+    || catalog.providers[0]
+    || null;
+  if (!provider) return { provider: null, model: '' };
+  const model = routed ? (route.model || provider.defaultModel || '') : (provider.defaultModel || '');
+  return { provider, model };
+}
+
+async function contextLengthFor(api, provider, model) {
+  if (!provider) return null;
+  try {
+    const data = await api.providers.models(provider.id, provider);
+    const list = Array.isArray(data?.models) ? data.models : [];
+    const entry = model
+      ? list.find(item => item.id === model || item.name === model)
+      : list[0];
+    const length = Number(entry?.parameters?.contextLength);
+    if (Number.isFinite(length) && length > 0) return length;
+  } catch {}
+  return null;
+}
+
+function usageInfo(messages) {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const extra = messages[index]?.extra;
+    const usage = isPlainObject(extra?.usage) ? extra.usage : null;
+    const timings = isPlainObject(extra?.timings) ? extra.timings : null;
+    const model = typeof extra?.model === 'string' ? extra.model : '';
+    if (Number.isFinite(usage?.total_tokens)) return { tokens: usage.total_tokens, model };
+    const prompt = Number.isFinite(usage?.prompt_tokens)
+      ? usage.prompt_tokens
+      : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
+    const completion = Number.isFinite(usage?.completion_tokens)
+      ? usage.completion_tokens
+      : (Number.isFinite(timings?.predicted_n) ? timings.predicted_n : null);
+    if (prompt !== null && completion !== null) return { tokens: prompt + completion, model };
+  }
+  return { tokens: null, model: '' };
+}
+
+async function measureContext(api, messages, limit) {
+  const usage = usageInfo(messages);
   if (settings.triggerMode === 'words') {
     const text = await modelVisibleText(api, messages);
     const words = countWords(text);
-    return { words, tokens: tokens ?? estimateTokens(text, words) };
+    return { words, tokens: usage.tokens ?? estimateTokens(text, words) };
   }
-  if (tokens !== null) return { words: null, tokens };
+  const limitType = limit?.llmRequestType || 'chat';
+  const usageMatchesLimit = limitType === 'chat'
+    || (Boolean(limit?.model) && usage.model === limit?.model);
+  if (usage.tokens !== null && usageMatchesLimit) {
+    return { words: null, tokens: usage.tokens };
+  }
   const text = await modelVisibleText(api, messages);
   const words = countWords(text);
-  return { words, tokens: await countContextTokens(api, text, words) };
+  return { words, tokens: await countContextTokens(api, text, words, limitType) };
 }
 
-async function backendContextWindow(api, force = false) {
-  let data;
-  try {
-    data = await api.providers.list();
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(data?.providers) || data.providers.length === 0) return null;
-  const provider = data.providers.find(item => item.id === data.defaultProvider) || data.providers[0];
-  if (!provider) return null;
+async function contextWindowLimit(api, force = false) {
+  const catalog = await providerCatalog(api);
+  const chat = routeModelFor(catalog, 'chat');
+  const compaction = routeModelFor(catalog, 'compaction');
+  const key = JSON.stringify([
+    chat.provider?.id || '', chat.provider?.type || '', chat.provider?.baseUrl || '', chat.model,
+    compaction.provider?.id || '', compaction.provider?.type || '', compaction.provider?.baseUrl || '', compaction.model
+  ]);
 
-  const key = `${provider.id}:${provider.type || ''}:${provider.baseUrl || ''}:${provider.defaultModel || ''}`;
   if (!force && windowCache.key === key && Date.now() - windowCache.at < WINDOW_CACHE_MS) {
     return windowCache.value;
   }
 
-  let value = null;
-  try {
-    const models = await api.providers.models(provider.id, provider);
-    const list = Array.isArray(models?.models) ? models.models : [];
-    const target = provider.defaultModel || '';
-    const model = target
-      ? list.find(item => item.id === target || item.name === target)
-      : list[0];
-    const length = Number(model?.parameters?.contextLength);
-    if (Number.isFinite(length) && length > 0) value = length;
-  } catch {}
+  const sameTarget = Boolean(chat.provider)
+    && Boolean(compaction.provider)
+    && chat.provider.id === compaction.provider.id
+    && chat.model === compaction.model;
 
-  windowCache = { key, value, at: Date.now() };
-  return value;
-}
+  let limit;
+  if (sameTarget) {
+    limit = {
+      value: await contextLengthFor(api, chat.provider, chat.model),
+      llmRequestType: 'chat',
+      model: chat.model
+    };
+  } else {
+    const [chatValue, compactionValue] = await Promise.all([
+      contextLengthFor(api, chat.provider, chat.model),
+      contextLengthFor(api, compaction.provider, compaction.model)
+    ]);
+    if (compactionValue !== null && (chatValue === null || compactionValue < chatValue)) {
+      limit = { value: compactionValue, llmRequestType: 'compaction', model: compaction.model };
+    } else {
+      limit = { value: chatValue, llmRequestType: 'chat', model: chat.model };
+    }
+  }
 
-async function resolveContextWindow(api) {
-  if (settings.contextWindowOverride > 0) return settings.contextWindowOverride;
-  return backendContextWindow(api);
+  windowCache = { key, value: limit, at: Date.now() };
+  return limit;
 }
 
 async function refreshDetection(api, force = false) {
   detection.status = 'loading';
   detection.error = '';
   try {
-    const value = await backendContextWindow(api, force);
-    detection.value = value;
-    detection.status = Number.isFinite(value) && value > 0 ? 'ready' : 'missing';
+    const limit = await contextWindowLimit(api, force);
+    detection.value = limit.value;
+    detection.status = Number.isFinite(limit.value) && limit.value > 0 ? 'ready' : 'missing';
   } catch (error) {
     detection.status = 'error';
     detection.error = error.message;
   }
 }
 
-async function thresholdStatus(api, size) {
+function thresholdStatus(size, limit) {
   if (settings.triggerMode === 'percent') {
-    const window = await resolveContextWindow(api);
+    const window = settings.contextWindowOverride > 0 ? settings.contextWindowOverride : limit?.value;
     if (!Number.isFinite(window) || window <= 0) {
       return {
         reached: false,
@@ -586,6 +637,7 @@ async function generateCompaction(api, plan, messages, chat) {
       signal: controller.signal,
       tools: summaryContext.tools,
       toolChoice: 'none',
+      llmRequestType: 'compaction',
       onEvent(event) {
         if (event.type === 'delta' && typeof event.text === 'string') {
           if (!produced) stream.reasoningOpen = false;
@@ -646,8 +698,10 @@ async function maybeCompact(api) {
   const plan = planCompaction(messages);
   if (!plan) return;
 
-  const size = await measureContext(api, messages);
-  const status = await thresholdStatus(api, size);
+  const needsWindow = settings.triggerMode === 'percent' && settings.contextWindowOverride <= 0;
+  const limit = needsWindow ? await contextWindowLimit(api) : null;
+  const size = await measureContext(api, messages, limit);
+  const status = thresholdStatus(size, limit);
   if (!status.reached) {
     if (status.error && !windowWarned) {
       windowWarned = true;
@@ -819,7 +873,7 @@ export async function setup(api, extension) {
         integer: true,
         emptyAs: 0,
         head: ContextWindowStatus,
-        hint: 'If the context length reported by the active model is unavailable, use this value. Leave empty (0) to always rely on detection.'
+        hint: 'If the smaller context length reported by the chat and compaction models is unavailable, use this value. Leave empty (0) to always rely on detection.'
       }
     ]
   });

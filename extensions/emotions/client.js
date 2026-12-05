@@ -669,7 +669,7 @@ export async function setup(extensionApi, extension) {
         api.activity.begin('emotions', { slow: true });
         try {
           if (kind !== 'character') {
-            const support = await api.providers.visionSupport();
+            const support = await api.providers.visionSupport('image-prompt');
             if (!support?.vision) throw new Error('The current model does not support vision.');
             const image = await imageDataFromUrl(source);
             if (!image) throw new Error('The image could not be loaded.');
@@ -680,6 +680,7 @@ export async function setup(extensionApi, extension) {
           await api.generate.stream(inferenceMessages(definition, parts), {
             signal: this.controller.signal,
             tools: [],
+            llmRequestType: 'image-prompt',
             onEvent: event => {
               if (event.type === 'delta' && typeof event.text === 'string') {
                 text += event.text;
