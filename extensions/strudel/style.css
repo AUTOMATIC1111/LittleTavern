@@ -14,6 +14,18 @@
 
 .icon-strudel-chat { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M4.5%203.5h15A2%202%200%200%201%2021.5%205.5v10a2%202%200%200%201-2%202H10l-4.5%203.5v-3.5h-1a2%202%200%200%201-2-2v-10a2%202%200%200%201%202-2Zm3%205v4h2v-4h-2Zm3.5-2v8h2v-8h-2Zm3.5%202v4h2v-4h-2Z%22%2F%3E%3C%2Fsvg%3E"); }
 
+.strudel-icon.strudel-icon-chevron {
+  --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M6.3%209.3a1%201%200%200%201%201.4%200L12%2013.6l4.3-4.3a1%201%200%201%201%201.4%201.4l-5%205a1%201%200%200%201-1.4%200l-5-5a1%201%200%200%201%200-1.4Z%22%2F%3E%3C%2Fsvg%3E");
+  width: 0.8rem;
+  height: 0.8rem;
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.strudel-icon-chevron.is-open {
+  transform: rotate(0deg);
+}
+
 .strudel-error-card {
   color: var(--danger);
   font-size: 0.85rem;
@@ -149,6 +161,60 @@
   height: 18px;
 }
 
+.strudel-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.strudel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.strudel-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0 0.2rem;
+}
+
+.strudel-group-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.1rem 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.strudel-group-toggle:hover {
+  color: var(--text);
+}
+
+.strudel-group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strudel-group-count {
+  flex: 0 0 auto;
+  font-size: 0.65rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .strudel-rows {
   display: flex;
   flex-direction: column;
@@ -245,6 +311,18 @@
   color: #fff;
   background: transparent;
   border-color: transparent;
+}
+
+.strudel-model-toggle.is-mixed {
+  color: #fff;
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.45;
+}
+
+.strudel-model-toggle.is-mixed:hover:not(:disabled) {
+  color: #fff;
+  opacity: 1;
 }
 
 .strudel-model-toggle:hover:not(:disabled) {

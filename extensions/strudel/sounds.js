@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeAtomicFile } from '../../lib/atomic.js';
+import { parseTitle } from './title.js';
 
 const SOUND_FILE = 'sounds.txt';
 const TITLE_PREFIX = '///';
-const LOOP_SUFFIX = /;\s*(?:music)\s*=\s*1\s*$/i;
 const MAX_TITLE = 90;
 const MAX_CODE = 20000;
 const MAX_SOUNDS = 200;
@@ -119,12 +119,15 @@ function displayNameKey(value) {
 }
 
 export function soundLoop(title) {
-  return LOOP_SUFFIX.test(String(title ?? ''));
+  return parseTitle(title).loop;
+}
+
+export function soundCategory(title) {
+  return parseTitle(title).category;
 }
 
 export function displaySoundTitle(value) {
-  const cleaned = String(value ?? '').trim().replace(LOOP_SUFFIX, '').trim();
-  return cleaned || 'Untitled';
+  return parseTitle(value).title;
 }
 
 function withUserIds(sounds) {
@@ -138,7 +141,13 @@ function withUserIds(sounds) {
       suffix += 1;
     }
     used.add(id);
-    return { ...sound, id, source: 'user', loop: soundLoop(sound.title) };
+    return {
+      ...sound,
+      id,
+      source: 'user',
+      loop: soundLoop(sound.title),
+      category: soundCategory(sound.title)
+    };
   });
 }
 
@@ -182,7 +191,8 @@ async function readSoundDirectory(root) {
         id: `builtin:${relative}#${index}`,
         source: 'builtin',
         file: relative,
-        loop: soundLoop(sound.title)
+        loop: soundLoop(sound.title),
+        category: soundCategory(sound.title)
       });
     });
   }
@@ -218,7 +228,8 @@ export function mergeSoundLists(userSounds, builtInSounds) {
     ...sound,
     file: SOUND_FILE,
     name: userNames[index],
-    loop: sound.loop === true || soundLoop(sound.title)
+    loop: sound.loop === true || soundLoop(sound.title),
+    category: soundCategory(sound.title)
   }));
   const used = new Set(users.map(sound => sound.name));
   const replaced = new Map();
@@ -228,13 +239,14 @@ export function mergeSoundLists(userSounds, builtInSounds) {
   }
   const builtins = builtInSounds.map(sound => {
     const loop = sound.loop === true || soundLoop(sound.title);
+    const category = soundCategory(sound.title);
     const owner = replaced.get(displayNameKey(sound.title));
     if (owner !== undefined) {
-      return { ...sound, name: owner, loop, suppressed: true };
+      return { ...sound, name: owner, loop, category, suppressed: true };
     }
     const name = nextDisplayName(displaySoundTitle(sound.title), used);
     used.add(name);
-    return { ...sound, name, loop };
+    return { ...sound, name, loop, category };
   });
   return [...users, ...builtins];
 }

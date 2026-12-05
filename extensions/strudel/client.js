@@ -2,6 +2,8 @@ import { reactive, watch } from 'vue';
 import { closestMatch } from '@tavern/fuzzy';
 import { tabSlot } from '@tavern/tabs';
 import { createStrudelPlayer } from './player.js';
+import { formatSoundCatalog, groupSounds } from './categories.js';
+import { formatTitle, parseTitle } from './title.js';
 
 const BASE = '/api/extensions/strudel';
 const TOOL_ID = 'strudel-playsound';
@@ -62,16 +64,6 @@ function formatSeconds(value) {
   return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
 }
 
-const LOOP_SUFFIX = /;\s*(?:music|looping|looing)\s*=\s*1\s*$/i;
-
-function splitSoundTitle(value) {
-  const raw = String(value ?? '').trim();
-  return {
-    title: raw.replace(LOOP_SUFFIX, '').trim() || 'Untitled',
-    loop: LOOP_SUFFIX.test(raw)
-  };
-}
-
 function parseSoundBlocks(text) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   const blocks = [];
@@ -100,11 +92,11 @@ function parseSoundBlocks(text) {
 }
 
 function soundTitleKey(value) {
-  return splitSoundTitle(value).title.toLocaleLowerCase();
+  return parseTitle(value).title.toLocaleLowerCase();
 }
 
-function loopTitle(title, loop) {
-  return loop ? `${title}; music=1` : title;
+function soundTitle(title, loop, category = '') {
+  return formatTitle(title, loop, category);
 }
 
 export function firstBlockSource(text) {
@@ -134,8 +126,8 @@ function parseCompose(text) {
   const body = titleIndex === -1
     ? lines
     : [...lines.slice(0, titleIndex), ...lines.slice(titleIndex + 1)];
-  const title = splitSoundTitle(rawTitle);
-  return { title: title.title, loop: title.loop, code: body.join('\n').trim() };
+  const title = parseTitle(rawTitle);
+  return { title: title.title, loop: title.loop, category: title.category, code: body.join('\n').trim() };
 }
 
 function composePartId(part, code) {
@@ -248,7 +240,8 @@ export async function setup(api, extension) {
     scratch: '',
     scratchError: '',
     saving: false,
-    chatSounds: []
+    chatSounds: [],
+    collapsedGroups: {}
   });
 
   player.setVolume(settings.volume);
@@ -260,10 +253,11 @@ export async function setup(api, extension) {
   const userSounds = () => state.sounds.filter(sound => sound.source === 'user');
   const builtInSounds = () => state.sounds.filter(sound => sound.source === 'builtin');
   const availableToModel = sound => sound.suppressed !== true && !state.excluded.includes(sound.id);
+  const modelToggleable = sound => (sound.source === 'builtin' || sound.source === 'user') && sound.suppressed !== true;
   const soundSlot = sound => (sound?.loop === true ? 'music' : 'effects');
   const scratchBlocks = () => parseSoundBlocks(state.scratch);
   const firstScratchBlock = () => scratchBlocks()[0] || null;
-  const scratchSlot = () => (splitSoundTitle(firstScratchBlock()?.title).loop ? 'music' : 'effects');
+  const scratchSlot = () => (parseTitle(firstScratchBlock()?.title).loop ? 'music' : 'effects');
   const isScratchPlaying = () => state.slots[scratchSlot()]?.id === 'scratch';
 
   function findSound(id) {
@@ -311,18 +305,11 @@ export async function setup(api, extension) {
   function toolDescription() {
     const sounds = toolSounds();
     if (!sounds.length) return 'Play a named clip. No clips are currently available.';
-    const effects = sounds.filter(sound => !sound.loop);
-    const music = sounds.filter(sound => sound.loop);
-    const lines = ['Play one of the named clips. Use only the exact names listed here.'];
-    if (effects.length) {
-      lines.push('', 'Sound effects (play once in the effects slot):');
-      for (const sound of effects) lines.push(`- ${sound.name}`);
-    }
-    if (music.length) {
-      lines.push('', 'Music (loops until stopped or replaced in the music slot):');
-      for (const sound of music) lines.push(`- ${sound.name}`);
-    }
-    return lines.join('\n');
+    return [
+      'Play one of the named clips. Use only the exact names listed here.',
+      '',
+      formatSoundCatalog(sounds)
+    ].join('\n');
   }
 
   function refreshTool() {
@@ -416,6 +403,37 @@ export async function setup(api, extension) {
       saveExcluded(state.excluded.filter(id => id !== sound.id));
     }
     refreshTool();
+  }
+
+  function groupModelState(sounds) {
+    const targets = sounds.filter(modelToggleable);
+    if (!targets.length) return 'none';
+    const enabled = targets.filter(availableToModel).length;
+    if (!enabled) return 'off';
+    return enabled === targets.length ? 'on' : 'some';
+  }
+
+  function toggleGroupModel(sounds) {
+    const targets = sounds.filter(modelToggleable);
+    if (!targets.length) return;
+    const enabled = targets.every(availableToModel);
+    const ids = new Set(targets.map(sound => sound.id));
+    const next = enabled
+      ? [...state.excluded, ...ids]
+      : state.excluded.filter(id => !ids.has(id));
+    saveExcluded(next);
+    refreshTool();
+  }
+
+  function isGroupCollapsed(id) {
+    return state.collapsedGroups[id] === true;
+  }
+
+  function toggleGroup(id) {
+    state.collapsedGroups = {
+      ...state.collapsedGroups,
+      [id]: !state.collapsedGroups[id]
+    };
   }
 
   function applyPayload(payload) {
@@ -733,13 +751,13 @@ export async function setup(api, extension) {
       state.scratchError = 'Add some code to play';
       return '';
     }
-    const slot = splitSoundTitle(block.title).loop ? 'music' : 'effects';
+    const slot = parseTitle(block.title).loop ? 'music' : 'effects';
     if (state.slots[slot]?.id === 'scratch') {
       stopSlot(slot);
       return '';
     }
     state.scratchError = '';
-    const title = splitSoundTitle(block.title);
+    const title = parseTitle(block.title);
     playSound({ id: 'scratch', name: title.title, title: block.title, code: firstBlockSource(state.scratch), loop: title.loop }, slot).catch(error => {
       state.scratchError = errorMessage(error);
     });
@@ -810,9 +828,10 @@ export async function setup(api, extension) {
       return {
         id: data.id || composePartId(part, parsed.code),
         name: parsed.title,
-        title: loopTitle(parsed.title, parsed.loop),
+        title: soundTitle(parsed.title, parsed.loop, parsed.category),
         code: parsed.code,
-        loop: parsed.loop
+        loop: parsed.loop,
+        category: parsed.category
       };
     }
     return findSound(data.id) || findByName(data.name) || findByName(parseArguments(part).name);
@@ -832,7 +851,7 @@ export async function setup(api, extension) {
           const key = `compose:${parsed.title}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          const title = loopTitle(parsed.title, parsed.loop);
+          const title = soundTitle(parsed.title, parsed.loop, parsed.category);
           result.push({
             key,
             id: part.data?.id || '',
@@ -840,6 +859,7 @@ export async function setup(api, extension) {
             title,
             code: parsed.code,
             loop: parsed.loop,
+            category: parsed.category,
             playId: part.data?.playId || part.data?.id || '',
             source: 'chat',
             editText: formatScratch(title, parsed.code)
@@ -859,6 +879,7 @@ export async function setup(api, extension) {
           title: sound.title,
           code: sound.code,
           loop: sound.loop === true,
+          category: sound.category || '',
           playId: part.data?.playId || part.data?.id || sound.id,
           source: 'chat',
           editText: formatScratch(sound.title, sound.code)
@@ -975,6 +996,7 @@ export async function setup(api, extension) {
     description: [
       'Compose and play a Strudel pattern in one step.',
       'Write the pattern code. Start with a /// title line. Add ; music=1 to that line to loop it in the music slot; otherwise it plays once in the effects slot.',
+      'Add ; category=name to that line to file the sound under that category in the SOUND tab.',
       'The standard sample maps and GM instruments are available.',
       'The code is compiled before anything plays. The result says whether it compiled, how long the pattern lasts, and which sounds it uses. When it does not compile, nothing is played and the error says what to fix.'
     ].join('\n'),
@@ -999,7 +1021,7 @@ export async function setup(api, extension) {
         return {
           content: message,
           error: message,
-          data: { name: parsed.title, title: parsed.title, compose: true }
+          data: { name: parsed.title, title: parsed.title, category: parsed.category, compose: true }
         };
       }
       const slot = parsed.loop ? 'music' : 'effects';
@@ -1011,7 +1033,7 @@ export async function setup(api, extension) {
         return {
           content: `"${parsed.title}" failed validation. Nothing was played.\n${message}\nFix the code and call compose again.`,
           error: message,
-          data: { name: parsed.title, title: parsed.title, loop: parsed.loop, slot, compose: true, compileError: message }
+          data: { name: parsed.title, title: parsed.title, category: parsed.category, loop: parsed.loop, slot, compose: true, compileError: message }
         };
       }
       const id = composePartId(context, parsed.code);
@@ -1028,6 +1050,7 @@ export async function setup(api, extension) {
           id,
           name: parsed.title,
           title: parsed.title,
+          category: parsed.category,
           loop: parsed.loop,
           slot,
           compose: true,
@@ -1052,6 +1075,9 @@ export async function setup(api, extension) {
         if (state.soundTab === 'chat') return state.chatSounds;
         if (state.soundTab === 'character') return [];
         return builtInSounds();
+      },
+      groups() {
+        return groupSounds(this.listSounds, state.soundTab);
       },
       emptyMessage() {
         if (state.soundTab === 'user') return 'No sounds of your own yet. Use the editor to create one.';
@@ -1078,6 +1104,18 @@ export async function setup(api, extension) {
       },
       toggleModel(sound) {
         toggleModel(sound);
+      },
+      groupModelState(sounds) {
+        return groupModelState(sounds);
+      },
+      toggleGroupModel(sounds) {
+        toggleGroupModel(sounds);
+      },
+      isGroupCollapsed(id) {
+        return isGroupCollapsed(id);
+      },
+      toggleGroup(id) {
+        toggleGroup(id);
       },
       deleteSound(sound) {
         deleteSound(sound);
@@ -1113,61 +1151,90 @@ export async function setup(api, extension) {
             <edit-tab label="Chat" icon="icon-strudel-chat" :active="state.soundTab === 'chat'" title="Sounds found in this chat" @select="setTab('chat')"></edit-tab>
           </div>
           <p v-if="loading" class="strudel-note">Loading sounds...</p>
-          <div v-else-if="listSounds.length" class="strudel-rows">
-            <div
-              v-for="sound in listSounds"
-              :key="sound.key || sound.id"
-              class="strudel-row"
-              :title="sound.suppressed ? 'Replaced by your sound with the same name. Only yours can be available to the model.' : null"
-            >
-              <button
-                type="button"
-                class="strudel-row-action strudel-row-play"
-                :class="{ 'is-active': isRowPlaying(sound) }"
-                :title="isRowPlaying(sound) ? 'Stop' : 'Play'"
-                :aria-label="isRowPlaying(sound) ? 'Stop' : 'Play'"
-                :disabled="!sound.code.trim()"
-                @click.stop="toggleRowSound(sound)"
-              >
-                <span class="strudel-icon" :class="isRowPlaying(sound) ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
-              </button>
-              <span class="strudel-row-title" :class="{ 'is-suppressed': sound.suppressed }">{{ sound.name }}</span>
-              <span v-if="sound.loop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
-              <span v-if="!sound.code.trim()" class="strudel-tag">empty</span>
-              <span class="strudel-row-fill" aria-hidden="true"></span>
-              <button
-                v-if="sound.source !== 'character'"
-                type="button"
-                class="strudel-row-action"
-                title="Edit sound"
-                aria-label="Edit sound"
-                @click.stop="editRowSound(sound)"
-              >
-                <span class="icon icon-strudel-editing" aria-hidden="true"></span>
-              </button>
-              <button
-                v-if="sound.source === 'user'"
-                type="button"
-                class="strudel-row-action strudel-row-delete"
-                :aria-label="'Delete ' + sound.name"
-                title="Delete sound"
-                @click.stop="deleteSound(sound)"
-              >
-                <span class="icon icon-delete" aria-hidden="true"></span>
-              </button>
-              <button
-                v-if="sound.source === 'builtin' || sound.source === 'user'"
-                type="button"
-                class="strudel-row-action strudel-model-toggle"
-                :class="{ 'is-on': availableToModel(sound) }"
-                :aria-pressed="availableToModel(sound)"
-                :disabled="sound.suppressed"
-                :title="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
-                :aria-label="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
-                @click.stop="toggleModel(sound)"
-              >
-                <span class="icon icon-strudel-llm" aria-hidden="true"></span>
-              </button>
+          <div v-else-if="groups.length" class="strudel-groups">
+            <div v-for="group in groups" :key="group.id" class="strudel-group">
+              <div class="strudel-group-head">
+                <button
+                  type="button"
+                  class="strudel-group-toggle"
+                  :aria-expanded="!isGroupCollapsed(group.id)"
+                  :title="isGroupCollapsed(group.id) ? 'Expand category' : 'Collapse category'"
+                  @click.stop="toggleGroup(group.id)"
+                >
+                  <span class="strudel-icon strudel-icon-chevron" :class="{ 'is-open': !isGroupCollapsed(group.id) }" aria-hidden="true"></span>
+                  <span class="strudel-group-label">{{ group.label }}</span>
+                  <span class="strudel-group-count">{{ group.sounds.length }}</span>
+                </button>
+                <button
+                  v-if="groupModelState(group.sounds) !== 'none'"
+                  type="button"
+                  class="strudel-row-action strudel-model-toggle"
+                  :class="{ 'is-on': groupModelState(group.sounds) === 'on', 'is-mixed': groupModelState(group.sounds) === 'some' }"
+                  :aria-pressed="groupModelState(group.sounds) === 'on'"
+                  :title="groupModelState(group.sounds) === 'on' ? 'Hide every sound in this category from the model' : 'Make every sound in this category available to the model'"
+                  :aria-label="groupModelState(group.sounds) === 'on' ? 'Hide every sound in this category from the model' : 'Make every sound in this category available to the model'"
+                  @click.stop="toggleGroupModel(group.sounds)"
+                >
+                  <span class="icon icon-strudel-llm" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div v-if="!isGroupCollapsed(group.id)" class="strudel-rows">
+                <div
+                  v-for="sound in group.sounds"
+                  :key="sound.key || sound.id"
+                  class="strudel-row"
+                  :title="sound.suppressed ? 'Replaced by your sound with the same name. Only yours can be available to the model.' : null"
+                >
+                  <button
+                    type="button"
+                    class="strudel-row-action strudel-row-play"
+                    :class="{ 'is-active': isRowPlaying(sound) }"
+                    :title="isRowPlaying(sound) ? 'Stop' : 'Play'"
+                    :aria-label="isRowPlaying(sound) ? 'Stop' : 'Play'"
+                    :disabled="!sound.code.trim()"
+                    @click.stop="toggleRowSound(sound)"
+                  >
+                    <span class="strudel-icon" :class="isRowPlaying(sound) ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
+                  </button>
+                  <span class="strudel-row-title" :class="{ 'is-suppressed': sound.suppressed }">{{ sound.name }}</span>
+                  <span v-if="sound.loop" class="strudel-loop" role="img" aria-label="Looping" title="Looping"><span class="strudel-icon strudel-icon-loop" aria-hidden="true"></span></span>
+                  <span v-if="!sound.code.trim()" class="strudel-tag">empty</span>
+                  <span class="strudel-row-fill" aria-hidden="true"></span>
+                  <button
+                    v-if="sound.source !== 'character'"
+                    type="button"
+                    class="strudel-row-action"
+                    title="Edit sound"
+                    aria-label="Edit sound"
+                    @click.stop="editRowSound(sound)"
+                  >
+                    <span class="icon icon-strudel-editing" aria-hidden="true"></span>
+                  </button>
+                  <button
+                    v-if="sound.source === 'user'"
+                    type="button"
+                    class="strudel-row-action strudel-row-delete"
+                    :aria-label="'Delete ' + sound.name"
+                    title="Delete sound"
+                    @click.stop="deleteSound(sound)"
+                  >
+                    <span class="icon icon-delete" aria-hidden="true"></span>
+                  </button>
+                  <button
+                    v-if="sound.source === 'builtin' || sound.source === 'user'"
+                    type="button"
+                    class="strudel-row-action strudel-model-toggle"
+                    :class="{ 'is-on': availableToModel(sound) }"
+                    :aria-pressed="availableToModel(sound)"
+                    :disabled="sound.suppressed"
+                    :title="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
+                    :aria-label="sound.suppressed ? 'Replaced by your sound with the same name' : (availableToModel(sound) ? 'Available to the model' : 'Hidden from the model')"
+                    @click.stop="toggleModel(sound)"
+                  >
+                    <span class="icon icon-strudel-llm" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
           <p v-else class="strudel-note">{{ emptyMessage }}</p>
