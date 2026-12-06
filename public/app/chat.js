@@ -139,6 +139,7 @@ export const chatMethods = {
     this.scrollMessagesToBottom(true);
   },
   resetChatState(clearList = true) {
+    this.dropDraftImages();
     this.disconnectMessagesObserver();
     scrollIntent.detach();
     scrollIntent.setUpIntentHandler(null);
@@ -493,6 +494,7 @@ export const chatMethods = {
     await this.runExtensionFlushes();
     if (this.extensionBusy || !this.selectedCharacter) return;
     this.saveChatDraft();
+    this.dropDraftImages();
     this.closeTemporaryTab();
     this.error = '';
     this.chatLoading = true;
@@ -561,6 +563,7 @@ export const chatMethods = {
     }
     if (!this.selectedCharacter) return false;
     this.saveChatDraft();
+    this.dropDraftImages();
     this.closeTemporaryTab();
     this.chatLoading = true;
     this.error = '';

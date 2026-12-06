@@ -257,6 +257,17 @@ export const generationMethods = {
     event.preventDefault();
     this.sendMessage();
   },
+  composerCoreDisabled(item) {
+    if (item?.id === 'core.attach-image') return !this.composerCanAttach();
+    return this.isGenerating || this.extensionBusy || this.chatLoading || this.chatConflict || this.chatBlocked;
+  },
+  composerCoreAction(item) {
+    if (item?.id === 'core.attach-image') {
+      this.pickComposerImages();
+      return;
+    }
+    this.generateSwipe(this.composerActionContext.index);
+  },
   async sendMessage() {
     if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
     await this.runExtensionFlushes();
@@ -264,8 +275,9 @@ export const generationMethods = {
     if (this.chatBlockedToast()) return;
     if (!this.selectedChat || !this.selectedCharacter) return;
     const text = this.draftMessage.trim();
+    const hasImages = this.draftImages.length > 0;
     this.error = '';
-    if (!text) {
+    if (!text && !hasImages) {
       this.draftMessage = '';
       const last = [...this.messages].reverse().find(message => message && !message.is_system && !this.skippedFromSpeakerFlow(message));
       const continuation = !last || !last.is_user;
@@ -274,28 +286,43 @@ export const generationMethods = {
     }
     this.sendingMessage = true;
     try {
+      let images = [];
+      if (hasImages) {
+        try {
+          images = await this.uploadComposerImages();
+        } catch (error) {
+          this.chatRequestFailed(error.message, 'Image upload failed');
+          return;
+        }
+      }
       this.draftMessage = '';
       this.followChatEnd = true;
-      this.messages.push({
+      const message = {
         name: this.activeUserName,
         is_user: true,
         is_system: false,
         send_date: new Date().toISOString(),
         mes: text,
         extra: {}
-      });
+      };
+      if (images.length > 0) message.extra.images = images;
+      this.messages.push(message);
       this.dismissChatRequestError();
       this.scrollMessagesToBottom();
       this.$nextTick(() => this.$refs.composerInput?.focus());
       try {
         await this.persistChat(this.messages, { source: 'user-message' });
+        this.discardDraftImages();
         emitExtensionEvent('messagesChanged', {
           source: 'user-message',
           messages: cloneMessages(this.messages),
           chat: this.chatInfo()
         });
       } catch (error) {
-        if (error.status === 409) return;
+        if (error.status === 409) {
+          this.discardDraftImages();
+          return;
+        }
         this.messages.pop();
         this.draftMessage = text;
         this.chatRequestFailed(error.message, 'Save failed');

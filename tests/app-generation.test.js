@@ -737,3 +737,40 @@ test('executes inline macros even when their tool toggle is off', async () => {
     await harness.dispose();
   }
 });
+
+test('sends an image-only composer message as prompt image parts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/iris/images', () => ({
+    image: { id: 'img-e2e', path: '/images/img-e2e', mime: 'image/png' }
+  }));
+  env.route('GET', '/api/characters/iris/images/img-e2e', () => new Response(
+    new Uint8Array([1, 2, 3]),
+    { headers: { 'content-type': 'image/png' } }
+  ));
+  env.route('GET', '/api/vision-support', () => ({ vision: true }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'I see it.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.addComposerImages([new File([new Uint8Array([1, 2, 3])], 'photo.png', { type: 'image/png' })]);
+
+    await app.sendMessage();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[0].extra.images[0].id, 'img-e2e');
+    const generation = harness.requests('POST', '/api/generate')[0];
+    const user = generation.json.messages.find(message => message.role === 'user');
+    assert.deepEqual(user.content, [{
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,AQID' }
+    }]);
+  } finally {
+    await harness.dispose();
+  }
+});

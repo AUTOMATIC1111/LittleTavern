@@ -802,9 +802,9 @@ function appendInput(messages, inputIndex, name, userName, rendered, segments, i
   if (inputIndex < 0) return;
   const message = messages[inputIndex];
   if (!message || message.is_user !== true || message.is_system) return;
-  if (typeof message.mes !== 'string' || !message.mes.trim()) return;
+  if (typeof message.mes !== 'string') return;
   const content = substitute(message.mes, name, userName, run);
-  if (!content.trim()) return;
+  if (!content.trim() && messageImageUrls(message, imageUrls).length === 0) return;
   pushRendered(rendered, { role: 'user', content: promptContent(message, content, imageUrls) }, true, inputIndex);
   segments.push({ category: 'user', text: content });
 }

@@ -7,6 +7,16 @@ import { assertChatWritable } from './guards.js';
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
 const reportedRemoteImageMetadata = new Set();
+const COMPOSER_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_COMPOSER_IMAGES = 8;
+const MAX_COMPOSER_IMAGE_BYTES = 32 * 1024 * 1024;
+let composerImageKey = 0;
+
+function releaseComposerImage(entry) {
+  if (!entry?.previewUrl) return;
+  URL.revokeObjectURL(entry.previewUrl);
+  entry.previewUrl = '';
+}
 
 function chatImageUrl(characterId, imagePath, chatName) {
   if (!characterId || typeof imagePath !== 'string' || !imagePath) return '';
@@ -49,6 +59,154 @@ export const imagesMethods = {
     const chat = this.selectedChat;
     if (!chat || chat.draft || !chat.groupSource || !chat.name) return '';
     return chat.name;
+  },
+  composerCanAttach() {
+    return Boolean(this.selectedChat && this.selectedCharacter
+      && !this.isGenerating && !this.extensionBusy && !this.chatLoading
+      && !this.chatConflict && !this.chatBlocked);
+  },
+  pickComposerImages() {
+    if (!this.composerCanAttach()) return;
+    this.$refs.composerImageInput?.click();
+  },
+  onComposerImageInput(event) {
+    const input = event.target;
+    const files = input?.files ? Array.from(input.files) : [];
+    if (input) input.value = '';
+    this.addComposerImages(files);
+  },
+  onComposerPaste(event) {
+    if (!this.composerCanAttach()) return;
+    const images = Array.from(event.clipboardData?.items || [])
+      .filter(item => item.kind === 'file')
+      .map(item => item.getAsFile())
+      .filter(file => file && COMPOSER_IMAGE_TYPES.has(file.type));
+    if (images.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.addComposerImages(images);
+  },
+  onComposerDragOver(event) {
+    if (!this.composerCanAttach()) return;
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+    this.composerDragOver = true;
+  },
+  onComposerDragLeave(event) {
+    if (event.currentTarget?.contains?.(event.relatedTarget)) return;
+    this.composerDragOver = false;
+  },
+  handleComposerImageDrop(files, event) {
+    this.composerDragOver = false;
+    if (!this.composerCanAttach()) return false;
+    if (!event?.target?.closest?.('.composer')) return false;
+    const list = Array.from(files || []);
+    if (!list.some(file => file && COMPOSER_IMAGE_TYPES.has(file.type))) return false;
+    this.addComposerImages(list);
+    return true;
+  },
+  addComposerImages(files) {
+    if (!this.composerCanAttach()) return;
+    const list = Array.from(files || []).filter(file => file && typeof file.name === 'string');
+    if (list.length === 0) return;
+    const images = list.filter(file => COMPOSER_IMAGE_TYPES.has(file.type));
+    if (images.length === 0) {
+      this.showToast({ type: 'error', title: 'Unsupported file', message: 'Attach a PNG, JPEG, or WebP image.' });
+      return;
+    }
+    const free = MAX_COMPOSER_IMAGES - this.draftImages.length;
+    if (free <= 0) {
+      this.showToast({ type: 'error', title: 'Too many images', message: `A message can hold up to ${MAX_COMPOSER_IMAGES} images.` });
+      return;
+    }
+    const accepted = [];
+    for (const file of images) {
+      if (accepted.length >= free) break;
+      if (file.size > MAX_COMPOSER_IMAGE_BYTES) {
+        this.showToast({ type: 'error', title: 'Image too large', message: 'Images must be 32 MB or smaller.' });
+        continue;
+      }
+      accepted.push(file);
+    }
+    if (accepted.length === 0) return;
+    if (images.length > accepted.length) {
+      this.showToast({ type: 'info', title: 'Some images were not attached', message: `A message can hold up to ${MAX_COMPOSER_IMAGES} images of 32 MB or less.` });
+    }
+    for (const file of accepted) {
+      this.draftImages.push({
+        key: `composer-image-${++composerImageKey}`,
+        name: file.name || 'Image',
+        size: file.size,
+        mime: file.type,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        record: null
+      });
+    }
+  },
+  removeComposerImage(index) {
+    const entry = this.draftImages[index];
+    if (!entry) return;
+    this.draftImages.splice(index, 1);
+    releaseComposerImage(entry);
+    if (entry.record) this.deleteComposerImageRecords([entry]);
+  },
+  discardDraftImages() {
+    for (const entry of this.draftImages) releaseComposerImage(entry);
+    this.draftImages = [];
+  },
+  dropDraftImages() {
+    if (this.draftImages.length === 0) return;
+    const entries = this.draftImages;
+    this.draftImages = [];
+    for (const entry of entries) releaseComposerImage(entry);
+    const uploaded = entries.filter(entry => entry.record);
+    if (uploaded.length > 0) this.deleteComposerImageRecords(uploaded);
+  },
+  async deleteComposerImageRecords(entries) {
+    for (const entry of entries) {
+      const record = entry.record;
+      if (!record?.id) continue;
+      this.serverImages.delete(record.id);
+      try {
+        await httpApi.deleteCharacterImage(entry.characterId, record.id, { chat: entry.chatName || '' });
+      } catch (error) {
+        console.error('Failed to delete composer image', error);
+      }
+    }
+  },
+  async uploadComposerImages() {
+    const pending = this.draftImages.filter(entry => !entry.record);
+    const uploaded = new Set();
+    try {
+      await Promise.all(pending.map(async entry => {
+        const characterId = this.selectedCharacter?.id;
+        if (!characterId) throw new Error('No character is selected');
+        const chatName = this.chatImageChatName();
+        const data = await httpApi.uploadCharacterImage(characterId, entry.file, { chat: chatName });
+        const image = data?.image;
+        if (!image?.id || !image?.path) throw new Error('Image upload failed');
+        entry.record = {
+          id: image.id,
+          path: image.path,
+          mime: image.mime || entry.mime || 'image/png',
+          createdAt: new Date().toISOString()
+        };
+        entry.characterId = characterId;
+        entry.chatName = chatName;
+        this.serverImages.add(image.id);
+        uploaded.add(entry.key);
+      }));
+    } catch (error) {
+      const leftovers = this.draftImages.filter(entry => uploaded.has(entry.key));
+      await this.deleteComposerImageRecords(leftovers);
+      for (const entry of leftovers) entry.record = null;
+      throw error;
+    }
+    const records = this.draftImages
+      .filter(entry => entry.record)
+      .map(entry => ({ ...entry.record, modelVisible: true }));
+    if (records.length > 0) this.ensureVisionSupport();
+    return records;
   },
   trackRemoteImageMetadata() {
     const handler = event => {

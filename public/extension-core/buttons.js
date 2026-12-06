@@ -18,6 +18,19 @@ export const MESSAGE_PLACEMENT_OPTIONS = ACTION_PLACEMENT_OPTIONS.filter(option 
 
 export const CORE_ACTION_BUTTONS = [
   {
+    id: 'core.attach-image',
+    label: 'Attach image',
+    description: 'Attaches an image to the next message.',
+    icon: 'icon-attach-image',
+    scope: 'last',
+    menu: false,
+    core: true,
+    always: true,
+    placements: ['chatbox', 'hidden'],
+    defaultPlacement: 'chatbox',
+    order: -2
+  },
+  {
     id: 'core.regenerate',
     label: 'Generate new swipe',
     description: 'Generates a new swipe for the last message.',
@@ -61,19 +74,26 @@ function toInlinePlacement(placement) {
 
 export function actionButtonDefaultPlacement(item) {
   const fallback = item.scope === 'last' ? 'chatbox' : 'message';
+  const allowed = actionButtonAllowedPlacements(item);
   const declared = toInlinePlacement(item.defaultPlacement);
-  if (actionButtonAllowedPlacements(item).has(declared)) {
+  if (allowed.has(declared)) {
     return declared;
   }
-  return fallback;
+  if (allowed.has(fallback)) return fallback;
+  return [...allowed][0];
 }
 
 function actionButtonAllowedPlacements(item) {
+  if (Array.isArray(item.placements) && item.placements.length > 0) {
+    const declared = new Set(item.placements.filter(placement => ACTION_PLACEMENTS.has(placement)));
+    if (declared.size > 0) return declared;
+  }
   return item.scope === 'last' ? CHATBOX_PLACEMENTS : MESSAGE_PLACEMENTS;
 }
 
 export function actionButtonPlacementOptions(item) {
-  return item.scope === 'last' ? ACTION_PLACEMENT_OPTIONS : MESSAGE_PLACEMENT_OPTIONS;
+  const allowed = actionButtonAllowedPlacements(item);
+  return ACTION_PLACEMENT_OPTIONS.filter(option => allowed.has(option.id));
 }
 
 export function actionButtonLayoutFromRows(rows) {
@@ -94,7 +114,12 @@ function normalizeButton(item) {
     label: item.label || item.id,
     description: item.description || '',
     icon: item.icon || 'icon-actions-default',
-    defaultPlacement: actionButtonDefaultPlacement({ scope, menu, defaultPlacement: item.defaultPlacement }),
+    defaultPlacement: actionButtonDefaultPlacement({
+      scope,
+      menu,
+      placements: item.placements,
+      defaultPlacement: item.defaultPlacement
+    }),
     order: Number.isFinite(item.order) ? item.order : 0
   };
 }

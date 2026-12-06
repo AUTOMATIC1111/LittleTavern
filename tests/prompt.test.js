@@ -662,6 +662,30 @@ test('adds images marked visible to the model as content parts', () => {
   ]);
 });
 
+test('adds an image-only input message as content parts', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const imageUrls = new Map([['img-1', 'data:image/png;base64,AAE']]);
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    {
+      is_user: true,
+      mes: '',
+      extra: { images: [{ id: 'img-1', modelVisible: true }] }
+    }
+  ], null, { layout, imageUrls, inputIndex: 0 });
+
+  assert.deepEqual(prompt, [
+    {
+      role: 'user',
+      content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAE' } }]
+    }
+  ]);
+});
+
 test('inserts a legacy author note at its depth', () => {
   const prompt = buildPrompt({
     name: 'Iris',

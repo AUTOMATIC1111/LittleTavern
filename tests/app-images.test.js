@@ -80,6 +80,108 @@ test('attaches and removes a message image while updating stored records', async
   }
 });
 
+test('configures the image attach button through action button settings', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+
+    assert.equal(app.composerActionEntries.some(item => item.id === 'core.attach-image'), true);
+    assert.equal(app.composerActionEntries.some(item => item.id === 'core.regenerate'), false);
+
+    const attach = app.settingsActionButtonCatalog.find(item => item.id === 'core.attach-image');
+    assert.ok(attach);
+    assert.deepEqual(app.actionButtonPlacementOptions(attach).map(option => option.id), ['chatbox', 'hidden']);
+
+    app.uiSettings = {
+      ...app.uiSettings,
+      actionButtons: { order: ['core.attach-image'], placements: { 'core.attach-image': 'hidden' } }
+    };
+    assert.equal(app.composerActionEntries.some(item => item.id === 'core.attach-image'), false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('attaches composer images to the sent user message', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/iris/images', () => imageResponse('img-composer'));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    let replied = false;
+    app.generateReply = async () => { replied = true; };
+    app.addComposerImages([new File([new Uint8Array([1, 2, 3])], 'photo.png', { type: 'image/png' })]);
+
+    assert.equal(app.draftImages.length, 1);
+    assert.match(app.draftImages[0].previewUrl, /^blob:/);
+    assert.equal(app.messages.length, 0);
+
+    await app.sendMessage();
+
+    assert.equal(replied, true);
+    assert.equal(app.draftImages.length, 0);
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.messages[0].is_user, true);
+    assert.equal(app.messages[0].mes, '');
+    assert.equal(app.messages[0].extra.images.length, 1);
+    assert.equal(app.messages[0].extra.images[0].id, 'img-composer');
+    assert.equal(app.messages[0].extra.images[0].modelVisible, true);
+    assert.equal(app.serverImages.has('img-composer'), true);
+    assert.equal(harness.requests('POST', '/api/characters/iris/images').length, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('ignores unsupported composer files and removes image drafts', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.addComposerImages([new File(['plain'], 'notes.txt', { type: 'text/plain' })]);
+    assert.equal(app.draftImages.length, 0);
+    assert.ok(app.activeToasts.some(toast => toast.title === 'Unsupported file'));
+
+    app.addComposerImages([
+      new File([new Uint8Array([1])], 'one.png', { type: 'image/png' }),
+      new File([new Uint8Array([2])], 'two.webp', { type: 'image/webp' })
+    ]);
+    assert.equal(app.draftImages.length, 2);
+
+    app.removeComposerImage(0);
+    assert.equal(app.draftImages.length, 1);
+    assert.equal(app.draftImages[0].name, 'two.webp');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps composer image drafts when uploading fails', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/iris/images', () => jsonResponse({ error: 'disk full' }, { status: 500 }));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.addComposerImages([new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' })]);
+    app.draftMessage = 'Look at this';
+
+    await app.sendMessage();
+
+    assert.equal(app.messages.length, 0);
+    assert.equal(app.draftMessage, 'Look at this');
+    assert.equal(app.draftImages.length, 1);
+    assert.equal(app.chatRequestError.title, 'Image upload failed');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('restores a cached image after the chat record loses it', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

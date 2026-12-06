@@ -4,7 +4,24 @@
   </button>
   <reasoning-panel></reasoning-panel>
   <extension-anchor name="chat.composer.before"></extension-anchor>
-  <form class="composer" @submit.prevent="submitComposer">
+  <form
+    class="composer"
+    :class="{ 'drag-over': composerDragOver }"
+    @submit.prevent="submitComposer"
+    @paste.capture="onComposerPaste"
+    @dragenter.prevent="onComposerDragOver"
+    @dragover.prevent="onComposerDragOver"
+    @dragleave="onComposerDragLeave"
+  >
+    <div v-if="draftImages.length" class="composer-attachments">
+      <div v-for="(image, index) in draftImages" :key="image.key" class="composer-attachment">
+        <img :src="image.previewUrl" :alt="image.name" />
+        <button type="button" class="composer-attachment-remove" title="Remove image" aria-label="Remove image" @click="removeComposerImage(index)">
+          <span class="icon icon-close" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <input ref="composerImageInput" class="composer-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple @change="onComposerImageInput">
     <action-input
       ref="composerInput"
       v-model="draftMessage"
@@ -22,16 +39,16 @@
             </button>
             <div v-if="chatboxMenuOpen" class="action-dropdown-menu" @click.stop>
               <div v-for="child in item.items" :key="child.id" class="action-dropdown-item">
-                <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index); closeActionMenus()">
-                  <span class="icon icon-regenerate" aria-hidden="true"></span>
+                <button v-if="child.core" type="button" class="message-action" :title="child.label" :aria-label="child.label" :disabled="composerCoreDisabled(child)" @click="composerCoreAction(child); closeActionMenus()">
+                  <span class="icon" :class="child.icon" aria-hidden="true"></span>
                 </button>
                 <component v-else :is="child.component" :message="composerActionContext.message" :index="composerActionContext.index" @click="closeActionMenus"></component>
                 <span class="action-dropdown-text" @click="triggerDropdownAction($event)">{{ child.label }}</span>
               </div>
             </div>
           </div>
-          <button v-else-if="item.core" type="button" class="composer-action-button" title="Generate new swipe" aria-label="Generate new swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict || chatBlocked" @click="generateSwipe(composerActionContext.index)">
-            <span class="icon icon-regenerate" aria-hidden="true"></span>
+          <button v-else-if="item.core" type="button" class="composer-action-button" :title="item.label" :aria-label="item.label" :disabled="composerCoreDisabled(item)" @click="composerCoreAction(item)">
+            <span class="icon" :class="item.icon" aria-hidden="true"></span>
           </button>
           <component v-else :is="item.component" :message="composerActionContext.message" :index="composerActionContext.index"></component>
         </template>

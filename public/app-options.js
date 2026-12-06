@@ -119,6 +119,8 @@ export const appOptions = {
       characterLorebook: null,
       characterLorebookOriginal: null,
       draftMessage: '',
+      draftImages: [],
+      composerDragOver: false,
       isGenerating: false,
       sendingMessage: false,
       streamingText: '',
@@ -529,7 +531,7 @@ export const appOptions = {
       if (!this.characterPanelOpen && !this.personaPanelOpen && !this.toastPanelOpen && !this.rightExtensionPanelId) this.characterPanelOpen = true;
     },
     actionButtonItemVisible(item, message, index, area) {
-      if (item.core) return index >= 0 && index === this.lastCharacterMessageIndex;
+      if (item.core) return item.always === true || (index >= 0 && index === this.lastCharacterMessageIndex);
       if (!item.when) return true;
       try {
         return Boolean(item.when({ message, index, area }));

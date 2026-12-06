@@ -9,8 +9,10 @@ export const filesMethods = {
     this.fileDropCleanup = installWindowFileDrop({
       onActive: active => {
         this.fileDragActive = Boolean(active && this.user);
+        if (!active) this.composerDragOver = false;
       },
-      onFiles: files => {
+      onFiles: (files, event) => {
+        if (this.handleComposerImageDrop(files, event)) return;
         this.handleDroppedFiles(files).catch(error => {
           this.showError(error.message, 'Import failed');
         });

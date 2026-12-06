@@ -52,7 +52,7 @@ export function installFileDrop(options = {}) {
     const files = event.dataTransfer?.files;
     if (!files || files.length === 0) return;
     try {
-      onFiles?.(files);
+      onFiles?.(files, event);
     } catch (error) {
       console.error('File drop handler failed', error);
     }

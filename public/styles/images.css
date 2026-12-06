@@ -163,21 +163,35 @@
   pointer-events: auto;
 }
 
+.message-image-model {
+  color: var(--muted);
+}
+
+.message-image-model:hover {
+  color: var(--text);
+}
+
+.message-image-model.active {
+  color: var(--text);
+}
+
 .message-image-remove:hover {
   color: var(--danger);
 }
 
 .message-image-fullsize:hover,
-.message-image-fullsize.active,
-.message-image-model:hover,
-.message-image-model.active {
+.message-image-fullsize.active {
   color: var(--accent-strong);
 }
 
 .message-image-remove:disabled,
-.message-image-fullsize:disabled,
-.message-image-model:disabled {
+.message-image-fullsize:disabled {
   color: var(--text);
+  cursor: default;
+}
+
+.message-image-model:disabled {
+  color: var(--muted);
   cursor: default;
 }
 
