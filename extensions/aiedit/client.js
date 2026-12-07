@@ -357,6 +357,36 @@ export function createComponent(api) {
         api.activity.begin(ACTIVITY, { slow: true });
         const removeCancel = api.activity.registerCancel(() => controller.abort());
         const tools = toolDefinitions();
+        const runTool = call => {
+          if (call.executed) return;
+          call.executed = true;
+          let result = '';
+          try {
+            const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
+            result = executeTool(call.name, args, this.workspace()).result;
+          } catch (error) {
+            result = `Error: ${error?.message || 'Tool failed'}`;
+          }
+          call.result = result;
+          if (call.itemIndex >= 0) {
+            const item = this.timeline[call.itemIndex];
+            if (item) {
+              item.result = result;
+              item.status = result.startsWith('Error:') ? 'Failed' : 'Done';
+            }
+          }
+        };
+        const runReadyTool = call => {
+          if (call.executed || !call.name) return;
+          const raw = call.arguments.trim();
+          if (!raw) return;
+          try {
+            JSON.parse(raw);
+          } catch {
+            return;
+          }
+          runTool(call);
+        };
         try {
           let rounds = 0;
           while (!controller.signal.aborted) {
@@ -374,51 +404,97 @@ export function createComponent(api) {
               { role: 'system', content: this.prompt },
               ...requestMessages(this.conversation)
             ], initialImage);
-            await api.generate.stream(messages, {
-              signal: controller.signal,
-              tools,
-              llmRequestType: 'aiedit',
-              onEvent: event => {
-                if (controller.signal.aborted || this.conversation !== runConversation) return;
-                if (event.type === 'delta') {
-                  roundText += event.text;
-                  this.appendLive('text', event.text);
-                  this.scrollChat();
-                  return;
-                }
-                if (event.type === 'reasoning') {
-                  roundReasoning += event.text;
-                  this.appendLive('reasoning', event.text);
-                  this.scrollChat();
-                  return;
-                }
-                if (event.type === 'tool_call') {
-                  const index = Number.isInteger(event.index) ? event.index : 0;
-                  let call = pending.get(index);
-                  if (!call) {
-                    call = { index, id: '', name: '', arguments: '' };
-                    pending.set(index, call);
-                  }
-                  if (typeof event.id === 'string' && event.id) call.id = event.id;
-                  if (typeof event.name === 'string' && event.name) call.name = event.name;
-                  if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
-                  return;
-                }
-                if (event.type === 'error') throw new Error(event.error || 'Generation failed');
+            const commitExecuted = () => {
+              if (this.conversation !== runConversation) return;
+              const calls = [...pending.values()]
+                .filter(call => call.name && call.executed)
+                .sort((left, right) => left.index - right.index);
+              if (calls.length === 0) return;
+              for (const call of calls) {
+                if (!call.id) call.id = `call-${Date.now()}-${++callCounter}`;
               }
-            });
-            if (controller.signal.aborted) break;
+              const assistant = { role: 'assistant', content: roundText || null };
+              if (roundReasoning.trim()) assistant.reasoning_content = roundReasoning;
+              assistant.tool_calls = calls.map(call => ({
+                id: call.id,
+                type: 'function',
+                function: { name: call.name, arguments: call.arguments || '{}' }
+              }));
+              this.conversation.push(assistant);
+              for (const call of calls) {
+                this.conversation.push({ role: 'tool', tool_call_id: call.id, content: call.result });
+              }
+              this.timeline = timelineFromConversation(this.conversation);
+            };
+            try {
+              await api.generate.stream(messages, {
+                signal: controller.signal,
+                tools,
+                llmRequestType: 'aiedit',
+                onEvent: event => {
+                  if (controller.signal.aborted || this.conversation !== runConversation) return;
+                  if (event.type === 'delta') {
+                    roundText += event.text;
+                    this.appendLive('text', event.text);
+                    this.scrollChat();
+                    return;
+                  }
+                  if (event.type === 'reasoning') {
+                    roundReasoning += event.text;
+                    this.appendLive('reasoning', event.text);
+                    this.scrollChat();
+                    return;
+                  }
+                  if (event.type === 'tool_call') {
+                    const index = Number.isInteger(event.index) ? event.index : 0;
+                    let call = pending.get(index);
+                    if (!call) {
+                      call = { index, id: '', name: '', arguments: '', executed: false, result: '', itemIndex: -1 };
+                      pending.set(index, call);
+                    }
+                    if (typeof event.id === 'string' && event.id) call.id = event.id;
+                    if (typeof event.name === 'string' && event.name) call.name = event.name;
+                    if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
+                    if (call.name) {
+                      if (call.itemIndex < 0) {
+                        call.itemIndex = this.timeline.length;
+                        this.timeline.push({ type: 'tool', callId: call.id, name: call.name, arguments: call.arguments, result: '', status: 'Running' });
+                      } else {
+                        const item = this.timeline[call.itemIndex];
+                        if (item) {
+                          item.callId = call.id;
+                          item.name = call.name;
+                          item.arguments = call.arguments;
+                        }
+                      }
+                      runReadyTool(call);
+                    }
+                    this.scrollChat();
+                    return;
+                  }
+                  if (event.type === 'error') throw new Error(event.error || 'Generation failed');
+                }
+              });
+            } catch (error) {
+              commitExecuted();
+              throw error;
+            }
+            if (controller.signal.aborted) {
+              commitExecuted();
+              break;
+            }
             if (String(this.loadedCharacterId || this.characterId || '') !== runCharacterId) break;
 
             const calls = [...pending.values()]
               .filter(call => call.name)
               .sort((left, right) => left.index - right.index);
+            for (const call of calls) {
+              if (!call.id) call.id = `call-${Date.now()}-${++callCounter}`;
+              runTool(call);
+            }
             const assistant = { role: 'assistant', content: roundText || (calls.length ? null : '') };
             if (roundReasoning.trim()) assistant.reasoning_content = roundReasoning;
             if (calls.length) {
-              for (const call of calls) {
-                if (!call.id) call.id = `call-${Date.now()}-${++callCounter}`;
-              }
               assistant.tool_calls = calls.map(call => ({
                 id: call.id,
                 type: 'function',
@@ -426,20 +502,11 @@ export function createComponent(api) {
               }));
             }
             if (roundText || roundReasoning || calls.length) this.conversation.push(assistant);
+            for (const call of calls) {
+              this.conversation.push({ role: 'tool', tool_call_id: call.id, content: call.result });
+            }
             this.timeline = timelineFromConversation(this.conversation);
             if (calls.length === 0) break;
-
-            for (const call of calls) {
-              let result = '';
-              try {
-                const args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
-                result = executeTool(call.name, args, this.workspace()).result;
-              } catch (error) {
-                result = `Error: ${error?.message || 'Tool failed'}`;
-              }
-              this.conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
-              this.timeline = timelineFromConversation(this.conversation);
-            }
             this.scrollChat();
           }
         } catch (error) {

@@ -153,6 +153,69 @@ test('writes card files during a run and persists the conversation', async () =>
   }
 });
 
+test('shows and runs each tool call before the stream ends', async () => {
+  const env = createBrowserEnvironment();
+  const encoder = new TextEncoder();
+  let stream;
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return new Response(new ReadableStream({
+        start(controller) {
+          stream = controller;
+        }
+      }), { headers: { 'content-type': 'application/x-ndjson' } });
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Done.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.input = 'Rewrite it live.';
+    const sending = app.send();
+    await harness.settle();
+    assert.ok(stream);
+    assert.equal(app.timeline.some(item => item.type === 'tool'), false);
+
+    stream.enqueue(encoder.encode(`${JSON.stringify({
+      type: 'tool_call',
+      index: 0,
+      id: 'call_0',
+      name: 'write_file',
+      argumentsDelta: '{"path":"character/description.txt","content":"Live."}'
+    })}\n`));
+    await harness.settle();
+
+    assert.equal(form.description, 'Live.');
+    assert.equal(app.running, true);
+    const live = app.timeline.find(item => item.type === 'tool');
+    assert.equal(live.name, 'write_file');
+    assert.equal(live.status, 'Done');
+    assert.equal(live.arguments, '{"path":"character/description.txt","content":"Live."}');
+
+    stream.enqueue(encoder.encode(`${JSON.stringify({ type: 'done', finishReason: 'tool_calls' })}\n`));
+    stream.close();
+    await sending;
+
+    assert.equal(app.error, '');
+    assert.equal(app.timeline.some(item => item.type === 'tool' && item.status === 'Done'), true);
+    assert.equal(app.timeline.at(-1).text, 'Done.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('keeps the system prompt stable across edits until the chat is cleared', async () => {
   const env = createBrowserEnvironment();
   let round = 0;
