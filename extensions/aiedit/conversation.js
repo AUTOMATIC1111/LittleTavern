@@ -59,23 +59,17 @@ export function timelineFromConversation(conversation) {
   return timeline;
 }
 
-const RECENT_TURNS = 3;
 const MAX_TOOL_RESULT = 8000;
-const OLD_TOOL_RESULT = 'Older tool output omitted. Read the file again if needed.';
-const STORED_TURNS = 6;
 
 export function requestMessages(conversation) {
   const list = Array.isArray(conversation) ? conversation : [];
-  const userIndices = [];
+  let lastUser = -1;
   list.forEach((message, index) => {
-    if (message?.role === 'user') userIndices.push(index);
+    if (message?.role === 'user') lastUser = index;
   });
-  const lastUser = userIndices.length > 0 ? userIndices[userIndices.length - 1] : -1;
-  const cutoff = userIndices.length > RECENT_TURNS ? userIndices[userIndices.length - RECENT_TURNS] : -1;
 
   return list.map((message, index) => {
     if (message?.role === 'tool') {
-      if (index < cutoff) return { ...message, content: OLD_TOOL_RESULT };
       const content = String(message.content ?? '');
       if (content.length > MAX_TOOL_RESULT) {
         return { ...message, content: `${content.slice(0, MAX_TOOL_RESULT)}\n... truncated` };
@@ -104,12 +98,7 @@ export function requestMessages(conversation) {
 
 export function storedConversation(conversation) {
   const list = Array.isArray(conversation) ? conversation : [];
-  const userIndices = [];
-  list.forEach((message, index) => {
-    if (message?.role === 'user') userIndices.push(index);
-  });
-  const cutoff = userIndices.length > STORED_TURNS ? userIndices[userIndices.length - STORED_TURNS] : -1;
-  return list.map((message, index) => {
+  return list.map(message => {
     if (message?.role === 'user' && Array.isArray(message.content)) {
       return { ...message, content: stripAvatarNote(textOnlyContent(message.content)) };
     }
@@ -118,7 +107,6 @@ export function storedConversation(conversation) {
       if (content !== message.content) return { ...message, content };
     }
     if (message?.role !== 'tool') return message;
-    if (index < cutoff) return { ...message, content: OLD_TOOL_RESULT };
     const content = String(message.content ?? '');
     if (content.length > MAX_TOOL_RESULT) return { ...message, content: `${content.slice(0, MAX_TOOL_RESULT)}\n... truncated` };
     return message;

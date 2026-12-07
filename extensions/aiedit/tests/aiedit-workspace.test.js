@@ -255,7 +255,7 @@ test('lists files with sizes', () => {
   assert.equal(entries.some(entry => entry.path.endsWith('first_mes.txt')), false);
 });
 
-test('stores text without avatar images and bounds old tool results', () => {
+test('stores text without avatar images and bounds oversized tool results', () => {
   const recent = [
     { role: 'user', content: [{ type: 'text', text: `Hello.\n\n${AVATAR_NOTE}` }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] },
     { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] },
@@ -277,7 +277,8 @@ test('stores text without avatar images and bounds old tool results', () => {
     { role: 'tool', tool_call_id: 'call_1', content: 'old result' }
   ];
   for (let index = 0; index < 7; index += 1) old.push({ role: 'user', content: `More ${index}` });
-  assert.equal(storedConversation(old)[2].content, 'Older tool output omitted. Read the file again if needed.');
+  assert.equal(storedConversation(old)[2].content, 'old result');
+  assert.equal(requestMessages(old)[2].content, 'old result');
   assert.equal(requestMessages(recent)[2].content.length < 9000, true);
 });
 
