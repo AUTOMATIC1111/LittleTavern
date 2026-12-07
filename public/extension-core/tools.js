@@ -53,7 +53,8 @@ function toolParameterRows(schema, prefix = '', depth = 0, rows = []) {
 }
 
 export function toolSelectionKey(tool) {
-  return tool?.group ? `group:${tool.group.id}` : `tool:${tool?.id ?? ''}`;
+  if (tool?.group && tool.group.individual !== true) return `group:${tool.group.id}`;
+  return `tool:${tool?.id ?? ''}`;
 }
 
 export function normalizeToolOverrides(value) {
@@ -135,10 +136,19 @@ export function registerTool(tool) {
     if (!isPlainObject(tool.group)) throw new Error('Tool group must be an object');
     const groupId = typeof tool.group.id === 'string' ? tool.group.id.trim() : '';
     if (!TOOL_GROUP_ID.test(groupId)) throw new Error('Tool group id must use lowercase letters, numbers, dashes, and underscores');
+    if (tool.group.individual !== undefined && typeof tool.group.individual !== 'boolean') {
+      throw new Error('Tool group individual must be a boolean');
+    }
     const groupName = typeof tool.group.name === 'string' && tool.group.name.trim() ? tool.group.name.trim() : groupId;
     const groupDescription = typeof tool.group.description === 'string' ? tool.group.description.trim() : '';
     const groupSummary = typeof tool.group.summary === 'string' ? tool.group.summary.trim() : '';
-    group = { id: groupId, name: groupName, description: groupDescription, summary: groupSummary };
+    group = {
+      id: groupId,
+      name: groupName,
+      description: groupDescription,
+      summary: groupSummary,
+      individual: tool.group.individual === true
+    };
   }
 
   if (registeredTools.some(item => item.id === id)) throw new Error(`Duplicate tool id: ${id}`);

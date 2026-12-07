@@ -1,0 +1,155 @@
+.mcp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.mcp-panel-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.mcp-panel-intro p {
+  margin: 0;
+  max-width: 48rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.mcp-panel-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+.mcp-section-label {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mcp-server-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.mcp-server {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.mcp-server-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.mcp-server-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mcp-server-chevron {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
+  opacity: 0.55;
+  transition: transform 0.15s ease;
+}
+
+.mcp-server-toggle.open .mcp-server-chevron {
+  transform: rotate(90deg);
+}
+
+.mcp-server-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.mcp-server-meta {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.mcp-server-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.mcp-server-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+.mcp-server-error {
+  margin: 0;
+}
+
+.mcp-server-tools {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.mcp-server-tools summary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mcp-server-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.mcp-server-tools summary::marker {
+  content: '';
+}
+
+.mcp-tools-chevron {
+  width: 0.8rem;
+  height: 0.8rem;
+  opacity: 0.55;
+  transition: transform 0.15s ease;
+}
+
+.mcp-server-tools[open] .mcp-tools-chevron {
+  transform: rotate(90deg);
+}
+
+.mcp-server-tools ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.mcp-server-tools li {
+  overflow-wrap: anywhere;
+}

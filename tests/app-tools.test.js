@@ -124,6 +124,59 @@ test('character selection writes an override without changing global state', asy
   }
 });
 
+test('keeps individual groups grouped while selecting each tool separately', async () => {
+  registerTool({
+    id: 'mcp_one',
+    name: 'mcp_one',
+    description: 'First MCP tool.',
+    group: { id: 'mcp', name: 'MCP', individual: true },
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  registerTool({
+    id: 'mcp_two',
+    name: 'mcp_two',
+    description: 'Second MCP tool.',
+    group: { id: 'mcp', name: 'MCP', individual: true },
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/tools', request => request.json);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.toolsDraft = { mcp_one: true, mcp_two: false };
+    app.toolOverrides = { 'tool:mcp_two': true };
+
+    const group = app.toolGroups.find(item => item.id === 'group:mcp');
+    assert.equal(group.individual, true);
+    const one = app.availableTools.find(tool => tool.id === 'mcp_one');
+    const two = app.availableTools.find(tool => tool.id === 'mcp_two');
+    assert.equal(app.toolSelection(one), 1);
+    assert.equal(app.toolSelection(two), 2);
+    assert.equal(app.isToolEnabled(one), true);
+    assert.equal(app.isToolEnabled(two), true);
+
+    await app.setToolSelection('mcp_two', 4);
+    await harness.settle();
+    const request = harness.request('PUT', '/api/tools');
+    assert.deepEqual(request.json, {
+      tools: { mcp_one: true, mcp_two: false },
+      characterId: 'iris',
+      overrides: {}
+    });
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('builds per-tool definition details and toggles them', async () => {
   registerStatsTools();
   const env = createBrowserEnvironment();

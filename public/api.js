@@ -187,8 +187,9 @@ import {
  *   tools whose calls must not run again after an edit; the user can redo them manually.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
- * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
- *   group id are enabled together with one checkbox in the Tools tab.
+ * @property {{id: string, name?: string, description?: string, summary?: string, individual?: boolean}} [group] Tools sharing a
+ *   group id are enabled together with one checkbox in the Tools tab. Set individual to true to keep the
+ *   group as a display section but give every tool its own availability picker and character override.
  * @property {boolean} [hidden] Hide this tool's calls and results in chat while still
  *   sending them to the model.
  * @property {boolean} [inline] Offer the tool as an inline macro written in reply text.

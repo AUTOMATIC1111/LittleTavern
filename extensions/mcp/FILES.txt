@@ -1,0 +1,10 @@
+manifest.json: extension manifest
+config.js: server config normalization, user HTTP filtering, line field parsing, tool naming, and MCP tool result formatting
+owner.js: server owner configuration file loading, validation caching, and public summaries
+protocol.js: MCP JSON-RPC client with streamable HTTP and stdio transports, initialization, tool listing, and calls
+client.js: settings definition and panel registration, owner server discovery, background tool discovery, and dynamic per-tool registration in individual groups
+panel.js: MCP settings draft with Global and Yours sections, accordion server headers, per-server and global refresh icons, changed field highlights, nested tools accordion, and server cards
+server.js: authenticated routes for owner summaries and listing and calling MCP server tools through cached connections
+style.css: MCP settings panel layout
+mcp.example.json: example server owner configuration to copy to mcp.json in the project root
+tests/mcp.test.js: config normalization, tool naming, result formatting, dynamic registration, owner rules, settings draft apply and revert, HTTP transport, and stdio transport tests

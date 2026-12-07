@@ -50,6 +50,7 @@ const SettingsFields = (await import('../public/components/settings-fields.js'))
 const ExtensionSettingsPanel = (await import('../public/components/extension-settings-panel.js')).default;
 const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
+const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
   for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable]) {
@@ -59,6 +60,10 @@ test('compiles the generated settings component templates', () => {
 
 test('compiles the quick sidebar view', () => {
   assert.doesNotThrow(() => compile(quickView));
+});
+
+test('compiles the tools view', () => {
+  assert.doesNotThrow(() => compile(toolsView));
 });
 
 test('compiles control branches with expressions joined by and', () => {

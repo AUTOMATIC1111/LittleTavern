@@ -1,0 +1,18 @@
+{
+  "servers": [
+    {
+      "id": "filesystem",
+      "name": "Filesystem",
+      "command": "npx -y @modelcontextprotocol/server-filesystem C:\\work",
+      "env": {}
+    },
+    {
+      "id": "remote",
+      "name": "Remote",
+      "url": "https://example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer replace-me"
+      }
+    }
+  ]
+}

@@ -190,7 +190,7 @@ export const extensionsMethods = {
   },
   async setToolGroupSelection(groupId, selection) {
     const group = this.toolGroups.find(item => item.id === groupId);
-    if (!group || group.selection === selection) return;
+    if (!group || group.individual || group.selection === selection) return;
     const characterId = this.selectedCharacter?.id ?? null;
     const canOverride = Boolean(characterId) && !this.selectedCharacter?.deleted;
     if ((selection === 2 || selection === 3) && !canOverride) return;
@@ -205,6 +205,23 @@ export const extensionsMethods = {
     delete overrides[group.id];
     await this.saveToolSelection(tools, overrides, characterId);
   },
+  async setToolSelection(toolId, selection) {
+    const tool = this.availableTools.find(item => item.id === toolId);
+    if (!tool || this.toolSelection(tool) === selection) return;
+    const characterId = this.selectedCharacter?.id ?? null;
+    const canOverride = Boolean(characterId) && !this.selectedCharacter?.deleted;
+    if ((selection === 2 || selection === 3) && !canOverride) return;
+    const key = toolSelectionKey(tool);
+    if (selection === 2 || selection === 3) {
+      const overrides = { ...this.toolOverrides, [key]: selection === 2 };
+      await this.saveToolSelection(this.toolsDraft, overrides, characterId);
+      return;
+    }
+    const tools = { ...this.toolsDraft, [tool.id]: selection === 1 };
+    const overrides = { ...this.toolOverrides };
+    delete overrides[key];
+    await this.saveToolSelection(tools, overrides, characterId);
+  },
   toggleToolDetails(toolId, kind) {
     const key = `${kind}:${toolId}`;
     this.toolDetailsOpen[key] = !this.toolDetailsOpen[key];
@@ -214,10 +231,15 @@ export const extensionsMethods = {
     if (typeof value === 'boolean') return value;
     return tool.group ? false : tool.enabledByDefault === true;
   },
+  toolSelection(tool) {
+    const override = this.toolOverrides[toolSelectionKey(tool)];
+    if (typeof override === 'boolean') return override ? 2 : 3;
+    return this.isToolGloballyEnabled(tool) ? 1 : 4;
+  },
   isToolEnabled(tool) {
     const override = this.toolOverrides[toolSelectionKey(tool)];
     if (typeof override === 'boolean') return override;
-    if (!tool.group) return this.isToolGloballyEnabled(tool);
+    if (!tool.group || tool.group.individual === true) return this.isToolGloballyEnabled(tool);
     const group = this.toolGroups.find(item => item.id === `group:${tool.group.id}`);
     return Boolean(group?.enabled);
   },
@@ -350,6 +372,7 @@ export const extensionsComputed = {
         group = {
           id,
           grouped: Boolean(tool.group),
+          individual: Boolean(tool.group && tool.group.individual === true),
           inline: !tool.group && tool.inline === true,
           name: tool.group?.name || tool.name,
           summary: tool.group ? (tool.group.summary || '') : (tool.summary || tool.description),
