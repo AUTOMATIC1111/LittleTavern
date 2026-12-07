@@ -417,6 +417,11 @@
   box-shadow: 0 0 0 6px var(--warning-border);
 }
 
+.avatar-edit-wrap.drag-over > .avatar {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
 .avatar-remove {
   position: absolute;
   top: -6px;

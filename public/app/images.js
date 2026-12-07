@@ -7,7 +7,7 @@ import { assertChatWritable } from './guards.js';
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
 const reportedRemoteImageMetadata = new Set();
-const COMPOSER_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const IMAGE_FILE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_COMPOSER_IMAGES = 8;
 const MAX_COMPOSER_IMAGE_BYTES = 32 * 1024 * 1024;
 let composerImageKey = 0;
@@ -80,7 +80,7 @@ export const imagesMethods = {
     const images = Array.from(event.clipboardData?.items || [])
       .filter(item => item.kind === 'file')
       .map(item => item.getAsFile())
-      .filter(file => file && COMPOSER_IMAGE_TYPES.has(file.type));
+      .filter(file => file && IMAGE_FILE_TYPES.has(file.type));
     if (images.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -100,15 +100,36 @@ export const imagesMethods = {
     if (!this.composerCanAttach()) return false;
     if (!event?.target?.closest?.('.composer')) return false;
     const list = Array.from(files || []);
-    if (!list.some(file => file && COMPOSER_IMAGE_TYPES.has(file.type))) return false;
+    if (!list.some(file => file && IMAGE_FILE_TYPES.has(file.type))) return false;
     this.addComposerImages(list);
+    return true;
+  },
+  avatarCanReplace() {
+    return Boolean(this.selectedCharacter && !this.selectedCharacter.deleted
+      && !this.extensionBusy && !this.characterEditSaving && !this.characterEditLoading);
+  },
+  onAvatarDragOver(event) {
+    this.avatarDragOver = this.avatarCanReplace()
+      && Array.from(event.dataTransfer?.types || []).includes('Files');
+  },
+  onAvatarDragLeave(event) {
+    if (event.currentTarget?.contains?.(event.relatedTarget)) return;
+    this.avatarDragOver = false;
+  },
+  handleAvatarImageDrop(files, event) {
+    this.avatarDragOver = false;
+    if (!event?.target?.closest?.('.avatar-editor')) return false;
+    const image = Array.from(files || []).find(file => file && IMAGE_FILE_TYPES.has(file.type));
+    if (!image) return false;
+    if (!this.avatarCanReplace()) return true;
+    this.stageCharacterAvatar(image);
     return true;
   },
   addComposerImages(files) {
     if (!this.composerCanAttach()) return;
     const list = Array.from(files || []).filter(file => file && typeof file.name === 'string');
     if (list.length === 0) return;
-    const images = list.filter(file => COMPOSER_IMAGE_TYPES.has(file.type));
+    const images = list.filter(file => IMAGE_FILE_TYPES.has(file.type));
     if (images.length === 0) {
       this.showToast({ type: 'error', title: 'Unsupported file', message: 'Attach a PNG, JPEG, or WebP image.' });
       return;

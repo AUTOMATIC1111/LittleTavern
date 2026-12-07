@@ -1,8 +1,8 @@
 <div class="character-edit-top">
   <div class="character-edit-head">
-    <div class="avatar-editor" :inert="selectedCharacter.deleted">
-      <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove, 'changed-field': avatarEditorChanged }">
-        <button type="button" class="avatar avatar-large avatar-button" :class="{ 'avatar-image': Boolean(avatarPreviewUrl), 'avatar-croppable': Boolean(avatarPreviewUrl) }" :disabled="extensionBusy" title="Upload avatar. Drag to position, scroll to zoom." aria-label="Upload avatar" @click="triggerAvatarUpload" @pointerdown="avatarCropPointerDown" @pointermove="avatarCropPointerMove" @pointerup="avatarCropPointerUp" @pointercancel="avatarCropPointerDrop" @lostpointercapture="avatarCropPointerDrop" @wheel="avatarCropWheel" @dragstart.prevent>
+    <div class="avatar-editor" :inert="selectedCharacter.deleted" @dragover="onAvatarDragOver" @dragleave="onAvatarDragLeave">
+      <div class="avatar-edit-wrap" :class="{ 'can-remove': avatarCanRemove, 'changed-field': avatarEditorChanged, 'drag-over': avatarDragOver }">
+        <button type="button" class="avatar avatar-large avatar-button" :class="{ 'avatar-image': Boolean(avatarPreviewUrl), 'avatar-croppable': Boolean(avatarPreviewUrl) }" :disabled="extensionBusy" title="Click or drop an image. Drag to position, scroll to zoom." aria-label="Upload avatar" @click="triggerAvatarUpload" @pointerdown="avatarCropPointerDown" @pointermove="avatarCropPointerMove" @pointerup="avatarCropPointerUp" @pointercancel="avatarCropPointerDrop" @lostpointercapture="avatarCropPointerDrop" @wheel="avatarCropWheel" @dragstart.prevent>
           <img v-if="avatarPreviewUrl" :src="avatarPreviewUrl" :style="characterAvatarCropStyle" @load="rememberImageSize" draggable="false" alt="">
           <template v-else>{{ initial(selectedCharacter.name) }}</template>
         </button>

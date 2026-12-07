@@ -169,6 +169,7 @@ export const appOptions = {
       avatarDrag: null,
       avatarPinch: null,
       avatarCropSuppressClick: false,
+      avatarDragOver: false,
       imageSizes: {},
       newCharacterName: '',
       characterEditId: null,

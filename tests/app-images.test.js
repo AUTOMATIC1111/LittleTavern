@@ -160,6 +160,26 @@ test('ignores unsupported composer files and removes image drafts', async () => 
   }
 });
 
+test('stages a dropped image as the character avatar', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    const image = new File([new Uint8Array([1, 2, 3])], 'portrait.png', { type: 'image/png' });
+    const avatarEvent = { target: { closest: selector => (selector === '.avatar-editor' ? {} : null) } };
+
+    assert.equal(app.handleAvatarImageDrop([image], avatarEvent), true);
+    assert.equal(app.avatarPendingFile, image);
+    assert.equal(app.avatarPendingUrl.startsWith('blob:'), true);
+
+    const elsewhere = { target: { closest: () => null } };
+    assert.equal(app.handleAvatarImageDrop([image], elsewhere), false);
+    assert.equal(app.handleAvatarImageDrop([new File(['plain'], 'notes.txt', { type: 'text/plain' })], avatarEvent), false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('keeps composer image drafts when uploading fails', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
