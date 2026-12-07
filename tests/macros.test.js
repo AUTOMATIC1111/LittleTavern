@@ -11,6 +11,7 @@ test('resolves basic utility and identity macros', () => {
   assert.equal(run.resolve('a{{space::2}}b'), 'a  b');
   assert.equal(run.resolve('a{{newline::2}}b'), 'a\n\nb');
   assert.equal(run.resolve('a{{noop}}b'), 'ab');
+  assert.equal(run.resolve('a{{original}}b'), 'ab');
   assert.equal(run.resolve('a{{// hidden}}b'), 'ab');
   assert.equal(run.resolve('a\n\n{{trim}}\n\nb'), 'ab');
 });

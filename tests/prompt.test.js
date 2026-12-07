@@ -180,6 +180,33 @@ test('appends post-history instructions after chat history', () => {
   ]);
 });
 
+test('strips the original macro from character prompt overrides', () => {
+  const character = {
+    name: 'Iris',
+    system_prompt: 'System {{original}}prompt.',
+    post_history_instructions: '{{original}}Stay as {{char}}.'
+  };
+  const messages = [{ is_user: false, mes: 'The radio is warm.' }];
+
+  const built = buildPromptWithSegments(character, 'Master', messages);
+  assert.equal(built.messages[0].content, 'System prompt.');
+  assert.deepEqual(built.messages[built.messages.length - 1], { role: 'system', content: 'Stay as Iris.' });
+
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.system_prompt' },
+      { kind: 'chat' },
+      { kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions' }
+    ]
+  });
+  const rendered = buildPromptWithSegments(character, 'Master', messages, null, {
+    layout,
+    merge: { adjacent: 'keep', system: 'keep' }
+  });
+  assert.equal(rendered.messages[0].content, 'System prompt.');
+  assert.deepEqual(rendered.messages[rendered.messages.length - 1], { role: 'system', content: 'Stay as Iris.' });
+});
+
 test('builds ordered prompt segments with categories', () => {
   const character = {
     name: 'Iris',

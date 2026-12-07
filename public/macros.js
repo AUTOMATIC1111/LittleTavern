@@ -22,6 +22,7 @@ export const MACRO_NAMES = new Set([
   'space',
   'newline',
   'noop',
+  'original',
   'trim',
   '//',
   'comment',
@@ -341,7 +342,7 @@ export class MacroRun {
   }
 
   execute(name, rawArgs) {
-    if (name === 'noop' || name === 'trim' || name === '//' || name === 'comment') return '';
+    if (name === 'noop' || name === 'original' || name === 'trim' || name === '//' || name === 'comment') return '';
     if (name === 'user') return this.userName;
     if (name === 'char') return this.characterName;
 

@@ -14,7 +14,7 @@ card-import.test.js: PNG and JSON card parsing and depth prompt tests
 parser.test.js: markdown escaping and rendering tests
 html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 prompt.test.js: prompt assembly, inline definitions, image-only input, and author note depth tests
-macros.test.js: macro resolution, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
+macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
 instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
