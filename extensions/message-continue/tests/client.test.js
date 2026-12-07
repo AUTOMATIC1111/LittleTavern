@@ -269,6 +269,7 @@ test('flattens split text parts when continuing a plain message', async () => {
     const message = app.messages[0];
     assert.equal(message.mes, "Chat'sended. Again.");
     assert.equal(message.extra.parts, undefined);
+    assert.equal(message.extra.reasoning, 'Continue the sentence.');
   } finally {
     await handle.close();
     await harness.dispose();
@@ -342,6 +343,8 @@ test('preserves prior swipe metadata when continuing imported chats', async () =
     assert.equal(message.swipe_info[1].extra.reasoning, reasoning);
     assert.equal(message.swipe_info[1].extra.model, 'old-model');
     assert.deepEqual(message.swipe_info[1].extra.parts.map(part => part.type), ['reasoning', 'text']);
+    assert.equal(message.extra.reasoning, reasoning);
+    assert.equal(message.swipe_info[2].extra.reasoning, reasoning);
   } finally {
     await handle.close();
     await harness.dispose();

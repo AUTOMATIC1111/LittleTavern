@@ -39,6 +39,36 @@ export function rememberTokenCount(key, value) {
   }
 }
 
+export function buildPromptLines(sections) {
+  const list = Array.isArray(sections) ? sections : [];
+  const lines = [];
+  let parts = [];
+  let previousRole = '';
+  const finish = fallbackRole => {
+    const first = parts.find(part => part.template !== true) || parts[0];
+    const role = first?.role || fallbackRole || previousRole || '';
+    previousRole = role;
+    lines.push({ role, parts });
+    parts = [];
+  };
+  for (const section of list) {
+    if (!section || typeof section.text !== 'string') continue;
+    const pieces = section.text.split('\n');
+    pieces.forEach((piece, index) => {
+      if (piece) {
+        parts.push({
+          text: piece,
+          role: section.role || '',
+          template: section.template === true
+        });
+      }
+      if (index < pieces.length - 1) finish(section.role || '');
+    });
+  }
+  if (parts.length > 0) finish('');
+  return lines;
+}
+
 function categoryInfo(category) {
   return CATEGORIES[category] || FALLBACK_CATEGORY;
 }
@@ -653,7 +683,11 @@ export async function setup(api, extension) {
           </div>
         </details>
 
-        <details class="context-raw">
+        <details v-if="rawPromptText !== null" class="context-raw">
+          <summary>Raw prompt text</summary>
+          <pre class="context-prompt-text"><span v-for="(line, index) in promptLines" :key="index" class="context-prompt-line" :class="line.role ? 'context-prompt-role-' + line.role : ''"><span v-for="(part, partIndex) in line.parts" :key="partIndex" class="context-prompt-part" :class="[part.role ? 'context-prompt-role-' + part.role : '', { 'context-prompt-template': part.template }]">{{ part.text }}</span></span><template v-if="promptLines.length === 0">{{ rawPromptText }}</template></pre>
+        </details>
+        <details v-else class="context-raw">
           <summary>Raw prompt JSON</summary>
           <pre>{{ rawJson }}</pre>
         </details>
@@ -749,6 +783,17 @@ export async function setup(api, extension) {
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
+      },
+      rawPromptText() {
+        const value = this.context?.promptText;
+        return typeof value === 'string' ? value : null;
+      },
+      promptSections() {
+        const value = this.context?.promptTextSections;
+        return Array.isArray(value) ? value : [];
+      },
+      promptLines() {
+        return buildPromptLines(this.promptSections);
       },
       rawTotal() {
         let total = 0;

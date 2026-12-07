@@ -140,3 +140,31 @@ test('deleting the active connection discards its quick drafts', async () => {
     await harness.dispose();
   }
 });
+
+test('includes the selected template in text backend payloads', async () => {
+  const environment = createBrowserEnvironment();
+  environment.route('GET', '/api/backends', () => ({
+    backends: [
+      { id: 'generic', kind: 'chat', name: 'Generic', requestParameters: [], connectionOptions: [], supportsModelListing: false },
+      { id: 'openai-text', kind: 'text', name: 'OpenAI text', requestParameters: [], connectionOptions: [], supportsModelListing: true, supportsTemplateProbe: false }
+    ]
+  }));
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    app.startNewProvider();
+    app.providerForm.type = 'openai-text';
+    app.providerForm.baseUrl = 'http://text.test/v1';
+    app.providerForm.template = 'alpaca';
+    const built = app.buildProviderPayload();
+    assert.equal(built.payload.type, 'openai-text');
+    assert.equal(built.payload.template, 'alpaca');
+
+    app.providerForm.type = 'generic';
+    const generic = app.buildProviderPayload();
+    assert.equal(generic.payload.template, undefined);
+  } finally {
+    await harness.dispose();
+  }
+});

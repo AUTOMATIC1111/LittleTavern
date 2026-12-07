@@ -94,6 +94,7 @@ export const providersMethods = {
       defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
       options: { ...defaults, ...(provider.options || {}) },
       merge: normalizeMergeSettings(provider.merge),
+      template: provider.template || 'alpaca',
       clearApiKey: false
     };
     this.providerApiKeyDirty = false;
@@ -137,6 +138,10 @@ export const providersMethods = {
     this.providerTestError = '';
     this.providerForm.options = {};
     if (!backend) return;
+    if (backend.kind === 'text') {
+      if (!this.providerForm.template) this.providerForm.template = 'alpaca';
+      this.ensureInstructTemplates();
+    }
     if (!this.providerForm.baseUrl.trim() && backend.defaultBaseUrl) {
       this.providerForm.baseUrl = backend.defaultBaseUrl;
     }
@@ -242,6 +247,7 @@ export const providersMethods = {
       defaultParams,
       merge: normalizeMergeSettings(this.providerForm.merge)
     };
+    if (this.selectedBackend?.kind === 'text') payload.template = this.providerForm.template || 'alpaca';
     const options = {};
     for (const option of this.providerConnectionOptions) {
       options[option.name] = this.providerForm.options?.[option.name] === true;
@@ -367,6 +373,7 @@ export const providersMethods = {
     try {
       await this.loadBackends();
       await this.loadProviders();
+      await this.loadInstructTemplates();
       if (this.providers.length > 0) {
         const preferred = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
         this.editProvider(preferred);
@@ -447,7 +454,8 @@ export const providersComputed = {
       defaultModel: false,
       defaultParams: false,
       options: false,
-      merge: false
+      merge: false,
+      template: false
     };
     if (this.providerOriginalId === null) return changes;
 
@@ -460,6 +468,8 @@ export const providersComputed = {
     changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
     changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
     changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
+    changes.template = this.selectedBackend?.kind === 'text'
+      && (form.template || 'alpaca') !== (stored.template || 'alpaca');
 
     const formMerge = normalizeMergeSettings(form.merge);
     const storedMerge = normalizeMergeSettings(stored.merge);
@@ -489,7 +499,32 @@ export const providersComputed = {
     if (this.providerOriginalId === null) return true;
     return Object.values(this.providerFieldChanges).some(Boolean);
   },
+  activeProviderBackend() {
+    const provider = this.currentTokenProvider();
+    return this.backends.find(backend => backend.id === (provider?.type || 'generic')) || null;
+  },
+  activeProviderIsText() {
+    return this.activeProviderBackend?.kind === 'text';
+  },
+  activeProviderToolSupport() {
+    const backend = this.activeProviderBackend;
+    if (!backend) return { supported: true, reason: '' };
+    const supported = typeof backend.supportsTools === 'boolean'
+      ? backend.supportsTools
+      : backend.kind !== 'text';
+    if (supported) return { supported: true, reason: '' };
+    const reason = typeof backend.toolsUnsupportedReason === 'string' && backend.toolsUnsupportedReason.trim()
+      ? backend.toolsUnsupportedReason.trim()
+      : (backend.kind === 'text'
+        ? 'Function tools are not implemented for text completion.'
+        : 'This backend does not currently support function tools.');
+    return { supported: false, reason };
+  },
+  activeProviderSupportsTools() {
+    return this.activeProviderToolSupport.supported;
+  },
   activeProviderMerge() {
+    if (this.activeProviderIsText) return { adjacent: 'keep', system: 'keep' };
     return normalizeMergeSettings(this.currentTokenProvider()?.merge);
   },
 };
@@ -497,6 +532,9 @@ export const providersComputed = {
 export const providersWatch = {
   activeProviderId() {
     this.scheduleCharacterTokenCounts(0);
+  },
+  activeProviderIsText(value) {
+    if (!value && this.activeTab === 'templates') this.activeTab = 'chat';
   },
   providers() {
     this.scheduleCharacterTokenCounts(0);

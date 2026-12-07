@@ -353,3 +353,42 @@
   font-size: 0.72rem;
   line-height: 1.45;
 }
+
+.context-raw .context-prompt-text {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+
+.context-prompt-line {
+  --prompt-role: var(--muted);
+  display: block;
+  min-height: 1.45em;
+  background: var(--bg);
+  background: color-mix(in srgb, var(--prompt-role) 18%, var(--bg));
+  border-radius: 2px;
+}
+
+.context-prompt-part {
+  --prompt-role: var(--muted);
+  background: var(--bg);
+  background: color-mix(in srgb, var(--prompt-role) 18%, var(--bg));
+  border-radius: 2px;
+}
+
+.context-prompt-role-system {
+  --prompt-role: #7aa2f7;
+}
+
+.context-prompt-role-user {
+  --prompt-role: #9ece6a;
+}
+
+.context-prompt-role-assistant {
+  --prompt-role: #ff9e64;
+}
+
+.context-prompt-template {
+  color: var(--muted);
+}

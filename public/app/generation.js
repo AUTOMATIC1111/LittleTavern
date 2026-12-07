@@ -503,6 +503,7 @@ export const generationMethods = {
         targetIndex: swipeIndex
       });
       requestOptions.llmRequestType = 'chat';
+      if (this.isGroupChat) requestOptions.group = true;
       if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
       this.generationStartedAt = new Date().toISOString();
 

@@ -1,0 +1,5 @@
+{
+  "name": "llama.cpp text backend",
+  "version": "1.0.0",
+  "description": "Text completion backend for llama.cpp with prompt template probing and token counting."
+}

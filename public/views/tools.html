@@ -1,7 +1,8 @@
 <section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
   <div class="tab-scroll">
+    <p v-if="!activeProviderToolSupport.supported" class="muted tool-text-provider-note">{{ activeProviderToolSupport.reason }} Inline tools and macros still work.</p>
     <div v-if="toolGroups.length" class="extension-list">
-      <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped }">
+      <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped, 'tool-unavailable': !group.grouped && !group.inline && !activeProviderToolSupport.supported }" :title="!group.grouped && !group.inline && !activeProviderToolSupport.supported ? activeProviderToolSupport.reason : null">
         <div class="tool-group-head">
           <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span><span v-if="!group.grouped" class="tool-detail-pills">
             <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">definitions</button>
@@ -25,7 +26,7 @@
             :json-open="Boolean(toolDetailsOpen['json:' + group.tools[0].id])"
           ></tool-definition>
         </template>
-        <div v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry">
+        <div v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry" :class="{ 'tool-unavailable': !tool.inline && !activeProviderToolSupport.supported }" :title="!tool.inline && !activeProviderToolSupport.supported ? activeProviderToolSupport.reason : null">
           <div class="extension-tool-line">
             <span class="extension-tool-name">{{ tool.name }}<span v-if="tool.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
             <span class="tool-detail-pills">

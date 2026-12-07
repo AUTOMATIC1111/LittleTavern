@@ -774,3 +774,77 @@ test('sends an image-only composer message as prompt image parts', async () => {
     await harness.dispose();
   }
 });
+
+test('builds raw prompt text for the message context in text mode', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [{
+      id: 'raw',
+      name: 'Raw',
+      builtin: false,
+      template: {
+        name: 'Raw',
+        input_sequence: 'U<',
+        input_suffix: '>U',
+        output_sequence: 'A<',
+        output_suffix: '>A',
+        system_sequence: 'S<',
+        system_suffix: '>S',
+        story_string_prefix: 'S<',
+        story_string_suffix: '>S',
+        wrap: false,
+        macro: false
+      }
+    }],
+    active: 'raw'
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.backends = [{ id: 'openai-text', kind: 'text' }];
+    app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
+    app.activeProviderId = 'txt';
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+
+    const context = await app.extensionBuildMessageContext(0);
+    assert.equal(typeof context.promptText, 'string');
+    assert.match(context.promptText, /U<Hi\.>U/);
+    assert.match(context.promptText, /A<$/);
+    assert.equal(context.promptText.includes('<|im_start|>'), false);
+    assert.equal(Array.isArray(context.promptTextSections), true);
+    assert.equal(context.promptTextSections.map(section => section.text).join(''), context.promptText);
+    assert.equal(context.promptTextSections.some(section => section.template === true), true);
+    assert.equal(context.promptTextSections.some(section => section.role === 'user' && section.template === false), true);
+
+    const continued = await app.extensionBuildMessageContext(0, { textContinuation: true });
+    assert.equal(continued.promptText, context.promptText.replace(/>UA<$/, ''));
+    assert.equal(continued.messages.length, context.messages.length);
+
+    const drafted = await app.extensionBuildMessageContext(0, {
+      textContinuation: true,
+      continuationUser: true,
+      continuationText: 'And then'
+    });
+    assert.equal(drafted.messages.length, context.messages.length + 1);
+    assert.equal(drafted.messages.at(-1).content, 'And then');
+    assert.match(drafted.promptText, /And then$/);
+
+    const impersonated = await app.extensionBuildMessageContext(0, {
+      textContinuation: true,
+      continuationUser: true,
+      continuationText: ''
+    });
+    assert.equal(impersonated.messages.length, context.messages.length + 1);
+    assert.equal(impersonated.messages.at(-1).content, '');
+    assert.equal(impersonated.promptText, continued.promptText);
+
+    app.backends = [{ id: 'generic' }];
+    app.providers = [{ id: 'chat', type: 'generic' }];
+    app.activeProviderId = 'chat';
+    const chatContext = await app.extensionBuildMessageContext(0);
+    assert.equal(chatContext.promptText, null);
+  } finally {
+    await harness.dispose();
+  }
+});

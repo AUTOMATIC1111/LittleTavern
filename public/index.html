@@ -61,6 +61,7 @@
           <!-- @include /views/tools.html -->
 
           <!-- @include /views/context-builder.html -->
+          <!-- @include /views/templates.html -->
 
           <section v-for="tab in visibleExtensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab">
             <component :is="tab.component"></component>

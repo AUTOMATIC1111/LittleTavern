@@ -69,6 +69,10 @@
   cursor: default;
 }
 
+.tool-unavailable {
+  opacity: 0.5;
+}
+
 .tool-group-head {
   display: flex;
   flex-wrap: wrap;

@@ -5,7 +5,9 @@ storage.test.js: storage format, revision, backup, and path tests
 group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, and aggregate deletion tests
 group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
 providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
-backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
+providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
+reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
+backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, and llama.cpp token counting tests
 library.test.js: character, chat, card import, author note, export, and avatar tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
@@ -15,6 +17,9 @@ prompt.test.js: prompt assembly, inline definitions, image-only input, and autho
 macros.test.js: macro resolution, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 context.test.js: context builder normalization, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
+instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
+instruct-templates.test.js: instruct template storage, built-in listing, import, export, override, and deletion tests
+app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
 app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, extension block adoption, and extension wrapper prompt editing and revert tests
 extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks and unsaved discard confirmation tests
@@ -40,7 +45,7 @@ inline-tools.test.js: macro definition generation, named-tag JSON and bare one-v
 app-session.test.js: headless app session, same-chat click reuse, and streamed generation tests
 app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
-app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, abort, stream error, and save conflict tests
+app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, abort, stream error, and save conflict tests
 app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
 app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
 index-template.test.js: app template tag balance test

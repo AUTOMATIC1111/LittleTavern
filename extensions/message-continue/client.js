@@ -55,6 +55,9 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   }
 
   const extra = isPlainObject(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
+  const previousReasoning = typeof extra.reasoning === 'string'
+    ? extra.reasoning.trim()
+    : (typeof extra.reasoning_content === 'string' ? extra.reasoning_content.trim() : '');
   delete extra.reasoning;
   delete extra.reasoning_content;
   delete extra.model;
@@ -70,7 +73,14 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   delete extra.rawResponse;
   delete extra.logprobs;
 
-  if (reasoning) extra.reasoning = reasoning;
+  const nextReasoning = typeof reasoning === 'string' ? reasoning.trim() : '';
+  if (previousReasoning && nextReasoning && nextReasoning !== previousReasoning) {
+    extra.reasoning = nextReasoning.startsWith(previousReasoning)
+      ? nextReasoning
+      : `${previousReasoning}\n\n${nextReasoning}`;
+  } else if (previousReasoning || nextReasoning) {
+    extra.reasoning = previousReasoning || nextReasoning;
+  }
   if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
   if (isPlainObject(meta.usage)) extra.usage = clonePlain(meta.usage);
   if (isPlainObject(meta.usageTotal)) extra.usageTotal = clonePlain(meta.usageTotal);
@@ -226,11 +236,14 @@ export function setup(api) {
     let startedAt = new Date().toISOString();
     try {
       const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
+      const template = api.context.activeInstructTemplate?.();
+      const unsupportedUserContinuation = target.is_user && template?.user_continuation_unsupported === true;
       const contextOptions = {
         includeTarget: true,
         mode: 'continue',
         skipStored: true,
-        generationExtra
+        generationExtra,
+        textContinuation: !unsupportedUserContinuation
       };
       if (lifecycle.text.trim()) {
         contextOptions.appendPrompt = lifecycle.text;
@@ -239,8 +252,10 @@ export function setup(api) {
       }
       const context = await api.context.forMessage(index, contextOptions);
       if (isPlainObject(context.generationExtra)) generationExtra = context.generationExtra;
+      const textMode = context.promptText !== null && context.promptText !== undefined;
+      const useTextContinuation = textMode && !unsupportedUserContinuation;
       const inlineTools = Array.isArray(context.inlineTools) ? context.inlineTools : [];
-      if (!target.is_user && context.tools.length > 0) {
+      if (!textMode && !target.is_user && context.tools.length > 0) {
         const hint = 'If you need to use tools in the continuation, use them.';
         const last = context.messages[context.messages.length - 1];
         if (last && typeof last.content === 'string') {
@@ -259,10 +274,12 @@ export function setup(api) {
         userName: context.userName,
         characterName: context.characterName
       };
+      if (useTextContinuation) promptContext.textContinuation = true;
       startedAt = new Date().toISOString();
       const runOptions = {
         signal: generationController.signal,
         llmRequestType: 'continue',
+        ...(useTextContinuation ? { textContinuation: true } : {}),
         onText(text) {
           state.text += text;
           appendPart(parts, { type: 'text', text });

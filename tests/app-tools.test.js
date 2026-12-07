@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { registerTool } from '../public/extension-core/tools.js';
+import { bindApp } from '../public/extension-core/services.js';
+import { api } from '../public/api.js';
 import { resetExtensionState } from './support/reset.js';
 
 beforeEach(() => {
@@ -141,6 +143,57 @@ test('builds per-tool definition details and toggles them', async () => {
     assert.equal(app.toolDetailsOpen['json:roll'], true);
     app.toggleToolDetails('roll', 'json');
     assert.equal(app.toolDetailsOpen['json:roll'], false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('reports tool support from the active backend through the API', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.backends = [{ id: 'openai-text', kind: 'text' }];
+    app.providers = [{ id: 'txt', type: 'openai-text' }];
+    app.activeProviderId = 'txt';
+    app.toolsLoaded = true;
+    app.toolsDraft = { roll: true };
+    bindApp(app);
+
+    assert.equal(app.activeProviderSupportsTools, false);
+    assert.deepEqual(app.activeProviderToolSupport, {
+      supported: false,
+      reason: 'Function tools are not implemented for text completion.'
+    });
+    assert.deepEqual(app.enabledToolDefinitions(), []);
+    assert.deepEqual(api.tools.support(), {
+      supported: false,
+      reason: 'Function tools are not implemented for text completion.'
+    });
+
+    app.backends = [{ id: 'generic', kind: 'chat', supportsTools: true }];
+    app.providers = [{ id: 'chat', type: 'generic' }];
+    app.activeProviderId = 'chat';
+    assert.equal(app.activeProviderSupportsTools, true);
+    assert.deepEqual(app.activeProviderToolSupport, { supported: true, reason: '' });
+    assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['roll']);
+    assert.deepEqual(api.tools.support(), { supported: true, reason: '' });
+
+    app.backends = [{
+      id: 'generic',
+      kind: 'chat',
+      supportsTools: false,
+      toolsUnsupportedReason: 'This server cannot call tools.'
+    }];
+    assert.deepEqual(app.activeProviderToolSupport, {
+      supported: false,
+      reason: 'This server cannot call tools.'
+    });
+    assert.deepEqual(api.tools.support(), {
+      supported: false,
+      reason: 'This server cannot call tools.'
+    });
   } finally {
     await harness.dispose();
   }

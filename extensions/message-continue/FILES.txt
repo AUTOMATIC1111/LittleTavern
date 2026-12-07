@@ -1,2 +1,2 @@
-client.js: message continue extension client, real and inline tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
-tests/client.test.js: chat blocker, tool availability, continuation rounds and tool parts, end chat, plain and split text, continuation handler, and swipe metadata tests
+client.js: message continue extension client, real and inline tool-capable continuation rounds, text completion open-turn continuation, prior reasoning preservation on new swipes, stored lorebook and text continuation prompt context, and streaming UI
+tests/client.test.js: chat blocker, tool availability, continuation rounds and tool parts, end chat, plain and split text, prior reasoning preservation, continuation handler, and swipe metadata tests

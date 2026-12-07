@@ -1,0 +1,570 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-providers-text-'));
+process.env.TAVERN_STORAGE = root;
+const providers = await import('../lib/providers.js');
+const probe = await import('../lib/instruct-probe.js');
+const instructTemplates = await import('../lib/instruct-templates.js');
+
+const user = { handle: 'text-user' };
+
+await instructTemplates.saveInstructTemplate(user, {
+  name: 'Test ChatML',
+  input_sequence: '<|im_start|>user\n',
+  input_suffix: '<|im_end|>\n',
+  output_sequence: '<|im_start|>assistant\n',
+  output_suffix: '<|im_end|>\n',
+  system_sequence: '<|im_start|>system\n',
+  system_suffix: '<|im_end|>\n',
+  story_string_prefix: '<|im_start|>system\n',
+  story_string_suffix: '<|im_end|>\n',
+  stop_sequence: '<|im_end|>',
+  wrap: false,
+  macro: true,
+  names_behavior: 'force',
+  sequences_as_stop_strings: true
+}, 'test-chatml');
+
+after(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+async function collect(iterator) {
+  const events = [];
+  for await (const event of iterator) events.push(event);
+  return events;
+}
+
+function sseResponse(chunks) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    }
+  });
+  return new Response(body, {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' }
+  });
+}
+
+test('renders a local template and sends an OpenAI text completion request', async () => {
+  await providers.saveProvider(user, 'text', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml',
+    makeDefault: true
+  });
+
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = { url, body: JSON.parse(options.body) };
+    return sseResponse([
+      'data: {"choices":[{"text":"Hello","index":0,"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"text":" world","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'system', name: 'System', content: 'Rules.' },
+      { role: 'user', name: 'Master', content: 'Hi.' }
+    ],
+    tools: [{ type: 'function', function: { name: 'x', parameters: {} } }]
+  }, { fetch: fakeFetch }));
+
+  assert.equal(captured.url, 'http://text.test/v1/completions');
+  assert.equal(captured.body.model, 'text-model');
+  assert.equal(captured.body.stream, true);
+  assert.equal(captured.body.messages, undefined);
+  assert.equal(captured.body.tools, undefined);
+  assert.equal(captured.body.stream_options, undefined);
+  assert.equal(captured.body.max_tokens, 1024);
+  assert.match(captured.body.prompt, /<\|im_start\|>system\nRules\.<\|im_end\|>/);
+  assert.match(captured.body.prompt, /<\|im_start\|>user\nHi\.<\|im_end\|>/);
+  assert.match(captured.body.prompt, /<\|im_start\|>assistant\n$/);
+  assert.ok(captured.body.stop.includes('<|im_end|>'));
+
+  const text = events.filter(event => event.type === 'delta').map(event => event.text).join('');
+  assert.equal(text, 'Hello world');
+  assert.equal(events.at(-1).type, 'done');
+  assert.equal(events.at(-1).finishReason, 'stop');
+});
+
+test('counts tokens from a rendered text prompt', async () => {
+  await providers.saveProvider(user, 'text', {
+    type: 'llamacpp-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml'
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    calls.push({ url, body: options.body ? JSON.parse(options.body) : null });
+    return new Response(JSON.stringify({ tokens: [1, 2, 3, 4] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await providers.countTokens(user, {
+    provider: 'text',
+    messages: [{ role: 'user', content: 'Hi.' }]
+  }, { fetch: fakeFetch });
+
+  assert.equal(result.count, 4);
+  assert.equal(calls[0].url, 'http://text.test/tokenize');
+  assert.match(calls[0].body.content, /<\|im_start\|>user\nHi\.<\|im_end\|>/);
+  assert.equal(calls[0].body.add_special, false);
+});
+
+test('reports text providers as not vision capable', async () => {
+  const result = await providers.getProviderVisionSupport(user);
+  assert.equal(result.vision, false);
+});
+
+test('uses the active template instead of the connection template', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Active Only',
+    input_sequence: 'U<',
+    input_suffix: '>U',
+    output_sequence: 'A<',
+    output_suffix: '>A',
+    system_sequence: 'S<',
+    system_suffix: '>S',
+    story_string_prefix: 'S<',
+    story_string_suffix: '>S',
+    wrap: false,
+    macro: false
+  }, 'active-only');
+  await instructTemplates.saveActiveInstructTemplate(user, 'active-only');
+
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = { url, body: JSON.parse(options.body) };
+    return sseResponse([
+      'data: {"choices":[{"text":"Hi","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+
+  await collect(providers.streamGenerate(user, {
+    provider: 'text',
+    messages: [{ role: 'user', content: 'Hi.' }]
+  }, { fetch: fakeFetch }));
+
+  assert.match(captured.body.prompt, /U<Hi\.>U/);
+  assert.match(captured.body.prompt, /A<$/);
+  assert.doesNotMatch(captured.body.prompt, /<\|im_start\|>/);
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('renders an open text completion turn for continuations', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Continuation',
+    input_sequence: 'U<',
+    input_suffix: '>U',
+    output_sequence: 'A<',
+    output_suffix: '>A',
+    last_input_sequence: 'LU<',
+    wrap: false,
+    macro: false
+  }, 'continuation-only');
+  await instructTemplates.saveActiveInstructTemplate(user, 'continuation-only');
+
+  const prompts = [];
+  const fakeFetch = async (url, options) => {
+    prompts.push(JSON.parse(options.body).prompt);
+    return sseResponse([
+      'data: {"choices":[{"text":"more","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hi.' },
+      { role: 'assistant', content: 'Hello.' }
+    ],
+    textContinuation: true
+  }, { fetch: fakeFetch }));
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hi.' },
+      { role: 'assistant', content: 'Hello.' },
+      { role: 'user', content: '' }
+    ],
+    textContinuation: true
+  }, { fetch: fakeFetch }));
+
+  assert.equal(prompts[0], 'LU<Hi.>UA<Hello.');
+  assert.equal(prompts[1], 'U<Hi.>UA<Hello.>ALU<');
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('streams text between reasoning markers as reasoning', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Reasoning',
+    input_sequence: 'U<',
+    input_suffix: '>U',
+    output_sequence: 'A<',
+    output_suffix: '>A',
+    reasoning_start: '[think]',
+    reasoning_end: '[/think]',
+    wrap: false,
+    macro: false
+  }, 'reasoning-only');
+  await instructTemplates.saveActiveInstructTemplate(user, 'reasoning-only');
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"text":"Hello [thi","index":0,"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"text":"nk]plan[/think] answer","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi.' }]
+  }, { fetch: fakeFetch }));
+
+  assert.deepEqual(events.filter(event => event.type === 'delta').map(event => event.text), ['Hello ', ' answer']);
+  assert.deepEqual(events.filter(event => event.type === 'reasoning').map(event => event.text), ['plan']);
+  assert.equal(events.at(-1).type, 'done');
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('streams reasoning when generated prompt already opens reasoning', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Embedded reasoning',
+    input_sequence: '<|im_start|>user\n',
+    input_suffix: '<|im_end|>\n',
+    output_sequence: '<|im_start|>assistant\n',
+    output_suffix: '<|im_end|>\n',
+    reasoning_start: '<think>',
+    reasoning_end: '</think>',
+    wrap: false,
+    macro: false
+  }, 'embedded-reasoning');
+  await instructTemplates.saveActiveInstructTemplate(user, 'embedded-reasoning');
+  await providers.saveProvider(user, 'embedded-reasoning', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"text":"plan</thi","index":0,"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"text":"nk> answer","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    provider: 'embedded-reasoning',
+    messages: [{ role: 'user', content: 'Hi.' }]
+  }, { fetch: fakeFetch }));
+
+  assert.deepEqual(events.filter(event => event.type === 'reasoning').map(event => event.text), ['plan']);
+  assert.deepEqual(events.filter(event => event.type === 'delta').map(event => event.text), [' answer']);
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('restores embedded reasoning end token from native llama.cpp output', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Native embedded reasoning',
+    input_sequence: '<|im_start|>user\n',
+    input_suffix: '<|im_end|>\n',
+    output_sequence: '<|im_start|>assistant\n',
+    output_suffix: '<|im_end|>\n',
+    reasoning_start: '<think>',
+    reasoning_end: '</think>',
+    wrap: false,
+    macro: false
+  }, 'native-embedded-reasoning');
+  await instructTemplates.saveActiveInstructTemplate(user, 'native-embedded-reasoning');
+  await providers.saveProvider(user, 'native-embedded-reasoning', {
+    type: 'llamacpp-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model'
+  });
+
+  const calls = [];
+  const fakeFetch = async url => {
+    calls.push(url);
+    if (url.endsWith('/tokenize')) {
+      return new Response(JSON.stringify({ tokens: [248069] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url.endsWith('/completion')) {
+      return sseResponse([
+        'data: {"content":"plan","tokens":[1],"stop":false}\n\n',
+        'data: {"content":"","tokens":[248069],"stop":false}\n\n',
+        'data: {"content":" answer","tokens":[2],"stop":false}\n\n',
+        'data: {"content":"","tokens":[],"stop":true,"stop_type":"eos","tokens_evaluated":1,"tokens_predicted":2}\n\n'
+      ]);
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    provider: 'native-embedded-reasoning',
+    messages: [{ role: 'user', content: 'Hi.' }]
+  }, { fetch: fakeFetch }));
+
+  assert.ok(calls.some(url => url.endsWith('/completion')));
+  assert.ok(calls.some(url => url.endsWith('/tokenize')));
+  assert.deepEqual(events.filter(event => event.type === 'reasoning').map(event => event.text), ['plan']);
+  assert.deepEqual(events.filter(event => event.type === 'delta').map(event => event.text), [' answer']);
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('derives a local template from a probed server template', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'chatml' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        prompt += `<|im_start|>${message.role}\n${message.content}<|im_end|>\n`;
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.input_sequence, '<|im_start|>user\n');
+  assert.equal(result.template.input_suffix, '<|im_end|>\n');
+  assert.equal(result.template.output_sequence, '<|im_start|>assistant\n');
+  assert.equal(result.template.output_suffix, '<|im_end|>\n');
+  assert.equal(result.template.story_string_prefix, '');
+  assert.equal(result.template.story_string_suffix, '');
+  assert.equal(result.template.last_output_sequence, '');
+  assert.equal(result.template.stop_sequence, '<|im_end|>');
+});
+
+test('derives reasoning channel markers from rendered prompts', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'reasoning channel template' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        const reasoning = message.reasoning_content && Array.isArray(message.tool_calls)
+          ? `<|channel>thought\n${message.reasoning_content}<channel|>`
+          : '';
+        prompt += `<|im_start|>${message.role}\n${reasoning}${message.content ?? ''}<|im_end|>\n`;
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.reasoning_start, '<|channel>thought\n');
+  assert.equal(result.template.reasoning_end, '<channel|>');
+  assert.equal(result.template.include_past_reasoning, false);
+});
+
+test('derives generic reasoning markers from rendered prompts', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'generic template' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        const reasoning = message.reasoning_content
+          ? `<begin_reason>\n${message.reasoning_content}<end_reason>`
+          : '';
+        prompt += `<|im_start|>${message.role}\n${reasoning}${message.content ?? ''}<|im_end|>\n`;
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.reasoning_start, '<begin_reason>\n');
+  assert.equal(result.template.reasoning_end, '<end_reason>');
+  assert.equal(result.template.include_past_reasoning, true);
+});
+
+test('derives reasoning from empty markers embedded in assistant output', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'embedded reasoning template' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        const role = message.role;
+        const content = String(message.content ?? '').trim();
+        if (role === 'assistant') {
+          const reasoning = typeof message.reasoning_content === 'string' ? message.reasoning_content.trim() : '';
+          prompt += `<|im_start|>assistant\n<think>${reasoning}</think>${content}<|im_end|>\n`;
+        } else {
+          prompt += `<|im_start|>${role}\n${content}<|im_end|>\n`;
+        }
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n<think>';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.output_sequence, '<|im_start|>assistant\n');
+  assert.equal(result.template.last_output_sequence, '');
+  assert.equal(result.template.reasoning_start, '<think>');
+  assert.equal(result.template.reasoning_end, '</think>');
+  assert.equal(result.template.include_past_reasoning, true);
+});
+
+test('llama.cpp text backend reads props, applies a template, and counts tokens', async () => {
+  const llamacppText = (await import('../extensions/backend-llamacpp-text/backend.js')).default;
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    const pathName = new URL(url).pathname;
+    calls.push({ pathName, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null });
+    if (pathName.endsWith('/props')) {
+      return new Response(JSON.stringify({
+        model_path: '/models/test.gguf',
+        chat_template: '<|im_start|>',
+        chat_template_caps: { supports_system_role: true }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (pathName.endsWith('/apply-template')) {
+      const body = JSON.parse(options.body);
+      let prompt = '';
+      for (const message of body.messages) {
+        prompt += `<|im_start|>${message.role}\n${message.content}<|im_end|>\n`;
+      }
+      if (body.add_generation_prompt) prompt += '<|im_start|>assistant\n';
+      return new Response(JSON.stringify({ prompt }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (pathName.endsWith('/tokenize')) {
+      return new Response(JSON.stringify({ tokens: [1, 2, 3] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  const info = await llamacppText.getChatTemplateInfo({ config: { baseUrl: 'http://text.test/v1' }, fetchImpl: fakeFetch });
+  assert.equal(info.model, '/models/test.gguf');
+  assert.equal(info.source, '<|im_start|>');
+  assert.equal(info.caps.supports_system_role, true);
+
+  const prompt = await llamacppText.applyChatTemplate({
+    config: { baseUrl: 'http://text.test/v1' },
+    messages: [{ role: 'user', content: 'Hi.' }],
+    addGenerationPrompt: true,
+    fetchImpl: fakeFetch
+  });
+  assert.equal(prompt, '<|im_start|>user\nHi.<|im_end|>\n<|im_start|>assistant\n');
+
+  const count = await llamacppText.countTokens({
+    config: { baseUrl: 'http://text.test/v1' },
+    text: 'Hi.',
+    addSpecial: false,
+    fetchImpl: fakeFetch
+  });
+  assert.equal(count, 3);
+  assert.equal(calls.at(-1).pathName, '/tokenize');
+  assert.equal(calls.at(-1).body.add_special, false);
+});
+
+test('derives the dynamic system block inserted between assistant and user turns', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'dynamic' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (let index = 0; index < messages.length; index += 1) {
+        const message = messages[index];
+        prompt += `<|im_start|>${message.role}\n${message.content}<|im_end|>\n`;
+        if (message.role === 'assistant' && index < messages.length - 1) {
+          prompt += '<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n';
+        }
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.output_suffix, '<|im_end|>\n<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n');
+});
+
+test('derives a template name from a llama.cpp model path', async () => {
+  const backendFor = modelPath => ({
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'chatml', model: modelPath };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        prompt += `<|im_start|>${message.role}\n${message.content}<|im_end|>\n`;
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n';
+      return prompt;
+    }
+  });
+
+  const multipart = await probe.probeInstructTemplate({
+    backend: backendFor('/models/unsloth-Qwen4-35B-00001-of-00002.gguf'),
+    config: { baseUrl: 'http://text.test/v1' },
+    model: '',
+    fetchImpl: fetch
+  });
+  assert.equal(multipart.template.name, 'unsloth-Qwen4-35B');
+
+  const windows = await probe.probeInstructTemplate({
+    backend: backendFor('C:\\models\\My Model.gguf'),
+    config: { baseUrl: 'http://text.test/v1' },
+    model: '',
+    fetchImpl: fetch
+  });
+  assert.equal(windows.template.name, 'My Model');
+});

@@ -27,8 +27,10 @@ import {
   closeTemporaryTab as closeTemporaryTabService,
   buildMessageContext,
   getLifecyclePrompt,
+  getActiveInstructTemplate,
   openImagePreview,
   isToolEnabled,
+  toolsSupport,
   renderMarkdown,
   scrollToBottom,
   getComposerDraft,
@@ -257,6 +259,8 @@ import {
  * @property {boolean} targetIsUser Whether the target message is a user message.
  * @property {number} totalMessages Total messages in the open chat.
  * @property {Object} [generationExtra] Mutable prompt transform output to merge into the saved message extra.
+ * @property {string|null} [promptText] Rendered text completion prompt when the active backend uses text completion.
+ * @property {Object[]|null} [promptTextSections] Rendered prompt text sections with role and template flags.
  * @property {boolean} [stored] Whether the returned prompt came from saved extra.promptContext.
  */
 
@@ -804,7 +808,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object}} [options]
+     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {
@@ -825,6 +829,14 @@ export const api = Object.freeze({
     prompt(key) {
       if (typeof key !== 'string' || !key) throw new Error('prompt key is required');
       return getLifecyclePrompt(key);
+    },
+
+    /**
+     * Return the active instruct template, or null when no template is active.
+     * @returns {Object|null}
+     */
+    activeInstructTemplate() {
+      return getActiveInstructTemplate();
     },
 
     /**
@@ -930,9 +942,10 @@ export const api = Object.freeze({
      * callback receives the same normalized events as normal chat generation.
      * Pass an empty tools array to send the request without tools.
      * llmRequestType is required and selects the connection override
-     * configured for that type.
+     * configured for that type. Set textContinuation to true to keep the last
+     * text completion message open.
      * @param {Object[]} messages
-     * @param {{llmRequestType: string, signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, onEvent?: (event: Object) => void}} [options]
+     * @param {{llmRequestType: string, signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, textContinuation?: boolean, onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -952,6 +965,9 @@ export const api = Object.freeze({
       if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
         throw new Error('options.toolChoice must be auto, none, or required');
       }
+      if (options.textContinuation !== undefined && typeof options.textContinuation !== 'boolean') {
+        throw new Error('options.textContinuation must be a boolean');
+      }
       if (options.params !== undefined && (options.params === null || typeof options.params !== 'object' || Array.isArray(options.params))) {
         throw new Error('options.params must be an object');
       }
@@ -960,6 +976,7 @@ export const api = Object.freeze({
         mode: 'extension'
       });
       requestOptions.llmRequestType = llmRequestType;
+      if (options.textContinuation !== undefined) requestOptions.textContinuation = options.textContinuation;
       if (options.params !== undefined) {
         requestOptions.params = {
           ...(requestOptions.params && typeof requestOptions.params === 'object' && !Array.isArray(requestOptions.params) ? requestOptions.params : {}),
@@ -998,6 +1015,7 @@ export const api = Object.freeze({
      *   tools?: Object[],
      *   inlineTools?: Object[],
      *   toolChoice?: 'auto'|'none'|'required',
+     *   textContinuation?: boolean,
      *   maxRounds?: number,
      *   onText?: (text: string) => void,
      *   onReasoning?: (text: string) => void,
@@ -1044,6 +1062,9 @@ export const api = Object.freeze({
       if (options.toolChoice !== undefined && !['auto', 'none', 'required'].includes(options.toolChoice)) {
         throw new Error('options.toolChoice must be auto, none, or required');
       }
+      if (options.textContinuation !== undefined && typeof options.textContinuation !== 'boolean') {
+        throw new Error('options.textContinuation must be a boolean');
+      }
       if (options.maxRounds !== undefined && (!Number.isInteger(options.maxRounds) || options.maxRounds < 0)) {
         throw new Error('options.maxRounds must be a non-negative integer');
       }
@@ -1053,6 +1074,7 @@ export const api = Object.freeze({
         mode: 'extension'
       });
       requestOptions.llmRequestType = llmRequestType;
+      if (options.textContinuation !== undefined) requestOptions.textContinuation = options.textContinuation;
       if (Array.isArray(options.tools) && options.tools.length > 0) {
         requestOptions.tools = options.tools;
         if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
@@ -1258,6 +1280,16 @@ export const api = Object.freeze({
       const tool = registeredTools.find(item => item.id === key || item.name === key);
       if (!tool) return false;
       return isToolEnabled(tool);
+    },
+
+    /**
+     * Whether the active connection currently supports function tools, and
+     * why when it does not. Inline tools work regardless because they run from
+     * the reply text.
+     * @returns {{supported: boolean, reason: string}}
+     */
+    support() {
+      return toolsSupport();
     },
 
     /**

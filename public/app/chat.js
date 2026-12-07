@@ -869,6 +869,7 @@ export const chatMethods = {
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const targetMessage = options.targetMessage ?? null;
     const continuation = options.continuation === true;
+    const textContinuation = this.activeProviderIsText && options.textContinuation === true;
     const history = this.messages.slice(0, end);
     if (this.isGroupChat) await this.ensureGroupCards();
     const card = await this.ensureCharacterCard();
@@ -915,6 +916,16 @@ export const chatMethods = {
     const imageUrls = this.hasPromptImages(promptMessages) && await this.ensureVisionSupport()
       ? await this.resolvePromptImages(promptMessages)
       : new Map();
+    if (textContinuation && options.continuationUser === true) {
+      promptMessages.push({
+        name: this.activeUserName,
+        is_user: true,
+        is_system: false,
+        send_date: new Date().toISOString(),
+        mes: typeof options.continuationText === 'string' ? options.continuationText : '',
+        extra: {}
+      });
+    }
     let inputIndex = -1;
     if (options.inputIndexMode === 'last-user') {
       const last = promptMessages[promptMessages.length - 1];
@@ -925,14 +936,17 @@ export const chatMethods = {
       }
     }
     const append = [];
+    const appendBeforeContinuation = [];
     if (typeof options.appendPrompt === 'string' && options.appendPrompt.trim()) {
-      append.push({
+      const appendPrompt = {
         role: options.appendRole || 'user',
         text: options.appendPrompt,
         category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
-      });
+      };
+      if (textContinuation && options.continuationUser === true) appendBeforeContinuation.push(appendPrompt);
+      else if (!textContinuation) append.push(appendPrompt);
     }
-    if (continuation && this.effectiveContextDoc) {
+    if (!textContinuation && continuation && this.effectiveContextDoc) {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
@@ -950,7 +964,7 @@ export const chatMethods = {
     const instructionPrompts = contextPrompts
       .filter(prompt => prompt.append === true)
       .sort((left, right) => left.order - right.order);
-    for (const prompt of instructionPrompts) {
+    for (const prompt of (textContinuation ? [] : instructionPrompts)) {
       let included = true;
       if (typeof prompt.include === 'function') {
         try {
@@ -965,7 +979,7 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       append.push({ role: resolved.role, text: resolved.text, category: 'extension' });
     }
-    if (group && mode !== 'impersonate') {
+    if (!textContinuation && group && mode !== 'impersonate') {
       const speaker = lastSpeakerFromChain(historyChain, group.participants[0] || null);
       if (speaker) {
         const lifecycle = this.resolveLifecyclePrompt('group_current_speaker');
@@ -1020,6 +1034,7 @@ export const chatMethods = {
       merge: this.activeProviderMerge,
       inputIndex,
       append,
+      appendBeforeContinuation,
       inlineDefinitions,
       authorNotes: authorNotePlan.notes,
       suppressCharacterAuthorNote: authorNotePlan.suppressCharacter,
@@ -1028,6 +1043,7 @@ export const chatMethods = {
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,
       continuation: this.effectiveContextDoc ? false : continuation,
+      includeNames: this.activeProviderIsText,
       imageUrls,
       chatSeed: this.macroSeed()
     });
@@ -1075,12 +1091,18 @@ export const chatMethods = {
     const generationExtra = isPlainObjectValue(options.generationExtra)
       ? options.generationExtra
       : (['generation', 'continue'].includes(mode) ? {} : undefined);
+    const textContinuation = options.textContinuation === true;
 
     const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
     const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;
     if (options.skipStored !== true && stored && Array.isArray(stored.messages) && stored.messages.length > 0) {
+      const storedMessages = JSON.parse(JSON.stringify(stored.messages));
+      const storedContinuation = typeof stored.textContinuation === 'boolean'
+        ? stored.textContinuation
+        : textContinuation;
+      const promptData = await this.renderTextPromptData(storedMessages, { continuation: storedContinuation });
       return {
-        messages: JSON.parse(JSON.stringify(stored.messages)),
+        messages: storedMessages,
         segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
         tools: Array.isArray(stored.tools) ? JSON.parse(JSON.stringify(stored.tools)) : [],
         inlineTools: this.inlineTools,
@@ -1092,6 +1114,8 @@ export const chatMethods = {
         targetIsUser: Boolean(message.is_user),
         totalMessages: this.messages.length,
         generationExtra,
+        promptText: promptData ? promptData.text : null,
+        promptTextSections: promptData ? promptData.sections : null,
         stored: true
       };
     }
@@ -1127,7 +1151,10 @@ export const chatMethods = {
       appendRole: options.appendRole,
       appendCategory: options.appendCategory,
       appendMode: mode === 'inspect' ? 'generation' : mode,
-      skipPostHistory: options.skipPostHistory === true
+      skipPostHistory: options.skipPostHistory === true,
+      textContinuation,
+      continuationText: typeof options.continuationText === 'string' ? options.continuationText : '',
+      continuationUser: options.continuationUser === true
     });
     let tools = [];
     try {
@@ -1140,6 +1167,7 @@ export const chatMethods = {
       });
     } catch {}
 
+    const promptData = await this.renderTextPromptData(built.messages, { continuation: textContinuation });
     return {
       messages: built.messages,
       segments: built.segments,
@@ -1152,7 +1180,9 @@ export const chatMethods = {
       targetIndex: index,
       targetIsUser: Boolean(message.is_user),
       totalMessages: this.messages.length,
-      generationExtra
+      generationExtra,
+      promptText: promptData ? promptData.text : null,
+      promptTextSections: promptData ? promptData.sections : null
     };
   },
   async extensionCreateChat(options = {}) {

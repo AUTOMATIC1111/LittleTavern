@@ -8,26 +8,26 @@
           </select>
           <icon-button
             label="Add context builder"
-            class="is-bordered context-icon-button"
+            class="is-bordered is-lg context-icon-button"
             :disabled="contextSaving"
             @click="createContext"
           >+</icon-button>
           <icon-button
             icon="icon-rename"
             label="Rename context builder"
-            class="is-bordered context-icon-button"
+            class="is-bordered is-lg context-icon-button"
             :disabled="contextSaving || !contextOriginalName"
             @click="renameContext"
           ></icon-button>
           <icon-button
             icon="icon-delete"
             label="Delete context builder"
-            class="is-bordered context-icon-button"
+            class="is-bordered is-lg context-icon-button"
             :disabled="contextSaving || !contextOriginalName"
             @click="deleteContext"
           ></icon-button>
-          <button type="button" class="btn btn-secondary" @click="triggerContextImport">Import</button>
-          <button type="button" class="btn btn-secondary" @click="exportContext">Export</button>
+          <icon-button icon="icon-template-import" label="Import context builder" class="is-bordered is-lg context-icon-button" @click="triggerContextImport"></icon-button>
+          <icon-button icon="icon-template-export" label="Export context builder" class="is-bordered is-lg context-icon-button" @click="exportContext"></icon-button>
         </div>
         <div v-if="contextHasChanges" class="context-toolbar-right">
           <button type="button" class="btn btn-primary" :disabled="contextSaving" @click="applyContext">Apply</button>

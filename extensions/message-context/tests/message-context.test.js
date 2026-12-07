@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildContextMap,
+  buildPromptLines,
   buildResponseMap,
   cachedTokenCount,
   rememberTokenCount,
@@ -233,4 +234,36 @@ test('evicts the least recently used token count entries', () => {
   assert.equal(cachedTokenCount('key-0'), 0);
   assert.equal(cachedTokenCount('key-1'), undefined);
   assert.equal(cachedTokenCount('overflow'), 1);
+});
+
+test('splits raw prompt sections into full-width lines', () => {
+  const lines = buildPromptLines([
+    { text: 'A<', role: 'assistant', template: true },
+    { text: 'Hello\nworld', role: 'assistant', template: false },
+    { text: '>A\nU<', role: 'user', template: true },
+    { text: 'Hi', role: 'user', template: false }
+  ]);
+
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].role, 'assistant');
+  assert.deepEqual(lines[0].parts.map(part => part.text), ['A<', 'Hello']);
+  assert.equal(lines[1].role, 'assistant');
+  assert.deepEqual(lines[1].parts.map(part => part.text), ['world', '>A']);
+  assert.equal(lines[2].role, 'user');
+  assert.deepEqual(lines[2].parts.map(part => part.text), ['U<', 'Hi']);
+});
+
+test('keeps blank prompt lines as empty full-width lines', () => {
+  const lines = buildPromptLines([{ text: 'a\n\nb', role: 'system', template: false }]);
+  assert.deepEqual(lines.map(line => line.parts.map(part => part.text)), [['a'], [], ['b']]);
+  assert.equal(lines[1].role, 'system');
+});
+
+test('prefers the message role on a mixed template and message line', () => {
+  const lines = buildPromptLines([
+    { text: 'A<', role: 'assistant', template: true },
+    { text: 'Hi', role: 'user', template: false }
+  ]);
+  assert.equal(lines[0].role, 'user');
+  assert.deepEqual(lines[0].parts.map(part => part.role), ['assistant', 'user']);
 });

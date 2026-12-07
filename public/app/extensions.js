@@ -221,7 +221,11 @@ export const extensionsMethods = {
     const group = this.toolGroups.find(item => item.id === `group:${tool.group.id}`);
     return Boolean(group?.enabled);
   },
+  extensionToolsSupport() {
+    return { ...this.activeProviderToolSupport };
+  },
   enabledToolDefinitions(context = {}) {
+    if (!this.activeProviderSupportsTools) return [];
     const tools = this.availableTools
       .filter(tool => tool.core !== true && this.isToolEnabled(tool))
       .filter(tool => {

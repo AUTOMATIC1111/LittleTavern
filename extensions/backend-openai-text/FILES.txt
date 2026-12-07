@@ -1,0 +1,2 @@
+backend.js: OpenAI-compatible text completion backend, /v1/completions streaming, model listing, and text sampling parameters
+manifest.json: OpenAI-compatible text backend extension manifest

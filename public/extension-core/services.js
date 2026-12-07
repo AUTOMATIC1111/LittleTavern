@@ -105,6 +105,10 @@ export function getLifecyclePrompt(key) {
   return requireApp().extensionGetLifecyclePrompt(key);
 }
 
+export function getActiveInstructTemplate() {
+  return requireApp().extensionActiveInstructTemplate();
+}
+
 export function messageImageSrc(image) {
   return requireApp().extensionMessageImageSrc(image);
 }
@@ -119,6 +123,10 @@ export function openImagePreview(src, alt) {
 
 export function isToolEnabled(tool) {
   return requireApp().isToolEnabled(tool);
+}
+
+export function toolsSupport() {
+  return requireApp().extensionToolsSupport();
 }
 
 export function renderMarkdown(text) {

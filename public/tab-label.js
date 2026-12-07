@@ -5,6 +5,8 @@ const TAB_SHORT_LABELS = {
   characters: 'CHARS',
   connections: 'CONN',
   'context builder': 'CNTX',
+  templates: 'TMPL',
+  'text templates': 'TMPL',
   extensions: 'EXT',
   backgrounds: 'BCGR',
   "author's note": 'AUTH',

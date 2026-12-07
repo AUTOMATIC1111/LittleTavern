@@ -1,0 +1,2 @@
+backend.js: llama.cpp text completion backend, /v1/completions streaming, /props and /apply-template probing, /tokenize counting, model listing, and text sampling parameters
+manifest.json: llama.cpp text backend extension manifest

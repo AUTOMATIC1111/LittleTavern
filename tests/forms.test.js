@@ -82,6 +82,7 @@ test('creates a blank provider form', () => {
     defaultParams: '',
     options: {},
     merge: { adjacent: 'merge', system: 'user' },
+    template: 'alpaca',
     clearApiKey: false
   });
 });
