@@ -184,6 +184,136 @@ test('keeps meaningful leading whitespace when the tag is not at the start', asy
   }
 });
 
+test('moves the emotion tag into the message extra and merges the text', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
+    { label: 'joy', url: emotionUrl, mime: 'image/png' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl };
+  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
+  try {
+    handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [] });
+    await harness.settle();
+
+    app.streamingParts = [
+      { type: 'text', text: '<emotion>joy</emotion>\n\nHello.' },
+      { type: 'tool', inline: true, hidden: true, name: 'emotion', arguments: '{"emotion":"joy"}', data: { label: 'joy' } }
+    ];
+    const snapshot = app.generationSnapshot();
+    assert.equal(snapshot.text, 'Hello.');
+    assert.deepEqual(snapshot.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
+    assert.deepEqual(snapshot.parts, []);
+
+    app.finalizeAssistantMessage(snapshot);
+    const message = app.messages[0];
+    assert.equal(message.mes, 'Hello.');
+    assert.deepEqual(message.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
+    assert.equal(message.extra.parts, undefined);
+    assert.equal(app.messageAvatar(message), emotionUrl);
+
+    app.streamingParts = [
+      { type: 'text', text: 'One.\n<emotion>joy</emotion>\nTwo.' }
+    ];
+    assert.equal(app.generationSnapshot().text, 'One.\nTwo.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('stores group emotion tags per speaker and keeps the speaker text', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
+    { label: 'anger', url: '/emotions/anger.png', mime: 'image/png' },
+    { label: 'joy', url: emotionUrl, mime: 'image/png' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.chatHeader = {
+    name: 'Group',
+    chat_metadata: {
+      group: {
+        characters: [
+          { id: 'iris', name: 'Iris' },
+          { id: 'bob', name: 'Bob' }
+        ]
+      }
+    }
+  };
+  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
+  try {
+    handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [] });
+    await harness.settle();
+    app.messages = [{ name: 'Bob', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+    app.streamingParts = [{
+      type: 'text',
+      text: '<speaker>Bob</speaker>\n<emotion>anger</emotion> Bob speaks.\n<speaker>Iris</speaker>\n<emotion>joy</emotion> Iris speaks.'
+    }];
+    const snapshot = app.generationSnapshot();
+    assert.deepEqual(snapshot.extra.emotions, [
+      { id: 'bob', name: 'Bob', label: 'anger' },
+      { id: 'iris', name: 'Iris', label: 'joy' }
+    ]);
+    assert.equal(
+      snapshot.text,
+      '<speaker>Bob</speaker>\nBob speaks.\n<speaker>Iris</speaker>\nIris speaks.'
+    );
+    app.finalizeAssistantMessage(snapshot);
+    const message = app.messages[1];
+    assert.equal(message.mes, snapshot.text);
+    assert.deepEqual(message.extra.emotions, snapshot.extra.emotions);
+    const segments = app.messageSegments(message, 1);
+    const bob = segments.find(segment => segment.speaker?.id === 'bob');
+    const iris = segments.find(segment => segment.speaker?.id === 'iris');
+    assert.equal(app.segmentAvatarUrl(bob, 1), '/emotions/anger.png');
+    assert.equal(app.segmentAvatarUrl(iris, 1), emotionUrl);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('stores a swipe emotion in the swipe extra and clears an inherited one', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
+    { label: 'joy', url: emotionUrl, mime: 'image/png' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
+  try {
+    const message = {
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: 'Old swipe.',
+      extra: { emotions: [{ id: 'iris', name: 'Iris', label: 'sadness' }] },
+      swipes: ['Old swipe.'],
+      swipe_id: 0,
+      swipe_info: [{ extra: { emotions: [{ id: 'iris', name: 'Iris', label: 'sadness' }] } }]
+    };
+    app.messages = [message];
+    app.streamingParts = [{ type: 'text', text: '<emotion>joy</emotion> New swipe.' }];
+    app.finalizeSwipeMessage(0, app.generationSnapshot());
+    const updated = app.messages[0];
+    assert.equal(updated.mes, 'New swipe.');
+    assert.deepEqual(updated.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
+    assert.deepEqual(updated.swipe_info[1].extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
+
+    app.streamingParts = [{ type: 'text', text: 'No emotion this time.' }];
+    app.finalizeSwipeMessage(0, app.generationSnapshot());
+    const cleared = app.messages[0];
+    assert.equal(cleared.mes, 'No emotion this time.');
+    assert.equal(cleared.extra.emotions, undefined);
+    assert.equal(cleared.swipe_info[2].extra.emotions, undefined);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('commits staged base, images, and deletions through the tab hooks', async () => {
   const env = createBrowserEnvironment();
   const requests = [];

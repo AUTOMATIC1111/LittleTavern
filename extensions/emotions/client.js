@@ -1,11 +1,13 @@
 import { markRaw, reactive, shallowRef } from 'vue';
 import {
   DEFAULT_EMOTIONS_TEXT,
+  emotionEventsFromText,
   emotionFromMessage,
   emotionFromParts,
   emotionLabelList,
   normalizeEmotionLabel,
-  parseEmotionConfig
+  parseEmotionConfig,
+  stripEmotionTags
 } from './config.js';
 import { generateMissingEmotions } from './generation.js';
 
@@ -84,7 +86,36 @@ function emotionLabelsWithImages(chat, emotionsText) {
     .map(item => item.label);
 }
 
+function storedEmotionEvents(message) {
+  const stored = Array.isArray(message?.extra?.emotions) ? message.extra.emotions : null;
+  if (!stored || stored.length === 0) return null;
+  const events = [];
+  const speakers = [];
+  for (const item of stored) {
+    const label = normalizeEmotionLabel(item?.label);
+    const id = typeof item?.id === 'string' ? item.id : '';
+    if (!label || !id) continue;
+    events.push({ speakerId: id, label });
+    if (!speakers.includes(id)) speakers.push(id);
+  }
+  return events.length > 0 ? { speakers, events } : null;
+}
+
+function storedEmotionForSpeaker(message, speakerId) {
+  const stored = Array.isArray(message?.extra?.emotions) ? message.extra.emotions : null;
+  if (!stored || !speakerId) return '';
+  let found = '';
+  for (const item of stored) {
+    if (item?.id !== speakerId) continue;
+    const label = normalizeEmotionLabel(item.label);
+    if (label) found = label;
+  }
+  return found;
+}
+
 function messageEmotionEvents(message, fallbackSpeakerId, byName) {
+  const stored = storedEmotionEvents(message);
+  if (stored) return stored;
   const text = String(message?.mes ?? '');
   const pattern = /<(speaker|emotion)>\s*([^<]*?)\s*<\/\1>/gi;
   let speakerId = fallbackSpeakerId;
@@ -180,7 +211,7 @@ function emotionLabelForMessage(context) {
     }
   }
   const fromParts = parts && parts.length > 0 ? emotionFromParts(parts) : '';
-  let label = fromParts || emotionFromMessage(context?.message);
+  let label = storedEmotionForSpeaker(context?.message, speakerId) || fromParts || emotionFromMessage(context?.message);
   if (!label) {
     if (Number.isInteger(index) && timeline.has(index)) label = timeline.get(index);
     else label = current.get(characterId) || '';
@@ -344,6 +375,37 @@ function parseSeedValue(value) {
 
 function randomSeed() {
   return Math.floor(Math.random() * 2147483647);
+}
+
+function finalizeEmotionMessage({ text, parts, speaker, chat }) {
+  const events = emotionEventsFromText(text, {
+    characterId: chat?.characterId,
+    characterName: chat?.characterName,
+    characters: chat?.characters,
+    speaker
+  });
+  const cleaned = [];
+  for (const part of Array.isArray(parts) ? parts : []) {
+    if (part?.type === 'tool' && part.inline === true && part.name === 'emotion') continue;
+    if (part?.type === 'text') {
+      const value = stripEmotionTags(part.text);
+      const last = cleaned[cleaned.length - 1];
+      if (last?.type === 'text') last.text += value;
+      else if (value) cleaned.push({ ...part, text: value });
+      continue;
+    }
+    cleaned.push(part);
+  }
+  const visible = cleaned
+    .filter(part => part.type === 'text')
+    .map(part => part.text)
+    .join('')
+    .trim();
+  return {
+    text: visible,
+    parts: cleaned,
+    extra: { emotions: events.length > 0 ? events : undefined }
+  };
 }
 
 export async function setup(extensionApi, extension) {
@@ -1053,6 +1115,8 @@ export async function setup(extensionApi, extension) {
   };
 
   const disposers = [
+    api.messages.registerFinalizer(finalizeEmotionMessage),
+    api.messages.registerSwipeExtraKey('emotions'),
     api.ui.registerCharacterEditTab({
       id: 'emotions',
       label: 'Emotions',

@@ -2,11 +2,11 @@ import { api as httpApi, streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
 import { InlineToolRunner, visibleInlineToolText } from '../inline-tools.js';
 import { runGenerationRounds } from '../generation-runner.js';
-import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage } from '../chat-messages.js';
+import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage, applySnapshotExtra } from '../chat-messages.js';
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, end as endActivity } from '../extension-core/activity.js';
-import { collectGenerationOptions, runSwipeHandler, swipeHandlers } from '../extension-core/registry.js';
+import { applyMessageFinalizers, collectGenerationOptions, runSwipeHandler, swipeHandlers } from '../extension-core/registry.js';
 
 let streamParser = null;
 let streamDisplayRaw = '';
@@ -195,6 +195,7 @@ export const generationMethods = {
     this.dismissChatRequestError();
     const { text, reasoning, startedAt, finishedAt, speaker } = snapshot;
     const extra = buildGenerationExtra(reasoning, meta, generationExtra);
+    applySnapshotExtra(extra, snapshot.extra);
     if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
     else delete extra.parts;
     const info = { send_date: finishedAt, gen_started: startedAt, gen_finished: finishedAt, extra: { ...extra } };
@@ -232,21 +233,30 @@ export const generationMethods = {
   },
   generationSnapshot() {
     const parts = cleanParts(this.streamingParts);
-    const text = parts.filter(part => part.type === 'text').map(part => part.text).join('').trim();
     const reasoning = parts.filter(part => part.type === 'reasoning').map(part => part.text).join('\n\n').trim();
-    const hasTool = parts.some(part => part.type === 'tool');
+    const firstSegment = this.streamingSpeakerSegments.find(segment => segment.parts.length > 0);
+    const speaker = this.isGroupChat
+      ? (firstSegment?.speaker || this.draftStartSpeaker || this.draftSpeaker)
+      : (this.draftStartSpeaker || this.draftSpeaker);
+    const finalized = applyMessageFinalizers({
+      text: parts.filter(part => part.type === 'text').map(part => part.text).join('').trim(),
+      parts,
+      chat: this.chatInfo(),
+      speaker,
+      group: this.isGroupChat
+    });
+    const text = finalized.text;
+    const hasTool = finalized.parts.some(part => part.type === 'tool');
     if ((!text && !reasoning && !hasTool) || !this.selectedCharacter) return null;
     const finishedAt = new Date().toISOString();
-    const firstSegment = this.streamingSpeakerSegments.find(segment => segment.parts.length > 0);
     return {
       text,
       reasoning,
-      parts: needsStoredParts(parts) ? parts : [],
+      parts: needsStoredParts(finalized.parts) ? finalized.parts : [],
+      extra: finalized.extra,
       startedAt: this.generationStartedAt || finishedAt,
       finishedAt,
-      speaker: this.isGroupChat
-        ? (firstSegment?.speaker || this.draftStartSpeaker || this.draftSpeaker)
-        : (this.draftStartSpeaker || this.draftSpeaker)
+      speaker
     };
   },
   stopGeneration() {

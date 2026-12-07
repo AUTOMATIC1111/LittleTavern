@@ -69,6 +69,7 @@ import {
   registerSettingsPanel,
   registerSwipeExtraKey,
   registerSwipeHandler,
+  registerMessageFinalizer,
   registerToolBody,
   registerFlushHandler,
   registerContinuation,
@@ -591,6 +592,18 @@ export const api = Object.freeze({
      */
     registerSwipeExtraKey(key) {
       return registerSwipeExtraKey(key);
+    },
+
+    /**
+     * Register a handler that can rewrite an assistant message snapshot
+     * before it is stored. The snapshot contains text, parts, the chat, the
+     * first speaker, and whether the chat is a group. Return text, parts, or
+     * an extra object with keys to store; undefined extra values remove them.
+     * @param {(context: {text: string, parts: Object[], chat: Object|null, speaker: Object|null, group: boolean}) => ({text?: string, parts?: Object[], extra?: Object}|undefined)} handler
+     * @returns {() => void} Unregister function.
+     */
+    registerFinalizer(handler) {
+      return registerMessageFinalizer(handler);
     },
 
     /**

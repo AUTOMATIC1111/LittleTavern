@@ -9,6 +9,7 @@ export const toolBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
+export const messageFinalizers = reactive([]);
 export const authorNoteSources = reactive([]);
 export const uiTabs = reactive([]);
 export const characterEditTabs = reactive([]);
@@ -298,6 +299,43 @@ export function registerSwipeExtraKey(key) {
   if (typeof key !== 'string' || !key) throw new Error('Swipe extra key is required');
   swipeExtraKeys.add(key);
   return () => swipeExtraKeys.delete(key);
+}
+
+export function registerMessageFinalizer(handler) {
+  if (typeof handler !== 'function') throw new Error('Message finalizer must be a function');
+  messageFinalizers.push(handler);
+  return () => {
+    const index = messageFinalizers.indexOf(handler);
+    if (index !== -1) messageFinalizers.splice(index, 1);
+  };
+}
+
+export function applyMessageFinalizers(context) {
+  const result = {
+    text: typeof context?.text === 'string' ? context.text : '',
+    parts: Array.isArray(context?.parts) ? context.parts : [],
+    extra: {}
+  };
+  for (const handler of [...messageFinalizers]) {
+    try {
+      const output = handler({
+        text: result.text,
+        parts: result.parts,
+        chat: context?.chat ?? null,
+        speaker: context?.speaker ?? null,
+        group: context?.group === true
+      });
+      if (!output || typeof output !== 'object' || Array.isArray(output)) continue;
+      if (typeof output.text === 'string') result.text = output.text;
+      if (Array.isArray(output.parts)) result.parts = output.parts;
+      if (output.extra && typeof output.extra === 'object' && !Array.isArray(output.extra)) {
+        for (const [key, value] of Object.entries(output.extra)) result.extra[key] = value;
+      }
+    } catch (error) {
+      console.error('Message finalizer failed', error);
+    }
+  }
+  return result;
 }
 
 export function registerAuthorNoteSource(provider) {

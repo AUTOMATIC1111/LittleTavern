@@ -248,6 +248,15 @@ export function applyGenerationExtra(extra, generationExtra) {
   return extra;
 }
 
+export function applySnapshotExtra(extra, snapshotExtra) {
+  if (!isPlainObjectValue(snapshotExtra)) return extra;
+  for (const [key, value] of Object.entries(snapshotExtra)) {
+    if (value === undefined) delete extra[key];
+    else extra[key] = value;
+  }
+  return extra;
+}
+
 export function buildGenerationExtra(reasoning, meta, generationExtra) {
   const extra = {};
   if (reasoning) extra.reasoning = reasoning;
@@ -269,6 +278,7 @@ export function withSwipeMessage(message, snapshot, meta, generationExtra) {
   else delete extra.reasoning;
   applyGenerationMetadata(extra, meta);
   applyGenerationExtra(extra, generationExtra);
+  applySnapshotExtra(extra, snapshot.extra);
   if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
   else delete extra.parts;
   const infoExtra = { ...extra };
