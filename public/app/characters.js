@@ -1094,7 +1094,7 @@ export const charactersComputed = {
   personaOverrideInfo() {
     const id = this.characterEditForm.persona_override;
     if (!id) return null;
-    return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null };
+    return this.personas.find(persona => persona.id === id) || { id, name: id, hasAvatar: false, avatarUrl: null, avatarCrop: null };
   },
   contextOverrideInfo() {
     const name = this.characterEditForm.context_override;

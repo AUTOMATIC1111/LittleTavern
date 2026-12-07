@@ -564,6 +564,15 @@ test('stores an avatar crop on the character card and exports it as an extension
   const listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
   assert.deepEqual(listed.avatarCrop, { zoom: 1.8, x: 0.25, y: 0.75 });
 
+  const persona = await characters.createCharacter(user, { name: 'Crop Persona', persona: true });
+  await characters.updateCharacter(user, persona.id, {
+    name: 'Crop Persona',
+    persona: true,
+    avatar_crop: { zoom: 1.5, x: 0.4, y: 0.6 }
+  });
+  const listedPersona = (await characters.queryCharacters(user, { pageSize: 200 })).personas.find(item => item.id === persona.id);
+  assert.deepEqual(listedPersona.avatarCrop, { zoom: 1.5, x: 0.4, y: 0.6 });
+
   const exported = await characters.exportCharacterCard(user, created.id);
   assert.deepEqual(exported.data.extensions.little_tavern.avatar_crop, { zoom: 1.8, x: 0.25, y: 0.75 });
 
