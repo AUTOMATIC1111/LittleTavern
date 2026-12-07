@@ -299,6 +299,92 @@ test('registers and runs a continuation handler through the extension API', asyn
   }
 });
 
+test('redoes a continuation from its base when generating a swipe', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    return streamResponse([
+      { type: 'delta', text: round === 1 ? ' more.' : ' again.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Iris', is_user: false, is_system: false, send_date: 's0', mes: 'Hello.', extra: {} }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    assert.equal(app.messages[0].mes, 'Hello. more.');
+    assert.equal(app.messages[0].extra.continueBase, 'Hello.');
+
+    await app.generateSwipe(0);
+
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 2);
+    assert.ok(requests[1].json.messages.some(message => message.content === 'Hello.'));
+    assert.equal(requests[1].json.messages.some(message => message.content === 'Hello. more.'), false);
+    const message = app.messages[0];
+    assert.deepEqual(message.swipes, ['Hello.', 'Hello. again.', 'Hello. more.']);
+    assert.equal(message.swipe_id, 1);
+    assert.equal(message.mes, 'Hello. again.');
+    assert.equal(message.extra.continueBase, 'Hello.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('redoes a logprobs alternative continuation from its prefix', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' better.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'The continued.',
+    extra: {
+      rawResponse: ' continued.',
+      logprobs: [
+        { token: 'The', prefix: true },
+        { token: ' continued.', logprob: -0.1, probability: 0.9 }
+      ]
+    },
+    swipes: ['Ephemeral.', 'The continued.'],
+    swipe_id: 1,
+    swipe_info: [{ extra: {} }, { extra: {} }]
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await app.generateSwipe(0);
+
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 1);
+    assert.ok(requests[0].json.messages.some(message => message.content === 'The'));
+    assert.equal(requests[0].json.messages.some(message => message.content === 'The continued.'), false);
+    const message = app.messages[0];
+    assert.deepEqual(message.swipes, ['Ephemeral.', 'The continued.', 'The better.']);
+    assert.equal(message.swipe_id, 2);
+    assert.equal(message.mes, 'The better.');
+    assert.equal(message.extra.continueBase, 'The');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('preserves prior swipe metadata when continuing imported chats', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

@@ -21,6 +21,7 @@ import {
   settingsPanels,
   sidebarTabs,
   swipeExtraKeys,
+  swipeHandlers,
   toolBodyRenderers,
   uiTabs
 } from '../../public/extension-core/registry.js';
@@ -47,6 +48,7 @@ const lists = [
   promptTransforms,
   flushHandlers,
   swipeExtraKeys,
+  swipeHandlers,
   uiTabs,
   sidebarTabs,
   rightSidebarTabs,

@@ -870,7 +870,11 @@ export const chatMethods = {
     const targetMessage = options.targetMessage ?? null;
     const continuation = options.continuation === true;
     const textContinuation = this.activeProviderIsText && options.textContinuation === true;
-    const history = this.messages.slice(0, end);
+    const targetText = typeof options.targetText === 'string' ? options.targetText : null;
+    const targetIndex = Number.isInteger(options.targetIndex) ? options.targetIndex : -1;
+    const history = targetText !== null && targetIndex >= 0 && targetIndex < end
+      ? this.messages.slice(0, end).map((message, index) => (index === targetIndex ? { ...message, mes: targetText } : message))
+      : this.messages.slice(0, end);
     if (this.isGroupChat) await this.ensureGroupCards();
     const card = await this.ensureCharacterCard();
     const promptCharacter = this.isGroupChat
@@ -1088,6 +1092,7 @@ export const chatMethods = {
     if (!message) throw new Error('Message not found');
     if (!isPlainObjectValue(options)) options = {};
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
+    const targetText = typeof options.targetText === 'string' ? options.targetText : null;
     const generationExtra = isPlainObjectValue(options.generationExtra)
       ? options.generationExtra
       : (['generation', 'continue'].includes(mode) ? {} : undefined);
@@ -1143,7 +1148,8 @@ export const chatMethods = {
       end,
       mode,
       targetIndex: index,
-      targetMessage: message,
+      targetMessage: targetText === null ? message : { ...message, mes: targetText },
+      targetText: targetText === null ? undefined : targetText,
       continuation,
       generationExtra,
       inputIndexMode: 'target-user',

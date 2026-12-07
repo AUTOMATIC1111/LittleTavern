@@ -68,6 +68,7 @@ import {
   registerReasoningBody,
   registerSettingsPanel,
   registerSwipeExtraKey,
+  registerSwipeHandler,
   registerToolBody,
   registerFlushHandler,
   registerContinuation,
@@ -590,6 +591,17 @@ export const api = Object.freeze({
      */
     registerSwipeExtraKey(key) {
       return registerSwipeExtraKey(key);
+    },
+
+    /**
+     * Register a handler that may take over generating a new swipe for a
+     * message. Handlers run in reverse registration order, and the first one
+     * that returns true stops the normal whole-message generation.
+     * @param {(context: {index: number, message: MessageLike}) => boolean|Promise<boolean>} handler
+     * @returns {() => void} Unregister function.
+     */
+    registerSwipeHandler(handler) {
+      return registerSwipeHandler(handler);
     }
   }),
 
@@ -808,7 +820,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with saved extra.promptContext return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
+     * @param {{includeTarget?: boolean, targetText?: string, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {

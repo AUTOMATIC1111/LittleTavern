@@ -24,6 +24,7 @@ export const enabledExtensionIds = reactive(new Set());
 export const imageTabActions = reactive([]);
 export const imageTabAspectRatioProviders = reactive([]);
 export const continuationRunners = reactive([]);
+export const swipeHandlers = reactive([]);
 
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -579,6 +580,25 @@ export async function runContinuation(options) {
   const runner = continuationRunners[continuationRunners.length - 1];
   if (!runner) throw new Error('No continuation handler is available');
   return runner(options);
+}
+
+export function registerSwipeHandler(handler) {
+  if (typeof handler !== 'function') {
+    throw new Error('Swipe handler must be a function');
+  }
+  swipeHandlers.push(handler);
+  return () => {
+    const index = swipeHandlers.indexOf(handler);
+    if (index !== -1) swipeHandlers.splice(index, 1);
+  };
+}
+
+export async function runSwipeHandler(context) {
+  for (let index = swipeHandlers.length - 1; index >= 0; index -= 1) {
+    const handled = await swipeHandlers[index](context);
+    if (handled) return true;
+  }
+  return false;
 }
 
 export function collectGenerationOptions(context) {

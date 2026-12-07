@@ -34,7 +34,30 @@ function appendPart(parts, part) {
   parts.push(part);
 }
 
-function createContinuationSwipe(message, text, reasoning, meta, newParts) {
+function continuationBaseOf(message) {
+  const extra = isPlainObject(message?.extra) ? message.extra : {};
+  const swipes = Array.isArray(message?.swipes) && message.swipes.length
+    ? message.swipes
+    : [String(message?.mes ?? '')];
+  const current = Number.isInteger(message?.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
+    ? message.swipe_id
+    : 0;
+  const text = typeof message?.mes === 'string' ? message.mes : (swipes[current] ?? '');
+  const raw = typeof extra.rawResponse === 'string' ? extra.rawResponse : null;
+  const matches = base => {
+    if (typeof base !== 'string') return false;
+    if (raw !== null) return text === `${base}${raw}`;
+    return text.length > base.length && text.startsWith(base);
+  };
+  if (matches(extra.continueBase)) return extra.continueBase;
+  const tokens = Array.isArray(extra.logprobs) ? extra.logprobs : [];
+  const prefix = tokens.filter(token => token.prefix).map(token => token.token).join('');
+  if (prefix && matches(prefix)) return prefix;
+  if (raw !== null && current > 0 && matches(swipes[current - 1])) return swipes[current - 1];
+  return null;
+}
+
+function createContinuationSwipe(message, text, reasoning, meta, newParts, baseOverride) {
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
     : [String(message.mes ?? '')];
@@ -42,7 +65,9 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
     ? message.swipe_id
     : 0;
-  const baseText = typeof message.mes === 'string' ? message.mes : (swipes[current] ?? '');
+  const baseText = typeof baseOverride === 'string'
+    ? baseOverride
+    : (typeof message.mes === 'string' ? message.mes : (swipes[current] ?? ''));
 
   while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
   if (!isPlainObject(message.swipe_info?.[current]) && swipeInfo[current]) {
@@ -72,6 +97,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts) {
   delete extra.promptContext;
   delete extra.rawResponse;
   delete extra.logprobs;
+  extra.continueBase = baseText;
 
   const nextReasoning = typeof reasoning === 'string' ? reasoning.trim() : '';
   if (previousReasoning && nextReasoning && nextReasoning !== previousReasoning) {
@@ -178,14 +204,14 @@ export function setup(api) {
     if (controller) controller.abort();
   }
 
-  async function persist(index, text, reasoning, meta, streamError, parts, images) {
+  async function persist(index, text, reasoning, meta, streamError, parts, images, baseText) {
     const messages = api.messages.get();
     const message = messages[index];
     if (!message) {
       if (streamError) api.ui.notify(streamError);
       return false;
     }
-    const updated = createContinuationSwipe(message, text, reasoning, meta, parts);
+    const updated = createContinuationSwipe(message, text, reasoning, meta, parts, baseText);
     let saved = false;
     try {
       await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
@@ -208,13 +234,18 @@ export function setup(api) {
     return saved;
   }
 
-  async function runContinue() {
+  async function runContinue(options = {}) {
     if (state.running || api.activity.isBusy() || api.chat.blocker()) return;
     const chat = api.chat.get();
     const messages = api.messages.get();
     if (!chat || messages.length === 0) return;
-    const index = messages.length - 1;
+    const index = Number.isInteger(options.index) && options.index >= 0 && options.index < messages.length
+      ? options.index
+      : messages.length - 1;
     const target = messages[index];
+    const baseText = typeof options.baseText === 'string'
+      ? options.baseText
+      : (typeof target.mes === 'string' ? target.mes : '');
     const chatKey = chatKeyOf(chat);
 
     state.running = true;
@@ -245,6 +276,7 @@ export function setup(api) {
         generationExtra,
         textContinuation: !unsupportedUserContinuation
       };
+      if (baseText !== target.mes) contextOptions.targetText = baseText;
       if (lifecycle.text.trim()) {
         contextOptions.appendPrompt = lifecycle.text;
         contextOptions.appendRole = lifecycle.role;
@@ -345,7 +377,7 @@ export function setup(api) {
       state.reasoning = '';
       state.pendingTool = '';
       controller = null;
-      if (keep) await persist(index, text, reasoning, meta, streamError, parts, outcome?.images);
+      if (keep) await persist(index, text, reasoning, meta, streamError, parts, outcome?.images, baseText);
       else if (!discard && streamError) api.ui.notify(streamError);
     }
   }
@@ -396,11 +428,40 @@ export function setup(api) {
     }
   };
 
+  async function redoContinueSwipe({ index }) {
+    if (!api.continuation.available()) return false;
+    const messages = api.messages.get();
+    const message = messages[index];
+    if (!message) return false;
+    const baseText = continuationBaseOf(message);
+    if (baseText === null) return false;
+    const swipes = Array.isArray(message.swipes) ? message.swipes : [];
+    const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
+      ? message.swipe_id
+      : 0;
+    let baseIndex = -1;
+    for (let cursor = current - 1; cursor >= 0; cursor -= 1) {
+      if (swipes[cursor] === baseText) {
+        baseIndex = cursor;
+        break;
+      }
+    }
+    if (baseIndex !== -1) {
+      await api.messages.selectSwipe(index, baseIndex);
+      await api.continuation.run({ index, source: 'swipe-redo' });
+    } else {
+      await api.continuation.run({ index, baseText, source: 'swipe-redo' });
+    }
+    return true;
+  }
+
   const removeContinuation = api.continuation.register(runContinue);
 
   const disposers = [
+    api.messages.registerSwipeHandler(redoContinueSwipe),
     api.messages.registerSwipeExtraKey('promptContext'),
     api.messages.registerSwipeExtraKey('rawResponse'),
+    api.messages.registerSwipeExtraKey('continueBase'),
     api.ui.registerActionButton({
       id: 'message-continue.button',
       component: ContinueButton,

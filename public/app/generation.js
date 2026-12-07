@@ -6,7 +6,7 @@ import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, ne
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
 import { begin as beginActivity, cancel as cancelExtensionActivity, end as endActivity } from '../extension-core/activity.js';
-import { collectGenerationOptions } from '../extension-core/registry.js';
+import { collectGenerationOptions, runSwipeHandler, swipeHandlers } from '../extension-core/registry.js';
 
 let streamParser = null;
 let streamDisplayRaw = '';
@@ -174,9 +174,20 @@ export const generationMethods = {
   dismissChatRequestError() {
     this.chatRequestError = null;
   },
-  generateSwipe(index) {
+  async generateSwipe(index) {
     if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     if (this.chatBlockedToast()) return;
+    if (swipeHandlers.length > 0) {
+      const message = this.messages[index];
+      if (message) {
+        try {
+          if (await runSwipeHandler({ index, message })) return;
+        } catch (error) {
+          this.showError(error.message, 'Swipe failed');
+          return;
+        }
+      }
+    }
     this.generateReply({ swipeIndex: index });
   },
   finalizeAssistantMessage(snapshot = this.generationSnapshot(), meta = null, generationExtra = null) {
