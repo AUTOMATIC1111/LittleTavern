@@ -1,0 +1,223 @@
+.template-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.template-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.template-toolbar-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.template-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.template-select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.template-toolbar-left,
+.template-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.template-toolbar-right {
+  flex: 0 0 auto;
+}
+
+.template-file-input {
+  display: none;
+}
+
+.template-probe-create {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.template-probe-create select {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+}
+
+.template-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.template-probe-info {
+  font-size: 0.85rem;
+}
+
+.template-probe-info.mismatch {
+  border-color: var(--warning);
+}
+
+.template-probe-info p {
+  margin: 0;
+}
+
+.template-block small {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.template-check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.45rem;
+  color: var(--text);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.template-check input {
+  flex: none;
+  width: auto;
+  margin: 0.15rem 0 0;
+}
+
+.template-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.template-check-text small {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.template-prompt,
+.template-source,
+.template-diff {
+  max-height: 240px;
+  margin: 0;
+  padding: 0.55rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.template-source {
+  max-height: 180px;
+}
+
+.template-stops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.template-stops code {
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.template-empty {
+  padding: 0.5rem 0;
+}
+
+.template-role-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.65rem;
+}
+
+.template-role-heading {
+  margin: 0 0 0.15rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.template-sequence-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.template-sequence-table th,
+.template-sequence-table td {
+  padding: 0.3rem 0;
+  vertical-align: top;
+}
+
+.template-sequence-table th {
+  width: 1%;
+  padding-right: 0.75rem;
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.template-sequence-table td {
+  width: auto;
+}
+
+.template-sequence-table tr:not(:last-child) th,
+.template-sequence-table tr:not(:last-child) td {
+  border-bottom: 1px solid var(--border);
+}
+
+.template-sequence-table tr.changed-field {
+  background: var(--warning-soft);
+}
+
+.template-sequence-table textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.template-compatibility {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.template-compatibility > summary {
+  padding: 0.5rem 0.65rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.template-compatibility[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.template-compatibility-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem;
+}
+

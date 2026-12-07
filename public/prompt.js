@@ -402,6 +402,7 @@ function buildLegacyPrompt(character, userName, messages, persona, options, run)
     segments.push({ category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
   }
 
+  insertMessagesBeforeLast(prompt, segments, options.appendBeforeContinuation);
   appendMessages(prompt, segments, options.append);
 
   return { messages: prompt, segments };
@@ -593,7 +594,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
       deferred.length = 0;
       insertLorebookPosition(rendered, segments, groups, placed, '7', null, run);
     } else if (block.kind === 'input') {
-      appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls, run);
+      appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls, run, options);
     } else if (block.kind === 'field' && block.field === GROUP_FIELD_ID) {
       if (groupInfo) {
         pushGroupField(rendered, segments, options, userName, run, block, enabledCharacterFieldSet);
@@ -667,6 +668,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   insertAuthorNotesRendered(rendered, authorNotes);
   for (const note of authorNotes) segments.push({ category: 'author-note', text: note.text });
 
+  insertMessagesToRenderedBeforeLast(rendered, segments, options.appendBeforeContinuation);
   appendMessagesToRendered(rendered, segments, options.append);
 
   return {
@@ -736,6 +738,19 @@ function renderPersonaContent(layout, character, userName, persona, run) {
   return parts.join('\n\n');
 }
 
+function insertMessagesBeforeLast(prompt, segments, append) {
+  const insertAt = prompt.length > 0 ? prompt.length - 1 : 0;
+  let offset = 0;
+  for (const item of append || []) {
+    const text = typeof item?.text === 'string' ? item.text : '';
+    if (!text.trim()) continue;
+    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
+    prompt.splice(insertAt + offset, 0, { role, content: text, mergeable: false });
+    segments.push({ category: item.category || 'extension', text });
+    offset += 1;
+  }
+}
+
 function appendMessages(prompt, segments, append) {
   for (const item of append || []) {
     const text = typeof item?.text === 'string' ? item.text : '';
@@ -743,6 +758,22 @@ function appendMessages(prompt, segments, append) {
     const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
     prompt.push({ role, content: text });
     segments.push({ category: item.category || 'extension', text });
+  }
+}
+
+function insertMessagesToRenderedBeforeLast(rendered, segments, append) {
+  const insertAt = rendered.length > 0 ? rendered.length - 1 : 0;
+  let offset = 0;
+  for (const item of append || []) {
+    const text = typeof item?.text === 'string' ? item.text : '';
+    if (!text.trim()) continue;
+    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
+    rendered.splice(insertAt + offset, 0, {
+      message: { role, content: text, mergeable: false },
+      mergeable: false
+    });
+    segments.push({ category: item.category || 'extension', text });
+    offset += 1;
   }
 }
 
@@ -777,6 +808,7 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
       role: message.is_user ? 'user' : 'assistant',
       content: message.is_user ? promptContent(message, content, imageUrls) : content
     };
+    if (options.includeNames === true) mapped.name = message.is_user ? userName : speakerName;
     const reasoning = message.extra?.reasoning;
     if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
       const reasoningText = substituteAs(reasoning, speakerName, userName, run);
@@ -792,14 +824,16 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
   }
 }
 
-function appendInput(messages, inputIndex, name, userName, rendered, segments, imageUrls, run) {
+function appendInput(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options = {}) {
   if (inputIndex < 0) return;
   const message = messages[inputIndex];
   if (!message || message.is_user !== true || message.is_system) return;
   if (typeof message.mes !== 'string' || !message.mes.trim()) return;
   const content = substitute(message.mes, name, userName, run);
   if (!content.trim()) return;
-  pushRendered(rendered, { role: 'user', content: promptContent(message, content, imageUrls) }, true, inputIndex);
+  const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
+  if (options.includeNames === true) mapped.name = userName;
+  pushRendered(rendered, mapped, true, inputIndex);
   segments.push({ category: 'user', text: content });
 }
 
@@ -861,6 +895,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
   const flush = (toolCalls = null) => {
     if (!text && !reasoning && !toolCalls) return;
     const mapped = { role: 'assistant', content: text || (toolCalls ? null : '') };
+    if (options.includeNames === true) mapped.name = speakerName;
     if (reasoning) mapped.reasoning_content = reasoning;
     if (toolCalls) {
       mapped.tool_calls = toolCalls;

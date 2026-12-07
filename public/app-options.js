@@ -30,6 +30,7 @@ import { chatMethods, chatComputed } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
+import { templatesMethods, templatesComputed } from './app/templates.js';
 
 function stripLeadingBlankLines(text) {
   return String(text ?? '').replace(/^(?:[ \t]*\r?\n)+/, '');
@@ -212,6 +213,20 @@ export const appOptions = {
       activeProviderId: null,
       providerOriginalId: null,
       providerForm: emptyProviderForm(),
+      instructTemplates: [],
+      instructTemplatesLoaded: false,
+      instructTemplateError: '',
+      instructTemplateDraft: null,
+      instructTemplateBaseline: '',
+      instructTemplateOriginalId: '',
+      instructTemplateSelectedId: '',
+      instructTemplateActiveId: '',
+      instructTemplatePreview: null,
+      instructTemplatePreviewError: '',
+      instructTemplateProbeInfo: null,
+      instructTemplateSaving: false,
+      instructTemplateProbing: false,
+      instructTemplatePreviewTimer: null,
       providerApiKeyDirty: false,
       providerApiKeyCommitted: false,
       providerApiKeyLastCommitted: '',
@@ -389,6 +404,7 @@ export const appOptions = {
     ...imagesComputed,
     ...contextComputed,
     ...settingsComputed,
+    ...templatesComputed,
     ...quickSettingsComputed,
     ...charactersComputed,
     ...chatComputed,
@@ -424,6 +440,9 @@ export const appOptions = {
     ...providersWatch,
     ...contextWatch,
     ...charactersWatch,
+    activeTab(value) {
+      if (value === 'templates') this.loadInstructTemplates();
+    },
     'uiSettings.fontScale'() {
       this.scheduleTabsScrollState();
     },
@@ -463,6 +482,7 @@ export const appOptions = {
     this.motionQuery?.removeEventListener?.('change', this.motionQueryListener);
     this.coreSettingsDraft?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
+    if (this.instructTemplatePreviewTimer) clearTimeout(this.instructTemplatePreviewTimer);
     if (this.quickUiTimer) clearTimeout(this.quickUiTimer);
     for (const timer of Object.values(this.quickProviderTimers || {})) clearTimeout(timer);
     this.flushQuickSaves();
@@ -476,6 +496,7 @@ export const appOptions = {
     ...imagesMethods,
     ...contextMethods,
     ...settingsMethods,
+    ...templatesMethods,
     ...charactersMethods,
     ...chatMethods,
     ...generationMethods,
@@ -1002,7 +1023,7 @@ export const appOptions = {
           if (!restoreChat) this.settlePanelState();
           this.loading = false;
           try {
-            await Promise.all([this.loadContext(), this.loadTools(), this.loadCharacters()]);
+            await Promise.all([this.loadContext(), this.loadTools(), this.loadCharacters(), this.loadInstructTemplates(), this.ensureBackendInfo()]);
             if (restoreChat) {
               await extensionsReady();
               await this.restoreLastChat();

@@ -21,6 +21,11 @@ lib/settings.js: per-user settings cached read, write, and serialized updates
 lib/ui-settings.js: per-user UI settings defaults, animation mode validation, font override and subset validation, persistence, quick settings pins, and cache protection settings
 lib/context.js: per-user context builder collection read and write, names, active selection, defaults, and template persistence
 lib/tools.js: per-user enabled tool state and per-character tool overrides
+lib/instruct-templates.js: per-user SillyTavern-compatible instruct template files, the active template setting, the Alpaca built-in template, normalization, import, export, and deletion
+lib/instruct-probe.js: sentinel conversation probing through a backend chat template renderer, marker-list-free separator derivation, local round-trip verification, template derivation, redundant fallback field removal, and reasoning marker and past-turn reasoning detection by comparing rendered prompts with and without reasoning content
+lib/openai-text.js: OpenAI-compatible text completion stream and JSON parsing into normalized delta, usage, logprob, and done events
+lib/reasoning-stream.js: streamed text reasoning marker splitting with chunk-safe marker detection and event flushing
+lib/sse.js: shared server-sent event data line reader
 lib/extensions.js: extension manifests including declared assets, shared fonts, and tabs, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
 lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, global family aliases that keep the original family name while serving replacement files, arbitrary replacement family CSS resolution, and refresh and clear actions
@@ -31,14 +36,14 @@ lib/character-settings.js: per-character settings.json read, whole object save, 
 lib/card-import.js: PNG and JSON character card parsing and normalization including SillyTavern depth prompts
 lib/storage.js: character chat JSONL under characters/<id>/chats, chat name listing, header-only chat reads, per-chat data sidecars, atomic full writes with an in-place append fast path, backups, revisions, and saved chat summary caching
 lib/group-chats.js: group participant metadata, dummy chat links, header-only chat handle resolution, group listing decoration with cached summaries, cached participant names, parallel header reads, and activity ordering, validated participant adds, add/remove/rename synchronization with rollback, aggregate chat deletion with image pruning, and purged-character group cleanup
-lib/backends.js: built-in generic backend with official OpenAI request parameters, extension-provided backend types, API-key placeholder, request parameter and connection option schema normalization, and request preparation
+lib/backends.js: built-in generic backend with official OpenAI request parameters, extension-provided backend types, API-key placeholder, request parameter and connection option schema normalization, tool support capability and reason, and request preparation
 lib/imagegen.js: extension image generation providers, named connections, named profiles, resolution declarations, profile aspect ratio locks, per-request seed and batch size overrides checked against provider parameter limits, config validation, aspect ratio fitting, and generation requests
 lib/character-images.js: generated image storage under characters/<id>/images, serving, reference-checked deletion, pruning of images freed by a deleted chat, and restore
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
-lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, and normalized streaming
+lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, normalized streaming, text completion continuation rendering, and reasoning marker splitting
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
 public/index.html: Vue shell entry point: document head, loading and profile branches, app shell skeleton, and `<!-- @include /views/... -->` markers assembled by lib/views.js; the actual panels live under public/views
 public/views/picker.html: profile list, new profile form, and selection errors for the profile screen
@@ -61,7 +66,7 @@ public/views/connections.html: connections tab shell with the connection list an
 public/views/connections/list.html: new connection button and the connection category list
 public/views/connections/form.html: connection fields, API key controls, merge options, test actions and results, and request parameters
 public/views/extensions.html: extension list with enable toggles, version, description, and the apply and reload action
-public/views/tools.html: tool groups with availability picker, inline markers, and definitions and JSON detail toggles
+public/views/tools.html: tool groups with availability picker, inline markers, dimmed function tools with a reason tooltip when the active backend does not currently call them, and definitions and JSON detail toggles
 public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
 public/views/context-builder/layout.html: context block list with role picker, depth, enabled toggles, and extension blocks
 public/views/context-builder/prompts.html: lifecycle prompt editors with role pickers, macro wrappers, and macro definitions
@@ -73,6 +78,7 @@ public/views/settings/buttons.html: message button visibility, placement legend,
 public/views/settings/characters.html: characters per page and Creator's Notes HTML rendering
 public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
 public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, tool rounds, and extension settings panels
+public/views/templates.html: text template main tab with toolbar, selected draft name for unsaved templates, system/user/assistant sequence tables, reasoning markers and past-turn reasoning choice, stop sequences, compatibility options accordion, live prompt preview, derived stops, and probe diff display
 public/views/sidebars/chats.html: chat list with reference picking, groups, new chat, and per-chat actions
 public/views/sidebars/quick.html: pinned quick settings entries with inline controls, extension field controls, and drag reordering
 public/views/sidebars/character.html: character list with paging, import, new character, and trash actions
@@ -87,19 +93,21 @@ public/avatar-crop.js: shared round avatar crop normalization, focus position an
 public/ui-errors.js: Vue, window error, and unhandled rejection reporting through toasts
 public/styles/style.css: base stylesheet entry point inside the styles directory, a list of relative @imports resolved and inlined by the server while remaining valid for static serving
 public/styles/*.css: base stylesheet sections in source order, from tokens and icons through shell, chat, messages, markdown, settings, character, images, toasts, and final overrides
+public/styles/templates.css: text template toolbar and context-style blocks, checks, prompt preview, and connection template picker layout
 public/app-options.js: Vue app data, remaining display and action methods including inline macro display splitting with leading hidden tag and blank line whitespace removal, extension avatar overrides, motion preference tracking, quick pin controller provide, and assembled computed, watch, and method groups
 public/code-blocks.js: fenced code block download, copy, and collapse actions with filename hints and clipboard fallback
 public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor with extension tab dirty, revertable, apply, and revert hooks, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, unsaved editor discard confirmation, paging, token counts, and import methods and computed state
-public/app/chat.js: chat selection including group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions selected by tool include context, inline macro part sync on open, and mode-filtered extension blocks filtered by block include context, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes including arbitrary swipe deletion, conflicts, scroll-to-bottom distance tracking and button, and chat extension bridge methods and computed state
+public/app/chat.js: chat selection including group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, prompt assembly with extension instruction appends, inline definitions and inline tool definitions selected by tool include context, inline macro part sync on open, and mode-filtered extension blocks filtered by block include context, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes including arbitrary swipe deletion, conflicts, scroll-to-bottom distance tracking and button, text completion continuation targets and draft turns, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection with group prompt owner overrides, selection, drafts, diffing, apply and revert, block editing, extension block adoption, visibility and inactive status, lifecycle prompts with edit auto-enable, macro wrapper resets and change tracking, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, default-enabled tools, prompted and always-handled inline tool sets, per-prompt inline tool include filtering, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and main, left, and right UI registry methods and visible tab fallback state
+public/app/extensions.js: extension bridge, flush runner, tool global and per-character state, default-enabled tools, active backend tool support gating, prompted and always-handled inline tool sets, per-prompt inline tool include filtering, real tool selection, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and main, left, and right UI registry methods and visible tab fallback state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, generation rounds, speaker-aware message finalization, in-chat request error panel state, group image rollback, send, continue, and stop methods
 public/app/files.js: dropped file handling and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, stored prompt and profile, prompt image resolution, reconcile, restore, chat-scoped image URLs, opening generated images in the image tab, and avatar image methods, computed state, avatar crop drag, wheel, and two-finger pinch interaction gated on a loaded image, loaded image size registry, extension avatar crop mapping, extension avatar writes, and pending avatar staging that resets the crop
-public/app/providers.js: provider connections, parameters, raw model listing and model source keys, testing, vision support, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, and backend methods and computed state
+public/app/providers.js: provider connections, parameters, raw model listing and model source keys, testing, vision support, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, active backend tool support with reason, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset and font override editing, replacement font warming before stylesheet reload, font refresh and cache clear actions, text style previews, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
 public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, extension field entries with debounced per-path commits, quick entry descriptions, and quick entry computed state
+public/app/templates.js: instruct template list and selection with discard guard, changed field tracking, editor draft, known draft names for new and probed templates, existing-template probe comparisons with apply and revert, live preview, import, export, delete, text prompt data with role and template sections, and provider template probing state and actions
 public/forms.js: character and provider form defaults, author note defaults, card mapping, and form change checks
 public/character-changes.js: per-field, greeting, tag, lorebook, avatar, and avatar crop change collection with hunk-level line diffs and partial revert
 public/greeting-caret.js: rendered preview click position to raw markdown offset mapping with markdown and macro aware word alignment, shadow root support, and editor caret line measurement
@@ -125,13 +133,13 @@ public/card-export.js: character card JSON download, PNG portrait rendering, car
 public/file-drop.js: window drag and drop listener installation with active state and file delivery
 public/generation-runner.js: streamed generation rounds, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
 public/http.js: client HTTP helpers including per-character settings, chat data, image generation, character export, font family resolution, trash restore, chat-scoped character image upload and deletion, group member removal, and request prepared event emission
-public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection and deletion, full image previews, reasoning panels, provider metadata with shared copied model lists, declared extension setting fields, generated settings panels, and opening extension settings panels
+public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, tool rounds, inline macro part sync and text stripping, continuations, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, inline tool include, enabled state, tool support query, and default-enabled tools, block include and inactive filtering, flush hooks, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection and deletion, full image previews, reasoning panels, provider metadata with shared copied model lists, declared extension setting fields, generated settings panels, and opening extension settings panels
 public/extension-core/events.js: extension event bus
 public/extension-core/registry.js: enabled extension ids, extension anchor, avatar provider, action button, image tab action, image tab aspect ratio provider, author note source, context prompt with append and inline flags, required context block with prompt include filtering, settings panel with optional draft and declared fields, declared tab registration and content resolution, character edit tab, body, continuation runner, and chat blocker registries
 public/extension-core/buttons.js: action button scopes, placement catalog, menu grouping, and layout normalization
 public/extension-core/activity.js: shared busy state for extensions with immediate disabled dim for slow reasons
 public/extension-core/reasoning.js: shared composer reasoning panel state, reasoning and visible output streaming, status badge, error display, toggle, dismiss, and cancel
-public/extension-core/services.js: bridge from extension API to the Vue app, including avatar writes, staged avatar previews, tool enabled state, and opening extension settings panels
+public/extension-core/services.js: bridge from extension API to the Vue app, including avatar writes, staged avatar previews, tool enabled state and support query, and opening extension settings panels
 public/extension-core/imagegen-status.js: shared image generation connection and profile availability state with freshness window and forced refresh
 public/extension-core/imports.js: dropped file import handler registry, ordering, and resolution
 public/extension-core/storage.js: per-user extension data and per-character settings client with primed startup data cache
@@ -142,6 +150,7 @@ public/extension-core/tools.js: tool registry with inline mode, prompt include f
 public/parser.js: markdown parser and one-shot renderer with streaming HTML blocks, inline HTML support, and line-numbered fenced code blocks
 public/html.js: HTML sanitizer plus URL and CSS filtering
 public/context.js: context builder schema, defaults, block labels, inline definitions and group participant fields, group character, macro definitions, and single macro wrappers, group prompt defaults, image prompt inference lifecycle prompts, extension block kinds and dependencies, prompt preservation, normalization, and template import/export
+public/instruct-template.js: SillyTavern-compatible instruct template defaults, normalization, legacy migration, import detection, local prompt rendering with open-turn continuation, empty turn preservation, optional past-turn reasoning with always-on open-turn reasoning, and role/template sections, stop derivation, and the Alpaca built-in prompt format
 public/macros.js: execution-scoped macro resolution with utility, identity, getopt option lookup, deterministic roll and pick, and transient variable macros
 public/inline-tools.js: single fence-aware macro scanner with generated macro definitions that only mention fallback function calls when function tools exist, tool-provided inline examples, macro definitions and single macro wrappers, shortest global example, block breaks for tools that request them, fallback placeholder examples, JSON and bare one-value call parsing, visible text filtering, edited text part sync with result previews, and per-tool queued execution
 public/prompt.js: prompt assembly for generation with group participant and per-character wrapper placement, group definitions that include only enabled character field blocks, stored-part speaker substitution, enabled group block detection, inline function calling definitions placement and fallback, inline tool result exclusion, explicit and anchored lorebook insertion, cache-safe dynamic entry placement, depth clamping, character and extension author note depth insertion, per-connection adjacent and middle-system merge modes, on-demand message image parts, and appending stored message parts for context inspection
@@ -210,14 +219,14 @@ extensions/message-editing/client.js: per-part message, reasoning, and tool call
 extensions/message-editing/tool-validation.js: tool request schema validation and tool result validation helpers
 extensions/message-editing/tests/message-editing-validation.test.js: tool call request and result validation tests
 extensions/message-editing/tests/client.test.js: reasoning and inline macro text editing, inline macro part repair on unchanged saves, and registration and teardown tests
-extensions/message-continue/client.js: message continue extension client, real and inline tool-capable continuation rounds, stored lorebook prompt context, and streaming UI
-extensions/message-continue/tests/client.test.js: chat blocker, tool availability, continuation rounds and tool parts, end chat, plain and split text, continuation handler, and swipe metadata tests
+extensions/message-continue/client.js: message continue extension client, real and inline tool-capable continuation rounds, text completion open-turn continuation, prior reasoning preservation on new swipes, stored lorebook and text continuation prompt context, and streaming UI
+extensions/message-continue/tests/client.test.js: chat blocker, tool availability, continuation rounds and tool parts, end chat, plain and split text, prior reasoning preservation, continuation handler, and swipe metadata tests
 extensions/message-branch/client.js: per-message branch creation and parent chat return
 extensions/message-copy/client.js: message copying with markdown and plain text settings and a generated settings field
 extensions/message-massdelete/client.js: chatbox menu action, hover range selection overlay, and single-change range deletion
 extensions/message-massdelete/tests/message-massdelete.test.js: mass delete action registration, range computation, and single-change deletion tests
-extensions/message-impersonate/client.js: message impersonate extension client and streaming composer output through the shared reasoning panel
-extensions/message-impersonate/tests/client.test.js: impersonate action and core reasoning panel, and tool-less request tests
+extensions/message-impersonate/client.js: message impersonate extension client, text completion open user turns and draft continuation, streaming composer output through the shared reasoning panel
+extensions/message-impersonate/tests/client.test.js: impersonate action and core reasoning panel, text completion continuation and draft requests, and tool-less request tests
 extensions/message-ghost/client.js: message ghost extension client and prompt filtering
 extensions/notes/client.js: paper note messages, note style catalog and per-note style picker, shared chat and panel editors, a default style field with a custom style grid and compact quick select, blur saving, delete, prompt filtering, and right sidebar panel
 extensions/notes/tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests
@@ -279,6 +288,10 @@ extensions/tool-web/tests/tool-web.test.js: web extraction, search parsing, page
 extensions/logprobs/client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and declared reasoning and alternatives settings fields
 extensions/logprobs/tests/client.test.js: alternative continuation, redo from a prefix swipe, and chosen-logprob continuation tests
 extensions/backend-llamacpp/backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
+extensions/backend-llamacpp-text/backend.js: llama.cpp text completion backend, /v1/completions streaming, /props and /apply-template probing, /tokenize counting, model listing, and text sampling parameters
+extensions/backend-llamacpp-text/manifest.json: llama.cpp text backend extension manifest
+extensions/backend-openai-text/backend.js: OpenAI-compatible text completion backend, /v1/completions streaming, model listing, and text sampling parameters
+extensions/backend-openai-text/manifest.json: OpenAI-compatible text backend extension manifest
 extensions/backend-vllm/backend.js: vLLM backend type
 extensions/backend-opencode-go/backend.js: OpenCode Go backend type, model catalog metadata, token counting with a cached per-model message-envelope probe, and session headers
 extensions/imagegen-a1111/imagegen.js: AUTOMATIC1111 connection, config schema, generation parameters, width and height resolution declaration, and txt2img requests
@@ -287,8 +300,8 @@ extensions/imagegen-chat/aspect-ratios.js: offered aspect ratio list normalizati
 extensions/imagegen-chat/tests/imagegen-chat.test.js: offered aspect ratio list normalization and count limit tests
 extensions/local-history/client.js: local history extension client
 extensions/local-history/tests/client.test.js: chat snapshot undo and redo tests
-extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, impersonation context action, and a declared reasoning counting setting
-extensions/message-context/tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, and reasoning index tests
+extensions/message-context/client.js: message context button, temporary context tab with stacked initial context and response maps, always-counted tool-round reasoning, saved token stats, aggregate cached read display, raw prompt text for text completion with opaque full-line role coloring and per-part role backgrounds, muted template spans, raw prompt JSON otherwise, impersonation context action, and a declared reasoning counting setting
+extensions/message-context/tests/message-context.test.js: context and response maps, first-request totals, exact counts, aggregate cached read display, reasoning index, and raw prompt line splitting tests
 extensions/message-context/tests/client.test.js: impersonation context action and tab opening tests
 extensions/swipe-overview/client.js: swipe counter click, temporary chat-style swipes transcript with portrait, name, ghost anchor, date, message number, chat swipe counter, per-swipe delete, reasoning disclosure, clickable swipe selection, stored-part rendering with inline tool cards, and whitespace cleanup around hidden macros
 extensions/swipe-overview/manifest.json: swipe overview extension manifest
@@ -319,7 +332,12 @@ tests/storage.test.js: storage format, revision, backup, and path tests
 tests/group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, and aggregate deletion tests
 tests/group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
 tests/providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
-tests/backends.test.js: backend discovery, enablement, model listing, connection testing, and llama.cpp token counting tests
+tests/providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
+tests/reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
+tests/instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
+tests/instruct-templates.test.js: instruct template storage, built-in listing, import, export, override, and deletion tests
+tests/app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
+tests/backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, and llama.cpp token counting tests
 tests/library.test.js: character, chat, card import, author note, export, and avatar tests
 tests/avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 tests/card-import.test.js: PNG and JSON card parsing and depth prompt tests
@@ -339,7 +357,7 @@ tests/imagegen.test.js: image generation provider discovery, connection and prof
 tests/imagegen-status.test.js: client image generation status freshness and forced refresh tests
 tests/character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 tests/character-settings.test.js: per-character settings read, save, and serialized update tests
-tests/app-tools.test.js: tool group four-state selection and override request tests
+tests/app-tools.test.js: tool group four-state selection and override requests, tool definition details, fallback definitions, and active backend tool support and reason tests
 tests/deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 tests/image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 tests/ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, and clamping tests
@@ -362,7 +380,7 @@ tests/character-changes.test.js: change collection, hunk diffs, greeting alignme
 tests/fade-image.test.js: pending source swap cancellation tests
 tests/app-options.test.js: grouped method, computed, and watch spread and collision tests
 tests/app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests
-tests/app-providers.test.js: connection selection activation, pending quick draft saving before a switch, and deleted active connection draft discard tests
+tests/app-providers.test.js: connection selection activation, pending quick draft saving before a switch, deleted active connection draft discard, and text backend template payload tests
 tests/option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 tests/quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
 tests/extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests

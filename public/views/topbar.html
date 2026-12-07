@@ -12,6 +12,7 @@
       <tab-button label="Extensions" icon="icon-tab-extensions" :active="activeTab === 'extensions'" @select="selectTab('extensions')"></tab-button>
       <tab-button label="Tools" icon="icon-tab-tools" :active="activeTab === 'tools'" @select="selectTab('tools')"></tab-button>
       <tab-button label="Context Builder" icon="icon-tab-context" :active="activeTab === 'context-builder'" @select="selectTab('context-builder')"></tab-button>
+      <tab-button v-if="activeProviderIsText" label="Text templates" icon="icon-tab-template" :active="activeTab === 'templates'" @select="selectTab('templates')"></tab-button>
       <tab-button v-for="tab in visibleExtensionTabs" :key="tab.id" :label="tab.label" :icon="tab.icon" :active="activeTab === tab.id" @select="selectTab(tab.id)"></tab-button>
       <tab-button label="Settings" icon="icon-tab-settings" :active="activeTab === 'settings'" @select="selectTab('settings')"></tab-button>
     </nav>

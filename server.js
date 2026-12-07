@@ -68,11 +68,23 @@ import {
   ProviderConfigError,
   ProviderInputError,
   ProviderResponseError,
+  probeProviderTemplate,
   saveProvider,
   streamGenerate,
   testProviderConnection
 } from './lib/providers.js';
 import { listBackends } from './lib/backends.js';
+import {
+  deleteInstructTemplate,
+  exportInstructTemplate,
+  importInstructTemplate,
+  listInstructTemplates,
+  loadActiveInstructTemplateId,
+  loadInstructTemplate,
+  saveActiveInstructTemplate,
+  saveInstructTemplate
+} from './lib/instruct-templates.js';
+import { deriveInstructStops, normalizeInstructTemplate, renderInstructPrompt } from './public/instruct-template.js';
 import { imageMetadataForChat, rememberImageMetadataBatch } from './lib/image-metadata.js';
 import { deleteCharacterImage, readCharacterImage, saveCharacterImage } from './lib/character-images.js';
 import {
@@ -1066,7 +1078,7 @@ async function handleImagegenRoutes(request, response, pathname) {
 }
 
 async function handleProviderRoutes(request, response, pathname) {
-  const match = pathname.match(/^\/api\/providers\/([^/]+)(?:\/(models|test))?$/);
+  const match = pathname.match(/^\/api\/providers\/([^/]+)(?:\/(models|test|template))?$/);
   if (!match) return false;
 
   const user = await requireUser(request, response);
@@ -1088,6 +1100,8 @@ async function handleProviderRoutes(request, response, pathname) {
     try {
       if (action === 'models') {
         sendJson(response, 200, await listProviderModels(user, id, body));
+      } else if (action === 'template') {
+        sendJson(response, 200, await probeProviderTemplate(user, id));
       } else {
         sendJson(response, 200, await testProviderConnection(user, id, body));
       }
@@ -1114,6 +1128,114 @@ async function handleProviderRoutes(request, response, pathname) {
       sendJson(response, 200, await deleteProvider(user, id));
     } catch (error) {
       sendProviderError(response, error);
+    }
+    return true;
+  }
+
+  sendJson(response, 405, { error: 'Method not allowed' });
+  return true;
+}
+
+async function handleInstructTemplateRoutes(request, response, pathname) {
+  const user = await requireUser(request, response);
+  if (!user) return true;
+
+  if (pathname === '/api/instruct-templates') {
+    if (request.method === 'GET') {
+      try {
+        const templates = await listInstructTemplates(user);
+        const active = await loadActiveInstructTemplateId(user);
+        sendJson(response, 200, { templates, active });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'PUT') {
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      try {
+        const active = await saveActiveInstructTemplate(user, parsed.body.active || '');
+        sendJson(response, 200, { active });
+      } catch (error) {
+        sendError(response, error, 400);
+      }
+      return true;
+    }
+    if (request.method === 'POST') {
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      try {
+        const body = parsed.body;
+        const template = await saveInstructTemplate(user, body.template, body.originalId || '');
+        sendJson(response, 200, { template });
+      } catch (error) {
+        sendError(response, error, 400);
+      }
+      return true;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return true;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/instruct-templates/import') {
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    try {
+      const body = parsed.body;
+      const template = await importInstructTemplate(user, body.data, body.fileName || '');
+      sendJson(response, 200, { template });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
+    return true;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/instruct-templates/preview') {
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    try {
+      const body = parsed.body;
+      const template = normalizeInstructTemplate(body.template);
+      const messages = Array.isArray(body.messages) ? body.messages : [];
+      const prompt = renderInstructPrompt(messages, template, {
+        charName: typeof body.charName === 'string' ? body.charName : '',
+        userName: typeof body.userName === 'string' ? body.userName : '',
+        group: body.group === true
+      });
+      const stops = deriveInstructStops(template, {
+        charName: typeof body.charName === 'string' ? body.charName : '',
+        userName: typeof body.userName === 'string' ? body.userName : '',
+        group: body.group === true
+      });
+      sendJson(response, 200, { prompt, stops });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
+    return true;
+  }
+
+  const match = pathname.match(/^\/api\/instruct-templates\/([^/]+)$/);
+  if (!match) return false;
+  const id = decodePathPart(match[1], response, 'Invalid template id');
+  if (id === null) return true;
+
+  if (request.method === 'GET') {
+    try {
+      const template = await loadInstructTemplate(user, id);
+      sendJson(response, 200, { template: exportInstructTemplate(template), id: template.id, name: template.name, builtin: template.builtin });
+    } catch (error) {
+      sendError(response, error, 404);
+    }
+    return true;
+  }
+
+  if (request.method === 'DELETE') {
+    try {
+      await deleteInstructTemplate(user, id);
+      sendJson(response, 200, { ok: true });
+    } catch (error) {
+      sendError(response, error, 400);
     }
     return true;
   }
@@ -1714,6 +1836,11 @@ async function handleApi(request, response, pathname) {
       sendProviderError(response, error);
     }
     return;
+  }
+
+  if (pathname === '/api/instruct-templates' || pathname.startsWith('/api/instruct-templates/')) {
+    const handled = await handleInstructTemplateRoutes(request, response, pathname);
+    if (handled) return;
   }
 
   if (request.method === 'GET' && pathname === '/api/providers') {

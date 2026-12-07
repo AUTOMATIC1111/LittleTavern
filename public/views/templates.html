@@ -1,0 +1,234 @@
+<section v-show="activeTab === 'templates'" class="tab-panel settings-tab">
+  <div class="tab-scroll template-settings">
+  <header class="template-toolbar-head">
+    <div class="template-toolbar">
+      <select class="template-select" :value="instructTemplateSelectedId" aria-label="Text template" @change="changeInstructTemplate">
+        <option v-if="!instructTemplateDraft" value="" disabled>No template</option>
+        <option v-if="instructTemplateDraft && !instructTemplateOriginalId" value="">{{ instructTemplateDraft.name }}</option>
+        <option v-for="entry in instructTemplates" :key="entry.id" :value="entry.id">{{ entry.name }}{{ entry.builtin ? ' (built-in)' : '' }}</option>
+      </select>
+      <div class="template-toolbar-left">
+        <icon-button label="New template" class="is-bordered is-lg context-icon-button" @click="requestNewInstructTemplate">+</icon-button>
+        <icon-button icon="icon-rename" label="Rename template" class="is-bordered is-lg context-icon-button" :disabled="!instructTemplateDraft" @click="renameInstructTemplate"></icon-button>
+        <icon-button icon="icon-delete" label="Delete template" class="is-bordered is-lg context-icon-button" :disabled="!instructTemplateCanDelete" @click="deleteInstructTemplateById(instructTemplateOriginalId)"></icon-button>
+        <icon-button
+          icon="icon-template-probe"
+          label="Auto-detect template from active connection"
+          title="Auto-detect the template from the active text completion connection"
+          class="is-bordered is-lg context-icon-button"
+          :disabled="!canProbeInstructTemplate || instructTemplateProbing"
+          @click="probeInstructTemplateFromProvider(activeProviderId)"
+        ></icon-button>
+        <icon-button icon="icon-template-import" label="Import template" class="is-bordered is-lg context-icon-button" @click="$refs.templateImportInput.click()"></icon-button>
+        <icon-button icon="icon-template-export" label="Export template" class="is-bordered is-lg context-icon-button" :disabled="!instructTemplateDraft" @click="downloadInstructTemplateDraft"></icon-button>
+      </div>
+      <div v-if="instructTemplateCanApply" class="template-toolbar-right">
+        <button type="button" class="btn btn-primary" :disabled="instructTemplateSaving" @click="saveInstructTemplateDraft">{{ instructTemplateSaving ? 'Applying...' : 'Apply' }}</button>
+        <button v-if="instructTemplateHasChanges" type="button" class="btn btn-secondary" :disabled="instructTemplateSaving" @click="revertInstructTemplateDraft">Revert</button>
+      </div>
+    </div>
+    <input ref="templateImportInput" type="file" accept=".json,application/json" class="template-file-input" @change="importInstructTemplateFile">
+  </header>
+
+  <div class="ui-card template-frame">
+    <template v-if="instructTemplateDraft">
+      <settings-field tag="label" label="Activation regex" :changed="instructTemplateFieldChanged('activation_regex')">
+        <input v-model="instructTemplateDraft.activation_regex" type="text" maxlength="512" placeholder="Optional model id pattern" @input="instructTemplateDraftChanged">
+      </settings-field>
+
+      <section class="ui-card template-role-panel">
+        <h3 class="template-role-heading">System message</h3>
+        <table class="template-sequence-table">
+          <tbody>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('story_string_prefix') }">
+              <th scope="row">Text before first</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.story_string_prefix" rows="1" class="context-block-text" placeholder="Same as text before" aria-label="Text before first system message" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('story_string_suffix') }">
+              <th scope="row">Text after first</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.story_string_suffix" rows="1" class="context-block-text" placeholder="Same as text after" aria-label="Text after first system message" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('system_sequence') }">
+              <th scope="row">Text before</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.system_sequence" rows="1" class="context-block-text" placeholder="Text before" aria-label="System text before" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('system_suffix') }">
+              <th scope="row">Text after</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.system_suffix" rows="1" class="context-block-text" placeholder="Text after" aria-label="System text after" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="ui-card template-role-panel">
+        <h3 class="template-role-heading">User message</h3>
+        <table class="template-sequence-table">
+          <tbody>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('input_sequence') }">
+              <th scope="row">Text before</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.input_sequence" rows="1" class="context-block-text" placeholder="Text before" aria-label="User text before" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('input_suffix') }">
+              <th scope="row">Text after</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.input_suffix" rows="1" class="context-block-text" placeholder="Text after" aria-label="User text after" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('last_input_sequence') }">
+              <th scope="row">Text before last</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.last_input_sequence" rows="1" class="context-block-text" placeholder="Same as text before" aria-label="Text before last user message" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="ui-card template-role-panel">
+        <h3 class="template-role-heading">Assistant message</h3>
+        <table class="template-sequence-table">
+          <tbody>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('output_sequence') }">
+              <th scope="row">Text before</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.output_sequence" rows="1" class="context-block-text" placeholder="Text before" aria-label="Assistant text before" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('output_suffix') }">
+              <th scope="row">Text after</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.output_suffix" rows="1" class="context-block-text" placeholder="Text after" aria-label="Assistant text after" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('last_output_sequence') }">
+              <th scope="row">Text before last</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.last_output_sequence" rows="1" class="context-block-text" placeholder="Same as text before" aria-label="Text before final generation" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="ui-card template-role-panel">
+        <h3 class="template-role-heading">Reasoning</h3>
+        <table class="template-sequence-table">
+          <tbody>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('reasoning_start') }">
+              <th scope="row">Starts with</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.reasoning_start" rows="1" class="context-block-text" aria-label="Reasoning start marker" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('reasoning_end') }">
+              <th scope="row">Ends with</th>
+              <td><textarea v-autosize v-model="instructTemplateDraft.reasoning_end" rows="1" class="context-block-text" aria-label="Reasoning end marker" @input="instructTemplateDraftChanged"></textarea></td>
+            </tr>
+            <tr :class="{ 'changed-field': instructTemplateFieldChanged('include_past_reasoning') }">
+              <th scope="row">In past turns</th>
+              <td>
+                <segmented-control
+                  :model-value="instructTemplateDraft.include_past_reasoning ? 'included' : 'excluded'"
+                  :options="templateReasoningPastOptions"
+                  label="Reasoning in past turns"
+                  @update:model-value="setInstructTemplateReasoningPast"
+                ></segmented-control>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <settings-field label="Stop sequences" :changed="instructTemplateFieldChanged('stop_sequence')">
+        <textarea v-autosize v-model="instructTemplateDraft.stop_sequence" rows="1" class="context-block-text" placeholder="One stop per line" aria-label="Stop sequences" @input="instructTemplateDraftChanged"></textarea>
+        <small>One stop per line. Additional stops come from the sequences when enabled in compatibility options.</small>
+      </settings-field>
+
+      <details class="template-compatibility">
+        <summary>Compatibility options</summary>
+        <div class="template-compatibility-body">
+          <settings-toggle
+            :model-value="instructTemplateDraft.wrap"
+            label="Wrap with newlines"
+            description="Join each sequence to its message with a newline."
+            :changed="instructTemplateFieldChanged('wrap')"
+            @update:model-value="setInstructTemplateFlag('wrap', $event)"
+          ></settings-toggle>
+
+          <settings-toggle
+            :model-value="instructTemplateDraft.macro"
+            label="Substitute macros"
+            description="Replace message and character macros in sequences."
+            :changed="instructTemplateFieldChanged('macro')"
+            @update:model-value="setInstructTemplateFlag('macro', $event)"
+          ></settings-toggle>
+
+          <settings-toggle
+            :model-value="instructTemplateDraft.sequences_as_stop_strings"
+            label="Add sequences as stops"
+            description="Stop generation when any sequence from this template appears."
+            :changed="instructTemplateFieldChanged('sequences_as_stop_strings')"
+            @update:model-value="setInstructTemplateFlag('sequences_as_stop_strings', $event)"
+          ></settings-toggle>
+
+          <settings-toggle
+            :model-value="instructTemplateDraft.system_same_as_user"
+            label="Use user sequences for system"
+            description="Wrap in-chat system messages with the user before and after text instead of the system sequences."
+            :changed="instructTemplateFieldChanged('system_same_as_user')"
+            @update:model-value="setInstructTemplateFlag('system_same_as_user', $event)"
+          ></settings-toggle>
+
+          <settings-toggle
+            :model-value="instructTemplateDraft.skip_examples"
+            label="Skip examples"
+            description="Do not apply the template to example dialogue."
+            :changed="instructTemplateFieldChanged('skip_examples')"
+            @update:model-value="setInstructTemplateFlag('skip_examples', $event)"
+          ></settings-toggle>
+
+          <settings-toggle
+            :model-value="instructTemplateDraft.user_continuation_unsupported"
+            label="Model can't write as user"
+            description="For impersonation and continuing a user message, close the user turn and generate the text as an assistant reply instead of continuing an open user turn."
+            :changed="instructTemplateFieldChanged('user_continuation_unsupported')"
+            @update:model-value="setInstructTemplateFlag('user_continuation_unsupported', $event)"
+          ></settings-toggle>
+
+          <settings-field label="Names behavior" :changed="instructTemplateFieldChanged('names_behavior')">
+            <segmented-control
+              :model-value="instructTemplateDraft.names_behavior"
+              :options="templateNamesBehaviorOptions"
+              label="Names behavior"
+              large
+              @update:model-value="setInstructTemplateNamesBehavior"
+            ></segmented-control>
+            <small>Characters in groups adds names only to character messages in group chats. Always adds names to user and character messages.</small>
+          </settings-field>
+
+          <settings-field tag="label" label="User alignment message" :changed="instructTemplateFieldChanged('user_alignment_message')">
+            <textarea v-autosize v-model="instructTemplateDraft.user_alignment_message" rows="1" class="context-block-text" placeholder="Text appended to the lead system block" aria-label="User alignment message" @input="instructTemplateDraftChanged"></textarea>
+            <small>Appended to the leading system block. Used by Llama 2 and Mistral presets.</small>
+          </settings-field>
+        </div>
+      </details>
+
+      <settings-field label="Preview">
+        <template #head>
+          <span v-if="instructTemplatePreviewError" class="error">{{ instructTemplatePreviewError }}</span>
+        </template>
+        <pre v-if="instructTemplatePreview && instructTemplatePreview.prompt" class="template-prompt">{{ instructTemplatePreview.prompt }}</pre>
+        <p v-else class="muted">Change a field to render the preview.</p>
+        <div v-if="instructTemplatePreview && instructTemplatePreview.stops.length" class="template-stops">
+          <span class="muted">Stops:</span>
+          <code v-for="stop in instructTemplatePreview.stops" :key="stop">{{ JSON.stringify(stop) }}</code>
+        </div>
+        <details v-if="instructTemplatePreview && instructTemplatePreview.serverPrompt">
+          <summary>Server prompt from the probe</summary>
+          <pre class="template-prompt">{{ instructTemplatePreview.serverPrompt }}</pre>
+        </details>
+      </settings-field>
+    </template>
+    <settings-field v-if="instructTemplateProbeInfo" label="Probe result" class="template-probe-info" :class="{ mismatch: !instructTemplateProbeInfo.match }">
+      <p v-if="instructTemplateProbeInfo.match">The derived template reproduces the server prompt for the probe conversation.</p>
+      <p v-else>The derived template does not reproduce the server prompt. Adjust the sequences above, or use the preview to compare.</p>
+      <pre v-if="instructTemplateProbeInfo.difference" class="template-diff">at {{ instructTemplateProbeInfo.difference.index }}
+expected: {{ instructTemplateProbeInfo.difference.expected }}
+actual:   {{ instructTemplateProbeInfo.difference.actual }}</pre>
+      <details v-if="instructTemplateProbeInfo.source">
+        <summary>Server chat template source</summary>
+        <pre class="template-source">{{ instructTemplateProbeInfo.source }}</pre>
+      </details>
+    </settings-field>
+    <p v-else class="empty template-empty">Select a template or create a new one.</p>
+  </div>
+  </div>
+</section>

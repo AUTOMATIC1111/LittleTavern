@@ -54,10 +54,6 @@ export function setup(api) {
     const draft = api.ui.getComposerDraft();
     const prefix = draft.trim() ? draft : '';
     const prompt = api.context.prompt(prefix ? 'impersonate_draft' : 'impersonate');
-    const instructionParts = [];
-    if (prompt.text.trim()) instructionParts.push(prompt.text);
-    if (prefix) instructionParts.push(`Draft:\n${prefix}`);
-    const instruction = instructionParts.join('\n\n');
 
     state.running = true;
     state.text = '';
@@ -84,23 +80,38 @@ export function setup(api) {
     let outputFinishReason = '';
     let sawToolCall = false;
     try {
+      const template = api.context.activeInstructTemplate?.();
+      const unsupported = template?.user_continuation_unsupported === true;
       const contextOptions = {
         includeTarget: true,
         mode: 'impersonate',
         skipStored: true,
-        skipPostHistory: true
+        skipPostHistory: true,
+        ...(!unsupported ? { textContinuation: true, continuationUser: true, continuationText: prefix } : {})
       };
-      if (instruction.trim()) {
-        contextOptions.appendPrompt = instruction;
-        contextOptions.appendRole = prompt.role;
-        contextOptions.appendCategory = 'impersonate';
-      }
       requestContext = await api.context.forMessage(messages.length - 1, contextOptions);
+      const textMode = requestContext.promptText !== null && requestContext.promptText !== undefined;
+      const useUserContinuation = textMode && !unsupported;
+      if (!useUserContinuation) {
+        const instructionParts = [];
+        if (prompt.text.trim()) instructionParts.push(prompt.text);
+        if (prefix) instructionParts.push(`Draft:\n${prefix}`);
+        const instruction = instructionParts.join('\n\n');
+        if (instruction.trim()) {
+          requestContext = await api.context.forMessage(messages.length - 1, {
+            ...contextOptions,
+            appendPrompt: instruction,
+            appendRole: prompt.role,
+            appendCategory: 'impersonate'
+          });
+        }
+      }
       api.events.emit('impersonateContext', { context: contextView(requestContext) });
       await api.generate.stream(requestContext.messages, {
         signal: generationController.signal,
         tools: requestContext.tools,
         toolChoice: 'none',
+        ...(useUserContinuation ? { textContinuation: true } : {}),
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             panel.append(event.text);

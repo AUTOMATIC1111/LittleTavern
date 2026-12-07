@@ -678,6 +678,7 @@ export const settingsMethods = {
   },
   async selectTab(tab) {
     if (this.referencePickMode && tab !== this.activeTab) this.cancelReferencePick();
+    if (tab === 'templates' && !this.activeProviderIsText) return;
     if (tab === 'temporary') {
       if (!this.temporaryTab || this.activeTab === 'temporary') return;
       this.temporaryTabPrevious = this.activeTab;

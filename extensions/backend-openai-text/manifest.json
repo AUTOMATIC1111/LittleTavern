@@ -1,0 +1,5 @@
+{
+  "name": "OpenAI text backend",
+  "version": "1.0.0",
+  "description": "Text completion backend for OpenAI-compatible /v1/completions endpoints."
+}

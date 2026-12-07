@@ -26,13 +26,29 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  for (const id of ['generic', 'llamacpp', 'opencode-go', 'vllm']) {
+  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'vllm']) {
     assert.ok(ids.includes(id), `missing backend ${id}`);
   }
 
   const generic = list.find(backend => backend.id === 'generic');
   assert.equal(generic.name, 'Generic');
+  assert.equal(generic.kind, 'chat');
   assert.equal(generic.builtin, true);
+  assert.equal(generic.supportsTools, true);
+  assert.equal(generic.toolsUnsupportedReason, '');
+
+  const llamacppText = list.find(backend => backend.id === 'llamacpp-text');
+  assert.equal(llamacppText.kind, 'text');
+  assert.equal(llamacppText.supportsTemplateProbe, true);
+  assert.equal(llamacppText.supportsTokenCounting, true);
+  assert.equal(llamacppText.supportsTools, false);
+  assert.match(llamacppText.toolsUnsupportedReason, /not implemented for text completion/);
+
+  const openaiText = list.find(backend => backend.id === 'openai-text');
+  assert.equal(openaiText.kind, 'text');
+  assert.equal(openaiText.supportsTemplateProbe, false);
+  assert.equal(openaiText.supportsTools, false);
+  assert.match(openaiText.toolsUnsupportedReason, /not implemented for text completion/);
   const genericTemperature = generic.requestParameters.find(parameter => parameter.name === 'temperature');
   assert.equal(genericTemperature.type, 'number');
   assert.equal(genericTemperature.min, 0);

@@ -473,6 +473,7 @@ export const generationMethods = {
         mode: 'generation',
         targetIndex: swipeIndex
       });
+      if (this.isGroupChat) requestOptions.group = true;
       if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
       this.generationStartedAt = new Date().toISOString();
 

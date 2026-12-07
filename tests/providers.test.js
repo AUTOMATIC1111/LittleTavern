@@ -54,6 +54,7 @@ test('saves providers with masked keys and preserves them on update', async () =
     defaultParams: { temperature: 0.4 },
     options: {},
     merge: { adjacent: 'merge', system: 'user' },
+    template: '',
     timeoutMs: 300000,
     hasApiKey: true
   });
