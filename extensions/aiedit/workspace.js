@@ -53,6 +53,22 @@ export function greetingPath(index) {
   return `${TARGET_ROOT}/greetings/${index}.txt`;
 }
 
+export function isWritable(state, path) {
+  const writable = state?.writable;
+  if (!writable || typeof writable !== 'object') return true;
+  const item = TEXT_FILES.get(path);
+  if (item) return writable[item.field] !== false;
+  if (path === `${TARGET_ROOT}/tags.txt`) return writable.tags !== false;
+  if (path === `${TARGET_ROOT}/lorebook.json`) return writable.lorebook !== false;
+  if (greetingIndex(path) !== null) return writable.greetings !== false;
+  return true;
+}
+
+function assertWritable(state, path) {
+  if (isWritable(state, path)) return;
+  throw new Error(`${path} is turned off in the AI Edit settings`);
+}
+
 export function fileSize(text) {
   return new TextEncoder().encode(String(text ?? '')).length;
 }
@@ -271,6 +287,7 @@ const SINGLE_LINE_FIELDS = new Set(['name', 'creator', 'character_version']);
 
 export function writeFile(state, path, content) {
   assertTargetPath(path);
+  assertWritable(state, path);
   if (typeof content !== 'string') throw new Error('File content must be a string');
   const text = normalizeText(content);
   const item = TEXT_FILES.get(path);
@@ -350,6 +367,7 @@ export function replaceLines(state, path, start, end, content) {
 
 export function deleteFile(state, path) {
   assertTargetPath(path);
+  assertWritable(state, path);
   const item = TEXT_FILES.get(path);
   if (item) {
     state.form[item.field] = '';
@@ -363,12 +381,7 @@ export function deleteFile(state, path) {
     state.setLorebook(null);
     return;
   }
-  const index = greetingIndex(path);
-  const list = greetingList(state.form);
-  if (index > list.length) throw new Error(`File not found: ${path}`);
-  const remaining = list.filter((greeting, offset) => offset !== index - 1);
-  state.form.first_mes = remaining[0] ?? '';
-  state.form.alternate_greetings = remaining.slice(1);
+  throw new Error(`${path} cannot be deleted. Rewrite the greeting instead.`);
 }
 
 export function targetProblems(state) {

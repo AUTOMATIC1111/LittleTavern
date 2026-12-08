@@ -46,9 +46,11 @@ test('writes card fields, tags, and greetings as files', () => {
   assert.match(readFile(state, greetingPath(1)).text, /Aria looks up\./);
   assert.throws(() => writeFile(state, greetingPath(4), 'Gap'), /next/);
 
-  deleteFile(state, greetingPath(1));
-  assert.equal(state.form.first_mes, 'Aria closes the book.');
-  assert.deepEqual(state.form.alternate_greetings, []);
+  deleteFile(state, 'character/name.txt');
+  assert.equal(state.form.name, '');
+  assert.throws(() => deleteFile(state, greetingPath(1)), /cannot be deleted/);
+  assert.equal(state.form.first_mes, 'Aria looks up.');
+  assert.deepEqual(state.form.alternate_greetings, ['Aria closes the book.']);
   assert.throws(() => writeFile(state, 'source/chat.txt', 'Nope'), /read-only/);
 });
 
@@ -376,4 +378,61 @@ test('marks completed tool calls with empty results as done', () => {
     { role: 'assistant', content: null, tool_calls: [{ id: 'call_2', type: 'function', function: { name: 'list_files', arguments: '{}' } }] }
   ]);
   assert.equal(pending[0].status, 'Running');
+});
+
+test('keeps card files readable when their writing is turned off', () => {
+  const state = {
+    ...stateFor({ form: characterFormFromCard({ name: 'Iris', description: 'Old.', first_mes: 'Hello.' }) }),
+    writable: { description: false, tags: false, lorebook: false, greetings: false }
+  };
+  assert.throws(() => writeFile(state, 'character/description.txt', 'New'), /turned off/);
+  assert.equal(readFile(state, 'character/description.txt').text, '1: Old.');
+  assert.throws(() => replaceInFile(state, 'character/description.txt', 'Old', 'New'), /turned off/);
+  assert.throws(() => deleteFile(state, 'character/tags.txt'), /turned off/);
+  assert.throws(() => writeFile(state, 'character/lorebook.json', '{}'), /turned off/);
+  assert.throws(() => writeFile(state, 'character/greetings/1.txt', 'New'), /turned off/);
+  assert.equal(readFile(state, 'character/greetings/1.txt').text, '1: Hello.');
+  assert.equal(state.form.description, 'Old.');
+  assert.equal(searchFiles(state, 'Old').results.length, 1);
+
+  const paths = targetEntries(state).map(entry => entry.path);
+  assert.equal(paths.includes('character/description.txt'), true);
+  assert.equal(paths.includes('character/name.txt'), true);
+  assert.equal(paths.includes('character/greetings/1.txt'), true);
+  assert.equal(paths.includes('character/tags.txt'), true);
+  assert.ok(listEntries(state).some(entry => entry.path === 'character/description.txt'));
+
+  const prompt = systemPrompt(state);
+  assert.match(prompt, /- character\/description\.txt: Description \(read-only\)/);
+  assert.match(prompt, /- character\/tags\.txt: one tag per line \(read-only\)/);
+  assert.match(prompt, /- character\/greetings\/N\.txt: greeting N in the editor, starting at 1\.txt \(read-only\)/);
+  assert.match(prompt, /- character\/name\.txt: Name\n/);
+  assert.doesNotMatch(prompt, /character\/name\.txt: Name \(read-only\)/);
+  assert.match(prompt, /Greeting numbering:/);
+  assert.match(prompt, /Files marked read-only can be read but not written or deleted/);
+});
+
+test('reports missing fields even when they are read-only', () => {
+  const state = {
+    ...stateFor({ form: characterFormFromCard({ name: '', description: '' }) }),
+    writable: { name: false }
+  };
+  assert.deepEqual(targetProblems(state), ['character/name.txt is empty', 'character/description.txt is empty']);
+});
+
+test('appends extra user instructions to the system prompt', () => {
+  const state = stateFor();
+  const prompt = systemPrompt(state, { extraInstructions: ' Keep descriptions under two paragraphs. ' });
+  assert.match(prompt, /Extra instructions from the user:\nKeep descriptions under two paragraphs\.$/);
+  assert.doesNotMatch(systemPrompt(state, { extraInstructions: '   ' }), /Extra instructions/);
+});
+
+test('applies a custom tool result cap', () => {
+  const conversation = [
+    { role: 'tool', tool_call_id: 'call_1', content: 'y'.repeat(12000) }
+  ];
+  assert.equal(storedConversation(conversation, 6000)[0].content.length < 6100, true);
+  assert.match(storedConversation(conversation, 6000)[0].content, /truncated$/);
+  assert.equal(requestMessages(conversation, 6000)[0].content.length < 6100, true);
+  assert.equal(storedConversation(conversation)[0].content.length < 8100, true);
 });

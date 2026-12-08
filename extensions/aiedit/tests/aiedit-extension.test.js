@@ -5,7 +5,12 @@ import { createBrowserEnvironment, streamResponse } from '../../../tests/support
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { characterFormFromCard } from '../../../public/forms.js';
-import { characterEditTabs } from '../../../public/extension-core/registry.js';
+import { characterEditTabs, settingsPanels } from '../../../public/extension-core/registry.js';
+import { normalizeSettings } from '../settings.js';
+
+function settingsStub(values = {}) {
+  return { applied: reactive(normalizeSettings(values)) };
+}
 
 function createInstance(component, props) {
   const state = reactive({ ...component.data.call(null), ...props });
@@ -67,6 +72,168 @@ test('registers the AI edit character tab from the extension', async () => {
     assert.equal(tab.component.name, 'AiEditTab');
     assert.equal(tab.component.props.form.required, true);
     assert.equal(tab.component.props.characterId.type, String);
+
+    const panel = settingsPanels.find(item => item.id === 'extension:aiedit');
+    assert.ok(panel);
+    assert.equal(panel.label, 'aiedit');
+    assert.equal(panel.category, '');
+    assert.deepEqual(panel.fields.map(field => field.path), [
+      'writable', 'extraInstructions', 'maxToolRounds', 'sourceChars', 'toolResultChars', 'avatarDefault'
+    ]);
+    assert.equal(panel.settings.applied.maxToolRounds, 50);
+    assert.equal(panel.settings.applied.writable.lorebook, false);
+    assert.equal(panel.settings.applied.writable.description, true);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('applies the writable setting to tool writes', async () => {
+  const env = createBrowserEnvironment();
+  editRoutes(env, [
+    { type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"character/description.txt","content":"Nope."}' }
+  ]);
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api, settingsStub({ writable: { description: false } }));
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    app.input = 'Change it.';
+    await app.send();
+
+    assert.equal(form.description, 'Old.');
+    const tool = app.timeline.find(item => item.type === 'tool');
+    assert.equal(tool.status, 'Failed');
+    assert.match(tool.result, /turned off/);
+    const prompt = harness.requests('POST', '/api/generate')[0].json.messages[0].content;
+    assert.match(prompt, /character\/description\.txt: Description \(read-only\)/);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('applies extra instructions and rebuilds the prompt when they change', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const stub = settingsStub({ extraInstructions: 'Keep it short.' });
+    const app = createInstance(ext.module.createComponent(ext.api, stub), { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.input = 'Start.';
+    await app.send();
+    const first = harness.requests('POST', '/api/generate').at(-1).json.messages[0].content;
+    assert.match(first, /Extra instructions from the user:\nKeep it short\./);
+
+    stub.applied.extraInstructions = 'Use long prose.';
+    app.input = 'Again.';
+    await app.send();
+    const requests = harness.requests('POST', '/api/generate');
+    const second = requests.at(-1).json.messages[0].content;
+    assert.match(second, /Extra instructions from the user:\nUse long prose\./);
+    assert.doesNotMatch(second, /Keep it short\./);
+    assert.notEqual(second, first);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('stops after the configured tool round limit', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'tool_call', index: 0, id: 'call_0', name: 'list_files', argumentsDelta: '{}' },
+    { type: 'done', finishReason: 'tool_calls' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const app = createInstance(ext.module.createComponent(ext.api, settingsStub({ maxToolRounds: 1 })), {
+      form,
+      original: null,
+      characterId: 'iris'
+    });
+    await app.loadState();
+    app.conversation = [{ role: 'user', content: 'Loop.' }];
+    await app.runTurn();
+
+    assert.equal(harness.requests('POST', '/api/generate').length, 1);
+    assert.equal(app.error, 'Tool call limit reached.');
+    assert.equal(app.conversation.at(-1).role, 'tool');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('honors the avatar default when a conversation starts', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/vision-support', () => ({ provider: 'generic', model: 'vision-model', vision: true }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Done.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api, settingsStub({ avatarDefault: 'off' }));
+    const app = createInstance(component, {
+      form,
+      original: null,
+      characterId: 'iris',
+      avatarUrl: 'data:image/png;base64,AAAA'
+    });
+    await app.loadState();
+    assert.equal(app.showAvatar, false);
+
+    app.conversation = [{ role: 'user', content: 'Old.' }];
+    app.showAvatar = true;
+    await app.clearConversation();
+    assert.equal(app.showAvatar, false);
+
+    app.input = 'Describe the card.';
+    await app.send();
+    const request = harness.requests('POST', '/api/generate')[0];
+    assert.equal(request.json.messages[1].content, 'Describe the card.');
+    assert.doesNotMatch(request.json.messages[0].content, /Avatar image:/);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('drops a stored prompt built with different settings', async () => {
+  const env = createBrowserEnvironment();
+  const storage = characterSettings(env, 'iris');
+  storage.value.aiedit = {
+    conversation: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello.' }],
+    prompt: 'Old prompt',
+    promptSettings: 'stale'
+  };
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const app = createInstance(ext.module.createComponent(ext.api), { form, original: null, characterId: 'iris' });
+    await app.loadState();
+    assert.equal(app.conversation.length, 2);
+    assert.equal(app.prompt, '');
   } finally {
     await ext.close();
     await harness.dispose();

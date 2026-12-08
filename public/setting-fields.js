@@ -98,7 +98,7 @@ export function normalizeFieldDescriptors(fields) {
         throw new Error(`Setting field ${key} must be a component: ${field.path}`);
       }
     }
-    for (const key of ['description', 'hint', 'unit', 'keywords', 'emptyLabel', 'emptyText', 'placeholder']) {
+    for (const key of ['description', 'hint', 'tooltip', 'unit', 'unitTitle', 'keywords', 'emptyLabel', 'emptyText', 'placeholder']) {
       if (field[key] !== undefined && typeof field[key] !== 'string') {
         throw new Error(`Setting field ${key} must be a string: ${field.path}`);
       }

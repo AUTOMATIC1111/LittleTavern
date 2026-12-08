@@ -1,9 +1,9 @@
 import { timelineFromConversation, requestMessages, storedConversation } from './conversation.js';
 import { buildCharacterSource, buildSource, chatParticipants, nextChatFile, normalizeSources, sourceKey, sourcePathForCharacter } from './references.js';
 import { executeTool, systemPrompt, toolDefinitions } from './prompts.js';
+import { DEFAULT_SETTINGS, createSettings } from './settings.js';
 
 const ACTIVITY = 'aiedit';
-const MAX_ROUNDS = 12;
 
 function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -50,7 +50,7 @@ function withInitialImage(messages, dataUrl) {
   return next;
 }
 
-export function createComponent(api) {
+export function createComponent(api, settings = null) {
   return {
     name: 'AiEditTab',
     props: {
@@ -72,6 +72,7 @@ export function createComponent(api) {
         timeline: [],
         sources: [],
         prompt: '',
+        promptSettings: '',
         input: '',
         showAvatar: true,
         vision: false,
@@ -111,9 +112,23 @@ export function createComponent(api) {
       },
       sourceCount() {
         return this.sources.length;
+      },
+      settingsValues() {
+        return settings?.applied ?? DEFAULT_SETTINGS;
+      },
+      promptSettingsKey() {
+        const values = this.settingsValues;
+        return JSON.stringify({
+          extraInstructions: String(values.extraInstructions ?? ''),
+          writable: values.writable ?? null
+        });
       }
     },
     watch: {
+      promptSettingsKey() {
+        if (this.running) return;
+        this.prompt = '';
+      },
       characterId(value) {
         const next = String(value || '');
         if (next && next !== this.loadedCharacterId) this.loadState();
@@ -151,7 +166,8 @@ export function createComponent(api) {
           form: this.form,
           getLorebook: () => this.currentBook(),
           setLorebook: value => this.setBook(value),
-          sources: this.sources
+          sources: this.sources,
+          writable: this.settingsValues.writable
         };
       },
       async loadState() {
@@ -163,6 +179,7 @@ export function createComponent(api) {
         this.timeline = [];
         this.sources = [];
         this.prompt = '';
+        this.promptSettings = '';
         this.input = '';
         this.bookOverride = undefined;
         this.referencesOpen = false;
@@ -173,15 +190,21 @@ export function createComponent(api) {
           return;
         }
         try {
-          const settings = await api.storage.getCharacter(characterId);
+          const stored = await api.storage.getCharacter(characterId);
           if (token !== this.loadToken) return;
-          const saved = settings?.aiedit;
+          const saved = stored?.aiedit;
+          this.showAvatar = this.settingsValues.avatarDefault !== 'off';
           if (isObject(saved)) {
             this.sources = normalizeSources(saved.sources)
               .filter(source => source.chatName || !this.isEditedCharacter(source.characterId));
             this.conversation = Array.isArray(saved.conversation) ? saved.conversation.filter(isObject) : [];
-            this.showAvatar = saved.showAvatar !== false;
+            if (typeof saved.showAvatar === 'boolean') this.showAvatar = saved.showAvatar;
             this.prompt = this.conversation.length > 0 && typeof saved.prompt === 'string' ? saved.prompt : '';
+            this.promptSettings = this.prompt ? String(saved.promptSettings ?? '') : '';
+            if (this.prompt && this.promptSettings !== this.promptSettingsKey) {
+              this.prompt = '';
+              this.promptSettings = '';
+            }
           }
           this.loadedCharacterId = characterId;
           this.timeline = timelineFromConversation(this.conversation);
@@ -198,10 +221,11 @@ export function createComponent(api) {
         if (!target) return Promise.resolve();
         const value = {
           version: 1,
-          conversation: storedConversation(options.conversation ?? this.conversation),
+          conversation: storedConversation(options.conversation ?? this.conversation, this.settingsValues.toolResultChars),
           sources: options.sources ?? this.sources,
           showAvatar: options.showAvatar ?? this.showAvatar,
-          prompt: options.prompt ?? this.prompt
+          prompt: options.prompt ?? this.prompt,
+          promptSettings: options.promptSettings ?? this.promptSettings
         };
         const run = this.saveQueue
           .catch(() => {})
@@ -329,8 +353,10 @@ export function createComponent(api) {
         this.conversation = [];
         this.timeline = [];
         this.prompt = '';
+        this.promptSettings = '';
         this.input = '';
         this.error = '';
+        this.showAvatar = this.settingsValues.avatarDefault !== 'off';
         await this.saveState();
       },
       stopEdit() {
@@ -348,6 +374,15 @@ export function createComponent(api) {
         const runConversation = this.conversation;
         const runSources = this.sources;
         const runShowAvatar = this.showAvatar;
+        const values = this.settingsValues;
+        const maxRounds = Math.max(1, Math.floor(Number(values.maxToolRounds) || 1));
+        const promptKey = this.promptSettingsKey;
+        if (this.prompt && this.promptSettings !== promptKey) {
+          this.prompt = '';
+          this.promptSettings = '';
+        }
+        let runPrompt = this.prompt;
+        let runPromptSettings = this.promptSettings;
         const controller = new AbortController();
         this.controller = controller;
         let callCounter = 0;
@@ -391,7 +426,7 @@ export function createComponent(api) {
           let rounds = 0;
           while (!controller.signal.aborted) {
             rounds += 1;
-            if (rounds > MAX_ROUNDS) {
+            if (rounds > maxRounds) {
               this.error = 'Tool call limit reached.';
               break;
             }
@@ -399,10 +434,15 @@ export function createComponent(api) {
             const pending = new Map();
             let roundText = '';
             let roundReasoning = '';
-            if (!this.prompt) this.prompt = systemPrompt(this.workspace(), { avatar });
+            if (!this.prompt) {
+              this.prompt = systemPrompt(this.workspace(), { avatar, extraInstructions: values.extraInstructions });
+              this.promptSettings = promptKey;
+            }
+            runPrompt = this.prompt;
+            runPromptSettings = this.promptSettings;
             const messages = withInitialImage([
               { role: 'system', content: this.prompt },
-              ...requestMessages(this.conversation)
+              ...requestMessages(this.conversation, values.toolResultChars)
             ], initialImage);
             const commitExecuted = () => {
               if (this.conversation !== runConversation) return;
@@ -520,7 +560,13 @@ export function createComponent(api) {
           this.running = false;
           this.controller = null;
           if (this.conversation === runConversation) this.timeline = timelineFromConversation(this.conversation);
-          await this.saveState(runCharacterId, { conversation: runConversation, sources: runSources, showAvatar: runShowAvatar });
+          await this.saveState(runCharacterId, {
+            conversation: runConversation,
+            sources: runSources,
+            showAvatar: runShowAvatar,
+            prompt: runPrompt,
+            promptSettings: runPromptSettings
+          });
           this.scrollChat();
         }
         return { failed, aborted: controller.signal.aborted };
@@ -688,6 +734,7 @@ export function createComponent(api) {
           includeCharacters,
           path,
           chatFile,
+          maxChars: this.settingsValues.sourceChars,
           label: existing?.label || '',
           strip: value => this.stripText(value)
         });
@@ -835,14 +882,19 @@ export function createComponent(api) {
   };
 }
 
-export async function setup(api) {
-  return api.ui.registerCharacterEditTab({
+export async function setup(api, extension) {
+  const { settings, dispose } = await createSettings(api, extension);
+  const disposeTab = api.ui.registerCharacterEditTab({
     id: 'aiedit',
     label: 'AI edit',
     description: 'Revise this card with an AI assistant.',
     icon: 'icon-char-ai',
-    component: createComponent(api),
+    component: createComponent(api, settings),
     fill: true,
     order: 100
   });
+  return () => {
+    disposeTab();
+    dispose();
+  };
 }

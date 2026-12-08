@@ -105,6 +105,7 @@ export const ImagegenField = {
         :max="field.max"
         :step="field.step ?? (field.type === 'integer' ? 1 : 'any')"
         :unit="field.unit || ''"
+        :unit-title="field.unitTitle || ''"
         :input-label="field.label"
       ></slider-input>
       <input

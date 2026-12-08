@@ -166,6 +166,11 @@
   padding: 0.1rem 0.2rem;
 }
 
+.slider-input.has-unit .slider-input-edit {
+  flex-basis: 84px;
+  width: 84px;
+}
+
 .slider-input-edit-input {
   flex: 1 1 auto;
   min-width: 0;

@@ -62,6 +62,7 @@ export default {
         :model-value="value(field) === true"
         :label="field.label"
         :description="field.description || ''"
+        :title="field.tooltip || null"
         :setting-id="pinId(field)"
         :pin="field.canPin !== false"
         :changed="changed(field)"
@@ -71,6 +72,7 @@ export default {
         v-else
         :tag="fieldTag(field)"
         :label="field.label"
+        :title="field.tooltip || null"
         :setting-id="pinId(field)"
         :pin="field.canPin !== false"
         :changed="changed(field)"

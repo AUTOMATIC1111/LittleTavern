@@ -61,8 +61,14 @@ export function timelineFromConversation(conversation) {
 
 const MAX_TOOL_RESULT = 8000;
 
-export function requestMessages(conversation) {
+function toolResultLimit(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : MAX_TOOL_RESULT;
+}
+
+export function requestMessages(conversation, maxToolResult = MAX_TOOL_RESULT) {
   const list = Array.isArray(conversation) ? conversation : [];
+  const limit = toolResultLimit(maxToolResult);
   let lastUser = -1;
   list.forEach((message, index) => {
     if (message?.role === 'user') lastUser = index;
@@ -71,8 +77,8 @@ export function requestMessages(conversation) {
   return list.map((message, index) => {
     if (message?.role === 'tool') {
       const content = String(message.content ?? '');
-      if (content.length > MAX_TOOL_RESULT) {
-        return { ...message, content: `${content.slice(0, MAX_TOOL_RESULT)}\n... truncated` };
+      if (content.length > limit) {
+        return { ...message, content: `${content.slice(0, limit)}\n... truncated` };
       }
       return message;
     }
@@ -96,8 +102,9 @@ export function requestMessages(conversation) {
   });
 }
 
-export function storedConversation(conversation) {
+export function storedConversation(conversation, maxToolResult = MAX_TOOL_RESULT) {
   const list = Array.isArray(conversation) ? conversation : [];
+  const limit = toolResultLimit(maxToolResult);
   return list.map(message => {
     if (message?.role === 'user' && Array.isArray(message.content)) {
       return { ...message, content: stripAvatarNote(textOnlyContent(message.content)) };
@@ -108,7 +115,7 @@ export function storedConversation(conversation) {
     }
     if (message?.role !== 'tool') return message;
     const content = String(message.content ?? '');
-    if (content.length > MAX_TOOL_RESULT) return { ...message, content: `${content.slice(0, MAX_TOOL_RESULT)}\n... truncated` };
+    if (content.length > limit) return { ...message, content: `${content.slice(0, limit)}\n... truncated` };
     return message;
   });
 }

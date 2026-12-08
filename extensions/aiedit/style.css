@@ -110,6 +110,17 @@
   margin-top: 0.1rem;
 }
 
+.ai-edit-writable {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.3rem 0.9rem;
+  margin-top: 0.35rem;
+}
+
+.ai-edit-writable-item {
+  font-size: 0.8rem;
+}
+
 .ai-edit-messages {
   flex: 1;
   min-height: 0;

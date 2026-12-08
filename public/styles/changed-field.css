@@ -3,6 +3,12 @@
 .option-card.changed-field,
 .override-card.changed-field {
   border-color: var(--warning-border);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface-card);
+}
+
+.settings-options > :is(.ui-card, .option-card) + :is(.ui-card, .option-card).changed-field {
+  border-top: 1px solid var(--warning-border);
+  margin-top: calc(-0.6rem - 1px);
 }
 
 .segmented.changed-field .segmented-btn.active {

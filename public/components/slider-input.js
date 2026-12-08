@@ -30,6 +30,10 @@ export default {
     unit: {
       type: String,
       default: ''
+    },
+    unitTitle: {
+      type: String,
+      default: ''
     }
   },
   emits: ['update:modelValue', 'change'],
@@ -62,8 +66,8 @@ export default {
     return { sliderValue, showUnit, edit, slide, change };
   },
   template: `
-    <div class="slider-input">
-      <span class="slider-input-edit">
+    <div class="slider-input" :class="{ 'has-unit': showUnit }">
+      <span class="slider-input-edit" :title="unitTitle || null">
         <input class="slider-input-edit-input" type="number" step="any" :value="modelValue" :placeholder="placeholder" :aria-label="inputLabel" @input="edit" @change="change">
         <span v-if="showUnit" class="slider-input-unit" aria-hidden="true">{{ unit }}</span>
       </span>
