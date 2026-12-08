@@ -55,7 +55,7 @@ test('saves providers with masked keys and preserves them on update', async () =
     options: {},
     merge: { adjacent: 'merge', system: 'user' },
     template: '',
-    timeoutMs: 300000,
+    timeoutMs: 30000,
     hasApiKey: true
   });
   assert.equal(saved.apiKey, undefined);

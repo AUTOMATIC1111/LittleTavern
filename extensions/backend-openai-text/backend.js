@@ -72,7 +72,7 @@ export default {
     return items.map(normalizeOpenAiModel).filter(Boolean);
   },
 
-  async *streamText({ config, request, headers, signal, fetchImpl }) {
+  async *streamText({ config, request, headers, signal, fetchImpl, onActivity }) {
     const endpoint = `${validateHttpUrl(config.baseUrl, 'baseUrl')}/completions`;
     const maxCompletion = request.params.max_completion_tokens;
     const body = stripBody({
@@ -107,10 +107,12 @@ export default {
       throw new Error(upstreamErrorMessage(detail) || `HTTP ${upstream.status}`);
     }
 
+    if (typeof onActivity === 'function') onActivity();
     yield* streamOpenAiTextCompletion({
       upstream,
       model: request.model,
-      fallbackModel: config.defaultModel || ''
+      fallbackModel: config.defaultModel || '',
+      onActivity
     });
   }
 };

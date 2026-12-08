@@ -5,6 +5,7 @@ import { providerModelSourceKey as modelSourceKey } from '../provider-model-sour
 import { QUICK_PIN_PREFIX, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
 import { findSettingField } from '../setting-fields.js';
 import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
+import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 import { clampNumericUiSetting } from '../ui-settings-schema.js';
 
 const SAVE_DELAY = 300;
@@ -137,6 +138,16 @@ export const quickSettingsMethods = {
     const merge = normalizeMergeSettings({ ...(provider.merge || {}), [part]: value });
     this.applyQuickProviderPatch(provider.id, { merge }, { immediate: true });
     if (this.providerOriginalId === provider.id) this.providerForm.merge = merge;
+  },
+  setQuickTimeout(value) {
+    const provider = this.quickActiveProvider;
+    if (!provider) return;
+    const timeout = timeoutMsFromField(value);
+    if (!timeout.ok) return;
+    this.applyQuickProviderPatch(provider.id, { timeoutMs: timeout.value });
+    if (this.providerOriginalId === provider.id) {
+      this.providerForm.timeoutSeconds = timeoutSecondsFromMs(timeout.value);
+    }
   },
   quickDraftEditorValue(entry) {
     if (Object.prototype.hasOwnProperty.call(this.quickDrafts, entry.id)) return this.quickDrafts[entry.id];
@@ -296,6 +307,7 @@ export const quickSettingsMethods = {
       if (Object.prototype.hasOwnProperty.call(patch, 'defaultModel')) next.defaultModel = patch.defaultModel;
       if (Object.prototype.hasOwnProperty.call(patch, 'defaultParams')) next.defaultParams = { ...patch.defaultParams };
       if (Object.prototype.hasOwnProperty.call(patch, 'merge')) next.merge = normalizeMergeSettings(patch.merge);
+      if (Object.prototype.hasOwnProperty.call(patch, 'timeoutMs')) next.timeoutMs = patch.timeoutMs;
       this.providers.splice(index, 1, next);
     }
     this.quickProviderPatches = {
@@ -431,6 +443,18 @@ export const quickSettingsComputed = {
           label: 'Model',
           description: 'Leave empty to use the server default.',
           value: provider.defaultModel || ''
+        });
+        continue;
+      }
+      if (id === QUICK_PIN_PREFIX.timeout) {
+        entries.push({
+          id,
+          kind: 'timeout',
+          label: 'Timeout',
+          description: 'Idle timeout for requests to this connection. Clear the value for no timeout.',
+          value: timeoutSecondsFromMs(provider.timeoutMs),
+          min: TIMEOUT_MIN_SECONDS,
+          max: TIMEOUT_MAX_SECONDS
         });
         continue;
       }

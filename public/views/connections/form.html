@@ -54,6 +54,10 @@
     </div>
   </settings-field>
 
+  <settings-field tag="label" label="Timeout" setting-id="conn:timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
+    <slider-input v-model="providerForm.timeoutSeconds" :min="5" :max="60" :step="1" unit="s" input-label="Timeout in seconds" placeholder="none"></slider-input>
+  </settings-field>
+
   <settings-field tag="label" label="Model" setting-id="conn:model" pin :changed="providerFieldChanges.defaultModel">
     <editable-picker
       v-model="providerForm.defaultModel"

@@ -183,6 +183,7 @@ export function quickCoreSetting(id) {
 
 export const QUICK_PIN_PREFIX = Object.freeze({
   model: 'conn:model',
+  timeout: 'conn:timeout',
   adjacent: 'conn:merge:adjacent',
   system: 'conn:merge:system',
   param: 'conn:param:',
@@ -208,6 +209,7 @@ export function quickParamPinId(name) {
 
 const CONNECTION_LABELS = Object.freeze({
   [QUICK_PIN_PREFIX.model]: 'Model',
+  [QUICK_PIN_PREFIX.timeout]: 'Timeout',
   [QUICK_PIN_PREFIX.adjacent]: 'Adjacent messages from same role',
   [QUICK_PIN_PREFIX.system]: 'System message in the middle of chat',
   [QUICK_PIN_PREFIX.extras]: 'Extra parameters'

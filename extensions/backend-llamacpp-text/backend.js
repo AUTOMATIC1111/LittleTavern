@@ -207,14 +207,14 @@ function nativeLogprobs(entries, endTokenIds, reasoningEnd) {
   }).filter(Boolean);
 }
 
-async function* streamNativeReasoningCompletion({ upstream, model, fallbackModel, reasoningEnd, endTokenIds }) {
+async function* streamNativeReasoningCompletion({ upstream, model, fallbackModel, reasoningEnd, endTokenIds, onActivity }) {
   let finishReason = null;
   let usage = null;
   let timings = null;
   let responseModel = model || fallbackModel || '';
   yield { type: 'start', model: responseModel };
 
-  for await (const payload of readSseData(upstream.body)) {
+  for await (const payload of readSseData(upstream.body, onActivity)) {
     if (payload === '[DONE]') break;
     let parsed;
     try {
@@ -274,7 +274,7 @@ export default {
   requestParameters,
   listModels,
 
-  async *streamText({ config, request, headers, signal, fetchImpl }) {
+  async *streamText({ config, request, headers, signal, fetchImpl, onActivity }) {
     const baseUrl = validateHttpUrl(config.baseUrl, 'baseUrl');
     let endpoint = `${baseUrl}/completions`;
     const maxCompletion = request.params.max_completion_tokens;
@@ -339,13 +339,15 @@ export default {
       throw new Error(upstreamErrorMessage(detail) || `HTTP ${upstream.status}`);
     }
 
+    if (typeof onActivity === 'function') onActivity();
     if (useNativeReasoning) {
       yield* streamNativeReasoningCompletion({
         upstream,
         model: request.model,
         fallbackModel: config.defaultModel || '',
         reasoningEnd,
-        endTokenIds
+        endTokenIds,
+        onActivity
       });
       return;
     }
@@ -353,7 +355,8 @@ export default {
     yield* streamOpenAiTextCompletion({
       upstream,
       model: request.model,
-      fallbackModel: config.defaultModel || ''
+      fallbackModel: config.defaultModel || '',
+      onActivity
     });
   },
 

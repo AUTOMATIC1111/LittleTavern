@@ -99,6 +99,7 @@ export function emptyProviderForm() {
     options: {},
     merge: { ...DEFAULT_MERGE_SETTINGS },
     template: 'alpaca',
+    timeoutSeconds: 30,
     clearApiKey: false
   };
 }

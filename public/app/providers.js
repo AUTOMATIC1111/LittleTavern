@@ -3,6 +3,7 @@ import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../fo
 import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
+import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 
 export const providersMethods = {
   providerParamsChanged(raw, stored) {
@@ -95,6 +96,7 @@ export const providersMethods = {
       options: { ...defaults, ...(provider.options || {}) },
       merge: normalizeMergeSettings(provider.merge),
       template: provider.template || 'alpaca',
+      timeoutSeconds: timeoutSecondsFromMs(provider.timeoutMs),
       clearApiKey: false
     };
     this.providerApiKeyDirty = false;
@@ -240,12 +242,15 @@ export const providersMethods = {
     if (!defaultParams || typeof defaultParams !== 'object' || Array.isArray(defaultParams)) {
       throw new Error('Request parameters must be a JSON object.');
     }
+    const timeout = timeoutMsFromField(this.providerForm.timeoutSeconds);
+    if (!timeout.ok) throw new Error(timeout.error);
     const payload = {
       type: this.providerForm.type,
       baseUrl: this.providerForm.baseUrl.trim(),
       defaultModel: this.providerForm.defaultModel.trim(),
       defaultParams,
-      merge: normalizeMergeSettings(this.providerForm.merge)
+      merge: normalizeMergeSettings(this.providerForm.merge),
+      timeoutMs: timeout.value
     };
     if (this.selectedBackend?.kind === 'text') payload.template = this.providerForm.template || 'alpaca';
     const options = {};
@@ -455,7 +460,8 @@ export const providersComputed = {
       defaultParams: false,
       options: false,
       merge: false,
-      template: false
+      template: false,
+      timeout: false
     };
     if (this.providerOriginalId === null) return changes;
 
@@ -470,6 +476,9 @@ export const providersComputed = {
     changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
     changes.template = this.selectedBackend?.kind === 'text'
       && (form.template || 'alpaca') !== (stored.template || 'alpaca');
+    const formTimeout = timeoutMsFromField(form.timeoutSeconds);
+    const storedTimeout = Number.isFinite(stored.timeoutMs) ? stored.timeoutMs / 1000 : TIMEOUT_DEFAULT_SECONDS;
+    changes.timeout = !formTimeout.ok || formTimeout.value / 1000 !== storedTimeout;
 
     const formMerge = normalizeMergeSettings(form.merge);
     const storedMerge = normalizeMergeSettings(stored.merge);

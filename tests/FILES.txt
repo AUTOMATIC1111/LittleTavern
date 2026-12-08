@@ -7,6 +7,7 @@ archived-chats.test.js: retention day normalization, age cutoff listing, and per
 group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, aggregate deletion, archived group hiding and restore, and permanent archived group deletion tests
 group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
 providers.test.js: provider settings, backend reasoning, SSE normalization, and validation tests
+net.test.js: resettable timeout signals and per-chunk SSE read activity tests
 providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
 reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
 backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, and llama.cpp token counting tests

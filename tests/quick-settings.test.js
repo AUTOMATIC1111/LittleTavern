@@ -86,6 +86,7 @@ test('resolves quick pin labels from the registry', () => {
   assert.equal(quickSettings.quickPinLabel('ui:fontScale'), 'Font Scale');
   assert.equal(quickSettings.quickPinLabel('chat:chatWidth'), 'Chat Width');
   assert.equal(quickSettings.quickPinLabel('conn:model'), 'Model');
+  assert.equal(quickSettings.quickPinLabel('conn:timeout'), 'Timeout');
   assert.equal(quickSettings.quickPinLabel('conn:merge:adjacent'), 'Adjacent messages from same role');
   assert.equal(quickSettings.quickPinLabel('conn:merge:system'), 'System message in the middle of chat');
   assert.equal(quickSettings.quickPinLabel('conn:extras'), 'Extra parameters');
@@ -349,6 +350,42 @@ test('quick connection entries follow the active provider', async () => {
     app.providers = [{ ...app.providers[0], type: 'other' }];
     app.backends = [];
     assert.deepEqual(app.quickSettingEntries.map(entry => entry.id), ['conn:model', 'conn:merge:adjacent']);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('timeout pins to quick and patches the active provider', async () => {
+  const environment = quickEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:timeout'] };
+
+    const entry = app.quickSettingEntries[0];
+    assert.equal(entry.kind, 'timeout');
+    assert.equal(entry.value, 30);
+    assert.equal(entry.min, 5);
+    assert.equal(entry.max, 60);
+
+    app.setQuickTimeout('60');
+    assert.equal(app.quickSettingEntries[0].value, 60);
+    assert.equal(app.providers[0].timeoutMs, 60000);
+    await wait(350);
+    let request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.equal(request.json.timeoutMs, 60000);
+
+    app.setQuickTimeout('');
+    assert.equal(app.quickSettingEntries[0].value, '');
+    assert.equal(app.providers[0].timeoutMs, 0);
+    await wait(350);
+    request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.equal(request.json.timeoutMs, 0);
+
+    app.setQuickTimeout('61');
+    assert.equal(app.providers[0].timeoutMs, 0);
   } finally {
     await harness.dispose();
   }

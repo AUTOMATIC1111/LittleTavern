@@ -26,7 +26,7 @@ lib/instruct-templates.js: per-user SillyTavern-compatible instruct template fil
 lib/instruct-probe.js: sentinel conversation probing through a backend chat template renderer, marker-list-free separator derivation, local round-trip verification, template derivation, redundant fallback field removal, and reasoning marker and past-turn reasoning detection by comparing rendered prompts with and without reasoning content
 lib/openai-text.js: OpenAI-compatible text completion stream and JSON parsing into normalized delta, usage, logprob, and done events
 lib/reasoning-stream.js: streamed text reasoning marker splitting with chunk-safe marker detection and event flushing
-lib/sse.js: shared server-sent event data line reader
+lib/sse.js: shared server-sent event data line reader with a per-chunk activity callback
 lib/extensions.js: extension manifests including declared assets, shared fonts, and tabs, client/backend/imagegen/server module discovery, enablement, batched data listing, style aggregation, and global font collection
 lib/fonts.js: shared font declaration validation, deduplication, subset and range normalization, and font face CSS generation
 lib/font-catalog.js: Google Fonts CSS resolution, family batching, subset selection, cached metadata, file naming, download prefetch, user-subset CSS, global family aliases that keep the original family name while serving replacement files, arbitrary replacement family CSS resolution, and refresh and clear actions
@@ -45,8 +45,8 @@ lib/character-images.js: generated image storage under characters/<id>/images, s
 lib/image-metadata.js: global remote image URL metadata index, chat image URL collection, and lookup
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
-lib/net.js: network error codes, HTTP URL validation, timeout signals, and upstream error message normalization
-lib/sse.js: server-sent event data line reader for streamed upstream responses
+lib/net.js: network error codes, HTTP URL validation, resettable timeout signals, and upstream error message normalization
+lib/sse.js: server-sent event data line reader for streamed upstream responses with per-chunk activity reporting
 lib/openai-text.js: OpenAI-compatible text completion streaming with choice text deltas, usage, logprobs, finish reasons, and model fallback
 lib/instruct-templates.js: instruct template storage with built-in listing, active template selection, normalization, import, export, and deletion
 lib/instruct-probe.js: prompt template probing with sentinel markers and normalized template derivation from a probed prompt
@@ -73,7 +73,7 @@ public/views/character/persona.html: persona opt-in, persona context fields, and
 public/views/character/changes.html: grouped unsaved change sections with word-level hunk highlighting and per-block revert
 public/views/connections.html: connections tab shell with the connection list and form includes
 public/views/connections/list.html: new connection button and the connection category list
-public/views/connections/form.html: connection fields, API key controls, merge options, test actions and results, and request parameters
+public/views/connections/form.html: connection fields, API key controls, idle timeout, merge options, test actions and results, and request parameters
 public/views/extensions.html: extension list with enable toggles, version, description, and the apply and reload action
 public/views/tools.html: tool groups with availability picker, per-tool pickers for individually configured groups, inline markers, dimmed function tools with a reason tooltip when the active backend does not currently call them, and definitions and JSON detail toggles
 public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
@@ -116,9 +116,9 @@ public/app/generation.js: streaming state, inline tool parsing and display filte
 public/app/files.js: dropped file handling, composer image drops, and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
 public/app/images.js: message image memory, attach, remove, fullsize and model visibility flags, stored prompt and profile, prompt image resolution, reconcile, restore, chat-scoped image URLs, composer image drafts with upload at send and cleanup, opening generated images in the image tab, and avatar image methods, computed state, avatar crop drag, wheel, and two-finger pinch interaction gated on a loaded image, loaded image size registry, extension avatar crop mapping, extension avatar writes, and pending avatar staging that resets the crop
-public/app/providers.js: provider connections, parameters, raw model listing and model source keys, testing, vision support, per-request-type provider and model resolution, request type route reload, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, active backend tool support with reason, and backend methods and computed state
+public/app/providers.js: provider connections, parameters, idle timeout payload and change detection, raw model listing and model source keys, testing, vision support, per-request-type provider and model resolution, request type route reload, prompt merge settings, extra parameter JSON editing, provider switch draft flushing, delete-time pending quick save cancellation, active backend tool support with reason, and backend methods and computed state
 public/app/settings.js: UI settings draft apply and revert, animations mode and body freeze class resolution, font subset and font override editing, replacement font warming before stylesheet reload, font refresh and cache clear actions, text style previews, archived chat cleanup count and permanent deletion, session preferences, toasts, tabs, quick settings panel state, and left, right, and extension panel methods and computed state
-public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, extension field entries with debounced per-path commits, quick entry descriptions, and quick entry computed state
+public/app/quick-settings.js: quick setting pin persistence with serialized UI writes, visible reorder, core setting immediate apply and save, active connection model, model source key, timeout, merge, request parameter, and extra parameter patches with ordered provider saves, a shared draft map and timers that keep live text until commit, draft flushing on provider switch and unmount, extension field entries with debounced per-path commits, quick entry descriptions, and quick entry computed state
 public/app/templates.js: instruct template list and selection with discard guard, changed field tracking, editor draft, known draft names for new and probed templates, existing-template probe comparisons with apply and revert, live preview, import, export, delete, text prompt data with role and template sections, and provider template probing state and actions
 public/forms.js: character and provider form defaults, author note defaults, card mapping including extension fields, and form change checks
 public/character-changes.js: per-field, greeting, tag, lorebook, avatar, and avatar crop change collection with hunk-level line diffs, paired changed-word highlighting, and partial revert
@@ -171,6 +171,7 @@ public/components/editable-picker.js: reusable editable picker with shared raw o
 public/option-source-cache.js: shared option source cache with request deduplication, subscriber notifications, load timestamps, error state, and pruning of unused unloaded entries
 public/llm-request-types.js: core request type catalog, manifest declaration normalization, request type id validation, description normalization, and the client request type guard
 public/provider-model-source.js: model option source key normalization from provider id, type, base URL, connection options, stored-key presence, committed unsaved key state, and pending clear-key draft
+public/provider-timeout.js: shared connection idle timeout bounds and default, stored milliseconds to editor seconds, and editor value to milliseconds conversion
 public/components/slider-input.js: reusable number input paired with a range slider, with an optional unit suffix inside the edit box
 public/components/quick-pin.js: connected quick settings pin and unpin control that resolves its label from the registry and toggles through the provided controller
 public/components/request-parameter-field.js: shared request parameter label, pin, and control renderer used by the connection dialog and quick settings, with label focus and invalid JSON styling

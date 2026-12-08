@@ -17,6 +17,7 @@
               <span v-else class="quick-entry-label">{{ entry.label }}</span>
               <span v-if="entry.kind === 'core' && entry.setting.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.setting.unit }}</span>
               <span v-if="entry.kind === 'extension' && entry.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.unit }}</span>
+              <span v-if="entry.kind === 'timeout'" class="muted quick-entry-value">{{ entry.value === '' ? 'none' : entry.value + 's' }}</span>
               <quick-pin :setting-id="entry.id" :label="entry.label"></quick-pin>
             </div>
             <template v-if="entry.kind === 'core' && entry.setting.kind !== 'boolean'">
@@ -27,6 +28,7 @@
             <settings-control v-else-if="entry.kind === 'extension' && entry.field.type !== 'boolean'" :field="entry.field" :value="entry.value" :settings="entry.settings" surface="quick" @update:model-value="setQuickExtension(entry, $event)"></settings-control>
             <editable-picker v-else-if="entry.kind === 'model'" :model-value="entry.value" :load-options="loadQuickProviderModelOptions" :source-key="quickModelSourceKey" :can-refresh="quickActiveProviderSupportsModelListing" placeholder="Server default" input-label="Model" @update:model-value="setQuickModel" @commit="flushQuickModel" @error="showError($event, 'Models not loaded')"></editable-picker>
             <segmented-control v-else-if="entry.kind === 'merge'" :model-value="entry.value" :options="entry.options" :label="entry.label" large class="quick-segmented" @update:model-value="setQuickMerge(entry.part, $event)"></segmented-control>
+            <slider-input v-else-if="entry.kind === 'timeout'" :model-value="entry.value" :min="entry.min" :max="entry.max" :step="1" unit="s" placeholder="none" :input-label="entry.label" @update:model-value="setQuickTimeout"></slider-input>
             <request-parameter-field v-else-if="entry.kind === 'param'" :field="entry.field" :model-value="quickDraftEditorValue(entry)" :show-label="false" :show-pin="false" :invalid="quickParamInvalid(entry)" @update:model-value="setQuickDraft(entry, $event)" @commit="flushQuickParam(entry)"></request-parameter-field>
             <textarea v-else-if="entry.kind === 'extra'" class="parameter-extra-text quick-extra-text" :class="{ invalid: quickExtraInvalid(entry) }" :value="quickDraftEditorValue(entry)" :disabled="!quickActiveBackend" rows="6" spellcheck="false" :aria-invalid="quickExtraInvalid(entry)" :aria-label="entry.label" @input="setQuickDraft(entry, $event.target.value)" @change="flushQuickExtra(entry)"></textarea>
           </div>

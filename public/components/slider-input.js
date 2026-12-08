@@ -48,7 +48,8 @@ export default {
       props.modelValue !== undefined && props.modelValue !== null && props.modelValue !== ''
     ));
 
-    const showUnit = computed(() => Boolean(props.unit) && hasValue.value);
+    const hasUnit = computed(() => Boolean(props.unit));
+    const showUnit = computed(() => hasUnit.value && hasValue.value);
 
     function edit(event) {
       emit('update:modelValue', event.target.value);
@@ -63,10 +64,10 @@ export default {
       emit('change', event.target.value);
     }
 
-    return { sliderValue, showUnit, edit, slide, change };
+    return { sliderValue, hasUnit, showUnit, edit, slide, change };
   },
   template: `
-    <div class="slider-input" :class="{ 'has-unit': showUnit }">
+    <div class="slider-input" :class="{ 'has-unit': hasUnit }">
       <span class="slider-input-edit" :title="unitTitle || null">
         <input class="slider-input-edit-input" type="number" step="any" :value="modelValue" :placeholder="placeholder" :aria-label="inputLabel" @input="edit" @change="change">
         <span v-if="showUnit" class="slider-input-unit" aria-hidden="true">{{ unit }}</span>

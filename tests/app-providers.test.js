@@ -141,6 +141,42 @@ test('deleting the active connection discards its quick drafts', async () => {
   }
 });
 
+test('includes the idle timeout in connection payloads and detects changes', async () => {
+  const environment = draftEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.startNewProvider();
+    app.providerForm.baseUrl = 'http://new.test/v1';
+    assert.equal(app.buildProviderPayload().payload.timeoutMs, 30000);
+
+    app.providerForm.timeoutSeconds = 5;
+    assert.equal(app.buildProviderPayload().payload.timeoutMs, 5000);
+
+    app.providerForm.timeoutSeconds = '';
+    assert.equal(app.buildProviderPayload().payload.timeoutMs, 0);
+
+    app.providerForm.timeoutSeconds = 61;
+    assert.throws(() => app.buildProviderPayload(), /Timeout must be between 5 and 60 seconds/);
+
+    app.providers.find(item => item.id === 'one').timeoutMs = 45000;
+    app.editProvider(app.providers.find(item => item.id === 'one'));
+    assert.equal(app.providerForm.timeoutSeconds, 45);
+    assert.equal(app.providerFieldChanges.timeout, false);
+    app.providerForm.timeoutSeconds = 30;
+    assert.equal(app.providerFieldChanges.timeout, true);
+
+    app.providers.find(item => item.id === 'one').timeoutMs = 0;
+    app.editProvider(app.providers.find(item => item.id === 'one'));
+    assert.equal(app.providerForm.timeoutSeconds, '');
+    assert.equal(app.providerFieldChanges.timeout, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('includes the selected template in text backend payloads', async () => {
   const environment = createBrowserEnvironment();
   environment.route('GET', '/api/backends', () => ({
