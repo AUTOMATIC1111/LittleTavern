@@ -424,6 +424,58 @@ test('deletes a chat file', async () => {
   await assert.rejects(storage.deleteChat(alice, 'Mira', 'to delete'), storage.ChatNotFoundError);
 });
 
+test('archives a chat with its data and restores it', async () => {
+  await storage.saveChat(alice, 'Mira', 'archive me', {
+    messages: [{ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} }]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+  await storage.saveChatData(alice, 'Mira', 'archive me', { authorsNote: { text: 'Keep.' } });
+
+  const archived = await storage.archiveChat(alice, 'Mira', 'archive me');
+  assert.equal(archived.name, 'archive me');
+  await assert.rejects(storage.loadChat(alice, 'Mira', 'archive me'), storage.ChatNotFoundError);
+  assert.equal((await storage.listChats(alice, 'Mira')).some(chat => chat.name === 'archive me'), false);
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'archive me'), {});
+
+  const archivedList = await storage.listArchivedChats(alice, 'Mira');
+  const entry = archivedList.find(chat => chat.name === 'archive me');
+  assert.equal(entry.messageCount, 1);
+  assert.equal(entry.lastMessage, 'Kept.');
+  assert.ok(entry.archivedAt);
+  assert.equal((await storage.loadArchivedChat(alice, 'Mira', 'archive me')).messages[0].mes, 'Kept.');
+
+  const restored = await storage.restoreChat(alice, 'Mira', 'archive me');
+  assert.equal(restored.name, 'archive me');
+  assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'archive me'), { authorsNote: { text: 'Keep.' } });
+  assert.equal((await storage.loadChat(alice, 'Mira', 'archive me')).messages[0].mes, 'Kept.');
+  assert.deepEqual(await storage.listArchivedChats(alice, 'Mira'), []);
+});
+
+test('keeps archived names unique and suffixes a restoring collision', async () => {
+  await storage.saveChat(alice, 'Mira', 'twin', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+  await storage.archiveChat(alice, 'Mira', 'twin');
+  await storage.saveChat(alice, 'Mira', 'twin', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+  await storage.archiveChat(alice, 'Mira', 'twin');
+
+  assert.deepEqual((await storage.listArchivedChats(alice, 'Mira')).map(chat => chat.name).sort(), ['twin', 'twin 2']);
+
+  assert.equal((await storage.restoreChat(alice, 'Mira', 'twin')).name, 'twin');
+  assert.equal((await storage.restoreChat(alice, 'Mira', 'twin 2')).name, 'twin 2');
+  assert.deepEqual(await storage.listArchivedChats(alice, 'Mira'), []);
+  assert.deepEqual((await storage.listChats(alice, 'Mira')).map(chat => chat.name).filter(name => name.startsWith('twin')).sort(), ['twin', 'twin 2']);
+});
+
+test('permanently deletes an archived chat', async () => {
+  await storage.saveChat(alice, 'Mira', 'gone soon', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
+  await storage.saveChatData(alice, 'Mira', 'gone soon', { keep: false });
+  await storage.archiveChat(alice, 'Mira', 'gone soon');
+
+  const removed = await storage.deleteArchivedChat(alice, 'Mira', 'gone soon');
+  assert.equal(removed.name, 'gone soon');
+  await assert.rejects(storage.loadArchivedChat(alice, 'Mira', 'gone soon'), storage.ChatNotFoundError);
+  await assert.rejects(storage.deleteArchivedChat(alice, 'Mira', 'gone soon'), storage.ChatNotFoundError);
+  assert.deepEqual(await storage.listArchivedChats(alice, 'Mira'), []);
+});
+
 test('stores chat data separately and moves it with the chat', async () => {
   await storage.saveChat(alice, 'Mira', 'data chat', {
     messages: [{ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} }]

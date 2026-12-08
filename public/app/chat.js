@@ -238,12 +238,12 @@ export const chatMethods = {
     setSpeakerParticipants(this.groupParticipants);
   },
   canAddToGroup(character) {
-    if (!this.groupAddMode || !this.selectedChat || this.isGenerating || this.extensionBusy || this.chatLoading) return false;
+    if (!this.groupAddMode || !this.selectedChat || this.isArchivedChat || this.isGenerating || this.extensionBusy || this.chatLoading) return false;
     if (!character || character.deleted || !character.hasCard) return false;
     return !this.isGroupParticipant(character.id);
   },
   toggleGroupAddMode() {
-    if (!this.selectedChat || this.extensionBusy || this.isGenerating) return;
+    if (!this.selectedChat || this.isArchivedChat || this.extensionBusy || this.isGenerating) return;
     this.groupAddMode = !this.groupAddMode;
     if (this.groupAddMode) {
       if (!this.characterPanelOpen) this.characterPanelOpen = true;
@@ -316,7 +316,7 @@ export const chatMethods = {
     }
   },
   async removeGroupCharacter(participant) {
-    if (!this.selectedChat || this.selectedChat.draft || this.groupAdding) return;
+    if (!this.selectedChat || this.selectedChat.draft || this.isArchivedChat || this.groupAdding) return;
     if (this.isGenerating || this.extensionBusy || this.chatLoading) return;
     const id = typeof participant === 'string' ? participant : participant?.id;
     if (!id) return;
@@ -401,6 +401,65 @@ export const chatMethods = {
   async loadChats(character) {
     const data = await httpApi.chats(character.id);
     this.chats = data.chats;
+    this.archivedChatCount = Math.max(0, Number(data?.archivedCount) || 0);
+    if (this.chatsArchiveOpen) await this.loadArchivedChats(character);
+  },
+  async loadArchivedChats(character = this.selectedCharacter) {
+    if (!character) {
+      this.archivedChats = [];
+      return;
+    }
+    const seq = ++this.archivedChatsSeq;
+    this.archivedChatsLoading = true;
+    this.archivedChatsError = '';
+    try {
+      const data = await httpApi.archivedChats(character.id);
+      if (seq !== this.archivedChatsSeq) return;
+      this.archivedChats = Array.isArray(data?.chats) ? data.chats : [];
+      this.archivedChatCount = this.archivedChats.length;
+      if (this.chatsArchiveOpen && !this.archivedChats.length) this.chatsArchiveOpen = false;
+      if (this.isArchivedChat && !this.archivedChats.some(chat => chat.name === this.selectedChat.name)) {
+        this.resetChatState(false);
+      }
+    } catch (error) {
+      if (seq !== this.archivedChatsSeq) return;
+      this.archivedChats = [];
+      this.archivedChatsError = error.message;
+    } finally {
+      if (seq === this.archivedChatsSeq) this.archivedChatsLoading = false;
+    }
+  },
+  toggleChatArchive() {
+    if (this.extensionBusy) return;
+    if (!this.chatsArchiveOpen && !this.archivedChatCount) return;
+    this.chatsArchiveOpen = !this.chatsArchiveOpen;
+    if (this.chatsArchiveOpen) this.loadArchivedChats().catch(error => this.showError(error.message));
+  },
+  closeChatArchive() {
+    this.chatsArchiveOpen = false;
+  },
+  async restoreChat(chat) {
+    if (!this.selectedCharacter || this.extensionBusy) return;
+    this.error = '';
+    try {
+      const data = await httpApi.restoreArchivedChat(this.selectedCharacter.id, chat.name);
+      await this.loadChats(this.selectedCharacter);
+      await this.openChat({ name: data?.chat?.name || chat.name });
+    } catch (error) {
+      this.showError(error.message);
+    }
+  },
+  async purgeArchivedChat(chat) {
+    if (!this.selectedCharacter || this.extensionBusy) return;
+    if (!window.confirm(`Permanently delete archived chat "${chat.name}"? This cannot be undone.`)) return;
+    this.error = '';
+    try {
+      await httpApi.deleteArchivedChat(this.selectedCharacter.id, chat.name);
+      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
+      await this.loadArchivedChats(this.selectedCharacter);
+    } catch (error) {
+      this.showError(error.message);
+    }
   },
   async renameChat(chat) {
     if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
@@ -423,12 +482,8 @@ export const chatMethods = {
       this.showError(error.message);
     }
   },
-  async deleteChat(chat) {
+  async archiveChat(chat) {
     if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    const label = chat.group || chat.groupRef
-      ? `Delete group chat "${chat.name}" for all participants?`
-      : `Delete chat "${chat.name}"?`;
-    if (!window.confirm(label)) return;
     await this.runExtensionFlushes();
     if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     this.error = '';
@@ -541,7 +596,7 @@ export const chatMethods = {
   },
   async openChatItem(chat) {
     const current = this.selectedChat;
-    if (current && !current.draft
+    if (current && !current.draft && !current.archived
       && current.name === chat.name
       && current.characterId === this.selectedCharacter?.id) {
       if (this.isSmallScreen()) this.chatPanelOpen = false;
@@ -626,6 +681,79 @@ export const chatMethods = {
       return false;
     } finally {
       this.chatLoading = false;
+    }
+  },
+  async openArchivedChat(chat) {
+    if (this.extensionBusy || !this.selectedCharacter) return false;
+    if (chat.error) {
+      this.lastErrorMessage = chat.error;
+      this.showError(chat.error);
+      return false;
+    }
+    await extensionsReady();
+    await this.runExtensionFlushes();
+    if (this.extensionBusy) return false;
+    if (!this.selectedChat?.archived) this.saveChatDraft();
+    this.dropDraftImages();
+    this.closeTemporaryTab();
+    this.chatLoading = true;
+    this.error = '';
+    this.lastErrorMessage = '';
+    const openSeq = ++this.chatOpenSeq;
+    const reveal = !this.selectedChat;
+    if (reveal) this.chatRevealPending = true;
+    try {
+      const data = await httpApi.archivedChat(this.selectedCharacter.id, chat.name);
+      if (openSeq !== this.chatOpenSeq) return false;
+      this.selectedChat = {
+        characterId: this.selectedCharacter.id,
+        characterName: this.selectedCharacter.name,
+        characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
+        name: chat.name,
+        archived: true
+      };
+      this.chatHeader = data.header;
+      this.chatRevision = null;
+      this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
+      this.messages = data.messages.map(withSyncedInlineParts);
+      this.draftSpeaker = null;
+      this.draftMessage = '';
+      this.groupAddMode = false;
+      this.remoteImageMetadata = data.imageMetadata || {};
+      this.chatWarnings = data.warnings || [];
+      this.resetGenerationState();
+      await this.loadGroupChats(data.header);
+      this.persistedImages = collectMessageImages(this.messages);
+      this.serverImages = new Set(this.persistedImages.keys());
+      if (this.persistedImages.size > 0) this.ensureVisionSupport();
+      if (this.isSmallScreen()) this.chatPanelOpen = false;
+      this.finishChatLoad(openSeq);
+      return true;
+    } catch (error) {
+      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
+      this.lastErrorMessage = error.message;
+      this.showError(error.message);
+      return false;
+    } finally {
+      this.chatLoading = false;
+    }
+  },
+  async restoreOpenArchivedChat() {
+    if (!this.selectedChat?.archived) return;
+    await this.restoreChat({ name: this.selectedChat.name });
+  },
+  async purgeOpenArchivedChat() {
+    const name = this.selectedChat?.name;
+    if (!this.selectedCharacter || !this.selectedChat?.archived || this.extensionBusy || !name) return;
+    if (!window.confirm(`Permanently delete archived chat "${name}"? This cannot be undone.`)) return;
+    this.error = '';
+    try {
+      await httpApi.deleteArchivedChat(this.selectedCharacter.id, name);
+      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, name, '');
+      await this.loadChats(this.selectedCharacter);
+      this.resetChatState(false);
+    } catch (error) {
+      this.showError(error.message);
     }
   },
   clearSelection() {
@@ -733,7 +861,7 @@ export const chatMethods = {
     summary.revision = this.chatRevision;
   },
   async persistChat(messages = this.messages, options = {}) {
-    if (!this.selectedChat || !this.selectedCharacter) return;
+    if (!this.selectedChat || !this.selectedCharacter || this.selectedChat.archived) return;
     if (this.selectedChat.draft) {
       const snapshot = cloneMessages(messages);
       const data = await httpApi.createChat(this.selectedCharacter.id, {
@@ -826,7 +954,7 @@ export const chatMethods = {
     return chat;
   },
   chatDraftKey() {
-    if (!this.user || !this.selectedChat || this.selectedChat.draft) return null;
+    if (!this.user || !this.selectedChat || this.selectedChat.draft || this.selectedChat.archived) return null;
     const characterId = this.selectedChat.characterId || this.selectedCharacter?.id;
     const chatName = this.selectedChat.name;
     if (!characterId || !chatName) return null;
@@ -861,6 +989,7 @@ export const chatMethods = {
       userName: this.activeUserName,
       revision: this.chatRevision,
       draft: Boolean(this.selectedChat.draft),
+      archived: Boolean(this.selectedChat.archived),
       ...(this.isGroupChat ? { characters: this.groupParticipants.map(participant => ({ ...participant })) } : {})
     };
   },
@@ -1225,6 +1354,11 @@ export const chatMethods = {
     return this.chatInfo();
   },
   async commitSwipeChange(messages, source) {
+    if (this.isArchivedChat) {
+      this.messages = messages;
+      this.openReasoning = [];
+      return this.chatInfo();
+    }
     const draft = Boolean(this.selectedChat && this.selectedChat.draft);
     return this.commitChatMessages(messages, {
       source,
@@ -1381,6 +1515,9 @@ export const chatComputed = {
   },
   isGroupChat() {
     return Boolean(groupFromHeader(this.chatHeader));
+  },
+  isArchivedChat() {
+    return Boolean(this.selectedChat?.archived);
   },
   groupOwnerId() {
     return this.selectedChat?.groupSource?.characterId || this.selectedCharacter?.id || null;

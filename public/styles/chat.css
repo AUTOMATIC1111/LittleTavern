@@ -2,6 +2,14 @@
   position: relative;
 }
 
+.archived-chat-banner {
+  background: var(--accent-soft);
+}
+
+.archived-chat-banner .conflict-text strong {
+  color: var(--accent-strong);
+}
+
 .chat-header-actions {
   position: absolute;
   top: 0.7rem;

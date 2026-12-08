@@ -124,6 +124,59 @@ test('deleting through a dummy removes the group and all of its links', async ()
   assert.deepEqual(await storage.listChats(user, 'Dave'), []);
 });
 
+test('archiving a group chat hides its links and restores them', async () => {
+  await writeCard('Nina', 'Nina');
+  await writeCard('Omar', 'Omar');
+  const created = await storage.saveChat(user, 'Nina', 'meadow', {
+    header: storage.createChatHeader(),
+    messages: [{ name: 'Nina', is_user: false, mes: 'Welcome.', extra: {} }]
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Nina', 'meadow', 'Omar', {
+    expectedRevision: created.revision
+  });
+
+  const archived = await group.archiveChatAggregate(user, 'Omar', added.dummyName);
+  assert.equal(archived.characterId, 'Nina');
+  await assert.rejects(storage.loadChat(user, 'Nina', 'meadow'), storage.ChatNotFoundError);
+  assert.deepEqual(await group.decorateGroupChats(user, 'Omar', await storage.listChats(user, 'Omar')), []);
+  assert.deepEqual(await storage.listChats(user, 'Nina'), []);
+  assert.deepEqual((await storage.listArchivedChats(user, 'Nina')).map(chat => chat.name), ['meadow']);
+
+  const restored = await group.restoreArchivedChatAggregate(user, 'Nina', 'meadow');
+  assert.equal(restored.name, 'meadow');
+  assert.deepEqual(await storage.listArchivedChats(user, 'Nina'), []);
+  const omarChats = await group.decorateGroupChats(user, 'Omar', await storage.listChats(user, 'Omar'));
+  assert.equal(omarChats.length, 1);
+  assert.equal(omarChats[0].groupRef.chatName, 'meadow');
+  assert.equal((await storage.loadChat(user, 'Nina', 'meadow')).messages[0].mes, 'Welcome.');
+});
+
+test('permanently deleting an archived group chat removes its links and images', async () => {
+  await writeCard('Pia', 'Pia');
+  await writeCard('Quinn', 'Quinn');
+  const image = await images.saveCharacterImage(user, 'Pia', png);
+  const created = await storage.saveChat(user, 'Pia', 'harvest', {
+    header: storage.createChatHeader(),
+    messages: [{
+      name: 'Pia',
+      is_user: false,
+      mes: 'Picture.',
+      extra: { images: [{ id: image.id, path: image.path }] }
+    }]
+  }, { expectedRevision: null });
+  const added = await group.addGroupCharacter(user, 'Pia', 'harvest', 'Quinn', {
+    expectedRevision: created.revision
+  });
+  await group.archiveChatAggregate(user, 'Pia', 'harvest');
+
+  const deleted = await group.deleteArchivedChatAggregate(user, 'Pia', 'harvest');
+  assert.equal(deleted.name, 'harvest');
+  assert.deepEqual(deleted.deletedDummies, [added.dummyName]);
+  assert.deepEqual(deleted.deletedImages, [image.id]);
+  assert.deepEqual(await storage.listArchivedChats(user, 'Pia'), []);
+  assert.deepEqual(await storage.listChats(user, 'Quinn'), []);
+});
+
 test('deleting a group chat prunes only the images it referenced', async () => {
   await writeCard('Gale', 'Gale');
   await writeCard('Hana', 'Hana');

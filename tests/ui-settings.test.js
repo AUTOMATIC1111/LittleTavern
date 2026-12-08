@@ -52,6 +52,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.chatboxMaxButtons, 4);
   assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
+  assert.equal(result.settings.archivedChatRetentionDays, 7);
 });
 
 test('resolves the animations setting against the system preference', () => {
@@ -87,6 +88,7 @@ test('saves, merges, and reloads UI settings', async () => {
     fontSubsets: ['latin', 'runic'],
     fontOverrides: { ' Caveat ': ' Playwrite AU SA ' },
     characterPageSize: 25,
+    archivedChatRetentionDays: 0,
     customCss: 'body { color: red; }',
     personaId: 'Vale',
     actionButtons: {
@@ -117,6 +119,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
   assert.equal(saved.characterPageSize, 25);
+  assert.equal(saved.archivedChatRetentionDays, 0);
   assert.equal(saved.customCss, 'body { color: red; }');
   assert.equal(saved.personaId, 'Vale');
   assert.equal(saved.textStyles.quoted.color, '#ABCDEF');
@@ -156,13 +159,14 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, maxContextDepth: 5000, maxToolRounds: 500, chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.chatWidth, 80);
   assert.equal(loaded.settings.characterPageSize, 25);
+  assert.equal(loaded.settings.archivedChatRetentionDays, 30);
   assert.equal(loaded.settings.maxContextDepth, 10);
   assert.equal(loaded.settings.maxToolRounds, 100);
   assert.equal(loaded.settings.chatboxMaxButtons, 10);
@@ -231,6 +235,9 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 4 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 26 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { characterPageSize: 20.5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { archivedChatRetentionDays: 31 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { archivedChatRetentionDays: -1 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { archivedChatRetentionDays: 4.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { customCss: 'x'.repeat(200001) }));
   await assert.rejects(uiSettings.saveUiSettings(user, { personaId: 42 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { textStyles: { quoted: { monospace: 'yes' } } }));

@@ -42,7 +42,9 @@
   --bg-deep: rgba(7, 9, 13, 0.8);
   --highlight-soft: rgba(255, 255, 255, 0.08);
   --danger: #f7768e;
+  --danger-strong: #ffa0b1;
   --danger-soft: rgba(247, 118, 142, 0.12);
+  --danger-soft-hover: rgba(247, 118, 142, 0.22);
   --danger-border: rgba(247, 118, 142, 0.4);
   --warning: #e0af68;
   --warning-soft: rgba(224, 175, 104, 0.12);

@@ -458,7 +458,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
   });
 });
 
-test('resolves group chat handles, saves through them, and deletes the aggregate', async () => {
+test('resolves group chat handles, saves through them, archives and purges the aggregate', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Group User' } });
     assert.equal(user.status, 201);
@@ -585,14 +585,45 @@ test('resolves group chat handles, saves through them, and deletes the aggregate
       cookie: user.cookie
     });
     assert.equal(deleted.status, 200);
-    assert.equal(deleted.json.deletedPrimary, true);
     assert.equal(deleted.json.name, 'group chat');
-    assert.ok(deleted.json.deletedDummies.includes(carolDummyName));
+    assert.equal(deleted.json.characterId, aliceId);
 
     const missingPrimary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
     assert.equal(missingPrimary.status, 404);
     const carolAfter = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
     assert.deepEqual(carolAfter.json.chats, []);
+
+    const archived = await api(server, `/api/characters/${aliceId}/archived-chats`, { cookie: user.cookie });
+    assert.equal(archived.status, 200);
+    assert.deepEqual(archived.json.chats.map(chat => chat.name), ['group chat']);
+
+    const archivedView = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
+    assert.equal(archivedView.status, 200);
+    assert.equal(archivedView.json.archived, true);
+    assert.deepEqual(archivedView.json.messages.map(message => message.mes), ['Hello.', 'Hi.']);
+    assert.equal(archivedView.json.header.chat_metadata.group.characters.length, 2);
+
+    const restored = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}/restore`, {
+      method: 'POST',
+      cookie: user.cookie
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.json.chat.name, 'group chat');
+    const carolRestored = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
+    assert.equal(carolRestored.json.chats.length, 1);
+
+    await api(server, `${base}/${encodeURIComponent('group chat')}`, { method: 'DELETE', cookie: user.cookie });
+    const purged = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}`, {
+      method: 'DELETE',
+      cookie: user.cookie
+    });
+    assert.equal(purged.status, 200);
+    assert.equal(purged.json.name, 'group chat');
+    assert.deepEqual(purged.json.deletedDummies, [carolDummyName]);
+    const archivedAfter = await api(server, `/api/characters/${aliceId}/archived-chats`, { cookie: user.cookie });
+    assert.deepEqual(archivedAfter.json.chats, []);
+    const carolPurged = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
+    assert.deepEqual(carolPurged.json.chats, []);
   });
 });
 

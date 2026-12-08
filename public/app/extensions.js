@@ -46,6 +46,7 @@ export const extensionsMethods = {
     this.selectSettingsCategory(id);
   },
   async runExtensionFlushes() {
+    if (this.isArchivedChat) return;
     for (const handler of [...flushHandlers]) {
       try {
         await handler.flush();

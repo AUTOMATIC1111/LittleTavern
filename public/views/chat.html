@@ -25,7 +25,17 @@
 </div>
 
 <template v-else>
-  <div class="chat-header-actions">
+  <div v-if="isArchivedChat" class="banner conflict-banner archived-chat-banner">
+    <div class="conflict-text">
+      <strong>Archived chat</strong>
+      <span>Read only until restored. Restoring keeps the chat and its messages.</span>
+    </div>
+    <div class="conflict-actions">
+      <button type="button" class="btn btn-primary" :disabled="extensionBusy" @click="restoreOpenArchivedChat">Restore</button>
+      <button type="button" class="btn btn-danger" :disabled="extensionBusy" @click="purgeOpenArchivedChat">Delete forever</button>
+    </div>
+  </div>
+  <div v-if="!isArchivedChat" class="chat-header-actions">
     <icon-button
       icon="icon-group-add"
       label="Add character to chat"

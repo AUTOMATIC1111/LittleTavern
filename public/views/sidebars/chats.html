@@ -31,19 +31,60 @@
       </div>
     </template>
     <template v-else-if="selectedCharacter">
-      <div class="list">
-        <div class="new-chat-row">
-          <button type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
-            <span class="item-title">New chat</span>
-            <span class="chat-preview">Start a fresh conversation</span>
-          </button>
-          <button type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
-            <span class="icon icon-chat-import" aria-hidden="true"></span>
-          </button>
-        </div>
+      <div class="new-chat-row">
+        <button v-if="!chatsArchiveOpen" type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+          <span class="item-title">New chat</span>
+          <span class="chat-preview">Start a fresh conversation</span>
+        </button>
+        <button v-if="chatsArchiveOpen" type="button" class="selectable list-item chat-item new-chat-item btn-dashed" @click="closeChatArchive">
+          <span class="item-title">Back to chats</span>
+          <span class="chat-preview">Archived chats</span>
+        </button>
+        <button v-if="!chatsArchiveOpen" type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
+          <span class="icon icon-chat-import" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" v-if="archivedChatCount > 0 || chatsArchiveOpen" :class="{ active: chatsArchiveOpen }" title="Archived chats" aria-label="Archived chats" :aria-pressed="chatsArchiveOpen" :disabled="extensionBusy" @click="toggleChatArchive">
+          <span class="icon icon-deleted-characters" aria-hidden="true"></span>
+        </button>
         <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
+      </div>
+      <template v-if="chatsArchiveOpen">
+        <p v-if="archivedChatsLoading" class="empty">Loading archived chats...</p>
+        <p v-else-if="archivedChatsError" class="error">{{ archivedChatsError }}</p>
+        <p v-else-if="!archivedChats.length" class="empty">No archived chats.</p>
+        <div v-else class="list">
+          <div v-for="chat in archivedChats" :key="chat.name" class="chat-item-row">
+            <button type="button" class="selectable list-item chat-item" :class="{ active: selectedChat && selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openArchivedChat(chat)">
+              <span class="item-title">{{ chat.name }}</span>
+              <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
+              <span class="chat-meta">
+                {{ chat.messageCount }} messages
+                <span v-if="chat.archivedAt"> · archived {{ formatDate(chat.archivedAt) }}</span>
+              </span>
+              <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
+            </button>
+            <div class="chat-item-actions">
+              <icon-button
+                icon="icon-restore"
+                label="Restore chat"
+                class="is-sm chat-action"
+                :disabled="extensionBusy"
+                @click="restoreChat(chat)"
+              ></icon-button>
+              <icon-button
+                icon="icon-delete"
+                label="Delete chat forever"
+                class="is-sm chat-action"
+                :disabled="extensionBusy"
+                @click="purgeArchivedChat(chat)"
+              ></icon-button>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div v-else class="list">
         <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
-          <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
+          <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && !selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
             <span class="item-title">{{ chat.name }}</span>
             <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
             <span class="chat-meta">
@@ -77,7 +118,7 @@
               label="Delete chat"
               class="is-sm chat-action"
               :disabled="extensionBusy"
-              @click="deleteChat(chat)"
+              @click="archiveChat(chat)"
             ></icon-button>
           </div>
         </div>

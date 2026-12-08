@@ -175,7 +175,7 @@ export const generationMethods = {
     this.chatRequestError = null;
   },
   async generateSwipe(index) {
-    if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
+    if (this.isArchivedChat || this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
     if (this.chatBlockedToast()) return;
     if (swipeHandlers.length > 0) {
       const message = this.messages[index];
@@ -290,7 +290,7 @@ export const generationMethods = {
     this.generateSwipe(this.composerActionContext.index);
   },
   async sendMessage() {
-    if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
+    if (this.isArchivedChat || this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
     await this.runExtensionFlushes();
     if (this.isGenerating || this.sendingMessage || this.extensionBusy || this.chatLoading || this.chatConflict) return;
     if (this.chatBlockedToast()) return;
@@ -355,7 +355,7 @@ export const generationMethods = {
     await this.generateReply();
   },
   async generateReply(options = {}) {
-    if (!this.selectedCharacter || !this.selectedChat) return;
+    if (!this.selectedCharacter || !this.selectedChat || this.isArchivedChat) return;
     await this.runExtensionFlushes();
     if (!this.selectedCharacter || !this.selectedChat) return;
     this.dismissChatRequestError();

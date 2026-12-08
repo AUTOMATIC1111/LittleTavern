@@ -41,7 +41,10 @@ import { loadToolStates, saveToolOverrides, saveToolStates } from './lib/tools.j
 import { loadCharacterSettings, saveCharacterSettings } from './lib/character-settings.js';
 import {
   deleteChat,
+  listArchivedChatFiles,
+  listArchivedChats,
   listChats,
+  loadArchivedChat,
   loadChatData,
   readChatFile,
   saveChat,
@@ -49,16 +52,19 @@ import {
 } from './lib/storage.js';
 import {
   addGroupCharacter,
+  archiveChatAggregate,
   decorateGroupChats,
-  deleteChatAggregate,
+  deleteArchivedChatAggregate,
   ensureGroupDummies,
   groupMetadata,
   removeCharacterFromGroups,
   removeGroupCharacter,
   renameGroupChat,
   resolveChatOwner,
-  resolveChatTarget
+  resolveChatTarget,
+  restoreArchivedChatAggregate
 } from './lib/group-chats.js';
+import { deleteOldArchivedChats, listOldArchivedChats } from './lib/archived-chats.js';
 import {
   deleteProvider,
   countTokens,
@@ -500,13 +506,79 @@ async function handleCharacterRoutes(request, response, pathname) {
   const groupMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group$/);
   const chatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)$/);
   const listMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats$/);
-  if (!avatarMatch && !metaMatch && !settingsMatch && !exportMatch && !imagesMatch && !imageMatch && !cardMatch && !downloadMatch && !chatDataMatch && !groupMemberMatch && !groupMatch && !chatMatch && !listMatch) return false;
+  const archivedRestoreMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)\/restore$/);
+  const archivedChatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)$/);
+  const archivedListMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats$/);
+  const characterMatch = avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch
+    || cardMatch || downloadMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch
+    || archivedRestoreMatch || archivedChatMatch || archivedListMatch;
+  if (!characterMatch) return false;
 
   const user = await requireUser(request, response);
   if (!user) return true;
 
-  const characterId = decodePathPart((avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch || cardMatch || downloadMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch)[1], response, 'Invalid character id');
+  const characterId = decodePathPart(characterMatch[1], response, 'Invalid character id');
   if (characterId === null) return true;
+
+  if (archivedListMatch) {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    try {
+      sendJson(response, 200, { chats: await listArchivedChats(user, characterId) });
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
+  if (archivedRestoreMatch) {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const name = decodePathPart(archivedRestoreMatch[2], response, 'Invalid chat name');
+    if (name === null) return true;
+    try {
+      sendJson(response, 200, { chat: await restoreArchivedChatAggregate(user, characterId, name) });
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
+
+  if (archivedChatMatch) {
+    if (request.method === 'GET') {
+      const name = decodePathPart(archivedChatMatch[2], response, 'Invalid chat name');
+      if (name === null) return true;
+      try {
+        const chat = await loadArchivedChat(user, characterId, name);
+        let imageMetadata = {};
+        try {
+          imageMetadata = await imageMetadataForChat(chat.messages);
+        } catch (error) {
+          console.error('Failed to load image metadata', error);
+        }
+        sendJson(response, 200, { ...chat, archived: true, imageMetadata });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method !== 'DELETE') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    const name = decodePathPart(archivedChatMatch[2], response, 'Invalid chat name');
+    if (name === null) return true;
+    try {
+      sendJson(response, 200, await deleteArchivedChatAggregate(user, characterId, name));
+    } catch (error) {
+      sendError(response, error);
+    }
+    return true;
+  }
 
   if (exportMatch) {
     if (request.method !== 'GET') {
@@ -822,7 +894,7 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (chatMatch && request.method === 'DELETE') {
     try {
-      sendJson(response, 200, await deleteChatAggregate(user, characterId, chatName));
+      sendJson(response, 200, await archiveChatAggregate(user, characterId, chatName));
     } catch (error) {
       sendError(response, error);
     }
@@ -912,7 +984,10 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (listMatch) {
     const chats = await listChats(user, characterId);
-    sendJson(response, 200, { chats: await decorateGroupChats(user, characterId, chats) });
+    sendJson(response, 200, {
+      chats: await decorateGroupChats(user, characterId, chats),
+      archivedCount: (await listArchivedChatFiles(user, characterId)).length
+    });
     return true;
   }
 
@@ -1635,6 +1710,33 @@ async function handleApi(request, response, pathname) {
         prefetchFontsForUser(user).catch(error => console.error(error.message));
       } catch (error) {
         sendJson(response, 400, { error: error.message });
+      }
+      return;
+    }
+    sendJson(response, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  if (pathname === '/api/archived-chats') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    const days = params.get('olderThanDays');
+    if (request.method === 'GET') {
+      try {
+        sendJson(response, 200, { count: (await listOldArchivedChats(user, days)).length });
+      } catch (error) {
+        console.error(error);
+        sendJson(response, 500, { error: 'Failed to list archived chats' });
+      }
+      return;
+    }
+    if (request.method === 'DELETE') {
+      try {
+        sendJson(response, 200, await deleteOldArchivedChats(user, days));
+      } catch (error) {
+        console.error(error);
+        sendJson(response, 500, { error: 'Failed to delete archived chats' });
       }
       return;
     }

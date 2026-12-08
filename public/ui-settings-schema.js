@@ -97,7 +97,8 @@ export const NUMERIC_UI_SETTINGS = Object.freeze({
   maxContextDepth: { min: 1, max: 10, integer: true },
   maxToolRounds: { min: 0, max: 100, integer: true },
   chatboxMaxButtons: { min: 1, max: 10, integer: true },
-  messageMaxButtons: { min: 1, max: 10, integer: true }
+  messageMaxButtons: { min: 1, max: 10, integer: true },
+  archivedChatRetentionDays: { min: 0, max: 30, integer: true }
 });
 
 

@@ -878,6 +878,7 @@ export const charactersMethods = {
       return;
     }
     this.closeTemporaryTab();
+    this.closeChatArchive();
     this.error = '';
     const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
     const keepEmpty = options.keepEmpty === true;

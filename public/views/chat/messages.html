@@ -40,7 +40,7 @@
                 <button type="button" class="message-action swipe-step" title="Next swipe" aria-label="Next swipe" :disabled="isGenerating || chatConflict" @click="switchSwipe(index, 1)">
                   <span class="icon icon-chevron" aria-hidden="true"></span>
                 </button>
-                <button type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
+                <button v-if="!isArchivedChat" type="button" class="message-action swipe-step swipe-delete" title="Delete current swipe" aria-label="Delete current swipe" :disabled="isGenerating || extensionBusy || chatLoading || chatConflict" @click="deleteSwipe(index)">
                   <span class="icon icon-delete" aria-hidden="true"></span>
                 </button>
               </div>
@@ -61,7 +61,7 @@
                 <span class="icon icon-chevron" aria-hidden="true"></span>
                 <span>Reasoning</span>
               </button>
-              <div class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
+              <div v-if="!isArchivedChat" class="message-actions" :class="{ 'hover-hidden': uiSettings.hideMessageButtons }">
                 <template v-for="item in messageActionEntries(message, index)" :key="item.id">
                   <div v-if="item.kind === 'dropdown'" class="action-dropdown">
                     <button type="button" class="message-action action-dropdown-toggle" :class="{ open: messageMenuIndex === index }" :aria-expanded="messageMenuIndex === index" title="More actions" aria-label="More actions" @click.stop="toggleMessageMenu(index)">

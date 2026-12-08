@@ -112,6 +112,12 @@ export const api = {
   saveChat: (characterId, chatName, payload) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PUT', payload),
   renameChat: (characterId, chatName, name) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'PATCH', { name }),
   deleteChat: (characterId, chatName) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`), 'DELETE'),
+  archivedChats: characterId => request(characterPath(characterId, '/archived-chats')),
+  archivedChat: (characterId, chatName) => request(characterPath(characterId, `/archived-chats/${encodeURIComponent(chatName)}`)),
+  restoreArchivedChat: (characterId, chatName) => jsonRequest(characterPath(characterId, `/archived-chats/${encodeURIComponent(chatName)}/restore`), 'POST', {}),
+  deleteArchivedChat: (characterId, chatName) => jsonRequest(characterPath(characterId, `/archived-chats/${encodeURIComponent(chatName)}`), 'DELETE'),
+  oldArchivedChats: days => request(collectionPath('/api/archived-chats', { olderThanDays: days })),
+  deleteOldArchivedChats: days => jsonRequest(collectionPath('/api/archived-chats', { olderThanDays: days }), 'DELETE'),
   addGroupCharacter: (characterId, chatName, addedId, expectedRevision) => jsonRequest(
     characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/group`),
     'POST',

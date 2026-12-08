@@ -295,7 +295,7 @@ test('repairs mismatched inline macro parts when opening a chat', async () => {
   }
 });
 
-test('guards chat rename and delete while generating', async () => {
+test('guards chat rename and archive while generating', async () => {
   const env = createBrowserEnvironment();
   let prompts = 0;
   let confirms = 0;
@@ -315,7 +315,7 @@ test('guards chat rename and delete while generating', async () => {
   try {
     app.isGenerating = true;
     await app.renameChat({ name: 'tavern' });
-    await app.deleteChat({ name: 'tavern' });
+    await app.archiveChat({ name: 'tavern' });
     assert.equal(prompts, 0);
     assert.equal(confirms, 0);
     assert.equal(env.requests.length, 0);
@@ -324,7 +324,7 @@ test('guards chat rename and delete while generating', async () => {
     beginActivity('test');
     try {
       await app.renameChat({ name: 'tavern' });
-      await app.deleteChat({ name: 'tavern' });
+      await app.archiveChat({ name: 'tavern' });
       assert.equal(prompts, 0);
       assert.equal(confirms, 0);
       assert.equal(env.requests.length, 0);

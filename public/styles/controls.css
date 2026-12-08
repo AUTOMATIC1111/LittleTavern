@@ -107,12 +107,14 @@
 
 .btn-danger {
   background: var(--danger-soft);
-  border-color: var(--danger-border);
+  border-color: transparent;
   color: var(--danger);
+  font-weight: 600;
 }
 
 .btn-danger:hover:not(:disabled) {
-  border-color: var(--danger);
+  background: var(--danger-soft-hover);
+  color: var(--danger-strong);
 }
 
 .btn-sm {

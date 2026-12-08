@@ -42,6 +42,7 @@ function uiSettingsPayload(settings) {
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
     characterPageSize: settings.characterPageSize,
+    archivedChatRetentionDays: settings.archivedChatRetentionDays,
     customCss: settings.customCss,
     personaId: settings.personaId,
     actionButtons: settings.actionButtons || { order: [], placements: {} },
@@ -120,6 +121,44 @@ export const settingsMethods = {
     if (this.settingsCategory === id) return;
     this.settingsCategory = id;
     this.savePanelState();
+    if (id === 'interface') this.refreshArchivedCleanupCount();
+  },
+  async refreshArchivedCleanupCount() {
+    const seq = ++this.archivedCleanupSeq;
+    const days = Number(this.settingsDraft?.archivedChatRetentionDays ?? this.uiSettings.archivedChatRetentionDays);
+    try {
+      const data = await httpApi.oldArchivedChats(days);
+      if (seq !== this.archivedCleanupSeq) return;
+      this.archivedCleanupCount = Math.max(0, Number(data?.count) || 0);
+    } catch {
+      if (seq !== this.archivedCleanupSeq) return;
+      this.archivedCleanupCount = 0;
+    }
+  },
+  setArchivedChatRetentionDays(value) {
+    if (!this.settingsDraft) return;
+    const clamped = clampNumericUiSetting('archivedChatRetentionDays', Number(value));
+    if (clamped === undefined) return;
+    this.settingsDraft = { ...this.settingsDraft, archivedChatRetentionDays: clamped };
+    this.refreshArchivedCleanupCount();
+  },
+  async deleteArchivedChatsOlderThan() {
+    const days = Number(this.settingsDraft?.archivedChatRetentionDays ?? this.uiSettings.archivedChatRetentionDays);
+    const count = this.archivedCleanupCount;
+    if (!count) return;
+    const chats = count === 1 ? 'chat' : 'chats';
+    const label = days > 0
+      ? `Permanently delete ${count} archived ${chats} older than ${days} ${days === 1 ? 'day' : 'days'}? This cannot be undone.`
+      : `Permanently delete ${count} archived ${chats}? This cannot be undone.`;
+    if (!window.confirm(label)) return;
+    this.uiSettingsError = '';
+    try {
+      await httpApi.deleteOldArchivedChats(days);
+      await this.refreshArchivedCleanupCount();
+      if (this.selectedCharacter) await this.loadArchivedChats(this.selectedCharacter);
+    } catch (error) {
+      this.uiSettingsError = error.message;
+    }
   },
   characterListStorageKey() {
     return characterListKey(this.user);
@@ -140,7 +179,7 @@ export const settingsMethods = {
     return readLastChatPref(localStorage, this.user);
   },
   rememberLastChat() {
-    if (!this.selectedCharacter || !this.selectedChat || this.selectedChat.draft) return;
+    if (!this.selectedCharacter || !this.selectedChat || this.selectedChat.draft || this.selectedChat.archived) return;
     writeLastChat(localStorage, this.user, this.selectedCharacter.id, this.selectedChat.name);
   },
   async restoreLastChat() {
@@ -175,6 +214,7 @@ export const settingsMethods = {
     }
     if (!applied) this.applyUiSettings();
     this.syncSettingsDraft();
+    if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
   },
   syncSettingsDraft() {
     this.settingsBaseline = cloneSettings(this.uiSettings);
@@ -313,6 +353,7 @@ export const settingsMethods = {
     if (!this.settingsBaseline) return;
     this.settingsDraft = cloneSettings(this.settingsBaseline);
     this.textStylePicker = null;
+    if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
   },
   async applySettings() {
     if (this.settingsSaving) return false;

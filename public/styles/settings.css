@@ -203,6 +203,22 @@
   justify-content: flex-start;
 }
 
+.archive-cleanup-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.archive-cleanup-row .slider-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.archive-cleanup-delete {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .settings-panel-head {
   display: flex;
   flex-direction: column;
