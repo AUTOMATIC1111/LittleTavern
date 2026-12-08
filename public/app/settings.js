@@ -28,6 +28,7 @@ function uiSettingsPayload(settings) {
     chatWidth: settings.chatWidth,
     autoLoadLastChat: settings.autoLoadLastChat,
     allowImages: settings.allowImages,
+    chatSearchMode: settings.chatSearchMode === 'full' ? 'full' : 'latest',
     renderChatHtml: settings.renderChatHtml,
     renderNotesHtml: settings.renderNotesHtml,
     hideMessageButtons: settings.hideMessageButtons,
@@ -378,6 +379,11 @@ export const settingsMethods = {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
     if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
     this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
+  },
+  setChatSearchMode(mode) {
+    if (!['latest', 'full'].includes(mode)) return;
+    if (!this.settingsDraft || this.settingsDraft.chatSearchMode === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, chatSearchMode: mode };
   },
   fontSubsetRequiredFamilies(id) {
     const entry = this.requiredFontSubsets.find(item => item.id === id);

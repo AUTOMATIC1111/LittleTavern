@@ -12,7 +12,7 @@ import * as settings from '../public/app/settings.js';
 
 const groups = [
   { name: 'characters', module: characters, computed: true, watch: true },
-  { name: 'chat', module: chat, computed: true, watch: false },
+  { name: 'chat', module: chat, computed: true, watch: true },
   { name: 'context', module: context, computed: true, watch: true },
   { name: 'extensions', module: extensions, computed: true, watch: true },
   { name: 'generation', module: generation, computed: false, watch: false },

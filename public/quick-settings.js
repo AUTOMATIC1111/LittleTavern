@@ -38,6 +38,17 @@ const definitions = [
     description: 'Render image links in messages and previews.'
   },
   {
+    id: 'chats:chatSearchMode',
+    key: 'chatSearchMode',
+    label: 'Chat Search',
+    kind: 'enum',
+    description: 'Search the latest message excerpt only, or the whole message history.',
+    options: [
+      { id: 'latest', label: 'Last message' },
+      { id: 'full', label: 'Whole chat' }
+    ]
+  },
+  {
     id: 'chat:renderChatHtml',
     key: 'renderChatHtml',
     label: 'Render HTML in Chat',

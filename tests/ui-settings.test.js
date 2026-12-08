@@ -47,6 +47,7 @@ test('returns defaults when nothing is stored', async () => {
   const result = await uiSettings.loadUiSettings(user);
   assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
   assert.equal(result.settings.allowDisruptiveContext, false);
+  assert.equal(result.settings.chatSearchMode, 'latest');
   assert.equal(result.settings.maxContextDepth, 4);
   assert.equal(result.settings.maxToolRounds, 100);
   assert.equal(result.settings.chatboxMaxButtons, 4);

@@ -68,7 +68,8 @@
   gap: 0.4rem;
 }
 
-.character-tools .character-search {
+.character-tools .character-search,
+.chat-tools .chat-search {
   flex: 1;
   min-width: 0;
 }
@@ -230,23 +231,9 @@
   gap: 0.35rem;
 }
 
-.new-chat-row .new-chat-item:not(.new-chat-import) {
+.new-chat-row .new-chat-item {
   flex: 1 1 auto;
   width: auto;
-}
-
-.new-chat-import {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: auto;
-  aspect-ratio: 1;
-  padding: 0;
-}
-
-.new-chat-import .icon {
-  width: 20px;
-  height: 20px;
 }
 
 .list-item:disabled,

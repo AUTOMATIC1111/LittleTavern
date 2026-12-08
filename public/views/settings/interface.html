@@ -5,12 +5,6 @@
   <settings-field label="Animations" setting-id="ui:animations" pin :changed="settingsFieldChanged('animations')">
     <segmented-control :model-value="settingsDraft.animations" :options="animationOptions" label="Animations" large class="animations-mode-group" @update:model-value="setAnimations"></segmented-control>
   </settings-field>
-  <settings-field label="Delete Archived Chats Older Than" setting-id="ui:archivedChatRetentionDays" :changed="settingsFieldChanged('archivedChatRetentionDays')">
-    <div class="archive-cleanup-row">
-      <slider-input :model-value="settingsDraft.archivedChatRetentionDays" :min="0" :max="30" :step="1" unit="days" input-label="Delete archived chats older than" @update:model-value="setArchivedChatRetentionDays"></slider-input>
-      <button v-if="archivedCleanupCount > 0" type="button" class="btn btn-danger archive-cleanup-delete" @click="deleteArchivedChatsOlderThan">Delete {{ archivedCleanupCount }} {{ archivedCleanupCount === 1 ? 'chat' : 'chats' }}</button>
-    </div>
-  </settings-field>
   <settings-field tag="label" label="Custom CSS" :changed="settingsFieldChanged('customCss')">
     <small>Applied to the whole app.</small>
     <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>

@@ -398,6 +398,77 @@ export const chatMethods = {
     this.draftStartedAt = null;
     this.generationStartedAt = null;
   },
+  scheduleChatSearch(delay = 250) {
+    clearTimeout(this.chatSearchTimer);
+    this.chatSearchTimer = null;
+    if (this.uiSettings.chatSearchMode !== 'full' || !this.selectedCharacter || !this.chatSearch.trim()) {
+      this.chatSearchSeq += 1;
+      this.chatSearchResults = [];
+      this.chatSearchResultQuery = '';
+      this.chatSearchResultArchived = false;
+      this.chatSearchLoading = false;
+      return;
+    }
+    this.chatSearchTimer = setTimeout(() => {
+      this.chatSearchTimer = null;
+      this.loadChatSearch().catch(error => this.showError(error.message));
+    }, delay);
+  },
+  async loadChatSearch() {
+    const character = this.selectedCharacter;
+    const query = this.chatSearch.trim();
+    if (this.uiSettings.chatSearchMode !== 'full' || !character || !query) return;
+    const archived = this.chatsArchiveOpen;
+    const seq = ++this.chatSearchSeq;
+    this.chatSearchLoading = true;
+    try {
+      const data = archived
+        ? await httpApi.searchArchivedChats(character.id, query)
+        : await httpApi.searchChats(character.id, query);
+      if (seq !== this.chatSearchSeq) return;
+      this.chatSearchResults = Array.isArray(data?.matches) ? data.matches : [];
+      this.chatSearchResultQuery = query;
+      this.chatSearchResultArchived = archived;
+    } catch (error) {
+      if (seq !== this.chatSearchSeq) return;
+      this.chatSearchResults = [];
+      this.chatSearchResultQuery = query;
+      this.chatSearchResultArchived = archived;
+      throw error;
+    } finally {
+      if (seq === this.chatSearchSeq) this.chatSearchLoading = false;
+    }
+  },
+  refreshChatSearch() {
+    if (this.chatSearch.trim()) this.scheduleChatSearch();
+  },
+  filterChatList(list, archived) {
+    const query = this.chatSearch.trim();
+    if (this.uiSettings.chatSearchMode !== 'full' || !query) return list;
+    if (this.chatSearchResultArchived !== archived) return list;
+    if (!this.chatSearchResultQuery) return list;
+    const names = new Set(this.chatSearchResults.map(item => item.name));
+    return list.filter(chat => names.has(chat.name));
+  },
+  chatSearchEntry(chat, archived = false) {
+    if (this.uiSettings.chatSearchMode !== 'full' || !this.chatSearch.trim() || !chat) return null;
+    if (this.chatSearchResultArchived !== archived) return null;
+    return this.chatSearchResults.find(item => item.name === chat.name) || null;
+  },
+  chatSearchSnippet(chat, archived = false) {
+    return this.chatSearchEntry(chat, archived)?.snippet || '';
+  },
+  chatSearchMatchCount(chat, archived = false) {
+    return Number(this.chatSearchEntry(chat, archived)?.matches) || 0;
+  },
+  filterChatSearch(list) {
+    const terms = this.chatSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return list;
+    return list.filter(chat => {
+      const haystack = `${chat?.name || ''}\n${this.chatPreview(chat)}`.toLowerCase();
+      return terms.every(term => haystack.includes(term));
+    });
+  },
   async loadChats(character) {
     const data = await httpApi.chats(character.id);
     this.chats = data.chats;
@@ -444,6 +515,7 @@ export const chatMethods = {
     try {
       const data = await httpApi.restoreArchivedChat(this.selectedCharacter.id, chat.name);
       await this.loadChats(this.selectedCharacter);
+      this.refreshChatSearch();
       await this.openChat({ name: data?.chat?.name || chat.name });
     } catch (error) {
       this.showError(error.message);
@@ -457,6 +529,7 @@ export const chatMethods = {
       await httpApi.deleteArchivedChat(this.selectedCharacter.id, chat.name);
       writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
       await this.loadArchivedChats(this.selectedCharacter);
+      this.refreshChatSearch();
     } catch (error) {
       this.showError(error.message);
     }
@@ -478,6 +551,7 @@ export const chatMethods = {
         this.rememberLastChat();
       }
       await this.loadChats(this.selectedCharacter);
+      this.refreshChatSearch();
     } catch (error) {
       this.showError(error.message);
     }
@@ -539,6 +613,7 @@ export const chatMethods = {
       data: parsed.data
     });
     await this.loadChats(this.selectedCharacter);
+    this.refreshChatSearch();
     if (!(await this.openChat({ name: data.chat.name }))) {
       throw new Error(this.lastErrorMessage || 'Imported chat could not be opened');
     }
@@ -1519,6 +1594,16 @@ export const chatComputed = {
   isArchivedChat() {
     return Boolean(this.selectedChat?.archived);
   },
+  visibleChats() {
+    return this.uiSettings.chatSearchMode === 'full'
+      ? this.filterChatList(this.chats, false)
+      : this.filterChatSearch(this.chats);
+  },
+  visibleArchivedChats() {
+    return this.uiSettings.chatSearchMode === 'full'
+      ? this.filterChatList(this.archivedChats, true)
+      : this.filterChatSearch(this.archivedChats);
+  },
   groupOwnerId() {
     return this.selectedChat?.groupSource?.characterId || this.selectedCharacter?.id || null;
   },
@@ -1747,5 +1832,17 @@ export const chatComputed = {
   },
   showScrollToBottom() {
     return Boolean(this.selectedChat) && this.chatScrollDistance > SCROLL_TO_BOTTOM_DISTANCE;
+  },
+};
+
+export const chatWatch = {
+  chatSearch() {
+    this.scheduleChatSearch();
+  },
+  chatsArchiveOpen() {
+    this.scheduleChatSearch();
+  },
+  'uiSettings.chatSearchMode'() {
+    this.scheduleChatSearch(0);
   },
 };

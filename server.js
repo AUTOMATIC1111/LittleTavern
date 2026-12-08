@@ -65,6 +65,7 @@ import {
   restoreArchivedChatAggregate
 } from './lib/group-chats.js';
 import { deleteOldArchivedChats, listOldArchivedChats } from './lib/archived-chats.js';
+import { searchChats } from './lib/chat-search.js';
 import {
   deleteProvider,
   countTokens,
@@ -169,6 +170,14 @@ function decodePathPart(value, response, message) {
   } catch {
     sendJson(response, 400, { error: message });
     return null;
+  }
+}
+
+function searchQueryOf(request) {
+  try {
+    return String(new URL(request.url, 'http://localhost').searchParams.get('search') || '').trim();
+  } catch {
+    return '';
   }
 }
 
@@ -525,7 +534,12 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 405, { error: 'Method not allowed' });
       return true;
     }
+    const search = searchQueryOf(request);
     try {
+      if (search) {
+        sendJson(response, 200, { matches: await searchChats(user, characterId, search, { archived: true }) });
+        return true;
+      }
       sendJson(response, 200, { chats: await listArchivedChats(user, characterId) });
     } catch (error) {
       sendError(response, error);
@@ -983,6 +997,15 @@ async function handleCharacterRoutes(request, response, pathname) {
   }
 
   if (listMatch) {
+    const search = searchQueryOf(request);
+    if (search) {
+      try {
+        sendJson(response, 200, { matches: await searchChats(user, characterId, search) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
     const chats = await listChats(user, characterId);
     sendJson(response, 200, {
       chats: await decorateGroupChats(user, characterId, chats),

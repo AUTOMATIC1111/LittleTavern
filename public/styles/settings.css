@@ -54,6 +54,8 @@
 .settings-categories {
   flex: 1;
   min-height: 0;
+  margin-right: -0.9rem;
+  padding-right: 0.9rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

@@ -26,7 +26,7 @@ import { imagesMethods, imagesComputed } from './app/images.js';
 import { contextMethods, contextComputed, contextWatch } from './app/context.js';
 import { settingsMethods, settingsComputed } from './app/settings.js';
 import { charactersMethods, charactersComputed, charactersWatch } from './app/characters.js';
-import { chatMethods, chatComputed } from './app/chat.js';
+import { chatMethods, chatComputed, chatWatch } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
@@ -48,6 +48,7 @@ export const appOptions = {
       chatWidth: 56,
       autoLoadLastChat: true,
       allowImages: true,
+      chatSearchMode: 'latest',
       renderChatHtml: true,
       renderNotesHtml: true,
       hideMessageButtons: true,
@@ -100,6 +101,13 @@ export const appOptions = {
       ],
       selectedCharacter: null,
       chats: [],
+      chatSearch: '',
+      chatSearchResults: [],
+      chatSearchResultQuery: '',
+      chatSearchResultArchived: false,
+      chatSearchLoading: false,
+      chatSearchSeq: 0,
+      chatSearchTimer: null,
       chatsArchiveOpen: false,
       archivedChats: [],
       archivedChatCount: 0,
@@ -287,9 +295,10 @@ export const appOptions = {
         { id: 'extensions', label: 'Extensions' }
       ],
       settingsCategories: [
-        { id: 'interface', group: 'main', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic archived chats archive delete cleanup days' },
+        { id: 'interface', group: 'main', label: 'User Interface', keywords: 'appearance ui font scale custom css window color quote italic' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
+        { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
@@ -456,6 +465,7 @@ export const appOptions = {
     ...providersWatch,
     ...contextWatch,
     ...charactersWatch,
+    ...chatWatch,
     activeTab(value) {
       if (value === 'templates') this.loadInstructTemplates();
     },

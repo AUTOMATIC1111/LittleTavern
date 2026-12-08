@@ -2,6 +2,7 @@ activity.test.js: busy reason nesting, slow-flag body dim class, reset, and canc
 author-note.test.js: author note normalization and character card default tests
 avatar-crop.test.js: avatar crop normalization, comparison, object-position transform, cover size, cursor-anchored zoom, crop mapping across image shapes, and extension portrait tests
 storage.test.js: storage format, revision, backup, path, archived chat move, restore, and permanent removal tests
+chat-search.test.js: chat message text matching with terms, snippets, name matches, archived chats, group dummy content, and cache invalidation tests
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
 group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, aggregate deletion, archived group hiding and restore, and permanent archived group deletion tests
 group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests

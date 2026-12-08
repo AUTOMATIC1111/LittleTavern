@@ -1,4 +1,26 @@
 <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
+  <header v-if="!referencePickMode && selectedCharacter" class="panel-header chat-tools">
+    <input v-model="chatSearch" type="search" class="chat-search" :placeholder="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'" :aria-label="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'">
+    <div class="panel-actions">
+      <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
+      <icon-button
+        v-if="!chatsArchiveOpen"
+        icon="icon-chat-import"
+        label="Import chat"
+        :disabled="extensionBusy || fileImporting"
+        @click="triggerChatImport"
+      ></icon-button>
+      <icon-button
+        v-if="archivedChatCount > 0 || chatsArchiveOpen"
+        icon="icon-deleted-characters"
+        label="Archived chats"
+        :class="{ active: chatsArchiveOpen }"
+        :aria-pressed="chatsArchiveOpen"
+        :disabled="extensionBusy"
+        @click="toggleChatArchive"
+      ></icon-button>
+    </div>
+  </header>
   <div class="panel-body">
     <template v-if="referencePickMode === 'character'">
       <div class="reference-pick-notice">
@@ -31,34 +53,25 @@
       </div>
     </template>
     <template v-else-if="selectedCharacter">
-      <div class="new-chat-row">
-        <button v-if="!chatsArchiveOpen" type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
+      <div v-if="!chatsArchiveOpen" class="new-chat-row">
+        <button type="button" class="selectable list-item chat-item new-chat-item btn-dashed" :class="{ active: isDraftChat }" :disabled="extensionBusy" @click="startNewChat">
           <span class="item-title">New chat</span>
           <span class="chat-preview">Start a fresh conversation</span>
         </button>
-        <button v-if="chatsArchiveOpen" type="button" class="selectable list-item chat-item new-chat-item btn-dashed" @click="closeChatArchive">
-          <span class="item-title">Back to chats</span>
-          <span class="chat-preview">Archived chats</span>
-        </button>
-        <button v-if="!chatsArchiveOpen" type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" title="Import chat" aria-label="Import chat" :disabled="extensionBusy || fileImporting" @click="triggerChatImport">
-          <span class="icon icon-chat-import" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="selectable list-item new-chat-item new-chat-import btn-dashed" v-if="archivedChatCount > 0 || chatsArchiveOpen" :class="{ active: chatsArchiveOpen }" title="Archived chats" aria-label="Archived chats" :aria-pressed="chatsArchiveOpen" :disabled="extensionBusy" @click="toggleChatArchive">
-          <span class="icon icon-deleted-characters" aria-hidden="true"></span>
-        </button>
-        <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
       </div>
       <template v-if="chatsArchiveOpen">
         <p v-if="archivedChatsLoading" class="empty">Loading archived chats...</p>
         <p v-else-if="archivedChatsError" class="error">{{ archivedChatsError }}</p>
         <p v-else-if="!archivedChats.length" class="empty">No archived chats.</p>
+        <p v-else-if="!visibleArchivedChats.length" class="empty">No archived chats match your search.</p>
         <div v-else class="list">
-          <div v-for="chat in archivedChats" :key="chat.name" class="chat-item-row">
+          <div v-for="chat in visibleArchivedChats" :key="chat.name" class="chat-item-row">
             <button type="button" class="selectable list-item chat-item" :class="{ active: selectedChat && selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openArchivedChat(chat)">
               <span class="item-title">{{ chat.name }}</span>
-              <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
+              <span class="chat-preview">{{ chatSearchSnippet(chat, true) || chatPreview(chat) || 'No messages yet' }}</span>
               <span class="chat-meta">
                 {{ chat.messageCount }} messages
+                <span v-if="chatSearchMatchCount(chat, true)"> · {{ chatSearchMatchCount(chat, true) }} matches</span>
                 <span v-if="chat.archivedAt"> · archived {{ formatDate(chat.archivedAt) }}</span>
               </span>
               <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
@@ -82,13 +95,15 @@
           </div>
         </div>
       </template>
-      <div v-else class="list">
-        <div v-for="chat in chats" :key="chat.name" class="chat-item-row">
+      <p v-if="!chatsArchiveOpen && !visibleChats.length" class="empty">{{ chatSearch.trim() ? 'No chats match your search.' : 'No chats yet.' }}</p>
+      <div v-if="!chatsArchiveOpen && visibleChats.length" class="list">
+        <div v-for="chat in visibleChats" :key="chat.name" class="chat-item-row">
           <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && !selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
             <span class="item-title">{{ chat.name }}</span>
-            <span class="chat-preview">{{ chatPreview(chat) || 'No messages yet' }}</span>
+            <span class="chat-preview">{{ chatSearchSnippet(chat) || chatPreview(chat) || 'No messages yet' }}</span>
             <span class="chat-meta">
               {{ chat.messageCount }} messages
+              <span v-if="chatSearchMatchCount(chat)"> · {{ chatSearchMatchCount(chat) }} matches</span>
               <span v-if="chat.lastDate"> · {{ formatDate(chat.lastDate) }}</span>
             </span>
             <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>

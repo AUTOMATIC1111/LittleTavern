@@ -425,6 +425,12 @@ test('stores chat data beside the chat without rewriting messages', async () => 
     assert.deepEqual(JSON.parse(exportedLines[0]).chat_data, { authorsNote: { text: 'Rule.' } });
     assert.equal(JSON.parse(exportedLines[1]).mes, 'Hi.');
 
+    const search = await api(server, `${base}?search=hi`, { cookie: user.cookie });
+    assert.equal(search.status, 200);
+    assert.deepEqual(search.json.matches, [{ name: 'data chat', matches: 1, snippet: 'Hi.' }]);
+    const noSearch = await api(server, `${base}?search=dragon`, { cookie: user.cookie });
+    assert.deepEqual(noSearch.json.matches, []);
+
     const messages = await api(server, chatPath, { cookie: user.cookie });
     assert.equal(messages.json.messages.length, 1);
     assert.equal(messages.json.messages[0].mes, 'Hi.');
@@ -515,6 +521,10 @@ test('resolves group chat handles, saves through them, archives and purges the a
     assert.equal(bobChats.json.chats[0].groupRef.chatName, 'group chat');
     assert.deepEqual(bobChats.json.chats[0].groupCharacters.map(item => item.name), ['Alice Group', 'Bob Group', 'Carol Group']);
 
+    const bobSearch = await api(server, `/api/characters/${bobId}/chats?search=hello`, { cookie: user.cookie });
+    assert.equal(bobSearch.status, 200);
+    assert.deepEqual(bobSearch.json.matches, [{ name: bobChats.json.chats[0].name, matches: 1, snippet: 'Hello.' }]);
+
     const bobDummyName = bobChats.json.chats[0].name;
     const bobDummyPath = `/api/characters/${bobId}/chats/${encodeURIComponent(bobDummyName)}`;
     const bobDummy = await api(server, bobDummyPath, { cookie: user.cookie });
@@ -596,6 +606,10 @@ test('resolves group chat handles, saves through them, archives and purges the a
     const archived = await api(server, `/api/characters/${aliceId}/archived-chats`, { cookie: user.cookie });
     assert.equal(archived.status, 200);
     assert.deepEqual(archived.json.chats.map(chat => chat.name), ['group chat']);
+
+    const archivedSearch = await api(server, `/api/characters/${aliceId}/archived-chats?search=hello`, { cookie: user.cookie });
+    assert.equal(archivedSearch.status, 200);
+    assert.deepEqual(archivedSearch.json.matches, [{ name: 'group chat', matches: 1, snippet: 'Hello.' }]);
 
     const archivedView = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
     assert.equal(archivedView.status, 200);
