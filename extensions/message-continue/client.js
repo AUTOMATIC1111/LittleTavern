@@ -8,6 +8,63 @@ function clonePlain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function moveTailLine(source, target) {
+  if (!source || !target || source === target) return;
+  const text = typeof source.text === 'string' ? source.text : '';
+  const cut = text.lastIndexOf('\n') + 1;
+  const line = text.slice(cut);
+  if (!line) return;
+  source.text = text.slice(0, cut);
+  target.text = `${line}${target.text}`;
+}
+
+function continuationParts(message, additions) {
+  const priorParts = Array.isArray(message?.extra?.parts) ? clonePlain(message.extra.parts) : [];
+  const addedParts = Array.isArray(additions) ? clonePlain(additions) : [];
+  const priorHasTool = priorParts.some(part => part.type === 'tool');
+  const addedHasBlock = addedParts.some(part => part.type === 'tool' || part.type === 'reasoning');
+  const lastContentIndex = priorParts.reduce((last, part, index) => (part.type === 'reasoning' ? last : index), -1);
+  const trailingReasoning = priorParts.slice(lastContentIndex + 1).some(part => part.type === 'reasoning');
+  if (!priorHasTool && !addedHasBlock && !trailingReasoning) return { parts: [], keepParts: false };
+
+  let parts = priorParts;
+  let baseTextPart = null;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    if (parts[index]?.type === 'text') {
+      baseTextPart = parts[index];
+      break;
+    }
+  }
+  if (!baseTextPart && typeof message?.mes === 'string' && message.mes) {
+    baseTextPart = { type: 'text', text: message.mes };
+    parts.push(baseTextPart);
+  }
+  const storedReasoning = typeof message?.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
+  if (storedReasoning && !parts.some(part => part.type === 'reasoning' && String(part.text ?? '').trim())) {
+    parts.unshift({ type: 'reasoning', text: storedReasoning });
+  }
+  for (const part of addedParts) appendPart(parts, part);
+  if (baseTextPart) {
+    let lastTextPart = null;
+    for (let index = parts.length - 1; index >= 0; index -= 1) {
+      if (parts[index]?.type === 'text') {
+        lastTextPart = parts[index];
+        break;
+      }
+    }
+    if (!lastTextPart || lastTextPart === baseTextPart) {
+      const baseIndex = parts.indexOf(baseTextPart);
+      if (baseIndex !== -1 && parts.slice(baseIndex + 1).some(part => part.type !== 'text')) {
+        lastTextPart = { type: 'text', text: '' };
+        parts.push(lastTextPart);
+      }
+    }
+    if (lastTextPart && lastTextPart !== baseTextPart) moveTailLine(baseTextPart, lastTextPart);
+  }
+  parts = parts.filter(part => !(part.type === 'text' && !part.text));
+  return { parts, keepParts: parts.length > 0 };
+}
+
 function cleanToolPart(part) {
   const item = {
     type: 'tool',
@@ -128,28 +185,8 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts, baseO
       else extra[key] = clonePlain(value);
     }
   }
-  const priorParts = Array.isArray(extra.parts) ? extra.parts : [];
-  const priorHasTool = priorParts.some(part => part.type === 'tool');
-  const additions = Array.isArray(newParts) ? clonePlain(newParts) : [];
-  const addedTool = additions.some(part => part.type === 'tool');
-  let parts = [];
-  if (priorHasTool) {
-    parts = priorParts;
-  } else if (addedTool) {
-    const storedReasoning = typeof message.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
-    const priorReasoning = priorParts
-      .filter(part => part.type === 'reasoning' && typeof part.text === 'string')
-      .map(part => part.text)
-      .join('\n\n')
-      .trim();
-    const reasoningText = priorReasoning || storedReasoning;
-    if (reasoningText) parts.push({ type: 'reasoning', text: reasoningText });
-    if (typeof message.mes === 'string' && message.mes) parts.push({ type: 'text', text: message.mes });
-  }
-  if (priorHasTool || addedTool) {
-    for (const part of additions) appendPart(parts, part);
-  }
-  if (parts.length > 0) extra.parts = parts;
+  const builtParts = continuationParts(message, newParts);
+  if (builtParts.keepParts) extra.parts = builtParts.parts;
   else delete extra.parts;
 
   const newText = `${baseText}${text}`;
@@ -188,12 +225,12 @@ export function setup(api) {
     running: false,
     index: null,
     text: '',
-    reasoning: '',
-    pendingTool: ''
+    reasoning: ''
   });
 
   let controller = null;
   let discard = false;
+  let previewId = null;
 
   function currentChatKey() {
     return chatKeyOf(api.chat.get());
@@ -202,6 +239,38 @@ export function setup(api) {
   function cancelForChatChange() {
     discard = true;
     if (controller) controller.abort();
+  }
+
+  function showPreview(index, base, baseText, parts) {
+    if (discard) return;
+    try {
+      const built = continuationParts(base, parts);
+      const extra = isPlainObject(base.extra) ? { ...base.extra } : {};
+      if (built.keepParts && built.parts.length > 0) extra.parts = built.parts;
+      else delete extra.parts;
+      const previousReasoning = typeof extra.reasoning === 'string' ? extra.reasoning.trim() : '';
+      const nextReasoning = state.reasoning.trim();
+      if (nextReasoning) extra.reasoning = previousReasoning ? `${previousReasoning}\n\n${nextReasoning}` : nextReasoning;
+      else if (previousReasoning) extra.reasoning = previousReasoning;
+      else delete extra.reasoning;
+      previewId = api.messages.preview(index, {
+        ...base,
+        mes: `${baseText}${state.text}`,
+        extra
+      }, { openReasoning: true });
+    } catch (error) {
+      console.error('Failed to show continuation preview', error);
+    }
+  }
+
+  function clearPreview(index) {
+    if (previewId === null) return;
+    try {
+      api.messages.clearPreview(index, previewId);
+    } catch (error) {
+      console.error('Failed to clear continuation preview', error);
+    }
+    previewId = null;
   }
 
   async function persist(index, text, reasoning, meta, streamError, parts, images, baseText) {
@@ -252,8 +321,8 @@ export function setup(api) {
     state.index = index;
     state.text = '';
     state.reasoning = '';
-    state.pendingTool = '';
     discard = false;
+    previewId = null;
     const generationController = new AbortController();
     controller = generationController;
     const removeCancel = api.activity.registerCancel(() => generationController.abort());
@@ -315,22 +384,18 @@ export function setup(api) {
         onText(text) {
           state.text += text;
           appendPart(parts, { type: 'text', text });
+          showPreview(index, target, baseText, parts);
           api.ui.scrollToBottom();
         },
         onReasoning(text) {
           state.reasoning += text;
           appendPart(parts, { type: 'reasoning', text });
-          api.ui.scrollToBottom();
-        },
-        onToolPending(part) {
-          state.pendingTool = typeof part.pendingLabel === 'string' && part.pendingLabel
-            ? part.pendingLabel
-            : `Running ${part.name || 'tool'}`;
+          showPreview(index, target, baseText, parts);
           api.ui.scrollToBottom();
         },
         onToolPart(part) {
-          state.pendingTool = '';
           appendPart(parts, cleanToolPart(part));
+          showPreview(index, target, baseText, parts);
           api.ui.scrollToBottom();
         },
         onToolLimit() {
@@ -375,8 +440,8 @@ export function setup(api) {
       state.index = null;
       state.text = '';
       state.reasoning = '';
-      state.pendingTool = '';
       controller = null;
+      clearPreview(index);
       if (keep) await persist(index, text, reasoning, meta, streamError, parts, outcome?.images, baseText);
       else if (!discard && streamError) api.ui.notify(streamError);
     }
@@ -398,32 +463,6 @@ export function setup(api) {
       run() {
         if (api.chat.blocker()) return;
         api.continuation.run().catch(error => api.ui.notify(error.message));
-      }
-    }
-  };
-
-  const LiveMessage = {
-    props: ['message', 'index'],
-    template: `
-      <div v-if="reasoningHtml" class="reasoning-block">
-        <div class="markdown-content reasoning-body" v-html="reasoningHtml"></div>
-      </div>
-      <div class="markdown-content message-body" v-html="messageHtml"></div>
-      <div v-if="pendingLabel" class="message-tool message-tool-pending">
-        <div class="message-tool-head">
-          <span class="message-tool-name">{{ pendingLabel }}</span>
-        </div>
-      </div>
-    `,
-    computed: {
-      messageHtml() {
-        return api.ui.renderMarkdown(`${this.message.mes || ''}${state.text}`);
-      },
-      reasoningHtml() {
-        return state.text ? '' : api.ui.renderMarkdown(state.reasoning);
-      },
-      pendingLabel() {
-        return state.pendingTool;
       }
     }
   };
@@ -473,7 +512,6 @@ export function setup(api) {
       order: 15,
       when: context => state.available && context.index === state.lastIndex
     }),
-    api.ui.registerMessageBody({ id: 'message-continue.body', when: (message, index) => state.running && state.index === index, component: LiveMessage, order: 5 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
       const messages = Array.isArray(payload.messages) ? payload.messages : [];

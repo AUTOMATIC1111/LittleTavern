@@ -4,6 +4,8 @@ import { loadOptionSource } from './option-source-cache.js';
 import { providerModelSourceKey } from './provider-model-source.js';
 import {
   getMessages,
+  previewMessage,
+  clearMessagePreview,
   getChat,
   getChatBlocker,
   getChatHeader,
@@ -503,6 +505,34 @@ export const api = Object.freeze({
      */
     get() {
       return getMessages();
+    },
+
+    /**
+     * Replace a message in the open chat for display only, without saving it.
+     * Use it for progressive rendering; update the same index repeatedly, then
+     * save the final messages with replace() and drop the preview first.
+     * Returns an id to pass to clearPreview.
+     * @param {number} index Message index.
+     * @param {MessageLike} message Full message to display in place of the stored one.
+     * @param {{openReasoning?: boolean}} [options] Set openReasoning to force the message reasoning panel open while previewing.
+     * @returns {number} Preview id.
+     */
+    preview(index, message, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      return previewMessage(index, message, options);
+    },
+
+    /**
+     * Restore the stored message after a preview made with preview().
+     * The id must match the current preview, so a preview from an older run or
+     * another chat cannot replace it.
+     * @param {number} index Message index.
+     * @param {number} [id] Preview id returned by preview().
+     * @returns {boolean} Whether a matching preview was cleared.
+     */
+    clearPreview(index, id) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      return clearMessagePreview(index, id);
     },
 
     /**

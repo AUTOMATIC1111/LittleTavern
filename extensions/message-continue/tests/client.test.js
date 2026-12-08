@@ -131,8 +131,8 @@ test('runs tools and stores their parts when continuing a character message', as
     const toolPart = message.extra.parts.find(part => part.type === 'tool');
     assert.equal(toolPart.callId, 'call_lookup');
     assert.equal(toolPart.result, 'found');
-    assert.equal(message.extra.parts[0].text, 'Hello.');
-    assert.equal(message.extra.parts.at(-1).text, ' Continued.');
+    assert.equal(message.extra.parts[0].type, 'tool');
+    assert.equal(message.extra.parts.at(-1).text, 'Hello. Continued.');
     assert.deepEqual(message.extra.promptContext.tools.map(tool => tool.function.name), ['lookup']);
     assert.equal(message.extra.images[0].id, 'img-lookup');
     assert.equal(message.extra.images[0].callId, 'call_lookup');
@@ -432,6 +432,375 @@ test('preserves prior swipe metadata when continuing imported chats', async () =
     assert.equal(message.extra.reasoning, reasoning);
     assert.equal(message.swipe_info[2].extra.reasoning, reasoning);
   } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('places continuation reasoning at the start of the last line', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'reasoning', text: 'Next thought.' },
+    { type: 'delta', text: ' Continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'Hello.',
+    extra: { reasoning: 'First thought.' }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'Hello. Continued.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['reasoning', 'reasoning', 'text']);
+    assert.equal(message.extra.parts[0].text, 'First thought.');
+    assert.equal(message.extra.parts[1].text, 'Next thought.');
+    assert.equal(message.extra.parts[2].text, 'Hello. Continued.');
+    const display = app.messageDisplayParts(message);
+    assert.deepEqual(display.map(part => part.type), ['reasoning', 'reasoning', 'text']);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('splits at the last line start so tool continuations stay on the line', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_lookup', name: 'lookup', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: ' and stares.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { lookup: true };
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'First line.\nThe dog runs',
+    extra: {}
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'First line.\nThe dog runs and stares.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['text', 'tool', 'text']);
+    assert.equal(message.extra.parts[0].text, 'First line.\n');
+    assert.equal(message.extra.parts[2].text, 'The dog runs and stares.');
+    const display = app.messageDisplayParts(message);
+    assert.deepEqual(display.map(part => part.type), ['text', 'tool', 'text']);
+    assert.equal(display[2].text, 'The dog runs and stares.');
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the last line intact when the message ends with text after tools', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' and stares.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'First line.\nThe dog runs',
+    extra: {
+      parts: [
+        { type: 'tool', callId: 'c1', name: 'lookup', arguments: '{}', result: 'found', display: 'found', error: '' },
+        { type: 'text', text: 'First line.\nThe dog runs' }
+      ]
+    }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'First line.\nThe dog runs and stares.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['tool', 'text']);
+    assert.equal(message.extra.parts[1].text, 'First line.\nThe dog runs and stares.');
+    assert.deepEqual(app.messageDisplayParts(message).map(part => part.type), ['tool', 'text']);
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('moves the last line after existing tool parts before continuing it', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' and stares.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'First line.\nThe dog runs',
+    extra: {
+      parts: [
+        { type: 'text', text: 'First line.\nThe dog runs' },
+        { type: 'tool', callId: 'c1', name: 'lookup', arguments: '{}', result: 'found', display: 'found', error: '' }
+      ]
+    }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'First line.\nThe dog runs and stares.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['text', 'tool', 'text']);
+    assert.equal(message.extra.parts[0].text, 'First line.\n');
+    assert.equal(message.extra.parts[2].text, 'The dog runs and stares.');
+    assert.deepEqual(app.messageDisplayParts(message).map(part => part.type), ['text', 'tool', 'text']);
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps repeated continuation text in one part around trailing reasoning', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' Again.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'Hello. Continued.',
+    extra: {
+      reasoning: 'First thought.\n\nSecond thought.',
+      parts: [
+        { type: 'reasoning', text: 'First thought.' },
+        { type: 'text', text: 'Hello. Continued.' },
+        { type: 'reasoning', text: 'Second thought.' }
+      ]
+    }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'Hello. Continued. Again.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['reasoning', 'reasoning', 'text']);
+    assert.equal(message.extra.parts[1].text, 'Second thought.');
+    assert.equal(message.extra.parts[2].text, 'Hello. Continued. Again.');
+    assert.deepEqual(app.messageDisplayParts(message).map(part => part.type), ['reasoning', 'reasoning', 'text']);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('streams reasoning at the start of the last line before text arrives', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let release = null;
+  const gate = new Promise(resolve => { release = resolve; });
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'reasoning', text: 'Next thought.' },
+        { type: 'tool_call', index: 0, id: 'call_lookup', name: 'lookup', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: ' Continued.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { lookup: true };
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'Hello.',
+    extra: { reasoning: 'First thought.' }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    async execute() {
+      await gate;
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    const running = handle.api.continuation.run();
+    await harness.settle();
+
+    const preview = app.messages[0];
+    assert.deepEqual(preview.extra.parts.map(part => part.type), ['reasoning', 'reasoning', 'text']);
+    assert.equal(preview.extra.parts[2].text, 'Hello.');
+    assert.equal(app.openReasoning[0], true);
+
+    release();
+    await running;
+
+    const message = app.messages[0];
+    assert.equal(message.mes, 'Hello. Continued.');
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['reasoning', 'reasoning', 'tool', 'text']);
+    assert.equal(message.extra.parts[3].text, 'Hello. Continued.');
+  } finally {
+    release();
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps stored macro parts in place and renders continuation at the end', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let release = null;
+  const gate = new Promise(resolve => { release = resolve; });
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' <note>after</note>' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: 'Hello <note>before</note>',
+    extra: {
+      parts: [
+        { type: 'text', text: 'Hello <note>before</note>' },
+        { type: 'tool', inline: true, callId: 'inline-1', name: 'note', arguments: '{"text":"before"}', result: 'kept', display: 'kept', error: '' }
+      ]
+    }
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'note',
+    name: 'note',
+    inline: true,
+    description: 'Take a note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    async execute() {
+      await gate;
+      return 'done';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    const running = handle.api.continuation.run();
+    await harness.settle();
+
+    assert.ok(app.messagePreviews[0]);
+    assert.match(app.messages[0].mes, /Hello <note>before<\/note> <note>after<\/note>/);
+    assert.ok(Array.isArray(app.messages[0].extra.parts));
+
+    release();
+    await running;
+
+    assert.equal(app.messagePreviews[0], undefined);
+    const message = app.messages[0];
+    assert.equal(message.mes, 'Hello <note>before</note> <note>after</note>');
+    const display = app.messageDisplayParts(message);
+    assert.deepEqual(display.map(part => part.type), ['text', 'tool', 'text', 'tool']);
+    assert.equal(display[1].result, 'kept');
+    assert.equal(display[3].result, 'done');
+  } finally {
+    release();
+    unregister();
     await handle.close();
     await harness.dispose();
   }

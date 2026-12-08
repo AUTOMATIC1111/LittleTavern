@@ -13,6 +13,14 @@ export function getMessages() {
   return requireApp().extensionGetMessages();
 }
 
+export function previewMessage(index, message, options) {
+  return requireApp().extensionPreviewMessage(index, message, options);
+}
+
+export function clearMessagePreview(index, id) {
+  return requireApp().extensionClearMessagePreview(index, id);
+}
+
 export function getChat() {
   return requireApp().extensionGetChat();
 }

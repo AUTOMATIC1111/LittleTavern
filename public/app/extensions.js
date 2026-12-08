@@ -16,6 +16,7 @@ function fallbackToolDescription(tool) {
 
 let toolSaveVersion = 0;
 let toolSaveQueue = Promise.resolve();
+let messagePreviewSeq = 0;
 
 function queueToolSave(tools, options) {
   const run = toolSaveQueue.then(() => httpApi.saveTools(tools, options));
@@ -26,6 +27,42 @@ function queueToolSave(tools, options) {
 export const extensionsMethods = {
   extensionGetMessages() {
     return cloneMessages(this.messages);
+  },
+  extensionPreviewMessage(index, message, options = {}) {
+    assertChatOpen(this);
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (!isPlainObjectValue(message)) throw new Error('Message must be an object');
+    const chat = this.chatInfo();
+    const chatKey = chat ? `${chat.characterId}\n${chat.name}` : '';
+    const existing = this.messagePreviews[index];
+    if (!existing || existing.chatKey !== chatKey) {
+      this.messagePreviews[index] = {
+        id: ++messagePreviewSeq,
+        chatKey,
+        message: cloneMessages([this.messages[index]])[0],
+        reasoningOpen: this.openReasoning[index]
+      };
+      if (options.openReasoning === true) this.openReasoning[index] = true;
+    }
+    const preview = cloneMessages([message])[0];
+    this.messagePreviews[index].preview = preview;
+    this.messages.splice(index, 1, preview);
+    return this.messagePreviews[index].id;
+  },
+  extensionClearMessagePreview(index, id) {
+    const saved = this.messagePreviews?.[index];
+    if (!saved || (id !== undefined && saved.id !== id)) return false;
+    delete this.messagePreviews[index];
+    const chat = this.chatInfo();
+    const chatKey = chat ? `${chat.characterId}\n${chat.name}` : '';
+    if (saved.chatKey !== chatKey || index >= this.messages.length) return false;
+    if (JSON.stringify(this.messages[index]) !== JSON.stringify(saved.preview)) return false;
+    this.messages.splice(index, 1, saved.message);
+    if (saved.reasoningOpen === undefined) delete this.openReasoning[index];
+    else this.openReasoning[index] = saved.reasoningOpen;
+    return true;
   },
   extensionGetChat() {
     return this.chatInfo();

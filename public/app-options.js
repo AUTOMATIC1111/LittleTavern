@@ -125,6 +125,7 @@ export const appOptions = {
       chatWarnings: [],
       chatRequestError: null,
       messages: [],
+      messagePreviews: {},
       savedMessages: null,
       chatLoading: false,
       chatRevealPending: false,
