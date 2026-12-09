@@ -511,6 +511,18 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     }
   }
 
+  function toggleReadLast() {
+    const messages = api.messages.get();
+    const index = messages.length - 1;
+    const message = messages[index];
+    if (!message) return;
+    if (playback.key === messageKey(message, index) && playback.busy) {
+      stopPlayback();
+      return;
+    }
+    return playMessage(message, index, true);
+  }
+
   async function testVoice() {
     if (state.testing) {
       stopPlayback();
@@ -782,6 +794,14 @@ export async function createVoiceExtension(api, extension, deps = {}) {
   };
 
   const disposers = [
+    api.shortcuts.register('phonon-voice.read-last', {
+      run: toggleReadLast,
+      when: () => {
+        const messages = api.messages.get();
+        const message = messages[messages.length - 1];
+        return Boolean(message) && isSpeakable(message, text => api.tools.stripInline(text));
+      }
+    }),
     api.ui.registerActionButton({
       id: 'phonon-voice.play',
       component: PlayButton,

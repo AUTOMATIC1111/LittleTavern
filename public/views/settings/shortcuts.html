@@ -1,24 +1,28 @@
 <div v-if="settingsPanelRendered('shortcuts')" v-show="settingsPanelShown('shortcuts')" data-settings-category="shortcuts" class="settings-options">
-  <settings-field label="Shortcuts" :changed="settingsFieldChanged('shortcuts')">
+  <settings-field label="Shortcuts">
     <div class="shortcut-head">
-      <small>Click a binding and press the keys to record it. Esc cancels, Backspace removes it.</small>
+      <small>Click a binding and press the keys to record it. Esc cancels, Backspace removes it. A key can appear more than once; the first shortcut listed with it wins.</small>
       <button type="button" class="btn btn-ghost btn-sm" @click="resetAllShortcuts">Reset all</button>
     </div>
-    <div v-for="group in shortcutGroups()" :key="group.label" class="shortcut-group">
-      <span class="shortcut-group-label">{{ group.label }}</span>
-      <div v-for="command in group.commands" :key="command.id" class="shortcut-row" :class="{ 'changed-field': shortcutChanged(command) }">
+    <div v-for="group in shortcutGroups()" :key="group.key" class="shortcut-group">
+      <span class="shortcut-group-label">{{ group.label }}<span v-if="group.disabled" class="shortcut-group-note">(disabled)</span></span>
+      <div
+        v-for="command in group.commands"
+        :key="command.id"
+        class="shortcut-row"
+        :class="{ 'changed-field': shortcutChanged(command), 'shortcut-shadowed': shortcutConflictState(command) === 'lose' }"
+        :title="shortcutConflictTooltip(command) || null"
+      >
         <div class="shortcut-info">
-          <span class="shortcut-name">{{ command.label }}</span>
-          <small class="shortcut-description" :class="{ 'shortcut-conflict': Boolean(shortcutConflictText(command)) }">{{ shortcutConflictText(command) || command.description }}</small>
+          <span class="shortcut-name">{{ command.label }}<span v-if="command.extensionId" class="shortcut-badge" :class="{ 'is-disabled': command.enabled !== true }">{{ command.extensionName }}<template v-if="command.enabled !== true"> (disabled)</template></span></span>
+          <small class="shortcut-description" :class="{ 'shortcut-conflict': shortcutConflictState(command) === 'win', 'shortcut-conflict-lost': shortcutConflictState(command) === 'lose' }">{{ shortcutConflictText(command) || command.description }}</small>
         </div>
         <shortcut-recorder
           :model-value="shortcutBinding(command)"
-          :command-id="command.id"
-          :bindings="shortcutBindingMap()"
           :label="command.label + ' shortcut'"
           @update:model-value="setShortcutBinding(command, $event)"
         ></shortcut-recorder>
-        <button type="button" class="btn btn-ghost btn-sm shortcut-reset" :disabled="shortcutBinding(command) === command.defaultBinding" :title="'Reset ' + command.label" @click="resetShortcutBinding(command)">Reset</button>
+        <button type="button" class="btn btn-ghost btn-sm shortcut-reset" :disabled="shortcutBinding(command) === shortcutDefault(command)" :title="'Reset ' + command.label" @click="resetShortcutBinding(command)">Reset</button>
       </div>
     </div>
   </settings-field>

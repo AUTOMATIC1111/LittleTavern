@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises';
 import { api } from '../../public/api.js';
-import { enabledExtensionIds } from '../../public/extension-core/registry.js';
+import { declareExtensionShortcuts, enabledExtensionIds } from '../../public/extension-core/registry.js';
 import { attachDeclaredTabs, declareExtensionTabs } from '../../public/extension-core/loader.js';
 import { bindApp } from '../../public/extension-core/services.js';
+import { normalizeShortcutDeclarations } from '../../public/shortcuts.js';
 import { resetExtensionState } from './reset.js';
 
 let setupSeq = 0;
@@ -33,6 +34,7 @@ export async function setupExtension(harness, id, options = {}) {
     version: options.version || '1.0.0',
     enabled: true,
     tabs: manifest.tabs || [],
+    shortcuts: normalizeShortcutDeclarations(manifest.shortcuts),
     data
   };
   const storage = { data };
@@ -48,6 +50,7 @@ export async function setupExtension(harness, id, options = {}) {
   });
 
   const tabsByExtension = declareExtensionTabs(api, [extension]);
+  declareExtensionShortcuts([extension]);
 
   const moduleUrl = new URL(`../../extensions/${id}/client.js`, import.meta.url);
   moduleUrl.search = `?test=${++setupSeq}`;

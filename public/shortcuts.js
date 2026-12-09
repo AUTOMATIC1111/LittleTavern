@@ -109,6 +109,41 @@ const PRINTED_PUNCTUATION = {
 
 export const SHORTCUT_COMMANDS = Object.freeze([
   {
+    id: 'chat.stop',
+    label: 'Stop generation',
+    group: 'Chat',
+    description: 'Stops the reply that is currently being generated.',
+    defaultBinding: 'mod+period'
+  },
+  {
+    id: 'chat.new',
+    label: 'New chat',
+    group: 'Chat',
+    description: 'Starts a new chat with the selected character.',
+    defaultBinding: 'mod+alt+n'
+  },
+  {
+    id: 'chat.prevChat',
+    label: 'Previous chat',
+    group: 'Chat',
+    description: 'Opens the previous chat in the chat list.',
+    defaultBinding: 'alt+arrowup'
+  },
+  {
+    id: 'chat.nextChat',
+    label: 'Next chat',
+    group: 'Chat',
+    description: 'Opens the next chat in the chat list.',
+    defaultBinding: 'alt+arrowdown'
+  },
+  {
+    id: 'chat.archive',
+    label: 'Archive current chat',
+    group: 'Chat',
+    description: 'Archives the open chat. Archived chats can be restored.',
+    defaultBinding: ''
+  },
+  {
     id: 'chat.newSwipe',
     label: 'Generate new swipe',
     group: 'Chat',
@@ -241,6 +276,81 @@ export const SHORTCUT_COMMAND_IDS = new Set(SHORTCUT_COMMANDS.map(command => com
 export const DEFAULT_SHORTCUT_BINDINGS = Object.freeze(Object.fromEntries(
   SHORTCUT_COMMANDS.map(command => [command.id, command.defaultBinding])
 ));
+
+const SHORTCUT_DECLARATION_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+export function normalizeShortcutDeclarations(value, platform = detectPlatform()) {
+  if (!Array.isArray(value)) return [];
+
+  const shortcuts = [];
+  const seen = new Set();
+
+  for (const entry of value) {
+    if (!isPlainObjectValue(entry)) continue;
+    const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+    const label = typeof entry.label === 'string' ? entry.label.trim().slice(0, 80) : '';
+    if (!id || !label || !SHORTCUT_DECLARATION_ID.test(id) || seen.has(id)) continue;
+
+    let defaultBinding = '';
+    if (entry.defaultBinding !== undefined) {
+      if (typeof entry.defaultBinding !== 'string') continue;
+      const raw = entry.defaultBinding.trim();
+      if (raw) {
+        defaultBinding = parseBinding(raw, platform);
+        if (!defaultBinding) continue;
+      }
+    }
+
+    const category = typeof entry.category === 'string' ? entry.category.trim().slice(0, 80) : '';
+    const shortcut = {
+      id,
+      label,
+      description: typeof entry.description === 'string' ? entry.description.trim().slice(0, 200) : '',
+      defaultBinding
+    };
+    if (category) shortcut.category = category;
+    shortcuts.push(shortcut);
+    seen.add(id);
+  }
+
+  return shortcuts;
+}
+
+export function extensionShortcutCommands(extensions) {
+  const commands = [];
+  const seen = new Set();
+
+  for (const extension of Array.isArray(extensions) ? extensions : []) {
+    if (!extension || typeof extension.id !== 'string' || !extension.id) continue;
+    const extensionName = typeof extension.name === 'string' && extension.name.trim()
+      ? extension.name.trim()
+      : extension.id;
+    for (const shortcut of Array.isArray(extension.shortcuts) ? extension.shortcuts : []) {
+      if (!shortcut || typeof shortcut.id !== 'string' || !shortcut.label) continue;
+      const id = `${extension.id}.${shortcut.id}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const category = typeof shortcut.category === 'string' ? shortcut.category : '';
+      const command = {
+        id,
+        label: shortcut.label,
+        group: category || extensionName,
+        extensionName,
+        description: typeof shortcut.description === 'string' ? shortcut.description : '',
+        defaultBinding: typeof shortcut.defaultBinding === 'string' ? shortcut.defaultBinding : '',
+        extensionId: extension.id
+      };
+      if (category) command.category = category;
+      commands.push(command);
+    }
+  }
+
+  return commands;
+}
+
+export function shortcutDefaultBindings(commands = SHORTCUT_COMMANDS) {
+  return Object.fromEntries(commands.map(command => [command.id, command.defaultBinding]));
+}
 
 function reserved(binding, reason) {
   return { binding, reason };
@@ -476,45 +586,38 @@ export function isReservedBinding(binding, platform = detectPlatform()) {
   return Boolean(reservedReason(binding, platform));
 }
 
-export function isValidShortcutMap(value, platform = detectPlatform()) {
+export function isValidShortcutMap(value, platform = detectPlatform(), commands = SHORTCUT_COMMANDS) {
   if (!isPlainObjectValue(value)) return false;
   const entries = Object.entries(value);
-  if (entries.length > SHORTCUT_COMMANDS.length) return false;
-  const seen = new Set();
+  if (entries.length > commands.length) return false;
+  const ids = new Set(commands.map(command => command.id));
   for (const [id, binding] of entries) {
-    if (!SHORTCUT_COMMAND_IDS.has(id)) return false;
+    if (!ids.has(id)) return false;
     if (binding === '') continue;
     if (typeof binding !== 'string' || binding.length > 64) return false;
     const parsed = parseBinding(binding, platform);
     if (!parsed) return false;
     if (isReservedBinding(parsed, platform)) return false;
-    if (seen.has(parsed)) return false;
-    seen.add(parsed);
   }
   return true;
 }
 
-export function normalizeShortcuts(value, platform = detectPlatform()) {
+export function normalizeShortcuts(value, platform = detectPlatform(), commands = SHORTCUT_COMMANDS) {
   const source = isPlainObjectValue(value) ? value : {};
   const result = {};
-  const used = new Set();
-  for (const command of SHORTCUT_COMMANDS) {
+  for (const command of commands) {
     const stored = Object.prototype.hasOwnProperty.call(source, command.id) ? source[command.id] : command.defaultBinding;
     if (stored === '') {
       result[command.id] = '';
       continue;
     }
     const parsed = typeof stored === 'string' ? parseBinding(stored, platform) : '';
-    const usable = parsed && !isReservedBinding(parsed, platform) && !used.has(parsed);
-    if (usable) {
+    if (parsed && !isReservedBinding(parsed, platform)) {
       result[command.id] = parsed;
-      used.add(parsed);
       continue;
     }
     const fallback = command.defaultBinding;
-    const fallbackUsable = fallback && !isReservedBinding(fallback, platform) && !used.has(fallback);
-    result[command.id] = fallbackUsable ? fallback : '';
-    if (fallbackUsable) used.add(fallback);
+    result[command.id] = fallback && !isReservedBinding(fallback, platform) ? fallback : '';
   }
   return result;
 }

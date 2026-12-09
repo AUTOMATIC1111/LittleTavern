@@ -72,6 +72,20 @@ export function setup(api) {
   };
 
   const disposers = [
+    api.shortcuts.register('message-ghost.ghost-last', {
+      run: () => {
+        const messages = api.messages.get();
+        return toggleGhost(messages.length - 1);
+      },
+      when: () => {
+        const chat = api.chat.get();
+        const index = api.messages.get().length - 1;
+        return Boolean(chat) && !chat.archived
+          && index >= 0
+          && pendingGhosted(index) === null
+          && !api.activity.isBusy();
+      }
+    }),
     api.ui.registerAnchor({ anchor: 'message.name.after', id: 'message-ghost.button', component: GhostButton, order: 10 }),
     api.prompt.registerTransform({
       id: 'message-ghost.prompt',

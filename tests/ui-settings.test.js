@@ -44,8 +44,11 @@ test('parses fractional text colors', () => {
 });
 
 test('returns defaults when nothing is stored', async () => {
+  const { SHORTCUT_COMMANDS } = await import('../public/shortcuts.js');
+  const extensions = await import('../lib/extensions.js');
+  const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   const result = await uiSettings.loadUiSettings(user);
-  assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
+  assert.deepEqual(result, { settings: uiSettings.normalizeUiSettings(null, commands), stored: false });
   assert.equal(result.settings.allowDisruptiveContext, false);
   assert.equal(result.settings.chatSearchMode, 'latest');
   assert.equal(result.settings.portraitTabs, 'chat');
@@ -188,6 +191,9 @@ test('saves, merges, and reloads UI settings', async () => {
 });
 
 test('clamps stored values while reading', async () => {
+  const { SHORTCUT_COMMANDS } = await import('../public/shortcuts.js');
+  const extensions = await import('../lib/extensions.js');
+  const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   await settings.saveSettings(user, {
     ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', portraitTabs: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
@@ -208,7 +214,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
   assert.equal(loaded.settings.portraitTabs, 'chat');
-  assert.deepEqual(loaded.settings.shortcuts, uiSettings.DEFAULT_UI_SETTINGS.shortcuts);
+  assert.deepEqual(loaded.settings.shortcuts, uiSettings.normalizeUiSettings(null, commands).shortcuts);
 });
 
 test('normalizes stored action button layout', async () => {
@@ -245,6 +251,54 @@ test('saves and normalizes shortcut bindings', async () => {
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.deepEqual(loaded.settings.shortcuts, saved.shortcuts);
+});
+
+test('keeps duplicate shortcut bindings instead of resolving them on save', async () => {
+  const saved = await uiSettings.saveUiSettings(user, {
+    shortcuts: { 'nav.chats': 'mod+alt+digit1', 'nav.characters': 'mod+alt+digit1' }
+  });
+  assert.equal(saved.shortcuts['nav.chats'], 'mod+alt+digit1');
+  assert.equal(saved.shortcuts['nav.characters'], 'mod+alt+digit1');
+
+  const loaded = await uiSettings.loadUiSettings(user);
+  assert.equal(loaded.settings.shortcuts['nav.chats'], 'mod+alt+digit1');
+  assert.equal(loaded.settings.shortcuts['nav.characters'], 'mod+alt+digit1');
+});
+
+test('fills extension shortcut defaults into normalized settings', async () => {
+  const { SHORTCUT_COMMANDS, parseBinding } = await import('../public/shortcuts.js');
+  const commands = [
+    ...SHORTCUT_COMMANDS,
+    {
+      id: 'demo.undo',
+      label: 'Undo',
+      group: 'Demo',
+      description: '',
+      defaultBinding: 'mod+shift+z',
+      extensionId: 'demo'
+    },
+    {
+      id: 'demo.redo',
+      label: 'Redo',
+      group: 'Demo',
+      description: '',
+      defaultBinding: '',
+      extensionId: 'demo'
+    }
+  ];
+
+  const fresh = uiSettings.normalizeUiSettings(null, commands);
+  assert.equal(fresh.shortcuts['demo.undo'], 'mod+shift+z');
+  assert.equal(fresh.shortcuts['demo.redo'], '');
+  assert.deepEqual(fresh.shortcuts, {
+    ...uiSettings.DEFAULT_UI_SETTINGS.shortcuts,
+    'demo.undo': 'mod+shift+z',
+    'demo.redo': ''
+  });
+
+  const stored = uiSettings.normalizeUiSettings({ shortcuts: { 'demo.undo': 'ctrl+alt+z' } }, commands);
+  assert.equal(stored.shortcuts['demo.undo'], parseBinding('ctrl+alt+z'));
+  assert.equal(stored.shortcuts['demo.redo'], '');
 });
 
 test('rejects invalid values', async () => {
@@ -302,6 +356,5 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { unknown: 'mod+k' } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 'mod+w' } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 4 } }));
-  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 'mod+alt+digit1', 'nav.characters': 'mod+alt+digit1' } }));
   await assert.rejects(uiSettings.saveUiSettings(user, null));
 });

@@ -1,4 +1,4 @@
-import { SHORTCUT_COMMANDS, bindingFromEvent, formatBindingParts, reservedReason } from '../shortcuts.js';
+import { bindingFromEvent, formatBindingParts, reservedReason } from '../shortcuts.js';
 
 export default {
   name: 'ShortcutRecorder',
@@ -10,14 +10,6 @@ export default {
     label: {
       type: String,
       default: 'Shortcut'
-    },
-    commandId: {
-      type: String,
-      default: ''
-    },
-    bindings: {
-      type: Object,
-      default: null
     }
   },
   emits: ['update:modelValue'],
@@ -66,14 +58,6 @@ export default {
       if (root && typeof root.contains === 'function' && root.contains(event.target)) return;
       this.stopRecording();
     },
-    conflictLabel(binding) {
-      const map = this.bindings || {};
-      const duplicate = SHORTCUT_COMMANDS.find(command => (
-        command.id !== this.commandId
-        && (map[command.id] ?? command.defaultBinding) === binding
-      ));
-      return duplicate ? duplicate.label : '';
-    },
     onCapture(event) {
       if (!this.recording) return;
       event.preventDefault();
@@ -96,11 +80,6 @@ export default {
         this.notice = `Reserved by the browser: ${reason}`;
         return;
       }
-      const conflict = this.conflictLabel(binding);
-      if (conflict) {
-        this.notice = `Also used by ${conflict}`;
-        return;
-      }
       this.stopRecording();
       this.$emit('update:modelValue', binding);
     }
@@ -117,7 +96,7 @@ export default {
         </template>
         <span v-else class="shortcut-unbound">Unbound</span>
       </button>
-      <small v-if="recording" class="shortcut-recorder-hint">{{ hint }}</small>
+      <small v-if="recording" class="shortcut-recorder-hint" role="status">{{ hint }}</small>
     </div>
   `
 };

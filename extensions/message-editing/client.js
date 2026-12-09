@@ -672,6 +672,18 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.shortcuts.register('message-editing.edit-last', {
+      run: () => {
+        const messages = api.messages.get();
+        return startEditing(messages.length - 1);
+      },
+      when: () => {
+        const chat = api.chat.get();
+        return Boolean(chat) && !chat.archived
+          && api.messages.get().length > 0
+          && !state.saving;
+      }
+    }),
     api.ui.registerActionButton({ id: 'message-editing.edit', component: MessageEditActions, scope: 'message', menu: false, label: 'Edit', description: 'Opens the message editor to change text, reasoning, and tool calls.', icon: 'icon-edit', order: 10 }),
     api.ui.registerActionButton({ id: 'message-editing.delete', component: MessageDeleteAction, scope: 'message', menu: false, label: 'Delete', description: 'Deletes this message from the chat.', icon: 'icon-delete', order: 11 }),
     api.ui.registerMessageBody({ id: 'message-editing.body', when: (message, index) => isEditing(index), component: MessageEditor, parts: true, order: 10 }),

@@ -22,6 +22,7 @@ test('lists installed extensions with their manifest default enablement', async 
   for (const id of expected) assert.ok(ids.includes(id), `missing extension ${id}`);
   assert.ok(list.every(item => item.enabled === (item.id !== 'autosuggest')));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
+  assert.ok(list.every(item => Array.isArray(item.shortcuts)));
   assert.equal(list.find(item => item.id === 'backend-llamacpp').clientUrl, null);
 });
 

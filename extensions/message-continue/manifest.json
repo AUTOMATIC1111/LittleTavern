@@ -1,7 +1,16 @@
 {
   "name": "Message continue",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Continue the last message exactly where it stopped, whether a user or character wrote it.",
+  "shortcuts": [
+    {
+      "id": "continue-last",
+      "label": "Continue last message",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+enter",
+      "description": "Continues the newest message from where it stopped, whether a user or character wrote it."
+    }
+  ],
   "llmRequestTypes": {
     "continue": { "description": "Continues the last message in the chat." }
   }

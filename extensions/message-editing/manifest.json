@@ -1,5 +1,14 @@
 {
   "name": "Message editing",
-  "version": "1.2.0",
-  "description": "Edit messages and reasoning in place, optionally edit tool calls and results, cancel edits, and delete messages."
+  "version": "1.2.1",
+  "description": "Edit messages and reasoning in place, optionally edit tool calls and results, cancel edits, and delete messages.",
+  "shortcuts": [
+    {
+      "id": "edit-last",
+      "label": "Edit last message",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+e",
+      "description": "Opens the editor for the newest message."
+    }
+  ]
 }

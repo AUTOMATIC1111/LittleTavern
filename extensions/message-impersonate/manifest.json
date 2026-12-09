@@ -1,7 +1,16 @@
 {
   "name": "Message impersonate",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Write the next user message into the composer without sending it.",
+  "shortcuts": [
+    {
+      "id": "impersonate",
+      "label": "Impersonate",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+i",
+      "description": "Writes an impersonated user message into the composer without sending it."
+    }
+  ],
   "llmRequestTypes": {
     "impersonate": { "description": "Writes a message as the user." }
   }

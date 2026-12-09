@@ -4,7 +4,7 @@ import { createBrowserEnvironment, streamResponse } from '../../../tests/support
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
-import { anchorItems, promptTransforms } from '../../../public/extension-core/registry.js';
+import { anchorItems, declareExtensionShortcuts, promptTransforms } from '../../../public/extension-core/registry.js';
 import { registeredTools } from '../../../public/extension-core/tools.js';
 import { deriveStats } from '../history.js';
 
@@ -146,6 +146,12 @@ test('keeps stats active during continuations', async () => {
     }
   }];
   const stats = await setupExtension(harness, 'stats', { name: 'Stats' });
+  declareExtensionShortcuts([{
+    id: 'message-continue',
+    name: 'Message Continue',
+    enabled: true,
+    shortcuts: [{ id: 'continue-last', label: 'Continue last message', description: '', defaultBinding: '' }]
+  }]);
   const continueModule = await import('../../message-continue/client.js');
   const disposeContinue = await continueModule.setup(stats.api, {
     id: 'message-continue',

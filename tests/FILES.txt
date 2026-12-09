@@ -80,6 +80,8 @@ greeting-caret.test.js: rendered greeting click offset to raw markdown mapping w
 session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and legacy UI settings tests
 sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 extension-tabs.test.js: manifest-declared tabs, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
+extension-shortcuts.test.js: manifest-declared shortcut declarations, re-declaration, handler registration validation, and disposer tests
+extension-message-shortcuts.test.js: newest-message shortcut declarations and handlers for the message action extensions, ghost toggling, and edit targeting tests
 file-drop.test.js: dropped file handler registry, drag listeners, hovered target, drop zones, and character card file detection tests
 chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests

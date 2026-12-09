@@ -4,7 +4,7 @@ import { createBrowserEnvironment, streamResponse } from '../../../tests/support
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
-import { sidebarTabs } from '../../../public/extension-core/registry.js';
+import { declareExtensionShortcuts, sidebarTabs } from '../../../public/extension-core/registry.js';
 
 test('applies a logprobs alternative and continues through the API', async () => {
   const env = createBrowserEnvironment();
@@ -169,6 +169,12 @@ test('continues from a chosen logprob without replacing the original swipe', asy
     swipe_info: [{ extra: { logprobs: tokens } }]
   }];
   const logprobs = await setupExtension(harness, 'logprobs', { name: 'Logprobs' });
+  declareExtensionShortcuts([{
+    id: 'message-continue',
+    name: 'Message Continue',
+    enabled: true,
+    shortcuts: [{ id: 'continue-last', label: 'Continue last message', description: '', defaultBinding: '' }]
+  }]);
   const continueModule = await import('../../message-continue/client.js');
   const disposeContinue = await continueModule.setup(logprobs.api, {
     id: 'message-continue',

@@ -1,7 +1,16 @@
 {
   "name": "Phonon Voice",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "On-device speech with Phonon in the browser, with message reading, automatic playback, and per-character voices.",
+  "shortcuts": [
+    {
+      "id": "read-last",
+      "label": "Read last message aloud",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+s",
+      "description": "Reads the newest message aloud, or stops playback when it is already reading."
+    }
+  ],
   "enabledByDefault": true,
   "runtime": {
     "package": "phonon-tts",

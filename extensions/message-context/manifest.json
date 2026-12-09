@@ -1,5 +1,14 @@
 {
   "name": "Message context",
-  "version": "1.0.7",
-  "description": "Prompt context, token stats, raw model response, and reasoning settings for a message."
+  "version": "1.0.8",
+  "description": "Prompt context, token stats, raw model response, and reasoning settings for a message.",
+  "shortcuts": [
+    {
+      "id": "context-last",
+      "label": "Show last message context",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+k",
+      "description": "Opens the prompt context for the newest message."
+    }
+  ]
 }

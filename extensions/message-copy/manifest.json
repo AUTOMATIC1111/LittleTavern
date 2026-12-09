@@ -1,5 +1,14 @@
 {
   "name": "Message copy",
-  "version": "1.0.0",
-  "description": "Copy a message as markdown or plain text."
+  "version": "1.0.1",
+  "description": "Copy a message as markdown or plain text.",
+  "shortcuts": [
+    {
+      "id": "copy-last",
+      "label": "Copy last message",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+c",
+      "description": "Copies the newest message text to the clipboard."
+    }
+  ]
 }

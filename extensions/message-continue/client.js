@@ -501,6 +501,17 @@ export function setup(api) {
     api.messages.registerSwipeExtraKey('promptContext'),
     api.messages.registerSwipeExtraKey('rawResponse'),
     api.messages.registerSwipeExtraKey('continueBase'),
+    api.shortcuts.register('message-continue.continue-last', {
+      run: () => api.continuation.run(),
+      when: () => {
+        const chat = api.chat.get();
+        return Boolean(chat) && !chat.archived
+          && api.messages.get().length > 0
+          && !state.running
+          && !api.activity.isBusy()
+          && !api.chat.blocker();
+      }
+    }),
     api.ui.registerActionButton({
       id: 'message-continue.button',
       component: ContinueButton,

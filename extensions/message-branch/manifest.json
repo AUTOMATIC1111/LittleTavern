@@ -1,5 +1,14 @@
 {
   "name": "Message branch",
-  "version": "1.0.0",
-  "description": "Branch a chat from any message and return to the parent chat later."
+  "version": "1.0.1",
+  "description": "Branch a chat from any message and return to the parent chat later.",
+  "shortcuts": [
+    {
+      "id": "branch-last",
+      "label": "Branch from last message",
+      "category": "Chat",
+      "defaultBinding": "mod+alt+shift+b",
+      "description": "Creates a new chat branch from the newest message."
+    }
+  ]
 }

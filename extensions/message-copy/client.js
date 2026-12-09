@@ -79,6 +79,13 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.shortcuts.register('message-copy.copy-last', {
+      run: () => {
+        const messages = api.messages.get();
+        return copyMessage(messages[messages.length - 1]);
+      },
+      when: () => api.messages.get().length > 0
+    }),
     api.ui.registerActionButton({
       id: 'message-copy.button',
       component: CopyButton,

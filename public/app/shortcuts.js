@@ -1,12 +1,14 @@
 import {
-  DEFAULT_SHORTCUT_BINDINGS,
   SHORTCUT_COMMANDS,
   bindingFromEvent,
   formatBindingParts,
   isReservedBinding,
+  normalizeShortcuts,
   parseBinding,
-  reservedReason
+  reservedReason,
+  shortcutDefaultBindings
 } from '../shortcuts.js';
+import { extensionShortcuts, shortcutHandlers } from '../extension-core/registry.js';
 
 function isTypingTarget(target) {
   if (!target || typeof target !== 'object') return false;
@@ -14,6 +16,11 @@ function isTypingTarget(target) {
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
   if (target.isContentEditable === true) return true;
   return typeof target.closest === 'function' && Boolean(target.closest('[contenteditable]'));
+}
+
+function shortcutGroupKey(command) {
+  if (command.extensionId && !command.category) return `extension:${command.extensionId}`;
+  return `category:${command.group}`;
 }
 
 function chatOpen(app) {
@@ -41,7 +48,35 @@ function lastCharacterMessage(app) {
   return index >= 0 ? app.messages[index] : null;
 }
 
+function adjacentChat(app, direction) {
+  const list = Array.isArray(app.visibleChats) ? app.visibleChats : [];
+  if (!list.length) return null;
+  const name = app.selectedChat && !app.selectedChat.draft ? app.selectedChat.name : '';
+  const index = list.findIndex(chat => chat.name === name);
+  if (index === -1) return direction > 0 ? list[0] : list[list.length - 1];
+  const next = index + direction;
+  return next >= 0 && next < list.length ? list[next] : null;
+}
+
 const SHORTCUT_AVAILABLE = {
+  'chat.stop': app => app.isGenerating === true,
+  'chat.new': app => Boolean(app.selectedCharacter)
+    && !app.extensionBusy
+    && !app.isGenerating
+    && !app.chatLoading,
+  'chat.prevChat': app => Boolean(app.selectedCharacter)
+    && !app.extensionBusy
+    && !app.isGenerating
+    && !app.chatLoading
+    && Boolean(adjacentChat(app, -1)),
+  'chat.nextChat': app => Boolean(app.selectedCharacter)
+    && !app.extensionBusy
+    && !app.isGenerating
+    && !app.chatLoading
+    && Boolean(adjacentChat(app, 1)),
+  'chat.archive': app => chatWritable(app)
+    && Boolean(app.selectedChat)
+    && app.selectedChat.draft !== true,
   'chat.newSwipe': app => chatWritable(app) && lastCharacterIndex(app) >= 0,
   'chat.generateReply': app => chatWritable(app) && !app.sendingMessage,
   'chat.swipePrev': app => {
@@ -67,6 +102,11 @@ const SHORTCUT_AVAILABLE = {
 };
 
 const SHORTCUT_HANDLERS = {
+  'chat.stop': app => app.stopGeneration(),
+  'chat.new': app => app.startNewChat(),
+  'chat.prevChat': app => app.openAdjacentChat(-1),
+  'chat.nextChat': app => app.openAdjacentChat(1),
+  'chat.archive': app => app.archiveChat(app.selectedChat),
   'chat.newSwipe': app => app.generateSwipe(lastCharacterIndex(app)),
   'chat.generateReply': app => {
     const last = [...app.messages].reverse().find(
@@ -93,12 +133,33 @@ const SHORTCUT_HANDLERS = {
 };
 
 export const shortcutsMethods = {
+  shortcutCommandList() {
+    const order = [];
+    const byKey = new Map();
+    for (const command of [...SHORTCUT_COMMANDS, ...extensionShortcuts]) {
+      const key = shortcutGroupKey(command);
+      let group = byKey.get(key);
+      if (!group) {
+        group = [];
+        byKey.set(key, group);
+        order.push(group);
+      }
+      group.push(command);
+    }
+    return order.flat();
+  },
   shortcutGroups() {
     const groups = [];
-    for (const command of SHORTCUT_COMMANDS) {
-      let group = groups.find(item => item.label === command.group);
+    for (const command of this.shortcutCommandList()) {
+      const key = shortcutGroupKey(command);
+      let group = groups.find(item => item.key === key);
       if (!group) {
-        group = { label: command.group, commands: [] };
+        group = {
+          key,
+          label: command.group,
+          disabled: key.startsWith('extension:') && command.enabled !== true,
+          commands: []
+        };
         groups.push(group);
       }
       group.commands.push(command);
@@ -106,14 +167,15 @@ export const shortcutsMethods = {
     return groups;
   },
   shortcutBinding(command) {
-    const map = this.settingsDraft?.shortcuts || this.uiSettings?.shortcuts || DEFAULT_SHORTCUT_BINDINGS;
+    const map = this.settingsDraft?.shortcuts
+      || this.uiSettings?.shortcuts
+      || shortcutDefaultBindings(this.shortcutCommandList());
     const value = map ? map[command.id] : undefined;
     return typeof value === 'string' ? value : command.defaultBinding;
   },
-  shortcutBindingMap() {
-    const map = {};
-    for (const command of SHORTCUT_COMMANDS) map[command.id] = this.shortcutBinding(command);
-    return map;
+  shortcutDefault(command) {
+    const defaults = normalizeShortcuts(null, undefined, this.shortcutCommandList());
+    return defaults[command.id] || '';
   },
   shortcutParts(command) {
     return formatBindingParts(this.shortcutBinding(command));
@@ -123,15 +185,38 @@ export const shortcutsMethods = {
       ? this.settingsFieldChanged(['shortcuts', command.id])
       : false;
   },
+  shortcutHolders(command) {
+    const binding = this.shortcutBinding(command);
+    if (!binding) return [];
+    return this.shortcutCommandList().filter(item => this.shortcutBinding(item) === binding);
+  },
+  shortcutConflictState(command) {
+    const holders = this.shortcutHolders(command);
+    if (holders.length < 2) return '';
+    return holders[0].id === command.id ? 'win' : 'lose';
+  },
   shortcutConflictText(command) {
     const binding = this.shortcutBinding(command);
     if (!binding) return '';
-    const duplicate = SHORTCUT_COMMANDS.find(
-      item => item.id !== command.id && this.shortcutBinding(item) === binding
-    );
-    if (duplicate) return `Also used by ${duplicate.label}`;
-    const reason = reservedReason(binding);
-    return reason ? `Reserved by the browser: ${reason}` : '';
+    const holders = this.shortcutHolders(command);
+    if (holders.length < 2) {
+      const reason = reservedReason(binding);
+      return reason ? `Reserved by the browser: ${reason}` : '';
+    }
+    const winner = holders[0];
+    if (winner.id === command.id) {
+      const names = holders.slice(1).map(item => item.label).join(', ');
+      return `Also used by ${names}. This shortcut runs first.`;
+    }
+    return `Inactive: also used by ${winner.label}.`;
+  },
+  shortcutConflictTooltip(command) {
+    const binding = this.shortcutBinding(command);
+    if (!binding) return '';
+    const holders = this.shortcutHolders(command);
+    if (holders.length < 2 || holders[0].id === command.id) return '';
+    const printed = formatBindingParts(binding).join('+');
+    return `${holders[0].label} also uses ${printed}. The first shortcut with a key wins, so this one does not run. Record a different key, or clear the other binding.`;
   },
   setShortcutBinding(command, binding) {
     if (!this.settingsDraft) return;
@@ -146,11 +231,14 @@ export const shortcutsMethods = {
     this.settingsDraft = { ...this.settingsDraft, shortcuts };
   },
   resetShortcutBinding(command) {
-    this.setShortcutBinding(command, command.defaultBinding);
+    this.setShortcutBinding(command, this.shortcutDefault(command));
   },
   resetAllShortcuts() {
     if (!this.settingsDraft) return;
-    this.settingsDraft = { ...this.settingsDraft, shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS } };
+    this.settingsDraft = {
+      ...this.settingsDraft,
+      shortcuts: normalizeShortcuts(null, undefined, this.shortcutCommandList())
+    };
   },
   shortcutTabIds() {
     const ids = ['chat', 'character', 'connections', 'extensions', 'tools', 'context-builder'];
@@ -198,6 +286,10 @@ export const shortcutsMethods = {
     await this.$nextTick();
     this.$refs?.settingsSearchInput?.focus?.();
   },
+  openAdjacentChat(direction) {
+    const chat = adjacentChat(this, direction);
+    return chat ? this.openChat(chat) : false;
+  },
   handleShortcutKeydown(event) {
     if (!event || event.defaultPrevented || event.isComposing || event.keyCode === 229) return false;
     if (this.imageDialogOpen || this.characterModalOpen || this.parameterDialogOpen || this.referencePickMode) {
@@ -206,16 +298,40 @@ export const shortcutsMethods = {
     const binding = bindingFromEvent(event);
     if (!binding) return false;
     if (isReservedBinding(binding)) return false;
-    const shortcuts = this.uiSettings?.shortcuts || DEFAULT_SHORTCUT_BINDINGS;
-    const command = SHORTCUT_COMMANDS.find(item => shortcuts[item.id] === binding);
+    const commands = this.shortcutCommandList();
+    const shortcuts = this.uiSettings?.shortcuts || shortcutDefaultBindings(commands);
+    const command = commands.find(item => shortcuts[item.id] === binding);
     if (!command) return false;
-    if (isTypingTarget(event.target)) return false;
+    if (isTypingTarget(event.target) && command.id !== 'chat.stop') return false;
+    if (command.extensionId) return this.runExtensionShortcut(command, event);
     const available = SHORTCUT_AVAILABLE[command.id];
     if (available && !available(this)) return false;
     const handler = SHORTCUT_HANDLERS[command.id];
     if (!handler) return false;
     try {
       const result = handler(this);
+      if (result && typeof result.catch === 'function') {
+        result.catch(error => this.showError?.(error.message, 'Shortcut failed'));
+      }
+    } catch (error) {
+      this.showError?.(error.message, 'Shortcut failed');
+    }
+    return true;
+  },
+  runExtensionShortcut(command, event) {
+    if (command.enabled !== true) return false;
+    const handler = shortcutHandlers.get(command.id);
+    if (!handler) return false;
+    if (handler.when) {
+      try {
+        if (!handler.when()) return false;
+      } catch (error) {
+        console.error(`Shortcut availability failed for ${command.id}`, error);
+        return false;
+      }
+    }
+    try {
+      const result = handler.run(event);
       if (result && typeof result.catch === 'function') {
         result.catch(error => this.showError?.(error.message, 'Shortcut failed'));
       }

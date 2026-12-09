@@ -193,6 +193,17 @@ export function setup(api) {
   };
 
   const disposers = [
+    api.shortcuts.register('message-impersonate.impersonate', {
+      run: () => runImpersonate(),
+      when: () => {
+        const chat = api.chat.get();
+        return Boolean(chat) && !chat.archived
+          && api.messages.get().length > 0
+          && !state.running
+          && !api.activity.isBusy()
+          && !api.chat.blocker();
+      }
+    }),
     api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', description: 'Generates an impersonated message into the composer.', icon: 'icon-impersonate', order: 20 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();

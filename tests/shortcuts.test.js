@@ -4,12 +4,15 @@ import {
   DEFAULT_SHORTCUT_BINDINGS,
   SHORTCUT_COMMANDS,
   bindingFromEvent,
+  extensionShortcutCommands,
   formatBindingParts,
   isReservedBinding,
   isValidShortcutMap,
+  normalizeShortcutDeclarations,
   normalizeShortcuts,
   parseBinding,
-  reservedReason
+  reservedReason,
+  shortcutDefaultBindings
 } from '../public/shortcuts.js';
 
 test('parses and canonicalizes bindings per platform', () => {
@@ -68,7 +71,10 @@ test('refuses browser reserved combinations', () => {
 test('default bindings are valid, unique, and free on every platform', () => {
   const seen = new Map();
   for (const command of SHORTCUT_COMMANDS) {
-    assert.ok(command.defaultBinding, `${command.id} needs a default`);
+    if (!command.defaultBinding) {
+      assert.equal(normalizeShortcuts(null, 'win')[command.id], '');
+      continue;
+    }
     for (const platform of ['win', 'linux', 'mac']) {
       const parsed = parseBinding(command.defaultBinding, platform);
       assert.ok(parsed, `${command.id} default does not parse on ${platform}`);
@@ -81,6 +87,26 @@ test('default bindings are valid, unique, and free on every platform', () => {
   assert.deepEqual(Object.keys(DEFAULT_SHORTCUT_BINDINGS), SHORTCUT_COMMANDS.map(command => command.id));
 });
 
+test('installed extension default bindings are valid, unique, and free', async () => {
+  const { listExtensionShortcutCommands } = await import('../lib/extensions.js');
+  const commands = await listExtensionShortcutCommands();
+  const seen = new Map();
+  for (const command of SHORTCUT_COMMANDS) {
+    if (command.defaultBinding) seen.set(parseBinding(command.defaultBinding, 'win'), command.id);
+  }
+  for (const command of commands) {
+    if (!command.defaultBinding) continue;
+    for (const platform of ['win', 'linux', 'mac']) {
+      const parsed = parseBinding(command.defaultBinding, platform);
+      assert.ok(parsed, `${command.id} default does not parse on ${platform}`);
+      assert.equal(isReservedBinding(parsed, platform), false, `${command.id} default is reserved on ${platform}`);
+    }
+    const parsed = parseBinding(command.defaultBinding, 'win');
+    assert.equal(seen.has(parsed), false, `${command.id} shares a default`);
+    seen.set(parsed, command.id);
+  }
+});
+
 test('validates shortcut maps', () => {
   assert.equal(isValidShortcutMap({}, 'win'), true);
   assert.equal(isValidShortcutMap({ 'nav.chats': 'mod+alt+digit1' }, 'win'), true);
@@ -89,7 +115,7 @@ test('validates shortcut maps', () => {
   assert.equal(isValidShortcutMap({ unknown: 'mod+k' }, 'win'), false);
   assert.equal(isValidShortcutMap({ 'nav.chats': 'hyper+k' }, 'win'), false);
   assert.equal(isValidShortcutMap({ 'nav.chats': 'mod+w' }, 'win'), false);
-  assert.equal(isValidShortcutMap({ 'nav.chats': 'mod+alt+digit1', 'nav.characters': 'ctrl+alt+1' }, 'win'), false);
+  assert.equal(isValidShortcutMap({ 'nav.chats': 'mod+alt+digit1', 'nav.characters': 'ctrl+alt+1' }, 'win'), true);
   assert.equal(isValidShortcutMap({ 'nav.chats': 4 }, 'win'), false);
 });
 
@@ -110,5 +136,96 @@ test('normalizes stored shortcut maps over defaults', () => {
     'nav.characters': 'mod+alt+digit2'
   }, 'win');
   assert.equal(duplicate['nav.chats'], 'mod+alt+digit2');
-  assert.notEqual(duplicate['nav.characters'], 'mod+alt+digit2');
+  assert.equal(duplicate['nav.characters'], 'mod+alt+digit2');
+});
+
+test('normalizes manifest shortcut declarations', () => {
+  assert.deepEqual(normalizeShortcutDeclarations(null, 'win'), []);
+  assert.deepEqual(normalizeShortcutDeclarations([
+    { id: ' undo ', label: ' Undo ', description: ' Steps back. ', defaultBinding: 'Ctrl+Shift+Z' },
+    { id: 'undo', label: 'Duplicate' },
+    { id: 'redo', label: 'Redo' },
+    { id: 'categorized', label: 'Categorized', category: ' Chat ' },
+    { id: 'bad id', label: 'Bad id' },
+    { id: 'broken', label: 'Broken', defaultBinding: 'hyper+k' },
+    { id: 'missing-label', label: '' },
+    { id: 'bad-binding', label: 'Bad binding', defaultBinding: 4 },
+    'not a shortcut'
+  ], 'win'), [
+    { id: 'undo', label: 'Undo', description: 'Steps back.', defaultBinding: 'mod+shift+z' },
+    { id: 'redo', label: 'Redo', description: '', defaultBinding: '' },
+    { id: 'categorized', label: 'Categorized', description: '', defaultBinding: '', category: 'Chat' }
+  ]);
+  assert.equal(
+    normalizeShortcutDeclarations([{ id: 'undo', label: 'Undo', defaultBinding: 'Ctrl+Z' }], 'mac')[0].defaultBinding,
+    'ctrl+z'
+  );
+});
+
+test('builds extension shortcut commands from manifests', () => {
+  const commands = extensionShortcutCommands([
+    {
+      id: 'demo',
+      name: 'Demo',
+      shortcuts: [
+        { id: 'undo', label: 'Undo', description: 'Steps back.', category: 'Chat', defaultBinding: 'mod+shift+z' },
+        { id: 'redo', label: 'Redo', description: '', defaultBinding: '' }
+      ]
+    },
+    { id: 'unnamed', shortcuts: [{ id: 'go', label: 'Go', description: '', defaultBinding: '' }] },
+    { id: 'empty' },
+    null
+  ]);
+  assert.deepEqual(commands, [
+    {
+      id: 'demo.undo',
+      label: 'Undo',
+      group: 'Chat',
+      extensionName: 'Demo',
+      description: 'Steps back.',
+      defaultBinding: 'mod+shift+z',
+      extensionId: 'demo',
+      category: 'Chat'
+    },
+    {
+      id: 'demo.redo',
+      label: 'Redo',
+      group: 'Demo',
+      extensionName: 'Demo',
+      description: '',
+      defaultBinding: '',
+      extensionId: 'demo'
+    },
+    {
+      id: 'unnamed.go',
+      label: 'Go',
+      group: 'unnamed',
+      extensionName: 'unnamed',
+      description: '',
+      defaultBinding: '',
+      extensionId: 'unnamed'
+    }
+  ]);
+  assert.deepEqual(shortcutDefaultBindings(commands), { 'demo.undo': 'mod+shift+z', 'demo.redo': '', 'unnamed.go': '' });
+});
+
+test('validates and normalizes maps over extension commands', () => {
+  const commands = [
+    ...SHORTCUT_COMMANDS,
+    ...extensionShortcutCommands([
+      { id: 'demo', name: 'Demo', shortcuts: [{ id: 'undo', label: 'Undo', description: '', defaultBinding: 'mod+shift+z' }] }
+    ])
+  ];
+  assert.equal(isValidShortcutMap({ 'demo.undo': 'mod+shift+z' }, 'win', commands), true);
+  assert.equal(isValidShortcutMap({ 'demo.undo': 'mod+w' }, 'win', commands), false);
+  assert.equal(isValidShortcutMap({ 'demo.unknown': 'mod+shift+z' }, 'win', commands), false);
+  assert.equal(
+    isValidShortcutMap({ 'nav.chats': 'mod+alt+digit1', 'demo.undo': 'mod+alt+digit1' }, 'win', commands),
+    true
+  );
+  assert.equal(normalizeShortcuts(null, 'win', commands)['demo.undo'], 'mod+shift+z');
+  assert.equal(normalizeShortcuts({ 'demo.undo': 'Ctrl+Shift+Z' }, 'win', commands)['demo.undo'], 'mod+shift+z');
+  assert.equal(normalizeShortcuts({ 'demo.undo': 'mod+w' }, 'win', commands)['demo.undo'], 'mod+shift+z');
+  const shared = normalizeShortcuts({ 'demo.undo': DEFAULT_SHORTCUT_BINDINGS['nav.chats'] }, 'win', commands);
+  assert.equal(shared['demo.undo'], DEFAULT_SHORTCUT_BINDINGS['nav.chats']);
 });

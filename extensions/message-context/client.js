@@ -976,6 +976,19 @@ ${text}`;
     });
   }
 
+  async function showContext(index) {
+    if (api.activity.busy.value) return;
+    api.activity.begin('message-context');
+    try {
+      const context = await api.context.forMessage(index);
+      openContext(context);
+    } catch (error) {
+      api.ui.notify(error.message);
+    } finally {
+      api.activity.end('message-context');
+    }
+  }
+
   const ContextButton = {
     props: ['message', 'index'],
     template: `
@@ -997,16 +1010,7 @@ ${text}`;
     },
     methods: {
       async show() {
-        if (this.busy) return;
-        api.activity.begin('message-context');
-        try {
-          const context = await api.context.forMessage(this.index);
-          openContext(context);
-        } catch (error) {
-          api.ui.notify(error.message);
-        } finally {
-          api.activity.end('message-context');
-        }
+        return showContext(this.index);
       }
     }
   };
@@ -1031,6 +1035,15 @@ ${text}`;
   };
 
   const disposers = [
+    api.shortcuts.register('message-context.context-last', {
+      run: () => {
+        const messages = api.messages.get();
+        return showContext(messages.length - 1);
+      },
+      when: () => Boolean(api.chat.get())
+        && api.messages.get().length > 0
+        && !api.activity.busy.value
+    }),
     api.ui.registerActionButton({
       id: 'message-context.button',
       component: ContextButton,

@@ -70,6 +70,7 @@ import {
   registerPromptTransform,
   registerReasoningBody,
   registerSettingsPanel,
+  registerShortcutHandler,
   registerSwipeExtraKey,
   registerSwipeHandler,
   registerMessageFinalizer,
@@ -1368,6 +1369,24 @@ export const api = Object.freeze({
      */
     stripInline(text) {
       return visibleInlineToolText(text, registeredTools.filter(tool => tool.inline === true));
+    }
+  }),
+
+  shortcuts: Object.freeze({
+    /**
+     * Run a handler when the user presses the keys bound to a shortcut
+     * declared in the extension manifest's shortcuts list. The id must match
+     * the declared command id, which is the extension id, a dot, and the
+     * manifest shortcut id.
+     *
+     * when() gates the shortcut; run(event) receives the keydown event. The
+     * app already skips typing targets, dialogs, and disabled extensions.
+     * @param {string} id Full command id, such as "my-extension.undo".
+     * @param {{run: (event: KeyboardEvent) => void|Promise<void>, when?: () => boolean}} handler
+     * @returns {() => void} Unregister function.
+     */
+    register(id, handler) {
+      return registerShortcutHandler(id, handler);
     }
   }),
 

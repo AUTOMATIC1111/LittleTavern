@@ -1,4 +1,5 @@
 import { h, reactive } from 'vue';
+import { extensionShortcutCommands } from '../shortcuts.js';
 
 export const anchorItems = reactive([]);
 export const avatarProviders = reactive([]);
@@ -26,6 +27,8 @@ export const imageTabAspectRatioProviders = reactive([]);
 export const continuationRunners = reactive([]);
 export const swipeHandlers = reactive([]);
 export const dropZones = reactive([]);
+export const extensionShortcuts = reactive([]);
+export const shortcutHandlers = new Map();
 
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -130,6 +133,42 @@ export function removeTab(placement, id, extensionId) {
 
 export function registerActionButton(item) {
   return register(actionButtons, item);
+}
+
+export function declareExtensionShortcuts(extensions) {
+  const list = Array.isArray(extensions) ? extensions : [];
+  const enabledById = new Map();
+  for (const extension of list) {
+    if (extension && typeof extension.id === 'string' && extension.id) {
+      enabledById.set(extension.id, extension.enabled === true);
+    }
+  }
+  const declared = extensionShortcutCommands(list).map(command => ({
+    ...command,
+    enabled: enabledById.get(command.extensionId) === true
+  }));
+  extensionShortcuts.splice(0, extensionShortcuts.length, ...declared);
+  return declared;
+}
+
+export function registerShortcutHandler(id, item) {
+  if (typeof id !== 'string' || !id) throw new Error('Shortcut id is required');
+  if (!extensionShortcuts.some(shortcut => shortcut.id === id)) {
+    throw new Error(`Shortcut is not declared in a manifest: ${id}`);
+  }
+  if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Shortcut handler must be an object');
+  if (typeof item.run !== 'function') throw new Error('Shortcut handler run must be a function');
+  if (item.when !== undefined && typeof item.when !== 'function') {
+    throw new Error('Shortcut handler when must be a function');
+  }
+  if (shortcutHandlers.has(id)) throw new Error(`Duplicate shortcut handler: ${id}`);
+
+  const handler = { id, run: item.run, when: typeof item.when === 'function' ? item.when : null };
+  shortcutHandlers.set(id, handler);
+
+  return () => {
+    if (shortcutHandlers.get(id) === handler) shortcutHandlers.delete(id);
+  };
 }
 
 export function registerImageTabAction(item) {

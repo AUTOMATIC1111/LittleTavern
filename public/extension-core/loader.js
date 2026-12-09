@@ -1,4 +1,4 @@
-import { enabledExtensionIds, registerTab, removeTab, resolveTab } from './registry.js';
+import { declareExtensionShortcuts, enabledExtensionIds, registerTab, removeTab, resolveTab } from './registry.js';
 import { primeExtensionData } from './storage.js';
 import { tabConditions } from './tab-conditions.js';
 
@@ -35,6 +35,7 @@ async function declareTabsFromExtensions(api) {
 
   const extensions = data.extensions || [];
   primeExtensionData(extensions);
+  declareExtensionShortcuts(extensions);
   return { data, tabs: declareExtensionTabs(api, extensions.filter(extension => extension.clientUrl !== null)) };
 }
 

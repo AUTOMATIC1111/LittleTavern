@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { api } from '../../../public/api.js';
 import { bindApp } from '../../../public/extension-core/services.js';
-import { actionButtons, anchorItems, enabledExtensionIds, settingsPanels } from '../../../public/extension-core/registry.js';
+import { actionButtons, anchorItems, declareExtensionShortcuts, enabledExtensionIds, settingsPanels } from '../../../public/extension-core/registry.js';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
@@ -14,8 +14,14 @@ const EXTENSION = {
   id: 'phonon-voice',
   name: 'Phonon Voice',
   description: 'On-device speech.',
-  version: '0.1.0'
+  version: '0.1.1',
+  shortcuts: [{ id: 'read-last', label: 'Read last message aloud', description: '', defaultBinding: '' }]
 };
+
+function setupVoice(deps) {
+  declareExtensionShortcuts([EXTENSION]);
+  return createVoiceExtension(api, EXTENSION, deps);
+}
 
 function fakeRuntime() {
   const streams = [];
@@ -142,7 +148,7 @@ test('plays a message with the character voice', async () => {
   env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
 
   const runtime = fakeRuntime();
-  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const created = await setupVoice(runtime.deps);
 
   try {
     await created.playMessage(app.messages[0], 0, true);
@@ -180,7 +186,7 @@ test('reads narration in the author voice and quotes in the character voice', as
   env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
 
   const runtime = fakeRuntime();
-  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const created = await setupVoice(runtime.deps);
 
   try {
     await created.playMessage(app.messages[0], 0, true);
@@ -216,7 +222,7 @@ test('keeps one stream when the author voice matches the speaker', async () => {
   env.route('GET', '/api/characters/iris/settings', () => ({ settings: { phononVoice: { voice: 'Zoey' } } }));
 
   const runtime = fakeRuntime();
-  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const created = await setupVoice(runtime.deps);
 
   try {
     await created.playMessage(app.messages[0], 0, true);
@@ -288,7 +294,7 @@ test('keeps the loaded engine usable across plays', async () => {
     close() {}
   };
 
-  const created = await createVoiceExtension(api, EXTENSION, {
+  const created = await setupVoice({
     engine,
     createPlayer: () => player,
     loadCatalog: async () => []
@@ -322,7 +328,7 @@ test('auto-reads the last assistant message once', async () => {
   env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
 
   const runtime = fakeRuntime();
-  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const created = await setupVoice(runtime.deps);
 
   try {
     await created.maybeRead();
@@ -357,7 +363,7 @@ test('saves a per-character voice', async () => {
   });
 
   const runtime = fakeRuntime();
-  const created = await createVoiceExtension(api, EXTENSION, runtime.deps);
+  const created = await setupVoice(runtime.deps);
   const tab = anchorItems.find(item => item.id === 'phonon-voice.overrides');
 
   try {
