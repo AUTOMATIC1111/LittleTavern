@@ -252,7 +252,7 @@ test('reports tool support from the active backend through the API', async () =>
   }
 });
 
-test('skips fallback tool definitions when every enabled tool is inline', async () => {
+function registerInlineAndFunctionTools() {
   registerTool({
     id: 'inline_note',
     name: 'inline_note',
@@ -272,6 +272,10 @@ test('skips fallback tool definitions when every enabled tool is inline', async 
       return { content: 'ok' };
     }
   });
+}
+
+test('skips fallback tool definitions when every enabled tool is inline', async () => {
+  registerInlineAndFunctionTools();
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   try {
@@ -283,6 +287,69 @@ test('skips fallback tool definitions when every enabled tool is inline', async 
     app.toolsDraft = { inline_note: true, lookup: true };
     assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['inline_note', 'lookup']);
     assert.match(app.enabledToolDefinitions()[0].function.description, /fallback tool/);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('disables function tools while keeping inline macros available', async () => {
+  registerInlineAndFunctionTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsLoaded = true;
+    app.toolsDraft = { inline_note: true, lookup: true };
+    app.uiSettings = { ...app.uiSettings, toolCalling: 'disabled', inlineMacros: 'with-fallbacks' };
+
+    assert.deepEqual(app.enabledToolDefinitions(), []);
+    assert.equal(app.enabledToolMap().size, 0);
+    assert.deepEqual(app.enabledInlineTools({ mode: 'generation' }).map(tool => tool.name), ['inline_note']);
+    assert.deepEqual(app.runtimeInlineTools.map(tool => tool.name), ['inline_note']);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('sends only non-inline definitions when fallbacks are off', async () => {
+  registerInlineAndFunctionTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsLoaded = true;
+    app.toolsDraft = { inline_note: true, lookup: true };
+    app.uiSettings = { ...app.uiSettings, inlineMacros: 'without-fallbacks' };
+
+    assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['lookup']);
+    assert.equal(app.enabledToolMap().has('inline_note'), false);
+    assert.equal(app.enabledToolMap().has('lookup'), true);
+    assert.deepEqual(app.enabledInlineTools({ mode: 'generation' }).map(tool => tool.name), ['inline_note']);
+
+    app.toolsDraft = { inline_note: true, lookup: false };
+    assert.deepEqual(app.enabledToolDefinitions(), []);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('offers inline tools as full function tools when macros are disabled', async () => {
+  registerInlineAndFunctionTools();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsLoaded = true;
+    app.toolsDraft = { inline_note: true, lookup: true };
+    app.uiSettings = { ...app.uiSettings, inlineMacros: 'disabled' };
+
+    const definitions = app.enabledToolDefinitions();
+    assert.deepEqual(definitions.map(tool => tool.function.name), ['inline_note', 'lookup']);
+    assert.equal(definitions[0].function.description, 'Write a note.');
+    assert.equal(app.enabledInlineTools({ mode: 'generation' }).length, 0);
+    assert.deepEqual(app.runtimeInlineTools, []);
+    assert.equal(app.isToolInline(app.availableTools.find(tool => tool.id === 'inline_note')), false);
+    assert.equal(app.enabledToolMap().has('inline_note'), true);
   } finally {
     await harness.dispose();
   }

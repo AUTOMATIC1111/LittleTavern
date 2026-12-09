@@ -5,10 +5,6 @@
     <slider-input :model-value="settingsDraft.maxContextDepth" :min="1" :max="10" :step="1" input-label="Max insertion depth" @update:model-value="setMaxContextDepth"></slider-input>
     <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
   </settings-field>
-  <settings-field tag="label" label="Max tool call rounds" setting-id="context:maxToolRounds" pin :changed="settingsFieldChanged('maxToolRounds')">
-    <slider-input :model-value="settingsDraft.maxToolRounds" :min="0" :max="100" :step="1" input-label="Max tool call rounds" @update:model-value="setMaxToolRounds"></slider-input>
-    <small>How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.</small>
-  </settings-field>
   <p v-if="contextError" class="error">{{ contextError }}</p>
   <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" :panel="panel"></extension-settings-panel>
 </div>

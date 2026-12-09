@@ -137,7 +137,50 @@ const definitions = [
     description: 'Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.'
   },
   {
-    id: 'context:maxToolRounds',
+    id: 'tools:toolCalling',
+    key: 'toolCalling',
+    label: 'Tool calling',
+    kind: 'enum',
+    description: 'Whether function tool definitions are sent and proper tool calls are run.',
+    options: [
+      {
+        id: 'enabled',
+        label: 'Enable',
+        description: 'Send function tool definitions to the model and run the calls it returns. Inline macros are controlled separately.'
+      },
+      {
+        id: 'disabled',
+        label: 'Disable',
+        description: 'Never send function tool definitions or run proper tool calls. Inline macros can still be used when Inline macros is not disabled.'
+      }
+    ]
+  },
+  {
+    id: 'tools:inlineMacros',
+    key: 'inlineMacros',
+    label: 'Inline macros',
+    kind: 'enum',
+    description: 'How inline macros are offered to the model.',
+    options: [
+      {
+        id: 'with-fallbacks',
+        label: 'With fallbacks',
+        description: 'Advertise inline macros and send fallback function definitions for them when other function tools are available. The model prefers writing the macro.'
+      },
+      {
+        id: 'without-fallbacks',
+        label: 'Without fallbacks',
+        description: 'Advertise inline macros but send no fallback function definitions. If the model cannot write a macro, the tool is unavailable.'
+      },
+      {
+        id: 'disabled',
+        label: 'Disable',
+        description: 'Do not advertise or run inline macros. Inline tools are offered as normal function tools with their full descriptions instead. Requires Tool calling.'
+      }
+    ]
+  },
+  {
+    id: 'tools:maxToolRounds',
     key: 'maxToolRounds',
     label: 'Max tool call rounds',
     kind: 'number',

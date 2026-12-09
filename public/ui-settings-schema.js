@@ -1,6 +1,20 @@
 export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
 export const DEFAULT_MAX_TOOL_ROUNDS = 100;
 
+export const TOOL_CALLING_MODES = Object.freeze(['enabled', 'disabled']);
+export const DEFAULT_TOOL_CALLING = 'enabled';
+
+export function isValidToolCalling(value) {
+  return TOOL_CALLING_MODES.includes(value);
+}
+
+export const INLINE_MACRO_MODES = Object.freeze(['with-fallbacks', 'without-fallbacks', 'disabled']);
+export const DEFAULT_INLINE_MACROS = 'with-fallbacks';
+
+export function isValidInlineMacros(value) {
+  return INLINE_MACRO_MODES.includes(value);
+}
+
 export const ANIMATION_MODES = Object.freeze(['allow', 'suppress', 'system']);
 export const DEFAULT_ANIMATIONS = 'system';
 

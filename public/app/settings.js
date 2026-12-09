@@ -36,6 +36,8 @@ function uiSettingsPayload(settings) {
     allowDisruptiveContext: settings.allowDisruptiveContext === true,
     maxContextDepth: settings.maxContextDepth,
     maxToolRounds: settings.maxToolRounds,
+    toolCalling: settings.toolCalling === 'disabled' ? 'disabled' : 'enabled',
+    inlineMacros: ['with-fallbacks', 'without-fallbacks', 'disabled'].includes(settings.inlineMacros) ? settings.inlineMacros : 'with-fallbacks',
     chatboxMaxButtons: settings.chatboxMaxButtons,
     messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
@@ -379,6 +381,16 @@ export const settingsMethods = {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
     if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
     this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
+  },
+  setToolCalling(mode) {
+    if (!['enabled', 'disabled'].includes(mode)) return;
+    if (!this.settingsDraft || this.settingsDraft.toolCalling === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, toolCalling: mode };
+  },
+  setInlineMacros(mode) {
+    if (!['with-fallbacks', 'without-fallbacks', 'disabled'].includes(mode)) return;
+    if (!this.settingsDraft || this.settingsDraft.inlineMacros === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, inlineMacros: mode };
   },
   setChatSearchMode(mode) {
     if (!['latest', 'full'].includes(mode)) return;

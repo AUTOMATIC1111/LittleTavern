@@ -18,7 +18,7 @@ import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
-import { DEFAULT_FONT_SUBSETS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TEXT_STYLES, FONT_SUBSETS } from './ui-settings-schema.js';
+import { DEFAULT_FONT_SUBSETS, DEFAULT_INLINE_MACROS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TEXT_STYLES, DEFAULT_TOOL_CALLING, FONT_SUBSETS } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -56,6 +56,8 @@ export const appOptions = {
       allowDisruptiveContext: false,
       maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
       maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
+      toolCalling: DEFAULT_TOOL_CALLING,
+      inlineMacros: DEFAULT_INLINE_MACROS,
       chatboxMaxButtons: 4,
       messageMaxButtons: 10,
       reasoningMode: 'streaming',
@@ -303,6 +305,7 @@ export const appOptions = {
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
+        { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary compaction suggest image prompt continue impersonate aiedit' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },

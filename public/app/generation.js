@@ -400,7 +400,7 @@ export const generationMethods = {
     let previousSwipeMessage = null;
     let imagesBeforeGeneration = null;
     const inlineRunner = new InlineToolRunner({
-      tools: this.inlineTools,
+      tools: this.runtimeInlineTools,
       chat: this.chatInfo(),
       signal: controller.signal,
       onPart: part => {

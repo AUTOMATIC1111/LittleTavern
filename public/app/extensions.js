@@ -14,6 +14,17 @@ function fallbackToolDescription(tool) {
   return `${tool.summary || tool.description}\n\nThis is a fallback tool, only used as a last resort. Instead, prefer writing ${inlineMacroPlaceholder(tool)} inline in your reply text.`;
 }
 
+function toolFunctionDefinition(tool, fallback) {
+  return {
+    type: 'function',
+    function: {
+      name: tool.name,
+      description: fallback ? fallbackToolDescription(tool) : tool.description,
+      parameters: tool.parameters
+    }
+  };
+}
+
 let toolSaveVersion = 0;
 let toolSaveQueue = Promise.resolve();
 let messagePreviewSeq = 0;
@@ -264,6 +275,9 @@ export const extensionsMethods = {
     const key = `${kind}:${toolId}`;
     this.toolDetailsOpen[key] = !this.toolDetailsOpen[key];
   },
+  isToolInline(tool) {
+    return tool?.inline === true && this.uiSettings.inlineMacros !== 'disabled';
+  },
   isToolGloballyEnabled(tool) {
     const value = this.toolsDraft[tool.id];
     if (typeof value === 'boolean') return value;
@@ -285,6 +299,7 @@ export const extensionsMethods = {
     return { ...this.activeProviderToolSupport };
   },
   enabledToolDefinitions(context = {}) {
+    if (this.uiSettings.toolCalling === 'disabled') return [];
     if (!this.activeProviderSupportsTools) return [];
     const tools = this.availableTools
       .filter(tool => tool.core !== true && this.isToolEnabled(tool))
@@ -297,25 +312,26 @@ export const extensionsMethods = {
           return false;
         }
       });
-    if (!tools.some(tool => tool.inline !== true)) return [];
-    return tools.map(tool => ({
-      type: 'function',
-      function: {
-        name: tool.name,
-        description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
-        parameters: tool.parameters
-      }
-    }));
+    const mode = this.uiSettings.inlineMacros;
+    if (mode === 'disabled') return tools.map(tool => toolFunctionDefinition(tool, false));
+    const functionTools = tools.filter(tool => tool.inline !== true);
+    if (functionTools.length === 0) return [];
+    if (mode === 'without-fallbacks') return functionTools.map(tool => toolFunctionDefinition(tool, false));
+    return tools.map(tool => toolFunctionDefinition(tool, tool.inline === true));
   },
   enabledToolMap() {
     const map = new Map();
+    if (this.uiSettings.toolCalling === 'disabled') return map;
+    const inlineMode = this.uiSettings.inlineMacros;
     for (const tool of this.availableTools) {
+      if (inlineMode === 'without-fallbacks' && tool.inline === true) continue;
       if (this.isToolEnabled(tool)) map.set(tool.name, tool);
     }
     return map;
   },
   enabledInlineTools(context = {}) {
-    const tools = this.inlineTools.filter(tool => {
+    const macrosDisabled = this.uiSettings.inlineMacros === 'disabled';
+    const tools = macrosDisabled ? [] : this.inlineTools.filter(tool => {
       if (tool.core === true) return false;
       if (!this.isToolEnabled(tool)) return false;
       if (typeof tool.include === 'function') {
@@ -397,8 +413,30 @@ export const extensionsComputed = {
   inlineTools() {
     return this.availableTools.filter(tool => tool.inline === true);
   },
+  runtimeInlineTools() {
+    if (this.uiSettings.inlineMacros !== 'disabled') return this.inlineTools;
+    return this.inlineTools.filter(tool => tool.core === true);
+  },
   inlineMacroTooltip() {
     return 'Inline macro. Model writes it directly in the reply text instead of making a full tool call. It keeps working even when the tool is disabled; disabling only stops the tool being advertised to the model.';
+  },
+  toolRuntimeSupport() {
+    if (this.uiSettings.toolCalling === 'disabled') {
+      return { supported: false, reason: 'Tool calling is disabled in Settings > Tools.' };
+    }
+    return { ...this.activeProviderToolSupport };
+  },
+  toolSupportNote() {
+    const macrosDisabled = this.uiSettings.inlineMacros === 'disabled';
+    if (this.uiSettings.toolCalling === 'disabled') {
+      return macrosDisabled
+        ? 'Tool calling and inline macros are both disabled in Settings > Tools.'
+        : 'Tool calling is disabled in Settings > Tools. Inline macros still work.';
+    }
+    if (this.activeProviderToolSupport.supported) return '';
+    return macrosDisabled
+      ? `${this.activeProviderToolSupport.reason} Inline macros are disabled, so inline tools are unavailable too.`
+      : `${this.activeProviderToolSupport.reason} Inline macros still work.`;
   },
   toolGroups() {
     const groups = new Map();
@@ -411,7 +449,7 @@ export const extensionsComputed = {
           id,
           grouped: Boolean(tool.group),
           individual: Boolean(tool.group && tool.group.individual === true),
-          inline: !tool.group && tool.inline === true,
+          inline: !tool.group && this.isToolInline(tool),
           name: tool.group?.name || tool.name,
           summary: tool.group ? (tool.group.summary || '') : (tool.summary || tool.description),
           tools: []
@@ -445,7 +483,7 @@ export const extensionsComputed = {
         type: 'function',
         function: {
           name: tool.name,
-          description: tool.inline === true ? fallbackToolDescription(tool) : tool.description,
+          description: tool.inline === true && this.uiSettings.inlineMacros === 'with-fallbacks' ? fallbackToolDescription(tool) : tool.description,
           parameters: tool.parameters
         }
       };

@@ -50,6 +50,8 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.chatSearchMode, 'latest');
   assert.equal(result.settings.maxContextDepth, 4);
   assert.equal(result.settings.maxToolRounds, 100);
+  assert.equal(result.settings.toolCalling, 'enabled');
+  assert.equal(result.settings.inlineMacros, 'with-fallbacks');
   assert.equal(result.settings.chatboxMaxButtons, 4);
   assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
@@ -68,6 +70,16 @@ test('resolves the animations setting against the system preference', () => {
   assert.equal(schema.resolveFreeze('system', false), false);
 });
 
+test('validates tool calling and inline macro modes', () => {
+  assert.equal(schema.isValidToolCalling('enabled'), true);
+  assert.equal(schema.isValidToolCalling('disabled'), true);
+  assert.equal(schema.isValidToolCalling('off'), false);
+  assert.equal(schema.isValidInlineMacros('with-fallbacks'), true);
+  assert.equal(schema.isValidInlineMacros('without-fallbacks'), true);
+  assert.equal(schema.isValidInlineMacros('disabled'), true);
+  assert.equal(schema.isValidInlineMacros('sometimes'), false);
+});
+
 test('saves, merges, and reloads UI settings', async () => {
   const saved = await uiSettings.saveUiSettings(user, {
     fontScale: 1.2,
@@ -79,6 +91,8 @@ test('saves, merges, and reloads UI settings', async () => {
     allowDisruptiveContext: true,
     maxContextDepth: 8,
     maxToolRounds: 12,
+    toolCalling: 'disabled',
+    inlineMacros: 'without-fallbacks',
     chatboxMaxButtons: 3,
     messageMaxButtons: 4,
     reasoningMode: 'always',
@@ -114,6 +128,8 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.allowDisruptiveContext, true);
   assert.equal(saved.maxContextDepth, 8);
   assert.equal(saved.maxToolRounds, 12);
+  assert.equal(saved.toolCalling, 'disabled');
+  assert.equal(saved.inlineMacros, 'without-fallbacks');
   assert.equal(saved.chatboxMaxButtons, 3);
   assert.equal(saved.messageMaxButtons, 4);
   assert.equal(saved.reasoningMode, 'always');
@@ -153,6 +169,8 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.allowDisruptiveContext, true);
   assert.equal(partial.maxContextDepth, 8);
   assert.equal(partial.maxToolRounds, 12);
+  assert.equal(partial.toolCalling, 'disabled');
+  assert.equal(partial.inlineMacros, 'without-fallbacks');
   assert.equal(partial.chatboxMaxButtons, 3);
   assert.equal(partial.messageMaxButtons, 4);
   assert.equal(partial.reasoningMode, 'always');
@@ -160,7 +178,7 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -170,6 +188,8 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.archivedChatRetentionDays, 30);
   assert.equal(loaded.settings.maxContextDepth, 10);
   assert.equal(loaded.settings.maxToolRounds, 100);
+  assert.equal(loaded.settings.toolCalling, 'enabled');
+  assert.equal(loaded.settings.inlineMacros, 'with-fallbacks');
   assert.equal(loaded.settings.chatboxMaxButtons, 10);
   assert.equal(loaded.settings.messageMaxButtons, 10);
   assert.equal(loaded.settings.customCss, '');
@@ -220,6 +240,10 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: -1 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: 101 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { maxToolRounds: 4.5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { toolCalling: 'off' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { toolCalling: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { inlineMacros: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { inlineMacros: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 11 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { chatboxMaxButtons: 2.5 }));

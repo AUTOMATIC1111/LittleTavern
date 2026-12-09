@@ -87,7 +87,8 @@ public/views/settings/chats.html: archive age cleanup with its delete action and
 public/views/settings/buttons.html: message button visibility, placement legend, the button placement reorder list with description tooltips, and chatbox and message overflow limits
 public/views/settings/characters.html: characters per page and Creator's Notes HTML rendering
 public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
-public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, tool rounds, and extension settings panels
+public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, and extension settings panels
+public/views/settings/tools.html: tool calling and inline macro modes with per-value tooltips, max tool call rounds, and quick pins
 public/views/settings/routing.html: keep-alive model routing include so drafts survive category switches
 public/views/templates.html: text template main tab with toolbar, selected draft name for unsaved templates, system/user/assistant sequence tables, reasoning markers and past-turn reasoning choice, stop sequences, compatibility options accordion, live prompt preview, derived stops, and probe diff display
 public/views/sidebars/chats.html: chat search field switching between latest-message filtering and full message search, reference picking, groups, new chat, same-chat click reuse, per-chat actions, a header archive and import toolbar, and the archived chat list with read-only opening, restore, and permanent deletion
