@@ -112,6 +112,34 @@
   font-size: 0.68rem;
 }
 
+.lorebook-option-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.5rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--fade);
+}
+
+.lorebook-option-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.lorebook-option-button.active {
+  background: var(--surface-active);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
 .lorebook-option-button.unset {
   opacity: 0.5;
 }

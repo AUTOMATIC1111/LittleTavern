@@ -5,7 +5,7 @@ export default {
     options: { type: Array, required: true },
     label: { type: String, default: '' },
     title: { type: String, default: '' },
-    large: { type: Boolean, default: false },
+    small: { type: Boolean, default: false },
     iconOnly: { type: Boolean, default: false },
     changed: { type: Boolean, default: false }
   },
@@ -23,7 +23,7 @@ export default {
     }
   },
   template: `
-    <div class="segmented" :class="{ large, 'changed-field': changed }" role="group" :aria-label="label">
+    <div class="segmented" :class="{ small, 'changed-field': changed }" role="group" :aria-label="label">
       <button
         v-for="option in options"
         :key="option.id"

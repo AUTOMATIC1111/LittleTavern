@@ -17,7 +17,7 @@
     <div class="field-head author-note-head">
       <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's Note</span>
       <div class="author-note-controls">
-        <segmented-control v-model="characterEditForm.author_note_role" :options="contextRoleOptions" label="Author's note role" :changed="characterFieldChanged('author_note_role')"></segmented-control>
+        <segmented-control v-model="characterEditForm.author_note_role" :options="contextRoleOptions" label="Author's note role" :changed="characterFieldChanged('author_note_role')" small></segmented-control>
         <span class="author-note-depth-label">at depth</span>
         <input v-model.number="characterEditForm.author_note_depth" class="author-note-depth" :class="{ 'changed-field': characterFieldChanged('author_note_depth') }" type="number" min="0" max="1000" step="1" aria-label="Author's note depth">
         <span v-if="characterEditForm.author_note_depth > uiSettings.maxContextDepth" class="muted depth-hint">using {{ uiSettings.maxContextDepth }}</span>

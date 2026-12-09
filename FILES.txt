@@ -193,7 +193,7 @@ public/components/settings-fields.js: generated settings panel rows from declare
 public/components/extension-settings-panel.js: extension settings panel that renders a custom component or the generated field list
 public/components/edit-tab.js: section pill tab button with icon, full label, active state, tab role and aria-selected
 public/components/icon-button.js: icon-only button with generated type, title, aria-label, and icon span, with slot content fallback
-public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, and the changed-field class
+public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, a small variant for the default large-sized buttons, and the changed-field class
 public/components/tab-button.js: tab-strip button with icon and abbreviated label, active state, tab or pressed or expanded accessibility mode, and optional secondary responsive class
 public/components/toggle-pill.js: ON and OFF pill bound through v-model with optional on and off titles
 public/components/tool-definition.js: tool definition parameters and JSON detail cards used by the tools tab

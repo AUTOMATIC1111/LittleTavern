@@ -21,7 +21,7 @@
           @click="revertLifecyclePrompt(entry.key)"
         ></icon-button>
         <span class="spacer"></span>
-        <segmented-control v-if="!entry.hideRole && !entry.wrapper" v-model="contextDoc.prompts[entry.key].role" :options="contextRoleOptions" label="Role"></segmented-control>
+        <segmented-control v-if="!entry.hideRole && !entry.wrapper" v-model="contextDoc.prompts[entry.key].role" :options="contextRoleOptions" label="Role" small></segmented-control>
       </div>
       <template v-if="entry.wrapper">
         <textarea v-autosize :value="contextDoc.prompts[entry.key].before" rows="1" class="context-block-text" placeholder="Text before" :aria-label="`${entry.label} text before`" @input="setContextPromptField(entry.key, 'before', $event.target.value)"></textarea>
@@ -56,7 +56,7 @@
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook Message</span>
         <span class="spacer"></span>
-        <segmented-control v-model="contextDoc.lorebookMessage.role" :options="contextRoleOptions" label="Lorebook message role" title="Role used for lorebook entries"></segmented-control>
+        <segmented-control v-model="contextDoc.lorebookMessage.role" :options="contextRoleOptions" label="Lorebook message role" title="Role used for lorebook entries" small></segmented-control>
         <icon-button
           icon="icon-delete"
           label="Reset to default"
@@ -75,7 +75,7 @@
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group Character</span>
         <span class="spacer"></span>
-        <segmented-control v-model="contextDoc.groupCharacterMessage.role" :options="contextRoleOptions" label="Group character role" title="Role used for each group character definition"></segmented-control>
+        <segmented-control v-model="contextDoc.groupCharacterMessage.role" :options="contextRoleOptions" label="Group character role" title="Role used for each group character definition" small></segmented-control>
         <icon-button
           icon="icon-delete"
           label="Reset to default"
@@ -108,7 +108,7 @@
           @click="revertMacroDefinitions"
         ></icon-button>
         <span class="spacer"></span>
-        <segmented-control :model-value="contextDoc.macroDefinitionsMessage.role" :options="contextRoleOptions" label="Macro definitions role" title="Role used for the macro definitions block" @update:model-value="setContextMacroDefinitionsField('role', $event)"></segmented-control>
+        <segmented-control :model-value="contextDoc.macroDefinitionsMessage.role" :options="contextRoleOptions" label="Macro definitions role" title="Role used for the macro definitions block" @update:model-value="setContextMacroDefinitionsField('role', $event)" small></segmented-control>
       </div>
       <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroDefinitionsField('before', $event.target.value)"></textarea>
       <div class="context-system-message-label">Generated macro definitions</div>

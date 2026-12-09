@@ -197,7 +197,7 @@ const component = {
                   </select>
                   <input v-if="isDepthPosition(entry)" v-model.number="entry.depth" type="number" min="0" step="1" class="lorebook-depth-input" placeholder="Depth" aria-label="Depth" title="Insertion depth in messages from the end of the chat">
                   <span v-if="isDepthPosition(entry) && entry.depth > maxContextDepth" class="muted lorebook-depth-hint">using {{ maxContextDepth }}</span>
-                  <button type="button" class="segmented-btn lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
+                  <button type="button" class="lorebook-option-button" :class="{ active: entry.constant }" :aria-pressed="entry.constant" title="Constant: always insert this entry regardless of keys" @click="entry.constant = !entry.constant">Constant</button>
                   <icon-button
                     icon="icon-delete"
                     label="Delete entry"
@@ -211,7 +211,7 @@ const component = {
                     <option v-for="option in logicOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
                   </select>
                   <input v-model="entry.secondaryKeysText" type="text" placeholder="Secondary keys (optional filter)" aria-label="Secondary keys" title="Comma-separated filter keys. Empty means no secondary filtering.">
-                  <button type="button" class="segmented-btn lorebook-option-button" :class="{ active: entry.caseSensitive === true, unset: entry.caseSensitive === null }" :aria-pressed="entry.caseSensitive === true" :title="caseTitle(entry)" @click="cycleCase(entry)">Cc</button>
+                  <button type="button" class="lorebook-option-button" :class="{ active: entry.caseSensitive === true, unset: entry.caseSensitive === null }" :aria-pressed="entry.caseSensitive === true" :title="caseTitle(entry)" @click="cycleCase(entry)">Cc</button>
                 </div>
                 <textarea v-autosize v-model="entry.content" rows="3" class="lorebook-content-input" placeholder="Content inserted when this entry activates" aria-label="Entry content" title="Text inserted into the prompt when this entry activates"></textarea>
               </div>

@@ -71,11 +71,11 @@
   </settings-field>
 
   <settings-field v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
-    <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" large class="connection-merge-options"></segmented-control>
+    <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" class="connection-merge-options"></segmented-control>
   </settings-field>
 
   <settings-field v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
-    <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" large class="connection-merge-options"></segmented-control>
+    <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" class="connection-merge-options"></segmented-control>
   </settings-field>
 
   <div v-if="providerConnectionOptions.length" class="settings-options">

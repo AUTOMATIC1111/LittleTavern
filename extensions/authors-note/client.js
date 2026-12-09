@@ -187,7 +187,7 @@ export async function setup(api) {
             @blur="save"
           ></textarea>
           <div class="author-note-controls">
-            <segmented-control :model-value="noteRole" :options="roles" label="Chat author's note role" @update:model-value="chooseRole"></segmented-control>
+            <segmented-control :model-value="noteRole" :options="roles" label="Chat author's note role" small @update:model-value="chooseRole"></segmented-control>
             <span class="author-note-depth-label">at depth</span>
             <input
               v-model.number="noteDepth"

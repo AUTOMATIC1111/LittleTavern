@@ -373,7 +373,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0.5rem 0.9rem;
   background: var(--panel-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -418,8 +418,8 @@
   transition: var(--fade) var(--disabled-dim-delay);
 }
 
-.segmented.large .segmented-btn {
-  padding: 0.5rem 0.9rem;
+.segmented.small .segmented-btn {
+  padding: 0.25rem 0.5rem;
 }
 
 .button-placement {
