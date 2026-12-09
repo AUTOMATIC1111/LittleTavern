@@ -1,7 +1,7 @@
 <section v-show="activeTab === 'settings'" class="tab-panel settings-tab">
   <div class="split-layout settings-layout">
     <aside class="split-nav settings-nav">
-      <input v-model="settingsSearch" type="search" class="settings-search" placeholder="Search settings" aria-label="Search settings">
+      <input ref="settingsSearchInput" v-model="settingsSearch" type="search" class="settings-search" placeholder="Search settings" aria-label="Search settings">
       <nav class="settings-categories">
         <div v-for="group in visibleSettingsGroups" :key="group.id" class="settings-category-group">
           <span class="section-heading settings-category-heading">{{ group.label }}</span>
@@ -25,6 +25,7 @@
         <!-- @include /views/settings/chat.html -->
         <!-- @include /views/settings/chats.html -->
         <!-- @include /views/settings/buttons.html -->
+        <!-- @include /views/settings/shortcuts.html -->
         <!-- @include /views/settings/characters.html -->
         <!-- @include /views/settings/toast.html -->
         <!-- @include /views/settings/context.html -->

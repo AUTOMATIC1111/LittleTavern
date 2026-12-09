@@ -48,6 +48,16 @@
   color: var(--warning);
 }
 
+.shortcut-row.changed-field {
+  background: var(--warning-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--warning-border);
+}
+
+.shortcut-row.changed-field .shortcut-name {
+  color: var(--warning);
+}
+
 .settings-panel-head.changed-field h3,
 .settings-panel-head.changed-field .settings-panel-current {
   color: var(--warning);

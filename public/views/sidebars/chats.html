@@ -1,6 +1,6 @@
 <aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
   <header v-if="!referencePickMode && selectedCharacter" class="panel-header chat-tools">
-    <input v-model="chatSearch" type="search" class="chat-search" :placeholder="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'" :aria-label="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'">
+    <input ref="chatSearchInput" v-model="chatSearch" type="search" class="chat-search" :placeholder="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'" :aria-label="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'">
     <div class="panel-actions">
       <input ref="chatImportInput" type="file" accept=".jsonl,application/jsonl,application/x-ndjson" class="hidden" @change="importChatFile">
       <icon-button

@@ -31,6 +31,7 @@ import EmptyState from './components/empty-state.js';
 import TogglePill from './components/toggle-pill.js';
 import ToolDefinition from './components/tool-definition.js';
 import ActionInput from './components/action-input.js';
+import ShortcutRecorder from './components/shortcut-recorder.js';
 
 const app = createApp(appOptions);
 
@@ -242,6 +243,7 @@ export function mountApp() {
   app.component('toggle-pill', TogglePill);
   app.component('tool-definition', ToolDefinition);
   app.component('action-input', ActionInput);
+  app.component('shortcut-recorder', ShortcutRecorder);
   registerSpeakerTool();
 
   startExtensions(extensionApi)

@@ -54,7 +54,8 @@ function uiSettingsPayload(settings) {
     toastDuration: settings.toastDuration,
     toastAnimation: settings.toastAnimation,
     animations: settings.animations,
-    quickSettings: settings.quickSettings || []
+    quickSettings: settings.quickSettings || [],
+    shortcuts: settings.shortcuts || {}
   };
 }
 

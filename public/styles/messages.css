@@ -10,6 +10,11 @@
   border-bottom: 0;
 }
 
+.message.is-selected {
+  background: var(--accent-faint);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .message.system {
   color: var(--muted);
 }

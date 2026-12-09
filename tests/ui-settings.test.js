@@ -178,7 +178,7 @@ test('saves, merges, and reloads UI settings', async () => {
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes' }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -196,6 +196,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
+  assert.deepEqual(loaded.settings.shortcuts, uiSettings.DEFAULT_UI_SETTINGS.shortcuts);
 });
 
 test('normalizes stored action button layout', async () => {
@@ -220,6 +221,18 @@ test('normalizes stored action button layout', async () => {
       'message-copy.button': 'messageMenu'
     }
   });
+});
+
+test('saves and normalizes shortcut bindings', async () => {
+  const saved = await uiSettings.saveUiSettings(user, {
+    shortcuts: { 'nav.chats': 'Mod+Shift+L', 'chat.focusComposer': '' }
+  });
+  assert.equal(saved.shortcuts['nav.chats'], 'mod+shift+l');
+  assert.equal(saved.shortcuts['chat.focusComposer'], '');
+  assert.equal(saved.shortcuts['nav.characters'], uiSettings.DEFAULT_UI_SETTINGS.shortcuts['nav.characters']);
+
+  const loaded = await uiSettings.loadUiSettings(user);
+  assert.deepEqual(loaded.settings.shortcuts, saved.shortcuts);
 });
 
 test('rejects invalid values', async () => {
@@ -271,5 +284,10 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: 'core.regenerate', placements: {} } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: ['bad id'], placements: {} } }));
   await assert.rejects(uiSettings.saveUiSettings(user, { actionButtons: { order: ['core.regenerate'], placements: { 'core.regenerate': 'nowhere' } } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: 'mod+k' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { unknown: 'mod+k' } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 'mod+w' } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 4 } }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { shortcuts: { 'nav.chats': 'mod+alt+digit1', 'nav.characters': 'mod+alt+digit1' } }));
   await assert.rejects(uiSettings.saveUiSettings(user, null));
 });

@@ -9,6 +9,7 @@ import * as generation from '../public/app/generation.js';
 import * as images from '../public/app/images.js';
 import * as providers from '../public/app/providers.js';
 import * as settings from '../public/app/settings.js';
+import * as shortcuts from '../public/app/shortcuts.js';
 
 const groups = [
   { name: 'characters', module: characters, computed: true, watch: true },
@@ -18,7 +19,8 @@ const groups = [
   { name: 'generation', module: generation, computed: false, watch: false },
   { name: 'images', module: images, computed: true, watch: false },
   { name: 'providers', module: providers, computed: true, watch: true },
-  { name: 'settings', module: settings, computed: true, watch: false }
+  { name: 'settings', module: settings, computed: true, watch: false },
+  { name: 'shortcuts', module: shortcuts, computed: false, watch: true }
 ];
 
 test('spreads every grouped method without collisions', () => {

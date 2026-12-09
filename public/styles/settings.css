@@ -629,3 +629,135 @@ input[type="color"]::-webkit-color-swatch {
   border-radius: var(--radius-sm);
 }
 
+.shortcut-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.shortcut-head small {
+  max-width: 34rem;
+}
+
+.shortcut-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.55rem;
+}
+
+.shortcut-group-label {
+  padding: 0.35rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+.shortcut-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.shortcut-name {
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.shortcut-description {
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.shortcut-description.shortcut-conflict {
+  color: var(--warning);
+}
+
+.shortcut-recorder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.shortcut-recorder-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.45rem;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.shortcut-recorder-button:hover {
+  border-color: var(--accent-border);
+}
+
+.shortcut-recorder.is-recording .shortcut-recorder-button {
+  background: var(--accent-faint);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.shortcut-recorder.is-denied .shortcut-recorder-button {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.shortcut-recorder-prompt,
+.shortcut-unbound {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.shortcut-recorder.is-recording .shortcut-recorder-prompt {
+  color: var(--accent-strong);
+}
+
+.shortcut-recorder-hint {
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+.shortcut-recorder.is-denied .shortcut-recorder-hint {
+  color: var(--warning);
+}
+
+.shortcut-key {
+  padding: 0.05rem 0.3rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.shortcut-reset {
+  min-width: 4rem;
+}
+
+

@@ -32,6 +32,8 @@ import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
 import { imagegenProfileMethods } from './app/imagegen-profiles.js';
 import { templatesMethods, templatesComputed } from './app/templates.js';
+import { shortcutsMethods, shortcutsWatch } from './app/shortcuts.js';
+import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
 
 function stripLeadingBlankLines(text) {
   return String(text ?? '').replace(/^(?:[ \t]*\r?\n)+/, '');
@@ -73,7 +75,8 @@ export const appOptions = {
       toastDuration: 3.5,
       toastAnimation: 120,
       animations: 'system',
-      quickSettings: []
+      quickSettings: [],
+      shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS }
     };
     return {
       loading: true,
@@ -129,6 +132,7 @@ export const appOptions = {
       chatWarnings: [],
       chatRequestError: null,
       messages: [],
+      selectedMessageIndex: null,
       messagePreviews: {},
       savedMessages: null,
       chatLoading: false,
@@ -305,6 +309,7 @@ export const appOptions = {
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
+        { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
@@ -472,6 +477,7 @@ export const appOptions = {
     ...contextWatch,
     ...charactersWatch,
     ...chatWatch,
+    ...shortcutsWatch,
     activeTab(value) {
       if (value === 'templates') this.loadInstructTemplates();
     },
@@ -535,6 +541,7 @@ export const appOptions = {
     ...filesMethods,
     ...quickSettingsMethods,
     ...imagegenProfileMethods,
+    ...shortcutsMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },
@@ -635,19 +642,21 @@ export const appOptions = {
       if (this.panelMenuOpen && !event.target?.closest?.('.topbar-panel-menu, .topbar-menu-toggle')) this.closePanelMenu();
     },
     handleKeydown(event) {
-      if (event.key !== 'Escape') return;
-      if (this.panelMenuOpen) {
-        this.closePanelMenu();
-        return;
+      if (event.key === 'Escape') {
+        if (this.panelMenuOpen) {
+          this.closePanelMenu();
+          return;
+        }
+        if (this.characterModalOpen) {
+          this.closeCharacterModal();
+          return;
+        }
+        if (this.groupAddMode) {
+          this.groupAddMode = false;
+          return;
+        }
       }
-      if (this.characterModalOpen) {
-        this.closeCharacterModal();
-        return;
-      }
-      if (this.groupAddMode) {
-        this.groupAddMode = false;
-        return;
-      }
+      if (this.handleShortcutKeydown(event)) event.preventDefault();
     },
     renderMarkdown(text) {
       return parseMarkdown(text, {
