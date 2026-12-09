@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    
+    <linearGradient id="smokeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D6D2D0" />
+      <stop offset="100%" stop-color="#C5C0BE" />
+    </linearGradient>
+
+    
+    <linearGradient id="roofSlopeGrad" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#BA4E40" />
+      <stop offset="100%" stop-color="#A84235" />
+    </linearGradient>
+    <linearGradient id="roofFasciaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#BF5345" />
+      <stop offset="100%" stop-color="#A94235" />
+    </linearGradient>
+
+    
+    <linearGradient id="frontWallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8C512C" />
+      <stop offset="100%" stop-color="#7B4322" />
+    </linearGradient>
+
+    
+    <linearGradient id="doorGlowGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFD062" />
+      <stop offset="48%" stop-color="#FFA636" />
+      <stop offset="100%" stop-color="#FF781F" />
+    </linearGradient>
+    <linearGradient id="doorJambGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#BD4F15" />
+      <stop offset="55%" stop-color="#C95918" />
+      <stop offset="100%" stop-color="#D9681E" />
+    </linearGradient>
+    <radialGradient id="doorAura" cx="0.52" cy="0.55" r="0.55">
+      <stop offset="0%" stop-color="#FF9A28" stop-opacity="0.42" />
+      <stop offset="55%" stop-color="#FF881C" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FF881C" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <filter id="doorLightBleed" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4.5" />
+    </filter>
+
+    
+    <linearGradient id="windowGlowGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFD062" />
+      <stop offset="100%" stop-color="#FF8C24" />
+    </linearGradient>
+    <linearGradient id="windowRecessGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B85318" />
+      <stop offset="100%" stop-color="#9E4212" />
+    </linearGradient>
+
+    
+    <clipPath id="houseBodyClip">
+      <path d="M 40 162 L 91 95 L 146 166 L 216 166 L 216 222 Q 216 234 204 234 L 52 234 Q 40 234 40 222 Z" />
+    </clipPath>
+    <clipPath id="frontWallClip">
+      <path d="M 40 162 L 91 95 L 146 166 L 146 222 Q 146 234 134 234 L 52 234 Q 40 234 40 222 Z" />
+    </clipPath>
+    <clipPath id="doorOpeningClip">
+      <path d="M 72 234 L 72 191 Q 72 184 79 184 L 95 184 Q 102 184 102 191 L 102 234 Z" />
+    </clipPath>
+    <clipPath id="windowOpeningClip">
+      <circle cx="125" cy="193" r="9.5" />
+    </clipPath>
+  </defs>
+
+  
+  <g fill="#000000" stroke="#000000" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+    
+    <path d="M 167 74 C 162 58, 166 44, 178 40 C 181 29, 192 24, 202 28 C 210 17, 229 18, 237 31 C 244 43, 238 59, 223 63 C 212 66, 200 62, 193 62 C 189 65, 188 69, 188 74 Z" />
+    
+    <path d="M 40 162 L 91 95 L 146 166 L 216 166 L 216 222 Q 216 234 204 234 L 52 234 Q 40 234 40 222 Z" />
+    
+    <path d="M 84 60 L 156 74 L 196 90 L 226 136 Q 232 145 248 164 L 236 174 L 152 174 L 84 86 L 40 174 L 18 174 L 8 160 Q 28 142 34 134 Z" />
+    
+    <path d="M 155 75 L 182 72 L 203 75 L 203 91 L 198 93.5 L 198 136 L 182 134 L 160 110 L 160 93 L 155 90 Z" />
+  </g>
+
+  
+  <path d="M 167 74 C 162 58, 166 44, 178 40 C 181 29, 192 24, 202 28 C 210 17, 229 18, 237 31 C 244 43, 238 59, 223 63 C 212 66, 200 62, 193 62 C 189 65, 188 69, 188 74 Z" fill="url(#smokeGrad)" />
+
+  
+  <path d="M 16 174 L 42 174 L 93 95 L 84 80 L 34 142 Z" fill="#522126" />
+
+  
+  <g clip-path="url(#houseBodyClip)">
+    
+    <rect x="134" y="162" width="82" height="72" fill="#542D1A" />
+
+    
+    <rect x="144" y="162" width="72" height="24" fill="#3C1E10" />
+
+    
+    <path d="M 170 162 L 182 162 L 182 184 L 173 198 L 173 234 L 161 234 L 161 198 L 170 184 Z" fill="#2B140B" />
+    <path d="M 182 162 L 201 162 L 201 184 L 210 198 L 210 234 L 173 234 L 173 198 L 182 184 Z" fill="#3D2013" />
+    <rect x="170" y="162" width="31" height="22" fill="#000000" opacity="0.22" />
+
+    
+    <g clip-path="url(#frontWallClip)">
+      <rect x="40" y="84" width="106" height="150" fill="url(#frontWallGrad)" />
+
+      
+      <rect x="40" y="152" width="106" height="12" fill="#3B1B0C" opacity="0.48" />
+
+      
+      <path d="M 40 84 L 146 84 L 146 182 L 92 114 L 40 194 Z" fill="#331508" opacity="0.52" />
+
+      
+      <path d="M 64 234 L 64 188 Q 64 176 76 176 L 98 176 Q 110 176 110 188 L 110 234 Z" fill="#5D311A" />
+      <path d="M 68 234 L 68 189 Q 68 180 77 180 L 97 180 Q 106 180 106 189 L 106 234 Z" fill="#4B2513" />
+
+      
+      <ellipse cx="87" cy="212" rx="38" ry="34" fill="url(#doorAura)" />
+      <path d="M 72 234 L 72 191 Q 72 184 79 184 L 95 184 Q 102 184 102 191 L 102 234 Z" fill="#FF982A" opacity="0.55" filter="url(#doorLightBleed)" />
+
+      
+      <g clip-path="url(#doorOpeningClip)">
+        <rect x="72" y="184" width="30" height="50" fill="url(#doorJambGrad)" />
+        <rect x="80" y="184" width="22" height="50" rx="3" fill="url(#doorGlowGrad)" />
+      </g>
+
+      
+      <g clip-path="url(#windowOpeningClip)">
+        <circle cx="125" cy="193" r="9.5" fill="url(#windowRecessGrad)" />
+        <circle cx="129.5" cy="193" r="9.5" fill="url(#windowGlowGrad)" />
+      </g>
+    </g>
+  </g>
+
+  
+  
+  <path d="M 152 174 L 236 174 L 248 164 L 164 164 Z" fill="#562328" />
+
+  
+  <path d="M 84 60 L 156 74 L 196 90 L 226 136 Q 232 145 248 164 L 164 164 Q 144 146 138 138 Z" fill="url(#roofSlopeGrad)" />
+
+  
+  <path d="M 84 60 L 34 134 Q 28 142 8 160 L 18 174 Q 34 158 42 146 L 84 86 L 134 152 Q 140 160 152 174 L 164 164 Q 144 146 138 138 Z" fill="url(#roofFasciaGrad)" />
+
+  
+  <path d="M 84 60 L 138 138 Q 144 146 164 164" fill="none" stroke="#D86E60" stroke-width="3.2" stroke-linecap="round" />
+
+  
+  
+  <path d="M 160 86 L 183 86 L 183 134 L 160 110 Z" fill="#5A301A" />
+  <path d="M 182 86 L 198 86 L 198 136 L 182 134 Z" fill="#3B1E10" />
+  
+  <path d="M 160 89 L 198 89 L 198 97.5 L 182 95 L 160 97 Z" fill="#291309" />
+  
+  <path d="M 155 89 L 183 87 L 183 91 L 160 93 Z" fill="#361A0C" />
+  <path d="M 182 87 L 203 90 L 198 93.5 L 182 91 Z" fill="#241007" />
+  
+  <path d="M 155 75 L 183 72 L 183 88 L 155 90 Z" fill="#65381F" />
+  <path d="M 182 72 L 203 75 L 203 91 L 182 88 Z" fill="#442313" />
+</svg>
