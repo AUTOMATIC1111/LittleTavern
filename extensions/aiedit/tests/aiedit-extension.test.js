@@ -471,6 +471,46 @@ test('keeps the initial message identical after later turns', async () => {
   }
 });
 
+test('sends the previous turn reasoning with the next request', async () => {
+  const env = createBrowserEnvironment();
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'reasoning', text: 'Check the card first.' },
+        { type: 'delta', text: 'Done.' },
+        { type: 'done', finishReason: 'stop' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Changed.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const app = createInstance(ext.module.createComponent(ext.api), { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.input = 'Look at the card.';
+    await app.send();
+    app.input = 'Now change her hair.';
+    await app.send();
+
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 2);
+    const assistant = requests[1].json.messages.find(message => message.role === 'assistant');
+    assert.equal(assistant.reasoning_content, 'Check the card first.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('rebuilds the system prompt when sources change', async () => {
   const env = createBrowserEnvironment();
   env.route('POST', '/api/generate', () => streamResponse([

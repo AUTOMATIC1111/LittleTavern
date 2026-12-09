@@ -93,11 +93,6 @@ export function requestMessages(conversation, maxToolResult = MAX_TOOL_RESULT) {
       const content = stripAvatarNote(String(message.content ?? ''));
       if (content !== message.content) return { ...message, content };
     }
-    if (message?.role === 'assistant' && index < lastUser && typeof message.reasoning_content === 'string') {
-      const copy = { ...message };
-      delete copy.reasoning_content;
-      return copy;
-    }
     return message;
   });
 }

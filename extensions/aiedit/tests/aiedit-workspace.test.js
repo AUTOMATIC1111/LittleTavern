@@ -284,6 +284,22 @@ test('stores text without avatar images and bounds oversized tool results', () =
   assert.equal(requestMessages(recent)[2].content.length < 9000, true);
 });
 
+test('keeps assistant reasoning from previous turns in requests', () => {
+  const conversation = [
+    { role: 'user', content: 'One' },
+    { role: 'assistant', content: 'First.', reasoning_content: 'First thought.' },
+    { role: 'assistant', content: null, reasoning_content: 'Tool thought.', tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] },
+    { role: 'tool', tool_call_id: 'call_1', content: 'result' },
+    { role: 'user', content: 'Two' },
+    { role: 'assistant', content: 'Second.', reasoning_content: 'Second thought.' },
+    { role: 'user', content: 'Three' }
+  ];
+  const messages = requestMessages(conversation);
+  assert.equal(messages[1].reasoning_content, 'First thought.');
+  assert.equal(messages[2].reasoning_content, 'Tool thought.');
+  assert.equal(messages[5].reasoning_content, 'Second thought.');
+});
+
 test('rejects malformed tool text arguments', () => {
   const state = stateFor({ form: characterFormFromCard({ name: 'Iris', description: 'Keep me.' }) });
   assert.throws(() => writeFile(state, 'character/description.txt', undefined), /string/);
