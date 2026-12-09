@@ -1,33 +1,31 @@
-Read FILES.txt for quick file index, don't spawn an agent to study the code. Core files are in the main FILES.txt; each extension and the top-level tests have their own FILES.txt next to them. If you add a new file that is meant to be committed, add it to the FILES.txt of the closest directory that has one (or edit if something changes drastically).
+## Session & Repo Workflow
+- At session start, read `FILES.txt` and `notes.txt`. Do not spawn an agent to explore the codebase.
+  - Core files are in the root `FILES.txt`; extensions and top-level tests have their own `FILES.txt` next to them.
+  - When adding a committed file (or making major structural changes), update the closest `FILES.txt`.
+  - Open relevant `notes/<topic>.txt` files before working on a matching subsystem.
+  - When you discover non-obvious details, quirks, or constraints that cannot be easily inferred from code, record them in the matching `notes/<topic>.txt` file (or create a new one and record in `notes.txt`).
+  - Update or remove outdated notes.
+- Do not rush into implementation. If a request has a hidden cost or tradeoff the user may not realize, discuss it first.
 
-Read notes.txt at start, and leave notes for yourself for later for things that can't be inferred from existing files (like environment, running commands, interacting with user, etc...).
+## Hard Constraints
+- Never delete or modify `./storage/`.
+- Do not edit `TODO.txt` (user does it after verification).
 
-Do not add comments. Write code that is understandable without comments. Only do in very rare cases when there's genuinely something that needs serious clarification.
+## Server & Inspection
+- Do not launch extra instances of the app server on other ports. Always run the app server on port 9123 using `node localscripts/server.js`.
+- Run `node localscripts/server.js` after server-side changes. It stops any existing instance on port 9123, starts a detached server, waits until it is healthy, and exits (logs go to `server.log`). Leave the server running when you finish.
+- Skip visual/screenshot inspection unless you genuinely doubt your UI changes (screenshots cost a lot of tokens).
 
-I hate names starting with underscores. Do not use them.
+## Code & UI Rules
+- Early development: do not worry about backwards compatibility.
+- When changing features that affect LLM context generation, make sure they integrate properly with the `message-context` extension.
+- Write self-explanatory code without comments. Only add a comment in rare cases that genuinely need serious clarification.
+- Never use names starting with underscores (variables, functions, properties, parameters, or files).
+- Do not use em dashes anywhere.
+- When working on adding new UI or changing existing, refer to `STYLE.md`.
+- All SVGs belong in CSS, never in HTML or JS.
+- Avoid layout shifts where new elements push UI downward, especially pushing an interacted element away from the cursor. Do not add status text confirming quick actions that almost always succeed.
 
-Do not use em dash.
-
-Do not start HTTP servers on different ports. If you need one, use port 9123. If it's running, kill and relaunch there. After finishing the task, persist the server so that the user can open and view results too.
-
-Unless you really doubt your changes, do not do visual inspection of changes - screenshots cost a lot of tokens. But if you feel you need it, use it.
-
-Never delete or modify the real storage/ directory.
-
-We are in early development, so don't bother about backwards compatibility.
-
-I really don't like when elements move down in UI due to something appearing, especially if this is caused by an interaction with an element and as a result this element moves away from the mouse. For actions that are almost always successful and quick, there's no need to report to user about their success with text added somewhere.
-
-All SVG belong in CSS, never in HTML or JS.
-
-Restart server after making changes that rely on server: `node localscripts/server.js` (this command can also be used to start it).
-
-Do not edit TODO.txt.
-
-When adding features that affect LLM context generation, be extra careful that they integrate properly with `message-context` extension.
-
-Don't be too hasty to implement things. If something has a hidden cost that the user may not realize, it's better to talk about it to him rather than blindly start working.
-
-Do not report about following any of those rules above, just follow them.
-
-Speak English to me.
+## Communication
+- Speak English.
+- Do not report that you are following any of these rules; just follow them.
