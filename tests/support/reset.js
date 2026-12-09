@@ -31,6 +31,7 @@ import { importHandlers } from '../../public/extension-core/imports.js';
 import { clear as clearEvents } from '../../public/extension-core/events.js';
 import { reset as resetActivity } from '../../public/extension-core/activity.js';
 import { imagegenStatus } from '../../public/extension-core/imagegen-status.js';
+import { resetImagegenProfileEditor } from '../../public/imagegen-profile-editor.js';
 import { cancelReasoning } from '../../public/extension-core/reasoning.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { clearSettingsDrafts } from '../../public/settings-definition.js';
@@ -82,4 +83,5 @@ export function resetExtensionState() {
   imagegenStatus.profiles = [];
   imagegenStatus.loaded = false;
   imagegenStatus.loading = false;
+  resetImagegenProfileEditor();
 }

@@ -1,4 +1,5 @@
 import { after, test } from 'node:test';
+import { createDefaultContext } from '../public/context.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -82,10 +83,24 @@ test('validates and stores quick setting ids', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { quickSettings: [7] }));
 });
 
+test('stores the selected image generation profile in UI settings', async () => {
+  const saved = await uiSettings.saveUiSettings(user, { imagegenProfile: 'SDXL' });
+  assert.equal(saved.imagegenProfile, 'SDXL');
+
+  const stored = await uiSettings.loadUiSettings(user);
+  assert.equal(stored.settings.imagegenProfile, 'SDXL');
+
+  await assert.rejects(uiSettings.saveUiSettings(user, { imagegenProfile: 5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { imagegenProfile: 'x'.repeat(101) }));
+});
+
 test('resolves quick pin labels from the registry', () => {
   assert.equal(quickSettings.quickPinLabel('ui:fontScale'), 'Font scale');
   assert.equal(quickSettings.quickPinLabel('chat:chatWidth'), 'Chat width');
   assert.equal(quickSettings.quickPinLabel('conn:model'), 'Model');
+  assert.equal(quickSettings.quickPinLabel('conn:active'), 'Connection');
+  assert.equal(quickSettings.quickPinLabel('context:active'), 'Context');
+  assert.equal(quickSettings.quickPinLabel('tmpl:active'), 'Template');
   assert.equal(quickSettings.quickPinLabel('conn:timeout'), 'Timeout');
   assert.equal(quickSettings.quickPinLabel('conn:merge:adjacent'), 'Adjacent messages from same role');
   assert.equal(quickSettings.quickPinLabel('conn:merge:system'), 'System message in the middle of chat');
@@ -491,5 +506,140 @@ test('quick extra parameters stay red and unsaved until the JSON is valid', asyn
     assert.equal(app.quickDrafts[entry.id], '{"temperature":2,"custom_flag":3}');
   } finally {
     await harness.dispose();
+  }
+});
+
+test('selection pins switch the active connection, context, and template', async () => {
+  const environment = createBrowserEnvironment();
+  let defaultProvider = 'one';
+  environment.route('PUT', '/api/ui-settings', request => ({ settings: { ...request.json } }));
+  environment.route('GET', '/api/providers', () => ({
+    providers: [provider('one'), provider('two')],
+    defaultProvider
+  }));
+  environment.route('PUT', /^\/api\/providers\/[^/]+$/, request => {
+    const id = request.path.split('/').pop();
+    if (request.json.makeDefault) defaultProvider = id;
+    return { provider: { ...provider(id), ...request.json } };
+  });
+  environment.route('GET', '/api/backends', () => ({
+    backends: [{ id: 'generic', name: 'Generic', requestParameters: [], connectionOptions: [] }]
+  }));
+  environment.route('PUT', '/api/context', request => ({ ...request.json }));
+  environment.route('PUT', '/api/instruct-templates', request => ({ ...request.json }));
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.contexts = [
+      { name: 'default', doc: createDefaultContext() },
+      { name: 'alternate', doc: createDefaultContext() }
+    ];
+    app.selectContext('default');
+    app.instructTemplates = [
+      { id: 'plain', name: 'Plain', template: { name: 'Plain' } },
+      { id: 'alpaca', name: 'Alpaca', builtin: true, template: { name: 'Alpaca' } }
+    ];
+    app.instructTemplateActiveId = 'plain';
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:active', 'context:active', 'tmpl:active'] };
+
+    const entries = app.quickSettingEntries;
+    assert.deepEqual(entries.map(entry => entry.id), ['conn:active', 'context:active', 'tmpl:active']);
+    assert.equal(entries[0].kind, 'selection');
+    assert.equal(entries[0].label, 'Connection');
+    assert.equal(entries[0].value, 'one');
+    assert.deepEqual(entries[0].options.map(option => option.id), ['one', 'two']);
+    assert.equal(entries[1].value, 'default');
+    assert.deepEqual(entries[1].options.map(option => option.id), ['default', 'alternate']);
+    assert.equal(entries[2].value, 'plain');
+    assert.equal(entries[2].options[1].label, 'Alpaca (built-in)');
+
+    const connectionSelect = { value: 'two' };
+    await app.setQuickSelection(entries[0], { target: connectionSelect });
+    assert.equal(app.activeProviderId, 'two');
+    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/two').at(-1).json.makeDefault, true);
+
+    const missingSelect = { value: 'missing' };
+    await app.setQuickSelection(app.quickSettingEntries[0], { target: missingSelect });
+    assert.equal(missingSelect.value, 'two');
+
+    const contextSelect = { value: 'alternate' };
+    await app.setQuickSelection(app.quickSettingEntries[1], { target: contextSelect });
+    assert.equal(app.contextActive, 'alternate');
+    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/context').at(-1).json.active, 'alternate');
+
+    const templateSelect = { value: 'alpaca' };
+    await app.setQuickSelection(app.quickSettingEntries[2], { target: templateSelect });
+    assert.equal(app.instructTemplateActiveId, 'alpaca');
+    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/instruct-templates').at(-1).json.active, 'alpaca');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('image generation profile pins edit the selected profile', async () => {
+  const environment = createBrowserEnvironment();
+  const stored = {
+    name: 'SDXL',
+    connection: 'local',
+    provider: 'demo',
+    available: true,
+    promptPrefix: 'masterpiece',
+    promptSuffix: '',
+    lockAspectRatio: false,
+    params: { width: 832, steps: 25 }
+  };
+  environment.route('GET', '/api/imagegen/providers', () => ({
+    providers: [{
+      id: 'demo',
+      name: 'Demo',
+      configFields: [],
+      resolution: null,
+      parameters: [
+        { name: 'width', label: 'Width', type: 'integer', group: 'Image', default: 832, min: 64, max: 4096, step: 64 },
+        { name: 'steps', label: 'Steps', type: 'integer', group: 'Sampling', default: 25, min: 1, max: 150 }
+      ]
+    }]
+  }));
+  environment.route('GET', '/api/imagegen/connections', () => ({
+    connections: [{ name: 'local', provider: 'demo', available: true, config: {}, secrets: [] }]
+  }));
+  environment.route('GET', '/api/imagegen/profiles', () => ({ profiles: [{ ...stored, params: { ...stored.params } }] }));
+  environment.route('PUT', /^\/api\/imagegen\/profiles\/[^/]+$/, request => {
+    if (request.json.params) Object.assign(stored.params, request.json.params);
+    return { profile: { ...stored } };
+  });
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    app.uiSettings = {
+      ...app.uiSettings,
+      imagegenProfile: 'SDXL',
+      quickSettings: [
+        'ext:imagegen-profiles:params.width',
+        'ext:imagegen-profiles:params.steps',
+        'ext:imagegen-profiles:promptPrefix'
+      ]
+    };
+    await app.ensureImagegenProfileEditor();
+
+    const entries = app.quickSettingEntries;
+    assert.deepEqual(entries.map(entry => entry.id), app.uiSettings.quickSettings);
+    assert.deepEqual(entries.map(entry => entry.label), ['Width', 'Steps', 'Prompt prefix']);
+    assert.equal(entries[0].kind, 'extension');
+    assert.equal(entries[0].value, 832);
+    assert.match(entries[0].description, /"SDXL" profile/);
+
+    app.setQuickExtension(entries[0], 1024);
+    await wait(350);
+    const saves = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/imagegen/profiles/SDXL');
+    assert.equal(saves.length, 1);
+    assert.deepEqual(saves[0].json, { params: { width: 1024 } });
+    assert.equal(app.quickSettingEntries[0].value, 1024);
+  } finally {
+    await harness.dispose();
+    const { resetImagegenProfileEditor } = await import('../public/imagegen-profile-editor.js');
+    resetImagegenProfileEditor();
   }
 });

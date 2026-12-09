@@ -49,8 +49,11 @@ const SettingsControl = (await import('../public/components/settings-control.js'
 const SettingsFields = (await import('../public/components/settings-fields.js')).default;
 const ExtensionSettingsPanel = (await import('../public/components/extension-settings-panel.js')).default;
 const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
+const ImagegenProfiles = (await import('../public/components/imagegen-profiles.js')).default;
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
+const templatesView = await readFile(new URL('../public/views/templates.html', import.meta.url), 'utf8');
+const contextBuilderView = await readFile(new URL('../public/views/context-builder.html', import.meta.url), 'utf8');
 const settingsView = await readFile(new URL('../public/views/settings.html', import.meta.url), 'utf8');
 const settingsPanelViews = await Promise.all(
   ['interface', 'fonts', 'chat', 'chats', 'buttons', 'characters', 'toast', 'context', 'tools', 'routing'].map(
@@ -59,7 +62,7 @@ const settingsPanelViews = await Promise.all(
 );
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable]) {
+  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable, ImagegenProfiles]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });
@@ -70,6 +73,11 @@ test('compiles the quick sidebar view', () => {
 
 test('compiles the tools view', () => {
   assert.doesNotThrow(() => compile(toolsView));
+});
+
+test('compiles the template and context builder views', () => {
+  assert.doesNotThrow(() => compile(templatesView));
+  assert.doesNotThrow(() => compile(contextBuilderView));
 });
 
 test('compiles the settings views', () => {

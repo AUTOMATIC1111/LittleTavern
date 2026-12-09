@@ -6,6 +6,7 @@
           <select class="context-select" :value="contextOriginalName" aria-label="Context builder" @change="changeContext">
             <option v-for="entry in contexts" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
           </select>
+          <quick-pin setting-id="context:active"></quick-pin>
           <icon-button
             label="Add context builder"
             class="is-bordered is-lg context-icon-button"

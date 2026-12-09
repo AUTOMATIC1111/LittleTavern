@@ -7,6 +7,7 @@
         <option v-if="instructTemplateDraft && !instructTemplateOriginalId" value="">{{ instructTemplateDraft.name }}</option>
         <option v-for="entry in instructTemplates" :key="entry.id" :value="entry.id">{{ entry.name }}{{ entry.builtin ? ' (built-in)' : '' }}</option>
       </select>
+      <quick-pin setting-id="tmpl:active"></quick-pin>
       <div class="template-toolbar-left">
         <icon-button label="New template" class="is-bordered is-lg context-icon-button" @click="requestNewInstructTemplate">+</icon-button>
         <icon-button icon="icon-rename" label="Rename template" class="is-bordered is-lg context-icon-button" :disabled="!instructTemplateDraft" @click="renameInstructTemplate"></icon-button>

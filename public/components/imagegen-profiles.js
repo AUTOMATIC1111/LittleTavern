@@ -1,13 +1,27 @@
-import { computed, onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue';
-import { api as httpApi } from '../http.js';
-import { refreshImagegenStatus } from '../extension-core/imagegen-status.js';
-import { registerSettingsDraft, valueAtPath, valuesEqual } from '../settings-definition.js';
-import { clone, defaultFor, fieldDefaults, hasOwn, loadConnections, loadProviders, uniqueName as sharedUniqueName } from './imagegen-helpers.js';
+import { getCurrentInstance, onActivated, onBeforeUnmount, onMounted } from 'vue';
+import { registerSettingsDraft } from '../settings-definition.js';
+import {
+  applyImagegenProfile,
+  changeImagegenProfileConnection,
+  deleteImagegenProfile,
+  imagegenProfileAvailableConnections,
+  imagegenProfileChanged,
+  imagegenProfileEditor as state,
+  imagegenProfileHasChanges,
+  imagegenProfileHasResolution,
+  imagegenProfileParameterGroups,
+  imagegenProfilePinId,
+  refreshImagegenProfiles,
+  revertImagegenProfile,
+  startNewImagegenProfile
+} from '../imagegen-profile-editor.js';
+import QuickPin from './quick-pin.js';
 import SliderInput from './slider-input.js';
 
 export const ImagegenField = {
   name: 'ImagegenField',
   components: {
+    QuickPin,
     SliderInput
   },
   props: {
@@ -16,6 +30,10 @@ export const ImagegenField = {
       required: true
     },
     modelValue: {
+      default: ''
+    },
+    pinId: {
+      type: String,
       default: ''
     },
     secretConfigured: {
@@ -77,7 +95,10 @@ export const ImagegenField = {
     <div class="ui-card imagegen-field" :class="{ 'changed-field': changed }">
       <div class="settings-field-head">
         <span>{{ field.label }}</span>
-        <span v-if="showSecretClear" class="muted">Configured</span>
+        <span class="settings-field-tail">
+          <span v-if="showSecretClear" class="muted">Configured</span>
+          <quick-pin v-if="pinId" :setting-id="pinId" :label="field.label"></quick-pin>
+        </span>
       </div>
       <textarea
         v-if="field.type === 'textarea'"
@@ -154,145 +175,71 @@ export const ImagegenField = {
 export default {
   name: 'ImagegenProfiles',
   components: {
-    ImagegenField
+    ImagegenField,
+    QuickPin
   },
   setup() {
-    const state = reactive({
-      providers: [],
-      connections: [],
-      profiles: [],
-      selectedName: '',
-      originalName: '',
-      draftName: '',
-      draft: null,
-      loading: true,
-      saving: false,
-      deleting: false,
-      error: ''
-    });
+    const instance = getCurrentInstance();
+    const root = () => instance.proxy.$root;
 
-    const providerMap = computed(() => new Map(state.providers.map(provider => [provider.id, provider])));
-    const connectionMap = computed(() => new Map(state.connections.map(connection => [connection.name, connection])));
-    const availableConnections = computed(() => state.connections.filter(connection => connection.available !== false));
-    const currentConnection = computed(() => (
-      state.draft ? connectionMap.value.get(state.draft.connection) || null : null
-    ));
-    const currentProvider = computed(() => {
-      if (!currentConnection.value) return null;
-      return providerMap.value.get(currentConnection.value.provider) || null;
-    });
-    const parameterGroups = computed(() => {
-      const groups = [];
-      const byName = new Map();
-      for (const field of currentProvider.value?.parameters || []) {
-        const name = field.group || 'Parameters';
-        if (!byName.has(name)) {
-          const group = { name, fields: [] };
-          byName.set(name, group);
-          groups.push(group);
-        }
-        byName.get(name).fields.push(field);
-      }
-      return groups;
-    });
-    const hasResolution = computed(() => Boolean(currentProvider.value?.resolution));
-
-    function draftFor(connection, source) {
-      const provider = providerMap.value.get(connection.provider);
-      const params = fieldDefaults(provider?.parameters || []);
-      if (source) {
-        for (const field of provider?.parameters || []) {
-          if (hasOwn(source.params, field.name)) params[field.name] = clone(source.params[field.name]);
-        }
-      }
-      return {
-        connection: connection.name,
-        promptPrefix: source && typeof source.promptPrefix === 'string' ? source.promptPrefix : '',
-        promptSuffix: source && typeof source.promptSuffix === 'string' ? source.promptSuffix : '',
-        lockAspectRatio: source?.lockAspectRatio === true,
-        params
-      };
-    }
-
-    function uniqueName(base) {
-      return sharedUniqueName(base, state.profiles.map(profile => profile.name));
-    }
-
-    function snapshot() {
-      return { draftName: state.draftName, draft: state.draft };
-    }
-
-    const baseline = shallowRef(clone(snapshot()));
-
-    function resetBaseline() {
-      baseline.value = clone(snapshot());
-    }
+    const availableConnections = imagegenProfileAvailableConnections;
+    const parameterGroups = imagegenProfileParameterGroups;
+    const hasResolution = imagegenProfileHasResolution;
 
     const editor = registerSettingsDraft({
       id: 'imagegen-profiles',
-      hasChanges: () => !valuesEqual(snapshot(), baseline.value),
-      changed: path => !valuesEqual(valueAtPath(snapshot(), path), valueAtPath(baseline.value, path)),
-      reset: resetBaseline,
-      async apply() {
-        await persist();
-        resetBaseline();
+      hasChanges: imagegenProfileHasChanges,
+      changed: imagegenProfileChanged,
+      apply: async () => {
+        await applyImagegenProfile();
+        root().persistImagegenProfileSelection(state.originalName);
       },
-      revert() {
-        const value = clone(baseline.value);
-        state.draftName = value.draftName;
-        state.draft = value.draft;
-      }
+      revert: revertImagegenProfile
     });
 
     onBeforeUnmount(() => editor.dispose());
 
-    function selectProfile(name) {
-      const profile = state.profiles.find(item => item.name === name);
-      if (!profile) return;
-      const connection = connectionMap.value.get(profile.connection);
-      if (!connection || connection.available === false || !providerMap.value.get(connection.provider)) {
-        state.error = 'The connection for this profile is not available.';
-        return;
-      }
-      state.originalName = name;
-      state.selectedName = name;
-      state.draftName = name;
-      state.draft = draftFor(connection, profile);
-      state.error = '';
-      resetBaseline();
-    }
+    onMounted(async () => {
+      try {
+        await root().ensureImagegenProfileEditor();
+      } catch {}
+    });
 
-    function startNewProfile() {
-      const connection = availableConnections.value[0];
-      if (!connection) return;
-      state.originalName = '';
-      state.selectedName = '';
-      state.draftName = uniqueName('New profile');
-      state.draft = draftFor(connection, null);
-      state.error = '';
-      resetBaseline();
-    }
+    onActivated(async () => {
+      if (!state.loaded) return;
+      try {
+        await refreshImagegenProfiles();
+        if (!state.draft) await root().ensureImagegenProfileEditor();
+      } catch (error) {
+        state.error = error.message;
+      }
+    });
 
     function canDiscardChanges() {
-      return !editor.hasChanges() || window.confirm('Discard unsaved changes?');
+      return !imagegenProfileHasChanges() || window.confirm('Discard unsaved changes?');
     }
 
-    function newProfile() {
-      if (!canDiscardChanges()) return;
-      startNewProfile();
+    async function selectProfile(name) {
+      return root().selectImagegenProfileByName(name);
     }
 
-    function onSelect(event) {
+    async function onSelect(event) {
       const name = event.target.value;
       if (!canDiscardChanges()) {
         event.target.value = state.selectedName;
         return;
       }
       if (!name) {
-        startNewProfile();
+        startNewImagegenProfile();
         return;
       }
-      selectProfile(name);
+      const selected = await selectProfile(name);
+      if (!selected) event.target.value = state.selectedName;
+    }
+
+    function newProfile() {
+      if (!canDiscardChanges()) return;
+      startNewImagegenProfile();
     }
 
     function changeConnection(event) {
@@ -300,108 +247,19 @@ export default {
         event.target.value = state.draft?.connection || '';
         return;
       }
-      const connection = connectionMap.value.get(event.target.value);
-      if (!connection || !state.draft) return;
-      state.draft = draftFor(connection, null);
-      state.error = '';
-    }
-
-    function paramsPayload() {
-      const params = {};
-      for (const field of currentProvider.value?.parameters || []) {
-        let value = state.draft.params[field.name];
-        if (field.type === 'number' || field.type === 'integer') {
-          if (value === '' || value === null || value === undefined) {
-            value = field.nullable ? null : defaultFor(field);
-          } else {
-            value = Number(value);
-          }
-        } else if (field.type === 'boolean') {
-          value = value === true;
-        } else if (field.type === 'enum') {
-          const option = (field.options || []).find(item => (
-            Object.is(item.value, value) || String(item.value) === String(value)
-          ));
-          value = option ? option.value : defaultFor(field);
-        } else {
-          value = String(value ?? '');
-        }
-        params[field.name] = value;
-      }
-      return params;
-    }
-
-    async function loadProfiles() {
-      const data = await httpApi.imagegenProfiles();
-      state.profiles = Array.isArray(data?.profiles) ? data.profiles : [];
-    }
-
-    async function load() {
-      state.loading = true;
-      state.error = '';
-      try {
-        await Promise.all([loadProviders(state), loadConnections(state), loadProfiles()]);
-        refreshImagegenStatus().catch(() => {});
-        if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
-        else if (availableConnections.value.length > 0) newProfile();
-      } catch (error) {
-        state.error = error.message;
-      } finally {
-        state.loading = false;
-      }
-    }
-
-    async function persist() {
-      if (state.saving || !state.draft) return;
-      const name = state.draftName.trim();
-      if (!name) {
-        state.error = 'Profile name is required';
-        throw new Error('Profile name is required');
-      }
-      state.saving = true;
-      state.error = '';
-      try {
-        const payload = {
-          name,
-          connection: state.draft.connection,
-          promptPrefix: state.draft.promptPrefix,
-          promptSuffix: state.draft.promptSuffix,
-          lockAspectRatio: state.draft.lockAspectRatio === true,
-          params: paramsPayload()
-        };
-        const data = state.originalName
-          ? await httpApi.updateImagegenProfile(state.originalName, payload)
-          : await httpApi.createImagegenProfile(payload);
-        await loadProfiles();
-        refreshImagegenStatus({ force: true }).catch(() => {});
-        if (data?.profile?.name) selectProfile(data.profile.name);
-      } catch (error) {
-        state.error = error.message;
-        throw error;
-      } finally {
-        state.saving = false;
-      }
+      changeImagegenProfileConnection(event.target.value);
     }
 
     async function remove() {
       if (!state.originalName || state.deleting) return;
       if (!window.confirm(`Delete profile "${state.originalName}"?`)) return;
-      state.deleting = true;
-      state.error = '';
-      try {
-        await httpApi.deleteImagegenProfile(state.originalName);
-        await loadProfiles();
-        refreshImagegenStatus({ force: true }).catch(() => {});
-        if (state.profiles.length > 0) selectProfile(state.profiles[0].name);
-        else newProfile();
-      } catch (error) {
-        state.error = error.message;
-      } finally {
-        state.deleting = false;
-      }
+      const deleted = await deleteImagegenProfile();
+      if (deleted) root().persistImagegenProfileSelection(state.originalName);
     }
 
-    onMounted(load);
+    function fieldPin(path) {
+      return state.originalName ? imagegenProfilePinId(path) : '';
+    }
 
     return {
       state,
@@ -412,16 +270,17 @@ export default {
       newProfile,
       changeConnection,
       editor,
-      remove
+      remove,
+      fieldPin
     };
   },
   template: `
     <div class="imagegen-profiles">
-      <p v-if="state.loading" class="muted">Loading image generation profiles...</p>
+      <p v-if="state.error" class="error">{{ state.error }}</p>
+      <p v-if="state.loading">Loading image generation profiles...</p>
       <empty-state v-else-if="!state.providers.length" icon="icon-tab-extensions">No image generation provider extensions are enabled.<template #hint>Enable one in the Extensions tab first.</template></empty-state>
       <empty-state v-else-if="!state.connections.length" icon="icon-tab-connections">No image generation connections.<template #hint>Create one in Settings > Image generation > Connections first.</template></empty-state>
       <template v-else>
-        <p v-if="state.error" class="error">{{ state.error }}</p>
         <div class="imagegen-panel">
           <div class="ui-card imagegen-profile-toolbar">
             <select :value="state.selectedName" aria-label="Image generation profile" @change="onSelect">
@@ -447,12 +306,18 @@ export default {
 
             <h3 class="section-heading imagegen-section-title">Prompt</h3>
             <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
-              <span class="settings-field-head"><span>Prompt prefix</span></span>
+              <span class="settings-field-head">
+                <span>Prompt prefix</span>
+                <quick-pin v-if="state.originalName" :setting-id="fieldPin('promptPrefix')" label="Prompt prefix"></quick-pin>
+              </span>
               <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
               <small>Added before the generated image prompt.</small>
             </label>
             <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
-              <span class="settings-field-head"><span>Prompt suffix</span></span>
+              <span class="settings-field-head">
+                <span>Prompt suffix</span>
+                <quick-pin v-if="state.originalName" :setting-id="fieldPin('promptSuffix')" label="Prompt suffix"></quick-pin>
+              </span>
               <textarea v-model="state.draft.promptSuffix" rows="3" placeholder="Text appended to every prompt" aria-label="Prompt suffix"></textarea>
               <small>Added after the generated image prompt.</small>
             </label>
@@ -464,6 +329,7 @@ export default {
                 :key="field.name"
                 v-model="state.draft.params[field.name]"
                 :field="field"
+                :pin-id="fieldPin('params.' + field.name)"
                 :changed="editor.changed(['draft', 'params', field.name])"
               ></imagegen-field>
             </template>
@@ -476,6 +342,7 @@ export default {
                   <span class="settings-option-title">Lock aspect ratio</span>
                   <span class="settings-option-description">Ignore aspect ratio overrides from the IMG tab and extensions. Every generation uses the width and height above.</span>
                 </span>
+                <quick-pin v-if="state.originalName" :setting-id="fieldPin('lockAspectRatio')" label="Lock aspect ratio"></quick-pin>
               </label>
             </template>
           </template>

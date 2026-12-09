@@ -2,7 +2,7 @@ import { api as httpApi } from '../http.js';
 import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS, normalizeMergeSettings } from '../merge-settings.js';
 import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
-import { QUICK_PIN_PREFIX, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
+import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
 import { findSettingField } from '../setting-fields.js';
 import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
 import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
@@ -120,6 +120,35 @@ export const quickSettingsMethods = {
     if (!provider) return [];
     const data = await httpApi.providerModels(provider.id, {});
     return Array.isArray(data.models) ? data.models : [];
+  },
+  async setQuickSelection(entry, event) {
+    const value = event.target.value;
+    let changed = false;
+    if (entry.group === 'connection') changed = await this.setQuickConnection(value);
+    else if (entry.group === 'context') changed = await this.setQuickContext(value);
+    else if (entry.group === 'template') changed = this.setQuickTemplate(value);
+    if (!changed) event.target.value = entry.value;
+  },
+  async setQuickConnection(id) {
+    const provider = this.providers.find(item => item.id === id);
+    if (!provider || provider.id === this.activeProviderId) return false;
+    await this.selectProviderConnection(provider);
+    return this.activeProviderId === id;
+  },
+  async setQuickContext(name) {
+    if (!name || name === this.contextOriginalName) return false;
+    if (this.contextHasChanges && !window.confirm('Discard unsaved changes?')) return false;
+    if (!this.selectContext(name)) return false;
+    await this.persistContexts();
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+    return true;
+  },
+  setQuickTemplate(id) {
+    if (!id || id === this.instructTemplateActiveId) return false;
+    if (!this.confirmInstructTemplateDiscard()) return false;
+    this.editInstructTemplate(id);
+    this.setActiveInstructTemplate(id);
+    return true;
   },
   setQuickModel(value) {
     const provider = this.quickActiveProvider;
@@ -432,6 +461,46 @@ export const quickSettingsComputed = {
           description: active ? description : `${description} Not active in the current mode.`.trim(),
           unit: found.field.unit || '',
           value: found.settings.value(extension.path)
+        });
+        continue;
+      }
+      if (id === QUICK_SELECTION_PINS.connection) {
+        if (this.providers.length === 0) continue;
+        entries.push({
+          id,
+          kind: 'selection',
+          group: 'connection',
+          label: 'Connection',
+          description: 'The connection new requests use. Request type routes still override it.',
+          value: provider?.id || this.providers[0].id,
+          options: this.providers.map(item => ({ id: item.id, label: item.id }))
+        });
+        continue;
+      }
+      if (id === QUICK_SELECTION_PINS.context) {
+        entries.push({
+          id,
+          kind: 'selection',
+          group: 'context',
+          label: 'Context',
+          description: 'The context builder used to assemble prompts.',
+          value: this.contextActive,
+          options: this.contexts.map(item => ({ id: item.name, label: item.name }))
+        });
+        continue;
+      }
+      if (id === QUICK_SELECTION_PINS.template) {
+        entries.push({
+          id,
+          kind: 'selection',
+          group: 'template',
+          label: 'Template',
+          description: 'The instruct template text completion backends use.',
+          value: this.instructTemplateActiveId,
+          options: this.instructTemplates.map(item => ({
+            id: item.id,
+            label: item.builtin ? `${item.name} (built-in)` : item.name
+          }))
         });
         continue;
       }

@@ -26,6 +26,9 @@
               <input v-else type="number" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :value="entry.value" :aria-label="entry.label" @change="commitQuickCore(entry, $event)">
             </template>
             <settings-control v-else-if="entry.kind === 'extension' && entry.field.type !== 'boolean'" :field="entry.field" :value="entry.value" :settings="entry.settings" surface="quick" @update:model-value="setQuickExtension(entry, $event)"></settings-control>
+            <select v-else-if="entry.kind === 'selection'" class="quick-select" :value="entry.value" :aria-label="entry.label" @change="setQuickSelection(entry, $event)">
+              <option v-for="option in entry.options" :key="option.id" :value="option.id">{{ option.label }}</option>
+            </select>
             <editable-picker v-else-if="entry.kind === 'model'" :model-value="entry.value" :load-options="loadQuickProviderModelOptions" :source-key="quickModelSourceKey" :can-refresh="quickActiveProviderSupportsModelListing" placeholder="Server default" input-label="Model" @update:model-value="setQuickModel" @commit="flushQuickModel" @error="showError($event, 'Models not loaded')"></editable-picker>
             <segmented-control v-else-if="entry.kind === 'merge'" :model-value="entry.value" :options="entry.options" :label="entry.label" class="quick-segmented" @update:model-value="setQuickMerge(entry.part, $event)"></segmented-control>
             <slider-input v-else-if="entry.kind === 'timeout'" :model-value="entry.value" :min="entry.min" :max="entry.max" :step="1" unit="s" placeholder="none" :input-label="entry.label" @update:model-value="setQuickTimeout"></slider-input>

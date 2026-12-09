@@ -74,6 +74,19 @@
   opacity: 0.6;
 }
 
+.connection-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-right: 0.45rem;
+}
+
+.connection-list-head .settings-category-heading {
+  margin-right: 0;
+  padding-right: 0;
+}
+
 .settings-category {
   width: 100%;
   padding: 0.55rem 0.7rem;
@@ -378,6 +391,11 @@
 .quick-segmented {
   flex-wrap: wrap;
   margin-top: 0;
+}
+
+.quick-select {
+  width: 100%;
+  min-width: 0;
 }
 
 .parameter-group-head {

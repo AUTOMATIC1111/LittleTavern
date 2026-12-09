@@ -225,6 +225,7 @@ export function quickCoreSetting(id) {
 }
 
 export const QUICK_PIN_PREFIX = Object.freeze({
+  active: 'conn:active',
   model: 'conn:model',
   timeout: 'conn:timeout',
   adjacent: 'conn:merge:adjacent',
@@ -232,6 +233,12 @@ export const QUICK_PIN_PREFIX = Object.freeze({
   param: 'conn:param:',
   extras: 'conn:extras',
   extension: 'ext:'
+});
+
+export const QUICK_SELECTION_PINS = Object.freeze({
+  connection: QUICK_PIN_PREFIX.active,
+  context: 'context:active',
+  template: 'tmpl:active'
 });
 
 export function extensionPinId(extensionId, path) {
@@ -251,6 +258,7 @@ export function quickParamPinId(name) {
 }
 
 const CONNECTION_LABELS = Object.freeze({
+  [QUICK_PIN_PREFIX.active]: 'Connection',
   [QUICK_PIN_PREFIX.model]: 'Model',
   [QUICK_PIN_PREFIX.timeout]: 'Timeout',
   [QUICK_PIN_PREFIX.adjacent]: 'Adjacent messages from same role',
@@ -258,10 +266,16 @@ const CONNECTION_LABELS = Object.freeze({
   [QUICK_PIN_PREFIX.extras]: 'Extra parameters'
 });
 
+const SELECTION_LABELS = Object.freeze({
+  [QUICK_SELECTION_PINS.context]: 'Context',
+  [QUICK_SELECTION_PINS.template]: 'Template'
+});
+
 export function quickPinLabel(id, fallback = '') {
   const core = quickCoreSetting(id);
   if (core) return core.label;
   if (CONNECTION_LABELS[id]) return CONNECTION_LABELS[id];
+  if (SELECTION_LABELS[id]) return SELECTION_LABELS[id];
   if (typeof id === 'string' && id.startsWith(QUICK_PIN_PREFIX.param)) {
     return id.slice(QUICK_PIN_PREFIX.param.length);
   }

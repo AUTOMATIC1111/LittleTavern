@@ -30,6 +30,7 @@ import { chatMethods, chatComputed, chatWatch } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
+import { imagegenProfileMethods } from './app/imagegen-profiles.js';
 import { templatesMethods, templatesComputed } from './app/templates.js';
 
 function stripLeadingBlankLines(text) {
@@ -67,6 +68,7 @@ export const appOptions = {
       archivedChatRetentionDays: 7,
       customCss: '',
       personaId: '',
+      imagegenProfile: '',
       actionButtons: { order: [], placements: {} },
       toastDuration: 3.5,
       toastAnimation: 120,
@@ -532,6 +534,7 @@ export const appOptions = {
     ...generationMethods,
     ...filesMethods,
     ...quickSettingsMethods,
+    ...imagegenProfileMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },

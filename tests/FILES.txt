@@ -31,6 +31,7 @@ fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-bre
 fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
 imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, per-request seed and batch size overrides with provider limits, aspect ratio fitting and profile locks, and generation tests
 imagegen-status.test.js: client image generation status freshness and forced refresh tests
+imagegen-profile-editor.test.js: shared image generation profile editor field registration, quick path commits, value clamping, selection, and new profile drafts
 character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 character-settings.test.js: per-character settings read, save, and serialized update tests
 app-tools.test.js: tool group four-state selection, individual group per-tool selection, and override request tests

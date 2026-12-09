@@ -49,6 +49,7 @@ function uiSettingsPayload(settings) {
     archivedChatRetentionDays: settings.archivedChatRetentionDays,
     customCss: settings.customCss,
     personaId: settings.personaId,
+    imagegenProfile: settings.imagegenProfile || '',
     actionButtons: settings.actionButtons || { order: [], placements: {} },
     toastDuration: settings.toastDuration,
     toastAnimation: settings.toastAnimation,
@@ -93,7 +94,10 @@ export const settingsMethods = {
       this.toastPanelOpen = false;
       this.rightExtensionPanelId = '';
     }
-    if (this.sidebarTab === 'quick') this.ensureBackendInfo().catch(() => {});
+    if (this.sidebarTab === 'quick') {
+      this.ensureBackendInfo().catch(() => {});
+      this.ensureImagegenProfileEditor().catch(() => {});
+    }
   },
   settlePanelState() {
     this.panelStateSettled = true;
@@ -602,7 +606,10 @@ export const settingsMethods = {
     } else {
       this.chatPanelOpen = true;
       this.sidebarTab = id;
-      if (id === 'quick') this.ensureBackendInfo().catch(() => {});
+      if (id === 'quick') {
+        this.ensureBackendInfo().catch(() => {});
+        this.ensureImagegenProfileEditor().catch(() => {});
+      }
       if (this.isSmallScreen()) {
         this.characterPanelOpen = false;
         this.personaPanelOpen = false;
