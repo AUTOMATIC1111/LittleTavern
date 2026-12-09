@@ -284,7 +284,7 @@ class StdioTransport {
       child.stdin.end();
     } catch {}
     if (process.platform === 'win32' && child.pid) {
-      execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], () => {});
+      execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
       return;
     }
     const pid = child.pid;
