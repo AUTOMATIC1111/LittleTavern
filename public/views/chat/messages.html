@@ -97,13 +97,14 @@
                   <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                   <div v-if="part.draft" v-html="part.draft"></div>
                 </div>
-                <component v-else-if="part.type === 'tool' && (!part.hidden || part.pending) && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
-                <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                <component v-else-if="part.type === 'tool' && (!toolPartHidden(part) || part.pending) && resolveToolBody(part, message, index)" :is="resolveToolBody(part, message, index)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message="message" :index="index" :message-number="index"></component>
+                <div v-else-if="part.type === 'tool' && !toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                   <div class="message-tool-head">
                     <span class="message-tool-name">{{ part.name }}</span>
                     <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                    <button v-if="toolResultLong(part)" type="button" class="btn btn-ghost btn-sm message-tool-toggle" @click="toggleToolResult(index, part, partIndex)">{{ toolResultToggleLabel(part, index, partIndex) }}</button>
                   </div>
-                  <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                  <div v-if="toolResultShown(part, index, partIndex)" class="markdown-content message-tool-result" v-html="renderMarkdown(toolResultShown(part, index, partIndex))"></div>
                 </div>
                 <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
                   <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">
@@ -127,13 +128,14 @@
               <template v-if="messageBodyPartAware(segment.message, index) && messageParts(segment.message)">
                 <template v-for="(part, partIndex) in messageParts(segment.message)" :key="partIndex">
                   <component v-if="part.type === 'text'" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index" :part="part" :part-index="partIndex"></component>
-                  <component v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
-                  <div v-else-if="part.type === 'tool' && part.inline !== true && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                  <component v-else-if="part.type === 'tool' && part.inline !== true && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                  <div v-else-if="part.type === 'tool' && part.inline !== true && !toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                     <div class="message-tool-head">
                       <span class="message-tool-name">{{ part.name }}</span>
                       <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                      <button v-if="toolResultLong(part)" type="button" class="btn btn-ghost btn-sm message-tool-toggle" @click="toggleToolResult(index, part, partIndex)">{{ toolResultToggleLabel(part, index, partIndex) }}</button>
                     </div>
-                    <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                    <div v-if="toolResultShown(part, index, partIndex)" class="markdown-content message-tool-result" v-html="renderMarkdown(toolResultShown(part, index, partIndex))"></div>
                   </div>
                   <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
                 </template>
@@ -141,13 +143,14 @@
               <template v-else-if="messageParts(segment.message)">
                 <template v-for="(part, partIndex) in messageParts(segment.message)" :key="partIndex">
                   <component v-if="part.type === 'text' && partIndex === firstTextPartIndex(segment.message)" :is="resolveMessageBody(segment.message, index)" :message="segment.message" :index="index"></component>
-                  <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
-                  <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                  <component v-else-if="part.type === 'tool' && !toolPartHidden(part) && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                  <div v-else-if="part.type === 'tool' && !toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                     <div class="message-tool-head">
                       <span class="message-tool-name">{{ part.name }}</span>
                       <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                      <button v-if="toolResultLong(part)" type="button" class="btn btn-ghost btn-sm message-tool-toggle" @click="toggleToolResult(index, part, partIndex)">{{ toolResultToggleLabel(part, index, partIndex) }}</button>
                     </div>
-                    <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                    <div v-if="toolResultShown(part, index, partIndex)" class="markdown-content message-tool-result" v-html="renderMarkdown(toolResultShown(part, index, partIndex))"></div>
                   </div>
                   <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
                 </template>
@@ -160,13 +163,14 @@
                   <div class="markdown-content reasoning-body" v-html="renderPartText(part)"></div>
                 </div>
                 <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="renderPartText(part)"></div>
-                <component v-else-if="part.type === 'tool' && !part.hidden && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="segment.message" :index="index" :message-number="index"></component>
-                <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+                <component v-else-if="part.type === 'tool' && !toolPartHidden(part) && resolveToolBody(part, segment.message, index)" :is="resolveToolBody(part, segment.message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="segment.message" :index="index" :message-number="index"></component>
+                <div v-else-if="part.type === 'tool' && !toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                   <div class="message-tool-head">
                     <span class="message-tool-name">{{ part.name }}</span>
                     <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                    <button v-if="toolResultLong(part)" type="button" class="btn btn-ghost btn-sm message-tool-toggle" @click="toggleToolResult(index, part, part.displayIndex ?? partIndex)">{{ toolResultToggleLabel(part, index, part.displayIndex ?? partIndex) }}</button>
                   </div>
-                  <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                  <div v-if="toolResultShown(part, index, part.displayIndex ?? partIndex)" class="markdown-content message-tool-result" v-html="renderMarkdown(toolResultShown(part, index, part.displayIndex ?? partIndex))"></div>
                 </div>
                 <message-images v-if="part.type === 'tool' && inlineImages(part, segment.message).length" :images="inlineImages(part, segment.message)" :message-index="index"></message-images>
               </template>
@@ -235,13 +239,14 @@
                 <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
                 <div v-if="part.draft" v-html="part.draft"></div>
               </div>
-              <component v-else-if="part.type === 'tool' && (!part.hidden || part.pending) && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message-number="messages.length"></component>
-              <div v-else-if="part.type === 'tool' && !part.hidden" class="message-tool" :class="{ 'tool-error': part.error }">
+              <component v-else-if="part.type === 'tool' && (!toolPartHidden(part) || part.pending) && resolveToolBody(part, null, messages.length)" :is="resolveToolBody(part, null, messages.length)" :part="part" :part-index="part.streamingIndex ?? partIndex" :message-number="messages.length"></component>
+              <div v-else-if="part.type === 'tool' && !toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                 <div class="message-tool-head">
                   <span class="message-tool-name">{{ part.name }}</span>
                   <span class="message-tool-args">{{ toolArgumentsText(part) }}</span>
+                  <button v-if="toolResultLong(part)" type="button" class="btn btn-ghost btn-sm message-tool-toggle" @click="toggleToolResult(messages.length, part, partIndex)">{{ toolResultToggleLabel(part, messages.length, partIndex) }}</button>
                 </div>
-                <div class="markdown-content message-tool-result" v-html="renderMarkdown(part.display || part.result || part.error)"></div>
+                <div v-if="toolResultShown(part, messages.length, partIndex)" class="markdown-content message-tool-result" v-html="renderMarkdown(toolResultShown(part, messages.length, partIndex))"></div>
               </div>
               <div v-if="part.type === 'tool' && part.images && part.images.length" class="message-images">
                 <div v-for="(image, imageIndex) in part.images" :key="imageIndex" class="message-image">

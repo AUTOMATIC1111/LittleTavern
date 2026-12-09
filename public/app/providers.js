@@ -10,16 +10,10 @@ export const providersMethods = {
     return paramsChanged(raw, stored);
   },
   async ensureBackendInfo() {
-    if (!this.backendsLoaded) {
-      try {
-        await this.loadBackends();
-      } catch {}
-    }
-    if (!this.providersLoaded) {
-      try {
-        await this.loadProviders();
-      } catch {}
-    }
+    const tasks = [];
+    if (!this.backendsLoaded) tasks.push(this.loadBackends().catch(() => {}));
+    if (!this.providersLoaded) tasks.push(this.loadProviders().catch(() => {}));
+    await Promise.all(tasks);
   },
   async loadBackends() {
     try {

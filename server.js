@@ -1434,6 +1434,14 @@ async function serveStyles(request, response) {
   sendBuffer(response, 200, Buffer.from(css, 'utf8'), headers);
 }
 
+async function extensionPreloadTags() {
+  const manifests = await listExtensionManifests();
+  return manifests
+    .filter(manifest => manifest.hasClient)
+    .map(manifest => `<link rel="modulepreload" href="/extensions/${encodeURIComponent(manifest.directory)}/client.js?v=${encodeURIComponent(manifest.version)}" fetchpriority="low">`)
+    .join('\n');
+}
+
 async function serveIndex(request, response) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     sendJson(response, 405, { error: 'Method not allowed' });
@@ -1451,19 +1459,24 @@ async function serveIndex(request, response) {
     throw error;
   }
 
+  const preload = await extensionPreloadTags();
+  const html = preload ? page.html.replace('</head>', `${preload}\n</head>`) : page.html;
+  const etag = preload
+    ? `W/"${createHash('sha1').update(page.etag).update(preload).digest('base64url')}"`
+    : page.etag;
   const headers = {
     'Content-Type': MIME_TYPES['.html'],
     'Cache-Control': 'no-cache',
     Vary: 'Accept-Encoding',
-    ETag: page.etag,
+    ETag: etag,
     'X-Content-Type-Options': 'nosniff'
   };
-  if (etagMatches(request, page.etag)) {
+  if (etagMatches(request, etag)) {
     response.writeHead(304, headers);
     response.end();
     return;
   }
-  sendBuffer(response, 200, Buffer.from(page.html, 'utf8'), headers);
+  sendBuffer(response, 200, Buffer.from(html, 'utf8'), headers);
 }
 
 const FONT_FILE = /^\/api\/fonts\/([a-z0-9][a-z0-9._-]{0,199})$/;

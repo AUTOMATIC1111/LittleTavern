@@ -199,8 +199,9 @@ test('keeps tool ids stable when another server claims the same tool name', () =
   const collided = buildToolEntries(alpha, [tool], new Set(), new Set(['search']))[0];
   const other = buildToolEntries(beta, [tool])[0];
 
-  assert.equal(alone.name, 'search');
+  assert.equal(alone.name, 'alpha_search');
   assert.equal(collided.name, 'alpha_search');
+  assert.equal(other.name, 'beta_search');
   assert.equal(alone.id, 'mcp-user-alpha-search');
   assert.equal(collided.id, 'mcp-user-alpha-search');
   assert.equal(other.id, 'mcp-user-beta-search');
@@ -328,7 +329,8 @@ test('registers discovered MCP tools and calls them through the server', async (
     await handle.module.toolsReady();
     const tool = registeredTools.find(item => item.id === 'mcp-user-fake-echo_text');
     assert.ok(tool);
-    assert.equal(tool.name, 'echo_text');
+    assert.equal(tool.name, 'fake_echo_text');
+    assert.equal(tool.hidden, true);
     assert.equal(tool.group.id, 'mcp-user-fake');
     assert.equal(tool.group.name, 'Fake');
     assert.equal(tool.group.individual, true);

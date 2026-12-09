@@ -145,6 +145,24 @@ function composePartId(part, code) {
 
 export async function setup(api, extension) {
   const player = createStrudelPlayer(`${BASE}/library`, `${BASE}/soundfonts`);
+  let warmRequested = false;
+  let warmTimer = 0;
+  let warmIdle = 0;
+  const requestWarm = () => {
+    if (warmRequested) return;
+    warmRequested = true;
+    const run = () => {
+      warmIdle = 0;
+      warmTimer = 0;
+      void player.prepare().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      warmIdle = window.requestIdleCallback(run, { timeout: 2000 });
+    } else {
+      warmTimer = window.setTimeout(run, 1000);
+    }
+  };
+  window.addEventListener('pointerdown', requestWarm, { once: true, capture: true });
   let stored = {};
   let toolDispose = null;
   let loadTimer = 0;
@@ -165,10 +183,13 @@ export async function setup(api, extension) {
   }
 
   let cardSoundConfig = normalizeCardSoundConfig(null);
+  let initialSounds = null;
   try {
-    cardSoundConfig = normalizeCardSoundConfig(await requestJson('/card-sounds'));
+    const setup = await requestJson('/setup');
+    cardSoundConfig = normalizeCardSoundConfig(setup?.cardSounds);
+    initialSounds = setup?.sounds || null;
   } catch (error) {
-    console.error('Failed to load Strudel card sound settings', error);
+    console.error('Failed to load Strudel setup', error);
   }
 
   let cardConfigWrite = Promise.resolve();
@@ -569,7 +590,8 @@ export async function setup(api, extension) {
 
   async function loadSounds() {
     try {
-      const payload = await requestJson('/sounds');
+      const payload = initialSounds || await requestJson('/sounds');
+      initialSounds = null;
       state.error = '';
       applyPayload(payload);
     } catch (error) {
@@ -1753,6 +1775,9 @@ export async function setup(api, extension) {
       refreshCardSounds();
       stopPillSounds();
     }),
+    api.events.on('chatRevealed', () => {
+      requestWarm();
+    }),
     api.events.on('chatClosed', () => {
       chatMessages = [];
       refreshChatSounds();
@@ -1775,11 +1800,13 @@ export async function setup(api, extension) {
   refreshChatSounds();
   refreshCardSounds();
   startCodeBlockActions();
-  void player.prepare().catch(() => {});
 
   return () => {
     disposeCodeBlockActions();
     if (loadTimer) clearTimeout(loadTimer);
+    if (warmTimer) clearTimeout(warmTimer);
+    if (warmIdle) window.cancelIdleCallback?.(warmIdle);
+    window.removeEventListener('pointerdown', requestWarm, { capture: true });
     if (toolDispose) toolDispose();
     stopVolumeWatch();
     stopAll();

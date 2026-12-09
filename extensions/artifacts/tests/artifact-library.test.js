@@ -265,6 +265,10 @@ test('caches the catalog and rebuilds when the source changes', async () => {
     assert.equal(first.skins, 1);
     assert.equal(JSON.parse(first.json).skins[0].className, 'note-a');
     assert.match(first.etag, /^"[0-9a-f]{16}"$/);
+    assert.equal(JSON.parse(first.summaryJson).skins, undefined);
+    assert.deepEqual(JSON.parse(first.summaryJson).tags, ['white']);
+    assert.equal(JSON.parse(first.skinsJson).skins[0].className, 'note-a');
+    assert.notEqual(first.summaryEtag, first.skinsEtag);
 
     const cached = await getArtifactCatalog(root);
     assert.equal(cached, first);
@@ -281,6 +285,7 @@ test('caches the catalog and rebuilds when the source changes', async () => {
     assert.notEqual(second, first);
     assert.equal(second.skins, 2);
     assert.notEqual(second.etag, first.etag);
+    assert.notEqual(second.skinsEtag, first.skinsEtag);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

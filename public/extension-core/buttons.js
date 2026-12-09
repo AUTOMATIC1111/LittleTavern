@@ -1,6 +1,7 @@
+import { byDeclaredOrder } from '../primitives.js';
+
 export const CHATBOX_DROPDOWN_ID = 'core.chatbox-dropdown';
 export const MESSAGE_DROPDOWN_ID = 'core.message-dropdown';
-
 export const ACTION_PLACEMENTS = new Set(['chatbox', 'chatboxMenu', 'message', 'messageMenu', 'hidden']);
 
 const CHATBOX_PLACEMENTS = new Set(['chatbox', 'message', 'hidden']);
@@ -166,7 +167,7 @@ export function buildActionButtonCatalog(registered, layout) {
     seen.add(id);
     add(item, normalized.placements[id]);
   }
-  const byOrder = catalog.slice().sort((left, right) => left.order - right.order);
+  const byOrder = catalog.slice().sort(byDeclaredOrder);
   for (const item of byOrder) {
     if (seen.has(item.id)) continue;
     seen.add(item.id);

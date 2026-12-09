@@ -111,6 +111,7 @@ function registerServerTools(server, tools) {
       disposers.push(runtimeApi.tools.register({
         id: entry.id,
         name: entry.name,
+        hidden: true,
         description: entry.description || `Run ${entry.originalName} on ${server.name}.`,
         summary: entry.summary || `Run ${entry.originalName} on ${server.name}.`,
         pendingLabel: `Calling ${server.name}`,

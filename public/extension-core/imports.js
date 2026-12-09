@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { byDeclaredOrder } from '../primitives.js';
 
 export const importHandlers = reactive([]);
 
@@ -44,7 +45,7 @@ export function registerImportHandler(handler) {
 }
 
 export async function resolveImportHandler(file) {
-  const ordered = importHandlers.slice().sort((left, right) => left.order - right.order);
+  const ordered = importHandlers.slice().sort(byDeclaredOrder);
 
   for (const handler of ordered) {
     try {

@@ -174,8 +174,7 @@ function sanitizeToolName(value) {
 
 function uniqueToolName(rawName, serverId, used) {
   const base = sanitizeToolName(rawName);
-  if (!used.has(base)) return base;
-  const prefix = serverId.replace(/-/g, '_');
+  const prefix = sanitizeToolName(serverId).replace(/-/g, '_');
   let candidate = `${prefix}_${base}`.slice(0, 64);
   let suffix = 2;
   while (used.has(candidate)) {

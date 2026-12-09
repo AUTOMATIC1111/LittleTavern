@@ -135,8 +135,7 @@ async function loadExtensions(api) {
     }
   }));
 
-  const loaded = [];
-
+  const prepared = [];
   for (const { extension, module } of imported) {
     const disposeTabs = tabsByExtension.get(extension.id) || [];
     if (!module) {
@@ -144,27 +143,32 @@ async function loadExtensions(api) {
       continue;
     }
     const tabState = { alive: true };
+    attachDeclaredTabs(module, extension, tabState);
+    prepared.push({ extension, module, disposeTabs, tabState });
+  }
+
+  const loaded = await Promise.all(prepared.map(async ({ extension, module, disposeTabs, tabState }) => {
     try {
-      attachDeclaredTabs(module, extension, tabState);
       if (typeof module.setup !== 'function') {
         throw new Error('Extension does not export setup');
       }
       const dispose = await module.setup(api, extension);
       enabledExtensionIds.add(extension.id);
-      loaded.push({
+      return {
         ...extension,
         dispose: () => {
           tabState.alive = false;
           for (const disposeTab of disposeTabs) disposeTab();
           if (typeof dispose === 'function') dispose();
         }
-      });
+      };
     } catch (error) {
       tabState.alive = false;
       for (const disposeTab of disposeTabs) disposeTab();
       console.error(`Failed to load extension ${extension.id}`, error);
+      return null;
     }
-  }
+  }));
 
-  return loaded;
+  return loaded.filter(Boolean);
 }

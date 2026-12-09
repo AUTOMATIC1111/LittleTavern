@@ -23,3 +23,11 @@ export function moveItem(list, from, to) {
   list.splice(target, 0, item);
   return target;
 }
+
+export function byDeclaredOrder(left, right) {
+  const order = (left?.order || 0) - (right?.order || 0);
+  if (order !== 0) return order;
+  const leftId = String(left?.id ?? '');
+  const rightId = String(right?.id ?? '');
+  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
+}

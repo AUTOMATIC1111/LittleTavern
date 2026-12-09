@@ -17,12 +17,14 @@ import {
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { extensionsReady } from '../extension-core/loader.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
+import { byDeclaredOrder } from '../primitives.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
 import { registeredTools } from '../extension-core/tools.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
+import { takePrefetchedCard, takePrefetchedChat, takePrefetchedChats } from '../chat-prefetch.js';
 import { assertChatOpen } from './guards.js';
 import { scrollIntent, SCROLL_TO_BOTTOM_DISTANCE } from '../scroll-intent.js';
 import { MarkdownStreamParser } from '../parser.js';
@@ -44,6 +46,10 @@ function ensureChatFonts() {
     })();
   }
   return chatFontsPromise;
+}
+
+export function warmChatFonts() {
+  return ensureChatFonts();
 }
 
 function streamRenderSettings(app) {
@@ -68,7 +74,7 @@ function withSyncedInlineParts(message) {
 
 function applyPromptTransforms(messages, context) {
   let result = messages;
-  const transforms = [...promptTransforms].sort((a, b) => (a.order || 0) - (b.order || 0));
+  const transforms = [...promptTransforms].sort(byDeclaredOrder);
   for (const transform of transforms) {
     try {
       const next = transform.apply(result, context);
@@ -152,6 +158,7 @@ export const chatMethods = {
     this.chatWarnings = [];
     this.messages = [];
     this.savedMessages = null;
+    this.toolResultExpanded = {};
     this.groupAddMode = false;
     this.groupAdding = false;
     this.groupCards = {};
@@ -470,7 +477,10 @@ export const chatMethods = {
     });
   },
   async loadChats(character) {
-    const data = await httpApi.chats(character.id);
+    const prefetched = takePrefetchedChats(character.id);
+    const data = prefetched
+      ? await prefetched.catch(() => httpApi.chats(character.id))
+      : await httpApi.chats(character.id);
     this.chats = data.chats;
     this.archivedChatCount = Math.max(0, Number(data?.archivedCount) || 0);
     if (this.chatsArchiveOpen) await this.loadArchivedChats(character);
@@ -700,8 +710,18 @@ export const chatMethods = {
     const openSeq = ++this.chatOpenSeq;
     const reveal = !this.selectedChat;
     if (reveal) this.chatRevealPending = true;
+    const cardCharacterId = this.selectedCharacter.id;
+    const prefetchedCard = takePrefetchedCard(cardCharacterId);
+    const cardPromise = chat.groupRef
+      ? null
+      : prefetchedCard
+        ? prefetchedCard.catch(() => null)
+        : httpApi.character(cardCharacterId).then(data => data?.character || null).catch(() => null);
     try {
-      const data = await httpApi.chat(this.selectedCharacter.id, chat.name);
+      const prefetched = takePrefetchedChat(this.selectedCharacter.id, chat.name);
+      const data = prefetched
+        ? await prefetched.catch(() => httpApi.chat(this.selectedCharacter.id, chat.name))
+        : await httpApi.chat(this.selectedCharacter.id, chat.name);
       if (openSeq !== this.chatOpenSeq) return false;
       const groupSource = data.groupSource || (chat.groupRef
         ? {
@@ -722,6 +742,7 @@ export const chatMethods = {
       this.chatRevision = data.revision;
       this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
       this.messages = data.messages.map(withSyncedInlineParts);
+      this.toolResultExpanded = {};
       this.draftSpeaker = null;
       await this.loadGroupChats(data.header);
       this.persistedImages = collectMessageImages(this.messages);
@@ -734,10 +755,13 @@ export const chatMethods = {
         if (this.isGroupChat) {
           const migrated = withGroupGreetingSwipes(this.messages, this.groupGreetingSources());
           if (migrated) this.messages = migrated;
-        } else {
-          const card = await this.ensureCharacterCard();
-          const migrated = withGreetingSwipes(this.messages, card);
-          if (migrated) this.messages = migrated;
+        } else if (cardPromise) {
+          const card = await cardPromise;
+          if (card && card.id === cardCharacterId) {
+            this.characterCard = card;
+            const migrated = withGreetingSwipes(this.messages, card);
+            if (migrated) this.messages = migrated;
+          }
         }
       } catch {}
       emitExtensionEvent('chatOpened', {
@@ -791,6 +815,7 @@ export const chatMethods = {
       this.chatRevision = null;
       this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
       this.messages = data.messages.map(withSyncedInlineParts);
+      this.toolResultExpanded = {};
       this.draftSpeaker = null;
       this.draftMessage = '';
       this.groupAddMode = false;
@@ -884,6 +909,11 @@ export const chatMethods = {
       this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(settled.scrollTop);
     }
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (seq === this.chatOpenSeq) emitExtensionEvent('chatRevealed', { chat: this.chatInfo() });
+      }, 0);
+    });
   },
   scrollMessagesToBottom(force = false) {
     if (!this.followChatEnd && !force) return;
@@ -1171,7 +1201,7 @@ export const chatMethods = {
     });
     const instructionPrompts = contextPrompts
       .filter(prompt => prompt.append === true)
-      .sort((left, right) => left.order - right.order);
+      .sort(byDeclaredOrder);
     for (const prompt of (textContinuation ? [] : instructionPrompts)) {
       let included = true;
       if (typeof prompt.include === 'function') {
@@ -1198,7 +1228,7 @@ export const chatMethods = {
     const inlineDefinitions = [];
     const inlinePrompts = contextPrompts
       .filter(prompt => prompt.inline === true)
-      .sort((left, right) => left.order - right.order);
+      .sort(byDeclaredOrder);
     for (const prompt of inlinePrompts) {
       let included = true;
       if (typeof prompt.include === 'function') {

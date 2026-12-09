@@ -35,6 +35,11 @@
   overflow-wrap: anywhere;
 }
 
+.message-tool-toggle {
+  margin-left: auto;
+  align-self: center;
+}
+
 .message-tool-result {
   margin-top: 0.15rem;
   padding: 0.35rem 0.5rem;

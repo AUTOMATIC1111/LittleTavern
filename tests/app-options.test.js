@@ -237,3 +237,60 @@ test('applies text style settings to css variables', () => {
     globalThis.document = previous;
   }
 });
+
+test('hides tool parts whose registered tool is hidden', () => {
+  const ctx = {
+    availableTools: [
+      { name: 'fetch_url', hidden: true },
+      { name: 'visible_tool', hidden: false }
+    ]
+  };
+  const hidden = appOptions.methods.toolPartHidden;
+  assert.equal(hidden.call(ctx, { type: 'tool', name: 'fetch_url' }), true);
+  assert.equal(hidden.call(ctx, { type: 'tool', name: 'visible_tool' }), false);
+  assert.equal(hidden.call(ctx, { type: 'tool', name: 'unknown_tool' }), true);
+  assert.equal(hidden.call(ctx, { type: 'tool', name: 'fetch_url', hidden: true }), true);
+  assert.equal(hidden.call(ctx, { type: 'text', name: 'fetch_url' }), false);
+  assert.equal(hidden.call(ctx, null), false);
+
+  ctx.toolPartHidden = hidden;
+  ctx.extensionToolBodyRenderers = [];
+  const component = { name: 'FetchBody' };
+  ctx.availableTools = [{ name: 'fetch_url', hidden: true, component }];
+  assert.equal(appOptions.methods.resolveToolBody.call(ctx, { type: 'tool', name: 'fetch_url' }, null, 0), null);
+  assert.equal(appOptions.methods.resolveToolBody.call(ctx, { type: 'tool', name: 'fetch_url', pending: true }, null, 0), component);
+
+  const editor = { name: 'ToolEditor' };
+  ctx.extensionToolBodyRenderers = [{ when: (message, index, part) => part.name === 'fetch_url', component: editor }];
+  assert.equal(appOptions.methods.resolveToolBody.call(ctx, { type: 'tool', name: 'fetch_url' }, null, 0), editor);
+
+  const shows = appOptions.methods.inlineToolPartShowsContent;
+  ctx.availableTools = [{ name: 'roll', inline: true, hidden: false }];
+  assert.equal(shows.call(ctx, { type: 'tool', name: 'roll', inline: true }), true);
+  assert.equal(shows.call(ctx, { type: 'tool', name: 'roll', inline: true, hidden: true }), false);
+  assert.equal(shows.call(ctx, { type: 'tool', name: 'gone_tool', inline: true }), false);
+});
+
+test('collapses long tool results until they are shown', () => {
+  const ctx = { toolResultExpanded: {} };
+  for (const name of ['toolResultKey', 'toolResultText', 'toolResultLong', 'toolResultOpen', 'toolResultShown', 'toolResultToggleLabel', 'toggleToolResult']) {
+    ctx[name] = appOptions.methods[name];
+  }
+  const long = { callId: 'a', result: 'x'.repeat(5120) };
+  const short = { callId: 'b', result: 'ok' };
+  const withDisplay = { callId: 'c', display: 'summary', result: 'x'.repeat(9000) };
+
+  assert.equal(appOptions.methods.toolResultText.call(ctx, withDisplay), 'summary');
+  assert.equal(appOptions.methods.toolResultLong.call(ctx, long), true);
+  assert.equal(appOptions.methods.toolResultLong.call(ctx, short), false);
+  assert.equal(appOptions.methods.toolResultShown.call(ctx, long, 3, 1), '');
+  assert.equal(appOptions.methods.toolResultShown.call(ctx, short, 3, 2), 'ok');
+  assert.equal(appOptions.methods.toolResultToggleLabel.call(ctx, long, 3, 1), 'Show 5 KB');
+
+  appOptions.methods.toggleToolResult.call(ctx, 3, long, 1);
+  assert.equal(appOptions.methods.toolResultShown.call(ctx, long, 3, 1), long.result);
+  assert.equal(appOptions.methods.toolResultToggleLabel.call(ctx, long, 3, 1), 'Show less');
+
+  appOptions.methods.toggleToolResult.call(ctx, 3, long, 1);
+  assert.equal(appOptions.methods.toolResultShown.call(ctx, long, 3, 1), '');
+});

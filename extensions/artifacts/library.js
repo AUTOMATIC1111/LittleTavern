@@ -398,6 +398,23 @@ export async function readArtifactLibrary(root = ARTIFACT_SOURCE_ROOT) {
 
 let cache = null;
 
+function collectTags(skins) {
+  const tags = new Set();
+  for (const skin of Array.isArray(skins) ? skins : []) {
+    const value = skin?.tags;
+    const list = Array.isArray(value) ? value : String(value ?? '').split(',');
+    for (const tag of list) {
+      const text = String(tag ?? '').trim();
+      if (text) tags.add(text);
+    }
+  }
+  return [...tags];
+}
+
+function viewEtag(json) {
+  return `"${createHash('sha1').update(json).digest('hex').slice(0, 16)}"`;
+}
+
 export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
   const files = await listSourceFiles(root);
   const signature = await Promise.all(files.map(async file => {
@@ -414,9 +431,27 @@ export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
 
   const library = await readArtifactLibrary(root);
   const json = JSON.stringify({ objects: library.objects, skins: library.skins, tagSynonyms: library.tagSynonyms });
-  const etag = `"${createHash('sha1').update(json).digest('hex').slice(0, 16)}"`;
+  const summaryJson = JSON.stringify({
+    objects: library.objects,
+    tagSynonyms: library.tagSynonyms,
+    tags: collectTags(library.skins)
+  });
+  const skinsJson = JSON.stringify({ skins: library.skins });
   for (const warning of library.warnings) console.warn(`[artifacts] ${warning}`);
 
-  cache = { root, signature, json, body: Buffer.from(json), etag, skins: library.skins.length };
+  cache = {
+    root,
+    signature,
+    json,
+    body: Buffer.from(json),
+    etag: viewEtag(json),
+    skins: library.skins.length,
+    summaryJson,
+    summaryBody: Buffer.from(summaryJson),
+    summaryEtag: viewEtag(summaryJson),
+    skinsJson,
+    skinsBody: Buffer.from(skinsJson),
+    skinsEtag: viewEtag(skinsJson)
+  };
   return cache;
 }

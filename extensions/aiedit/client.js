@@ -209,7 +209,6 @@ export function createComponent(api, settings = null) {
           this.loadedCharacterId = characterId;
           this.timeline = timelineFromConversation(this.conversation);
           this.scrollChat(true);
-          await this.loadVision();
         } catch (error) {
           if (token === this.loadToken) this.error = error.message;
         } finally {

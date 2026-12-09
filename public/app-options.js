@@ -26,7 +26,7 @@ import { imagesMethods, imagesComputed } from './app/images.js';
 import { contextMethods, contextComputed, contextWatch } from './app/context.js';
 import { settingsMethods, settingsComputed } from './app/settings.js';
 import { charactersMethods, charactersComputed, charactersWatch } from './app/characters.js';
-import { chatMethods, chatComputed, chatWatch } from './app/chat.js';
+import { chatMethods, chatComputed, chatWatch, warmChatFonts } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
@@ -34,6 +34,9 @@ import { imagegenProfileMethods } from './app/imagegen-profiles.js';
 import { templatesMethods, templatesComputed } from './app/templates.js';
 import { shortcutsMethods, shortcutsWatch } from './app/shortcuts.js';
 import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
+import { prefetchStartup } from './chat-prefetch.js';
+
+const TOOL_RESULT_COLLAPSE = 4000;
 
 function stripLeadingBlankLines(text) {
   return String(text ?? '').replace(/^(?:[ \t]*\r?\n)+/, '');
@@ -138,6 +141,7 @@ export const appOptions = {
       chatLoading: false,
       chatRevealPending: false,
       chatOpenSeq: 0,
+      toolResultExpanded: {},
       followChatEnd: true,
       chatScrollDistance: 0,
       characterCard: null,
@@ -677,6 +681,35 @@ export const appOptions = {
       const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools);
       return this.renderMarkdown(stripLeadingBlankLines(text));
     },
+    toolResultKey(index, part, partIndex) {
+      return `${index}:${part?.streamingIndex ?? partIndex}`;
+    },
+    toolResultText(part) {
+      return String(part?.display || part?.result || part?.error || '');
+    },
+    toolResultLong(part) {
+      return this.toolResultText(part).length > TOOL_RESULT_COLLAPSE;
+    },
+    toolResultOpen(index, part, partIndex) {
+      return this.toolResultExpanded[this.toolResultKey(index, part, partIndex)] === true;
+    },
+    toolResultShown(part, index, partIndex) {
+      const text = this.toolResultText(part);
+      if (text.length <= TOOL_RESULT_COLLAPSE || this.toolResultOpen(index, part, partIndex)) return text;
+      return '';
+    },
+    toolResultToggleLabel(part, index, partIndex) {
+      if (this.toolResultOpen(index, part, partIndex)) return 'Show less';
+      const size = this.toolResultText(part).length;
+      return size >= 1024 ? `Show ${Math.round(size / 1024)} KB` : `Show ${size} chars`;
+    },
+    toggleToolResult(index, part, partIndex) {
+      const key = this.toolResultKey(index, part, partIndex);
+      this.toolResultExpanded = {
+        ...this.toolResultExpanded,
+        [key]: this.toolResultExpanded[key] !== true
+      };
+    },
     renderReasoning(message) {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
     },
@@ -687,10 +720,17 @@ export const appOptions = {
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
       return parts.length > 0 ? parts : null;
     },
+    toolPartHidden(part) {
+      if (!part || part.type !== 'tool') return false;
+      if (part.hidden === true) return true;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      if (!tool) return true;
+      return tool.hidden === true;
+    },
     inlineToolPartShowsContent(part) {
       if (!part || part.type !== 'tool' || part.inline !== true) return true;
       const tool = this.availableTools.find(item => item.name === part.name);
-      const hidden = part.hidden === true || tool?.hidden === true;
+      const hidden = part.hidden === true || !tool || tool.hidden === true;
       if (!hidden) return true;
       if (part.error) return true;
       if (Array.isArray(part.images) && part.images.length > 0) return true;
@@ -987,10 +1027,11 @@ export const appOptions = {
       return this.messageBodyRenderer(message, index)?.component || null;
     },
     resolveToolBody(part, message, index) {
-      if (!part || (part.hidden && !part.pending)) return null;
+      if (!part) return null;
       const renderer = this.extensionToolBodyRenderers.find(item => item.when(message, index, part));
       if (renderer) return renderer.component;
       if (part.error) return null;
+      if (this.toolPartHidden(part) && !part.pending) return null;
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },
@@ -1085,20 +1126,40 @@ export const appOptions = {
         this.user = me.user;
         this.users = users.users;
         if (this.user) {
+          const startupLoads = Promise.all([
+            this.loadContext(),
+            this.loadTools(),
+            this.loadInstructTemplates(),
+            this.ensureBackendInfo()
+          ]);
+          startupLoads.catch(() => {});
           await this.loadUiSettings();
+          warmChatFonts().catch(() => {});
           this.restorePanelState();
           this.restoreCharacterListPrefs();
-          const restoreChat = this.uiSettings.autoLoadLastChat && Boolean(this.readLastChat());
+          const charactersLoaded = this.loadCharacters();
+          charactersLoaded.catch(() => {});
+          const savedChat = this.uiSettings.autoLoadLastChat ? this.readLastChat() : null;
+          const restoreChat = Boolean(savedChat);
           this.chatLoading = restoreChat;
+          if (savedChat) {
+            prefetchStartup(savedChat.characterId, savedChat.name, {
+              chat: () => httpApi.chat(savedChat.characterId, savedChat.name),
+              card: () => httpApi.character(savedChat.characterId).then(data => data?.character || null),
+              chats: () => httpApi.chats(savedChat.characterId)
+            });
+          }
           await declaredTabsReady();
           if (!restoreChat) this.settlePanelState();
           this.loading = false;
           try {
-            await Promise.all([this.loadContext(), this.loadTools(), this.loadCharacters(), this.loadInstructTemplates(), this.ensureBackendInfo()]);
             if (restoreChat) {
+              await charactersLoaded;
               await extensionsReady();
               await this.restoreLastChat();
             }
+            await startupLoads;
+            await charactersLoaded;
           } finally {
             if (restoreChat) {
               this.chatLoading = false;

@@ -20,6 +20,7 @@ import {
   contextPrompts as registeredContextPrompts,
   enabledExtensionIds
 } from '../extension-core/registry.js';
+import { byDeclaredOrder } from '../primitives.js';
 
 function cloneContext(value) {
   return JSON.parse(JSON.stringify(value));
@@ -133,7 +134,7 @@ export const contextMethods = {
   },
   ensureContextBlocks(context) {
     if (!context || !Array.isArray(context.blocks)) return;
-    const definitions = registeredContextBlocks.slice().sort((left, right) => left.order - right.order);
+    const definitions = registeredContextBlocks.slice().sort(byDeclaredOrder);
     for (const definition of definitions) {
       const requires = definition.requires || definition.id.slice(0, definition.id.indexOf('.'));
       const matches = context.blocks.filter(block => block.kind === definition.id || block.id === definition.id);
@@ -771,7 +772,7 @@ export const contextComputed = {
   },
   contextPromptEntries() {
     const entries = Object.entries(this.contextPromptDefinitions).map(([key, definition]) => ({ key, ...definition }));
-    const extensionPrompts = registeredContextPrompts.slice().sort((left, right) => left.order - right.order);
+    const extensionPrompts = registeredContextPrompts.slice().sort(byDeclaredOrder);
     for (const prompt of extensionPrompts) {
       entries.push({
         key: prompt.id,

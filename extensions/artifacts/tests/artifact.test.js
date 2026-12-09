@@ -510,6 +510,51 @@ test('setup registers the tool when the catalog has skins', async () => {
   }
 });
 
+test('registers from the small catalog and applies skins that arrive later', async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async url => {
+    const target = String(url);
+    calls.push(target);
+    if (target.endsWith('/skins')) return { ok: true, json: async () => ({ skins: CATALOG.skins }) };
+    return {
+      ok: true,
+      json: async () => ({ objects: CATALOG.objects, tagSynonyms: CATALOG.tagSynonyms, tags: ['thermal', 'crumpled', 'burnt'] })
+    };
+  };
+  let registered = null;
+  try {
+    const dispose = await setup({
+      tools: {
+        register(value) {
+          registered = value;
+          return () => {};
+        }
+      }
+    });
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /\/catalog$/);
+    assert.match(calls[1], /\/skins$/);
+    assert.equal(registered.name, 'artifact');
+    assert.ok(!registered.description.includes('receipt-thermal'));
+
+    const card = registered.component;
+    const part = { callId: 'late-1', arguments: JSON.stringify({ content: 'receipt: crumpled\nCoffee' }) };
+    const pending = card.computed.artifact.call({ part });
+    assert.equal(pending.skin, '');
+    assert.equal(card.computed.skinsReady.call({}), false);
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const ready = card.computed.artifact.call({ part });
+    assert.equal(ready.skin, 'receipt-crumpled');
+    assert.equal(card.computed.skinsReady.call({}), true);
+    dispose();
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('counts only non-blank artifact body lines for fitting', () => {
   assert.deepEqual(artifactBodyLines('A\n\n   \nB\t\nC'), ['A', 'B\t', 'C']);
   assert.deepEqual(artifactBodyLines(''), []);

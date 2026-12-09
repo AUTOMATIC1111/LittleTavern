@@ -1,8 +1,10 @@
+import { reactive } from 'vue';
 import { DEFAULT_MIN_FONT_SIZE, fitArtifactText, normalizeMinFontSize } from './fit.js';
 import {
   createArtifactResolver,
   describeArtifactObjects,
   describeArtifactTags,
+  normalizeKey,
   objectAliases,
   parseArtifact
 } from './format.js';
@@ -11,7 +13,27 @@ const TOOL_ID = 'artifact';
 const TOOL_NAME = 'artifact';
 const PARAMETER = 'content';
 const CATALOG_URL = '/api/extensions/artifacts/catalog';
+const SKINS_URL = '/api/extensions/artifacts/skins';
 const MAX_STYLE_CHOICES = 10;
+
+function uniqueTagLine(tags) {
+  const found = new Set((Array.isArray(tags) ? tags : []).map(tag => normalizeKey(tag)).filter(Boolean));
+  return [...found].sort((left, right) => left.localeCompare(right)).join(', ');
+}
+
+function createSkinStore(objects, skins, tagSynonyms) {
+  return reactive({
+    ready: skins.length > 0,
+    resolver: createArtifactResolver(objects, skins, tagSynonyms),
+    styles: new Map(skins.map(skin => [skin.className, skin.css]))
+  });
+}
+
+function applySkins(store, objects, skins, tagSynonyms) {
+  store.resolver = createArtifactResolver(objects, skins, tagSynonyms);
+  store.styles = new Map(skins.map(skin => [skin.className, skin.css]));
+  store.ready = true;
+}
 
 function normalizeStyleChoices(value) {
   const number = Number(value);
@@ -137,7 +159,7 @@ function artifactContent(part) {
   return raw;
 }
 
-function createArtifactCard({ aliases, resolver, styles, settings, api }) {
+function createArtifactCard({ aliases, store, settings, api }) {
   return {
     name: 'ArtifactCard',
     props: {
@@ -155,10 +177,15 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
         const content = artifactContent(this.part);
         const parsed = parseArtifact(content, aliases);
         const seed = this.part?.callId || parsed.candidate || parsed.type || '';
-        const ranked = resolver.rank(parsed, seed);
+        const ready = store.ready;
+        if (!ready) return { ...parsed, skin: '', ranked: [] };
+        const ranked = store.resolver.rank(parsed, seed);
         const pinned = typeof this.part?.artifactSkin === 'string' ? this.part.artifactSkin : '';
-        const skin = pinned && styles.has(pinned) ? pinned : resolver.resolve(parsed, seed);
+        const skin = pinned && store.styles.has(pinned) ? pinned : store.resolver.resolve(parsed, seed);
         return { ...parsed, skin, ranked: ranked.classes };
+      },
+      skinsReady() {
+        return store.ready;
       },
       visible() {
         return Boolean(this.artifact.header || this.artifact.body || this.artifact.footer);
@@ -191,7 +218,7 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
       'artifact.skin': {
         immediate: true,
         handler(skin) {
-          injectStyle(skin, styles.get(skin));
+          injectStyle(skin, store.styles.get(skin));
           if (this.$refs?.card) this.queueFit(true);
         }
       },
@@ -277,7 +304,7 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
         this.fitFrame = 0;
       },
       injectChoices() {
-        for (const choice of this.choices) injectStyle(choice.className, styles.get(choice.className));
+        for (const choice of this.choices) injectStyle(choice.className, store.styles.get(choice.className));
       },
       cancelStyleButtonHide() {
         if (this.styleButtonHideTimer) {
@@ -437,7 +464,8 @@ function createArtifactCard({ aliases, resolver, styles, settings, api }) {
     },
     template: `
       <div v-if="visible" class="artifact-message" :class="{ 'artifact-preview': preview }">
-        <div ref="frame" class="artifact-frame" @mouseenter="showStyleButton" @mouseleave="scheduleStyleButtonHide">
+        <div v-if="!skinsReady" class="artifact-placeholder" aria-hidden="true"></div>
+        <div v-else ref="frame" class="artifact-frame" @mouseenter="showStyleButton" @mouseleave="scheduleStyleButtonHide">
           <div ref="card" class="artifact" :class="artifact.skin">
             <div class="artifact__surface">
               <div v-if="artifact.header" class="artifact__header">{{ artifact.header }}</div>
@@ -495,8 +523,10 @@ export function createArtifactTool(catalog, options = {}) {
   const skins = Array.isArray(catalog?.skins) ? catalog.skins : [];
   const tagSynonyms = catalog?.tagSynonyms && typeof catalog.tagSynonyms === 'object' ? catalog.tagSynonyms : {};
   const aliases = objectAliases(objects);
-  const resolver = createArtifactResolver(objects, skins, tagSynonyms);
-  const styles = new Map(skins.map(skin => [skin.className, skin.css]));
+  const store = options.store || createSkinStore(objects, skins, tagSynonyms);
+  const tagLine = Array.isArray(catalog?.tags) && catalog.tags.length
+    ? uniqueTagLine(catalog.tags)
+    : describeArtifactTags(skins);
   const settings = options.settings ?? null;
   const api = options.api ?? null;
 
@@ -505,7 +535,7 @@ export function createArtifactTool(catalog, options = {}) {
     name: TOOL_NAME,
     inline: true,
     blockBreak: true,
-    description: description(describeArtifactObjects(objects), describeArtifactTags(skins)),
+    description: description(describeArtifactObjects(objects), tagLine),
     summary: 'Place an in-world artifact rendered as a themed object in the chat.',
     pendingLabel: 'Placing artifact',
     parameters: {
@@ -520,7 +550,7 @@ export function createArtifactTool(catalog, options = {}) {
       additionalProperties: false
     },
     inlineExample: EXAMPLE,
-    component: createArtifactCard({ aliases, resolver, styles, settings, api }),
+    component: createArtifactCard({ aliases, store, settings, api }),
     preview() {
       return { content: '', display: '' };
     },
@@ -536,6 +566,13 @@ async function fetchCatalog() {
   return response.json();
 }
 
+async function fetchSkins() {
+  const response = await fetch(SKINS_URL, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Artifact skins request failed with ${response.status}`);
+  const payload = await response.json();
+  return Array.isArray(payload?.skins) ? payload.skins : [];
+}
+
 export async function setup(api, extension) {
   let catalog;
   try {
@@ -545,7 +582,12 @@ export async function setup(api, extension) {
     return () => {};
   }
 
-  if (!Array.isArray(catalog?.skins) || catalog.skins.length === 0) return () => {};
+  const objects = Array.isArray(catalog?.objects) ? catalog.objects : [];
+  const skins = Array.isArray(catalog?.skins) ? catalog.skins : [];
+  const tagSynonyms = catalog?.tagSynonyms && typeof catalog.tagSynonyms === 'object' ? catalog.tagSynonyms : {};
+  const tags = Array.isArray(catalog?.tags) ? catalog.tags : null;
+  const hasSkins = skins.length > 0;
+  if (!hasSkins && (!tags || tags.length === 0)) return () => {};
 
   let settings = null;
   if (api.settings?.define && extension?.id) {
@@ -587,7 +629,25 @@ export async function setup(api, extension) {
   const appliedSettings = settings
     ? settings.applied
     : { autoFit: true, minFontSize: DEFAULT_MIN_FONT_SIZE, styleChoices: 0 };
-  const disposers = [api.tools.register(createArtifactTool(catalog, { settings: appliedSettings, api }))];
+  const store = createSkinStore(objects, skins, tagSynonyms);
+  const disposers = [api.tools.register(createArtifactTool(
+    { objects, skins, tags, tagSynonyms },
+    { settings: appliedSettings, api, store }
+  ))];
+
+  let disposed = false;
+  if (!hasSkins) {
+    fetchSkins()
+      .then(list => {
+        if (disposed) return;
+        if (list.length > 0) applySkins(store, objects, list, tagSynonyms);
+        else store.ready = true;
+      })
+      .catch(error => {
+        console.error('Failed to load artifact skins', error);
+        if (!disposed) store.ready = true;
+      });
+  }
 
   if (settings) {
     disposers.push(api.ui.registerSettingsPanel({
@@ -604,6 +664,7 @@ export async function setup(api, extension) {
   }
 
   return () => {
+    disposed = true;
     for (const dispose of disposers) dispose();
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       window.removeEventListener('tavern:freeze', freezeListener);

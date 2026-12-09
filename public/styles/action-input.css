@@ -5,10 +5,8 @@
 
 .action-input-scroll {
   display: flow-root;
-}
-
-.action-input-scroll.is-scrolling {
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .action-input-spacer {

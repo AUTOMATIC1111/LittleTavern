@@ -82,6 +82,8 @@ sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt ord
 extension-tabs.test.js: manifest-declared tabs, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
 file-drop.test.js: dropped file handler registry, drag listeners, hovered target, drop zones, and character card file detection tests
 chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
+chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
+primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id
 generation-runner.test.js: streamed round metadata, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
 styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
 support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers

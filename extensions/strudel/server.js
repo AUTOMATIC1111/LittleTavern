@@ -94,6 +94,12 @@ export function startup() {
 }
 
 export default async function handle({ method, path: routePath, dataDir, readJson }) {
+  if (routePath === '/setup' || routePath === '/setup/') {
+    if (method !== 'GET') throw httpError(405, 'Method not allowed');
+    const [cardSounds, sounds] = await Promise.all([readCardSoundConfig(dataDir), soundsPayload(dataDir)]);
+    return { json: { cardSounds, sounds } };
+  }
+
   if (routePath === '/card-sounds' || routePath === '/card-sounds/') {
     if (method === 'GET') {
       return { json: await readCardSoundConfig(dataDir) };

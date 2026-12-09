@@ -3,11 +3,12 @@ import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
 import { inlineMacroPlaceholder } from '../inline-tools.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, composerPlaceholders, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
+import { byDeclaredOrder } from '../primitives.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
 import { assertChatOpen, assertChatWritable } from './guards.js';
 
 function byOrder(list) {
-  return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
+  return [...list].sort(byDeclaredOrder);
 }
 
 function fallbackToolDescription(tool) {

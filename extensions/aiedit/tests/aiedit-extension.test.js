@@ -819,9 +819,10 @@ test('attaches the avatar only when vision is available and enabled', async () =
       avatarUrl: 'data:image/png;base64,AAAA'
     });
     await app.loadState();
-    assert.equal(app.vision, true);
+    assert.equal(harness.requests('GET', '/api/vision-support').length, 0);
     app.input = 'Describe the avatar.';
     await app.send();
+    assert.equal(app.vision, true);
     const request = harness.requests('POST', '/api/generate')[0];
     const content = request.json.messages[1].content;
     assert.ok(Array.isArray(content));

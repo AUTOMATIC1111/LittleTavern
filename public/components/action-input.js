@@ -25,7 +25,9 @@ export default {
   emits: ['update:modelValue', 'enter'],
   data() {
     return {
-      scrolling: false
+      actionWidth: 0,
+      actionHeight: 0,
+      scrollbarWidth: 0
     };
   },
   watch: {
@@ -39,18 +41,17 @@ export default {
     this.$refs.editor.textContent = String(this.modelValue ?? '');
     this.layout();
     if (typeof ResizeObserver === 'function') {
-      this.observer = new ResizeObserver(() => this.layout());
-      this.observer.observe(this.$refs.scroller);
-      this.observer.observe(this.$refs.editor);
-      this.observer.observe(this.$refs.actions);
+      this.actionObserver = new ResizeObserver(() => this.measureActions());
+      this.actionObserver.observe(this.$refs.actions);
+      this.scrollObserver = new ResizeObserver(() => this.updateScrolling());
+      this.scrollObserver.observe(this.$refs.scroller);
     }
   },
-  updated() {
-    this.layout();
-  },
   beforeUnmount() {
-    this.observer?.disconnect();
-    this.observer = null;
+    this.actionObserver?.disconnect();
+    this.actionObserver = null;
+    this.scrollObserver?.disconnect();
+    this.scrollObserver = null;
   },
   methods: {
     focus() {
@@ -114,23 +115,29 @@ export default {
       this.onInput();
     },
     layout() {
-      this.measureActions();
       this.updateScrolling();
+      this.measureActions();
     },
     measureActions() {
       const actions = this.$refs.actions;
       const spacer = this.$refs.spacer;
       if (!actions || !spacer) return;
-      spacer.style.width = `${actions.offsetWidth}px`;
-      spacer.style.height = `${actions.offsetHeight}px`;
+      const width = actions.offsetWidth;
+      const height = actions.offsetHeight;
+      if (width === this.actionWidth && height === this.actionHeight) return;
+      this.actionWidth = width;
+      this.actionHeight = height;
+      spacer.style.width = `${width}px`;
+      spacer.style.height = `${height}px`;
     },
     updateScrolling() {
       const scroller = this.$refs.scroller;
       if (!scroller) return;
-      const scrolling = scroller.scrollHeight > scroller.clientHeight + 1;
-      const scrollbar = scrolling ? Math.max(0, scroller.offsetWidth - scroller.clientWidth) : 0;
-      this.$el.style.setProperty('--action-input-scrollbar', `${scrollbar}px`);
-      if (scrolling !== this.scrolling) this.scrolling = scrolling;
+      const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
+      if (scrollbar !== this.scrollbarWidth) {
+        this.scrollbarWidth = scrollbar;
+        this.$el.style.setProperty('--action-input-scrollbar', `${scrollbar}px`);
+      }
     },
     onInput() {
       const editor = this.$refs.editor;
@@ -138,7 +145,6 @@ export default {
       const text = this.readText();
       if (!text && editor.childNodes.length) editor.innerHTML = '';
       this.$emit('update:modelValue', text);
-      this.$nextTick(() => this.layout());
     },
     onKeydown(event) {
       if (this.disabled || event.key !== 'Enter') return;
@@ -169,7 +175,6 @@ export default {
       <div
         ref="scroller"
         class="action-input-scroll"
-        :class="{ 'is-scrolling': scrolling }"
         :style="{ maxHeight }"
       >
         <div ref="spacer" class="action-input-spacer" aria-hidden="true"></div>
