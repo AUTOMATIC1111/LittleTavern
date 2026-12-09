@@ -18,15 +18,15 @@
   max-width: 18rem;
   padding: 0.28rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(26, 31, 39, 0.55);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--panel-rgb), 0.55);
   color: var(--text);
   font-size: 0.85rem;
   line-height: 1;
 }
 
 .stat-chip-changed {
-  border-color: rgba(122, 162, 247, 0.45);
+  border-color: rgba(var(--accent-rgb), 0.45);
   background: var(--accent-soft);
 }
 

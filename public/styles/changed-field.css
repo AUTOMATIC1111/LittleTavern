@@ -60,7 +60,7 @@
 
 .greeting-card.changed-field {
   border-color: var(--warning-border);
-  background: rgba(224, 175, 104, 0.08);
+  background: rgba(var(--warning-rgb), 0.08);
 }
 
 .greeting-card.changed-field .greeting-snippet {

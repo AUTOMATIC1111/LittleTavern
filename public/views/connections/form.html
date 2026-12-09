@@ -1,16 +1,7 @@
 <form class="split-body settings-body connection-form" @submit.prevent="saveProvider">
   <header class="settings-head">
     <h2>{{ providerOriginalId === null ? 'New connection' : providerOriginalId }}</h2>
-    <div class="settings-head-actions">
-      <button
-        v-if="providerHasChanges && providerOriginalId !== null"
-        type="button"
-        class="btn btn-secondary"
-        :disabled="providerSaving"
-        title="Revert unsaved changes"
-        @click="revertProviderChanges"
-      >Revert</button>
-      <button v-if="providerHasChanges" type="submit" class="btn btn-primary" :disabled="providerSaving">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
+    <div class="editor-actions">
       <icon-button
         icon="icon-delete"
         label="Delete connection"
@@ -19,6 +10,14 @@
         :disabled="providerSaving"
         @click="deleteProvider"
       ></icon-button>
+      <button
+        type="button"
+        class="btn btn-ghost"
+        :disabled="providerSaving || providerOriginalId === null || !providerHasChanges"
+        title="Revert unsaved changes"
+        @click="revertProviderChanges"
+      >Revert</button>
+      <button type="submit" class="btn btn-primary" :disabled="providerSaving || !providerHasChanges">{{ providerOriginalId === null ? 'Save' : 'Apply' }}</button>
     </div>
   </header>
 

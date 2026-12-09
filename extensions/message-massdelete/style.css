@@ -22,8 +22,8 @@ body.message-massdelete-mode * {
   content: "";
   position: absolute;
   inset: -2px;
-  border-radius: 12px;
-  background: rgba(224, 34, 34, 0.24);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--danger-rgb), 0.24);
 }
 
 .message-massdelete-x {
@@ -33,8 +33,8 @@ body.message-massdelete-mode * {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ff3b3b;
-  text-shadow: #ff3b3b 0px 0px 8px;
+  color: var(--danger);
+  text-shadow: var(--danger) 0px 0px 8px;
   font-weight: 600;
   line-height: 1;
   opacity: 0.9;

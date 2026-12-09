@@ -141,7 +141,7 @@
 }
 
 .lorebook-option-button.unset {
-  opacity: 0.5;
+  opacity: var(--dim-row);
 }
 
 .lorebook-keys-row {

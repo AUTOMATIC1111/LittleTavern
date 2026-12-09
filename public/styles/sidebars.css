@@ -238,7 +238,7 @@
 
 .list-item:disabled,
 .character-card:disabled {
-  opacity: 0.55;
+  opacity: var(--dim-row);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }
@@ -438,7 +438,7 @@
 
 .avatar-remove:hover {
   color: var(--danger);
-  border-color: rgba(247, 118, 142, 0.5);
+  border-color: rgba(var(--danger-rgb), 0.5);
 }
 
 .avatar-large {

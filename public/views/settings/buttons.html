@@ -1,6 +1,6 @@
 <div v-if="settingsCategory === 'buttons'" class="settings-options">
-  <settings-toggle v-model="settingsDraft.hideMessageButtons" label="Hide Message Buttons Until Hover" description="Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible." setting-id="buttons:hideMessageButtons" pin :changed="settingsFieldChanged('hideMessageButtons')"></settings-toggle>
-  <settings-field label="Message Buttons">
+  <settings-toggle v-model="settingsDraft.hideMessageButtons" label="Hide message buttons until hover" description="Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible." setting-id="buttons:hideMessageButtons" pin :changed="settingsFieldChanged('hideMessageButtons')"></settings-toggle>
+  <settings-field label="Message buttons">
     <small class="placement-legend">
       Choose where to place them:
       <span class="placement-legend-item"><span class="icon icon-placement-chatbox" aria-hidden="true"></span>: Chatbox</span>

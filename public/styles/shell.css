@@ -203,7 +203,7 @@
 }
 
 .topbar-button:disabled {
-  opacity: 0.5;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }

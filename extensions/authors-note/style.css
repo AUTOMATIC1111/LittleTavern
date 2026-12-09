@@ -54,7 +54,7 @@
 
 .authors-note-static-text {
   padding: 0.6rem 0.7rem;
-  background: rgba(15, 17, 21, 0.35);
+  background: rgba(var(--bg-rgb), 0.35);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   line-height: 1.55;

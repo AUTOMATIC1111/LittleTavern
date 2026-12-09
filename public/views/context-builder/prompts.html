@@ -36,7 +36,7 @@
     <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps system messages that appear after the start of the context, so they can be sent with the user role.">System Message</span>
+        <span class="context-prompt-title" title="Wraps system messages that appear after the start of the context, so they can be sent with the user role.">System message</span>
         <span class="spacer"></span>
         <icon-button
           icon="icon-delete"
@@ -54,7 +54,7 @@
     <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook Message</span>
+        <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook message</span>
         <span class="spacer"></span>
         <segmented-control v-model="contextDoc.lorebookMessage.role" :options="contextRoleOptions" label="Lorebook message role" title="Role used for lorebook entries" small></segmented-control>
         <icon-button
@@ -73,7 +73,7 @@
     <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group Character</span>
+        <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group character</span>
         <span class="spacer"></span>
         <segmented-control v-model="contextDoc.groupCharacterMessage.role" :options="contextRoleOptions" label="Group character role" title="Role used for each group character definition" small></segmented-control>
         <icon-button
@@ -99,7 +99,7 @@
     </div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps the generated inline macro definitions. Use {{macro_example}} where the shortest example should appear. Every single macro is inserted between these texts.">Macro Definitions</span>
+        <span class="context-prompt-title" title="Wraps the generated inline macro definitions. Use {{macro_example}} where the shortest example should appear. Every single macro is inserted between these texts.">Macro definitions</span>
         <icon-button
           icon="icon-refresh"
           label="Revert to default"
@@ -126,7 +126,7 @@
     </div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps each generated macro definition. The role comes from Macro Definitions.">Single Macro Definition</span>
+        <span class="context-prompt-title" title="Wraps each generated macro definition. The role comes from Macro definitions.">Single macro definition</span>
         <icon-button
           icon="icon-refresh"
           label="Revert to default"

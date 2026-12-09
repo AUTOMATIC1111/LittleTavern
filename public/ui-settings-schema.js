@@ -28,11 +28,11 @@ export function resolveFreeze(animations, systemReduceMotion) {
 
 export const FONT_SUBSETS = Object.freeze([
   { id: 'latin', label: 'Latin' },
-  { id: 'latin-ext', label: 'Latin Extended' },
+  { id: 'latin-ext', label: 'Latin extended' },
   { id: 'cyrillic', label: 'Cyrillic' },
-  { id: 'cyrillic-ext', label: 'Cyrillic Extended' },
+  { id: 'cyrillic-ext', label: 'Cyrillic extended' },
   { id: 'greek', label: 'Greek' },
-  { id: 'greek-ext', label: 'Greek Extended' },
+  { id: 'greek-ext', label: 'Greek extended' },
   { id: 'vietnamese', label: 'Vietnamese' },
   { id: 'runic', label: 'Runic' },
   { id: 'arabic', label: 'Arabic' },
@@ -41,8 +41,8 @@ export const FONT_SUBSETS = Object.freeze([
   { id: 'thai', label: 'Thai' },
   { id: 'japanese', label: 'Japanese' },
   { id: 'korean', label: 'Korean' },
-  { id: 'chinese-simplified', label: 'Chinese Simplified' },
-  { id: 'chinese-traditional', label: 'Chinese Traditional' },
+  { id: 'chinese-simplified', label: 'Chinese simplified' },
+  { id: 'chinese-traditional', label: 'Chinese traditional' },
   { id: 'symbols', label: 'Symbols' },
   { id: 'math', label: 'Math' }
 ]);

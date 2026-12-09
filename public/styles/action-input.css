@@ -53,6 +53,6 @@
 }
 
 .action-input.is-disabled .action-input-editor {
-  opacity: 0.6;
+  opacity: var(--dim-text);
   transition: var(--fade) var(--disabled-dim-delay);
 }

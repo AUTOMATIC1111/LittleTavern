@@ -214,7 +214,7 @@ export async function setup(api, extension) {
           instruction: instruction.text,
           instructionRole: instruction.role,
           settingsLabel: 'Image gen - chat',
-          promptHint: 'Set the image prompt in the Context Builder tab.',
+          promptHint: 'Set the image prompt in the Context builder tab.',
           addToChat: true,
           auto: true
         });

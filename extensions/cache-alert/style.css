@@ -45,11 +45,11 @@
 }
 
 .cache-alert-meter-shared {
-  background: linear-gradient(90deg, #16a34a, #4ade80);
+  background: var(--success);
 }
 
 .cache-alert-meter-broken {
-  background: linear-gradient(90deg, #f97316, #ef4444);
+  background: var(--danger);
 }
 
 .cache-alert-stats {
@@ -111,15 +111,15 @@
   width: 10px;
   height: 10px;
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .cache-alert-swatch-del {
-  background: rgba(239, 68, 68, 0.35);
+  background: rgba(var(--danger-rgb), 0.35);
 }
 
 .cache-alert-swatch-add {
-  background: rgba(34, 197, 94, 0.35);
+  background: rgba(var(--success-rgb), 0.35);
 }
 
 .cache-alert-swatch-same {
@@ -165,7 +165,7 @@
 }
 
 .cache-alert-hunk-break .cache-alert-hunk-head {
-  box-shadow: inset 3px 0 0 #ef4444;
+  box-shadow: inset 3px 0 0 var(--danger);
 }
 
 .cache-alert-hunk-range {
@@ -174,7 +174,7 @@
 }
 
 .cache-alert-hunk-label {
-  color: #fca5a5;
+  color: var(--danger-strong);
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -204,11 +204,11 @@
 }
 
 .cache-alert-line.cache-alert-same.cache-alert-marker {
-  background: rgba(122, 162, 247, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
 }
 
 .cache-alert-line.cache-alert-line-break {
-  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--danger-rgb), 0.55);
 }
 
 .cache-alert-number {
@@ -224,11 +224,11 @@
 }
 
 .cache-alert-add .cache-alert-sign {
-  color: #86efac;
+  color: var(--success);
 }
 
 .cache-alert-del .cache-alert-sign {
-  color: #fca5a5;
+  color: var(--danger-strong);
 }
 
 .cache-alert-marker .cache-alert-text {

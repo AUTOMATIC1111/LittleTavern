@@ -127,7 +127,7 @@
   width: 26px;
   height: 26px;
   padding: 0;
-  background: rgba(15, 17, 21, 0.68);
+  background: rgba(var(--bg-rgb), 0.68);
   border: 0;
   border-radius: var(--radius-control);
   color: var(--text);
@@ -201,7 +201,7 @@
 .message-image:focus-within .message-image-fullsize:disabled,
 .message-image:hover .message-image-model:disabled,
 .message-image:focus-within .message-image-model:disabled {
-  opacity: 0.35;
+  opacity: var(--dim-control);
 }
 
 .message-image-remove .icon,
@@ -352,7 +352,7 @@
 }
 
 .image-tab-prompt-text[readonly] {
-  opacity: 0.88;
+  opacity: var(--dim-content);
 }
 
 .image-tab-image {
@@ -389,11 +389,16 @@
 
 .image-tab-canvas.placeholder {
   border: 1px dashed var(--border);
-  background-color: rgba(35, 42, 52, 0.18);
+  background-color: rgba(var(--panel-raised-rgb), 0.18);
   background-image:
     linear-gradient(var(--accent-faint) 1px, transparent 1px),
     linear-gradient(90deg, var(--accent-faint) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+.image-tab-canvas .empty-state {
+  min-height: 0;
+  padding: 1rem;
 }
 
 .image-tab-canvas img {
@@ -427,7 +432,7 @@
   transform: translateX(-50%);
   color: var(--text);
   font-size: 0.78rem;
-  background: rgba(15, 17, 21, 0.38);
+  background: rgba(var(--bg-rgb), 0.38);
   border-radius: var(--radius-lg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -464,7 +469,7 @@
 }
 
 .image-tab-nav:disabled {
-  opacity: 0.3;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }

@@ -70,7 +70,7 @@
 
 .message-gutter-meta:hover {
   z-index: 5;
-  background: rgba(22, 27, 35, 0.55);
+  background: rgba(var(--menu-rgb), 0.55);
   box-shadow: 0 6px 18px var(--shadow-soft);
   backdrop-filter: blur(10px) saturate(130%);
   -webkit-backdrop-filter: blur(10px) saturate(130%);
@@ -285,7 +285,7 @@
 }
 
 .message-action:disabled {
-  opacity: 0.4;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }
@@ -413,7 +413,7 @@
 }
 
 .segmented-btn:disabled {
-  opacity: 0.45;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }
@@ -455,11 +455,11 @@
   right: 0.35rem;
   height: 2px;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   pointer-events: none;
   z-index: 5;
   transform: translateY(-50%);
-  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
+  box-shadow: 0 0 0 1px rgba(var(--bg-rgb), 0.45);
 }
 
 .reorder-drop-indicator::before {
@@ -491,8 +491,8 @@
   margin: 0.25rem 0 0.75rem;
   padding: 0.4rem 0.75rem;
   border: 2px solid var(--border);
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 0.5rem;
+  background: var(--surface-faint);
+  border-radius: var(--radius);
 }
 
 .reasoning-header {

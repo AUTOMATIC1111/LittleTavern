@@ -229,7 +229,7 @@ export function createPanel({ settings, state, refreshTools, refreshServer }) {
           </details>
         </div>
 
-        <p v-if="!rows.length && !ownerServers.length" class="empty">No MCP servers yet. Add an HTTP server to offer its tools to the model.</p>
+        <empty-state v-if="!rows.length && !ownerServers.length" icon="icon-tab-tools" compact>No MCP servers yet.<template #hint>Add an HTTP server to offer its tools to the model.</template></empty-state>
       </div>
     `
   };

@@ -380,6 +380,17 @@ export const extensionsMethods = {
       this.extensionsSaving = false;
     }
   },
+  extensionChanged(extension) {
+    const draft = this.extensionsDraft;
+    return Boolean(draft) && Object.hasOwn(draft, extension.id)
+      && Boolean(draft[extension.id]) !== Boolean(extension.enabled);
+  },
+  revertExtensions() {
+    const draft = {};
+    for (const extension of this.extensionsList) draft[extension.id] = extension.enabled;
+    this.extensionsDraft = draft;
+    this.extensionsError = '';
+  },
 };
 
 export const extensionsComputed = {
@@ -507,7 +518,10 @@ export const extensionsComputed = {
     return this.extensionRightSidebarTabs.filter(tab => !tab.when || tab.when());
   },
   hasExtensionChanges() {
-    return this.extensionsList.some(extension => this.extensionsDraft[extension.id] !== extension.enabled);
+    const draft = this.extensionsDraft;
+    return Boolean(draft) && this.extensionsList.some(extension => (
+      Object.hasOwn(draft, extension.id) && Boolean(draft[extension.id]) !== Boolean(extension.enabled)
+    ));
   },
   extensionSettingsCategories() {
     return byOrder(settingsPanels.filter(panel => !panel.category));

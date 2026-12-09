@@ -117,12 +117,6 @@
   gap: 0.35rem;
 }
 
-.character-export-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-  transition: var(--fade) var(--disabled-dim-delay);
-}
-
 .character-export-button .icon {
   width: 16px;
   height: 16px;
@@ -166,20 +160,11 @@
   }
 }
 
-.modal-footer > .btn,
-.character-edit-actions > .btn {
+.modal-footer > .btn {
   height: 2.45rem;
   padding: 0.5rem 0.9rem;
   border-radius: var(--radius-control);
   font-size: 1rem;
-}
-
-.character-edit-actions > button.character-delete {
-  display: inline-grid;
-  place-items: center;
-  width: 2.45rem;
-  height: 2.45rem;
-  padding: 0;
 }
 
 .edit-tabs {
@@ -187,7 +172,7 @@
   flex-wrap: wrap;
   gap: 0.25rem;
   padding: 0.25rem;
-  background: rgba(15, 17, 21, 0.45);
+  background: rgba(var(--bg-rgb), 0.45);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
@@ -233,7 +218,7 @@
   flex: 0 0 auto;
   margin: 0;
   padding: 1.1rem 1.1rem 0;
-  background: rgba(15, 17, 21, 0.62);
+  background: rgba(var(--bg-rgb), 0.62);
   backdrop-filter: var(--hover-blur);
   -webkit-backdrop-filter: var(--hover-blur);
 }
@@ -364,7 +349,7 @@
   max-height: 320px;
   overflow: auto;
   padding: 0.3rem 0;
-  background: rgba(8, 10, 14, 0.35);
+  background: rgba(var(--well-rgb), 0.35);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -392,12 +377,12 @@
 
 .character-diff-word-add {
   background: var(--diff-add-word-bg);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .character-diff-word-del {
   background: var(--diff-del-word-bg);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .character-diff-gap {
@@ -410,7 +395,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
   padding: 0.5rem;
-  background: rgba(8, 10, 14, 0.5);
+  background: rgba(var(--well-rgb), 0.5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
@@ -438,9 +423,9 @@
   bottom: -2px;
   z-index: 4;
   width: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
-  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.45);
+  box-shadow: 0 0 0 1px rgba(var(--bg-rgb), 0.45);
 }
 
 .greeting-card.drop-before::before {

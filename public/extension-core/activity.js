@@ -6,6 +6,7 @@ const cancelHandlers = reactive(new Set());
 
 function syncDim() {
   if (typeof document === 'undefined') return;
+  document.body?.classList.toggle('busy', Object.keys(reasons).length > 0);
   document.body?.classList.toggle('slow-busy', slowReasons.size > 0);
 }
 

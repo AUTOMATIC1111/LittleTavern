@@ -5,7 +5,7 @@
       <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped, 'tool-unavailable': !group.grouped && !group.inline && !toolRuntimeSupport.supported }" :title="!group.grouped && !group.inline && !toolRuntimeSupport.supported ? toolRuntimeSupport.reason : null">
         <div class="tool-group-head">
           <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span><span v-if="!group.grouped" class="tool-detail-pills">
-            <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">definitions</button>
+            <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">Definitions</button>
             <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'json')">JSON</button>
           </span></span>
           <segmented-control
@@ -31,7 +31,7 @@
           <div class="extension-tool-line">
             <span class="extension-tool-name">{{ tool.name }}<span v-if="isToolInline(tool)" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span></span>
             <span class="tool-detail-pills">
-              <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + tool.id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + tool.id])" @click="toggleToolDetails(tool.id, 'definitions')">definitions</button>
+              <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + tool.id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + tool.id])" @click="toggleToolDetails(tool.id, 'definitions')">Definitions</button>
               <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['json:' + tool.id] }" :aria-expanded="Boolean(toolDetailsOpen['json:' + tool.id])" @click="toggleToolDetails(tool.id, 'json')">JSON</button>
             </span>
             <segmented-control
@@ -53,7 +53,7 @@
         </div>
       </div>
     </div>
-    <p v-else class="empty">No tools are available. Enable an extension that provides tools.</p>
+    <empty-state v-else icon="icon-tab-tools">No tools are available.<template #hint>Enable an extension that provides tools.</template></empty-state>
     <p v-if="toolsError" class="error">{{ toolsError }}</p>
   </div>
 </section>

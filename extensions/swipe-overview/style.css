@@ -16,11 +16,6 @@
   font-size: 0.78rem;
 }
 
-.swipe-overview-empty {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
 .messages .swipes {
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -83,7 +78,7 @@
 }
 
 .swipe-overview-delete:disabled {
-  opacity: 0.4;
+  opacity: var(--dim-control);
   cursor: default;
 }
 

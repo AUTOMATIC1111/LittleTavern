@@ -5,7 +5,7 @@ const definitions = [
   {
     id: 'ui:fontScale',
     key: 'fontScale',
-    label: 'Font Scale',
+    label: 'Font scale',
     kind: 'number',
     step: 0.05,
     unit: 'x',
@@ -26,21 +26,21 @@ const definitions = [
   {
     id: 'chat:autoLoadLastChat',
     key: 'autoLoadLastChat',
-    label: 'Restore Last Chat',
+    label: 'Restore last chat',
     kind: 'boolean',
     description: 'Open your last chat when the app starts, and the most recent chat when you select a character.'
   },
   {
     id: 'chat:allowImages',
     key: 'allowImages',
-    label: 'Show Images',
+    label: 'Show images',
     kind: 'boolean',
     description: 'Render image links in messages and previews.'
   },
   {
     id: 'chats:chatSearchMode',
     key: 'chatSearchMode',
-    label: 'Chat Search',
+    label: 'Chat search',
     kind: 'enum',
     description: 'Search the latest message excerpt only, or the whole message history.',
     options: [
@@ -51,14 +51,14 @@ const definitions = [
   {
     id: 'chat:renderChatHtml',
     key: 'renderChatHtml',
-    label: 'Render HTML in Chat',
+    label: 'Render HTML in chat',
     kind: 'boolean',
     description: 'Render sanitized HTML from cards and model output in messages and greetings.'
   },
   {
     id: 'chat:chatWidth',
     key: 'chatWidth',
-    label: 'Chat Width',
+    label: 'Chat width',
     kind: 'number',
     step: 1,
     unit: '%',
@@ -79,14 +79,14 @@ const definitions = [
   {
     id: 'buttons:hideMessageButtons',
     key: 'hideMessageButtons',
-    label: 'Hide Message Buttons',
+    label: 'Hide message buttons until hover',
     kind: 'boolean',
     description: 'Show edit, regenerate, and other message buttons only when hovering over a message.'
   },
   {
     id: 'buttons:chatboxMaxButtons',
     key: 'chatboxMaxButtons',
-    label: 'Max Chatbox Buttons',
+    label: 'Max buttons in chatbox',
     kind: 'number',
     step: 1,
     description: 'How many buttons fit in the chatbox before the rest move into the (...) menu. The menu button counts toward the limit.'
@@ -94,7 +94,7 @@ const definitions = [
   {
     id: 'buttons:messageMaxButtons',
     key: 'messageMaxButtons',
-    label: 'Max Message Buttons',
+    label: 'Max buttons in message',
     kind: 'number',
     step: 1,
     description: 'How many buttons fit on a message before the rest move into the (...) menu. The menu button counts toward the limit.'
@@ -102,7 +102,7 @@ const definitions = [
   {
     id: 'characters:characterPageSize',
     key: 'characterPageSize',
-    label: 'Characters Per Page',
+    label: 'Characters per page',
     kind: 'number',
     step: 1,
     description: 'How many characters the character list shows on each page.'
@@ -110,14 +110,14 @@ const definitions = [
   {
     id: 'characters:renderNotesHtml',
     key: 'renderNotesHtml',
-    label: 'Render HTML in Creator\'s Notes',
+    label: 'Render HTML in Creator\'s notes',
     kind: 'boolean',
-    description: 'Show the rendered Creator\'s Notes preview with markdown, HTML, and CSS.'
+    description: 'Show the rendered Creator\'s notes preview with markdown, HTML, and CSS.'
   },
   {
     id: 'context:lorebooksEnabled',
     key: 'lorebooksEnabled',
-    label: 'Enable Lorebooks',
+    label: 'Enable lorebooks',
     kind: 'boolean',
     description: 'Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor.'
   },
@@ -190,7 +190,7 @@ const definitions = [
   {
     id: 'toast:toastDuration',
     key: 'toastDuration',
-    label: 'Toast Duration',
+    label: 'Toast duration',
     kind: 'number',
     step: 0.5,
     unit: 's',
@@ -199,7 +199,7 @@ const definitions = [
   {
     id: 'toast:toastAnimation',
     key: 'toastAnimation',
-    label: 'Toast Animation',
+    label: 'Animation speed',
     kind: 'number',
     step: 10,
     unit: 'ms',

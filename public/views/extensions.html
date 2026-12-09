@@ -1,7 +1,14 @@
 <section v-show="activeTab === 'extensions'" class="tab-panel settings-tab">
   <div class="tab-scroll">
+    <header class="settings-head">
+      <h2>Extensions</h2>
+      <div class="editor-actions">
+        <button type="button" class="btn btn-ghost" :disabled="extensionsSaving || !hasExtensionChanges" @click="revertExtensions">Revert</button>
+        <button type="button" class="btn btn-primary" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply and reload page</button>
+      </div>
+    </header>
     <div v-if="extensionsList.length" class="extension-list">
-      <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item">
+      <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item" :class="{ 'changed-field': extensionChanged(extension) }">
         <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
         <span class="extension-info">
           <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>
@@ -9,11 +16,7 @@
         </span>
       </label>
     </div>
-    <p v-else class="empty">No extensions found.</p>
+    <empty-state v-else icon="icon-tab-extensions">No extensions found.</empty-state>
     <p v-if="extensionsError" class="error">{{ extensionsError }}</p>
-    <p class="muted">Apply saves changes and reloads the page.</p>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-primary" :disabled="extensionsSaving || !hasExtensionChanges" @click="applyExtensions">Apply</button>
-    </div>
   </div>
 </section>

@@ -12,8 +12,6 @@
         <small class="toast-history-time">{{ formatToastTime(toast.timestamp) }}</small>
       </div>
     </div>
-    <div v-else class="empty">
-      <p>Toasts you see will be kept here.</p>
-    </div>
+    <empty-state v-else icon="icon-toasts">Toasts you see will be kept here.</empty-state>
   </div>
 </aside>

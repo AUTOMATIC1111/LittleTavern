@@ -15,7 +15,7 @@
   </label>
   <div class="ui-card author-note-default" :class="{ 'changed-field': characterFieldChanged('author_note') }">
     <div class="field-head author-note-head">
-      <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's Note</span>
+      <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's note</span>
       <div class="author-note-controls">
         <segmented-control v-model="characterEditForm.author_note_role" :options="contextRoleOptions" label="Author's note role" :changed="characterFieldChanged('author_note_role')" small></segmented-control>
         <span class="author-note-depth-label">at depth</span>

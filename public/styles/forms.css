@@ -100,7 +100,7 @@ label > span {
 
 .editable-picker-refresh:disabled,
 .editable-picker-refresh.loading {
-  opacity: 0.35;
+  opacity: var(--dim-control);
   cursor: default;
 }
 
@@ -175,7 +175,7 @@ label > span {
 }
 
 .editable-picker-option:hover {
-  background: rgba(122, 162, 247, 0.075);
+  background: rgba(var(--accent-rgb), 0.075);
 }
 
 .editable-picker-option.active {
@@ -196,7 +196,7 @@ label > span {
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--success-border);
   border-radius: var(--radius);
-  background: rgba(158, 206, 106, 0.08);
+  background: rgba(var(--success-rgb), 0.08);
   font-size: 0.78rem;
   display: grid;
   gap: 0.3rem;
@@ -204,7 +204,7 @@ label > span {
 
 .connection-test.error {
   border-color: var(--danger-border);
-  background: rgba(247, 118, 142, 0.1);
+  background: rgba(var(--danger-rgb), 0.1);
   color: var(--danger);
 }
 
@@ -227,7 +227,7 @@ label > span {
 .model-parameters > span {
   padding: 0.15rem 0.4rem;
   border-radius: var(--radius-sm);
-  background: rgba(15, 17, 21, 0.45);
+  background: rgba(var(--bg-rgb), 0.45);
   color: var(--muted);
   font-size: 0.7rem;
 }
@@ -250,7 +250,7 @@ textarea {
 }
 
 input[readonly] {
-  opacity: 0.7;
+  opacity: var(--dim-text);
   cursor: not-allowed;
 }
 

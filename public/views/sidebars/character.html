@@ -96,12 +96,10 @@
         <button v-else-if="groupAddMode && isGroupParticipant(character.id) && character.id !== groupOwnerId" type="button" class="character-group-remove" title="Remove from chat" aria-label="Remove from chat" :disabled="groupAdding || isGenerating || extensionBusy || chatLoading" @click.stop="removeGroupCharacter(character)">&minus;</button>
       </div>
     </div>
-    <div v-else-if="characterAllTotal" class="empty">
-      <p>No characters match your search.</p>
-    </div>
-    <div v-else class="empty">
-      <p>No characters yet.</p>
-      <p>Create one with the plus button above.</p>
-    </div>
+    <empty-state v-else-if="characterAllTotal" icon="icon-characters">No characters match your search.</empty-state>
+    <empty-state v-else icon="icon-characters">
+      No characters yet.
+      <template #hint>Create one with the plus button above.</template>
+    </empty-state>
   </div>
 </aside>

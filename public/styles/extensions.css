@@ -70,7 +70,7 @@
 }
 
 .tool-unavailable {
-  opacity: 0.5;
+  opacity: var(--dim-row);
 }
 
 .tool-group-head {
@@ -145,7 +145,7 @@
 }
 
 .tool-definition {
-  border-color: rgba(137, 221, 255, 0.3);
+  border-color: rgba(var(--info-rgb), 0.3);
 }
 
 .tool-definition-head {
@@ -170,8 +170,8 @@
 
 .tool-definition-param {
   padding: 0.35rem 0.45rem;
-  background: rgba(15, 17, 21, 0.35);
-  border-left: 2px solid rgba(137, 221, 255, 0.45);
+  background: rgba(var(--bg-rgb), 0.35);
+  border-left: 2px solid rgba(var(--info-rgb), 0.45);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
@@ -189,7 +189,7 @@
 }
 
 .tool-definition-param-type {
-  color: #7dcfff;
+  color: var(--info);
   font-size: 0.65rem;
 }
 

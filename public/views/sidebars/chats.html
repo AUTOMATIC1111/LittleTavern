@@ -27,7 +27,7 @@
         <span>Choose a character, then a chat.</span>
         <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
       </div>
-      <p class="empty reference-pick-hint">Choose a character on the right first.</p>
+      <empty-state icon="icon-characters" compact>Choose a character on the right first.</empty-state>
     </template>
     <template v-else-if="referencePickMode === 'chat'">
       <div class="reference-pick-notice">
@@ -37,7 +37,7 @@
       <p v-if="referencePickCharacter" class="muted reference-pick-character">{{ referencePickCharacter.name }}</p>
       <p v-if="referenceChatsLoading" class="empty">Loading chats...</p>
       <p v-else-if="referenceChatsError" class="error">{{ referenceChatsError }}</p>
-      <p v-else-if="!referenceChats.length" class="empty">No chats for this character.</p>
+      <empty-state v-else-if="!referenceChats.length" icon="icon-chats">No chats for this character.</empty-state>
       <div v-else class="list">
         <div v-for="chat in referenceChats" :key="chat.name" class="chat-item-row">
           <button type="button" class="selectable list-item chat-item" :disabled="Boolean(chat.error)" @click="pickReferenceChat(chat)">
@@ -62,8 +62,8 @@
       <template v-if="chatsArchiveOpen">
         <p v-if="archivedChatsLoading" class="empty">Loading archived chats...</p>
         <p v-else-if="archivedChatsError" class="error">{{ archivedChatsError }}</p>
-        <p v-else-if="!archivedChats.length" class="empty">No archived chats.</p>
-        <p v-else-if="!visibleArchivedChats.length" class="empty">No archived chats match your search.</p>
+        <empty-state v-else-if="!archivedChats.length" icon="icon-deleted-characters">No archived chats.</empty-state>
+        <empty-state v-else-if="!visibleArchivedChats.length" icon="icon-deleted-characters">No archived chats match your search.</empty-state>
         <div v-else class="list">
           <div v-for="chat in visibleArchivedChats" :key="chat.name" class="chat-item-row">
             <button type="button" class="selectable list-item chat-item" :class="{ active: selectedChat && selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openArchivedChat(chat)">
@@ -95,7 +95,7 @@
           </div>
         </div>
       </template>
-      <p v-if="!chatsArchiveOpen && !visibleChats.length" class="empty">{{ chatSearch.trim() ? 'No chats match your search.' : 'No chats yet.' }}</p>
+      <empty-state v-if="!chatsArchiveOpen && !visibleChats.length" icon="icon-chats">{{ chatSearch.trim() ? 'No chats match your search.' : 'No chats yet.' }}</empty-state>
       <div v-if="!chatsArchiveOpen && visibleChats.length" class="list">
         <div v-for="chat in visibleChats" :key="chat.name" class="chat-item-row">
           <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && !selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
@@ -139,6 +139,6 @@
         </div>
       </div>
     </template>
-    <p v-else class="empty">Choose a character from the right panel.</p>
+    <empty-state v-else icon="icon-characters">Choose a character from the right panel.</empty-state>
   </div>
 </aside>

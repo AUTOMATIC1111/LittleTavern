@@ -1310,7 +1310,7 @@ export async function setup(api, extension) {
         <div v-else class="strudel-card-sounds-layout">
           <section class="strudel-card-panel">
             <header class="strudel-card-panel-head">Yours</header>
-            <p v-if="!localSounds.length" class="strudel-card-panel-empty">No sounds of your own yet.</p>
+            <empty-state v-if="!localSounds.length" icon="icon-strudel-user" compact>No sounds of your own yet.</empty-state>
             <div v-else class="strudel-card-panel-list">
               <div v-for="sound in localSounds" :key="sound.id" class="strudel-card-panel-row">
                 <button
@@ -1347,7 +1347,7 @@ export async function setup(api, extension) {
           </section>
           <section class="strudel-card-panel">
             <header class="strudel-card-panel-head">Card</header>
-            <p v-if="!cardRows.length" class="strudel-card-panel-empty">No sounds on this card.</p>
+            <empty-state v-if="!cardRows.length" icon="icon-strudel-character" compact>No sounds on this card.</empty-state>
             <reorderable-list v-else :items="cardRows" item-selector=".strudel-card-panel-row" class="strudel-card-panel-list" @reorder="reorderCard">
               <template #default="{ draggingIndex, wouldMove, start, end }">
                 <div v-for="(sound, index) in cardRows" :key="sound.key" class="strudel-card-panel-row is-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }">
@@ -1401,7 +1401,7 @@ export async function setup(api, extension) {
         return groupSounds(this.listSounds, state.soundTab);
       },
       emptyMessage() {
-        if (state.soundTab === 'user') return 'No sounds of your own yet. Use the editor to create one.';
+        if (state.soundTab === 'user') return 'No sounds of your own yet.';
         if (state.soundTab === 'chat') return 'No sounds have been played in this chat.';
         if (state.soundTab === 'character') return 'This character card has no attached sounds.';
         return 'No shipped sounds.';
@@ -1564,7 +1564,7 @@ export async function setup(api, extension) {
               </div>
             </div>
           </div>
-          <p v-else class="strudel-note">{{ emptyMessage }}</p>
+          <empty-state v-else icon="icon-strudel-tab">{{ emptyMessage }}</empty-state>
         </div>
       </div>
     `

@@ -1,4 +1,5 @@
 TESTING.md: concise test running and test authoring instructions
+STYLE.md: concise style rules for the areas that were previously inconsistent: radii, colors, labels, disabled opacity, Revert and Apply, empty states, destructive actions, and Cancel
 INITIAL.md: architectural plan and decisions
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
@@ -68,24 +69,24 @@ public/views/character/main.html: description, personality, scenario, and exampl
 public/views/character/greetings.html: greeting reorder list, greetings extension anchor with the active user name, and greeting preview
 public/views/character/overrides.html: system prompt, post-history instructions, default author note, context override, and the overrides extension anchor
 public/views/character/lorebook.html: lorebook extension anchor and the missing-extension fallback
-public/views/character/metadata.html: tags field and the isolated Creator's Notes preview
+public/views/character/metadata.html: tags field and the isolated Creator's notes preview
 public/views/character/persona.html: persona opt-in, persona context fields, and persona prompt overrides
 public/views/character/changes.html: grouped unsaved change sections with word-level hunk highlighting and per-block revert
 public/views/connections.html: connections tab shell with the connection list and form includes
 public/views/connections/list.html: new connection button and the connection category list
 public/views/connections/form.html: connection fields, API key controls, idle timeout, merge options, test actions and results, and request parameters
-public/views/extensions.html: extension list with enable toggles, version, description, and the apply and reload action
+public/views/extensions.html: extension list with per-extension changed highlight, enable toggles, version, description, and a header with revert and apply actions
 public/views/tools.html: tool groups with availability picker, per-tool pickers for individually configured groups, inline markers, dimmed function tools with a reason tooltip when the active backend does not currently call them, and definitions and JSON detail toggles
 public/views/context-builder.html: context builder selector, create, rename, delete, import, export and apply toolbar, section tabs, and the two panel includes
 public/views/context-builder/layout.html: context block list with role picker, depth, enabled toggles, assistant text reasoning fields with provider hints, and extension blocks
 public/views/context-builder/prompts.html: lifecycle prompt editors with role pickers, extension wrapper prompt before and after fields, macro wrappers, and macro definitions
-public/views/settings.html: settings tab shell with search, category nav with apply and revert actions, category includes including model routing, generated extension panels, and the image generation panels
+public/views/settings.html: settings tab shell with search, category nav, category header with revert and apply actions, category includes including model routing, generated extension panels, and the image generation panels
 public/views/settings/interface.html: font scale, animation mode, and custom CSS
 public/views/settings/fonts.html: font subset selection, per-family replacement table, and font cache actions
 public/views/settings/chat.html: chat toggles, chat width, reasoning mode, and the text style table with the color picker
 public/views/settings/chats.html: archive age cleanup with its delete action and the segmented chat search scope over latest message or whole chat
 public/views/settings/buttons.html: message button visibility, placement legend, the button placement reorder list with description tooltips, and chatbox and message overflow limits
-public/views/settings/characters.html: characters per page and Creator's Notes HTML rendering
+public/views/settings/characters.html: characters per page and Creator's notes HTML rendering
 public/views/settings/toast.html: demo toast buttons, toast duration, and animation speed
 public/views/settings/context.html: lorebook toggle, disruptive context positioning, insertion depth, and extension settings panels
 public/views/settings/tools.html: tool calling and inline macro modes with per-value tooltips, max tool call rounds, and quick pins
@@ -112,7 +113,7 @@ public/code-blocks.js: fenced code block download, copy, and collapse actions wi
 public/app/characters.js: character and trash list selection including auto-opening the latest chat or group dummy, read-only deleted detail, restore and permanent delete, editor with extension tab dirty, revertable, apply, and revert hooks, lorebook draft loading and saving, changes tab grouping and partial revert, character-only and chat reference picking through the sidebars, unsaved editor discard confirmation, paging, chat-route token counts, and import methods and computed state
 public/app/chat.js: chat selection including same-chat click no-op, group dummy handles, self-removal fallback, owner-based group prompt identity, guarded group card loading, and incremental group streaming render caching, persistence, per-chat unsent composer drafts, latest-message and debounced full-history chat search with stale response guarding, read-only archived chat viewing with restore and permanent deletion, prompt assembly with extension instruction appends, target text override for continuation redo, inline definitions and inline tool definitions selected by tool include context, inline macro part sync on open, and mode-filtered extension blocks filtered by block include context, cache settings, and post-history skipping, extension author note sources, final tool request context reconstruction, swipes including arbitrary swipe deletion and local archived swipe browsing, conflicts, first-open reveal hiding until the pre-paint bottom scroll, font-load scroll correction, scroll-to-bottom distance tracking and button, text completion continuation targets and draft turns, archived chat browsing with restore and permanent deletion, and chat extension bridge methods and computed state
 public/app/context.js: context builder collection with group prompt owner overrides, selection, drafts, diffing, apply and revert, block editing, assistant reasoning fields and backend placement hints, extension block adoption, visibility and inactive status, lifecycle prompts with edit auto-enable, extension wrapper prompt before and after editing and revert, macro wrapper resets and change tracking, and LittleTavern and SillyTavern preset import and export methods and computed state
-public/app/extensions.js: extension bridge, transient message previews with chat-scoped restore, flush runner that skips read-only archived chats, tool global and per-character state, default-enabled tools, prompted and always-handled inline tool sets, per-prompt inline tool include filtering, real tool selection including per-tool selection for individually configured groups, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, character card access, and main, left, and right UI registry methods and visible tab fallback state
+public/app/extensions.js: extension bridge, transient message previews with chat-scoped restore, flush runner that skips read-only archived chats, tool global and per-character state, default-enabled tools, prompted and always-handled inline tool sets, per-prompt inline tool include filtering, real tool selection including per-tool selection for individually configured groups, fallback tool definitions that prefer inline macros and are skipped when every enabled tool is inline, extension settings, settings panel opening, extension draft revert and per-extension change checks, character card access, and main, left, and right UI registry methods and visible tab fallback state
 public/app/generation.js: streaming state, inline tool parsing and display filtering, snapshot finalization that stores extension extras while cleaning message text and parts, generation rounds tagged with the chat request type, speaker-aware message finalization, in-chat request error panel state, group image rollback, user image attachments on send, swipe generation with extension handlers, composer core action dispatch, send, continue, and stop methods
 public/app/files.js: dropped file handling, composer image drops, and base character card import handler registration
 public/app/guards.js: chat open and writable guards for extension entry points
@@ -193,6 +194,7 @@ public/components/settings-fields.js: generated settings panel rows from declare
 public/components/extension-settings-panel.js: extension settings panel that renders a custom component or the generated field list
 public/components/edit-tab.js: section pill tab button with icon, full label, active state, tab role and aria-selected
 public/components/icon-button.js: icon-only button with generated type, title, aria-label, and icon span, with slot content fallback
+public/components/empty-state.js: shared empty state with a watermark icon, primary line, optional hint, and compact variant
 public/components/segmented-control.js: single-choice segmented group rendering option ids as the value, labels as text, description as title fallback, optional icons and icon-only display, per-option disabled flags, a small variant for the default large-sized buttons, and the changed-field class
 public/components/tab-button.js: tab-strip button with icon and abbreviated label, active state, tab or pressed or expanded accessibility mode, and optional secondary responsive class
 public/components/toggle-pill.js: ON and OFF pill bound through v-model with optional on and off titles

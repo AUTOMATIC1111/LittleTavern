@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(6, 8, 12, 0.72);
+  background: rgba(var(--backdrop-rgb), 0.72);
   backdrop-filter: blur(2px);
 }
 
@@ -16,7 +16,7 @@
   flex-direction: column;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }

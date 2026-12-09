@@ -13,19 +13,27 @@ function hasSlowClass(env) {
   return env.document.body.classList.contains('slow-busy');
 }
 
+function hasBusyClass(env) {
+  return env.document.body.classList.contains('busy');
+}
+
 test('quick activities keep the delayed dim', () => {
   const env = setup();
   begin('notes');
+  assert.equal(hasBusyClass(env), true);
   assert.equal(hasSlowClass(env), false);
   end('notes');
+  assert.equal(hasBusyClass(env), false);
   assert.equal(hasSlowClass(env), false);
 });
 
 test('slow activities dim the disabled ui right away', () => {
   const env = setup();
   begin('generating', { slow: true });
+  assert.equal(hasBusyClass(env), true);
   assert.equal(hasSlowClass(env), true);
   end('generating');
+  assert.equal(hasBusyClass(env), false);
   assert.equal(hasSlowClass(env), false);
 });
 
@@ -34,8 +42,10 @@ test('nested slow and quick starts of one reason keep the slow dim until the las
   begin('autosuggest', { slow: true });
   begin('autosuggest');
   end('autosuggest');
+  assert.equal(hasBusyClass(env), true);
   assert.equal(hasSlowClass(env), true);
   end('autosuggest');
+  assert.equal(hasBusyClass(env), false);
   assert.equal(hasSlowClass(env), false);
 });
 
@@ -44,14 +54,17 @@ test('ending a slow reason leaves an unrelated quick reason on the delayed dim',
   begin('autosuggest', { slow: true });
   begin('notes');
   end('autosuggest');
+  assert.equal(hasBusyClass(env), true);
   assert.equal(hasSlowClass(env), false);
   end('notes');
+  assert.equal(hasBusyClass(env), false);
 });
 
 test('reset clears busy state and the slow dim', () => {
   const env = setup();
   begin('generating', { slow: true });
   reset();
+  assert.equal(hasBusyClass(env), false);
   assert.equal(hasSlowClass(env), false);
 });
 

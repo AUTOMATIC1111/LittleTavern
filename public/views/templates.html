@@ -22,9 +22,9 @@
         <icon-button icon="icon-template-import" label="Import template" class="is-bordered is-lg context-icon-button" @click="$refs.templateImportInput.click()"></icon-button>
         <icon-button icon="icon-template-export" label="Export template" class="is-bordered is-lg context-icon-button" :disabled="!instructTemplateDraft" @click="downloadInstructTemplateDraft"></icon-button>
       </div>
-      <div v-if="instructTemplateCanApply" class="template-toolbar-right">
-        <button type="button" class="btn btn-primary" :disabled="instructTemplateSaving" @click="saveInstructTemplateDraft">{{ instructTemplateSaving ? 'Applying...' : 'Apply' }}</button>
-        <button v-if="instructTemplateHasChanges" type="button" class="btn btn-secondary" :disabled="instructTemplateSaving" @click="revertInstructTemplateDraft">Revert</button>
+      <div class="template-toolbar-right editor-actions">
+        <button type="button" class="btn btn-ghost" :disabled="instructTemplateSaving || !instructTemplateDraft || !instructTemplateHasChanges" @click="revertInstructTemplateDraft">Revert</button>
+        <button type="button" class="btn btn-primary" :disabled="instructTemplateSaving || !instructTemplateCanApply" @click="saveInstructTemplateDraft">{{ instructTemplateSaving ? 'Applying...' : 'Apply' }}</button>
       </div>
     </div>
     <input ref="templateImportInput" type="file" accept=".json,application/json" class="template-file-input" @change="importInstructTemplateFile">
@@ -227,7 +227,7 @@ actual:   {{ instructTemplateProbeInfo.difference.actual }}</pre>
         <pre class="template-source">{{ instructTemplateProbeInfo.source }}</pre>
       </details>
     </settings-field>
-    <p v-else class="empty template-empty">Select a template or create a new one.</p>
+    <empty-state v-else icon="icon-tab-template">Select a template or create a new one.</empty-state>
   </div>
   </div>
 </section>

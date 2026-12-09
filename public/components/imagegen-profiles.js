@@ -418,8 +418,8 @@ export default {
   template: `
     <div class="imagegen-profiles">
       <p v-if="state.loading" class="muted">Loading image generation profiles...</p>
-      <p v-else-if="!state.providers.length" class="muted">No image generation provider extensions are enabled. Enable one in the Extensions tab first.</p>
-      <p v-else-if="!state.connections.length" class="muted">No image generation connections. Create one in Settings > Image generation > Connections first.</p>
+      <empty-state v-else-if="!state.providers.length" icon="icon-tab-extensions">No image generation provider extensions are enabled.<template #hint>Enable one in the Extensions tab first.</template></empty-state>
+      <empty-state v-else-if="!state.connections.length" icon="icon-tab-connections">No image generation connections.<template #hint>Create one in Settings > Image generation > Connections first.</template></empty-state>
       <template v-else>
         <p v-if="state.error" class="error">{{ state.error }}</p>
         <div class="imagegen-panel">

@@ -46,7 +46,7 @@ body.freeze .reference-pick-notice::after {
   .message-image-remove:disabled,
   .message-image-fullsize:disabled,
   .message-image-model:disabled {
-    opacity: 0.35;
+    opacity: var(--dim-control);
   }
 }
 
@@ -152,28 +152,28 @@ body.freeze .reference-pick-notice::after {
   }
 
   .chat-header-actions {
-    background-color: rgba(26, 31, 39, 0.82);
+    background-color: rgba(var(--panel-rgb), 0.82);
   }
 
   .extension-reasoning {
-    background-color: rgba(26, 31, 39, 0.9);
+    background-color: rgba(var(--panel-rgb), 0.9);
   }
 
   .action-dropdown-menu {
-    background-color: rgba(22, 27, 35, 0.94);
+    background-color: rgba(var(--menu-rgb), 0.94);
   }
 
   .modal-backdrop {
-    background-color: rgba(6, 8, 12, 0.8);
+    background-color: rgba(var(--backdrop-rgb), 0.8);
   }
 
   .character-edit-top {
-    background-color: rgba(15, 17, 21, 0.82);
+    background-color: rgba(var(--bg-rgb), 0.82);
   }
 
   .message-image-remove,
   .message-image-fullsize,
   .message-image-model {
-    background-color: rgba(15, 17, 21, 0.82);
+    background-color: rgba(var(--bg-rgb), 0.82);
   }
 }

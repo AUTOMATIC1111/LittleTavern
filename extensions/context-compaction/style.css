@@ -4,16 +4,16 @@
 
 .message:has(.compaction-body),
 .message.compaction-message {
-  background: rgba(122, 162, 247, 0.045);
-  border: 1px solid rgba(122, 162, 247, 0.18);
-  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.045);
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
+  border-radius: var(--radius-lg);
   padding: 0.85rem 0.95rem;
   margin: 0.45rem 0;
 }
 
 .message:has(.compaction-body) .message-gutter .avatar,
 .message.compaction-message .message-gutter .avatar {
-  background: rgba(122, 162, 247, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
   color: var(--accent-strong);
 }
 

@@ -101,7 +101,7 @@ test('toggling streaming reasoning overrides automatic open and close', () => {
 test('groups settings categories in fixed order and sorts them inside groups', () => {
   const state = {
     settingsGroups: [
-      { id: 'main', label: 'Main App' },
+      { id: 'main', label: 'Main app' },
       { id: 'imagegen', label: 'Image generation' },
       { id: 'extensions', label: 'Extensions' }
     ],
@@ -109,7 +109,7 @@ test('groups settings categories in fixed order and sorts them inside groups', (
       { id: 'toast', group: 'main', label: 'Toast' },
       { id: 'chat', group: 'main', label: 'Chat' },
       { id: 'buttons', group: 'main', label: 'Buttons' },
-      { id: 'interface', group: 'main', label: 'User Interface' },
+      { id: 'interface', group: 'main', label: 'User interface' },
       { id: 'imagegen', group: 'imagegen', label: 'Profiles' }
     ],
     extensionSettingsCategories: [
@@ -123,9 +123,9 @@ test('groups settings categories in fixed order and sorts them inside groups', (
   state.visibleSettingsCategories = appOptions.computed.visibleSettingsCategories.call(state);
 
   const groups = appOptions.computed.visibleSettingsGroups.call(state);
-  assert.deepEqual(groups.map(group => group.label), ['Main App', 'Image generation', 'Extensions']);
+  assert.deepEqual(groups.map(group => group.label), ['Main app', 'Image generation', 'Extensions']);
   assert.deepEqual(groups.map(group => group.categories.map(category => category.label)), [
-    ['Buttons', 'Chat', 'Toast', 'User Interface'],
+    ['Buttons', 'Chat', 'Toast', 'User interface'],
     ['Generation', 'Profiles'],
     ['Backgrounds', 'Message copy']
   ]);

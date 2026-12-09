@@ -29,9 +29,9 @@
           <icon-button icon="icon-template-import" label="Import context builder" class="is-bordered is-lg context-icon-button" @click="triggerContextImport"></icon-button>
           <icon-button icon="icon-template-export" label="Export context builder" class="is-bordered is-lg context-icon-button" @click="exportContext"></icon-button>
         </div>
-        <div v-if="contextHasChanges" class="context-toolbar-right">
-          <button type="button" class="btn btn-primary" :disabled="contextSaving" @click="applyContext">Apply</button>
-          <button type="button" class="btn btn-secondary" :disabled="contextSaving" @click="revertContext">Revert</button>
+        <div class="context-toolbar-right editor-actions">
+          <button type="button" class="btn btn-ghost" :disabled="contextSaving || !contextHasChanges" @click="revertContext">Revert</button>
+          <button type="button" class="btn btn-primary" :disabled="contextSaving || !contextHasChanges" @click="applyContext">Apply</button>
         </div>
       </div>
       <input ref="contextImportInput" type="file" accept="application/json,.json" class="hidden" @change="importContextFile">
@@ -40,8 +40,8 @@
     <p v-if="contextError" class="error">{{ contextError }}</p>
 
     <div class="edit-tabs" role="tablist" aria-label="Context builder sections">
-      <edit-tab label="Context Layout" icon="icon-context-layout" :active="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @select="selectContextBuilderTab('layout')"></edit-tab>
-      <edit-tab label="Prompt Overrides" icon="icon-context-prompts" :active="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @select="selectContextBuilderTab('prompts')"></edit-tab>
+      <edit-tab label="Context layout" icon="icon-context-layout" :active="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @select="selectContextBuilderTab('layout')"></edit-tab>
+      <edit-tab label="Prompt overrides" icon="icon-context-prompts" :active="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @select="selectContextBuilderTab('prompts')"></edit-tab>
     </div>
 
     <template v-if="contextDoc">

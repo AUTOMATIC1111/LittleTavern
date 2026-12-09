@@ -7,7 +7,7 @@
       <span class="profile-role">{{ profile.role }}</span>
     </button>
   </div>
-  <p v-else class="empty">No profiles yet. Create one below.</p>
+  <empty-state v-else icon="icon-empty" compact>No profiles yet.<template #hint>Create one below.</template></empty-state>
   <form class="create-profile" @submit.prevent="createUser">
     <input v-model.trim="newUserName" type="text" maxlength="64" placeholder="New profile name" aria-label="New profile name">
     <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create</button>

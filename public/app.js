@@ -27,6 +27,7 @@ import SegmentedControl from './components/segmented-control.js';
 import TabButton from './components/tab-button.js';
 import EditTab from './components/edit-tab.js';
 import IconButton from './components/icon-button.js';
+import EmptyState from './components/empty-state.js';
 import TogglePill from './components/toggle-pill.js';
 import ToolDefinition from './components/tool-definition.js';
 import ActionInput from './components/action-input.js';
@@ -96,17 +97,17 @@ const NOTES_PREVIEW_STYLES = `
 }
 :host code {
   padding: 0.1em 0.3em;
-  background: rgba(35, 42, 52, 0.55);
-  border-radius: 4px;
+  background: var(--code-bg);
+  border-radius: var(--radius-sm);
   font-size: 0.88em;
 }
 :host pre {
   margin: 0.6em 0;
   padding: 0.75rem;
   overflow-x: auto;
-  background: rgba(16, 19, 26, 0.55);
+  background: var(--code-bg-deep);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 :host pre code {
   padding: 0;
@@ -237,6 +238,7 @@ export function mountApp() {
   app.component('tab-button', TabButton);
   app.component('edit-tab', EditTab);
   app.component('icon-button', IconButton);
+  app.component('empty-state', EmptyState);
   app.component('toggle-pill', TogglePill);
   app.component('tool-definition', ToolDefinition);
   app.component('action-input', ActionInput);

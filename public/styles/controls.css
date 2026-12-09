@@ -5,7 +5,7 @@
   padding: 1.5rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .profile-list {
@@ -69,7 +69,7 @@
 }
 
 .btn:disabled {
-  opacity: 0.4;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }
@@ -123,6 +123,25 @@
   font-size: 0.75rem;
 }
 
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.editor-actions > .btn {
+  height: 2.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-control);
+  font-size: 1rem;
+}
+
+.editor-actions > .icon-button {
+  width: 2.45rem;
+  height: 2.45rem;
+}
+
 .icon-button {
   display: inline-grid;
   place-items: center;
@@ -151,7 +170,7 @@
 }
 
 .icon-button:disabled {
-  opacity: 0.4;
+  opacity: var(--dim-control);
   cursor: default;
   transition: var(--fade) var(--disabled-dim-delay);
 }

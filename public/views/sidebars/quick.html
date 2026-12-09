@@ -1,6 +1,6 @@
 <aside v-show="chatPanelOpen && sidebarTab === 'quick'" class="chat-sidebar quick-sidebar">
   <div class="panel-body">
-    <reorderable-list :items="quickSettingEntries" item-selector=".quick-entry" class="quick-list" :class="{ 'quick-list-empty': !quickSettingEntries.length }" @reorder="reorderQuickSettings">
+    <reorderable-list v-if="quickSettingEntries.length" :items="quickSettingEntries" item-selector=".quick-entry" class="quick-list" @reorder="reorderQuickSettings">
       <template #default="{ draggingIndex, wouldMove, start, end }">
         <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }" :title="entry.description || null">
           <span class="drag-handle quick-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
@@ -35,6 +35,6 @@
         </article>
       </template>
     </reorderable-list>
-    <p v-if="!quickSettingEntries.length" class="empty">Pinned settings that apply to the current connection appear here.</p>
+    <empty-state v-else icon="icon-quick">Pinned settings that apply to the current connection appear here.</empty-state>
   </div>
 </aside>

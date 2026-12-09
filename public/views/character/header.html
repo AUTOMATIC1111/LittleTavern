@@ -33,11 +33,9 @@
         </label>
       </div>
     </div>
-    <div class="character-edit-actions">
+    <div class="character-edit-actions editor-actions">
       <span class="badge badge-filled character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
       <template v-if="!selectedCharacter.deleted">
-        <button v-if="characterEditRevertable" type="button" class="btn btn-ghost btn-sm" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal" @click="revertCharacterEditor">Revert</button>
-        <button v-if="characterEditDirty" type="submit" class="btn btn-primary" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name">Apply</button>
         <button type="button" class="btn btn-secondary character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
           PNG
           <span class="icon icon-character-export" aria-hidden="true"></span>
@@ -53,6 +51,8 @@
           :disabled="extensionBusy || characterEditSaving || characterEditLoading"
           @click="deleteSelectedCharacter"
         ></icon-button>
+        <button type="button" class="btn btn-ghost" :disabled="characterEditSaving || characterEditLoading || !characterEditOriginal || !characterEditRevertable" @click="revertCharacterEditor">Revert</button>
+        <button type="submit" class="btn btn-primary" :disabled="characterEditSaving || characterEditLoading || !characterEditForm.name || !characterEditDirty">Apply</button>
       </template>
       <template v-else>
         <button type="button" class="btn btn-secondary" :disabled="characterEditSaving" @click="restoreSelectedCharacter">Restore</button>

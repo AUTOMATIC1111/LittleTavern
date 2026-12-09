@@ -17,47 +17,85 @@
 :root {
   color-scheme: dark;
   font-family: 'Noto Sans', system-ui, -apple-system, "Segoe UI", sans-serif;
-  --bg: #0f1115;
+  --bg-rgb: 15, 17, 21;
+  --panel-rgb: 26, 31, 39;
+  --panel-raised-rgb: 35, 42, 52;
+  --border-rgb: 93, 120, 160;
+  --text-rgb: 230, 233, 239;
+  --muted-rgb: 152, 161, 179;
+  --accent-rgb: 122, 162, 247;
+  --danger-rgb: 247, 118, 142;
+  --warning-rgb: 224, 175, 104;
+  --success-rgb: 158, 206, 106;
+  --info-rgb: 137, 221, 255;
+  --menu-rgb: 22, 27, 35;
+  --well-rgb: 8, 10, 14;
+  --backdrop-rgb: 6, 8, 12;
+  --tavern-tool-rgb: 42, 195, 222;
+  --bg: rgb(var(--bg-rgb));
   --bg-elevated: #161a21;
-  --panel: #1a1f27;
-  --panel-raised: #232a34;
-  --border: #5d78a01f;
-  --text: #e6e9ef;
-  --muted: #98a1b3;
-  --accent: #7aa2f7;
+  --panel: rgb(var(--panel-rgb));
+  --panel-raised: rgb(var(--panel-raised-rgb));
+  --border: rgba(var(--border-rgb), 0.12);
+  --border-strong: rgba(var(--border-rgb), 0.18);
+  --text: rgb(var(--text-rgb));
+  --muted: rgb(var(--muted-rgb));
+  --info: rgb(var(--info-rgb));
+  --accent: rgb(var(--accent-rgb));
   --accent-strong: #9ab8ff;
-  --accent-soft: rgba(122, 162, 247, 0.15);
-  --accent-border: rgba(122, 162, 247, 0.4);
-  --accent-border-strong: rgba(122, 162, 247, 0.45);
-  --accent-faint: rgba(122, 162, 247, 0.08);
-  --primary-bg: rgba(122, 162, 247, 0.12);
-  --primary-bg-hover: rgba(122, 162, 247, 0.2);
-  --surface-card: rgba(35, 42, 52, 0.75);
-  --surface-input: rgba(15, 17, 21, 0.5);
+  --accent-soft: rgba(var(--accent-rgb), 0.15);
+  --accent-border: rgba(var(--accent-rgb), 0.4);
+  --accent-border-strong: rgba(var(--accent-rgb), 0.45);
+  --accent-faint: rgba(var(--accent-rgb), 0.08);
+  --primary-bg: rgba(var(--accent-rgb), 0.12);
+  --primary-bg-hover: rgba(var(--accent-rgb), 0.2);
+  --surface-card: rgba(var(--panel-raised-rgb), 0.75);
+  --surface-input: rgba(var(--bg-rgb), 0.5);
+  --surface-shade: rgba(0, 0, 0, 0.17);
+  --surface-shade-border: rgba(0, 0, 0, 0.09);
+  --surface-faint: rgba(255, 255, 255, 0.02);
   --surface-active: #2f3f5c;
-  --hover-surface: rgba(35, 42, 52, 0.35);
+  --hover-surface: rgba(var(--panel-raised-rgb), 0.35);
+  --code-bg-rgb: 16, 19, 26;
+  --code-frame-rgb: 26, 32, 41;
+  --code-block-rgb: 20, 24, 30;
+  --code-bg: rgba(var(--panel-raised-rgb), 0.55);
+  --code-bg-deep: rgba(var(--code-bg-rgb), 0.55);
+  --code-frame-bg: rgba(var(--code-frame-rgb), 0.9);
+  --code-block-bg: rgba(var(--code-block-rgb), 0.9);
+  --code-gutter-text: #5f6b7e;
   --hover-blur: blur(4px);
-  --bg-glass: rgba(15, 17, 21, 0.7);
-  --panel-glass: rgba(26, 31, 39, 0.6);
+  --bg-glass: rgba(var(--bg-rgb), 0.7);
+  --panel-glass: rgba(var(--panel-rgb), 0.6);
   --bg-deep: rgba(7, 9, 13, 0.8);
   --highlight-soft: rgba(255, 255, 255, 0.08);
-  --danger: #f7768e;
+  --highlight-strong: rgba(255, 255, 255, 0.16);
+  --danger: rgb(var(--danger-rgb));
   --danger-strong: #ffa0b1;
-  --danger-soft: rgba(247, 118, 142, 0.12);
-  --danger-soft-hover: rgba(247, 118, 142, 0.22);
-  --danger-border: rgba(247, 118, 142, 0.4);
-  --warning: #e0af68;
-  --warning-soft: rgba(224, 175, 104, 0.12);
-  --warning-border: rgba(224, 175, 104, 0.45);
-  --success: #9ece6a;
-  --success-soft: rgba(158, 206, 106, 0.15);
-  --success-border: rgba(158, 206, 106, 0.35);
+  --danger-soft: rgba(var(--danger-rgb), 0.12);
+  --danger-soft-hover: rgba(var(--danger-rgb), 0.22);
+  --danger-border: rgba(var(--danger-rgb), 0.4);
+  --warning: rgb(var(--warning-rgb));
+  --warning-soft: rgba(var(--warning-rgb), 0.12);
+  --warning-border: rgba(var(--warning-rgb), 0.45);
+  --success: rgb(var(--success-rgb));
+  --success-soft: rgba(var(--success-rgb), 0.15);
+  --success-border: rgba(var(--success-rgb), 0.35);
+  --toast-error-surface: rgba(38, 14, 18, 0.94);
+  --toast-error-border: rgba(248, 113, 113, 0.4);
+  --toast-error-accent: #ef4444;
+  --toast-error-text: #fee2e2;
+  --toast-info-surface: rgba(13, 18, 23, 0.96);
+  --toast-info-accent: #38bdf8;
+  --toast-info-text: #e2e8f0;
   --diff-add-bg: rgba(86, 182, 102, 0.16);
   --diff-del-bg: rgba(223, 73, 73, 0.16);
   --diff-add-word-bg: rgba(86, 182, 102, 0.38);
   --diff-del-word-bg: rgba(223, 73, 73, 0.38);
   --shadow-soft: rgba(0, 0, 0, 0.35);
+  --shadow-card: rgba(0, 0, 0, 0.45);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-xs: 3px;
   --radius-sm: 6px;
   --radius-control: 7px;
   --radius: 8px;
@@ -67,9 +105,13 @@
   --tavern-background-image: none;
   --tavern-blur: 6px;
   --tavern-font-scale: 1;
-  --tavern-tool-color: #2ac3de;
-  --text-on-accent: #0f1115;
-  --disabled-dim-delay: 0.5s;
+  --tavern-tool-color: rgb(var(--tavern-tool-rgb));
+  --text-on-accent: rgb(var(--bg-rgb));
+  --disabled-dim-delay: 0s;
+  --dim-control: 0.4;
+  --dim-row: 0.55;
+  --dim-text: 0.7;
+  --dim-content: 0.88;
   --fade: opacity 0.1s ease;
   font-size: calc(16px * var(--tavern-font-scale));
 }
@@ -93,6 +135,10 @@ body {
   background-repeat: no-repeat;
   background-attachment: fixed;
   color: var(--text);
+}
+
+body.busy {
+  --disabled-dim-delay: 0.5s;
 }
 
 body.slow-busy {
@@ -205,9 +251,63 @@ select:focus-visible {
 }
 
 .empty-state {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 9rem;
+  padding: 1.5rem 1rem;
+  overflow: hidden;
+  text-align: center;
+}
+
+.empty-state-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--text);
+  opacity: 0.12;
+}
+
+.empty-state-watermark .icon {
+  width: 96px;
+  height: 96px;
+}
+
+.empty-state-text {
+  position: relative;
+  z-index: 1;
   display: grid;
-  gap: 0.6rem;
-  justify-items: start;
+  justify-items: center;
+  gap: 0.3rem;
+  max-width: 34ch;
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  opacity: 0.88;
+  text-shadow: 0 0 2px rgba(var(--bg-rgb), 0.32), 0 0 4px rgba(var(--bg-rgb), 0.32), 0 0 8px rgba(var(--bg-rgb), 0.32);
+  text-wrap: balance;
+}
+
+.empty-state-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.empty-state-compact {
+  min-height: 0;
+  padding: 0.9rem 0.5rem;
+}
+
+.empty-state-compact .empty-state-watermark .icon {
+  width: 56px;
+  height: 56px;
 }
 
 .error {
@@ -218,7 +318,7 @@ select:focus-visible {
 .banner {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border);
-  background: rgba(247, 118, 142, 0.08);
+  background: rgba(var(--danger-rgb), 0.08);
 }
 
 .conflict-banner {

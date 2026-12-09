@@ -603,7 +603,7 @@ export async function setup(api, extension) {
           instructionRole: instruction.role,
           aspectRatio: '16:9',
           settingsLabel: 'Backgrounds',
-          promptHint: 'Set the prompt in the Context Builder tab.',
+          promptHint: 'Set the prompt in the Context builder tab.',
           addToChat: true
         });
       }

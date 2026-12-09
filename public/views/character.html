@@ -16,9 +16,6 @@
         <!-- @include /views/character/changes.html -->
       </div>
     </form>
-    <div v-else class="empty-state">
-      <p class="empty">Select a character to edit.</p>
-      <button v-if="!characterPanelOpen" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
-    </div>
+    <empty-state v-else icon="icon-tab-character">Select a character to edit.</empty-state>
   </div>
 </section>

@@ -45,7 +45,7 @@
 .context-toolbar-right {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   flex: 0 0 auto;
   margin-left: auto;
 }
@@ -119,11 +119,11 @@
 }
 
 .context-block.disabled {
-  opacity: 0.55;
+  opacity: var(--dim-row);
 }
 
 .context-block.fixed {
-  border-color: rgba(122, 162, 247, 0.3);
+  border-color: rgba(var(--accent-rgb), 0.3);
 }
 
 .context-block-head {
@@ -136,8 +136,8 @@
   flex: 1 1 auto;
   min-width: 5rem;
   padding: 0.28rem 0.4rem;
-  background: #0000002b;
-  border: 1px solid #00000017;
+  background: var(--surface-shade);
+  border: 1px solid var(--surface-shade-border);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 0.82rem;
@@ -184,7 +184,7 @@
   overflow: hidden;
   border-right: 1px solid var(--border);
   border-radius: var(--radius) 0 0 var(--radius);
-  background: rgba(15, 17, 21, 0.25);
+  background: rgba(var(--bg-rgb), 0.25);
 }
 
 .context-drag-handle {
@@ -222,7 +222,7 @@
 }
 
 .context-toggle.on {
-  background: #34413c;
+  background: color-mix(in srgb, var(--success) 14%, var(--panel-raised));
   color: var(--success);
 }
 

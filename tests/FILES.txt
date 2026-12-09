@@ -34,6 +34,7 @@ imagegen-status.test.js: client image generation status freshness and forced ref
 character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
 character-settings.test.js: per-character settings read, save, and serialized update tests
 app-tools.test.js: tool group four-state selection, individual group per-tool selection, and override request tests
+app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
 deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
 ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, and clamping tests

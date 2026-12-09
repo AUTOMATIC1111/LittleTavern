@@ -15,14 +15,10 @@
   <p class="muted loading-message">Loading chat...</p>
 </div>
 
-<div v-else-if="!selectedChat" class="center-screen">
-  <div class="empty-chat">
-    <p class="muted" v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</p>
-    <p class="muted" v-else>Select a character from the character list.</p>
-    <button v-if="selectedCharacter" type="button" class="btn btn-secondary" @click="startNewChat">Start a chat</button>
-    <button v-if="!characterPanelOpen && !selectedCharacter" type="button" class="btn btn-secondary" @click="toggleCharacters">Show characters</button>
-  </div>
-</div>
+<empty-state v-else-if="!selectedChat" icon="icon-tab-chat">
+  <template v-if="selectedCharacter">No chat open for {{ selectedCharacter.name }}.</template>
+  <template v-else>Select a character from the character list.</template>
+</empty-state>
 
 <template v-else>
   <div v-if="isArchivedChat" class="banner conflict-banner archived-chat-banner">

@@ -31,14 +31,14 @@
 }
 
 .message-ghost-button.active {
-  color: #fff;
+  color: var(--text);
   opacity: 1;
 }
 
 .message-ghost-button.active:hover:not(:disabled),
 .message-ghost-button.active:focus-visible {
   background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  color: var(--text);
   opacity: 1;
 }
 

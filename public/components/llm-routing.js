@@ -205,7 +205,7 @@ export default {
     <div class="ui-card llm-routing">
       <p v-if="state.loading" class="muted">Loading request types...</p>
       <p v-else-if="state.loadError" class="error">{{ state.loadError }}</p>
-      <p v-else-if="!state.rows.length" class="muted">No LLM request types are registered.</p>
+      <empty-state v-else-if="!state.rows.length" icon="icon-switch">No LLM request types are registered.</empty-state>
       <template v-else>
         <table class="llm-routing-table">
           <thead>

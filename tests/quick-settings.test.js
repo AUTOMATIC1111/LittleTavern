@@ -83,8 +83,8 @@ test('validates and stores quick setting ids', async () => {
 });
 
 test('resolves quick pin labels from the registry', () => {
-  assert.equal(quickSettings.quickPinLabel('ui:fontScale'), 'Font Scale');
-  assert.equal(quickSettings.quickPinLabel('chat:chatWidth'), 'Chat Width');
+  assert.equal(quickSettings.quickPinLabel('ui:fontScale'), 'Font scale');
+  assert.equal(quickSettings.quickPinLabel('chat:chatWidth'), 'Chat width');
   assert.equal(quickSettings.quickPinLabel('conn:model'), 'Model');
   assert.equal(quickSettings.quickPinLabel('conn:timeout'), 'Timeout');
   assert.equal(quickSettings.quickPinLabel('conn:merge:adjacent'), 'Adjacent messages from same role');

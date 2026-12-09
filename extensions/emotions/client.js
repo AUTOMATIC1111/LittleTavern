@@ -1064,7 +1064,7 @@ export async function setup(extensionApi, extension) {
                   <button type="button" class="btn btn-secondary" :disabled="!canUse" title="Record this image as base for emotions and set avatar to it" @click="useBase(true)">Use and set avatar</button>
                 </div>
                 <p v-if="profilesError" class="error">{{ profilesError }}</p>
-                <p v-else-if="!profiles.length" class="muted">No image generation profiles are available. Create one in Settings, Image generation.</p>
+                <empty-state v-else-if="!profiles.length" icon="icon-tab-imagegen" compact>No image generation profiles are available.<template #hint>Create one in Settings, Image generation.</template></empty-state>
               </div>
             </div>
           </section>
@@ -1099,7 +1099,7 @@ export async function setup(extensionApi, extension) {
                 ></icon-button>
               </div>
             </div>
-            <p v-else class="muted">No emotions configured. Add them in Settings, Emotions.</p>
+            <empty-state v-else icon="icon-emotions" compact>No emotions configured.<template #hint>Add them in Settings, Emotions.</template></empty-state>
           </section>
       </div>
     `

@@ -1,24 +1,24 @@
 import { reactive } from 'vue';
 
 const CATEGORIES = {
-  card: { label: 'Character card', color: '#e0af68' },
-  system: { label: 'System text', color: '#7aa2f7' },
-  persona: { label: 'Persona', color: '#7dcfff' },
-  character: { label: 'Character message', color: '#bb9af7' },
-  response: { label: 'Model response', color: '#c7a9ff' },
-  user: { label: 'User message', color: '#9ece6a' },
-  reasoning: { label: 'Reasoning', color: '#f7768e' },
-  'tool-call': { label: 'Tool call', color: '#89ddff' },
-  tool: { label: 'Tool result', color: '#2ac3de' },
-  tools: { label: 'Tools', color: '#ff9e64' },
-  lorebook: { label: 'Lorebook', color: '#b9a3f7' },
-  'author-note': { label: 'Author note', color: '#ffc777' },
-  overhead: { label: 'Prompt overhead', color: '#565f89' },
-  continuation: { label: 'Continuation prompt', color: '#f5c2a0' }
+  card: { label: 'Character card', color: 'var(--warning)' },
+  system: { label: 'System text', color: 'var(--accent)' },
+  persona: { label: 'Persona', color: 'rgb(var(--context-persona-rgb))' },
+  character: { label: 'Character message', color: 'rgb(var(--context-character-rgb))' },
+  response: { label: 'Model response', color: 'rgb(var(--context-response-rgb))' },
+  user: { label: 'User message', color: 'var(--success)' },
+  reasoning: { label: 'Reasoning', color: 'var(--danger)' },
+  'tool-call': { label: 'Tool call', color: 'var(--info)' },
+  tool: { label: 'Tool result', color: 'var(--tavern-tool-color)' },
+  tools: { label: 'Tools', color: 'rgb(var(--context-tools-rgb))' },
+  lorebook: { label: 'Lorebook', color: 'rgb(var(--context-lorebook-rgb))' },
+  'author-note': { label: 'Author note', color: 'rgb(var(--context-author-note-rgb))' },
+  overhead: { label: 'Prompt overhead', color: 'rgb(var(--context-overhead-rgb))' },
+  continuation: { label: 'Continuation prompt', color: 'rgb(var(--context-continuation-rgb))' }
 };
 
-const FALLBACK_CATEGORY = { label: 'Other', color: '#565f89' };
-const CACHE_COLOR = '#8b93a7';
+const FALLBACK_CATEGORY = { label: 'Other', color: 'rgb(var(--context-overhead-rgb))' };
+const CACHE_COLOR = 'rgb(var(--context-cache-rgb))';
 const CELL_TOKENS = 100;
 export const TOKEN_CACHE_LIMIT = 500;
 const tokenCountCache = new Map();

@@ -248,7 +248,7 @@ export function openImageTab(options = {}) {
       : 'Image gen - chat',
     promptHint: typeof options.promptHint === 'string' && options.promptHint.trim()
       ? options.promptHint.trim()
-      : 'Set the image prompt in the Context Builder tab.',
+      : 'Set the image prompt in the Context builder tab.',
     addToChat: options.addToChat !== false,
     auto: options.auto === true,
     browse
@@ -725,7 +725,7 @@ export function openImageTab(options = {}) {
                 <button v-if="currentImage" type="button" class="image-tab-image-open" title="Open image" aria-label="Open image" @click="openFullSize">
                   <img :src="currentImage.src" alt="Generated image">
                 </button>
-                <p v-else-if="!view.imageGenerating" class="muted">No image yet.</p>
+                <empty-state v-else-if="!view.imageGenerating" icon="icon-tab-imagegen">No image yet.</empty-state>
                 <div v-if="view.imageGenerating" class="image-tab-generating">
                   <span>Generating...</span>
                   <button type="button" class="btn btn-danger btn-sm" @click="stopImage">Stop</button>

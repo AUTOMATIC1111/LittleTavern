@@ -107,9 +107,7 @@ export const swipeOverviewTemplate = `
       <p v-if="message" class="swipe-overview-subline">{{ summary }}</p>
     </header>
 
-    <div v-if="!entries.length" class="swipe-overview-empty">
-      <p class="muted">This message no longer has swipes.</p>
-    </div>
+    <empty-state v-if="!entries.length" icon="icon-swipe-overview">This message no longer has swipes.</empty-state>
 
     <div v-else class="swipe-overview-list">
       <article

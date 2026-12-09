@@ -1,5 +1,5 @@
 <div v-if="settingsCategory === 'fonts'" class="settings-options">
-  <settings-field label="Font Subsets" :changed="settingsFieldChanged('fontSubsets')">
+  <settings-field label="Font subsets" :changed="settingsFieldChanged('fontSubsets')">
     <small>Choose which writing systems extension fonts download. Extensions can require additional subsets, which are always included when the font provides them.</small>
     <div class="font-subset-grid">
       <label v-for="subset in fontSubsetOptions" :key="subset.id" class="font-subset-option" :title="fontSubsetRequiredFamilies(subset.id).length ? `Required for ${fontSubsetRequiredFamilies(subset.id).join(', ')}` : ''">
@@ -16,7 +16,7 @@
       <button type="button" class="btn btn-secondary btn-sm" :disabled="fontCacheBusy" @click="clearFontCache">Clear font cache</button>
     </div>
   </settings-field>
-  <settings-field label="Font Overrides" :changed="settingsFieldChanged('fontOverrides')">
+  <settings-field label="Font overrides" :changed="settingsFieldChanged('fontOverrides')">
     <template #head>
       <span class="muted">{{ fontOverrideCount }} set</span>
     </template>

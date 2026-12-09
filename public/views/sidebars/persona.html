@@ -18,9 +18,9 @@
         </span>
       </button>
     </div>
-    <div v-else class="empty">
-      <p>No personas yet.</p>
-      <p>Mark a character as a persona in the Character tab.</p>
-    </div>
+    <empty-state v-else icon="icon-persona">
+      No personas yet.
+      <template #hint>Mark a character as a persona in the Character tab.</template>
+    </empty-state>
   </div>
 </aside>

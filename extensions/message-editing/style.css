@@ -47,7 +47,7 @@
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border);
   border-left: 2px solid var(--tavern-tool-color);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-faint);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 
@@ -91,9 +91,9 @@
   min-height: 2.4rem;
   margin: 0;
   padding: 0.4rem 0.5rem;
-  border: 1px solid rgba(230, 233, 239, 0.14);
+  border: 1px solid rgba(var(--text-rgb), 0.14);
   border-radius: var(--radius-sm);
-  background: rgba(20, 24, 30, 0.35);
+  background: rgba(var(--code-block-rgb), 0.35);
   color: inherit;
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -138,6 +138,6 @@
 }
 
 .tool-edit-undo:disabled {
-  opacity: 0.5;
+  opacity: var(--dim-control);
   cursor: default;
 }

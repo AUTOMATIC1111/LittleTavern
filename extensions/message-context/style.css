@@ -1,5 +1,18 @@
 .icon-context { --icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M12%202.5L2%207.5l10%205%2010-5-10-5Z%22%3E%3C%2Fpath%3E%3Cpath%20opacity%3D%220.62%22%20d%3D%22M2%2012l10%205%2010-5-2.3-1.1L12%2014.8%204.3%2010.9%202%2012Z%22%3E%3C%2Fpath%3E%3Cpath%20opacity%3D%220.34%22%20d%3D%22M2%2016.5l10%205%2010-5-2.3-1.1L12%2019.3%204.3%2015.4%202%2016.5Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
 
+:root {
+  --context-persona-rgb: 125, 207, 255;
+  --context-character-rgb: 187, 154, 247;
+  --context-response-rgb: 199, 169, 255;
+  --context-tools-rgb: 255, 158, 100;
+  --context-assistant-rgb: 255, 158, 100;
+  --context-lorebook-rgb: 185, 163, 247;
+  --context-author-note-rgb: 255, 199, 119;
+  --context-overhead-rgb: 86, 95, 137;
+  --context-continuation-rgb: 245, 194, 160;
+  --context-cache-rgb: 139, 147, 167;
+}
+
 .context-head h2 {
   font-size: 1rem;
 }
@@ -71,14 +84,14 @@
   align-items: baseline;
   gap: 0.6rem;
   padding: 0.3rem 0.5rem;
-  background: rgba(35, 42, 52, 0.32);
+  background: rgba(var(--panel-raised-rgb), 0.32);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 0.72rem;
 }
 
 .context-stat-label {
-  color: rgba(152, 161, 179, 0.8);
+  color: rgba(var(--muted-rgb), 0.8);
   font-size: 0.62rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -112,14 +125,14 @@
   width: 18px;
   height: 18px;
   overflow: hidden;
-  background: rgba(15, 17, 21, 0.6);
+  background: rgba(var(--bg-rgb), 0.6);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .context-cell-uncached {
   background: transparent;
-  border: 2px dotted #8b93a7;
+  border: 2px dotted rgb(var(--context-cache-rgb));
 }
 
 .context-cell-part {
@@ -145,11 +158,11 @@
   flex: 0 0 auto;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .context-legend-swatch-uncached {
-  border: 2px dotted #8b93a7;
+  border: 2px dotted rgb(var(--context-cache-rgb));
   background-clip: padding-box;
 }
 
@@ -180,41 +193,41 @@
 }
 
 .context-message.system {
-  border-color: rgba(224, 175, 104, 0.25);
+  border-color: rgba(var(--warning-rgb), 0.25);
 }
 
 .context-message.user {
-  border-color: rgba(158, 206, 106, 0.3);
+  border-color: rgba(var(--success-rgb), 0.3);
 }
 
 .context-message.assistant {
-  border-color: rgba(122, 162, 247, 0.25);
+  border-color: rgba(var(--accent-rgb), 0.25);
 }
 
 .context-message.tool {
-  background: rgba(42, 195, 222, 0.08);
-  border-color: rgba(42, 195, 222, 0.45);
+  background: rgba(var(--tavern-tool-rgb), 0.08);
+  border-color: rgba(var(--tavern-tool-rgb), 0.45);
 }
 
 .context-message.tool .context-role {
-  color: #2ac3de;
+  color: var(--tavern-tool-color);
 }
 
 .context-message.tool-call {
-  background: rgba(137, 221, 255, 0.07);
-  border-color: rgba(137, 221, 255, 0.4);
+  background: rgba(var(--info-rgb), 0.07);
+  border-color: rgba(var(--info-rgb), 0.4);
 }
 
 .context-message.tool-call .context-role {
-  color: #89ddff;
+  color: var(--info);
 }
 
 .context-message.tools {
-  border-color: rgba(255, 158, 100, 0.4);
+  border-color: rgba(var(--context-tools-rgb), 0.4);
 }
 
 .context-message.tools .context-role {
-  color: #ff9e64;
+  color: rgb(var(--context-tools-rgb));
 }
 
 .context-tool-names {
@@ -223,11 +236,11 @@
 }
 
 .context-message.reasoning {
-  border-color: rgba(247, 118, 142, 0.3);
+  border-color: rgba(var(--danger-rgb), 0.3);
 }
 
 .context-message.response {
-  border-color: rgba(199, 169, 255, 0.35);
+  border-color: rgba(var(--context-response-rgb), 0.35);
 }
 
 .context-tool-calls {
@@ -239,14 +252,14 @@
 
 .context-tool-call {
   padding: 0.45rem 0.55rem;
-  background: rgba(42, 195, 222, 0.08);
+  background: rgba(var(--tavern-tool-rgb), 0.08);
   border: 1px dashed var(--border);
-  border-left: 2px solid #2ac3de;
+  border-left: 2px solid var(--tavern-tool-color);
   border-radius: var(--radius);
 }
 
 .context-tool-call .context-role {
-  color: #2ac3de;
+  color: var(--tavern-tool-color);
 }
 
 .context-role {
@@ -314,7 +327,7 @@
   margin: 0.35rem 0 0;
   padding: 0.35rem 0.5rem;
   background: var(--primary-bg);
-  border: 1px solid rgba(122, 162, 247, 0.35);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   border-radius: var(--radius-sm);
   color: var(--accent-strong);
   font-size: 0.78rem;
@@ -367,26 +380,26 @@
   min-height: 1.45em;
   background: var(--bg);
   background: color-mix(in srgb, var(--prompt-role) 18%, var(--bg));
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .context-prompt-part {
   --prompt-role: var(--muted);
   background: var(--bg);
   background: color-mix(in srgb, var(--prompt-role) 18%, var(--bg));
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .context-prompt-role-system {
-  --prompt-role: #7aa2f7;
+  --prompt-role: var(--accent);
 }
 
 .context-prompt-role-user {
-  --prompt-role: #9ece6a;
+  --prompt-role: var(--success);
 }
 
 .context-prompt-role-assistant {
-  --prompt-role: #ff9e64;
+  --prompt-role: rgb(var(--context-assistant-rgb));
 }
 
 .context-prompt-template {

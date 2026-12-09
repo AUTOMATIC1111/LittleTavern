@@ -23,7 +23,7 @@
   padding: 0.28rem 0.72rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: rgba(122, 162, 247, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
   color: var(--text);
   font: inherit;
   font-size: 0.84em;
@@ -38,10 +38,10 @@
 
 .autosuggest-pill-action:hover:not(:disabled) {
   border-color: var(--accent-strong);
-  background: rgba(122, 162, 247, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .autosuggest-pill-action:disabled {
-  opacity: 0.45;
+  opacity: var(--dim-control);
   cursor: default;
 }

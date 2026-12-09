@@ -28,8 +28,8 @@ export const FIELD_DEFINITIONS = [
   { id: 'character.system_prompt', label: 'System prompt', description: 'System prompt from the character definition. Omitted when empty.' },
   { id: 'character.mes_example', label: 'Example messages', description: 'Example dialogue from the character definition.' },
   { id: 'character.post_history_instructions', label: 'Post-history instructions', description: 'Instructions from the character definition, sent where this section is placed.' },
-  { id: 'lorebook.before_char', label: 'Lorebooks: Before character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
-  { id: 'lorebook.after_char', label: 'Lorebooks: After character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
+  { id: 'lorebook.before_char', label: 'Lorebooks: before character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
+  { id: 'lorebook.after_char', label: 'Lorebooks: after character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
   { id: GROUP_FIELD_ID, label: 'Group chat participants', description: 'Renders every group chat character definition, including the chat origin character. Used only in group chats.' },
   { id: 'persona', label: 'Persona description', description: 'Renders the persona fields using the character sections, in their order and before/after text.' }
 ];
