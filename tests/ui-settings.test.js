@@ -48,6 +48,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.deepEqual(result, { settings: uiSettings.DEFAULT_UI_SETTINGS, stored: false });
   assert.equal(result.settings.allowDisruptiveContext, false);
   assert.equal(result.settings.chatSearchMode, 'latest');
+  assert.equal(result.settings.portraitTabs, 'chat');
   assert.equal(result.settings.maxContextDepth, 4);
   assert.equal(result.settings.maxToolRounds, 100);
   assert.equal(result.settings.toolCalling, 'enabled');
@@ -68,6 +69,13 @@ test('resolves the animations setting against the system preference', () => {
   assert.equal(schema.resolveFreeze('suppress', true), true);
   assert.equal(schema.resolveFreeze('system', true), true);
   assert.equal(schema.resolveFreeze('system', false), false);
+});
+
+test('validates the portrait tab scope', () => {
+  assert.equal(schema.isValidPortraitTabs('chat'), true);
+  assert.equal(schema.isValidPortraitTabs('all'), true);
+  assert.equal(schema.isValidPortraitTabs('speaker'), false);
+  assert.equal(schema.isValidPortraitTabs(true), false);
 });
 
 test('validates tool calling and inline macro modes', () => {
@@ -96,6 +104,7 @@ test('saves, merges, and reloads UI settings', async () => {
     chatboxMaxButtons: 3,
     messageMaxButtons: 4,
     reasoningMode: 'always',
+    portraitTabs: 'all',
     textStyles: {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
       italic: { color: '#111111', bold: false }
@@ -133,6 +142,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.chatboxMaxButtons, 3);
   assert.equal(saved.messageMaxButtons, 4);
   assert.equal(saved.reasoningMode, 'always');
+  assert.equal(saved.portraitTabs, 'all');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
   assert.equal(saved.characterPageSize, 25);
@@ -174,11 +184,12 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.chatboxMaxButtons, 3);
   assert.equal(partial.messageMaxButtons, 4);
   assert.equal(partial.reasoningMode, 'always');
+  assert.equal(partial.portraitTabs, 'all');
 });
 
 test('clamps stored values while reading', async () => {
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', portraitTabs: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -196,6 +207,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
+  assert.equal(loaded.settings.portraitTabs, 'chat');
   assert.deepEqual(loaded.settings.shortcuts, uiSettings.DEFAULT_UI_SETTINGS.shortcuts);
 });
 
@@ -265,6 +277,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: 'speaker' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));

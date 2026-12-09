@@ -22,6 +22,13 @@ export function isValidAnimations(value) {
   return ANIMATION_MODES.includes(value);
 }
 
+export const PORTRAIT_TAB_MODES = Object.freeze(['chat', 'all']);
+export const DEFAULT_PORTRAIT_TABS = 'chat';
+
+export function isValidPortraitTabs(value) {
+  return PORTRAIT_TAB_MODES.includes(value);
+}
+
 export function resolveFreeze(animations, systemReduceMotion) {
   return animations === 'suppress' || (animations !== 'allow' && systemReduceMotion);
 }

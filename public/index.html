@@ -43,7 +43,7 @@
           <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar">
             <component :is="tab.component"></component>
           </aside>
-          <div v-if="portraitOpen && portraitEntity" class="character-portrait">
+          <div v-if="portraitOpen && portraitEntity" v-show="portraitVisible" class="character-portrait">
             <fade-image v-if="portraitHasAvatar" :key="`${portraitTarget}:${portraitEntity.id}`" :src="portraitAvatarUrl" :alt="portraitEntity.name"></fade-image>
             <span v-else class="portrait-initial" aria-hidden="true">{{ initial(portraitEntity.name) }}</span>
           </div>

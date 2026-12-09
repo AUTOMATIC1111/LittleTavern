@@ -38,7 +38,7 @@ app-tools.test.js: tool group four-state selection, individual group per-tool se
 app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
 deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, keyboard shortcut bindings and validation, and clamping tests
+ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, keyboard shortcut bindings and validation, and clamping tests
 settings-lock.test.js: serialized settings update tests
 settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
 settings-search.test.js: settings search word matching, card and panel search text collection, category indexing through contained settings, always-mounted panels during search, and shared query state tests

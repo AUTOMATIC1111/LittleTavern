@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
@@ -30,6 +30,7 @@ function uiSettingsPayload(settings) {
     autoLoadLastChat: settings.autoLoadLastChat,
     allowImages: settings.allowImages,
     chatSearchMode: settings.chatSearchMode === 'full' ? 'full' : 'latest',
+    portraitTabs: isValidPortraitTabs(settings.portraitTabs) ? settings.portraitTabs : 'chat',
     renderChatHtml: settings.renderChatHtml,
     renderNotesHtml: settings.renderNotesHtml,
     hideMessageButtons: settings.hideMessageButtons,
@@ -284,6 +285,10 @@ export const settingsMethods = {
   setAnimations(mode) {
     if (!isValidAnimations(mode) || !this.settingsDraft || this.settingsDraft.animations === mode) return;
     this.settingsDraft = { ...this.settingsDraft, animations: mode };
+  },
+  setPortraitTabs(mode) {
+    if (!isValidPortraitTabs(mode) || !this.settingsDraft || this.settingsDraft.portraitTabs === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, portraitTabs: mode };
   },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};

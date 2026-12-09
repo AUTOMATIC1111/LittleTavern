@@ -73,6 +73,15 @@ test('provides the quick pin controller', () => {
   assert.equal(toggled, 'conn:model');
 });
 
+test('hides the full-size portrait outside chat unless the scope is all tabs', () => {
+  const state = { uiSettings: { portraitTabs: 'chat' }, activeTab: 'chat' };
+  assert.equal(appOptions.computed.portraitVisible.call(state), true);
+  state.activeTab = 'settings';
+  assert.equal(appOptions.computed.portraitVisible.call(state), false);
+  state.uiSettings.portraitTabs = 'all';
+  assert.equal(appOptions.computed.portraitVisible.call(state), true);
+});
+
 test('reasoning blocks follow the always mode until toggled', () => {
   const state = { openReasoning: [], uiSettings: { reasoningMode: 'streaming' } };
   state.isReasoningOpen = index => appOptions.methods.isReasoningOpen.call(state, index);

@@ -1150,6 +1150,9 @@ export const charactersComputed = {
   portraitHasAvatar() {
     return Boolean(this.portraitAvatarUrl);
   },
+  portraitVisible() {
+    return this.uiSettings.portraitTabs === 'all' || this.activeTab === 'chat';
+  },
   characterGreetingList() {
     return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
   },

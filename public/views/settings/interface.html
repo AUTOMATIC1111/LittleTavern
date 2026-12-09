@@ -5,6 +5,9 @@
   <settings-field label="Animations" setting-id="ui:animations" pin :changed="settingsFieldChanged('animations')">
     <segmented-control :model-value="settingsDraft.animations" :options="animationOptions" label="Animations" class="animations-mode-group" @update:model-value="setAnimations"></segmented-control>
   </settings-field>
+  <settings-field label="Full-size character display" :changed="settingsFieldChanged('portraitTabs')" title="Click character's portrait to see full-size image on the left; this setting decides if it's hidden on tabs other than CHAT.">
+    <segmented-control :model-value="settingsDraft.portraitTabs" :options="portraitTabOptions" label="Full-size character display" @update:model-value="setPortraitTabs"></segmented-control>
+  </settings-field>
   <settings-field tag="label" label="Custom CSS" :changed="settingsFieldChanged('customCss')">
     <small>Applied to the whole app.</small>
     <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>

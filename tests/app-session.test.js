@@ -112,10 +112,13 @@ test('applies and reverts UI settings as a draft', async () => {
 
   app.setReasoningMode('always');
   app.setNumericUiSetting('fontScale', 1.2);
+  app.setPortraitTabs('all');
   assert.equal(app.settingsDraft.reasoningMode, 'always');
   assert.equal(app.settingsDraft.fontScale, 1.2);
+  assert.equal(app.settingsDraft.portraitTabs, 'all');
   assert.equal(app.uiSettings.reasoningMode, 'streaming');
   assert.equal(app.uiSettings.fontScale, 1);
+  assert.equal(app.uiSettings.portraitTabs, 'chat');
   assert.equal(app.settingsHasChanges, true);
   assert.equal(harness.requests('PUT', '/api/ui-settings').length, 0);
 
@@ -123,12 +126,14 @@ test('applies and reverts UI settings as a draft', async () => {
   await harness.settle();
   assert.equal(app.uiSettings.reasoningMode, 'always');
   assert.equal(app.uiSettings.fontScale, 1.2);
+  assert.equal(app.uiSettings.portraitTabs, 'all');
   assert.equal(app.settingsHasChanges, false);
   assert.equal(app.settingsDraft.reasoningMode, 'always');
 
   const save = harness.request('PUT', '/api/ui-settings');
   assert.equal(save.json.reasoningMode, 'always');
   assert.equal(save.json.fontScale, 1.2);
+  assert.equal(save.json.portraitTabs, 'all');
 
   app.setNumericUiSetting('fontScale', 1.4);
   assert.equal(app.settingsHasChanges, true);

@@ -55,6 +55,7 @@ export const appOptions = {
       autoLoadLastChat: true,
       allowImages: true,
       chatSearchMode: 'latest',
+      portraitTabs: 'chat',
       renderChatHtml: true,
       renderNotesHtml: true,
       hideMessageButtons: true,
@@ -308,7 +309,7 @@ export const appOptions = {
         { id: 'extensions', label: 'Extensions' }
       ],
       settingsCategories: [
-        { id: 'interface', group: 'main', label: 'User interface', keywords: 'appearance ui font scale custom css window color quote italic' },
+        { id: 'interface', group: 'main', label: 'User interface', keywords: 'appearance ui font scale custom css window color quote italic portrait full-size image character tabs chat' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
@@ -325,6 +326,10 @@ export const appOptions = {
       fontSubsetOptions: FONT_SUBSETS,
       requiredFontSubsets: [],
       fontFamilies: [],
+      portraitTabOptions: [
+        { id: 'chat', label: 'Only when in CHAT tab' },
+        { id: 'all', label: 'In all tabs' }
+      ],
       textStyleRows: [
         { key: 'plain', label: 'Plain' },
         { key: 'quoted', label: 'Quoted' },
