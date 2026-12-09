@@ -39,6 +39,11 @@ function imageExtension(mime) {
   return MIME_EXTENSIONS.get(mime) || '.png';
 }
 
+function isImageFile(file) {
+  const name = String(file?.name ?? '').toLowerCase();
+  return IMAGE_EXTENSIONS.some(extension => name.endsWith(extension));
+}
+
 function backgroundFileName(value, mime) {
   const name = String(value ?? '').trim().replace(/[\\/]/g, '');
   const extension = imageExtension(mime);
@@ -466,16 +471,14 @@ export async function setup(api, extension) {
     return state.images.find(image => keyOf(image) === state.selectedKey) || null;
   }
 
-  async function upload(event) {
-    const input = event.target;
-    const files = [...(input.files || [])];
-    input.value = '';
-    if (!files.length || state.uploading) return;
+  async function uploadFiles(files) {
+    const images = Array.from(files || []).filter(isImageFile);
+    if (!images.length || state.uploading) return;
 
     state.uploading = true;
     state.error = '';
     try {
-      for (const file of files) {
+      for (const file of images) {
         const url = `${apiBase}?name=${encodeURIComponent(file.name)}`;
         const response = await fetch(url, {
           method: 'POST',
@@ -494,6 +497,13 @@ export async function setup(api, extension) {
       const selected = currentSelection();
       if (selected) apply(selected);
     }
+  }
+
+  function upload(event) {
+    const input = event.target;
+    const files = [...(input.files || [])];
+    input.value = '';
+    uploadFiles(files);
   }
 
   async function remove(image) {
@@ -611,6 +621,18 @@ export async function setup(api, extension) {
   };
 
   backgroundsTab.provide({ component: BackgroundsPanel });
+  const disposeDropZone = api.ui.registerDropZone({
+    id: 'backgrounds.tab',
+    label: 'Drop to add as background',
+    matches(event, files) {
+      if (!event?.target?.closest?.('.backgrounds-panel')) return false;
+      if (!files) return true;
+      return Array.from(files).some(isImageFile);
+    },
+    handle(files) {
+      return uploadFiles(files);
+    }
+  });
   const disposeGenerateButton = api.ui.registerActionButton({
     id: 'backgrounds.generate',
     component: GenerateBackgroundButton,
@@ -707,6 +729,7 @@ export async function setup(api, extension) {
   return () => {
     disposeGenerateButton();
     disposeImageTabAction();
+    disposeDropZone();
     disposeSettings();
     settingsDraft?.dispose();
     disposePrompt();

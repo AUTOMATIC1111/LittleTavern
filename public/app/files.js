@@ -1,5 +1,6 @@
 import { installFileDrop as installWindowFileDrop } from '../file-drop.js';
 import { registerImportHandler, resolveImportHandler } from '../extension-core/imports.js';
+import { findDropZone } from '../extension-core/registry.js';
 import { looksLikeCharacterCard, looksLikeImportableContext } from '../card-files.js';
 import { isChatJsonlFile } from '../chat-file.js';
 import { contextTemplateName } from '../context.js';
@@ -12,12 +13,17 @@ export const filesMethods = {
         if (!active) {
           this.composerDragOver = false;
           this.avatarDragOver = false;
+          this.dropZoneLabel = '';
         }
+      },
+      onTarget: event => {
+        const zone = this.user ? findDropZone(event) : null;
+        this.dropZoneLabel = zone ? zone.label : '';
       },
       onFiles: (files, event) => {
         if (this.handleAvatarImageDrop(files, event)) return;
         if (this.handleComposerImageDrop(files, event)) return;
-        this.handleDroppedFiles(files).catch(error => {
+        this.handleDroppedFiles(files, event).catch(error => {
           this.showError(error.message, 'Import failed');
         });
       }
@@ -71,10 +77,20 @@ export const filesMethods = {
       removeChatHandler();
     };
   },
-  async handleDroppedFiles(files) {
+  async handleDroppedFiles(files, event) {
     if (!this.user || this.fileImporting) return;
     const list = Array.from(files || []).filter(file => file && typeof file.name === 'string');
     if (!list.length) return;
+
+    const zone = event ? findDropZone(event, list) : null;
+    if (zone) {
+      try {
+        await zone.handle(list, event);
+      } catch (error) {
+        this.showError(error.message, 'Drop failed');
+      }
+      return;
+    }
 
     this.fileImporting = true;
     try {

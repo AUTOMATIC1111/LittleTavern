@@ -5,7 +5,7 @@ function carriesFiles(event) {
 }
 
 export function installFileDrop(options = {}) {
-  const { target = globalThis.window, onFiles = null, onActive = null } = options;
+  const { target = globalThis.window, onFiles = null, onActive = null, onTarget = null } = options;
   let depth = 0;
 
   const setActive = active => {
@@ -13,6 +13,14 @@ export function installFileDrop(options = {}) {
       onActive?.(active);
     } catch (error) {
       console.error('File drop state handler failed', error);
+    }
+  };
+
+  const reportTarget = event => {
+    try {
+      onTarget?.(event);
+    } catch (error) {
+      console.error('File drop target handler failed', error);
     }
   };
 
@@ -27,12 +35,14 @@ export function installFileDrop(options = {}) {
     event.preventDefault();
     depth += 1;
     if (depth === 1) setActive(true);
+    reportTarget(event);
   };
 
   const onDragOver = event => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    reportTarget(event);
   };
 
   const onDragLeave = event => {

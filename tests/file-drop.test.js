@@ -1,6 +1,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
+import { findDropZone, registerDropZone } from '../public/extension-core/registry.js';
 import { installFileDrop } from '../public/file-drop.js';
 import { looksLikeCharacterCard, looksLikeContextTemplate, looksLikeSillyTavernPreset } from '../public/card-files.js';
 import { chatNameFromFile, isChatJsonlFile, parseChatJsonl } from '../public/chat-file.js';
@@ -112,9 +113,11 @@ test('file drop activates only for files and reports the dropped list', () => {
   };
   const active = [];
   const dropped = [];
+  const targets = [];
   const dispose = installFileDrop({
     target,
     onActive: value => active.push(value),
+    onTarget: event => targets.push(event),
     onFiles: files => dropped.push(files)
   });
 
@@ -141,6 +144,7 @@ test('file drop activates only for files and reports the dropped list', () => {
   const over = fileEvent();
   fire('dragover', over);
   assert.equal(over.dataTransfer.dropEffect, 'copy');
+  assert.deepEqual(targets, [enter, over]);
 
   const files = [fileLike('x', 'card.png')];
   fire('dragover', fileEvent());
@@ -172,6 +176,37 @@ test('drag depth keeps the drop state steady while moving over children', () => 
   assert.deepEqual(active, [true]);
   listeners.get('dragleave')(event());
   assert.deepEqual(active, [true, false]);
+});
+
+test('a matching drop zone receives dropped files before import handlers', async () => {
+  const harness = createAppHarness();
+  try {
+    harness.app.user = { id: 'user', name: 'User' };
+    const received = [];
+    registerDropZone({
+      id: 'zone',
+      label: 'Drop to add as background',
+      matches: (event, files) => event.target.closest('.zone') && (!files || files.length > 0),
+      handle: files => received.push(...files)
+    });
+    const event = { target: { closest: selector => (selector === '.zone' ? 'zone' : null) } };
+    assert.equal(findDropZone(event).label, 'Drop to add as background');
+
+    const file = fileLike('x', 'bg.png', 'image/png');
+    await harness.app.handleDroppedFiles([file], event);
+    assert.deepEqual(received, [file]);
+    assert.equal(harness.app.activeToasts.length, 0);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('drop zones validate their shape and ids are unique', () => {
+  assert.throws(() => registerDropZone({ id: 'x', label: 'X', matches() {} }), /handle/);
+  assert.throws(() => registerDropZone({ id: 'x', label: '', matches() {}, handle() {} }), /label/);
+
+  registerDropZone({ id: 'x', label: 'X', matches() {}, handle() {} });
+  assert.throws(() => registerDropZone({ id: 'x', label: 'X', matches() {}, handle() {} }), /Duplicate/);
 });
 
 test('character card detection reads PNG metadata and JSON card shapes', async () => {  const card = await looksLikeCharacterCard(fileLike(

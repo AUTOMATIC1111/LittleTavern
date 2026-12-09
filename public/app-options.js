@@ -178,6 +178,7 @@ export const appOptions = {
       fileImporting: false,
       fileDropCleanup: null,
       importHandlerCleanup: null,
+      dropZoneLabel: '',
       avatarPendingFile: null,
       avatarPendingUrl: '',
       avatarRemovePending: false,

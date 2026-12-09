@@ -26,6 +26,7 @@ export const imageTabActions = reactive([]);
 export const imageTabAspectRatioProviders = reactive([]);
 export const continuationRunners = reactive([]);
 export const swipeHandlers = reactive([]);
+export const dropZones = reactive([]);
 
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
@@ -637,6 +638,51 @@ export async function runSwipeHandler(context) {
     if (handled) return true;
   }
   return false;
+}
+
+export function registerDropZone(zone) {
+  if (!zone || typeof zone !== 'object' || Array.isArray(zone)) {
+    throw new Error('Drop zone must be an object');
+  }
+  if (typeof zone.id !== 'string' || !zone.id.trim()) {
+    throw new Error('Drop zone id is required');
+  }
+  if (typeof zone.label !== 'string' || !zone.label.trim()) {
+    throw new Error('Drop zone label is required');
+  }
+  if (typeof zone.matches !== 'function') {
+    throw new Error('Drop zone matches must be a function');
+  }
+  if (typeof zone.handle !== 'function') {
+    throw new Error('Drop zone handle must be a function');
+  }
+  if (dropZones.some(existing => existing.id === zone.id)) {
+    throw new Error(`Duplicate drop zone id: ${zone.id}`);
+  }
+
+  const entry = {
+    id: zone.id.trim(),
+    label: zone.label.trim(),
+    matches: zone.matches,
+    handle: zone.handle
+  };
+  dropZones.push(entry);
+
+  return () => {
+    const index = dropZones.indexOf(entry);
+    if (index !== -1) dropZones.splice(index, 1);
+  };
+}
+
+export function findDropZone(event, files) {
+  for (const zone of dropZones) {
+    try {
+      if (zone.matches(event, files)) return zone;
+    } catch (error) {
+      console.error(`Drop zone ${zone.id} could not match the event`, error);
+    }
+  }
+  return null;
 }
 
 export function collectGenerationOptions(context) {

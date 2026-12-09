@@ -61,6 +61,7 @@ import {
   registerCharacterEditTab,
   registerContextBlock,
   registerContextPrompt,
+  registerDropZone,
   registerMessageBody,
   collectGenerationOptions,
   registerGenerationOption,
@@ -1446,6 +1447,19 @@ export const api = Object.freeze({
      */
     registerAnchor(action) {
       return registerAnchor(validateAnchor(action));
+    },
+
+    /**
+     * Register a drop target for files dragged onto the app. matches(event,
+     * files) decides whether a drop belongs to this zone; files is omitted
+     * while the pointer moves, so it can rely on the drag event alone. The
+     * app-wide drop overlay shows the zone label while the pointer is over a
+     * matching target, and handle(files, event) receives the dropped files.
+     * @param {{id: string, label: string, matches: (event: DragEvent, files?: File[]) => boolean, handle: (files: File[], event: DragEvent) => void|Promise<void>}} zone
+     * @returns {() => void} Unregister function.
+     */
+    registerDropZone(zone) {
+      return registerDropZone(zone);
     },
 
     /**
