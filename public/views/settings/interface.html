@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'interface'" class="settings-options">
+<div v-if="settingsPanelRendered('interface')" v-show="settingsPanelShown('interface')" data-settings-category="interface" class="settings-options">
   <settings-field tag="label" label="Font scale" setting-id="ui:fontScale" pin :changed="settingsFieldChanged('fontScale')">
     <slider-input :model-value="settingsDraft.fontScale" :min="0.8" :max="1.4" :step="0.05" unit="x" input-label="Font scale" @update:model-value="setFontScale"></slider-input>
   </settings-field>

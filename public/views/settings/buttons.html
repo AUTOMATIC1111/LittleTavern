@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'buttons'" class="settings-options">
+<div v-if="settingsPanelRendered('buttons')" v-show="settingsPanelShown('buttons')" data-settings-category="buttons" class="settings-options">
   <settings-toggle v-model="settingsDraft.hideMessageButtons" label="Hide message buttons until hover" description="Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible." setting-id="buttons:hideMessageButtons" pin :changed="settingsFieldChanged('hideMessageButtons')"></settings-toggle>
   <settings-field label="Message buttons">
     <small class="placement-legend">

@@ -51,6 +51,12 @@ const ExtensionSettingsPanel = (await import('../public/components/extension-set
 const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
+const settingsView = await readFile(new URL('../public/views/settings.html', import.meta.url), 'utf8');
+const settingsPanelViews = await Promise.all(
+  ['interface', 'fonts', 'chat', 'chats', 'buttons', 'characters', 'toast', 'context', 'tools', 'routing'].map(
+    name => readFile(new URL(`../public/views/settings/${name}.html`, import.meta.url), 'utf8')
+  )
+);
 
 test('compiles the generated settings component templates', () => {
   for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable]) {
@@ -64,6 +70,13 @@ test('compiles the quick sidebar view', () => {
 
 test('compiles the tools view', () => {
   assert.doesNotThrow(() => compile(toolsView));
+});
+
+test('compiles the settings views', () => {
+  assert.doesNotThrow(() => compile(settingsView));
+  for (const view of settingsPanelViews) {
+    assert.doesNotThrow(() => compile(view));
+  }
 });
 
 test('compiles control branches with expressions joined by and', () => {

@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'toast'" class="settings-options">
+<div v-if="settingsPanelRendered('toast')" v-show="settingsPanelShown('toast')" data-settings-category="toast" class="settings-options">
   <div class="toast-demo-actions">
     <button type="button" class="btn btn-ghost btn-sm" @click="showErrorToast">Show error toast</button>
     <button type="button" class="btn btn-ghost btn-sm" @click="showInfoToast">Show info toast</button>

@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'chats'" class="settings-options">
+<div v-if="settingsPanelRendered('chats')" v-show="settingsPanelShown('chats')" data-settings-category="chats" class="settings-options">
   <settings-field label="Delete archived chats older than" setting-id="ui:archivedChatRetentionDays" :changed="settingsFieldChanged('archivedChatRetentionDays')">
     <div class="archive-cleanup-row">
       <slider-input :model-value="settingsDraft.archivedChatRetentionDays" :min="0" :max="30" :step="1" unit="days" input-label="Delete archived chats older than" @update:model-value="setArchivedChatRetentionDays"></slider-input>

@@ -64,6 +64,7 @@ export default {
         :description="field.description || ''"
         :title="field.tooltip || null"
         :setting-id="pinId(field)"
+        :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
         :changed="changed(field)"
         @update:model-value="set(field, $event)"
@@ -74,6 +75,7 @@ export default {
         :label="field.label"
         :title="field.tooltip || null"
         :setting-id="pinId(field)"
+        :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
         :changed="changed(field)"
       >

@@ -3,6 +3,7 @@ import { CHARACTER_SORTS } from '../forms.js';
 import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
+import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
 
 const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -125,6 +126,21 @@ export const settingsMethods = {
     this.settingsCategory = id;
     this.savePanelState();
     if (id === 'interface') this.refreshArchivedCleanupCount();
+    this.scrollToSettingsSearchMatch();
+  },
+  settingsPanelRendered(id) {
+    return this.settingsCategory === id || settingsSearchTokens(this.settingsSearch).length > 0;
+  },
+  settingsPanelShown(id) {
+    return this.settingsCategory === id && Boolean(this.settingsCategoryVisible);
+  },
+  async scrollToSettingsSearchMatch() {
+    if (settingsSearchTokens(this.settingsSearch).length === 0) return;
+    await this.$nextTick();
+    const body = this.$refs.settingsBody;
+    if (!body || typeof body.querySelector !== 'function') return;
+    const match = body.querySelector('.settings-options .settings-search-match');
+    if (match && typeof match.scrollIntoView === 'function') match.scrollIntoView({ block: 'nearest' });
   },
   async refreshArchivedCleanupCount() {
     const seq = ++this.archivedCleanupSeq;
@@ -779,28 +795,43 @@ export const settingsMethods = {
 };
 
 export const settingsComputed = {
+  settingsSearch: {
+    get() {
+      return settingsSearchState.query;
+    },
+    set(value) {
+      settingsSearchState.query = typeof value === 'string' ? value : '';
+    }
+  },
   allSettingsCategories() {
     const panels = this.extensionSettingsPanels || [];
     const categories = this.settingsCategories.map(category => {
       const keywords = panels
         .filter(panel => panel.category === category.id)
-        .map(panel => `${panel.label} ${panel.keywords || ''}`.trim())
+        .map(panel => settingsPanelSearchText(panel))
+        .filter(Boolean)
         .join(' ');
       if (!keywords) return category;
       return { ...category, keywords: `${category.keywords || ''} ${keywords}`.trim() };
     });
-    const extensions = this.extensionSettingsCategories.map(category => (
-      category.id === 'extension:imagegen-chat'
-        ? { ...category, group: 'imagegen', label: 'Generation' }
-        : { ...category, group: 'extensions' }
-    ));
+    const extensions = this.extensionSettingsCategories.map(category => {
+      const keywords = settingsPanelSearchText(category);
+      const panel = keywords ? { ...category, keywords } : category;
+      return category.id === 'extension:imagegen-chat'
+        ? { ...panel, group: 'imagegen', label: 'Generation' }
+        : { ...panel, group: 'extensions' };
+    });
     return [...categories, ...extensions]
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }));
   },
   visibleSettingsCategories() {
-    const query = this.settingsSearch.trim().toLowerCase();
-    if (!query) return this.allSettingsCategories;
-    return this.allSettingsCategories.filter(category => `${category.label} ${category.keywords || ''}`.toLowerCase().includes(query));
+    const tokens = settingsSearchTokens(this.settingsSearch);
+    if (tokens.length === 0) return this.allSettingsCategories;
+    const matchedItems = matchedSettingsSearchCategories(tokens);
+    return this.allSettingsCategories.filter(category => (
+      matchedItems.has(category.id)
+      || settingsSearchMatches(`${category.label} ${category.keywords || ''}`, tokens)
+    ));
   },
   visibleSettingsGroups() {
     return this.settingsGroups

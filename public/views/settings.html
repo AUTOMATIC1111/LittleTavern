@@ -10,16 +10,16 @@
         <empty-state v-if="!visibleSettingsGroups.length" icon="icon-tab-settings">No settings found.</empty-state>
       </nav>
     </aside>
-    <div class="split-body settings-body">
+    <div ref="settingsBody" class="split-body settings-body">
       <p v-if="uiSettingsError" class="error">{{ uiSettingsError }}</p>
       <header class="settings-head">
-        <h2>{{ activeSettingsCategory && settingsCategoryVisible ? activeSettingsCategory.label : 'Settings' }}</h2>
+        <h2>{{ activeSettingsCategory ? activeSettingsCategory.label : 'Settings' }}</h2>
         <div class="editor-actions">
           <button type="button" class="btn btn-ghost" :disabled="settingsSaving || !settingsHasChanges" @click="revertSettings">Revert</button>
           <button type="button" class="btn btn-primary" :disabled="settingsSaving || !settingsHasChanges" @click="applySettings">Apply</button>
         </div>
       </header>
-      <template v-if="activeSettingsCategory && settingsCategoryVisible">
+      <template v-if="activeSettingsCategory">
         <!-- @include /views/settings/interface.html -->
         <!-- @include /views/settings/fonts.html -->
         <!-- @include /views/settings/chat.html -->
@@ -30,11 +30,11 @@
         <!-- @include /views/settings/context.html -->
         <!-- @include /views/settings/tools.html -->
         <!-- @include /views/settings/routing.html -->
-        <div v-if="activeExtensionSettingsPanel" class="settings-options">
+        <div v-if="activeExtensionSettingsPanel && settingsCategoryVisible" class="settings-options">
           <extension-settings-panel :panel="activeExtensionSettingsPanel"></extension-settings-panel>
         </div>
       </template>
-      <empty-state v-else icon="icon-tab-settings">No settings match your search.</empty-state>
+      <empty-state v-if="!settingsCategoryVisible" icon="icon-tab-settings">{{ visibleSettingsCategories.length ? 'Select a tab on the left.' : 'No settings match your search.' }}</empty-state>
       <keep-alive>
         <imagegen-connections v-if="settingsCategory === 'imagegen-connections' && settingsCategoryVisible" class="settings-options"></imagegen-connections>
       </keep-alive>

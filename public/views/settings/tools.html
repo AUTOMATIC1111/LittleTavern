@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'tools'" class="settings-options">
+<div v-if="settingsPanelRendered('tools')" v-show="settingsPanelShown('tools')" data-settings-category="tools" class="settings-options">
   <settings-field label="Tool calling" setting-id="tools:toolCalling" pin :changed="settingsFieldChanged('toolCalling')">
     <segmented-control :model-value="settingsDraft.toolCalling" :options="coreSettingOptions('tools:toolCalling')" label="Tool calling" @update:model-value="setToolCalling"></segmented-control>
   </settings-field>

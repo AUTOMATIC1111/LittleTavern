@@ -1,5 +1,8 @@
+import { settingsSearchCard } from './settings-search-card.js';
+
 export default {
   name: 'SettingsToggle',
+  mixins: [settingsSearchCard],
   props: {
     modelValue: { type: Boolean, default: false },
     label: { type: String, required: true },
@@ -10,7 +13,7 @@ export default {
   },
   emits: ['update:modelValue'],
   template: `
-    <label class="option-card settings-option" :class="{ 'changed-field': changed }">
+    <label class="option-card settings-option" :class="{ 'changed-field': changed, 'settings-search-match': settingsSearchHighlight }">
       <input type="checkbox" :checked="modelValue" :aria-label="label" @change="$emit('update:modelValue', $event.target.checked)">
       <span class="settings-option-text">
         <span class="settings-option-title">{{ label }}</span>

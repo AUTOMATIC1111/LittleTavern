@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'fonts'" class="settings-options">
+<div v-if="settingsPanelRendered('fonts')" v-show="settingsPanelShown('fonts')" data-settings-category="fonts" class="settings-options">
   <settings-field label="Font subsets" :changed="settingsFieldChanged('fontSubsets')">
     <small>Choose which writing systems extension fonts download. Extensions can require additional subsets, which are always included when the font provides them.</small>
     <div class="font-subset-grid">

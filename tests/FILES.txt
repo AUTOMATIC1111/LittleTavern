@@ -40,6 +40,7 @@ image-metadata.test.js: remote image url collection, metadata storage, lookup, a
 ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, and clamping tests
 settings-lock.test.js: serialized settings update tests
 settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
+settings-search.test.js: settings search word matching, card and panel search text collection, category indexing through contained settings, always-mounted panels during search, and shared query state tests
 image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
 action-buttons.test.js: action button catalog, placement options, declared placement restrictions, overflow, dropdown position, and layout tests
 tools.test.js: enabled tool state and per-character override tests
@@ -61,7 +62,7 @@ app-providers.test.js: connection selection activation, pending quick draft savi
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
-component-templates.test.js: runtime compilation of the generated settings, async select, and tools view templates, including and-joined control expressions
+component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, and settings panel view templates, including and-joined control expressions
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests

@@ -78,6 +78,7 @@
   --warning: rgb(var(--warning-rgb));
   --warning-soft: rgba(var(--warning-rgb), 0.12);
   --warning-border: rgba(var(--warning-rgb), 0.45);
+  --search-match: rgb(var(--warning-rgb));
   --success: rgb(var(--success-rgb));
   --success-soft: rgba(var(--success-rgb), 0.15);
   --success-border: rgba(var(--success-rgb), 0.35);

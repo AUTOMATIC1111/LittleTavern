@@ -290,7 +290,6 @@ export const appOptions = {
       ],
       toolsLoaded: false,
       toolsError: '',
-      settingsSearch: '',
       settingsCategory: 'interface',
       settingsGroups: [
         { id: 'main', label: 'Main app' },

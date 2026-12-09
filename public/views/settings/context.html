@@ -1,4 +1,4 @@
-<div v-if="settingsCategory === 'context'" class="settings-options">
+<div v-if="settingsPanelRendered('context')" v-show="settingsPanelShown('context')" data-settings-category="context" class="settings-options">
   <settings-toggle v-model="settingsDraft.lorebooksEnabled" label="Enable lorebooks" description="Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor." setting-id="context:lorebooksEnabled" pin :changed="settingsFieldChanged('lorebooksEnabled')"></settings-toggle>
   <settings-toggle v-model="settingsDraft.allowDisruptiveContext" label="Allow disruptive context positioning" description="When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place." setting-id="context:allowDisruptiveContext" pin :changed="settingsFieldChanged('allowDisruptiveContext')"></settings-toggle>
   <settings-field tag="label" label="Max insertion depth" setting-id="context:maxContextDepth" pin :changed="settingsFieldChanged('maxContextDepth')">
