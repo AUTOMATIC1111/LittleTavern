@@ -27,7 +27,7 @@ import {
   updateCharacter,
   warmCharacterIndexes
 } from './lib/characters.js';
-import { EXTENSIONS_ROOT, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { EXTENSIONS_ROOT, isExtensionId, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
@@ -46,6 +46,7 @@ import {
   listChats,
   loadArchivedChat,
   loadChatData,
+  mergeChatData,
   readChatFile,
   saveChat,
   saveChatData
@@ -835,6 +836,26 @@ async function handleCharacterRoutes(request, response, pathname) {
       try {
         const target = await resolveChatTarget(user, characterId, chatName);
         sendJson(response, 200, { data: await saveChatData(user, target.characterId, target.chatName, parsed.body.data) });
+      } catch (error) {
+        sendError(response, error);
+      }
+      return true;
+    }
+    if (request.method === 'PATCH') {
+      const parsed = await readJsonOrSend(request, response);
+      if (!parsed.ok) return true;
+      const key = typeof parsed.body?.key === 'string' ? parsed.body.key.trim() : '';
+      if (!isExtensionId(key)) {
+        sendJson(response, 400, { error: 'Invalid chat data key' });
+        return true;
+      }
+      if (!isPlainObject(parsed.body.value)) {
+        sendJson(response, 400, { error: 'Chat data must be an object' });
+        return true;
+      }
+      try {
+        const target = await resolveChatTarget(user, characterId, chatName);
+        sendJson(response, 200, { data: await mergeChatData(user, target.characterId, target.chatName, key, parsed.body.value) });
       } catch (error) {
         sendError(response, error);
       }

@@ -464,6 +464,79 @@ test('stores chat data beside the chat without rewriting messages', async () => 
   });
 });
 
+test('merges per-chat extension data by key without clobbering other keys', async () => {
+  await withServer(async server => {
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Chat Data Merge' } });
+    assert.equal(user.status, 201);
+
+    const created = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { name: 'Chat Data Merge Character' }
+    });
+    assert.equal(created.status, 201);
+    const characterId = created.json.character.id;
+    const base = `/api/characters/${characterId}/chats`;
+
+    const chat = await api(server, base, {
+      method: 'POST',
+      cookie: user.cookie,
+      body: {
+        name: 'merge chat',
+        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi.', extra: {} }]
+      }
+    });
+    assert.equal(chat.status, 201);
+    const chatPath = `${base}/${encodeURIComponent('merge chat')}`;
+
+    const note = await api(server, `${chatPath}/data`, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { key: 'authors-note', value: { text: 'Rule.' } }
+    });
+    assert.equal(note.status, 200);
+    assert.deepEqual(note.json.data, { text: 'Rule.' });
+
+    const stats = await api(server, `${chatPath}/data`, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { key: 'chat-stats', value: { requests: 2, input: 120 } }
+    });
+    assert.equal(stats.status, 200);
+    assert.deepEqual(stats.json.data, { requests: 2, input: 120 });
+
+    const loaded = await api(server, `${chatPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(loaded.json.data, {
+      'authors-note': { text: 'Rule.' },
+      'chat-stats': { requests: 2, input: 120 }
+    });
+
+    const invalidKey = await api(server, `${chatPath}/data`, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { key: 'Bad Key', value: { text: 'Rule.' } }
+    });
+    assert.equal(invalidKey.status, 400);
+
+    const invalidValue = await api(server, `${chatPath}/data`, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { key: 'authors-note', value: ['Rule.'] }
+    });
+    assert.equal(invalidValue.status, 400);
+
+    const tooLarge = await api(server, `${chatPath}/data`, {
+      method: 'PATCH',
+      cookie: user.cookie,
+      body: { key: 'authors-note', value: { text: 'x'.repeat(300 * 1024) } }
+    });
+    assert.equal(tooLarge.status, 413);
+
+    const unchanged = await api(server, `${chatPath}/data`, { cookie: user.cookie });
+    assert.deepEqual(unchanged.json.data, loaded.json.data);
+  });
+});
+
 test('resolves group chat handles, saves through them, archives and purges the aggregate', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Group User' } });

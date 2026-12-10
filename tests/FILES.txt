@@ -94,7 +94,7 @@ styles.test.js: base stylesheet import inlining, source order, cycle and path gu
 support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
 support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 support/chat-fixture.js: shared chat harness state and save route fixtures
-support/extension-harness.js: extension client setup with manifest tab exports, extension data routes, and teardown helper
+support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper
 support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 support/server-process.js: child server startup, health wait, output capture, and shutdown helper
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, and aggregated summary

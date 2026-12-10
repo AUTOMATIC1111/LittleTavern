@@ -94,9 +94,9 @@ test('registers the sidebar tab, prompt provider, and stores chat data beside th
   prepareChat(harness);
   let storedData = {};
   env.route('GET', '/api/characters/iris/chats/tavern/data', () => ({ data: storedData }));
-  env.route('PUT', '/api/characters/iris/chats/tavern/data', request => {
-    storedData = request.json.data;
-    return { data: storedData };
+  env.route('PATCH', '/api/characters/iris/chats/tavern/data', request => {
+    storedData = { ...storedData, [request.json.key]: request.json.value };
+    return { data: request.json.value };
   });
   const handle = await setupExtension(harness, 'authors-note', { name: "Author's Note" });
 
@@ -108,18 +108,18 @@ test('registers the sidebar tab, prompt provider, and stores chat data beside th
     assert.equal(authorNoteSources.length, 1);
 
     assert.equal(handle.api.chat.character().name, 'Iris');
-    await handle.api.chat.setData({ authorsNote: { text: 'Chat rule.', mode: 'chat' } });
-    assert.deepEqual(storedData.authorsNote, { text: 'Chat rule.', mode: 'chat' });
-    assert.deepEqual(await handle.api.chat.data(), storedData);
+    await handle.api.chat.setData({ text: 'Chat rule.', mode: 'chat' });
+    assert.deepEqual(storedData['authors-note'], { text: 'Chat rule.', mode: 'chat' });
+    assert.deepEqual(await handle.api.chat.data(), { text: 'Chat rule.', mode: 'chat' });
     assert.equal(harness.request('PUT', '/api/characters/iris/chats/tavern'), null);
 
     const panel = sidebarTabs[0].component;
     panel.computed.chatText.set.call({}, 'Edited rule.');
     panel.methods.save();
     await harness.settle();
-    assert.equal(storedData.authorsNote.text, 'Edited rule.');
-    assert.equal(storedData.authorsNote.depth, CHAT_NOTE_DEFAULT_DEPTH);
-    assert.equal(storedData.authorsNote.role, CHAT_NOTE_DEFAULT_ROLE);
+    assert.equal(storedData['authors-note'].text, 'Edited rule.');
+    assert.equal(storedData['authors-note'].depth, CHAT_NOTE_DEFAULT_DEPTH);
+    assert.equal(storedData['authors-note'].role, CHAT_NOTE_DEFAULT_ROLE);
   } finally {
     await handle.close();
     await harness.dispose();

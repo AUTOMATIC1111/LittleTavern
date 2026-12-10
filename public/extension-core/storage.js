@@ -62,3 +62,33 @@ export async function writeCharacterSettings(id, value) {
   }));
   return plainObject(data?.settings);
 }
+
+function chatDataPath(chat) {
+  return `/api/characters/${encodeURIComponent(chat.characterId)}/chats/${encodeURIComponent(chat.name)}/data`;
+}
+
+function legacyChatDataKey(id) {
+  return id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+export async function readChatExtensionData(id, chat) {
+  if (!chat) throw new Error('No chat is open');
+  if (chat.draft) return {};
+  const data = plainObject((await responseData(await fetch(chatDataPath(chat))))?.data);
+  if (Object.hasOwn(data, id)) return plainObject(data[id]);
+  return plainObject(data[legacyChatDataKey(id)]);
+}
+
+export async function writeChatExtensionData(id, chat, value) {
+  if (!chat) throw new Error('No chat is open');
+  if (chat.draft) throw new Error('Save the chat before changing its data');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Chat data must be an object');
+  }
+  const data = await responseData(await fetch(chatDataPath(chat), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: id, value })
+  }));
+  return plainObject(data?.data);
+}

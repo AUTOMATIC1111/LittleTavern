@@ -76,10 +76,6 @@ function sameChat(left, right) {
     && Boolean(left.draft) === Boolean(right.draft));
 }
 
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 function wordCount(text) {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
@@ -87,7 +83,7 @@ function wordCount(text) {
 
 export async function setup(api) {
   const emptyNote = { text: '', mode: '', depth: CHAT_NOTE_DEFAULT_DEPTH, role: CHAT_NOTE_DEFAULT_ROLE };
-  const state = reactive({ ...emptyNote, extra: {}, ready: false });
+  const state = reactive({ ...emptyNote, ready: false });
   let saveChain = Promise.resolve();
   let lastSaved = JSON.stringify(emptyNote);
   let loadSeq = 0;
@@ -107,7 +103,6 @@ export async function setup(api) {
     const chat = api.chat.get();
     const seq = ++loadSeq;
     applyNote(normalizeChatNote(null));
-    state.extra = {};
     state.ready = false;
     lastSaved = JSON.stringify(emptyNote);
     if (!chat || chat.draft) {
@@ -117,8 +112,7 @@ export async function setup(api) {
     try {
       const data = await api.chat.data();
       if (seq !== loadSeq) return;
-      state.extra = isPlainObject(data) ? data : {};
-      const note = normalizeChatNote(state.extra[STORAGE_KEY]);
+      const note = normalizeChatNote(data);
       applyNote(note);
       lastSaved = JSON.stringify(note);
     } catch (error) {
@@ -131,7 +125,6 @@ export async function setup(api) {
   function reset() {
     loadSeq += 1;
     applyNote(normalizeChatNote(null));
-    state.extra = {};
     state.ready = false;
     lastSaved = JSON.stringify(emptyNote);
   }
@@ -145,12 +138,8 @@ export async function setup(api) {
     saveChain = saveChain
       .then(async () => {
         if (!sameChat(chat, api.chat.get())) return;
-        const data = { ...(isPlainObject(state.extra) ? state.extra : {}), [STORAGE_KEY]: note };
-        const saved = await api.chat.setData(data);
-        if (sameChat(chat, api.chat.get())) {
-          state.extra = isPlainObject(saved) ? saved : data;
-          lastSaved = signature;
-        }
+        await api.chat.setData(note);
+        if (sameChat(chat, api.chat.get())) lastSaved = signature;
       })
       .catch(error => {
         console.error('Author note save failed', error);

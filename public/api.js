@@ -693,7 +693,7 @@ export const api = Object.freeze({
     },
 
     /**
-     * Read extension data stored alongside the open chat.
+     * Read this extension's data stored alongside the open chat.
      * Returns an empty object for a draft chat.
      * @returns {Promise<Object>}
      */
@@ -706,7 +706,7 @@ export const api = Object.freeze({
     },
 
     /**
-     * Replace the extension data stored alongside the open chat.
+     * Replace this extension's data stored alongside the open chat.
      * Draft chats must be saved first.
      * @param {Object} value
      * @returns {Promise<Object>}

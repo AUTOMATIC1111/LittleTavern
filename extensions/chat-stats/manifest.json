@@ -1,0 +1,5 @@
+{
+  "name": "Chat stats",
+  "version": "1.0.3",
+  "description": "Shows the chat's recorded token usage and context size in the chat header, with a detailed stats tab."
+}

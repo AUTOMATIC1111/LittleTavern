@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { api } from '../../public/api.js';
 import { declareExtensionShortcuts, enabledExtensionIds } from '../../public/extension-core/registry.js';
-import { attachDeclaredTabs, declareExtensionTabs } from '../../public/extension-core/loader.js';
+import { attachDeclaredTabs, declareExtensionTabs, scopeExtensionApi } from '../../public/extension-core/loader.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { normalizeShortcutDeclarations } from '../../public/shortcuts.js';
 import { resetExtensionState } from './reset.js';
@@ -57,12 +57,13 @@ export async function setupExtension(harness, id, options = {}) {
   const module = await import(moduleUrl.href);
   const tabState = { alive: true };
   const tabPromises = attachDeclaredTabs(module, extension, tabState);
-  const dispose = await module.setup(api, extension);
+  const scopedApi = scopeExtensionApi(api, extension);
+  const dispose = await module.setup(scopedApi, extension);
   await awaitTabSlots(tabPromises);
 
   return {
     id,
-    api,
+    api: scopedApi,
     extension,
     module,
     storage,

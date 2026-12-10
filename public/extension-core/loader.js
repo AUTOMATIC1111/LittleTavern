@@ -1,9 +1,20 @@
 import { declareExtensionShortcuts, enabledExtensionIds, registerTab, removeTab, resolveTab } from './registry.js';
-import { primeExtensionData } from './storage.js';
+import { primeExtensionData, readChatExtensionData, writeChatExtensionData } from './storage.js';
 import { tabConditions } from './tab-conditions.js';
 
 let extensionsLoadPromise = null;
 let declaredTabsPromise = null;
+
+export function scopeExtensionApi(api, extension) {
+  return Object.freeze({
+    ...api,
+    chat: Object.freeze({
+      ...api.chat,
+      data: () => readChatExtensionData(extension.id, api.chat.get()),
+      setData: value => writeChatExtensionData(extension.id, api.chat.get(), value)
+    })
+  });
+}
 
 export function startExtensions(api) {
   if (extensionsLoadPromise) return extensionsLoadPromise;
@@ -153,7 +164,7 @@ async function loadExtensions(api) {
       if (typeof module.setup !== 'function') {
         throw new Error('Extension does not export setup');
       }
-      const dispose = await module.setup(api, extension);
+      const dispose = await module.setup(scopeExtensionApi(api, extension), extension);
       enabledExtensionIds.add(extension.id);
       return {
         ...extension,
