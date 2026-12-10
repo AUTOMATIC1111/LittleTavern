@@ -1,4 +1,4 @@
-client.js: per-part message, reasoning, and tool call editing extension client with tool deletion, text merging, inline macro part sync on save, a declared tool editing settings field, and tool editors that still receive hidden or unregistered tool parts
+client.js: per-part message, reasoning, and tool call editing extension client with per-index editing state, an edit anchor, auto-growing editors that resize before focus, tool deletion, text merging, inline macro part sync on save, a declared tool editing settings field, and tool editors that still receive hidden or unregistered tool parts
 tool-validation.js: tool request schema validation and tool result validation helpers
 tests/message-editing-validation.test.js: tool call request and result validation tests
 tests/client.test.js: reasoning and inline macro text editing, inline macro part repair on unchanged saves, and registration and teardown tests

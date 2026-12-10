@@ -263,12 +263,7 @@ export const shortcutsMethods = {
       : (offset > 0 ? -1 : last + 1);
     const next = Math.min(last, Math.max(0, current + offset));
     this.selectedMessageIndex = next;
-    this.$nextTick(() => {
-      const element = this.$el?.querySelector?.(`.message[data-message-index="${next}"]`);
-      if (element && typeof element.scrollIntoView === 'function') {
-        element.scrollIntoView({ block: 'nearest' });
-      }
-    });
+    this.scrollMessageIntoView(next);
   },
   async focusComposerShortcut() {
     if (this.activeTab !== 'chat') await this.selectTab('chat');

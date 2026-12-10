@@ -14,6 +14,7 @@ import {
   createChat,
   openChat,
   replaceMessages,
+  updateMessage,
   removeMessage,
   selectSwipe,
   deleteSwipe as deleteSwipeService,
@@ -35,6 +36,8 @@ import {
   toolsSupport,
   renderMarkdown,
   scrollToBottom,
+  scrollToMessage,
+  anchorMessage,
   getComposerDraft,
   setComposerDraft,
   getUiSettings as readUiSettings
@@ -554,6 +557,19 @@ export const api = Object.freeze({
     },
 
     /**
+     * Replace one message and persist the chat. Unchanged messages keep their
+     * identity, so virtual heights and mounted windows stay stable.
+     * @param {number} index
+     * @param {MessageLike} message
+     * @param {{source?: string, resetReasoning?: boolean, scroll?: boolean}} [options]
+     * @returns {Promise<ChatInfo>}
+     */
+    async update(index, message, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      return updateMessage(index, message, options);
+    },
+
+    /**
      * Remove one message and persist the chat.
      * @param {number} index
      * @param {{source?: string, scroll?: boolean}} [options]
@@ -766,6 +782,23 @@ export const api = Object.freeze({
      */
     registerFlush(handler) {
       return registerFlushHandler(validateFlushHandler(handler));
+    },
+
+    /**
+     * Scroll a message into view, mounting it first when the list is virtualized.
+     * @param {number} index
+     */
+    scrollToMessage(index) {
+      scrollToMessage(index);
+    },
+
+    /**
+     * Keep a message in place while its height changes, such as while editing.
+     * Editing the last message at the end of the chat keeps following the end.
+     * @param {number|null} index
+     */
+    anchorMessage(index) {
+      anchorMessage(index);
     }
   }),
 

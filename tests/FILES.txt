@@ -15,6 +15,9 @@ library.test.js: character, chat, card import, author note, export, and avatar t
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
 parser.test.js: markdown escaping and rendering tests
+virtual-window.test.js: message height estimates, offset building, window lookup, overscan, clamping, and spacer balance tests
+chat-message-list.test.js: hidden scroller guards, anchor-preserving layout changes, bottom pinning, changed message remeasurement, and window update helper tests
+app-character-switch.test.js: switching to a character without chats keeps the open chat until the draft is ready, and a failed new chat setup clears the previous chat tests
 html.test.js: HTML sanitization, HTML block parsing, and inline HTML tests
 prompt.test.js: prompt assembly, inline definitions, image-only input, and author note depth tests
 macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests

@@ -69,16 +69,19 @@ test('content growth keeps a following chat pinned to the bottom', async () => {
     assert.equal(observers[0].target, app.$refs.messagesContentEl);
 
     observers[0].callback();
+    await harness.settle();
     assert.equal(messagesEl.scrollTop, 200);
 
     messagesEl.scrollHeight = 420;
     observers[0].callback();
+    await harness.settle();
     assert.equal(messagesEl.scrollTop, 420);
 
     app.followChatEnd = false;
     messagesEl.scrollTop = 50;
     messagesEl.scrollHeight = 500;
     observers[0].callback();
+    await harness.settle();
     assert.equal(messagesEl.scrollTop, 50);
   } finally {
     harness.app.resetChatState();
@@ -192,6 +195,33 @@ test('wheel down does not count as scroll-up intent', () => {
   element.scrollTop = 100;
   assert.equal(intent.classify(element), 'ignore');
   intent.detach();
+});
+
+test('anchoring the last message at the bottom keeps following', async () => {
+  const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
+  try {
+    const app = harness.app;
+    const messagesEl = fakeMessagesElement({ scrollTop: 400, scrollHeight: 500, clientHeight: 100 });
+    const anchors = [];
+    app.$refs.messagesEl = messagesEl;
+    app.$refs.messageList = { setAnchor: index => anchors.push(index) };
+    app.messages = [{ mes: 'one' }, { mes: 'two' }];
+    app.followChatEnd = true;
+
+    app.anchorMessage(1);
+    assert.equal(app.followChatEnd, true);
+    assert.deepEqual(anchors, [null]);
+
+    app.anchorMessage(0);
+    assert.equal(app.followChatEnd, false);
+    assert.deepEqual(anchors, [null, 0]);
+
+    app.anchorMessage(null);
+    assert.deepEqual(anchors, [null, 0, null]);
+  } finally {
+    harness.app.resetChatState();
+    await harness.dispose();
+  }
 });
 
 test('scrolling far from the bottom reveals a button that returns and follows', async () => {

@@ -204,6 +204,7 @@ export async function setup(api, extension) {
         :title="expanded ? 'Hide OOC guidance' : 'Show OOC guidance'"
         :aria-label="expanded ? 'Hide OOC guidance' : 'Show OOC guidance'"
         :aria-pressed="expanded"
+        :disabled="busy"
         @click.stop="toggle"
       >
         <span class="icon icon-guidance" aria-hidden="true"></span>
@@ -212,6 +213,9 @@ export async function setup(api, extension) {
     computed: {
       expanded() {
         return state.expanded;
+      },
+      busy() {
+        return api.activity.busy.value;
       }
     },
     methods: {
@@ -270,7 +274,7 @@ export async function setup(api, extension) {
       description: 'Shows or hides the out-of-character guidance field for the last character message.',
       icon: 'icon-guidance',
       order: 25,
-      when: ({ index }) => !api.activity.busy.value && state.targetIndex >= 0 && index === state.targetIndex
+      when: ({ index }) => state.targetIndex >= 0 && index === state.targetIndex
     }),
     api.ui.registerAnchor({
       anchor: 'chat.messages.after',

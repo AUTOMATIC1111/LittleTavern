@@ -31,8 +31,21 @@ import { MarkdownStreamParser } from '../parser.js';
 
 let messagesContentObserver = null;
 let messagesObservedContent = null;
+let messagesContentFrame = 0;
 let streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
 let chatFontsPromise = null;
+
+function nextContentFrame(callback) {
+  return typeof requestAnimationFrame === 'function'
+    ? requestAnimationFrame(callback)
+    : setTimeout(callback, 0);
+}
+
+function cancelContentFrame(handle) {
+  if (!handle) return;
+  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
+  else clearTimeout(handle);
+}
 
 function ensureChatFonts() {
   if (!chatFontsPromise) {
@@ -91,6 +104,8 @@ export const chatMethods = {
     messagesContentObserver?.disconnect();
     messagesContentObserver = null;
     messagesObservedContent = null;
+    cancelContentFrame(messagesContentFrame);
+    messagesContentFrame = 0;
   },
   ensureMessagesObserver() {
     this.ensureScrollIntent();
@@ -99,12 +114,17 @@ export const chatMethods = {
     if (messagesContentObserver && messagesObservedContent === content) return;
     this.disconnectMessagesObserver();
     messagesContentObserver = new ResizeObserver(() => {
-      const element = this.$refs.messagesEl;
-      if (!this.followChatEnd) {
-        this.updateChatScrollDistance(element);
-        return;
-      }
-      this.pinMessagesToBottom(element);
+      if (messagesContentFrame) return;
+      messagesContentFrame = nextContentFrame(() => {
+        messagesContentFrame = 0;
+        const element = this.$refs.messagesEl;
+        if (!element) return;
+        if (!this.followChatEnd) {
+          this.updateChatScrollDistance(element);
+          return;
+        }
+        this.pinMessagesToBottom(element);
+      });
     });
     messagesObservedContent = content;
     messagesContentObserver.observe(content);
@@ -641,10 +661,12 @@ export const chatMethods = {
     const openSeq = ++this.chatOpenSeq;
     const reveal = !this.selectedChat;
     if (reveal) this.chatRevealPending = true;
-    this.clearGroupState();
     try {
       const card = await this.ensureCharacterCard();
       if (openSeq !== this.chatOpenSeq) return;
+      this.clearGroupState();
+      this.toolResultExpanded = {};
+      this.closeSpeakerPortrait();
       const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
       this.draftSpeaker = null;
       this.selectedChat = {
@@ -909,7 +931,7 @@ export const chatMethods = {
       this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(settled.scrollTop);
     }
-    requestAnimationFrame(() => {
+    nextContentFrame(() => {
       setTimeout(() => {
         if (seq === this.chatOpenSeq) emitExtensionEvent('chatRevealed', { chat: this.chatInfo() });
       }, 0);
@@ -944,9 +966,14 @@ export const chatMethods = {
     if (this.followChatEnd) this.pinMessagesToBottom(element);
   },
   scrollMessageIntoView(index) {
-    this.$nextTick(() => {
+    this.followChatEnd = false;
+    const list = this.$refs.messageList;
+    if (list?.scrollToIndex) list.scrollToIndex(index);
+    else {
       const element = this.$el?.querySelector(`[data-message-index="${index}"]`);
       if (element) element.scrollIntoView({ block: 'nearest' });
+    }
+    this.$nextTick(() => {
       const scroller = this.$refs.messagesEl;
       if (!scroller) return;
       this.ensureScrollIntent();
@@ -954,6 +981,24 @@ export const chatMethods = {
       this.followChatEnd = false;
       this.updateChatScrollDistance(scroller);
     });
+  },
+  anchorMessage(index) {
+    const list = this.$refs.messageList;
+    if (!Number.isInteger(index)) {
+      list?.setAnchor?.(null);
+      return;
+    }
+    const scroller = this.$refs.messagesEl;
+    const keepAtEnd = index === this.messages.length - 1
+      && scroller
+      && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 8;
+    if (keepAtEnd) {
+      this.followChatEnd = true;
+      list?.setAnchor?.(null);
+      return;
+    }
+    this.followChatEnd = false;
+    list?.setAnchor?.(index);
   },
   refreshChatSummary(messages = this.messages) {
     if (!this.selectedChat || this.selectedChat.draft) return;
@@ -1623,6 +1668,23 @@ export const chatComputed = {
   },
   isArchivedChat() {
     return Boolean(this.selectedChat?.archived);
+  },
+  streamingDraftVisible() {
+    return Boolean((this.isGenerating && !this.streamingSettled || this.streamingText) && this.swipeTargetIndex === null);
+  },
+  messageLayoutKey() {
+    const settings = this.uiSettings;
+    if (!settings) return '';
+    return [
+      settings.chatWidth,
+      settings.fontScale,
+      settings.allowImages,
+      settings.renderChatHtml,
+      settings.reasoningMode,
+      (settings.fontSubsets || []).join(','),
+      JSON.stringify(settings.textStyles || null),
+      JSON.stringify(settings.fontOverrides || null)
+    ].join('|');
   },
   visibleChats() {
     return this.uiSettings.chatSearchMode === 'full'

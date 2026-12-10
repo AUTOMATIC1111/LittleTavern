@@ -83,6 +83,7 @@ function sizeEditor(element) {
 export async function setup(api, extension) {
   const state = reactive({
     index: null,
+    editing: {},
     draft: '',
     partDrafts: {},
     toolDrafts: {},
@@ -117,20 +118,9 @@ export async function setup(api, extension) {
   state.toolEditing = settings.applied.toolEditing;
 
   let savePromise = null;
-  let restoreBottomOnMount = false;
-
-  function restoreEditorScroll(element) {
-    if (!restoreBottomOnMount) return;
-    requestAnimationFrame(() => {
-      if (!restoreBottomOnMount) return;
-      restoreBottomOnMount = false;
-      const container = element.closest('.messages');
-      if (container) container.scrollTop = container.scrollHeight;
-    });
-  }
 
   function isEditing(index) {
-    return state.index === index;
+    return state.editing[index] === true;
   }
 
   function groupText(parts, group) {
@@ -164,12 +154,9 @@ export async function setup(api, extension) {
     const messages = api.messages.get();
     const message = messages[index];
     if (!message) return;
-    const container = document.querySelector('.messages');
-    const atBottom = container
-      ? container.scrollHeight - container.scrollTop - container.clientHeight <= 8
-      : false;
-    restoreBottomOnMount = atBottom && index === messages.length - 1;
+    api.chat.anchorMessage?.(index);
     state.index = index;
+    state.editing[index] = true;
     state.draft = message.mes || '';
     state.partDrafts = {};
     state.toolDrafts = {};
@@ -194,6 +181,7 @@ export async function setup(api, extension) {
 
   function cancelEditing() {
     const wasEditing = state.index !== null;
+    if (state.index !== null) delete state.editing[state.index];
     state.index = null;
     state.draft = '';
     state.partDrafts = {};
@@ -202,8 +190,10 @@ export async function setup(api, extension) {
     state.deletedParts = {};
     state.reasoningDraft = '';
     state.saving = false;
-    restoreBottomOnMount = false;
-    if (wasEditing) api.activity.end('message-editing');
+    if (wasEditing) {
+      api.chat.anchorMessage?.(null);
+      api.activity.end('message-editing');
+    }
   }
 
   async function saveEditing() {
@@ -375,11 +365,9 @@ export async function setup(api, extension) {
       }
     }
 
-    const nextMessages = messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
-
     state.saving = true;
     try {
-      await api.messages.replace(nextMessages, { source: 'edit' });
+      await api.messages.update(index, updated, { source: 'edit', scroll: false });
       cancelEditing();
       return true;
     } catch (error) {
@@ -397,6 +385,7 @@ export async function setup(api, extension) {
     if (state.index !== null) {
       const saved = await saveEditing();
       if (!saved) return;
+      if (state.index !== null) cancelEditing();
     }
     beginEditing(index);
   }
@@ -500,9 +489,8 @@ export async function setup(api, extension) {
     },
     mounted() {
       this.$nextTick(() => {
-        if (this.shouldFocus()) this.$el.focus({ preventScroll: true });
         this.resize();
-        if (this.shouldFocus()) restoreEditorScroll(this.$el);
+        if (this.shouldFocus()) this.$el.focus({ preventScroll: true });
       });
     },
     updated() {
@@ -655,7 +643,6 @@ export async function setup(api, extension) {
     mounted() {
       this.$nextTick(() => {
         this.resize();
-        restoreEditorScroll(this.$el);
       });
     },
     updated() {
@@ -675,7 +662,9 @@ export async function setup(api, extension) {
     api.shortcuts.register('message-editing.edit-last', {
       run: () => {
         const messages = api.messages.get();
-        return startEditing(messages.length - 1);
+        const index = messages.length - 1;
+        api.chat.scrollToMessage?.(index);
+        return startEditing(index);
       },
       when: () => {
         const chat = api.chat.get();

@@ -1,3 +1,12 @@
+.message-list {
+  display: block;
+  min-width: 0;
+}
+
+.message-list-spacer {
+  width: 100%;
+}
+
 .message {
   display: flex;
   gap: 0.5rem;
@@ -6,7 +15,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.message:last-of-type {
+.message.is-last {
   border-bottom: 0;
 }
 

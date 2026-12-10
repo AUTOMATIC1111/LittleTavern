@@ -935,9 +935,17 @@ export const charactersMethods = {
         }
       }
       if (!opened) {
-        this.resetChatState(false);
-        this.draftMessage = '';
-        if (!keepEmpty) await this.startNewChat();
+        if (keepEmpty) {
+          this.resetChatState(false);
+          this.draftMessage = '';
+        } else {
+          await this.startNewChat();
+          if (this.selectedCharacter?.id === character.id
+            && this.selectedChat?.characterId !== character.id) {
+            this.resetChatState(false);
+            this.draftMessage = '';
+          }
+        }
       }
     } catch (error) {
       this.showError(error.message);

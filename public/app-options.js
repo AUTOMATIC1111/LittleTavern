@@ -710,10 +710,8 @@ export const appOptions = {
     },
     toggleToolResult(index, part, partIndex) {
       const key = this.toolResultKey(index, part, partIndex);
-      this.toolResultExpanded = {
-        ...this.toolResultExpanded,
-        [key]: this.toolResultExpanded[key] !== true
-      };
+      if (this.toolResultExpanded[key] === true) delete this.toolResultExpanded[key];
+      else this.toolResultExpanded[key] = true;
     },
     renderReasoning(message) {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));

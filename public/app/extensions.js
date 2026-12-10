@@ -137,6 +137,20 @@ export const extensionsMethods = {
       scroll: options.scroll
     });
   },
+  async extensionUpdateMessage(index, message, options = {}) {
+    assertChatWritable(this);
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (!isPlainObjectValue(message)) throw new Error('Message must be an object');
+    const next = this.messages.slice();
+    next[index] = cloneMessages([message])[0];
+    return this.commitChatMessages(next, {
+      source: options.source || 'update',
+      resetReasoning: options.resetReasoning,
+      scroll: options.scroll
+    });
+  },
   async extensionRemoveMessage(index, options = {}) {
     assertChatWritable(this);
     const message = this.messages[index];

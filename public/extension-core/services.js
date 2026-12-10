@@ -53,6 +53,10 @@ export function replaceMessages(messages, options) {
   return requireApp().extensionReplaceMessages(messages, options);
 }
 
+export function updateMessage(index, message, options) {
+  return requireApp().extensionUpdateMessage(index, message, options);
+}
+
 export function removeMessage(index, options) {
   return requireApp().extensionRemoveMessage(index, options);
 }
@@ -143,6 +147,14 @@ export function renderMarkdown(text) {
 
 export function scrollToBottom() {
   requireApp().scrollMessagesToBottom();
+}
+
+export function scrollToMessage(index) {
+  requireApp().scrollMessageIntoView(index);
+}
+
+export function anchorMessage(index) {
+  requireApp().anchorMessage(index);
 }
 
 export function getComposerDraft() {
