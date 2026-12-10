@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, isValidPrefillProgress, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
@@ -43,6 +43,7 @@ function uiSettingsPayload(settings) {
     chatboxMaxButtons: settings.chatboxMaxButtons,
     messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
+    prefillProgress: isValidPrefillProgress(settings.prefillProgress) ? settings.prefillProgress : 'full',
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
@@ -407,6 +408,11 @@ export const settingsMethods = {
     if (!['hidden', 'streaming', 'always'].includes(mode)) return;
     if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
     this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
+  },
+  setPrefillProgress(mode) {
+    if (!isValidPrefillProgress(mode)) return;
+    if (!this.settingsDraft || this.settingsDraft.prefillProgress === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, prefillProgress: mode };
   },
   setToolCalling(mode) {
     if (!['enabled', 'disabled'].includes(mode)) return;

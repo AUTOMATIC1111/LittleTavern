@@ -169,8 +169,9 @@ export default {
                 </div>
               </template>
             </template>
-            <div v-else-if="segmentIndex === 0 && !app.streamingParts.length" class="message-thinking" role="status" aria-label="Thinking">
-              <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <div v-else-if="segmentIndex === 0 && !app.streamingParts.length" class="message-thinking">
+              <prompt-progress v-if="app.promptProgressVisible" :progress="app.promptProgress" :mode="app.uiSettings.prefillProgress"></prompt-progress>
+              <span v-else class="thinking-dots" role="status" aria-label="Thinking"><span></span><span></span><span></span></span>
             </div>
           </template>
           <template v-else>

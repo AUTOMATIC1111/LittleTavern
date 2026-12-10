@@ -126,6 +126,11 @@
   padding: 0.55rem 0 0.2rem;
 }
 
+.request-progress {
+  display: flex;
+  padding: 0.1rem 0 0.8rem calc(48px + 0.5rem);
+}
+
 .thinking-dots {
   display: inline-flex;
   align-items: center;
@@ -167,6 +172,79 @@
     animation: none;
     opacity: 0.55;
   }
+}
+
+.prompt-progress-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.2rem 0.52rem 0.34rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  background: rgba(var(--panel-raised-rgb), 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.prompt-progress-text {
+  color: var(--text);
+}
+
+.prompt-progress-sep {
+  opacity: 0.38;
+}
+
+.prompt-progress-pill.is-percent {
+  gap: 0.55rem;
+  padding: 0.2rem 0.52rem;
+}
+
+.prompt-progress-pill.is-percent::before,
+.prompt-progress-pill.is-percent::after {
+  display: none;
+}
+
+.prompt-progress-bar {
+  display: block;
+  width: 5.5rem;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(var(--border-rgb), 0.22);
+  border-radius: var(--radius-pill);
+}
+
+.prompt-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-strong);
+}
+
+.prompt-progress-pill::before,
+.prompt-progress-pill::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+}
+
+.prompt-progress-pill::before {
+  right: 0;
+  height: 1px;
+  background: rgba(var(--border-rgb), 0.2);
+}
+
+.prompt-progress-pill::after {
+  height: 2px;
+  width: var(--progress, 0%);
+  background: var(--accent);
 }
 
 .swipes {

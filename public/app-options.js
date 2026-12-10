@@ -18,7 +18,7 @@ import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
-import { DEFAULT_FONT_SUBSETS, DEFAULT_INLINE_MACROS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TEXT_STYLES, DEFAULT_TOOL_CALLING, FONT_SUBSETS } from './ui-settings-schema.js';
+import { DEFAULT_FONT_SUBSETS, DEFAULT_INLINE_MACROS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_PREFILL_PROGRESS, DEFAULT_TEXT_STYLES, DEFAULT_TOOL_CALLING, FONT_SUBSETS } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -35,6 +35,7 @@ import { templatesMethods, templatesComputed } from './app/templates.js';
 import { shortcutsMethods, shortcutsWatch } from './app/shortcuts.js';
 import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
 import { prefetchStartup } from './chat-prefetch.js';
+import { promptProgress as promptProgressStore } from './prompt-progress.js';
 
 const TOOL_RESULT_COLLAPSE = 4000;
 
@@ -68,6 +69,7 @@ export const appOptions = {
       chatboxMaxButtons: 4,
       messageMaxButtons: 10,
       reasoningMode: 'streaming',
+      prefillProgress: DEFAULT_PREFILL_PROGRESS,
       textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
       fontSubsets: [...DEFAULT_FONT_SUBSETS],
       characterPageSize: 20,
@@ -453,6 +455,12 @@ export const appOptions = {
     ...quickSettingsComputed,
     ...charactersComputed,
     ...chatComputed,
+    promptProgress() {
+      return promptProgressStore.current;
+    },
+    promptProgressVisible() {
+      return this.uiSettings?.prefillProgress !== 'off' && this.promptProgress?.shown === true;
+    },
     actionButtonCatalog() {
       return actionCatalog(this.uiSettings.actionButtons);
     },

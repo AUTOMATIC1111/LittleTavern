@@ -1,1 +1,1 @@
-backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, and tools/logprobs request preparation
+backend.js: llama.cpp backend type, token counting, model listing, request parameter schema, connection options, prompt progress opt-in on streaming chat requests, and tools/logprobs request preparation

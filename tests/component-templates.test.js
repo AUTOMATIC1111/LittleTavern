@@ -51,6 +51,7 @@ const ExtensionSettingsPanel = (await import('../public/components/extension-set
 const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
 const ImagegenProfiles = (await import('../public/components/imagegen-profiles.js')).default;
 const ShortcutRecorder = (await import('../public/components/shortcut-recorder.js')).default;
+const PromptProgress = (await import('../public/components/prompt-progress.js')).default;
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
 const templatesView = await readFile(new URL('../public/views/templates.html', import.meta.url), 'utf8');
@@ -64,7 +65,7 @@ const settingsPanelViews = await Promise.all(
 );
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder]) {
+  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });

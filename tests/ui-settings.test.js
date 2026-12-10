@@ -59,6 +59,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.chatboxMaxButtons, 4);
   assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
+  assert.equal(result.settings.prefillProgress, 'full');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
 });
 
@@ -67,6 +68,10 @@ test('resolves the animations setting against the system preference', () => {
   assert.equal(schema.isValidAnimations('suppress'), true);
   assert.equal(schema.isValidAnimations('system'), true);
   assert.equal(schema.isValidAnimations('sometimes'), false);
+  assert.equal(schema.isValidPrefillProgress('off'), true);
+  assert.equal(schema.isValidPrefillProgress('percent'), true);
+  assert.equal(schema.isValidPrefillProgress('full'), true);
+  assert.equal(schema.isValidPrefillProgress('sometimes'), false);
   assert.equal(schema.resolveFreeze('allow', true), false);
   assert.equal(schema.resolveFreeze('suppress', false), true);
   assert.equal(schema.resolveFreeze('suppress', true), true);
@@ -107,6 +112,7 @@ test('saves, merges, and reloads UI settings', async () => {
     chatboxMaxButtons: 3,
     messageMaxButtons: 4,
     reasoningMode: 'always',
+    prefillProgress: 'percent',
     portraitTabs: 'all',
     textStyles: {
       quoted: { color: '#ABCDEF', background: '#123456', monospace: true, italic: false, bold: true },
@@ -145,6 +151,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.chatboxMaxButtons, 3);
   assert.equal(saved.messageMaxButtons, 4);
   assert.equal(saved.reasoningMode, 'always');
+  assert.equal(saved.prefillProgress, 'percent');
   assert.equal(saved.portraitTabs, 'all');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
   assert.deepEqual(saved.fontOverrides, { Caveat: 'Playwrite AU SA' });
@@ -187,6 +194,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.chatboxMaxButtons, 3);
   assert.equal(partial.messageMaxButtons, 4);
   assert.equal(partial.reasoningMode, 'always');
+  assert.equal(partial.prefillProgress, 'percent');
   assert.equal(partial.portraitTabs, 'all');
 });
 
@@ -195,7 +203,7 @@ test('clamps stored values while reading', async () => {
   const extensions = await import('../lib/extensions.js');
   const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', portraitTabs: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
+    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -213,6 +221,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
+  assert.equal(loaded.settings.prefillProgress, 'full');
   assert.equal(loaded.settings.portraitTabs, 'chat');
   assert.deepEqual(loaded.settings.shortcuts, uiSettings.normalizeUiSettings(null, commands).shortcuts);
 });
@@ -329,6 +338,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { messageMaxButtons: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { prefillProgress: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { prefillProgress: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: 'speaker' }));

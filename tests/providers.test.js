@@ -375,6 +375,42 @@ test('captures usage, timings, and server model from streams', async () => {
   ]);
 });
 
+test('asks llama.cpp for prompt progress and passes it through', async () => {
+  const user = { handle: 'progress-user' };
+  await providers.saveProvider(user, 'llama', {
+    type: 'llamacpp',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm',
+    makeDefault: true
+  });
+  await providers.saveProvider(user, 'plain', {
+    type: 'generic',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const bodies = [];
+  const fakeFetch = async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return sseResponse([
+      'data: {"choices":[{"delta":{},"finish_reason":null}],"prompt_progress":{"total":1000,"cache":0,"processed":200,"time_ms":300}}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":null}],"prompt_progress":{"total":1000,"cache":0,"processed":0,"time_ms":0}}\n\n',
+      'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\n',
+      'data: [DONE]\n\n'
+    ]);
+  };
+
+  const messages = [{ role: 'user', content: 'Hi' }];
+  const events = await collect(providers.streamGenerate(user, { provider: 'llama', messages }, { fetch: fakeFetch }));
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages }, { fetch: fakeFetch }));
+
+  assert.equal(bodies[0].return_progress, true);
+  assert.equal(bodies[1].return_progress, undefined);
+  assert.deepEqual(events.filter(event => event.type === 'progress'), [
+    { type: 'progress', total: 1000, cache: 0, processed: 200, timeMs: 300 }
+  ]);
+});
+
 test('falls back to a non-streaming JSON response', async () => {
   const user = { handle: 'json-user' };
   await providers.saveProvider(user, 'mock', {

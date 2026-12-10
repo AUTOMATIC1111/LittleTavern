@@ -8,6 +8,9 @@
   <settings-field label="Show reasoning" setting-id="chat:reasoningMode" pin :changed="settingsFieldChanged('reasoningMode')">
     <segmented-control :model-value="settingsDraft.reasoningMode" :options="coreSettingOptions('chat:reasoningMode')" label="Show reasoning" class="reasoning-mode-group" @update:model-value="setReasoningMode"></segmented-control>
   </settings-field>
+  <settings-field label="Show prefill progress" setting-id="chat:prefillProgress" pin :changed="settingsFieldChanged('prefillProgress')">
+    <segmented-control :model-value="settingsDraft.prefillProgress" :options="coreSettingOptions('chat:prefillProgress')" label="Show prefill progress" @update:model-value="setPrefillProgress"></segmented-control>
+  </settings-field>
   <settings-field label="Text styles">
     <table class="text-style-table">
       <thead>

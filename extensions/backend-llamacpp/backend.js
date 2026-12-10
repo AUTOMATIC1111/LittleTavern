@@ -153,6 +153,7 @@ const connectionOptions = [
 ];
 
 function prepareRequest({ config, body }) {
+  if (body.stream && body.return_progress === undefined) body.return_progress = true;
   if (config.options?.allowToolsLogprobs === true) return;
 
   const hasTools = Array.isArray(body.tools) && body.tools.length > 0;

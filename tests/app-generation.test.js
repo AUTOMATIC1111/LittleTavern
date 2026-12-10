@@ -5,6 +5,7 @@ import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { registerTool } from '../public/extension-core/tools.js';
 import { on } from '../public/extension-core/events.js';
+import { applyPromptProgress, resetPromptProgress } from '../public/prompt-progress.js';
 
 test('runs a tool call and feeds the result back into the model', async () => {
   const executions = [];
@@ -480,6 +481,60 @@ test('streams reasoning according to the mode and manual override', async () => 
     app.appendStreamingText('More answer.');
     app.appendStreamingReasoning('More thinking.');
     assert.equal(app.draftReasoningOpen, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('shows prompt progress only when the remaining read is long', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+
+  try {
+    const app = prepareChat(harness);
+
+    applyPromptProgress({ total: 10000, cache: 0, processed: 500, timeMs: 500 });
+    assert.equal(app.promptProgress.percent, 5);
+    assert.equal(app.promptProgress.processed, 500);
+    assert.equal(app.promptProgress.total, 10000);
+    assert.equal(app.promptProgress.rate, 1000);
+    assert.equal(app.promptProgress.remainingMs, 9500);
+    assert.equal(app.promptProgress.shown, true);
+
+    applyPromptProgress({ total: 10000, cache: 0, processed: 1500, timeMs: 600 });
+    assert.equal(app.promptProgress.percent, 15);
+    assert.equal(app.promptProgress.remainingMs, 850);
+    assert.equal(app.promptProgress.shown, true);
+    assert.equal(app.promptProgressVisible, true);
+
+    app.uiSettings = { ...app.uiSettings, prefillProgress: 'off' };
+    assert.equal(app.promptProgressVisible, false);
+    app.uiSettings = { ...app.uiSettings, prefillProgress: 'percent' };
+    assert.equal(app.promptProgressVisible, true);
+
+    resetPromptProgress();
+    assert.equal(app.promptProgress, null);
+
+    applyPromptProgress({ total: 1200, cache: 0, processed: 600, timeMs: 800 });
+    assert.equal(app.promptProgress.percent, 50);
+    assert.equal(app.promptProgress.remainingMs, 800);
+    assert.equal(app.promptProgress.shown, false);
+
+    resetPromptProgress();
+    applyPromptProgress({ total: 2000, cache: 1500, processed: 1600, timeMs: 200 });
+    assert.equal(app.promptProgress.percent, 20);
+    assert.equal(app.promptProgress.processed, 100);
+    assert.equal(app.promptProgress.total, 500);
+    assert.equal(app.promptProgress.shown, false);
+
+    resetPromptProgress();
+    applyPromptProgress({ total: 1000, cache: 500, processed: 400, timeMs: 100 });
+    assert.equal(app.promptProgress, null);
+
+    applyPromptProgress({ total: 1000, cache: 0, processed: 200, timeMs: 300 });
+    assert.ok(app.promptProgress);
+    resetPromptProgress();
+    assert.equal(app.promptProgress, null);
   } finally {
     await harness.dispose();
   }

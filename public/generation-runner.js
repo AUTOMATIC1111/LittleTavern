@@ -1,5 +1,6 @@
 import { mergeNumericObjects, mergeTimings, normalizeToolOutput } from './chat-messages.js';
 import { InlineToolRunner } from './inline-tools.js';
+import { applyPromptProgress, resetPromptProgress } from './prompt-progress.js';
 
 import { DEFAULT_MAX_TOOL_ROUNDS } from './ui-settings-schema.js';
 
@@ -95,55 +96,66 @@ export async function runGenerationRounds(options) {
     let roundUsage = null;
     let roundTimings = null;
 
-    await stream(conversation, signal, event => {
-      if (event.type === 'delta') {
-        roundText += event.text;
-        onText?.(event.text);
-        inlineRunner?.push(event.text);
-        return;
-      }
-      if (event.type === 'reasoning') {
-        roundReasoning += event.text;
-        onReasoning?.(event.text);
-        return;
-      }
-      if (event.type === 'tool_call') {
-        const index = Number.isInteger(event.index) ? event.index : 0;
-        let call = pendingCalls.get(index);
-        if (!call) {
-          call = { index, id: '', name: '', arguments: '' };
-          pendingCalls.set(index, call);
+    resetPromptProgress();
+    try {
+      await stream(conversation, signal, event => {
+        if (event.type === 'delta') {
+          resetPromptProgress();
+          roundText += event.text;
+          onText?.(event.text);
+          inlineRunner?.push(event.text);
+          return;
         }
-        if (typeof event.id === 'string' && event.id) call.id = event.id;
-        if (typeof event.name === 'string' && event.name) call.name = event.name;
-        if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
-        return;
-      }
-      if (event.type === 'start') {
-        if (typeof event.model === 'string' && event.model) state.model = event.model;
-        return;
-      }
-      if (event.type === 'usage') {
-        if (event.usage && typeof event.usage === 'object') roundUsage = event.usage;
-        if (event.timings && typeof event.timings === 'object') roundTimings = event.timings;
-        return;
-      }
-      if (event.type === 'done') {
-        if (typeof event.model === 'string' && event.model) state.model = event.model;
-        if (event.usage && typeof event.usage === 'object') roundUsage = event.usage;
-        if (event.timings && typeof event.timings === 'object') roundTimings = event.timings;
-        if (typeof event.finishReason === 'string') state.finishReason = event.finishReason;
-        return;
-      }
-      if (event.type === 'logprobs') {
-        if (Array.isArray(event.tokens) && event.tokens.length > 0) state.logprobs = state.logprobs.concat(event.tokens);
-        return;
-      }
-      if (event.type === 'error') {
-        onAbort?.();
-        throw new Error(event.error || 'Generation failed');
-      }
-    }, requestOptions);
+        if (event.type === 'reasoning') {
+          resetPromptProgress();
+          roundReasoning += event.text;
+          onReasoning?.(event.text);
+          return;
+        }
+        if (event.type === 'progress') {
+          applyPromptProgress(event);
+          return;
+        }
+        if (event.type === 'tool_call') {
+          const index = Number.isInteger(event.index) ? event.index : 0;
+          let call = pendingCalls.get(index);
+          if (!call) {
+            call = { index, id: '', name: '', arguments: '' };
+            pendingCalls.set(index, call);
+          }
+          if (typeof event.id === 'string' && event.id) call.id = event.id;
+          if (typeof event.name === 'string' && event.name) call.name = event.name;
+          if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
+          return;
+        }
+        if (event.type === 'start') {
+          if (typeof event.model === 'string' && event.model) state.model = event.model;
+          return;
+        }
+        if (event.type === 'usage') {
+          if (event.usage && typeof event.usage === 'object') roundUsage = event.usage;
+          if (event.timings && typeof event.timings === 'object') roundTimings = event.timings;
+          return;
+        }
+        if (event.type === 'done') {
+          if (typeof event.model === 'string' && event.model) state.model = event.model;
+          if (event.usage && typeof event.usage === 'object') roundUsage = event.usage;
+          if (event.timings && typeof event.timings === 'object') roundTimings = event.timings;
+          if (typeof event.finishReason === 'string') state.finishReason = event.finishReason;
+          return;
+        }
+        if (event.type === 'logprobs') {
+          if (Array.isArray(event.tokens) && event.tokens.length > 0) state.logprobs = state.logprobs.concat(event.tokens);
+          return;
+        }
+        if (event.type === 'error') {
+          onAbort?.();
+          throw new Error(event.error || 'Generation failed');
+        }
+      }, requestOptions);
+    } finally {
+      resetPromptProgress();
+    }
 
     if (roundUsage) {
       usageTotal = mergeNumericObjects(usageTotal, roundUsage);

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runGenerationRounds } from '../public/generation-runner.js';
+import { promptProgress, resetPromptProgress } from '../public/prompt-progress.js';
 
 function generationState() {
   return {
@@ -66,6 +67,31 @@ test('collects reply metadata and forwards text events', async () => {
   });
   assert.deepEqual(state.logprobs, [{ token: 'Hello' }]);
   assert.deepEqual(conversation, [{ role: 'user', content: 'Hi.' }]);
+});
+
+test('tracks prompt progress and clears it on the first token', async () => {
+  resetPromptProgress();
+  const seen = [];
+  await runGenerationRounds({
+    conversation: [{ role: 'user', content: 'Hi.' }],
+    requestOptions: {},
+    stream: async (conversation, signal, onEvent) => {
+      onEvent({ type: 'progress', total: 1000, cache: 0, processed: 200, timeMs: 300 });
+      seen.push({ ...promptProgress.current });
+      onEvent({ type: 'delta', text: 'Hello.' });
+      seen.push(promptProgress.current);
+      onEvent({ type: 'done', finishReason: 'stop' });
+    },
+    getTool: () => null,
+    chat: null,
+    state: generationState()
+  });
+
+  assert.equal(seen[0].percent, 20);
+  assert.equal(seen[0].processed, 200);
+  assert.equal(seen[0].shown, true);
+  assert.equal(seen[1], null);
+  assert.equal(promptProgress.current, null);
 });
 
 test('sums uncached prompt tokens and keeps all cached reads separate', async () => {

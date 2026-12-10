@@ -77,6 +77,18 @@ const definitions = [
     ]
   },
   {
+    id: 'chat:prefillProgress',
+    key: 'prefillProgress',
+    label: 'Show prefill progress',
+    kind: 'enum',
+    description: 'Show how much of the prompt has been read before the reply starts.',
+    options: [
+      { id: 'off', label: 'No' },
+      { id: 'percent', label: 'Percentage only' },
+      { id: 'full', label: 'Full' }
+    ]
+  },
+  {
     id: 'buttons:hideMessageButtons',
     key: 'hideMessageButtons',
     label: 'Hide message buttons until hover',

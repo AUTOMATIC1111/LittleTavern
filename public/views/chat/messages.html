@@ -11,6 +11,10 @@
       :follow="followChatEnd"
     ></chat-message-list>
 
+    <div v-if="!streamingDraftVisible && swipeTargetIndex === null && promptProgressVisible" class="request-progress">
+      <prompt-progress :progress="promptProgress" :mode="uiSettings.prefillProgress"></prompt-progress>
+    </div>
+
     <div v-if="chatRequestError" class="toast-item toast-error chat-request-error" role="alert">
       <div class="toast-body">
         <div class="toast-title">{{ chatRequestError.title }}</div>
@@ -79,8 +83,9 @@
               </div>
             </template>
           </template>
-          <div v-else-if="segmentIndex === 0 && !streamingParts.length" class="message-thinking" role="status" aria-label="Thinking">
-            <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <div v-else-if="segmentIndex === 0 && !streamingParts.length" class="message-thinking">
+            <prompt-progress v-if="promptProgressVisible" :progress="promptProgress" :mode="uiSettings.prefillProgress"></prompt-progress>
+            <span v-else class="thinking-dots" role="status" aria-label="Thinking"><span></span><span></span><span></span></span>
           </div>
         </div>
       </template>
