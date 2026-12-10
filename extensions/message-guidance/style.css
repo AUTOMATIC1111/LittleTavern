@@ -16,6 +16,10 @@
   pointer-events: none;
 }
 
+.message-guidance-field.is-inline {
+  padding-bottom: 0;
+}
+
 .message-guidance-input {
   display: block;
   width: 100%;

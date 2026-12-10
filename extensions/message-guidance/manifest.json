@@ -1,5 +1,5 @@
 {
   "name": "Message guidance",
   "version": "1.0.0",
-  "description": "Adds an OOC guidance field under the last character message and sends it with the next user request."
+  "description": "Adds an OOC guidance field for the next reply, under the last character message or above the last user message, and sends it with the next user request."
 }

@@ -7,7 +7,7 @@ export const DEFAULT_AFTER = ']';
 export const WRAPPER_LABEL = 'Guidance';
 export const VISIBILITY_SETTING = 'oocVisibility';
 export const DEFAULT_VISIBILITY = 'hidden';
-export const VISIBILITY_TOOLTIP = "Chooses whether to show or hide the OOC input field that lets user guide the next reply, below character's last message.";
+export const VISIBILITY_TOOLTIP = 'Chooses whether to show or hide the OOC input field that lets you guide the next reply.';
 export const VISIBILITY_OPTIONS = [
   { id: 'shown', label: 'Shown', title: VISIBILITY_TOOLTIP },
   { id: 'hidden', label: 'Hidden', title: VISIBILITY_TOOLTIP }
@@ -27,6 +27,16 @@ export function lastConversationIndex(messages) {
     if (!messages[index]?.is_system) return index;
   }
   return -1;
+}
+
+export function guidanceTargetIndex(messages) {
+  const lastIndex = lastConversationIndex(messages);
+  if (lastIndex < 0) return -1;
+  if (isAssistantMessage(messages[lastIndex])) return lastIndex;
+  if (messages[lastIndex]?.is_user !== true) return -1;
+  let index = lastIndex - 1;
+  while (index >= 0 && messages[index]?.is_system) index -= 1;
+  return index >= 0 && isAssistantMessage(messages[index]) ? index : -1;
 }
 
 export function normalizeGuidance(value) {
@@ -67,8 +77,10 @@ export async function setup(api, extension) {
 
   const state = reactive({
     targetIndex: -1,
+    actionIndex: -1,
     targetKey: '',
     visibilityKey: '',
+    inline: false,
     text: '',
     stored: '',
     dirty: false,
@@ -95,8 +107,10 @@ export async function setup(api, extension) {
 
   function clear() {
     state.targetIndex = -1;
+    state.actionIndex = -1;
     state.targetKey = '';
     state.visibilityKey = '';
+    state.inline = false;
     state.text = '';
     state.stored = '';
     state.dirty = false;
@@ -105,15 +119,19 @@ export async function setup(api, extension) {
 
   function refresh(messages) {
     const list = Array.isArray(messages) ? messages : api.messages.get();
-    const index = lastConversationIndex(list);
+    const lastIndex = lastConversationIndex(list);
+    const index = guidanceTargetIndex(list);
     const message = index >= 0 ? list[index] : null;
-    if (!isAssistantMessage(message)) {
+    if (!message) {
       clear();
       return;
     }
+    const inline = lastIndex > index;
     const key = messageKey(message, index);
     const nextVisibilityKey = visibilityKey(message, index);
     const stored = storedGuidance(message);
+    state.actionIndex = lastIndex;
+    state.inline = inline;
     if (index !== state.targetIndex || key !== state.targetKey || nextVisibilityKey !== state.visibilityKey) {
       state.targetIndex = index;
       state.targetKey = key;
@@ -228,7 +246,7 @@ export async function setup(api, extension) {
 
   const GuidanceField = {
     template: `
-      <div class="message-guidance-field" :class="{ 'is-hidden': !expanded }" :aria-hidden="!expanded">
+      <div class="message-guidance-field" :class="{ 'is-hidden': !expanded, 'is-inline': inline }" :aria-hidden="!expanded">
         <textarea
           v-autosize
           :value="text"
@@ -248,6 +266,9 @@ export async function setup(api, extension) {
       },
       expanded() {
         return state.expanded;
+      },
+      inline() {
+        return state.inline;
       },
       active() {
         return state.targetIndex >= 0;
@@ -271,17 +292,24 @@ export async function setup(api, extension) {
       menu: false,
       defaultPlacement: 'message',
       label: 'OOC guidance',
-      description: 'Shows or hides the out-of-character guidance field for the last character message.',
+      description: 'Shows or hides the out-of-character guidance field for the last message.',
       icon: 'icon-guidance',
       order: 25,
-      when: ({ index }) => state.targetIndex >= 0 && index === state.targetIndex
+      when: ({ index }) => state.targetIndex >= 0 && index === state.actionIndex
     }),
     api.ui.registerAnchor({
       anchor: 'chat.messages.after',
       id: 'message-guidance.field',
       component: GuidanceField,
       order: 40,
-      when: () => true
+      when: () => !state.inline
+    }),
+    api.ui.registerAnchor({
+      anchor: 'message.body.after',
+      id: 'message-guidance.field.inline',
+      component: GuidanceField,
+      order: 40,
+      when: ({ index }) => state.inline && index === state.targetIndex
     }),
     api.ui.registerSettingsPanel({
       extension,

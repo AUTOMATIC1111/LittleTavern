@@ -11,6 +11,7 @@ import {
   GUIDANCE_EXTRA_KEY,
   VISIBILITY_SETTING,
   WRAPPER_PROMPT_ID,
+  guidanceTargetIndex,
   lastConversationIndex,
   normalizeGuidance,
   storedGuidance,
@@ -44,6 +45,10 @@ function fieldItem() {
   return anchorItems.find(item => item.id === 'message-guidance.field');
 }
 
+function inlineFieldItem() {
+  return anchorItems.find(item => item.id === 'message-guidance.field.inline');
+}
+
 function toggleItem() {
   return actionButtons.find(item => item.id === 'message-guidance.toggle');
 }
@@ -66,14 +71,24 @@ test('normalizes guidance helpers', () => {
   assert.equal(lastConversationIndex([]), -1);
 });
 
+test('finds the assistant message that receives guidance', () => {
+  assert.equal(guidanceTargetIndex([assistant(), user()]), 0);
+  assert.equal(guidanceTargetIndex([user(), assistant()]), 1);
+  assert.equal(guidanceTargetIndex([assistant(), { is_system: true }, user()]), 0);
+  assert.equal(guidanceTargetIndex([assistant(), user(), user()]), -1);
+  assert.equal(guidanceTargetIndex([user()]), -1);
+  assert.equal(guidanceTargetIndex([]), -1);
+});
+
 test('registers the field, prompts, transform, flush, and settings', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
-    assert.deepEqual(anchorItems.map(item => item.id), ['message-guidance.field']);
+    assert.deepEqual(anchorItems.map(item => item.id), ['message-guidance.field', 'message-guidance.field.inline']);
     assert.equal(anchorItems[0].anchor, 'chat.messages.after');
+    assert.equal(anchorItems[1].anchor, 'message.body.after');
     assert.deepEqual(actionButtons.map(item => item.id), ['message-guidance.toggle']);
     assert.equal(actionButtons[0].scope, 'last');
     assert.equal(actionButtons[0].defaultPlacement, 'message');
@@ -262,7 +277,47 @@ test('does not repeat stored guidance in later requests', async () => {
   }
 });
 
-test('restores the field and its last text after later messages are deleted', async () => {
+test('moves the field before the last user message and toggles it from there', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [assistant('', 's1'), user('Hi there.')];
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    sendEvent(handle.api, app, app.messages);
+    const field = fieldItem();
+    const inline = inlineFieldItem();
+    const toggle = toggleItem();
+
+    assert.equal(field.when(), false);
+    assert.equal(inline.when({ index: 0 }), true);
+    assert.equal(inline.when({ index: 1 }), false);
+    assert.equal(toggle.when({ index: 1 }), true);
+    assert.equal(toggle.when({ index: 0 }), false);
+    assert.equal(inline.component.computed.inline.call({}), true);
+    assert.equal(inline.component.computed.active.call({}), true);
+    assert.equal(inline.component.computed.expanded.call({}), false);
+
+    toggle.component.methods.toggle();
+    assert.equal(inline.component.computed.expanded.call({}), true);
+
+    app.messages = [assistant('', 's1'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(inline.when({ index: 0 }), true);
+    assert.equal(toggle.when({ index: 2 }), true);
+
+    app.messages = [assistant('', 's1'), user('First.'), user('Second.')];
+    sendEvent(handle.api, app, app.messages);
+    assert.equal(inline.when({ index: 0 }), false);
+    assert.equal(toggle.when({ index: 2 }), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the field and its text when a user message follows the target', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
@@ -278,11 +333,15 @@ test('restores the field and its last text after later messages are deleted', as
 
     app.messages = [assistant('be bolder'), user('Hi there.')];
     sendEvent(handle.api, app, app.messages);
-    assert.equal(field.component.computed.expanded.call({}), false);
-    assert.equal(field.component.computed.active.call({}), false);
+    assert.equal(field.when(), false);
+    assert.equal(inlineFieldItem().when({ index: 0 }), true);
+    assert.equal(field.component.computed.expanded.call({}), true);
+    assert.equal(field.component.computed.active.call({}), true);
+    assert.equal(field.component.computed.text.call({}), 'be bolder');
 
     app.messages = [assistant('be bolder')];
     sendEvent(handle.api, app, app.messages);
+    assert.equal(field.when(), true);
     assert.equal(field.component.computed.expanded.call({}), true);
     assert.equal(field.component.computed.active.call({}), true);
     assert.equal(field.component.computed.text.call({}), 'be bolder');

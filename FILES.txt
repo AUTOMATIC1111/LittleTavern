@@ -244,7 +244,7 @@ extensions/message-continue/FILES.txt: files for the Message continue extension,
 extensions/message-copy/FILES.txt: files for the Message copy extension, which copies a message as markdown or plain text.
 extensions/message-editing/FILES.txt: files for the Message editing extension, which edits messages and reasoning in place with a per-index editing flag, an edit anchor that keeps the edited message in place, auto-growing editors that resize before focus, optional tool call and result editing, cancel, and message deletion.
 extensions/message-ghost/FILES.txt: files for the Message ghost extension, which hides individual messages from the model while keeping them in the chat.
-extensions/message-guidance/FILES.txt: files for the Message guidance extension, which adds an OOC guidance field under the last character message and sends it with the next user request.
+extensions/message-guidance/FILES.txt: files for the Message guidance extension, which adds an OOC guidance field under the last character message or above the last user message and sends it with the next user request.
 extensions/message-impersonate/FILES.txt: files for the Message impersonate extension, which writes the next user message into the composer without sending it.
 extensions/message-massdelete/FILES.txt: files for the Message mass delete extension, which deletes a run of messages from a chosen message to the end of the chat.
 extensions/notes/FILES.txt: files for the Notes extension, which renders paper notes inside the chat that stay hidden from the model.
