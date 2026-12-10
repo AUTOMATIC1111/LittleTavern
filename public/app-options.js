@@ -677,13 +677,13 @@ export const appOptions = {
     substituteNames(text) {
       return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName);
     },
-    renderMessage(message) {
+    renderMessage(message, streaming = false) {
       const text = this.substituteNames(message?.mes ?? '');
-      const visible = message?.is_user ? text : visibleInlineToolText(text, this.inlineTools);
+      const visible = message?.is_user ? text : visibleInlineToolText(text, this.inlineTools, { final: !streaming });
       return this.renderMarkdown(stripLeadingBlankLines(visible));
     },
-    renderPartText(part) {
-      const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools);
+    renderPartText(part, streaming = false) {
+      const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools, { final: !streaming });
       return this.renderMarkdown(stripLeadingBlankLines(text));
     },
     toolResultKey(index, part, partIndex) {
@@ -1075,7 +1075,7 @@ export const appOptions = {
       const tools = this.inlineTools.some(tool => tool.name === 'speaker')
         ? this.inlineTools
         : [...this.inlineTools, speakerToolSchema];
-      return visibleInlineToolText(text, tools);
+      return visibleInlineToolText(text, tools, { final: true });
     },
     formatDate(value) {
       if (!value) return '';

@@ -145,7 +145,7 @@ export default {
             <template v-if="segment.parts.length">
               <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
                 <div v-if="part.type === 'reasoning' && app.draftReasoningOpen" class="reasoning-block">
-                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part)"></div>
+                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part, true)"></div>
                 </div>
                 <div v-else-if="part.type === 'text'" class="markdown-content message-body">
                   <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>

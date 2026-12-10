@@ -203,7 +203,8 @@ function toolRegistry(tools) {
   return registry;
 }
 
-function scanInlineToolText(text, tools) {
+function scanInlineToolText(text, tools, options = {}) {
+  const final = options.final === true;
   const source = String(text ?? '');
   const known = toolRegistry(tools);
   const calls = [];
@@ -245,7 +246,10 @@ function scanInlineToolText(text, tools) {
     }
     if (!fence && source[index] === '<') {
       const opening = readOpeningTag(source, index);
-      if (opening && opening.incomplete) break;
+      if (opening && opening.incomplete) {
+        if (final) appendVisible(source.slice(index));
+        break;
+      }
       if (opening && known.has(opening.name)) {
         const tool = known.get(opening.name);
         const blockBreak = tool?.blockBreak === true;
@@ -265,7 +269,10 @@ function scanInlineToolText(text, tools) {
         const close = source[first] === '{'
           ? closingIndex(source, bodyStart, closeTag)
           : source.indexOf(closeTag, bodyStart);
-        if (close === -1) break;
+        if (close === -1) {
+          if (final) appendVisible(source.slice(index));
+          break;
+        }
         const body = source.slice(bodyStart, close);
         const end = close + closeTag.length;
         const argumentsValue = parseArguments(body);
@@ -303,8 +310,8 @@ export function parseInlineToolCalls(text, tools) {
   return scanInlineToolText(text, tools).calls;
 }
 
-export function visibleInlineToolText(text, tools) {
-  return scanInlineToolText(text, tools).visible;
+export function visibleInlineToolText(text, tools, options = {}) {
+  return scanInlineToolText(text, tools, options).visible;
 }
 
 function withToolHidden(tool, part) {

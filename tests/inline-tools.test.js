@@ -82,6 +82,20 @@ test('keeps incomplete or unknown inline tags out of visible text only when know
   assert.equal(visibleInlineToolText(partial, ['note']), 'One ');
 });
 
+test('shows an unfinished inline macro once the reply is final', () => {
+  const tools = [{
+    name: 'note',
+    inline: true,
+    parameters: { type: 'object', properties: { text: { type: 'string' } } }
+  }];
+  assert.equal(visibleInlineToolText('One <note>{"text"', tools), 'One ');
+  assert.equal(visibleInlineToolText('One <note>{"text"', tools, { final: true }), 'One <note>{"text"');
+  assert.equal(
+    visibleInlineToolText('One <note>{"text":"hi"}</note> two <note>{"text"', tools, { final: true }),
+    'One  two <note>{"text"'
+  );
+});
+
 test('builds placeholder macro examples for fallback descriptions', () => {
   assert.equal(inlineMacroPlaceholder({ name: 'speaker', parameters: { properties: { name: { type: 'string' } } } }), '<speaker>NAME</speaker>');
   assert.equal(inlineMacroPlaceholder({ name: 'move', parameters: { properties: { x: { type: 'integer' }, y: { type: 'integer' } } } }), '<move>{"x":"X","y":"Y"}</move>');

@@ -322,5 +322,23 @@ test('renders unfinished fenced SVG at flush', () => {
 
 test('does not let an unfinished tag swallow a later closing SVG tag', () => {
   const html = sanitizeHtml('<svg viewBox="0 0 10 10">\n<circle cx="5" cy="5"\n</svg>');
-  assert.equal(html, '<svg viewBox="0 0 10 10">\n');
+  assert.equal(html, '<svg viewBox="0 0 10 10">\n&lt;circle cx="5" cy="5"\n&lt;/svg&gt;');
+});
+
+test('shows unknown tags as text instead of HTML', () => {
+  assert.equal(sanitizeHtml('<foo>x</foo>'), '&lt;foo&gt;x&lt;/foo&gt;');
+  assert.equal(sanitizeHtml('<my-tag a="1">x</my-tag>'), '&lt;my-tag a="1"&gt;x&lt;/my-tag&gt;');
+  assert.ok(sanitizeHtml('<div class="card">x</div>').includes('<div class="card">'));
+});
+
+test('escapes comparisons that look like tags', () => {
+  const html = parseMarkdown('x<y and z>w');
+  assert.ok(html.includes('x&lt;y and z&gt;w'));
+  assert.equal(html.includes('<y '), false);
+});
+
+test('escapes an incomplete tag at the end', () => {
+  assert.equal(sanitizeHtml('one <b two'), 'one &lt;b two');
+  assert.equal(sanitizeHtml('one </b two'), 'one &lt;/b two');
+  assert.ok(parseMarkdown('one <b two').includes('one &lt;b two'));
 });

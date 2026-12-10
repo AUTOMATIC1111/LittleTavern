@@ -14,6 +14,27 @@ const DROP_TAGS = new Set([
 
 const MEDIA_TAGS = new Set(['img', 'picture', 'video', 'audio', 'source', 'track', 'image']);
 
+const HTML_TAGS = new Set([
+  'a', 'abbr', 'acronym', 'address', 'area', 'article', 'aside', 'audio', 'b', 'bdi', 'bdo', 'big',
+  'blockquote', 'br', 'caption', 'center', 'cite', 'code', 'col', 'colgroup', 'data', 'dd', 'del',
+  'details', 'dfn', 'dialog', 'div', 'dl', 'dt', 'em', 'fieldset', 'figcaption', 'figure', 'font',
+  'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'i', 'img', 'ins', 'kbd',
+  'label', 'legend', 'li', 'main', 'map', 'mark', 'menu', 'meter', 'nav', 'ol', 'p', 'picture', 'pre',
+  'progress', 'q', 'rp', 'rt', 'ruby', 's', 'samp', 'section', 'small', 'source', 'span', 'strike',
+  'strong', 'sub', 'summary', 'sup', 'svg', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'time',
+  'tr', 'track', 'tt', 'u', 'ul', 'var', 'video', 'wbr'
+]);
+
+const SVG_TAGS = new Set([
+  'a', 'altglyph', 'altglyphdef', 'altglyphitem', 'circle', 'clippath', 'defs', 'desc', 'ellipse',
+  'feblend', 'fecolormatrix', 'fecomponenttransfer', 'fecomposite', 'feconvolvematrix',
+  'fediffuselighting', 'fedisplacementmap', 'fedistantlight', 'fedropshadow', 'feflood',
+  'fegaussianblur', 'feimage', 'femerge', 'femergenode', 'femorphology', 'feoffset', 'fepointlight',
+  'fespecularlighting', 'fespotlight', 'fetile', 'feturbulence', 'filter', 'g', 'image', 'line',
+  'lineargradient', 'marker', 'mask', 'path', 'pattern', 'polygon', 'polyline', 'radialgradient',
+  'rect', 'stop', 'svg', 'switch', 'symbol', 'text', 'textpath', 'title', 'tspan', 'use', 'view'
+]);
+
 const BLOCKED_ATTRIBUTES = new Set([
   'srcdoc', 'http-equiv', 'action', 'formaction', 'ping', 'srcset', 'contenteditable', 'autofocus',
   'autoplay', 'is', 'itemscope', 'itemtype', 'itemid', 'itemref', 'itemprop'
@@ -163,7 +184,8 @@ function parseOpenTag(rawTag) {
     tag: match[1].toLowerCase(),
     name: match[1],
     attributes: parseAttributes(body.slice(match[0].length)),
-    selfClosing
+    selfClosing,
+    raw: rawTag
   };
 }
 
@@ -336,6 +358,14 @@ function renderAttributes(attributes) {
     .join('');
 }
 
+function escapeText(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function allowedTag(tag, options) {
+  return (options.svg ? SVG_TAGS : HTML_TAGS).has(tag);
+}
+
 function imageMetadataKey(value) {
   const url = String(value ?? '').trim();
   if (/^https?:\/\//i.test(url)) return url;
@@ -360,9 +390,10 @@ function applyImageDimensions(tag, attributes, options) {
 }
 
 function sanitizeTag(openTag, options) {
-  const { tag, name, attributes, selfClosing } = openTag;
+  const { tag, name, attributes, selfClosing, raw } = openTag;
   if (DROP_TAGS.has(tag)) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
+  if (!allowedTag(tag, options)) return escapeText(raw || `<${name}>`);
 
   const sanitized = applyImageDimensions(tag, sanitizeAttributes(attributes, tag, options), options);
   const rendered = renderAttributes(sanitized);
@@ -371,11 +402,13 @@ function sanitizeTag(openTag, options) {
   return `<${outputTag}${rendered}>`;
 }
 
-function closingTag(name, tag, options) {
+function closingTag(name, tag, options, raw) {
+  const source = raw || `</${name}>`;
   if (DROP_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
   if (tag === 'style' && !options.styles) return '';
   if (DROP_CONTENT_TAGS.has(tag) && !(options.svg && tag === 'title')) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
+  if (!allowedTag(tag, options)) return escapeText(source);
   return `</${options.svg ? name : tag}>`;
 }
 
@@ -427,9 +460,12 @@ export function sanitizeHtml(input, options = {}) {
         continue;
       }
       const end = findTagEnd(source, open + 2);
-      if (end === -1) break;
+      if (end === -1) {
+        output += escapeText(source.slice(open));
+        break;
+      }
       const tag = match[1].toLowerCase();
-      output += closingTag(match[1], tag, { ...settings, svg: svgDepth > 0 });
+      output += closingTag(match[1], tag, { ...settings, svg: svgDepth > 0 }, source.slice(open, end + 1));
       if (tag === 'svg' && svgDepth > 0) svgDepth -= 1;
       index = end + 1;
       continue;
@@ -442,7 +478,10 @@ export function sanitizeHtml(input, options = {}) {
     }
 
     const end = findTagEnd(source, open + 1);
-    if (end === -1) break;
+    if (end === -1) {
+      output += escapeText(source.slice(open));
+      break;
+    }
 
     const rawTag = source.slice(open, end + 1);
     const parsed = parseOpenTag(rawTag);
