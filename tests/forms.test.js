@@ -79,7 +79,7 @@ test('creates a blank provider form', () => {
     baseUrl: '',
     apiKey: '',
     defaultModel: '',
-    defaultParams: '',
+    defaultParams: {},
     options: {},
     merge: { adjacent: 'merge', system: 'user' },
     template: 'alpaca',
@@ -94,6 +94,8 @@ test('compares provider parameter JSON', () => {
   assert.equal(providerParamsChanged('', {}), false);
   assert.equal(providerParamsChanged('[]', {}), true);
   assert.equal(providerParamsChanged('{', {}), true);
+  assert.equal(providerParamsChanged({ temperature: 1 }, { temperature: 1 }), false);
+  assert.equal(providerParamsChanged({ temperature: 2 }, { temperature: 1 }), true);
 });
 
 test('compares character fields including arrays and persona fields', () => {

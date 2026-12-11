@@ -212,7 +212,10 @@ export const quickSettingsMethods = {
     if (converted.set) params[entry.field.name] = converted.value;
     else delete params[entry.field.name];
     this.applyQuickProviderPatch(provider.id, { defaultParams: params }, { immediate: true });
-    if (this.providerOriginalId === provider.id) this.providerForm.defaultParams = JSON.stringify(params, null, 2);
+    if (this.providerOriginalId === provider.id) {
+      this.providerForm.defaultParams = { ...params };
+      this.dropProviderParameterDraft(entry.field.name);
+    }
   },
   clearQuickDraft(id) {
     if (this.quickDraftTimers[id]) clearTimeout(this.quickDraftTimers[id]);
@@ -262,7 +265,10 @@ export const quickSettingsMethods = {
       if (!known.has(key)) params[key] = value;
     }
     this.applyQuickProviderPatch(provider.id, { defaultParams: params }, { immediate: true });
-    if (this.providerOriginalId === provider.id) this.providerForm.defaultParams = JSON.stringify(params, null, 2);
+    if (this.providerOriginalId === provider.id) {
+      this.providerForm.defaultParams = { ...params };
+      this.providerExtraDraft = null;
+    }
   },
   clearQuickDrafts() {
     for (const timer of Object.values(this.quickDraftTimers)) clearTimeout(timer);

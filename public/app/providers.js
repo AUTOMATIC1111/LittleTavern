@@ -2,7 +2,8 @@ import { api as httpApi } from '../http.js';
 import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
 import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
-import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
+import { quickParamPinId } from '../quick-settings.js';
+import { cloneParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parametersObject, parseExtraParameters } from '../request-parameters.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 
 export const providersMethods = {
@@ -69,7 +70,7 @@ export const providersMethods = {
     this.providerApiKeyLastCommitted = '';
     this.providerApiKeyFocused = false;
     this.providerApiKeyVersion = 0;
-    this.parameterDialogOpen = false;
+    this.resetProviderParameterDrafts();
     this.providerTesting = false;
     this.providerTestResult = null;
     this.providerTestError = '';
@@ -86,7 +87,7 @@ export const providersMethods = {
       baseUrl: provider.baseUrl,
       apiKey: '',
       defaultModel: provider.defaultModel,
-      defaultParams: JSON.stringify(provider.defaultParams || {}, null, 2),
+      defaultParams: cloneParameters(provider.defaultParams),
       options: { ...defaults, ...(provider.options || {}) },
       merge: normalizeMergeSettings(provider.merge),
       template: provider.template || 'alpaca',
@@ -98,7 +99,7 @@ export const providersMethods = {
     this.providerApiKeyLastCommitted = '';
     this.providerApiKeyFocused = false;
     this.providerApiKeyVersion = 0;
-    this.parameterDialogOpen = false;
+    this.resetProviderParameterDrafts();
     this.providerTesting = false;
     this.providerTestResult = null;
     this.providerTestError = '';
@@ -129,7 +130,7 @@ export const providersMethods = {
     this.providerApiKeyCommitted = false;
     this.providerApiKeyLastCommitted = '';
     this.providerApiKeyVersion = 0;
-    this.parameterDialogOpen = false;
+    this.resetProviderParameterDrafts();
     this.providerTestResult = null;
     this.providerTestError = '';
     this.providerForm.options = {};
@@ -142,79 +143,125 @@ export const providersMethods = {
       this.providerForm.baseUrl = backend.defaultBaseUrl;
     }
   },
-  parameterValueToEditor,
-  parameterEditorToValue,
-  openParameterDialog() {
-    this.parameterDialogError = '';
-    this.providerError = '';
-    let parsed;
+  providerParamsObject() {
+    return parametersObject(this.providerForm.defaultParams);
+  },
+  providerParameterPinId(field) {
+    return quickParamPinId(field.name);
+  },
+  providerParameterEditorValue(field) {
+    if (Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) {
+      return this.providerParameterDrafts[field.name];
+    }
+    const params = this.providerParamsObject();
+    return Object.prototype.hasOwnProperty.call(params, field.name)
+      ? parameterValueToEditor(field, params[field.name])
+      : '';
+  },
+  providerParameterInvalid(field) {
     try {
-      parsed = JSON.parse(this.providerForm.defaultParams || '{}');
+      parameterEditorToValue(field, this.providerParameterEditorValue(field));
+      return false;
     } catch {
-      this.providerError = 'Request parameters must be valid JSON before using the editor.';
-      return;
+      return true;
     }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      this.providerError = 'Request parameters must be a JSON object before using the editor.';
-      return;
-    }
-
-    const fields = this.providerParameterFields;
-    const names = new Set(fields.map(field => field.name));
-    const values = {};
-    for (const field of fields) {
-      values[field.name] = Object.prototype.hasOwnProperty.call(parsed, field.name)
-        ? this.parameterValueToEditor(field, parsed[field.name])
-        : '';
-    }
-    const extra = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (!names.has(key)) extra[key] = value;
-    }
-
-    this.parameterDialogValues = values;
-    this.parameterDialogExtra = formatExtraParameters(extra);
-    this.parameterDialogOpen = true;
   },
-  closeParameterDialog() {
-    this.parameterDialogOpen = false;
-    this.parameterDialogError = '';
+  providerParameterChanged(field) {
+    if (this.providerOriginalId === null) return false;
+    const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+    if (!stored) return false;
+    const formParams = this.providerParamsObject();
+    const storedParams = parametersObject(stored.defaultParams);
+    const formHas = Object.prototype.hasOwnProperty.call(formParams, field.name);
+    const storedHas = Object.prototype.hasOwnProperty.call(storedParams, field.name);
+    if (formHas !== storedHas) return true;
+    return formHas && JSON.stringify(formParams[field.name]) !== JSON.stringify(storedParams[field.name]);
   },
-  saveParameterDialog() {
-    this.parameterDialogError = '';
-    const fields = this.providerParameterFields;
-
-    const knownValues = {};
-    for (const field of fields) {
+  applyProviderParameterDraft(field, raw) {
+    let converted;
+    try {
+      converted = parameterEditorToValue(field, raw);
+    } catch {
+      return false;
+    }
+    const params = { ...this.providerParamsObject() };
+    if (converted.set) params[field.name] = converted.value;
+    else delete params[field.name];
+    this.providerForm.defaultParams = params;
+    return true;
+  },
+  setProviderParameterDraft(field, raw) {
+    const value = String(raw ?? '');
+    this.providerParameterDrafts = { ...this.providerParameterDrafts, [field.name]: value };
+    this.applyProviderParameterDraft(field, value);
+  },
+  commitProviderParameter(field) {
+    if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) return;
+    if (!this.applyProviderParameterDraft(field, this.providerParameterDrafts[field.name])) return;
+    const drafts = { ...this.providerParameterDrafts };
+    delete drafts[field.name];
+    this.providerParameterDrafts = drafts;
+  },
+  providerParameterExtras(params = this.providerParamsObject()) {
+    const known = new Set(this.providerParameterFields.map(field => field.name));
+    const extras = {};
+    for (const [key, value] of Object.entries(params)) {
+      if (!known.has(key)) extras[key] = value;
+    }
+    return extras;
+  },
+  providerExtraDraftRecord() {
+    if (this.providerExtraDraft === null) return null;
+    const parsed = parseExtraParameters(this.providerExtraDraft);
+    return parsed.ok ? parsed.value : null;
+  },
+  providerParameterDraftProblems() {
+    const problems = [];
+    for (const field of this.providerParameterFields) {
+      if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) continue;
       try {
-        const converted = this.parameterEditorToValue(field, this.parameterDialogValues[field.name]);
-        if (converted.set) knownValues[field.name] = converted.value;
+        parameterEditorToValue(field, this.providerParameterDrafts[field.name]);
       } catch (error) {
-        this.parameterDialogError = error.message;
-        return;
+        problems.push(error.message);
       }
     }
-
-    const parsedExtra = parseExtraParameters(this.parameterDialogExtra);
-    if (!parsedExtra.ok) {
-      this.parameterDialogError = parsedExtra.error;
-      return;
+    if (this.providerExtraDraft !== null) {
+      const parsed = parseExtraParameters(this.providerExtraDraft);
+      if (!parsed.ok) problems.push(parsed.error);
     }
-    const extraValues = { ...parsedExtra.value };
-    for (const field of fields) delete extraValues[field.name];
-
-    const result = {};
-    for (const field of fields) {
-      if (Object.prototype.hasOwnProperty.call(knownValues, field.name)) {
-        result[field.name] = knownValues[field.name];
-      }
+    return problems;
+  },
+  setProviderExtraDraft(raw) {
+    this.providerExtraDraft = String(raw ?? '');
+  },
+  applyProviderExtraDraft(raw) {
+    const parsed = parseExtraParameters(raw);
+    if (!parsed.ok) return false;
+    const params = { ...this.providerParamsObject() };
+    const known = new Set(this.providerParameterFields.map(field => field.name));
+    for (const key of Object.keys(params)) {
+      if (!known.has(key)) delete params[key];
     }
-    for (const [key, value] of Object.entries(extraValues)) {
-      result[key] = value;
+    for (const [key, value] of Object.entries(parsed.value)) {
+      if (!known.has(key)) params[key] = value;
     }
-
-    this.providerForm.defaultParams = JSON.stringify(result, null, 2);
-    this.parameterDialogOpen = false;
+    this.providerForm.defaultParams = params;
+    return true;
+  },
+  commitProviderExtra() {
+    if (this.providerExtraDraft === null) return;
+    if (!this.applyProviderExtraDraft(this.providerExtraDraft)) return;
+    this.providerExtraDraft = null;
+  },
+  dropProviderParameterDraft(name) {
+    if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, name)) return;
+    const drafts = { ...this.providerParameterDrafts };
+    delete drafts[name];
+    this.providerParameterDrafts = drafts;
+  },
+  resetProviderParameterDrafts() {
+    this.providerParameterDrafts = {};
+    this.providerExtraDraft = null;
   },
   buildProviderPayload() {
     const id = this.providerForm.id.trim().toLowerCase();
@@ -227,15 +274,7 @@ export const providersMethods = {
     if (!this.providerForm.baseUrl.trim()) {
       throw new Error('Base URL is required.');
     }
-    let defaultParams;
-    try {
-      defaultParams = JSON.parse(this.providerForm.defaultParams || '{}');
-    } catch {
-      throw new Error('Request parameters must be valid JSON.');
-    }
-    if (!defaultParams || typeof defaultParams !== 'object' || Array.isArray(defaultParams)) {
-      throw new Error('Request parameters must be a JSON object.');
-    }
+    const defaultParams = cloneParameters(this.providerForm.defaultParams);
     const timeout = timeoutMsFromField(this.providerForm.timeoutSeconds);
     if (!timeout.ok) throw new Error(timeout.error);
     const payload = {
@@ -300,6 +339,13 @@ export const providersMethods = {
   },
   async saveProvider() {
     this.providerError = '';
+    const problems = this.providerParameterDraftProblems();
+    if (problems.length > 0) {
+      this.providerParametersOpen = true;
+      this.providerError = `Fix the invalid request parameter values before saving. ${problems.join(' ')}`;
+      return;
+    }
+    this.commitProviderExtra();
     let built;
     try {
       built = this.buildProviderPayload();
@@ -417,8 +463,41 @@ export const providersComputed = {
       ? this.selectedBackend.connectionOptions
       : [];
   },
-  parameterDialogExtraInvalid() {
-    return !parseExtraParameters(this.parameterDialogExtra).ok;
+  providerExtraEditor: {
+    get() {
+      if (this.providerExtraDraft !== null) return this.providerExtraDraft;
+      return formatExtraParameters(this.providerParameterExtras());
+    },
+    set(raw) {
+      this.setProviderExtraDraft(raw);
+    }
+  },
+  providerExtraInvalid() {
+    return !parseExtraParameters(this.providerExtraEditor).ok;
+  },
+  providerExtraDroppedKeys() {
+    const record = this.providerExtraDraftRecord();
+    if (!record) return [];
+    const known = new Set(this.providerParameterFields.map(field => field.name));
+    return Object.keys(record).filter(key => known.has(key));
+  },
+  providerExtraChanged() {
+    if (this.providerOriginalId === null) return false;
+    const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
+    if (!stored) return false;
+    const draftRecord = this.providerExtraDraftRecord();
+    if (this.providerExtraDraft !== null && draftRecord === null) return true;
+    const formExtras = draftRecord === null
+      ? this.providerParameterExtras()
+      : this.providerParameterExtras(draftRecord);
+    return JSON.stringify(formExtras)
+      !== JSON.stringify(this.providerParameterExtras(parametersObject(stored.defaultParams)));
+  },
+  providerParameterSetCount() {
+    return Object.keys(this.providerParamsObject()).length;
+  },
+  providerParametersInvalid() {
+    return this.providerParameterDraftProblems().length > 0;
   },
   providerModelSourceKey() {
     return modelSourceKey({
@@ -467,7 +546,9 @@ export const providersComputed = {
     changes.baseUrl = form.baseUrl.trim() !== (stored.baseUrl || '');
     changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
     changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
-    changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams);
+    changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams)
+      || this.providerExtraChanged
+      || this.providerParametersInvalid;
     changes.template = this.selectedBackend?.kind === 'text'
       && (form.template || 'alpaca') !== (stored.template || 'alpaca');
     const formTimeout = timeoutMsFromField(form.timeoutSeconds);

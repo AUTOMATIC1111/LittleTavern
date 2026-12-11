@@ -8,6 +8,7 @@ export default {
     headTag: { type: String, default: 'span' },
     label: { type: String, default: '' },
     settingId: { type: String, default: '' },
+    pinLabel: { type: String, default: '' },
     pin: { type: Boolean, default: false },
     changed: { type: Boolean, default: false }
   },
@@ -17,7 +18,7 @@ export default {
         <span v-if="label">{{ label }}</span>
         <span v-if="pin || $slots.head" class="settings-field-tail">
           <slot name="head"></slot>
-          <quick-pin v-if="pin" :setting-id="settingId"></quick-pin>
+          <quick-pin v-if="pin" :setting-id="settingId" :label="pinLabel"></quick-pin>
         </span>
       </component>
       <slot></slot>

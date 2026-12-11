@@ -172,7 +172,7 @@ test('CONN and QUICK share a model source for the unmodified active provider', a
       baseUrl: 'http://one.test/v1',
       apiKey: '',
       defaultModel: 'old-model',
-      defaultParams: '{}',
+      defaultParams: {},
       options: {},
       merge: { adjacent: 'merge', system: 'user' },
       clearApiKey: false
@@ -442,28 +442,64 @@ test('extra request parameters use one JSON block and pin as a whole', async () 
       baseUrl: 'http://one.test/v1',
       apiKey: '',
       defaultModel: '',
-      defaultParams: '{"custom_flag":true}',
+      defaultParams: { custom_flag: true },
       options: {},
       merge: { adjacent: 'merge', system: 'user' },
       clearApiKey: false
     };
+    app.resetProviderParameterDrafts();
 
-    app.openParameterDialog();
-    assert.equal(app.parameterDialogExtra, '{\n  "custom_flag": true\n}');
+    assert.equal(app.providerExtraEditor, '{\n  "custom_flag": true\n}');
     app.toggleQuickPinned('conn:extras');
     assert.equal(app.isQuickPinned('conn:extras'), true);
 
-    app.parameterDialogExtra = '{';
-    assert.equal(app.parameterDialogExtraInvalid, true);
-    app.saveParameterDialog();
-    assert.equal(app.parameterDialogOpen, true);
-    assert.ok(app.parameterDialogError);
+    app.providerExtraEditor = '{';
+    assert.equal(app.providerExtraInvalid, true);
+    app.commitProviderExtra();
+    assert.equal(app.providerExtraEditor, '{');
+    assert.equal(app.providerExtraInvalid, true);
 
-    app.parameterDialogExtra = '{"custom_flag":false}';
-    assert.equal(app.parameterDialogExtraInvalid, false);
-    app.saveParameterDialog();
-    assert.equal(app.parameterDialogOpen, false);
-    assert.deepEqual(JSON.parse(app.providerForm.defaultParams), { custom_flag: false });
+    app.providerExtraEditor = '{"custom_flag":false}';
+    assert.equal(app.providerExtraInvalid, false);
+    app.commitProviderExtra();
+    assert.equal(app.providerExtraDraft, null);
+    assert.deepEqual(app.providerForm.defaultParams, { custom_flag: false });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('quick parameter edits drop the matching connection form draft', async () => {
+  const environment = quickEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.editProvider(app.providers.find(item => item.id === 'one'));
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:param:temperature', 'conn:extras'] };
+
+    const temperature = app.providerParameterFields.find(field => field.name === 'temperature');
+    app.setProviderParameterDraft(temperature, 'hot');
+    app.commitProviderParameter(temperature);
+    assert.equal(app.providerParameterDrafts.temperature, 'hot');
+
+    app.setProviderExtraDraft('{');
+    app.commitProviderExtra();
+    assert.equal(app.providerExtraDraft, '{');
+
+    const parameterEntry = app.quickSettingEntries.find(entry => entry.id === 'conn:param:temperature');
+    app.setQuickDraft(parameterEntry, '1.2');
+    app.flushQuickParam(parameterEntry);
+    assert.deepEqual(app.providerParameterDrafts, {});
+    assert.deepEqual(app.providerForm.defaultParams, { temperature: 1.2 });
+
+    const extraEntry = app.quickSettingEntries.find(entry => entry.id === 'conn:extras');
+    app.setQuickDraft(extraEntry, '{"custom_flag":true}');
+    app.flushQuickExtra(extraEntry);
+    assert.equal(app.providerExtraDraft, null);
+    assert.deepEqual(app.providerForm.defaultParams, { temperature: 1.2, custom_flag: true });
+    await wait(20);
   } finally {
     await harness.dispose();
   }

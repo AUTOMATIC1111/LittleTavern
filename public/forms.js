@@ -1,6 +1,7 @@
 import { AUTHOR_NOTE_DEFAULT_DEPTH, AUTHOR_NOTE_DEFAULT_ROLE } from './author-note.js';
 import { normalizeGreetings } from './greetings.js';
 import { DEFAULT_MERGE_SETTINGS } from './merge-settings.js';
+import { isPlainObject } from './primitives.js';
 
 export const CHARACTER_SORTS = ['name-asc', 'name-desc', 'created-desc', 'created-asc', 'updated-desc', 'updated-asc', 'last-message-desc', 'last-message-asc', 'chats-desc', 'chats-asc', 'random'];
 
@@ -95,7 +96,7 @@ export function emptyProviderForm() {
     baseUrl: '',
     apiKey: '',
     defaultModel: '',
-    defaultParams: '',
+    defaultParams: {},
     options: {},
     merge: { ...DEFAULT_MERGE_SETTINGS },
     template: 'alpaca',
@@ -105,13 +106,15 @@ export function emptyProviderForm() {
 }
 
 export function providerParamsChanged(raw, stored) {
-  let parsed;
-  try {
-    parsed = JSON.parse(raw || '{}');
-  } catch {
-    return true;
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw || '{}');
+    } catch {
+      return true;
+    }
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
+  if (!isPlainObject(parsed)) return true;
   return JSON.stringify(parsed) !== JSON.stringify(stored || {});
 }
 

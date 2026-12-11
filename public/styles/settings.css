@@ -398,11 +398,37 @@
   min-width: 0;
 }
 
-.parameter-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+.connection-toggle {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.connection-toggle-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.connection-toggle[aria-expanded="true"] .connection-toggle-chevron {
+  transform: rotate(90deg);
+}
+
+.connection-parameters-count {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.connection-parameters-alert {
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+.connection-frame-label {
+  padding: 0.55rem 0.8rem;
 }
 
 .parameter-extra-text {
@@ -419,7 +445,8 @@
   border-color: var(--danger-border);
 }
 
-.parameter-field textarea.invalid {
+.parameter-field :is(input, select, textarea).invalid,
+.settings-field :is(input, select, textarea).invalid {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: var(--danger-border);

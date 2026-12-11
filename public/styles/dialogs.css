@@ -55,35 +55,6 @@
   margin-top: 0.5rem;
 }
 
-.parameter-dialog-footer {
-  padding: 0 1.1rem 1rem;
-  margin-top: 0;
-}
-
-.parameter-group {
-  display: grid;
-  gap: 0.6rem;
-  margin-bottom: 1.1rem;
-}
-
-.parameter-group:last-of-type {
-  margin-bottom: 0;
-}
-
-.parameter-group-title {
-  margin: 0;
-}
-
-.parameter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem 0.7rem;
-}
-
-.parameter-field-wide {
-  grid-column: 1 / -1;
-}
-
 .slider-input {
   display: flex;
   align-items: center;
@@ -201,11 +172,5 @@
   margin: 0;
   appearance: none;
   -webkit-appearance: none;
-}
-
-@media (max-width: 760px) {
-  .parameter-grid {
-    grid-template-columns: 1fr;
-  }
 }
 

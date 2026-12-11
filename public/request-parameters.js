@@ -1,3 +1,13 @@
+import { isPlainObject } from './primitives.js';
+
+export function parametersObject(value) {
+  return isPlainObject(value) ? value : {};
+}
+
+export function cloneParameters(value) {
+  return JSON.parse(JSON.stringify(parametersObject(value)));
+}
+
 export function isSliderParameter(field) {
   if (field.type !== 'number' && field.type !== 'integer') return false;
   if (!Number.isFinite(field.min) || !Number.isFinite(field.max)) return false;

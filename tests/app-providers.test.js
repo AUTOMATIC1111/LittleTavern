@@ -39,7 +39,10 @@ function draftEnvironment() {
     backends: [{
       id: 'generic',
       name: 'Generic',
-      requestParameters: [{ name: 'temperature', label: 'Temperature', type: 'number', group: 'Sampling' }],
+      requestParameters: [
+        { name: 'temperature', label: 'Temperature', type: 'number', group: 'Sampling' },
+        { name: 'response_format', label: 'Response format', type: 'json', group: 'Advanced' }
+      ],
       connectionOptions: [],
       supportsModelListing: false
     }]
@@ -136,6 +139,101 @@ test('deleting the active connection discards its quick drafts', async () => {
     assert.equal(app.activeProviderId, 'one');
     assert.equal(harness.requests('PUT', '/api/providers/two').length, savesBeforeDelete);
     assert.deepEqual(app.quickDrafts, {});
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('inline connection parameters edit the request parameter JSON', async () => {
+  const environment = draftEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.editProvider(app.providers.find(item => item.id === 'one'));
+
+    const temperature = app.providerParameterFields.find(field => field.name === 'temperature');
+    const responseFormat = app.providerParameterFields.find(field => field.name === 'response_format');
+    assert.equal(app.providerParameterEditorValue(temperature), '');
+
+    app.setProviderParameterDraft(temperature, '0.85');
+    assert.equal(app.providerParameterDrafts.temperature, '0.85');
+    assert.deepEqual(app.providerForm.defaultParams, { temperature: 0.85 });
+    assert.equal(app.providerParameterChanged(temperature), true);
+    assert.equal(app.providerParameterChanged(responseFormat), false);
+    assert.equal(app.providerExtraChanged, false);
+
+    app.commitProviderParameter(temperature);
+    assert.deepEqual(app.providerParameterDrafts, {});
+    assert.equal(app.providerParameterEditorValue(temperature), '0.85');
+    assert.equal(app.providerFieldChanges.defaultParams, true);
+    assert.equal(app.providerParameterSetCount, 1);
+
+    app.setProviderParameterDraft(temperature, '');
+    app.commitProviderParameter(temperature);
+    assert.deepEqual(app.providerForm.defaultParams, {});
+    assert.equal(app.providerParameterChanged(temperature), false);
+
+    app.setProviderParameterDraft(responseFormat, '{');
+    assert.equal(app.providerParameterInvalid(responseFormat), true);
+    assert.equal(app.providerParametersInvalid, true);
+    app.providerParametersOpen = false;
+    assert.equal(app.providerFieldChanges.defaultParams, true);
+    await app.saveProvider();
+    assert.equal(app.providerParametersOpen, true);
+    assert.match(app.providerError, /Response format must be valid JSON/);
+    assert.equal(harness.requests('PUT', '/api/providers/one').length, 0);
+
+    app.setProviderParameterDraft(responseFormat, '{"type":"json_object"}');
+    assert.equal(app.providerParameterInvalid(responseFormat), false);
+    assert.equal(app.providerParametersInvalid, false);
+    assert.equal(app.providerParameterChanged(responseFormat), true);
+    assert.equal(app.providerExtraChanged, false);
+    app.commitProviderParameter(responseFormat);
+    assert.deepEqual(app.providerForm.defaultParams, { response_format: { type: 'json_object' } });
+
+    app.setProviderExtraDraft('{"custom_flag":true}');
+    assert.equal(app.providerExtraChanged, true);
+    assert.equal(app.providerParameterChanged(temperature), false);
+    assert.deepEqual(app.providerForm.defaultParams, { response_format: { type: 'json_object' } });
+    assert.equal(app.providerFieldChanges.defaultParams, true);
+
+    app.setProviderExtraDraft('{"temperature":1,"custom_flag":true}');
+    assert.deepEqual(app.providerExtraDroppedKeys, ['temperature']);
+    app.commitProviderExtra();
+    assert.equal(app.providerExtraDraft, null);
+    assert.deepEqual(app.providerForm.defaultParams, { response_format: { type: 'json_object' }, custom_flag: true });
+
+    app.setProviderExtraDraft('{');
+    assert.equal(app.providerExtraChanged, true);
+    app.providerParametersOpen = false;
+    await app.saveProvider();
+    assert.equal(app.providerParametersOpen, true);
+    assert.match(app.providerError, /Extra parameters must be valid JSON/);
+    assert.equal(harness.requests('PUT', '/api/providers/one').length, 0);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('stored parameter values that do not match the backend type do not block saving', async () => {
+  const environment = draftEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.providers[0].defaultParams = { temperature: 'hot' };
+    app.editProvider(app.providers[0]);
+
+    const temperature = app.providerParameterFields.find(field => field.name === 'temperature');
+    assert.equal(app.providerParameterInvalid(temperature), true);
+    assert.equal(app.providerParametersInvalid, false);
+
+    app.providerForm.baseUrl = 'http://changed.test/v1';
+    await app.saveProvider();
+    assert.equal(harness.requests('PUT', '/api/providers/one').length, 1);
   } finally {
     await harness.dispose();
   }

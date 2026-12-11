@@ -21,63 +21,55 @@
     </div>
   </header>
 
-  <settings-field tag="label" label="Connection id">
-    <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
-  </settings-field>
+  <div class="settings-options">
+    <settings-field tag="label" label="Connection id">
+      <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
+    </settings-field>
 
-  <settings-field tag="label" label="Backend type" :changed="providerFieldChanges.type">
-    <select v-model="providerForm.type" aria-label="Backend type" @change="onProviderTypeChange">
-      <option v-for="backend in backends" :key="backend.id" :value="backend.id">{{ backend.name }}</option>
-      <option v-if="providerForm.type && !selectedBackend" :value="providerForm.type">{{ providerForm.type }} (unavailable)</option>
-    </select>
-  </settings-field>
+    <settings-field tag="label" label="Backend type" :changed="providerFieldChanges.type">
+      <select v-model="providerForm.type" aria-label="Backend type" @change="onProviderTypeChange">
+        <option v-for="backend in backends" :key="backend.id" :value="backend.id">{{ backend.name }}</option>
+        <option v-if="providerForm.type && !selectedBackend" :value="providerForm.type">{{ providerForm.type }} (unavailable)</option>
+      </select>
+    </settings-field>
 
-  <settings-field tag="label" label="Base URL" :changed="providerFieldChanges.baseUrl">
-    <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
-    <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
-  </settings-field>
+    <settings-field tag="label" label="Base URL" :changed="providerFieldChanges.baseUrl">
+      <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
+      <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
+    </settings-field>
 
-  <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
-    <div class="secret-field">
-      <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
-      <icon-button
-        icon="icon-delete"
-        label="Clear stored key"
-        :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
-        class="secret-clear"
-        v-if="selectedProviderHasKey"
-        :class="{ active: providerForm.clearApiKey }"
-        :aria-pressed="providerForm.clearApiKey"
-        @click="providerForm.clearApiKey = !providerForm.clearApiKey"
-      ></icon-button>
-    </div>
-  </settings-field>
+    <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
+      <div class="secret-field">
+        <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
+        <icon-button
+          icon="icon-delete"
+          label="Clear stored key"
+          :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
+          class="secret-clear"
+          v-if="selectedProviderHasKey"
+          :class="{ active: providerForm.clearApiKey }"
+          :aria-pressed="providerForm.clearApiKey"
+          @click="providerForm.clearApiKey = !providerForm.clearApiKey"
+        ></icon-button>
+      </div>
+    </settings-field>
 
-  <settings-field tag="label" label="Timeout" setting-id="conn:timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
-    <slider-input v-model="providerForm.timeoutSeconds" :min="5" :max="60" :step="1" unit="s" input-label="Timeout in seconds" placeholder="none"></slider-input>
-  </settings-field>
+    <settings-field tag="label" label="Timeout" setting-id="conn:timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
+      <slider-input v-model="providerForm.timeoutSeconds" :min="5" :max="60" :step="1" unit="s" input-label="Timeout in seconds" placeholder="none"></slider-input>
+    </settings-field>
 
-  <settings-field tag="label" label="Model" setting-id="conn:model" pin :changed="providerFieldChanges.defaultModel">
-    <editable-picker
-      v-model="providerForm.defaultModel"
-      :load-options="loadProviderModelOptions"
-      :source-key="providerModelSourceKey"
-      :can-refresh="providerBackendSupportsModelListing"
-      placeholder="Leave empty to use the server default"
-      input-label="Model"
-      @error="handleProviderPickerError"
-    ></editable-picker>
-  </settings-field>
+    <settings-field tag="label" label="Model" setting-id="conn:model" pin :changed="providerFieldChanges.defaultModel">
+      <editable-picker
+        v-model="providerForm.defaultModel"
+        :load-options="loadProviderModelOptions"
+        :source-key="providerModelSourceKey"
+        :can-refresh="providerBackendSupportsModelListing"
+        placeholder="Leave empty to use the server default"
+        input-label="Model"
+        @error="handleProviderPickerError"
+      ></editable-picker>
+    </settings-field>
 
-  <settings-field v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
-    <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" class="connection-merge-options"></segmented-control>
-  </settings-field>
-
-  <settings-field v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
-    <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" class="connection-merge-options"></segmented-control>
-  </settings-field>
-
-  <div v-if="providerConnectionOptions.length" class="settings-options">
     <settings-toggle
       v-for="option in providerConnectionOptions"
       :key="option.name"
@@ -88,12 +80,68 @@
     ></settings-toggle>
   </div>
 
-  <settings-field label="Request parameters" head-tag="div" :changed="providerFieldChanges.defaultParams">
-    <template #head>
-      <button v-if="providerParameterFields.length" type="button" class="btn btn-ghost btn-sm parameter-edit-button" @click="openParameterDialog">Edit...</button>
+  <div v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="settings-options">
+    <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerContextOpen" @click="providerContextOpen = !providerContextOpen">
+      <span>Context transformation</span>
+      <span class="settings-field-tail">
+        <span class="icon icon-chevron connection-toggle-chevron" aria-hidden="true"></span>
+      </span>
+    </button>
+
+    <template v-if="providerContextOpen">
+      <settings-field class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
+        <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" class="connection-merge-options"></segmented-control>
+      </settings-field>
+
+      <settings-field class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
+        <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" class="connection-merge-options"></segmented-control>
+      </settings-field>
     </template>
-    <textarea v-model="providerForm.defaultParams" rows="6" spellcheck="false" aria-label="Request parameters JSON"></textarea>
-  </settings-field>
+  </div>
+
+  <div class="settings-options">
+    <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerParametersOpen" @click="providerParametersOpen = !providerParametersOpen">
+      <span>Request parameters</span>
+      <span class="settings-field-tail">
+        <span v-if="providerParametersInvalid" class="connection-parameters-alert">Invalid values</span>
+        <span v-else-if="providerParameterSetCount" class="connection-parameters-count">{{ providerParameterSetCount }} set</span>
+        <span class="icon icon-chevron connection-toggle-chevron" aria-hidden="true"></span>
+      </span>
+    </button>
+
+    <template v-if="providerParametersOpen">
+      <template v-for="group in providerParameterGroups" :key="group.name">
+        <div class="ui-card connection-frame-label">
+          <span class="section-heading">{{ group.name }}</span>
+        </div>
+        <settings-field
+          v-for="field in group.fields"
+          :key="field.name"
+          tag="label"
+          :label="field.label"
+          :setting-id="providerParameterPinId(field)"
+          :pin-label="field.label"
+          pin
+          :changed="providerParameterChanged(field)"
+        >
+          <request-parameter-control
+            :field="field"
+            :model-value="providerParameterEditorValue(field)"
+            :invalid="providerParameterInvalid(field)"
+            @update:model-value="setProviderParameterDraft(field, $event)"
+            @commit="commitProviderParameter(field)"
+          ></request-parameter-control>
+          <small v-if="field.description">{{ field.description }}</small>
+        </settings-field>
+      </template>
+
+      <settings-field tag="label" label="Extra parameters" setting-id="conn:extras" pin :changed="providerExtraChanged">
+        <textarea v-model="providerExtraEditor" class="parameter-extra-text" :class="{ invalid: providerExtraInvalid }" rows="8" spellcheck="false" :aria-invalid="providerExtraInvalid" aria-label="Extra parameters JSON" @change="commitProviderExtra"></textarea>
+        <small v-if="providerExtraDroppedKeys.length">Declared parameters use their own fields: {{ providerExtraDroppedKeys.join(', ') }}.</small>
+        <small v-else>Parameters not declared by the backend, as a JSON object.</small>
+      </settings-field>
+    </template>
+  </div>
 
   <div class="connection-test-actions">
     <button type="button" class="btn btn-secondary" :disabled="providerTesting" @click="testProviderConnection">{{ providerTesting ? 'Testing...' : 'Test connection' }}</button>

@@ -287,7 +287,7 @@ export const shortcutsMethods = {
   },
   handleShortcutKeydown(event) {
     if (!event || event.defaultPrevented || event.isComposing || event.keyCode === 229) return false;
-    if (this.imageDialogOpen || this.characterModalOpen || this.parameterDialogOpen || this.referencePickMode) {
+    if (this.imageDialogOpen || this.characterModalOpen || this.referencePickMode) {
       return false;
     }
     const binding = bindingFromEvent(event);

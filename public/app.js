@@ -12,6 +12,7 @@ import ExtensionAnchor from './components/extension-anchor.js';
 import ReorderableList from './components/reorderable-list.js';
 import QuickPin from './components/quick-pin.js';
 import RequestParameterField from './components/request-parameter-field.js';
+import RequestParameterControl from './components/request-parameter-control.js';
 import ImagegenProfiles from './components/imagegen-profiles.js';
 import ImagegenConnections from './components/imagegen-connections.js';
 import LlmRoutingTable from './components/llm-routing.js';
@@ -227,6 +228,7 @@ export function mountApp() {
   app.component('reorderable-list', ReorderableList);
   app.component('quick-pin', QuickPin);
   app.component('request-parameter-field', RequestParameterField);
+  app.component('request-parameter-control', RequestParameterControl);
   app.component('imagegen-profiles', ImagegenProfiles);
   app.component('imagegen-connections', ImagegenConnections);
   app.component('llm-routing-table', LlmRoutingTable);
