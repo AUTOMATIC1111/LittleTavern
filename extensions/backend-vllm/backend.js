@@ -1,6 +1,6 @@
-import { fetchJson } from '../../lib/model-catalog.js';
 import { normalizeOpenAiLogprobs, openAiLogprobsRequest } from '../../lib/logprobs.js';
 import { genericBackend } from '../../lib/backends.js';
+import { countTokens } from '../../lib/vllm.js';
 
 const parameterOverrides = {
   max_tokens: {
@@ -35,59 +35,6 @@ const requestParameters = [
   ...genericBackend.requestParameters.map(parameter => parameterOverrides[parameter.name] || parameter),
   ...extraParameters
 ];
-
-function serverRoot(baseUrl) {
-  const url = new URL(baseUrl);
-  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/v1$/, '');
-  url.search = '';
-  url.hash = '';
-  return url.toString().replace(/\/+$/, '');
-}
-
-function authHeaders(apiKey, headers = {}) {
-  if (typeof apiKey === 'string' && apiKey.length > 0) {
-    headers.Authorization = `Bearer ${apiKey}`;
-  }
-  return headers;
-}
-
-function textOnlyMessages(messages) {
-  return messages.map(message => {
-    if (!Array.isArray(message.content)) return message;
-    return {
-      ...message,
-      content: message.content
-        .filter(part => part && part.type === 'text' && typeof part.text === 'string')
-        .map(part => part.text)
-        .join('\n')
-    };
-  });
-}
-
-async function countTokens({ config, model, text, messages, addSpecial, fetchImpl, signal }) {
-  const body = {};
-  if (typeof model === 'string' && model) body.model = model;
-
-  if (Array.isArray(messages)) {
-    body.messages = textOnlyMessages(messages);
-  } else {
-    body.prompt = typeof text === 'string' ? text : '';
-    body.add_special_tokens = addSpecial === true;
-  }
-
-  const data = await fetchJson(fetchImpl, `${serverRoot(config.baseUrl)}/tokenize`, {
-    method: 'POST',
-    headers: authHeaders(config.apiKey, {
-      'Content-Type': 'application/json',
-      Accept: 'application/json'
-    }),
-    body: JSON.stringify(body),
-    signal
-  });
-
-  if (!Number.isFinite(data?.count)) throw new Error('vLLM returned no token count');
-  return data.count;
-}
 
 export default {
   id: 'vllm',

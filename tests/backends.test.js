@@ -26,7 +26,7 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'vllm']) {
+  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'vllm', 'vllm-text']) {
     assert.ok(ids.includes(id), `missing backend ${id}`);
   }
 
@@ -50,6 +50,17 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(openaiText.supportsTemplateProbe, false);
   assert.equal(openaiText.supportsTools, false);
   assert.match(openaiText.toolsUnsupportedReason, /not implemented for text completion/);
+
+  const vllmText = list.find(backend => backend.id === 'vllm-text');
+  assert.equal(vllmText.kind, 'text');
+  assert.equal(vllmText.supportsTemplateProbe, true);
+  assert.equal(vllmText.supportsTokenCounting, true);
+  assert.equal(vllmText.supportsModelListing, true);
+  assert.equal(vllmText.supportsLogprobs, true);
+  assert.equal(vllmText.supportsTools, false);
+  assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'max_tokens'));
+  assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'add_special_tokens'));
+  assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'chat_template_kwargs'));
   const genericTemperature = generic.requestParameters.find(parameter => parameter.name === 'temperature');
   assert.equal(genericTemperature.type, 'number');
   assert.equal(genericTemperature.min, 0);
@@ -664,4 +675,175 @@ test('shares one OpenCode Go envelope probe across concurrent counts', async () 
   const results = await Promise.all([first, second]);
   assert.deepEqual(results.map(result => result.count), [20, 20]);
   assert.equal(probeCalls, 1);
+});
+
+test('vLLM text backend builds completions requests and counts tokens', async () => {
+  const backend = await backends.getBackend(user, 'vllm-text');
+  assert.ok(backend);
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, options, body: options.body ? JSON.parse(options.body) : null });
+    if (url.endsWith('/completions')) {
+      return new Response('data: {"choices":[{"text":"Hi","finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}\n\ndata: [DONE]\n\n', {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' }
+      });
+    }
+    if (url.endsWith('/tokenize')) {
+      return jsonResponse({ count: 7, tokens: [1, 2, 3] });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const events = [];
+  for await (const event of backend.streamText({
+    config: { baseUrl: 'http://vllm.test:8000/v1', defaultModel: 'served-model' },
+    request: {
+      model: 'served-model',
+      prompt: 'Hello',
+      stop: ['\nUser:'],
+      logprobs: 3,
+      params: {
+        temperature: 0.7,
+        stop: ['</s>'],
+        messages: [{ role: 'user', content: 'ignored' }],
+        tool_choice: 'auto',
+        chat_template_kwargs: { enable_thinking: false }
+      }
+    },
+    headers: { 'Content-Type': 'application/json' },
+    signal: undefined,
+    fetchImpl: fakeFetch
+  })) {
+    events.push(event);
+  }
+
+  assert.equal(calls[0].url, 'http://vllm.test:8000/v1/completions');
+  assert.equal(calls[0].body.model, 'served-model');
+  assert.equal(calls[0].body.prompt, 'Hello');
+  assert.equal(calls[0].body.stream, true);
+  assert.equal(calls[0].body.temperature, 0.7);
+  assert.equal(calls[0].body.max_tokens, 1024);
+  assert.deepEqual(calls[0].body.stop, ['</s>', '\nUser:']);
+  assert.equal(calls[0].body.logprobs, 3);
+  assert.deepEqual(calls[0].body.stream_options, { include_usage: true });
+  assert.equal(calls[0].body.messages, undefined);
+  assert.equal(calls[0].body.tool_choice, undefined);
+  assert.equal(calls[0].body.max_completion_tokens, undefined);
+  assert.equal(calls[0].body.chat_template_kwargs, undefined);
+  assert.ok(events.some(event => event.type === 'delta' && event.text === 'Hi'));
+  assert.ok(events.some(event => event.type === 'done' && event.finishReason === 'stop'));
+
+  const count = await backend.countTokens({
+    config: { baseUrl: 'http://vllm.test:8000/v1', defaultModel: 'served-model' },
+    model: 'served-model',
+    text: 'Count me',
+    addSpecial: false,
+    fetchImpl: fakeFetch,
+    signal: undefined
+  });
+  assert.equal(count, 7);
+  const tokenizeCall = calls.find(call => call.url.endsWith('/tokenize'));
+  assert.equal(tokenizeCall.url, 'http://vllm.test:8000/tokenize');
+  assert.deepEqual(tokenizeCall.body, {
+    model: 'served-model',
+    prompt: 'Count me',
+    add_special_tokens: false
+  });
+});
+
+test('vLLM text backend probes chat template with round-trip verification', async () => {
+  const backend = await backends.getBackend(user, 'vllm-text');
+  assert.ok(backend);
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url, body });
+    if (url.endsWith('/tokenize')) {
+      if (Array.isArray(body.messages)) return jsonResponse({ count: 2, tokens: [10, 11] });
+      return jsonResponse({ count: 2, tokens: [10, 11] });
+    }
+    if (url.endsWith('/detokenize')) {
+      return jsonResponse({ prompt: '<|user|>Hi<|assistant|>' });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const prompt = await backend.applyChatTemplate({
+    config: {
+      baseUrl: 'http://vllm.test:8000/v1',
+      defaultModel: 'served-model',
+      defaultParams: { chat_template_kwargs: { enable_thinking: false } }
+    },
+    messages: [{ role: 'user', content: 'Hi' }],
+    addGenerationPrompt: true,
+    fetchImpl: fakeFetch,
+    signal: undefined
+  });
+
+  assert.equal(prompt, '<|user|>Hi<|assistant|>');
+  assert.deepEqual(calls[0].body, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    add_generation_prompt: true,
+    model: 'served-model',
+    chat_template_kwargs: { enable_thinking: false }
+  });
+  assert.deepEqual(calls[1].body, { tokens: [10, 11], model: 'served-model' });
+  assert.deepEqual(calls[2].body, {
+    model: 'served-model',
+    prompt: '<|user|>Hi<|assistant|>',
+    add_special_tokens: false
+  });
+});
+
+test('vLLM text backend rejects templates that do not round-trip', async () => {
+  const backend = await backends.getBackend(user, 'vllm-text');
+  assert.ok(backend);
+
+  const fakeFetch = async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (url.endsWith('/tokenize')) {
+      if (Array.isArray(body.messages)) return jsonResponse({ count: 2, tokens: [10, 11] });
+      return jsonResponse({ count: 2, tokens: [10, 999] });
+    }
+    if (url.endsWith('/detokenize')) {
+      return jsonResponse({ prompt: 'broken' });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  await assert.rejects(
+    backend.applyChatTemplate({
+      config: { baseUrl: 'http://vllm.test:8000/v1', defaultModel: 'served-model' },
+      messages: [{ role: 'user', content: 'Hi' }],
+      addGenerationPrompt: true,
+      fetchImpl: fakeFetch,
+      signal: undefined
+    }),
+    /could not be represented as plain text/
+  );
+});
+
+test('vLLM text backend names the probe from the served model', async () => {
+  const backend = await backends.getBackend(user, 'vllm-text');
+  assert.ok(backend);
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, headers: options.headers });
+    if (url.endsWith('/v1/models')) {
+      return jsonResponse({ data: [{ id: 'served-model', owned_by: 'vllm', max_model_len: 40960 }] });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const info = await backend.getChatTemplateInfo({
+    config: { baseUrl: 'http://vllm.test:8000/v1' },
+    fetchImpl: fakeFetch
+  });
+
+  assert.deepEqual(info, { source: '', caps: {}, model: 'served-model' });
+  assert.equal(calls[0].url, 'http://vllm.test:8000/v1/models');
 });

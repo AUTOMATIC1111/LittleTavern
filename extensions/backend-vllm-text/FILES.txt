@@ -1,0 +1,2 @@
+backend.js: vLLM text completion backend, /v1/completions streaming, /tokenize and /detokenize template probing, token counting, model listing, and text sampling parameters
+manifest.json: vLLM text backend extension manifest

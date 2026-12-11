@@ -1,0 +1,5 @@
+{
+  "name": "vLLM text backend",
+  "version": "1.0.0",
+  "description": "Text completion backend for vLLM with prompt template probing and token counting."
+}

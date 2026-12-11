@@ -507,6 +507,35 @@ test('llama.cpp text backend reads props, applies a template, and counts tokens'
   assert.equal(calls.at(-1).body.add_special, false);
 });
 
+test('derives empty think block from generation prompt when reasoning content is dropped', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'qwen3' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        prompt += `<|im_start|>${message.role}\n${message.content ?? ''}<|im_end|>\n`;
+      }
+      if (addGenerationPrompt) prompt += '<|im_start|>assistant\n<think>\n\n</think>\n\n';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.output_sequence, '<|im_start|>assistant\n');
+  assert.equal(result.template.last_output_sequence, '<|im_start|>assistant\n<think>\n\n</think>\n\n');
+  assert.equal(result.template.reasoning_start, '<think>\n\n');
+  assert.equal(result.template.reasoning_end, '</think>\n\n');
+});
+
 test('derives the dynamic system block inserted between assistant and user turns', async () => {
   const backend = {
     async getChatTemplateInfo() {
