@@ -36,6 +36,13 @@ export function isValidPortraitTabs(value) {
   return PORTRAIT_TAB_MODES.includes(value);
 }
 
+export const TOKEN_COUNTING_MODES = Object.freeze(['backend', 'approximate']);
+export const DEFAULT_TOKEN_COUNTING = 'backend';
+
+export function isValidTokenCounting(value) {
+  return TOKEN_COUNTING_MODES.includes(value);
+}
+
 export function resolveFreeze(animations, systemReduceMotion) {
   return animations === 'suppress' || (animations !== 'allow' && systemReduceMotion);
 }

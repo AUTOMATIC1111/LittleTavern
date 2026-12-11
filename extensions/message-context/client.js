@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { approximateTokenCount } from '@tavern/tokenize';
 
 const CATEGORIES = {
   card: { label: 'Character card', color: 'var(--warning)' },
@@ -73,9 +74,9 @@ function categoryInfo(category) {
   return CATEGORIES[category] || FALLBACK_CATEGORY;
 }
 
-function countWords(text) {
-  const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
-  return matches ? matches.length : 0;
+function countTokenWeight(text) {
+  const trimmed = String(text ?? '').trim();
+  return trimmed ? approximateTokenCount(trimmed).count : 0;
 }
 
 function formatCount(value) {
@@ -221,9 +222,8 @@ function shouldCountSegment(segment, countReasoning) {
 }
 
 function enrichGroup(counted, known) {
-  const totalWords = counted.reduce((sum, segment) => sum + segment.words, 0);
   if (counted.length === 0) {
-    return { segments: [], total: 0, unit: 'words', known: false, exactApplied: false };
+    return { segments: [], total: 0, unit: 'tok', known: false, exactApplied: false };
   }
 
   const exactCount = counted.filter(segment => segment.exact !== null).length;
@@ -238,7 +238,7 @@ function enrichGroup(counted, known) {
         group: 'prompt',
         category: 'overhead',
         text: '',
-        words: 0,
+        weight: 0,
         exact: null,
         count: known - exactSum,
         approx: false
@@ -258,16 +258,16 @@ function enrichGroup(counted, known) {
   if (useKnown) {
     const canUseExact = exactCount > 0 && exactSum <= known;
     const estimatedSegments = canUseExact ? counted.filter(segment => segment.exact === null) : counted;
-    const estimatedWords = estimatedSegments.reduce((sum, segment) => sum + segment.words, 0);
+    const estimatedWeight = estimatedSegments.reduce((sum, segment) => sum + segment.weight, 0);
     const remainingTotal = canUseExact ? Math.max(0, known - exactSum) : known;
-    const scale = estimatedWords > 0 ? remainingTotal / estimatedWords : 0;
+    const scale = estimatedWeight > 0 ? remainingTotal / estimatedWeight : 0;
 
     return {
       segments: counted.map(segment => {
         if (canUseExact && segment.exact !== null) {
           return { ...segment, count: segment.exact, approx: false };
         }
-        return { ...segment, count: segment.words * scale, approx: true };
+        return { ...segment, count: segment.weight * scale, approx: true };
       }),
       total: known,
       unit: 'tok',
@@ -277,9 +277,11 @@ function enrichGroup(counted, known) {
   }
 
   return {
-    segments: counted.map(segment => ({ ...segment, count: segment.words, approx: false })),
-    total: totalWords,
-    unit: 'words',
+    segments: counted.map(segment => segment.exact !== null
+      ? { ...segment, count: segment.exact, approx: false }
+      : { ...segment, count: segment.weight, approx: true }),
+    total: counted.reduce((sum, segment) => sum + (segment.exact ?? segment.weight), 0),
+    unit: 'tok',
     known: false,
     exactApplied: false
   };
@@ -287,7 +289,7 @@ function enrichGroup(counted, known) {
 
 function buildMap(counted, knownTokens, cachedCount) {
   if (counted.length === 0) {
-    return { matrix: [], legend: [], cache: null, total: 0, unit: 'words', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
+    return { matrix: [], legend: [], cache: null, total: 0, unit: 'tok', approx: false, known: false, exactApplied: false, cellTokens: CELL_TOKENS };
   }
 
   const group = enrichGroup(counted, knownTokens);
@@ -427,17 +429,17 @@ export function buildContextMap(context, exactCounts = {}, countReasoning = fals
     const segment = base[index];
     if (!shouldCountSegment(segment, countReasoning)) continue;
     const text = String(segment.text ?? '');
-    const words = countWords(text);
+    const weight = countTokenWeight(text);
     const exact = Number.isFinite(exactCounts[index])
       ? exactCounts[index]
       : (Number.isFinite(segment.exact) ? segment.exact : null);
-    if (words === 0 && exact === null) continue;
+    if (weight === 0 && exact === null) continue;
     promptCounted.push({
       index,
       group: 'prompt',
       category: segment.category || 'other',
       text,
-      words,
+      weight,
       exact
     });
   }
@@ -455,15 +457,15 @@ export function buildResponseMap(parts, exactCounts = {}) {
 
     if (part.type === 'reasoning' || part.type === 'text') {
       const text = String(part.text ?? '');
-      const words = countWords(text);
+      const weight = countTokenWeight(text);
       const exact = Number.isFinite(exactCounts[`${index}:text`]) ? exactCounts[`${index}:text`] : null;
-      if (words === 0 && exact === null) continue;
+      if (weight === 0 && exact === null) continue;
       counted.push({
         index,
         group: 'response',
         category: part.type === 'reasoning' ? 'reasoning' : 'response',
         text,
-        words,
+        weight,
         exact
       });
       continue;
@@ -472,29 +474,29 @@ export function buildResponseMap(parts, exactCounts = {}) {
     if (part.type === 'tool') {
       if (part.inline === true) continue;
       const callText = `${part.name || ''}(${part.arguments || ''})`;
-      const callWords = countWords(callText);
+      const callWeight = countTokenWeight(callText);
       const callExact = Number.isFinite(exactCounts[`${index}:call`]) ? exactCounts[`${index}:call`] : null;
-      if (callWords > 0 || callExact !== null) {
+      if (callWeight > 0 || callExact !== null) {
         counted.push({
           index,
           group: 'response',
           category: 'tool-call',
           text: callText,
-          words: callWords,
+          weight: callWeight,
           exact: callExact
         });
       }
 
       const resultText = String(part.result || part.display || part.error || '');
-      const resultWords = countWords(resultText);
+      const resultWeight = countTokenWeight(resultText);
       const resultExact = Number.isFinite(exactCounts[`${index}:result`]) ? exactCounts[`${index}:result`] : null;
-      if (resultWords > 0 || resultExact !== null) {
+      if (resultWeight > 0 || resultExact !== null) {
         counted.push({
           index,
           group: 'response',
           category: 'tool',
           text: resultText,
-          words: resultWords,
+          weight: resultWeight,
           exact: resultExact
         });
       }
@@ -545,7 +547,7 @@ export async function setup(api, extension) {
             <div class="context-map-block">
               <div class="context-map-head">
                 <h3>Context map</h3>
-                <span class="badge badge-plain context-token-count">{{ contextMap.total }} {{ contextMap.unit }}</span>
+                <span class="badge badge-plain context-token-count">{{ contextMap.approx && !contextMap.known ? '~' : '' }}{{ contextMap.total }} {{ contextMap.unit }}</span>
               </div>
               <div v-if="contextMap.matrix.length" class="context-matrix">
                 <div v-for="cell in contextMap.matrix" :key="cell.index" class="context-cell" :class="{ 'context-cell-uncached': cell.cache === 'uncached' }" :style="cell.cache === 'uncached' ? { borderColor: cell.cacheColor } : null" :title="cell.tooltip">
@@ -558,7 +560,7 @@ export async function setup(api, extension) {
             <div class="context-map-block">
               <div class="context-map-head">
                 <h3>Response map</h3>
-                <span class="badge badge-plain context-token-count">{{ responseMap.total }} {{ responseMap.unit }}</span>
+                <span class="badge badge-plain context-token-count">{{ responseMap.approx && !responseMap.known ? '~' : '' }}{{ responseMap.total }} {{ responseMap.unit }}</span>
               </div>
               <div v-if="responseMap.matrix.length" class="context-matrix">
                 <div v-for="cell in responseMap.matrix" :key="cell.index" class="context-cell" :title="cell.tooltip">

@@ -38,7 +38,7 @@
         <header class="message-header">
           <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
           <span class="message-time">{{ greetingPreviewDate() }}</span>
-          <span class="field-count greeting-count">{{ characterFieldCount('greeting') }}</span>
+          <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
         </header>
         <textarea v-if="characterGreetingEditing" ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
         <div v-else class="markdown-content message-body greeting-edit-surface" v-html="greetingPreviewHtml" @mousedown.prevent @click="startGreetingEdit($event)"></div>

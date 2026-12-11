@@ -15,7 +15,7 @@
         <label :class="{ 'changed-field': characterFieldChanged('name') }">
           <div class="field-head">
             <span>Name</span>
-            <span class="field-count">{{ characterFieldCount('name') }}</span>
+            <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('name') }" :disabled="!characterFieldCountCanRefine('name')" :title="characterFieldCountCanRefine('name') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('name')">{{ characterFieldCount('name') }}</button>
           </div>
           <input v-model.trim="characterEditForm.name" type="text" maxlength="100" aria-label="Character name" required>
         </label>

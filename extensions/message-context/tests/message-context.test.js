@@ -177,8 +177,10 @@ test('always counts reasoning sent back during tool rounds', () => {
     ]
   });
 
-  assert.equal(map.total, 3);
-  assert.equal(legendValue(map, 'reasoning').count, 2);
+  assert.equal(map.total, 5);
+  assert.equal(map.unit, 'tok');
+  assert.equal(legendValue(map, 'reasoning').count, 3);
+  assert.equal(legendValue(map, 'reasoning').value, '~3 tok');
 });
 
 test('uses aggregate timing tokens when usage is unavailable', () => {
@@ -213,6 +215,22 @@ test('keeps exact count indexes aligned when reasoning is filtered out', () => {
   assert.equal(legendValue(map, 'card').value, '40 tok');
 });
 
+test('keeps exact counts when the prompt total is unknown', () => {
+  const map = buildContextMap({
+    segments: [
+      { category: 'card', text: 'Character description.' },
+      { category: 'user', text: 'Hello.' }
+    ]
+  }, { 0: 40 });
+
+  assert.equal(legendValue(map, 'card').count, 40);
+  assert.equal(legendValue(map, 'card').value, '40 tok');
+  assert.equal(legendValue(map, 'user').value, '~2 tok');
+  assert.equal(map.total, 42);
+  assert.equal(map.approx, true);
+  assert.equal(map.known, false);
+});
+
 test('labels author note segments as their own category', () => {
   const map = buildContextMap(makeContext({
     segments: [{ category: 'author-note', text: 'Stay tense.' }],
@@ -221,7 +239,7 @@ test('labels author note segments as their own category', () => {
   }));
   const note = legendValue(map, 'author-note');
   assert.equal(note.label, 'Author note');
-  assert.equal(note.count, 2);
+  assert.equal(note.count, 3);
 });
 
 test('evicts the least recently used token count entries', () => {

@@ -113,9 +113,11 @@ test('applies and reverts UI settings as a draft', async () => {
   app.setReasoningMode('always');
   app.setNumericUiSetting('fontScale', 1.2);
   app.setPortraitTabs('all');
+  app.setTokenCounting('approximate');
   assert.equal(app.settingsDraft.reasoningMode, 'always');
   assert.equal(app.settingsDraft.fontScale, 1.2);
   assert.equal(app.settingsDraft.portraitTabs, 'all');
+  assert.equal(app.settingsDraft.tokenCounting, 'approximate');
   assert.equal(app.uiSettings.reasoningMode, 'streaming');
   assert.equal(app.uiSettings.fontScale, 1);
   assert.equal(app.uiSettings.portraitTabs, 'chat');
@@ -127,6 +129,7 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(app.uiSettings.reasoningMode, 'always');
   assert.equal(app.uiSettings.fontScale, 1.2);
   assert.equal(app.uiSettings.portraitTabs, 'all');
+  assert.equal(app.uiSettings.tokenCounting, 'approximate');
   assert.equal(app.settingsHasChanges, false);
   assert.equal(app.settingsDraft.reasoningMode, 'always');
 
@@ -134,6 +137,7 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(save.json.reasoningMode, 'always');
   assert.equal(save.json.fontScale, 1.2);
   assert.equal(save.json.portraitTabs, 'all');
+  assert.equal(save.json.tokenCounting, 'approximate');
 
   app.setNumericUiSetting('fontScale', 1.4);
   assert.equal(app.settingsHasChanges, true);

@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { approximateTokenCount } from '@tavern/tokenize';
 import { createHistoryIndex, formatMessageView, formatSearchResults, searchHistory } from './history.js';
 
 const DEFAULTS = {
@@ -254,9 +255,9 @@ function countWords(text) {
   return matches ? matches.length : 0;
 }
 
-function estimateTokens(text, words) {
-  const count = Number.isFinite(words) ? words : countWords(text);
-  return count > 0 ? Math.ceil(count * 1.35) : 0;
+function estimateTokens(text) {
+  const trimmed = String(text ?? '').trim();
+  return trimmed ? approximateTokenCount(trimmed).count : 0;
 }
 
 async function modelVisibleText(api, messages) {
@@ -275,13 +276,13 @@ async function modelVisibleText(api, messages) {
   return parts.join('\n\n');
 }
 
-async function countContextTokens(api, text, words, llmRequestType) {
+async function countContextTokens(api, text, llmRequestType) {
   if (!text.trim()) return 0;
   try {
     const result = await api.tokens.count(text, { addSpecial: false, llmRequestType });
     if (Number.isFinite(result?.count)) return result.count;
   } catch {}
-  return estimateTokens(text, words);
+  return estimateTokens(text);
 }
 
 async function providerCatalog(api) {
@@ -348,7 +349,7 @@ async function measureContext(api, messages, limit) {
   if (settings.triggerMode === 'words') {
     const text = await modelVisibleText(api, messages);
     const words = countWords(text);
-    return { words, tokens: usage.tokens ?? estimateTokens(text, words) };
+    return { words, tokens: usage.tokens ?? estimateTokens(text) };
   }
   const limitType = limit?.llmRequestType || 'chat';
   const usageMatchesLimit = limitType === 'chat'
@@ -358,7 +359,7 @@ async function measureContext(api, messages, limit) {
   }
   const text = await modelVisibleText(api, messages);
   const words = countWords(text);
-  return { words, tokens: await countContextTokens(api, text, words, limitType) };
+  return { words, tokens: await countContextTokens(api, text, limitType) };
 }
 
 async function contextWindowLimit(api, force = false) {

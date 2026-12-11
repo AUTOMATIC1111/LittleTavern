@@ -10,6 +10,7 @@ import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
+import { approximateTokenCount } from '../tokenize.js';
 
 const REFERENCE_PICK_STATE = {
   characterPanelOpen: true,
@@ -23,6 +24,12 @@ const REFERENCE_PICK_STATE = {
   characterSearch: '',
   characterPage: 1
 };
+
+function estimatedTokenCount(text) {
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return 0;
+  return approximateTokenCount(trimmed).count;
+}
 
 function preloadImage(url) {
   if (!url) return Promise.resolve();
@@ -356,11 +363,6 @@ export const charactersMethods = {
       this.countCharacterFields(run);
     }, delay);
   },
-  countTextWords(text) {
-    const trimmed = String(text ?? '').trim();
-    if (!trimmed) return 0;
-    return trimmed.split(/\s+/).length;
-  },
   characterTokenFields() {
     const form = this.characterEditForm;
     return [
@@ -379,13 +381,15 @@ export const charactersMethods = {
     const provider = this.requestTypeProvider('chat');
     const model = this.requestTypeModel('chat');
     const backend = provider ? this.backends.find(item => item.id === provider.type) : null;
-    const canCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
+    const tokenCounting = this.uiSettings.tokenCounting === 'approximate' ? 'approximate' : 'backend';
+    const backendCanCountTokens = Boolean(provider && backend && backend.supportsTokenCounting);
+    const canCountTokens = tokenCounting === 'backend' && backendCanCountTokens;
     return {
       provider,
       model,
       canCountTokens,
-      unit: canCountTokens ? 'tokens' : 'words',
-      signature: provider ? `${provider.id}|${provider.type}|${model}` : null
+      backendCanCountTokens,
+      signature: `${tokenCounting}|${provider ? `${provider.id}|${provider.type}|${model}` : ''}`
     };
   },
   characterTokenStaleFields() {
@@ -394,7 +398,8 @@ export const charactersMethods = {
     return this.characterTokenFields()
       .filter(([field, text]) => {
         const entry = counts[field];
-        return !entry || entry.unit !== target.unit || entry.failed || entry.text !== text;
+        if (!entry || entry.text !== text || entry.failed) return true;
+        return !entry.precise && entry.approximate !== !target.canCountTokens;
       })
       .map(([field]) => field);
   },
@@ -405,11 +410,44 @@ export const charactersMethods = {
     this.characterTokenPending = pending;
   },
   characterFieldCount(field) {
-    if (this.characterTokenPending[field]) return '...';
     const entry = this.characterTokenCounts[field];
-    if (!entry || !Number.isFinite(entry.count)) return '';
-    const unit = entry.unit === 'tokens' ? 'token' : 'word';
-    return `${entry.count} ${unit}${entry.count === 1 ? '' : 's'}`;
+    if (!entry || !Number.isFinite(entry.count)) return this.characterTokenPending[field] ? '...' : '';
+    const approximation = entry.approximate && entry.count > 0 ? '~' : '';
+    return `${approximation}${entry.count} token${entry.count === 1 ? '' : 's'}`;
+  },
+  characterFieldCountCanRefine(field) {
+    if (this.characterTokenPending[field]) return false;
+    const entry = this.characterTokenCounts[field];
+    if (!entry || !entry.approximate || !Number.isFinite(entry.count) || entry.count <= 0) return false;
+    return this.characterTokenTarget().backendCanCountTokens;
+  },
+  setCharacterTokenCount(field, entry) {
+    this.characterTokenCounts = { ...this.characterTokenCounts, [field]: entry };
+    this.clearCharacterTokenPending(field);
+  },
+  async refineCharacterFieldCount(field) {
+    if (!this.characterFieldCountCanRefine(field)) return;
+    const target = this.characterTokenTarget();
+    const editId = this.characterEditId;
+    const text = this.characterTokenFields().find(([name]) => name === field)?.[1] ?? '';
+    if (!text.trim()) return;
+    this.characterTokenPending = { ...this.characterTokenPending, [field]: true };
+    try {
+      const data = await httpApi.countTokens({ llmRequestType: 'chat', text });
+      if (!Number.isFinite(data?.count)) throw new Error('Invalid token count');
+      const current = this.characterTokenTarget();
+      const currentText = this.characterTokenFields().find(([name]) => name === field)?.[1] ?? '';
+      if (this.characterEditId !== editId || current.signature !== target.signature || currentText !== text) return;
+      this.setCharacterTokenCount(field, { text, count: data.count, approximate: false, precise: true, failed: false });
+    } catch (error) {
+      const current = this.characterTokenTarget();
+      const currentText = this.characterTokenFields().find(([name]) => name === field)?.[1] ?? '';
+      if (this.characterEditId === editId && current.signature === target.signature && currentText === text) {
+        this.showError(error.message, 'Precise count failed');
+      }
+    } finally {
+      this.clearCharacterTokenPending(field);
+    }
   },
   async countCharacterFields(run) {
     if (!this.selectedCharacter) return;
@@ -424,48 +462,46 @@ export const charactersMethods = {
       this.characterTokenCounts = {};
     }
 
-    const update = (field, entry) => {
-      this.characterTokenCounts = { ...this.characterTokenCounts, [field]: entry };
-      this.clearCharacterTokenPending(field);
-    };
-    const cached = (field, text, unit) => {
+    const cached = (field, text, approximate) => {
       const entry = this.characterTokenCounts[field];
-      return entry && entry.unit === unit && !entry.failed && entry.text === text ? entry : null;
+      if (!entry || entry.failed || entry.text !== text) return null;
+      if (entry.precise) return entry;
+      return entry.approximate === approximate ? entry : null;
     };
 
     if (!target.canCountTokens) {
       for (const [field, text] of fields) {
-        if (cached(field, text, 'words')) {
+        if (cached(field, text, true)) {
           this.clearCharacterTokenPending(field);
           continue;
         }
-        update(field, { text, count: this.countTextWords(text), unit: 'words', failed: false });
+        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text), approximate: true, failed: false });
       }
       return;
     }
 
     await Promise.all(fields.map(async ([field, text]) => {
-      if (cached(field, text, 'tokens')) {
+      if (cached(field, text, false)) {
         this.clearCharacterTokenPending(field);
         return;
       }
       if (!text.trim()) {
-        update(field, { text, count: 0, unit: 'tokens', failed: false });
+        this.setCharacterTokenCount(field, { text, count: 0, approximate: false, failed: false });
         return;
       }
       try {
         const data = await httpApi.countTokens({ llmRequestType: 'chat', text });
         if (run !== this.characterTokenRun) return;
         const valid = Number.isFinite(data.count);
-        update(field, {
+        this.setCharacterTokenCount(field, {
           text,
-          count: valid ? data.count : this.countTextWords(text),
-          unit: valid ? 'tokens' : 'words',
+          count: valid ? data.count : estimatedTokenCount(text),
+          approximate: !valid,
           failed: !valid
         });
       } catch {
         if (run !== this.characterTokenRun) return;
-        update(field, { text, count: this.countTextWords(text), unit: 'words', failed: true });
+        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text), approximate: true, failed: true });
       }
     }));
   },

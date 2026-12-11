@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, isValidPrefillProgress, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, isValidPrefillProgress, isValidTokenCounting, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
@@ -44,6 +44,7 @@ function uiSettingsPayload(settings) {
     messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
     prefillProgress: isValidPrefillProgress(settings.prefillProgress) ? settings.prefillProgress : 'full',
+    tokenCounting: isValidTokenCounting(settings.tokenCounting) ? settings.tokenCounting : 'backend',
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
@@ -291,6 +292,10 @@ export const settingsMethods = {
     if (!isValidPortraitTabs(mode) || !this.settingsDraft || this.settingsDraft.portraitTabs === mode) return;
     this.settingsDraft = { ...this.settingsDraft, portraitTabs: mode };
   },
+  setTokenCounting(mode) {
+    if (!isValidTokenCounting(mode) || !this.settingsDraft || this.settingsDraft.tokenCounting === mode) return;
+    this.settingsDraft = { ...this.settingsDraft, tokenCounting: mode };
+  },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};
     const plain = styles.plain || {};
@@ -336,6 +341,7 @@ export const settingsMethods = {
   async applyCoreSettings() {
     if (!this.settingsDraft) return;
     const previousPageSize = this.uiSettings.characterPageSize;
+    const previousTokenCounting = this.uiSettings.tokenCounting;
     const previousSubsets = JSON.stringify(this.uiSettings.fontSubsets);
     const previousOverrides = JSON.stringify(this.uiSettings.fontOverrides || {});
     const data = await httpApi.saveUiSettings(uiSettingsPayload(this.settingsDraft));
@@ -356,6 +362,7 @@ export const settingsMethods = {
       }
     }
     if (subsetsChanged || overridesChanged) this.reloadStylesheet();
+    if (this.uiSettings.tokenCounting !== previousTokenCounting) this.scheduleCharacterTokenCounts(0);
     if (this.uiSettings.characterPageSize !== previousPageSize) {
       this.characterPage = 1;
       this.loadCharacters().catch(error => this.showError(error.message));

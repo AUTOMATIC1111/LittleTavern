@@ -2,14 +2,14 @@
   <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
     <div class="field-head">
       <span>System prompt</span>
-      <span class="field-count">{{ characterFieldCount('system_prompt') }}</span>
+      <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('system_prompt') }" :disabled="!characterFieldCountCanRefine('system_prompt')" :title="characterFieldCountCanRefine('system_prompt') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('system_prompt')">{{ characterFieldCount('system_prompt') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.system_prompt" rows="2" aria-label="System prompt"></textarea>
   </label>
   <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
     <div class="field-head">
       <span title="Sent after the chat history, near the end of the prompt. This is the card's official post-history instructions field.">Post-history instructions</span>
-      <span class="field-count">{{ characterFieldCount('post_history_instructions') }}</span>
+      <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('post_history_instructions') }" :disabled="!characterFieldCountCanRefine('post_history_instructions')" :title="characterFieldCountCanRefine('post_history_instructions') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('post_history_instructions')">{{ characterFieldCount('post_history_instructions') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.post_history_instructions" rows="2" aria-label="Post-history instructions"></textarea>
   </label>
@@ -22,7 +22,7 @@
         <input v-model.number="characterEditForm.author_note_depth" class="author-note-depth" :class="{ 'changed-field': characterFieldChanged('author_note_depth') }" type="number" min="0" max="1000" step="1" aria-label="Author's note depth">
         <span v-if="characterEditForm.author_note_depth > uiSettings.maxContextDepth" class="muted depth-hint">using {{ uiSettings.maxContextDepth }}</span>
       </div>
-      <span class="field-count">{{ characterFieldCount('author_note') }}</span>
+      <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('author_note') }" :disabled="!characterFieldCountCanRefine('author_note')" :title="characterFieldCountCanRefine('author_note') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('author_note')">{{ characterFieldCount('author_note') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.author_note" rows="2" aria-label="Author's note"></textarea>
   </div>
