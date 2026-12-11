@@ -83,7 +83,15 @@ test('lists the built-in backend and extension backends', async () => {
 
   const vllm = list.find(backend => backend.id === 'vllm');
   assert.equal(vllm.reasoningField, 'reasoning');
-  assert.equal(vllm.supportsTokenCounting, false);
+  assert.equal(vllm.supportsTokenCounting, true);
+  assert.equal(vllm.supportsModelListing, true);
+  assert.equal(vllm.supportsTools, true);
+  assert.equal(vllm.toolsUnsupportedReason, '');
+  assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'temperature'));
+  assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'top_k'));
+  assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'min_p'));
+  const vllmEffort = vllm.requestParameters.find(parameter => parameter.name === 'reasoning_effort');
+  assert.deepEqual(vllmEffort.options.map(option => option.value), ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
   const opencodeGo = list.find(backend => backend.id === 'opencode-go');
   assert.equal(opencodeGo.reasoningField, 'reasoning_content');
@@ -200,14 +208,14 @@ test('sends the llama.cpp api key to model, props, and token endpoints', async (
 });
 
 test('rejects token counting for backends that do not support it', async () => {
-  await providers.saveProvider(user, 'vllm', {
-    type: 'vllm',
-    baseUrl: 'http://vllm.test:8000/v1',
+  await providers.saveProvider(user, 'plain', {
+    type: 'generic',
+    baseUrl: 'http://generic.test/v1',
     defaultModel: 'm'
   });
 
   await assert.rejects(
-    providers.countTokens(user, { provider: 'vllm', text: 'Hi' }),
+    providers.countTokens(user, { provider: 'plain', text: 'Hi' }),
     providers.ProviderConfigError
   );
   await assert.rejects(
@@ -326,6 +334,71 @@ test('lists llama.cpp models with server capabilities and tests the connection',
   assert.equal(tested.tokenCounting.supported, true);
   assert.equal(tested.tokenCounting.ok, true);
   assert.equal(tested.tokenCounting.count, 6);
+});
+
+test('lists vLLM models with context length and counts tokens through tokenize', async () => {
+  const vllmUser = { handle: 'vllm-user' };
+  await providers.saveProvider(vllmUser, 'vllm', {
+    type: 'vllm',
+    baseUrl: 'http://vllm.test:8080/v1',
+    defaultModel: 'served-model',
+    makeDefault: true
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url, body, headers: options.headers });
+    if (url.endsWith('/v1/models')) {
+      return jsonResponse({ data: [{ id: 'served-model', owned_by: 'vllm', max_model_len: 40960 }] });
+    }
+    if (url.endsWith('/tokenize')) {
+      return jsonResponse({ count: body.messages ? 9 : 2, max_model_len: 40960 });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const listed = await providers.listProviderModels(vllmUser, 'vllm', {}, { fetch: fakeFetch });
+  assert.equal(listed.models[0].parameters.contextLength, 40960);
+  assert.equal(listed.models[0].parameters.ownedBy, 'vllm');
+
+  const textResult = await providers.countTokens(vllmUser, {
+    provider: 'vllm',
+    text: 'Hello world'
+  }, { fetch: fakeFetch });
+  assert.equal(textResult.count, 2);
+
+  const messageResult = await providers.countTokens(vllmUser, {
+    provider: 'vllm',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Hello' },
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }
+        ]
+      }
+    ]
+  }, { fetch: fakeFetch });
+  assert.equal(messageResult.count, 9);
+
+  const tokenCalls = calls.filter(call => call.url.endsWith('/tokenize'));
+  assert.equal(tokenCalls[0].url, 'http://vllm.test:8080/tokenize');
+  assert.deepEqual(tokenCalls[0].body, {
+    model: 'served-model',
+    prompt: 'Hello world',
+    add_special_tokens: false
+  });
+  assert.deepEqual(tokenCalls[1].body, {
+    model: 'served-model',
+    messages: [{ role: 'user', content: 'Hello' }]
+  });
+
+  const tested = await providers.testProviderConnection(vllmUser, 'vllm', {}, { fetch: fakeFetch });
+  assert.equal(tested.model.parameters.contextLength, 40960);
+  assert.equal(tested.tokenCounting.supported, true);
+  assert.equal(tested.tokenCounting.ok, true);
+  assert.equal(tested.tokenCounting.count, 2);
 });
 
 test('tests connections with an empty model', async () => {

@@ -225,7 +225,7 @@ extensions/backend-llamacpp/FILES.txt: files for the llama.cpp backend extension
 extensions/backend-llamacpp-text/FILES.txt: files for the llama.cpp text backend extension, a text completion backend for llama.cpp with prompt template probing and token counting.
 extensions/backend-openai-text/FILES.txt: files for the OpenAI text backend extension, a text completion backend for OpenAI-compatible /v1/completions endpoints.
 extensions/backend-opencode-go/FILES.txt: files for the OpenCode Go backend extension, a backend type for OpenCode Go with model catalog metadata.
-extensions/backend-vllm/FILES.txt: files for the vLLM backend extension, a backend type for a vLLM OpenAI-compatible server.
+extensions/backend-vllm/FILES.txt: files for the vLLM backend extension, a backend type for a vLLM OpenAI-compatible server that reuses the generic parameters and model listing and adds exact token counting.
 extensions/backgrounds/FILES.txt: files for the Backgrounds extension, which picks a background image for the tavern, manages uploads, generates new backgrounds, lets the model change the background, and tunes blur.
 extensions/cache-alert/FILES.txt: files for the Cache alert extension, which detects generation requests that no longer share a usable prompt prefix with similar recent requests.
 extensions/chat-stats/FILES.txt: files for the Chat stats extension, which shows recorded token usage and context size in the chat header and a detailed stats tab.
