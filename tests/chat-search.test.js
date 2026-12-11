@@ -45,6 +45,7 @@ test('finds chats by message text with a snippet and match count', async () => {
   assert.equal(results[0].name, 'market day');
   assert.equal(results[0].matches, 1);
   assert.equal(results[0].snippet, 'A dragon flew over the stalls.');
+  assert.equal(results[0].firstIndex, 1);
 });
 
 test('matches every search term inside the same message', async () => {
@@ -55,6 +56,7 @@ test('matches every search term inside the same message', async () => {
 
   assert.deepEqual(together.map(result => result.name), ['two topics']);
   assert.equal(together[0].matches, 1);
+  assert.equal(together[0].firstIndex, 0);
   assert.deepEqual(apart, []);
 });
 
@@ -73,6 +75,7 @@ test('searches archived chats only when asked', async () => {
   assert.ok(!live.some(result => result.name === 'old hunt'));
   assert.deepEqual(archived.map(result => result.name), ['old hunt']);
   assert.equal(archived[0].matches, 1);
+  assert.equal(archived[0].firstIndex, 0);
 });
 
 test('reads group chat content through a participant dummy', async () => {
@@ -98,6 +101,7 @@ test('reads group chat content through a participant dummy', async () => {
   assert.equal(results.length, 1);
   assert.equal(results[0].name, 'campfire');
   assert.equal(results[0].matches, 1);
+  assert.equal(results[0].firstIndex, 0);
   assert.match(results[0].snippet, /dragon circled the campfire/);
 });
 
@@ -119,4 +123,5 @@ test('reloads cached text after the chat file changes', async () => {
   const second = await searchChats(alice, 'Mira', 'newcomer');
   assert.deepEqual(second.map(result => result.name), ['quiet evening']);
   assert.equal(second[0].matches, 1);
+  assert.equal(second[0].firstIndex, 0);
 });

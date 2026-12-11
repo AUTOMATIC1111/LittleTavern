@@ -259,6 +259,13 @@
   text-overflow: ellipsis;
 }
 
+.chat-search-hit {
+  padding: 0;
+  border-radius: var(--radius-xs);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
 .chat-item .chat-meta {
   color: var(--muted);
   font-size: 0.72rem;

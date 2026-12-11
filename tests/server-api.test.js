@@ -427,7 +427,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
 
     const search = await api(server, `${base}?search=hi`, { cookie: user.cookie });
     assert.equal(search.status, 200);
-    assert.deepEqual(search.json.matches, [{ name: 'data chat', matches: 1, snippet: 'Hi.' }]);
+    assert.deepEqual(search.json.matches, [{ name: 'data chat', matches: 1, snippet: 'Hi.', firstIndex: 0 }]);
     const noSearch = await api(server, `${base}?search=dragon`, { cookie: user.cookie });
     assert.deepEqual(noSearch.json.matches, []);
 
@@ -596,7 +596,7 @@ test('resolves group chat handles, saves through them, archives and purges the a
 
     const bobSearch = await api(server, `/api/characters/${bobId}/chats?search=hello`, { cookie: user.cookie });
     assert.equal(bobSearch.status, 200);
-    assert.deepEqual(bobSearch.json.matches, [{ name: bobChats.json.chats[0].name, matches: 1, snippet: 'Hello.' }]);
+    assert.deepEqual(bobSearch.json.matches, [{ name: bobChats.json.chats[0].name, matches: 1, snippet: 'Hello.', firstIndex: 0 }]);
 
     const bobDummyName = bobChats.json.chats[0].name;
     const bobDummyPath = `/api/characters/${bobId}/chats/${encodeURIComponent(bobDummyName)}`;
@@ -682,7 +682,7 @@ test('resolves group chat handles, saves through them, archives and purges the a
 
     const archivedSearch = await api(server, `/api/characters/${aliceId}/archived-chats?search=hello`, { cookie: user.cookie });
     assert.equal(archivedSearch.status, 200);
-    assert.deepEqual(archivedSearch.json.matches, [{ name: 'group chat', matches: 1, snippet: 'Hello.' }]);
+    assert.deepEqual(archivedSearch.json.matches, [{ name: 'group chat', matches: 1, snippet: 'Hello.', firstIndex: 0 }]);
 
     const archivedView = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
     assert.equal(archivedView.status, 200);

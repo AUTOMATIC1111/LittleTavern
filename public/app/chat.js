@@ -35,6 +35,10 @@ let messagesContentFrame = 0;
 let streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
 let chatFontsPromise = null;
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function nextContentFrame(callback) {
   return typeof requestAnimationFrame === 'function'
     ? requestAnimationFrame(callback)
@@ -488,6 +492,113 @@ export const chatMethods = {
   chatSearchMatchCount(chat, archived = false) {
     return Number(this.chatSearchEntry(chat, archived)?.matches) || 0;
   },
+  chatSearchMatchIndex(chat, archived = false) {
+    const index = this.chatSearchEntry(chat, archived)?.firstIndex;
+    return Number.isInteger(index) ? index : null;
+  },
+  chatSearchPreviewParts(chat, archived = false) {
+    const text = this.chatSearchSnippet(chat, archived) || this.chatPreview(chat) || 'No messages yet';
+    const terms = this.chatSearch.trim().split(/\s+/).filter(Boolean);
+    if (!terms.length) return [{ text, match: false }];
+    const ordered = [...terms].sort((left, right) => right.length - left.length);
+    const pattern = new RegExp(`(${ordered.map(escapeRegExp).join('|')})`, 'gi');
+    return text
+      .split(pattern)
+      .filter(part => part !== '')
+      .map(part => ({
+        text: part,
+        match: terms.some(term => term.toLowerCase() === part.toLowerCase())
+      }));
+  },
+  chatSearchWordRect(element) {
+    const terms = this.chatSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length || !element) return null;
+    const bodies = element.querySelectorAll('.message-body');
+    const roots = bodies.length ? [...bodies] : [element];
+    for (const root of roots) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const lower = (node.textContent || '').toLowerCase();
+        let bestIndex = -1;
+        let bestLength = 0;
+        for (const term of terms) {
+          const at = lower.indexOf(term);
+          if (at === -1) continue;
+          if (bestIndex === -1 || at < bestIndex || (at === bestIndex && term.length > bestLength)) {
+            bestIndex = at;
+            bestLength = term.length;
+          }
+        }
+        if (bestIndex === -1) continue;
+        const range = document.createRange();
+        range.setStart(node, bestIndex);
+        range.setEnd(node, bestIndex + bestLength);
+        const rect = range.getClientRects()[0];
+        if (rect && rect.width > 0 && rect.height > 0) return rect;
+      }
+    }
+    return null;
+  },
+  flashChatSearchMatch(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) return;
+    const seq = this.chatOpenSeq;
+    this.$nextTick(() => this.alignChatSearchFrame(index, seq, 2));
+  },
+  alignChatSearchFrame(index, seq, attempts) {
+    if (seq !== this.chatOpenSeq) return;
+    const element = this.$el?.querySelector(`[data-message-index="${index}"]`);
+    if (!element) return;
+    const wordRect = this.chatSearchWordRect(element);
+    const scroller = this.$refs.messagesEl;
+    if (wordRect && scroller && attempts > 0) {
+      const view = scroller.getBoundingClientRect();
+      const margin = Math.min(48, view.height / 4);
+      const outside = wordRect.top < view.top + margin || wordRect.bottom > view.bottom - margin;
+      if (outside) {
+        const offset = wordRect.top - view.top - view.height / 2 + wordRect.height / 2;
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + offset);
+        scrollIntent.noteProgrammatic(scroller.scrollTop);
+        this.followChatEnd = false;
+        this.updateChatScrollDistance(scroller);
+        nextContentFrame(() => {
+          if (seq !== this.chatOpenSeq) return;
+          this.$nextTick(() => this.alignChatSearchFrame(index, seq, attempts - 1));
+        });
+        return;
+      }
+    }
+    const rect = wordRect
+      ? {
+        top: wordRect.top - 4,
+        left: wordRect.left - 4,
+        width: wordRect.width + 8,
+        height: wordRect.height + 8
+      }
+      : element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const grow = 8;
+    this.chatSearchTarget = {
+      seq,
+      nonce: (this.chatSearchTarget?.nonce || 0) + 1,
+      style: {
+        top: `${rect.top}px`,
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        '--frame-scale-x': `${(rect.width + grow * 2) / rect.width}`,
+        '--frame-scale-y': `${(rect.height + grow * 2) / rect.height}`
+      }
+    };
+    clearTimeout(this.chatSearchTargetTimer);
+    this.chatSearchTargetTimer = setTimeout(() => {
+      this.chatSearchTargetTimer = null;
+      this.chatSearchTarget = null;
+    }, 800);
+  },
+  revealChatSearchMatch(index) {
+    this.scrollMessageIntoView(index);
+    this.flashChatSearchMatch(index);
+  },
   filterChatSearch(list) {
     const terms = this.chatSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return list;
@@ -708,6 +819,8 @@ export const chatMethods = {
       && current.characterId === this.selectedCharacter?.id) {
       if (this.isSmallScreen()) this.chatPanelOpen = false;
       this.$nextTick(() => this.$refs.composerInput?.focus());
+      const searchIndex = this.chatSearchMatchIndex(chat);
+      if (searchIndex !== null) this.revealChatSearchMatch(searchIndex);
       return true;
     }
     return this.openChat(chat);
@@ -739,6 +852,7 @@ export const chatMethods = {
       : prefetchedCard
         ? prefetchedCard.catch(() => null)
         : httpApi.character(cardCharacterId).then(data => data?.character || null).catch(() => null);
+    const searchIndex = this.chatSearchMatchIndex(chat);
     try {
       const prefetched = takePrefetchedChat(this.selectedCharacter.id, chat.name);
       const data = prefetched
@@ -792,7 +906,7 @@ export const chatMethods = {
       });
       if (this.isSmallScreen()) this.chatPanelOpen = false;
       this.rememberLastChat();
-      this.finishChatLoad(openSeq);
+      this.finishChatLoad(openSeq, searchIndex);
       this.$nextTick(() => this.$refs.composerInput?.focus());
       return true;
     } catch (error) {
@@ -811,6 +925,7 @@ export const chatMethods = {
       this.showError(chat.error);
       return false;
     }
+    const searchIndex = this.chatSearchMatchIndex(chat, true);
     await extensionsReady();
     await this.runExtensionFlushes();
     if (this.extensionBusy) return false;
@@ -849,7 +964,7 @@ export const chatMethods = {
       this.serverImages = new Set(this.persistedImages.keys());
       if (this.persistedImages.size > 0) this.ensureVisionSupport();
       if (this.isSmallScreen()) this.chatPanelOpen = false;
-      this.finishChatLoad(openSeq);
+      this.finishChatLoad(openSeq, searchIndex);
       return true;
     } catch (error) {
       if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
@@ -909,16 +1024,22 @@ export const chatMethods = {
     this.resetGenerationState();
     if (hadChat) emitExtensionEvent('chatClosed', {});
   },
-  async finishChatLoad(seq) {
+  async finishChatLoad(seq, searchIndex = null) {
     await this.$nextTick();
     if (seq !== this.chatOpenSeq) return;
     const element = this.$refs.messagesEl;
+    const showSearchTarget = Number.isInteger(searchIndex)
+      && searchIndex >= 0
+      && searchIndex < this.messages.length;
     if (element) {
       this.ensureMessagesObserver();
-      element.scrollTop = element.scrollHeight;
-      this.followChatEnd = true;
-      this.chatScrollDistance = 0;
-      scrollIntent.noteProgrammatic(element.scrollTop);
+      if (showSearchTarget) this.scrollMessageIntoView(searchIndex);
+      else {
+        element.scrollTop = element.scrollHeight;
+        this.followChatEnd = true;
+        this.chatScrollDistance = 0;
+        scrollIntent.noteProgrammatic(element.scrollTop);
+      }
     }
     this.chatRevealPending = false;
     await ensureChatFonts();
@@ -931,6 +1052,7 @@ export const chatMethods = {
       this.chatScrollDistance = 0;
       scrollIntent.noteProgrammatic(settled.scrollTop);
     }
+    if (showSearchTarget) this.flashChatSearchMatch(searchIndex);
     nextContentFrame(() => {
       setTimeout(() => {
         if (seq === this.chatOpenSeq) emitExtensionEvent('chatRevealed', { chat: this.chatInfo() });
@@ -1685,6 +1807,10 @@ export const chatComputed = {
       JSON.stringify(settings.textStyles || null),
       JSON.stringify(settings.fontOverrides || null)
     ].join('|');
+  },
+  chatSearchTargetFrame() {
+    if (!this.chatSearchTarget || this.chatSearchTarget.seq !== this.chatOpenSeq) return null;
+    return this.chatSearchTarget;
   },
   visibleChats() {
     return this.uiSettings.chatSearchMode === 'full'

@@ -139,6 +139,8 @@ export const appOptions = {
       chatRequestError: null,
       messages: [],
       selectedMessageIndex: null,
+      chatSearchTarget: null,
+      chatSearchTargetTimer: null,
       messagePreviews: {},
       savedMessages: null,
       chatLoading: false,

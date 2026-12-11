@@ -8,6 +8,11 @@ body.freeze .thinking-dots > span {
   opacity: 0.55;
 }
 
+body.freeze .message-search-target-frame {
+  animation: none;
+  opacity: 1;
+}
+
 body.freeze .extension-reasoning-spinner {
   animation: none;
 }

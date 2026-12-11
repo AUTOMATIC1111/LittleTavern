@@ -68,7 +68,12 @@
           <div v-for="chat in visibleArchivedChats" :key="chat.name" class="chat-item-row">
             <button type="button" class="selectable list-item chat-item" :class="{ active: selectedChat && selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openArchivedChat(chat)">
               <span class="item-title">{{ chat.name }}</span>
-              <span class="chat-preview">{{ chatSearchSnippet(chat, true) || chatPreview(chat) || 'No messages yet' }}</span>
+              <span class="chat-preview">
+                <template v-for="(part, partIndex) in chatSearchPreviewParts(chat, true)" :key="partIndex">
+                  <mark v-if="part.match" class="chat-search-hit">{{ part.text }}</mark>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </span>
               <span class="chat-meta">
                 {{ chat.messageCount }} messages
                 <span v-if="chatSearchMatchCount(chat, true)"> · {{ chatSearchMatchCount(chat, true) }} matches</span>
@@ -100,7 +105,12 @@
         <div v-for="chat in visibleChats" :key="chat.name" class="chat-item-row">
           <button type="button" class="selectable list-item chat-item" :class="{ active: !isDraftChat && selectedChat && !selectedChat.archived && selectedChat.name === chat.name }" :disabled="extensionBusy" @click="openChatItem(chat)">
             <span class="item-title">{{ chat.name }}</span>
-            <span class="chat-preview">{{ chatSearchSnippet(chat) || chatPreview(chat) || 'No messages yet' }}</span>
+            <span class="chat-preview">
+              <template v-for="(part, partIndex) in chatSearchPreviewParts(chat)" :key="partIndex">
+                <mark v-if="part.match" class="chat-search-hit">{{ part.text }}</mark>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </span>
             <span class="chat-meta">
               {{ chat.messageCount }} messages
               <span v-if="chatSearchMatchCount(chat)"> · {{ chatSearchMatchCount(chat) }} matches</span>

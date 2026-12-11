@@ -1,4 +1,5 @@
 <div class="messages" :class="{ 'is-loading': chatLoading, 'is-initializing': chatRevealPending }" ref="messagesEl" @scroll.passive="onMessagesScroll">
+  <div v-if="chatSearchTargetFrame" :key="chatSearchTargetFrame.nonce" class="message-search-target-frame" :style="chatSearchTargetFrame.style" aria-hidden="true"></div>
   <div class="messages-inner" :class="{ 'messages-inner-empty': !messages.length }" ref="messagesContentEl">
     <chat-message-list
       ref="messageList"
