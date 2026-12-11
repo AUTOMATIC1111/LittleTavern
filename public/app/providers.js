@@ -68,7 +68,6 @@ export const providersMethods = {
     this.providerApiKeyDirty = false;
     this.providerApiKeyCommitted = false;
     this.providerApiKeyLastCommitted = '';
-    this.providerApiKeyFocused = false;
     this.providerApiKeyVersion = 0;
     this.resetProviderParameterDrafts();
     this.providerTesting = false;
@@ -97,7 +96,6 @@ export const providersMethods = {
     this.providerApiKeyDirty = false;
     this.providerApiKeyCommitted = false;
     this.providerApiKeyLastCommitted = '';
-    this.providerApiKeyFocused = false;
     this.providerApiKeyVersion = 0;
     this.resetProviderParameterDrafts();
     this.providerTesting = false;
@@ -109,16 +107,11 @@ export const providersMethods = {
     this.editProvider(provider);
     if (provider.id !== this.activeProviderId) return this.activateProvider();
   },
-  onProviderApiKeyInput(event) {
-    if (!this.providerApiKeyFocused) {
-      event.target.value = this.providerForm.apiKey;
-      return;
-    }
-    this.providerForm.apiKey = event.target.value;
+  onProviderApiKeyInput(value) {
+    this.providerForm.apiKey = value;
     this.providerApiKeyDirty = true;
   },
   onProviderApiKeyBlur() {
-    this.providerApiKeyFocused = false;
     if (!this.providerApiKeyDirty || this.providerForm.apiKey === this.providerApiKeyLastCommitted) return;
     this.providerApiKeyCommitted = true;
     this.providerApiKeyLastCommitted = this.providerForm.apiKey;
@@ -439,7 +432,6 @@ export const providersComputed = {
     return Boolean(this.selectedBackend && this.selectedBackend.requiresApiKey);
   },
   selectedBackendApiKeyPlaceholder() {
-    if (this.selectedProviderHasKey) return 'Stored. Leave blank to keep it.';
     const hint = this.selectedBackend?.apiKeyPlaceholder;
     if (hint) return hint;
     return this.selectedProviderRequiresKey ? 'Required by this backend' : 'Optional for local providers';

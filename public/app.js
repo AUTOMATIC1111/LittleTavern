@@ -26,6 +26,7 @@ import SettingsToggle from './components/settings-toggle.js';
 import SettingsControl from './components/settings-control.js';
 import SettingsFields from './components/settings-fields.js';
 import ExtensionSettingsPanel from './components/extension-settings-panel.js';
+import SecretField from './components/secret-field.js';
 import SegmentedControl from './components/segmented-control.js';
 import TabButton from './components/tab-button.js';
 import EditTab from './components/edit-tab.js';
@@ -242,6 +243,7 @@ export function mountApp() {
   app.component('settings-control', SettingsControl);
   app.component('settings-fields', SettingsFields);
   app.component('extension-settings-panel', ExtensionSettingsPanel);
+  app.component('secret-field', SecretField);
   app.component('segmented-control', SegmentedControl);
   app.component('tab-button', TabButton);
   app.component('edit-tab', EditTab);

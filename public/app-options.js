@@ -270,7 +270,6 @@ export const appOptions = {
       providerApiKeyDirty: false,
       providerApiKeyCommitted: false,
       providerApiKeyLastCommitted: '',
-      providerApiKeyFocused: false,
       providerApiKeyVersion: 0,
       providerSaving: false,
       providerError: '',

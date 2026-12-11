@@ -16,12 +16,14 @@ import {
   startNewImagegenProfile
 } from '../imagegen-profile-editor.js';
 import QuickPin from './quick-pin.js';
+import SecretField from './secret-field.js';
 import SliderInput from './slider-input.js';
 
 export const ImagegenField = {
   name: 'ImagegenField',
   components: {
     QuickPin,
+    SecretField,
     SliderInput
   },
   props: {
@@ -64,9 +66,7 @@ export const ImagegenField = {
       }
     },
     inputType() {
-      if (this.field.type === 'password') return 'password';
-      if (this.field.type === 'url') return 'url';
-      return 'text';
+      return this.field.type === 'url' ? 'url' : 'text';
     },
     showSecretClear() {
       return Boolean(this.field.secret) && this.secretConfigured && !this.secretCleared;
@@ -139,21 +139,16 @@ export const ImagegenField = {
         :placeholder="field.placeholder || (field.nullable ? 'Random' : '')"
         :aria-label="field.label"
       >
-      <div v-else-if="field.type === 'password'" class="secret-field">
-        <input
-          :value="modelValue"
-          :type="inputType"
-          autocomplete="new-password"
-          data-lpignore="true"
-          data-1p-ignore
-          data-bwignore
-          data-form-type="other"
-          :placeholder="secretHint || field.placeholder || ''"
-          :aria-label="field.label"
-          @input="onTextInput"
-        >
-        <icon-button v-if="showSecretClear" icon="icon-delete" :label="'Clear ' + field.label" class="secret-clear" @click="$emit('clear')"></icon-button>
-      </div>
+      <secret-field
+        v-else-if="field.type === 'password'"
+        v-model="value"
+        :label="field.label"
+        :saved="showSecretClear"
+        :placeholder="field.placeholder || ''"
+        :saved-placeholder="secretHint || field.placeholder || ''"
+        :clear-label="'Clear ' + field.label"
+        @clear="$emit('clear')"
+      ></secret-field>
       <input
         v-else
         :value="modelValue"

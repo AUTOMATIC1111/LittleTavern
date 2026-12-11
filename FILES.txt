@@ -216,6 +216,7 @@ public/components/reasoning-panel.js: shared composer reasoning panel component
 public/components/prompt-progress.js: prompt reading progress chip with full and percentage-only layouts, the latter an inline bar before the percentage
 public/components/action-input.js: reusable action input with a contenteditable editor in a scroll wrapper, an invisible spacer that the text wraps around, a pinned absolute top action slot, scrollbar-aware right offset, a quarter-height scroll cap, plain-text paste and drop, and Enter emission
 public/components/shortcut-recorder.js: shortcut key recording control with formatted key chips, Esc cancel, Backspace removal, and reserved combination feedback in an overlay hint that does not change row height
+public/components/secret-field.js: password field with configurable empty and saved placeholders, an optional disabled state, and an inline control that clears the saved value
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, and tabs with component export names
 extensions/*/style.css: per-extension styles
 extensions/aiedit/FILES.txt: files for the AI Edit extension, which edits character cards with an AI assistant that can read attached chats and write card fields directly.

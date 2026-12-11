@@ -39,19 +39,18 @@
     </settings-field>
 
     <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
-      <div class="secret-field">
-        <input :value="providerForm.apiKey" type="password" name="tavern-api-key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" :placeholder="selectedBackendApiKeyPlaceholder" aria-label="API key" @input="onProviderApiKeyInput" @focus="providerApiKeyFocused = true" @blur="onProviderApiKeyBlur">
-        <icon-button
-          icon="icon-delete"
-          label="Clear stored key"
-          :title="providerForm.clearApiKey ? 'Cancel clearing stored key' : 'Clear stored key'"
-          class="secret-clear"
-          v-if="selectedProviderHasKey"
-          :class="{ active: providerForm.clearApiKey }"
-          :aria-pressed="providerForm.clearApiKey"
-          @click="providerForm.clearApiKey = !providerForm.clearApiKey"
-        ></icon-button>
-      </div>
+      <secret-field
+        :model-value="providerForm.apiKey"
+        label="API key"
+        name="tavern-api-key"
+        :saved="selectedProviderHasKey && !providerForm.clearApiKey"
+        :placeholder="selectedBackendApiKeyPlaceholder"
+        saved-placeholder="Stored. Leave blank to keep it."
+        clear-label="Clear stored key"
+        @update:model-value="onProviderApiKeyInput"
+        @blur="onProviderApiKeyBlur"
+        @clear="providerForm.clearApiKey = true"
+      ></secret-field>
     </settings-field>
 
     <settings-field tag="label" label="Timeout" setting-id="conn:timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
