@@ -4,6 +4,15 @@ export function parametersObject(value) {
   return isPlainObject(value) ? value : {};
 }
 
+export function extractExtraParameters(params, fields) {
+  const known = new Set((Array.isArray(fields) ? fields : []).map(field => field.name));
+  const extras = {};
+  for (const [key, value] of Object.entries(parametersObject(params))) {
+    if (!known.has(key)) extras[key] = value;
+  }
+  return extras;
+}
+
 export function cloneParameters(value) {
   return JSON.parse(JSON.stringify(parametersObject(value)));
 }

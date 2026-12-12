@@ -1,9 +1,9 @@
 import { closestMatch } from '@tavern/fuzzy';
 import { registerTool, registeredTools } from './extension-core/tools.js';
+import { GROUP_REF_METADATA_KEY, groupFromHeader, groupRefFromHeader } from './group-header.js';
 import { parseInlineToolCalls } from './inline-tools.js';
 
-export const GROUP_METADATA_KEY = 'group';
-export const GROUP_REF_METADATA_KEY = 'group_ref';
+export { GROUP_METADATA_KEY, GROUP_REF_METADATA_KEY, groupFromHeader, groupRefFromHeader, normalizeGroupCharacters } from './group-header.js';
 
 export const speakerToolSchema = {
   name: 'speaker',
@@ -40,39 +40,6 @@ export function setSpeakerParticipants(participants) {
 
 export function getSpeakerParticipants() {
   return activeParticipants;
-}
-
-function normalizeGroupCharacters(value) {
-  const list = Array.isArray(value?.characters) ? value.characters : [];
-  const seen = new Set();
-  const characters = [];
-  for (const item of list) {
-    const id = String(item?.id ?? '').trim();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    characters.push({ id, name: String(item?.name ?? '').trim() || id });
-  }
-  return characters;
-}
-
-export function groupFromHeader(header) {
-  const value = header?.chat_metadata?.[GROUP_METADATA_KEY];
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const characters = normalizeGroupCharacters(value);
-  return characters.length > 1 ? { characters } : null;
-}
-
-export function groupRefFromHeader(header) {
-  const value = header?.chat_metadata?.[GROUP_REF_METADATA_KEY];
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const characterId = String(value.characterId ?? '').trim();
-  const chatName = String(value.chatName ?? '').trim();
-  if (!characterId || !chatName) return null;
-  return {
-    characterId,
-    chatName,
-    characterName: String(value.characterName ?? '').trim() || characterId
-  };
 }
 
 export function groupFromChat(chat) {
@@ -149,7 +116,7 @@ export function resolveSpeaker(value, participants) {
   return { id: '', name: raw, raw };
 }
 
-function speakerValue(value) {
+export function speakerValue(value) {
   if (!value) return null;
   if (typeof value === 'string') return { id: '', name: value };
   return value;
@@ -463,6 +430,15 @@ export function messageSpeakerSegments(message, options = {}) {
   return speakerSegments(parts, initial, participants, options);
 }
 
+function speakerToolResult(args) {
+  const resolved = resolveSpeaker(args?.name, activeParticipants);
+  return {
+    content: resolved?.name ? `Speaker: ${resolved.name}` : '',
+    display: '',
+    data: resolved ? { id: resolved.id, name: resolved.name, raw: resolved.raw } : null
+  };
+}
+
 export function registerSpeakerTool() {
   if (registeredTools.some(tool => tool.id === 'speaker' || tool.name === 'speaker')) {
     return () => {};
@@ -479,20 +455,10 @@ export function registerSpeakerTool() {
     inlineExample: '<speaker>Ivy</speaker>',
     parameters: speakerToolSchema.parameters,
     preview(args) {
-      const resolved = resolveSpeaker(args?.name, activeParticipants);
-      return {
-        content: resolved?.name ? `Speaker: ${resolved.name}` : '',
-        display: '',
-        data: resolved ? { id: resolved.id, name: resolved.name, raw: resolved.raw } : null
-      };
+      return speakerToolResult(args);
     },
     execute(args) {
-      const resolved = resolveSpeaker(args?.name, activeParticipants);
-      return {
-        content: resolved?.name ? `Speaker: ${resolved.name}` : '',
-        display: '',
-        data: resolved ? { id: resolved.id, name: resolved.name, raw: resolved.raw } : null
-      };
+      return speakerToolResult(args);
     }
   });
 }

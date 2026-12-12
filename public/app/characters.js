@@ -1,5 +1,6 @@
 import { api as httpApi } from '../http.js';
-import { characterCardName, characterCardPng, characterFileName, downloadBlob } from '../card-export.js';
+import { characterCardName, characterCardPng, characterFileName } from '../card-export.js';
+import { downloadBlob } from '../download.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
 import { speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from '../group-chat.js';
@@ -51,6 +52,45 @@ function scrollParent(element) {
     parent = parent.parentElement;
   }
   return null;
+}
+
+function stopInlineEdit(vm, editingKey) {
+  vm[editingKey] = false;
+  const selection = window.getSelection();
+  if (selection && !selection.isCollapsed) selection.removeAllRanges();
+}
+
+function startInlineEdit(vm, event, options) {
+  if (vm[options.editingKey]) return;
+  const host = event?.currentTarget;
+  const container = scrollParent(host);
+  const scrollTop = container?.scrollTop ?? 0;
+  const target = event
+    ? renderedClickTarget(
+      options.clickHost || host,
+      event.clientX,
+      event.clientY,
+      options.clickText ?? options.rawText,
+      options.caretOptions
+    )
+    : null;
+  vm[options.editingKey] = true;
+  vm.$nextTick(() => {
+    requestAnimationFrame(() => {
+      const input = vm.$refs[options.inputRef];
+      if (!input) return;
+      if (container) container.scrollTop = scrollTop;
+      const caret = target === null
+        ? options.rawText.length
+        : Math.min((options.caretBase ?? 0) + target.offset, input.value.length);
+      if (container && target && target.top !== null) {
+        const lineTop = caretLineTop(input, caret);
+        if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
+      }
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(caret, caret);
+    });
+  });
 }
 
 function cloneLorebook(value) {
@@ -153,67 +193,30 @@ export const charactersMethods = {
     this.characterGreetingIndex = index;
   },
   startGreetingEdit(event, segment = null) {
-    if (this.characterGreetingEditing) return;
-    const container = scrollParent(event?.currentTarget);
-    const scrollTop = container?.scrollTop ?? 0;
     const raw = String(this.selectedGreetingText ?? '');
-    const segmentText = typeof segment?.rawText === 'string' ? segment.rawText : raw;
-    const segmentStart = Number.isFinite(segment?.rawStart) ? segment.rawStart : 0;
-    const target = event
-      ? renderedClickTarget(event.currentTarget, event.clientX, event.clientY, segmentText)
-      : null;
-    this.characterGreetingEditing = true;
-    this.$nextTick(() => {
-      requestAnimationFrame(() => {
-        const input = this.$refs.greetingEditInput;
-        if (!input) return;
-        if (container) container.scrollTop = scrollTop;
-        const caret = target === null ? raw.length : Math.min(segmentStart + target.offset, input.value.length);
-        if (container && target && target.top !== null) {
-          const lineTop = caretLineTop(input, caret);
-          if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
-        }
-        input.focus({ preventScroll: true });
-        input.setSelectionRange(caret, caret);
-      });
+    startInlineEdit(this, event, {
+      editingKey: 'characterGreetingEditing',
+      inputRef: 'greetingEditInput',
+      rawText: raw,
+      clickText: typeof segment?.rawText === 'string' ? segment.rawText : raw,
+      caretBase: Number.isFinite(segment?.rawStart) ? segment.rawStart : 0
     });
   },
   stopGreetingEdit() {
-    this.characterGreetingEditing = false;
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+    stopInlineEdit(this, 'characterGreetingEditing');
   },
   startCreatorNotesEdit(event) {
-    if (this.characterCreatorNotesEditing) return;
-    const host = event?.currentTarget;
-    const shadowRoot = host?.shadowRoot ?? null;
-    const content = shadowRoot ? shadowRoot.querySelector('.notes-preview-content') : host;
-    const container = scrollParent(host);
-    const scrollTop = container?.scrollTop ?? 0;
-    const rawText = String(this.characterEditForm.creator_notes ?? '');
-    const target = event && content
-      ? renderedClickTarget(content, event.clientX, event.clientY, rawText, { shadowRoot })
-      : null;
-    this.characterCreatorNotesEditing = true;
-    this.$nextTick(() => {
-      requestAnimationFrame(() => {
-        const input = this.$refs.creatorNotesEditInput;
-        if (!input) return;
-        if (container) container.scrollTop = scrollTop;
-        const caret = target === null ? input.value.length : Math.min(target.offset, input.value.length);
-        if (container && target && target.top !== null) {
-          const lineTop = caretLineTop(input, caret);
-          if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
-        }
-        input.focus({ preventScroll: true });
-        input.setSelectionRange(caret, caret);
-      });
+    const shadowRoot = event?.currentTarget?.shadowRoot ?? null;
+    startInlineEdit(this, event, {
+      editingKey: 'characterCreatorNotesEditing',
+      inputRef: 'creatorNotesEditInput',
+      rawText: String(this.characterEditForm.creator_notes ?? ''),
+      clickHost: shadowRoot ? shadowRoot.querySelector('.notes-preview-content') : event?.currentTarget,
+      caretOptions: { shadowRoot }
     });
   },
   stopCreatorNotesEdit() {
-    this.characterCreatorNotesEditing = false;
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+    stopInlineEdit(this, 'characterCreatorNotesEditing');
   },
   greetingSnippet(text) {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';

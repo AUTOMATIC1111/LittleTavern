@@ -1,7 +1,7 @@
 import { api as httpApi, streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
 import { InlineToolRunner, visibleInlineToolText } from '../inline-tools.js';
-import { runGenerationRounds } from '../generation-runner.js';
+import { createGenerationState, runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage, applySnapshotExtra } from '../chat-messages.js';
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
@@ -380,20 +380,7 @@ export const generationMethods = {
     const controller = new AbortController();
     this.generationController = controller;
     const generationExtra = {};
-    const generationState = {
-      model: null,
-      usage: null,
-      usageTotal: null,
-      usageRounds: 0,
-      startUsage: null,
-      timings: null,
-      timingsTotal: null,
-      timingRounds: 0,
-      startTimings: null,
-      finishReason: null,
-      logprobs: [],
-      images: []
-    };
+    const generationState = createGenerationState();
     let finalized = false;
     let aborted = false;
     let generatedIndex = null;

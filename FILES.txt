@@ -11,9 +11,10 @@ lib/http.js: shared request body reading, JSON and buffer response helpers, and 
 lib/identity.js: cookie parsing and current-user resolution
 lib/atomic.js: atomic text and binary file writes
 lib/serialize.js: serialized async task queue keyed by string
-lib/styles.js: base stylesheet @import inlining with cycle and path guards, per-file change detection, and cached concatenated CSS
-lib/views.js: index HTML view include inlining with indentation propagation, cycle and path guards, per-file change detection, cached assembled page, and a combined weak etag
-lib/asset-cache.js: extension-declared asset download with sha256 verification, shared font download with signature checks, cache paths, and background prefetch
+lib/styles.js: base stylesheet @import inlining through the shared include engine with cycle and path guards, per-file change detection, and cached concatenated CSS
+lib/views.js: index HTML view include inlining with indentation propagation through the shared include engine, per-file change detection, cached assembled page, and a combined weak etag
+lib/includes.js: shared line-based include engine with root and cycle guards, per-file change tracking, an optional transform per included file, and cached readers
+lib/asset-cache.js: extension-declared asset download with sha256 verification, shared font download with signature checks, a shared download and cache gate, cache paths, and background prefetch
 lib/assets.js: asset revision, etag, and file removal helpers
 lib/normalize.js: unique-by-name and option-list normalization helpers
 lib/errors.js: HTTP status error helper for domain errors
@@ -48,11 +49,6 @@ lib/image-metadata.js: global remote image URL metadata index, chat image URL co
 lib/image-utils.js: image magic-byte type and MIME detection plus base64 data decoding
 lib/model-catalog.js: OpenAI model listing fetch and model metadata normalization
 lib/net.js: network error codes, HTTP URL validation, resettable timeout signals, and upstream error message normalization
-lib/sse.js: server-sent event data line reader for streamed upstream responses with per-chunk activity reporting
-lib/openai-text.js: OpenAI-compatible text completion streaming with choice text deltas, usage, logprobs, finish reasons, and model fallback
-lib/instruct-templates.js: instruct template storage with built-in listing, active template selection, normalization, import, export, and deletion
-lib/instruct-probe.js: prompt template probing with sentinel markers and normalized template derivation from a probed prompt
-lib/reasoning-stream.js: chunk-safe reasoning marker splitting with partial marker holdback and start-only, end-only, and markerless modes
 lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, normalized streaming with llama.cpp prompt progress events, per-request-type connection routing for generation, token counting, and vision, text completion continuation rendering, and reasoning marker splitting
 lib/llm-request-types.js: core request type catalog, merged core and manifest declarations with owner enablement, route persistence, request type validation, and provider deletion route cleanup
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
@@ -133,12 +129,12 @@ public/shortcuts.js: keyboard shortcut catalog including chat management command
 public/ui-settings-schema.js: shared numeric UI setting bounds including archived chat retention, default insertion depth, font subset catalog and validation, font override normalization and validation, text styles, animation modes and freeze resolution, portrait tab scope and token counting mode validation, validation, and clamping
 public/quick-settings.js: quick pinnable core setting catalog with labels and descriptions, pin id prefixes and label resolver, connection, context, and template selection pins, extension pin id helpers and label lookup, and parameter pin id helpers
 public/tab-label.js: short label map and fallback abbreviation used by tab buttons for topbar and section tabs
-public/request-parameters.js: shared request parameter editor conversion, slider and wide field detection, plain parameter object and clone helpers, and extra parameter JSON formatting and validation
+public/request-parameters.js: shared request parameter editor conversion, slider and wide field detection, plain parameter object and clone helpers, extra parameter extraction, and extra parameter JSON formatting and validation
 public/settings-definition.js: settings definition registry, storage-backed definitions with defaults, normalize, save, onApply, and declared fields, secret option paths, field coercion and per-path change checks, applied option publication, per-definition serialized writes, single-path commits that leave other staged edits alone, global apply and revert for draft editors
 public/settings-search.js: settings search query state, word-order-independent token matching, card text collection from visible text and accessible attributes, extension panel search text, and the reactive registry of mounted settings items used to index categories
 public/setting-fields.js: standard extension setting field descriptors with type, option, and async source validation, value coercion, dot-path read and write helpers, and a reactive field registry for panel rendering and pin label lookup
 public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
-public/primitives.js: shared plain object guard, message reasoning lookup, list move helper, and the declared order comparator that breaks equal orders by id
+public/primitives.js: shared plain object guard, JSON deep equality, message reasoning lookup, list move helper, and the declared order comparator that breaks equal orders by id
 public/fuzzy.js: shared Damerau-Levenshtein edit distance and closest-candidate fuzzy matching used by speakers, artifacts, ask styles, and sound names
 public/tokenize.js: approximate token counting from regex pretokens with per-script character costs, long lowercase word penalties, calibrated per-language and per-code uncertainty, and display pieces for token boundaries
 public/merge-settings.js: per-connection prompt merge defaults, adjacent and system position option catalogs, and normalization
@@ -148,12 +144,14 @@ public/session-prefs.js: per-user panel, character list, last chat, chat draft, 
 public/chat-prefetch.js: prefetch of the last chat, its character card, and its chat list so they overlap the startup loads, each taken once by its consumer
 public/sillytavern-preset.js: SillyTavern preset detection, prompt order selection, prompt labels, comment sections, and context builder conversion
 public/chat-messages.js: message cloning, image records, stored part cleanup, tool output normalization, usage and timing merge, first-request, unique, and cumulative generation statistics, generation extras, snapshot extras, swipe and greeting message shapes, and group greeting swipe merging
-public/group-chat.js: group header metadata, Unicode-aware speaker resolution with aliases and bounded fuzzy matching, case-insensitive character and user macro speaker tags seeded by the message character, shared speaker tag resolvers and segment text, speaker tool registration, speaker chain derivation with user speakers kept out of the character chain, message speaker segment splitting, and split source offsets
+public/group-chat.js: Unicode-aware speaker resolution with aliases and bounded fuzzy matching, case-insensitive character and user macro speaker tags seeded by the message character, shared speaker tag resolvers and segment text, speaker tool registration, speaker chain derivation with user speakers kept out of the character chain, message speaker segment splitting, and split source offsets
+public/group-header.js: group and group-ref chat metadata constants, character list normalization, and header readers shared by the server and client
 public/chat-file.js: chat jsonl file detection, filename to chat name, and jsonl header and message parsing for import
 public/card-files.js: dropped file checks for PNG character card metadata, JSON character card shapes, context templates, and SillyTavern presets
-public/card-export.js: character card JSON download, PNG portrait rendering, card chunk embedding, and filename helpers
+public/card-export.js: character card JSON export, PNG portrait rendering, card chunk embedding, and filename helpers
+public/download.js: shared anchor click download for URLs and object URLs from blobs
 public/file-drop.js: window drag and drop listener installation with active state, hovered drop target reporting, the drop event, and file delivery
-public/generation-runner.js: streamed generation rounds, prompt progress tracking, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, and tool round limits
+public/generation-runner.js: streamed generation rounds, prompt progress tracking, first-request, unique prompt, and cumulative usage tracking, timing tracking, real and inline tool execution, tool round limits, and the shared generation state factory
 public/http.js: client HTTP helpers including per-character settings, chat data, chat and archived chat search, archived chat listing, viewing, restore and permanent deletion, age-based archive cleanup, image generation, llm request type catalog and route saves, instruct template listing, active selection, save, delete, import, and preview, character export, font family resolution, trash restore, chat-scoped character image upload and deletion, group member removal, request type tagged generation, and request prepared event emission
 public/api.js: public extension API facade including storage, prompt transforms, author note providers, raw generation with an explicit empty tool list, a required request type, and text completion continuation, tool rounds, inline macro part sync and text stripping, continuations, transient message previews, chat sends, character card and chat references, sidebar character-only and chat reference picking, character card and chat data access, avatar writes, avatar provider registration, character edit tab hooks, manifest-declared shortcut handler registration, inline tool include, enabled state, tool support query, and default-enabled tools, block include and inactive filtering, wrapper, merge-text, item, and dynamic render options, flush hooks, message snapshot finalizers, image generation with bounded per-request seed and batch size, image tab aspect ratio offers, message images, swipe selection, deletion, and swipe generation handlers, full image previews, reasoning panels, provider metadata with shared copied model lists and request type routes, request-type-aware vision support and token counting, declared extension setting fields, generated settings panels, opening extension settings panels, file drop zones, message scrolling, edit anchoring, single-message updates, and chat info persona avatar URLs
 public/extension-core/events.js: extension event bus

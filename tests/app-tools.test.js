@@ -317,7 +317,8 @@ test('uses full tool descriptions when the macros block is disabled', async () =
     assert.equal(app.enabledToolMap().has('inline_note'), true);
 
     app.contextDoc = { blocks: [{ kind: 'macros', enabled: true }] };
-    assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['lookup']);
+    app.uiSettings = { ...app.uiSettings, inlineMacros: 'with-fallbacks' };
+    assert.deepEqual(app.enabledToolDefinitions().map(tool => tool.function.name), ['inline_note', 'lookup']);
     assert.match(app.enabledToolDefinitions()[0].function.description, /fallback tool/);
   } finally {
     await harness.dispose();

@@ -6,6 +6,23 @@ import { DEFAULT_MAX_TOOL_ROUNDS } from './ui-settings-schema.js';
 
 const DEFAULT_MAX_ROUNDS = DEFAULT_MAX_TOOL_ROUNDS;
 
+export function createGenerationState() {
+  return {
+    model: null,
+    usage: null,
+    usageTotal: null,
+    usageRounds: 0,
+    startUsage: null,
+    timings: null,
+    timingsTotal: null,
+    timingRounds: 0,
+    startTimings: null,
+    finishReason: null,
+    logprobs: [],
+    images: []
+  };
+}
+
 export async function runGenerationRounds(options) {
   const {
     conversation,

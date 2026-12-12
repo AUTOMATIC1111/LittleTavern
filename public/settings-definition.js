@@ -1,4 +1,5 @@
 import { reactive, shallowRef } from 'vue';
+import { deepEqual } from './primitives.js';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { deleteOptionSource, setOptionSource } from './prompt-options.js';
 import { coerceFieldValue, normalizeFieldDescriptors, registerSettingFields, setValueAtPath, valueAtPath } from './setting-fields.js';
@@ -12,9 +13,7 @@ function cloneValue(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-export function valuesEqual(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
+export const valuesEqual = deepEqual;
 
 function replaceContents(target, source) {
   for (const key of Object.keys(target)) {

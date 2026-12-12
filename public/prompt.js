@@ -20,7 +20,7 @@ import { activateLorebook } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH } from './ui-settings-schema.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
-import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
+import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, speakerValue, splitTextOnSpeaker } from './group-chat.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
@@ -218,8 +218,16 @@ function initialMessageSpeaker(options, index, speakerName, message) {
 }
 
 function speakerObject(value, fallback) {
-  if (value && typeof value === 'object') return value;
+  const speaker = speakerValue(value);
+  if (speaker && typeof speaker === 'object') return speaker;
   return { id: '', name: String(value || fallback) };
+}
+
+function userTurnEntry(message, name, userName, imageUrls, run, options = {}) {
+  const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
+  const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
+  if (options.includeNames === true) mapped.name = userName;
+  return { content, message: mapped };
 }
 
 function roleMessageEntries(message, initialSpeaker, userName, options, run) {
@@ -452,14 +460,9 @@ function buildLegacyPrompt(character, userName, messages, persona, options, run)
       const images = imageMessage(message, options.imageUrls);
       if (images) history.push(images);
     } else {
-      const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
-      const mapped = {
-        role: 'user',
-        content: promptContent(message, content, options.imageUrls)
-      };
-      if (options.includeNames === true) mapped.name = userName;
-      segments.push({ category: 'user', text: content });
-      history.push(mapped);
+      const entry = userTurnEntry(message, name, userName, options.imageUrls, run, options);
+      segments.push({ category: 'user', text: entry.content });
+      history.push(entry.message);
     }
     if (history.length > start) conversation.push({ start, end: history.length - 1 });
   }
@@ -956,11 +959,9 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
       const images = imageMessage(message, imageUrls);
       if (images) pushRendered(rendered, images, false, index);
     } else {
-      const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
-      const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
-      if (options.includeNames === true) mapped.name = userName;
-      segments.push({ category: 'user', text: content });
-      pushRendered(rendered, mapped, true, index);
+      const entry = userTurnEntry(message, name, userName, imageUrls, run, options);
+      segments.push({ category: 'user', text: entry.content });
+      pushRendered(rendered, entry.message, true, index);
     }
   }
 }
@@ -970,12 +971,10 @@ function appendInput(messages, inputIndex, name, userName, rendered, segments, i
   const message = messages[inputIndex];
   if (!message || message.is_user !== true || message.is_system) return;
   if (typeof message.mes !== 'string') return;
-  const content = substitute(message.mes, name, userName, run);
-  if (!content.trim() && messageImageUrls(message, imageUrls).length === 0) return;
-  const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
-  if (options.includeNames === true) mapped.name = userName;
-  pushRendered(rendered, mapped, true, inputIndex);
-  segments.push({ category: 'user', text: content });
+  const entry = userTurnEntry(message, name, userName, imageUrls, run, options);
+  if (!entry.content.trim() && messageImageUrls(message, imageUrls).length === 0) return;
+  pushRendered(rendered, entry.message, true, inputIndex);
+  segments.push({ category: 'user', text: entry.content });
 }
 
 function pushRendered(rendered, message, mergeable, conversationKey = null) {

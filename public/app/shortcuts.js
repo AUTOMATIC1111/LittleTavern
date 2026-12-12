@@ -132,6 +132,17 @@ const SHORTCUT_HANDLERS = {
   'search.settings': app => app.focusSettingsSearchShortcut()
 };
 
+function runShortcutSafely(vm, invoke) {
+  try {
+    const result = invoke();
+    if (result && typeof result.catch === 'function') {
+      result.catch(error => vm.showError?.(error.message, 'Shortcut failed'));
+    }
+  } catch (error) {
+    vm.showError?.(error.message, 'Shortcut failed');
+  }
+}
+
 export const shortcutsMethods = {
   shortcutCommandList() {
     const order = [];
@@ -303,14 +314,7 @@ export const shortcutsMethods = {
     if (available && !available(this)) return false;
     const handler = SHORTCUT_HANDLERS[command.id];
     if (!handler) return false;
-    try {
-      const result = handler(this);
-      if (result && typeof result.catch === 'function') {
-        result.catch(error => this.showError?.(error.message, 'Shortcut failed'));
-      }
-    } catch (error) {
-      this.showError?.(error.message, 'Shortcut failed');
-    }
+    runShortcutSafely(this, () => handler(this));
     return true;
   },
   runExtensionShortcut(command, event) {
@@ -325,14 +329,7 @@ export const shortcutsMethods = {
         return false;
       }
     }
-    try {
-      const result = handler.run(event);
-      if (result && typeof result.catch === 'function') {
-        result.catch(error => this.showError?.(error.message, 'Shortcut failed'));
-      }
-    } catch (error) {
-      this.showError?.(error.message, 'Shortcut failed');
-    }
+    runShortcutSafely(this, () => handler.run(event));
     return true;
   }
 };

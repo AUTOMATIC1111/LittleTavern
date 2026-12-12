@@ -1,5 +1,5 @@
 import { normalizeGreetings } from './greetings.js';
-import { isPlainObject } from './primitives.js';
+import { deepEqual, isPlainObject } from './primitives.js';
 
 export function base64ToBlob(base64, mime) {
   const binary = atob(String(base64 ?? ''));
@@ -12,10 +12,6 @@ export function cloneMessages(messages) {
   return JSON.parse(JSON.stringify(messages));
 }
 
-function messagesMatch(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
 export function messageChangeOps(baseline, current) {
   const base = Array.isArray(baseline) ? baseline : [];
   const next = Array.isArray(current) ? current : [];
@@ -24,7 +20,7 @@ export function messageChangeOps(baseline, current) {
     const ops = [];
     let start = -1;
     for (let index = 0; index < base.length; index += 1) {
-      const changed = !messagesMatch(base[index], next[index]);
+      const changed = !deepEqual(base[index], next[index]);
       if (changed && start === -1) start = index;
       if (!changed && start !== -1) {
         ops.push({ index: start, delete: index - start, insert: next.slice(start, index) });
@@ -38,14 +34,14 @@ export function messageChangeOps(baseline, current) {
   }
 
   let prefix = 0;
-  while (prefix < base.length && prefix < next.length && messagesMatch(base[prefix], next[prefix])) {
+  while (prefix < base.length && prefix < next.length && deepEqual(base[prefix], next[prefix])) {
     prefix += 1;
   }
   let suffix = 0;
   while (
     suffix < base.length - prefix
     && suffix < next.length - prefix
-    && messagesMatch(base[base.length - 1 - suffix], next[next.length - 1 - suffix])
+    && deepEqual(base[base.length - 1 - suffix], next[next.length - 1 - suffix])
   ) {
     suffix += 1;
   }

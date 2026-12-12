@@ -153,6 +153,20 @@ async function readJsonOrSend(request, response) {
   }
 }
 
+function methodNotAllowed(response) {
+  sendJson(response, 405, { error: 'Method not allowed' });
+  return true;
+}
+
+async function respondJson(response, work, options = {}) {
+  try {
+    sendJson(response, options.status ?? 200, await work());
+  } catch (error) {
+    (options.onError ?? sendError)(response, error);
+  }
+  return true;
+}
+
 async function readBytesOrSend(request, response, limit, tooLargeMessage) {
   try {
     return { ok: true, body: await readBody(request, limit) };
@@ -402,8 +416,7 @@ async function handleTrashRoutes(request, response, pathname) {
 
   if (listMatch) {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const params = new URL(request.url, 'http://localhost').searchParams;
     sendJson(response, 200, await queryDeletedCharacters(user, {
@@ -421,8 +434,7 @@ async function handleTrashRoutes(request, response, pathname) {
 
   if (avatarMatch) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     try {
       const avatar = await readDeletedAvatar(user, record);
@@ -439,28 +451,17 @@ async function handleTrashRoutes(request, response, pathname) {
 
   if (restoreMatch) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
-    try {
-      sendJson(response, 200, await restoreDeletedCharacter(user, record));
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(response, () => restoreDeletedCharacter(user, record));
   }
 
   if (cardMatch) {
     if (request.method === 'GET') {
-      try {
-        sendJson(response, 200, { character: await getDeletedCharacterCard(user, record) });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, async () => ({ character: await getDeletedCharacterCard(user, record) }));
     }
     if (request.method === 'DELETE') {
-      try {
+      return respondJson(response, async () => {
         const deleted = await getDeletedCharacterCard(user, record);
         const purged = await purgeDeletedCharacter(user, record);
         try {
@@ -470,14 +471,10 @@ async function handleTrashRoutes(request, response, pathname) {
         } catch (error) {
           console.error('Failed to clean up group references', error);
         }
-        sendJson(response, 200, purged);
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+        return purged;
+      });
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   return false;
@@ -532,42 +529,29 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (archivedListMatch) {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const search = searchQueryOf(request);
-    try {
-      if (search) {
-        sendJson(response, 200, { matches: await searchChats(user, characterId, search, { archived: true }) });
-        return true;
-      }
-      sendJson(response, 200, { chats: await listArchivedChats(user, characterId) });
-    } catch (error) {
-      sendError(response, error);
+    if (search) {
+      return respondJson(response, async () => ({ matches: await searchChats(user, characterId, search, { archived: true }) }));
     }
-    return true;
+    return respondJson(response, async () => ({ chats: await listArchivedChats(user, characterId) }));
   }
 
   if (archivedRestoreMatch) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const name = decodePathPart(archivedRestoreMatch[2], response, 'Invalid chat name');
     if (name === null) return true;
-    try {
-      sendJson(response, 200, { chat: await restoreArchivedChatAggregate(user, characterId, name) });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(response, async () => ({ chat: await restoreArchivedChatAggregate(user, characterId, name) }));
   }
 
   if (archivedChatMatch) {
     if (request.method === 'GET') {
       const name = decodePathPart(archivedChatMatch[2], response, 'Invalid chat name');
       if (name === null) return true;
-      try {
+      return respondJson(response, async () => {
         const chat = await loadArchivedChat(user, characterId, name);
         let imageMetadata = {};
         try {
@@ -575,43 +559,27 @@ async function handleCharacterRoutes(request, response, pathname) {
         } catch (error) {
           console.error('Failed to load image metadata', error);
         }
-        sendJson(response, 200, { ...chat, archived: true, imageMetadata });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+        return { ...chat, archived: true, imageMetadata };
+      });
     }
     if (request.method !== 'DELETE') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const name = decodePathPart(archivedChatMatch[2], response, 'Invalid chat name');
     if (name === null) return true;
-    try {
-      sendJson(response, 200, await deleteArchivedChatAggregate(user, characterId, name));
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(response, () => deleteArchivedChatAggregate(user, characterId, name));
   }
 
   if (exportMatch) {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
-    try {
-      sendJson(response, 200, { card: await exportCharacterCard(user, characterId) });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(response, async () => ({ card: await exportCharacterCard(user, characterId) }));
   }
 
   if (metaMatch) {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const character = await getCharacterMeta(user, characterId);
     if (!character) {
@@ -641,8 +609,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       }
       return true;
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (avatarMatch) {
@@ -666,29 +633,17 @@ async function handleCharacterRoutes(request, response, pathname) {
         sendJson(response, 400, { error: 'Avatar image is empty' });
         return true;
       }
-      try {
-        sendJson(response, 200, await saveAvatar(user, characterId, body));
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, () => saveAvatar(user, characterId, body));
     }
     if (request.method === 'DELETE') {
-      try {
-        sendJson(response, 200, await removeAvatar(user, characterId));
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, () => removeAvatar(user, characterId));
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (imagesMatch) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const chatName = new URL(request.url, 'http://localhost').searchParams.get('chat') || '';
     let targetId = characterId;
@@ -703,13 +658,11 @@ async function handleCharacterRoutes(request, response, pathname) {
     const parsed = await readBytesOrSend(request, response, MAX_CHAT_IMAGE_BYTES, 'Image is too large');
     if (!parsed.ok) return true;
     const body = parsed.body;
-    try {
-      const image = await saveCharacterImage(user, targetId, body, request.headers['x-image-id']);
-      sendJson(response, 201, { image });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(
+      response,
+      async () => ({ image: await saveCharacterImage(user, targetId, body, request.headers['x-image-id']) }),
+      { status: 201 }
+    );
   }
 
   if (imageMatch) {
@@ -740,16 +693,10 @@ async function handleCharacterRoutes(request, response, pathname) {
     }
 
     if (request.method === 'DELETE') {
-      try {
-        sendJson(response, 200, await deleteCharacterImage(user, targetId, fileName));
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, () => deleteCharacterImage(user, targetId, fileName));
     }
 
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (cardMatch) {
@@ -761,23 +708,12 @@ async function handleCharacterRoutes(request, response, pathname) {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
       const body = parsed.body;
-      try {
-        sendJson(response, 200, { character: await updateCharacter(user, characterId, body) });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, async () => ({ character: await updateCharacter(user, characterId, body) }));
     }
     if (request.method === 'DELETE') {
-      try {
-        sendJson(response, 200, await deleteCharacter(user, characterId));
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, () => deleteCharacter(user, characterId));
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   let chatName = null;
@@ -788,8 +724,7 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   if (downloadMatch) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     let target;
     let content;
@@ -853,22 +788,17 @@ async function handleCharacterRoutes(request, response, pathname) {
         sendJson(response, 400, { error: 'Chat data must be an object' });
         return true;
       }
-      try {
+      return respondJson(response, async () => {
         const target = await resolveChatTarget(user, characterId, chatName);
-        sendJson(response, 200, { data: await mergeChatData(user, target.characterId, target.chatName, key, parsed.body.value) });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+        return { data: await mergeChatData(user, target.characterId, target.chatName, key, parsed.body.value) };
+      });
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (groupMatch) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
@@ -878,36 +808,29 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 400, { error: 'Character id is required' });
       return true;
     }
-    try {
+    return respondJson(response, async () => {
       const target = await resolveChatTarget(user, characterId, chatName);
-      sendJson(response, 200, await addGroupCharacter(user, target.characterId, target.chatName, addedId, {
+      return addGroupCharacter(user, target.characterId, target.chatName, addedId, {
         expectedRevision: body?.expectedRevision
-      }));
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+      });
+    });
   }
 
   if (groupMemberMatch) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
     const body = parsed.body;
     const removeId = decodePathPart(groupMemberMatch[3], response, 'Invalid character id');
     if (removeId === null) return true;
-    try {
+    return respondJson(response, async () => {
       const target = await resolveChatTarget(user, characterId, chatName);
-      sendJson(response, 200, await removeGroupCharacter(user, target.characterId, target.chatName, removeId, {
+      return removeGroupCharacter(user, target.characterId, target.chatName, removeId, {
         expectedRevision: body?.expectedRevision
-      }));
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+      });
+    });
   }
 
   if (chatMatch && request.method === 'PATCH') {
@@ -918,22 +841,14 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 400, { error: 'Invalid chat name' });
       return true;
     }
-    try {
+    return respondJson(response, async () => {
       const result = await renameGroupChat(user, characterId, chatName, body.name);
-      sendJson(response, 200, { chat: result.chat, group: { dummies: result.dummies } });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+      return { chat: result.chat, group: { dummies: result.dummies } };
+    });
   }
 
   if (chatMatch && request.method === 'DELETE') {
-    try {
-      sendJson(response, 200, await archiveChatAggregate(user, characterId, chatName));
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+    return respondJson(response, () => archiveChatAggregate(user, characterId, chatName));
   }
 
   if (listMatch && request.method === 'POST') {
@@ -944,7 +859,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendJson(response, 400, { error: 'Invalid chat data' });
       return true;
     }
-    try {
+    return respondJson(response, async () => {
       const chat = await createChat(user, characterId, body);
       if (groupMetadata(chat.header)) {
         try {
@@ -961,11 +876,8 @@ async function handleCharacterRoutes(request, response, pathname) {
           throw error;
         }
       }
-      sendJson(response, 201, { chat });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+      return { chat };
+    }, { status: 201 });
   }
 
   if (chatMatch && request.method === 'PUT') {
@@ -995,7 +907,7 @@ async function handleCharacterRoutes(request, response, pathname) {
         return true;
       }
     }
-    try {
+    return respondJson(response, async () => {
       const target = await resolveChatTarget(user, characterId, chatName);
       const saved = await saveChat(user, target.characterId, target.chatName, {
         header: body.header,
@@ -1005,37 +917,29 @@ async function handleCharacterRoutes(request, response, pathname) {
         force: body.force === true,
         ...(hasOps ? { ops: body.ops, baseCount: body.baseCount } : {})
       });
-      sendJson(response, 200, { revision: saved.revision, warnings: saved.warnings });
-    } catch (error) {
-      sendError(response, error);
-    }
-    return true;
+      return { revision: saved.revision, warnings: saved.warnings };
+    });
   }
 
   if (request.method !== 'GET') {
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (listMatch) {
     const search = searchQueryOf(request);
     if (search) {
-      try {
-        sendJson(response, 200, { matches: await searchChats(user, characterId, search) });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+      return respondJson(response, async () => ({ matches: await searchChats(user, characterId, search) }));
     }
-    const chats = await listChats(user, characterId);
-    sendJson(response, 200, {
-      chats: await decorateGroupChats(user, characterId, chats),
-      archivedCount: (await listArchivedChatFiles(user, characterId)).length
+    return respondJson(response, async () => {
+      const chats = await listChats(user, characterId);
+      return {
+        chats: await decorateGroupChats(user, characterId, chats),
+        archivedCount: (await listArchivedChatFiles(user, characterId)).length
+      };
     });
-    return true;
   }
 
-  try {
+  return respondJson(response, async () => {
     const target = await resolveChatTarget(user, characterId, chatName, { withChat: true });
     const chat = target.chat;
     let imageMetadata = {};
@@ -1054,16 +958,13 @@ async function handleCharacterRoutes(request, response, pathname) {
           || target.characterId
       }
       : null;
-    sendJson(response, 200, {
+    return {
       ...chat,
       ...(group ? { group } : {}),
       ...(groupSource ? { groupSource } : {}),
       imageMetadata
-    });
-  } catch (error) {
-    sendError(response, error);
-  }
-  return true;
+    };
+  });
 }
 
 function sendImagegenError(response, error) {
@@ -1075,63 +976,54 @@ function sendImagegenError(response, error) {
 async function handleImagegenRoutes(request, response, pathname) {
   if (pathname === '/api/imagegen/providers') {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const user = await requireUser(request, response);
     if (!user) return true;
-    sendJson(response, 200, { providers: await listImagegenProviders(user) });
-    return true;
+    return respondJson(response, async () => ({ providers: await listImagegenProviders(user) }));
   }
 
   if (pathname === '/api/imagegen/connections') {
     const user = await requireUser(request, response);
     if (!user) return true;
     if (request.method === 'GET') {
-      sendJson(response, 200, { connections: await listImagegenConnections(user) });
-      return true;
+      return respondJson(response, async () => ({ connections: await listImagegenConnections(user) }));
     }
     if (request.method === 'POST') {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
       const body = parsed.body;
-      try {
-        sendJson(response, 201, { connection: await createImagegenConnection(user, body) });
-      } catch (error) {
-        sendImagegenError(response, error);
-      }
-      return true;
+      return respondJson(
+        response,
+        async () => ({ connection: await createImagegenConnection(user, body) }),
+        { status: 201, onError: sendImagegenError }
+      );
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (pathname === '/api/imagegen/profiles') {
     const user = await requireUser(request, response);
     if (!user) return true;
     if (request.method === 'GET') {
-      sendJson(response, 200, { profiles: await listImagegenProfiles(user) });
-      return true;
+      return respondJson(response, async () => ({ profiles: await listImagegenProfiles(user) }));
     }
     if (request.method === 'POST') {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
       const body = parsed.body;
-      try {
-        sendJson(response, 201, { profile: await createImagegenProfile(user, body) });
-      } catch (error) {
-        sendImagegenError(response, error);
-      }
-      return true;
+      return respondJson(
+        response,
+        async () => ({ profile: await createImagegenProfile(user, body) }),
+        { status: 201, onError: sendImagegenError }
+      );
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (pathname === '/api/imagegen/generate') {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const user = await requireUser(request, response);
     if (!user) return true;
@@ -1165,48 +1057,34 @@ async function handleImagegenRoutes(request, response, pathname) {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
       const body = parsed.body;
-      try {
-        sendJson(response, 200, { connection: await updateImagegenConnection(user, name, body) });
-      } catch (error) {
-        sendImagegenError(response, error);
-      }
-      return true;
+      return respondJson(
+        response,
+        async () => ({ connection: await updateImagegenConnection(user, name, body) }),
+        { onError: sendImagegenError }
+      );
     }
     if (request.method === 'DELETE') {
-      try {
-        sendJson(response, 200, await deleteImagegenConnection(user, name));
-      } catch (error) {
-        sendImagegenError(response, error);
-      }
-      return true;
+      return respondJson(response, () => deleteImagegenConnection(user, name), { onError: sendImagegenError });
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (request.method === 'PUT') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
     const body = parsed.body;
-    try {
-      sendJson(response, 200, { profile: await updateImagegenProfile(user, name, body) });
-    } catch (error) {
-      sendImagegenError(response, error);
-    }
-    return true;
+    return respondJson(
+      response,
+      async () => ({ profile: await updateImagegenProfile(user, name, body) }),
+      { onError: sendImagegenError }
+    );
   }
 
   if (request.method === 'DELETE') {
-    try {
-      sendJson(response, 200, await deleteImagegenProfile(user, name));
-    } catch (error) {
-      sendImagegenError(response, error);
-    }
-    return true;
+    return respondJson(response, () => deleteImagegenProfile(user, name), { onError: sendImagegenError });
   }
 
-  sendJson(response, 405, { error: 'Method not allowed' });
-  return true;
+  return methodNotAllowed(response);
 }
 
 async function handleLlmRequestTypeRoutes(request, response, pathname) {
@@ -1219,8 +1097,7 @@ async function handleLlmRequestTypeRoutes(request, response, pathname) {
 
   if (listMatch) {
     if (request.method !== 'GET') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     sendJson(response, 200, await listLlmRequestTypes(user));
     return true;
@@ -1232,25 +1109,18 @@ async function handleLlmRequestTypeRoutes(request, response, pathname) {
   if (request.method === 'PUT') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    try {
-      sendJson(response, 200, await saveLlmRequestRoute(user, id, parsed.body));
-    } catch (error) {
-      sendProviderError(response, error);
-    }
-    return true;
+    return respondJson(
+      response,
+      () => saveLlmRequestRoute(user, id, parsed.body),
+      { onError: sendProviderError }
+    );
   }
 
   if (request.method === 'DELETE') {
-    try {
-      sendJson(response, 200, await deleteLlmRequestRoute(user, id));
-    } catch (error) {
-      sendProviderError(response, error);
-    }
-    return true;
+    return respondJson(response, () => deleteLlmRequestRoute(user, id), { onError: sendProviderError });
   }
 
-  sendJson(response, 405, { error: 'Method not allowed' });
-  return true;
+  return methodNotAllowed(response);
 }
 
 async function handleProviderRoutes(request, response, pathname) {
@@ -1267,49 +1137,34 @@ async function handleProviderRoutes(request, response, pathname) {
 
   if (action) {
     if (request.method !== 'POST') {
-      sendJson(response, 405, { error: 'Method not allowed' });
-      return true;
+      return methodNotAllowed(response);
     }
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
     const body = parsed.body;
-    try {
-      if (action === 'models') {
-        sendJson(response, 200, await listProviderModels(user, id, body));
-      } else if (action === 'template') {
-        sendJson(response, 200, await probeProviderTemplate(user, id));
-      } else {
-        sendJson(response, 200, await testProviderConnection(user, id, body));
-      }
-    } catch (error) {
-      sendProviderError(response, error);
-    }
-    return true;
+    return respondJson(response, async () => {
+      if (action === 'models') return listProviderModels(user, id, body);
+      if (action === 'template') return probeProviderTemplate(user, id);
+      return testProviderConnection(user, id, body);
+    }, { onError: sendProviderError });
   }
 
   if (request.method === 'PUT') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
     const body = parsed.body;
-    try {
-      sendJson(response, 200, { provider: await saveProvider(user, id, body) });
-    } catch (error) {
-      sendProviderError(response, error);
-    }
-    return true;
+    return respondJson(
+      response,
+      async () => ({ provider: await saveProvider(user, id, body) }),
+      { onError: sendProviderError }
+    );
   }
 
   if (request.method === 'DELETE') {
-    try {
-      sendJson(response, 200, await deleteProvider(user, id));
-    } catch (error) {
-      sendProviderError(response, error);
-    }
-    return true;
+    return respondJson(response, () => deleteProvider(user, id), { onError: sendProviderError });
   }
 
-  sendJson(response, 405, { error: 'Method not allowed' });
-  return true;
+  return methodNotAllowed(response);
 }
 
 async function handleInstructTemplateRoutes(request, response, pathname) {
@@ -1318,60 +1173,50 @@ async function handleInstructTemplateRoutes(request, response, pathname) {
 
   if (pathname === '/api/instruct-templates') {
     if (request.method === 'GET') {
-      try {
+      return respondJson(response, async () => {
         const templates = await listInstructTemplates(user);
         const active = await loadActiveInstructTemplateId(user);
-        sendJson(response, 200, { templates, active });
-      } catch (error) {
-        sendError(response, error);
-      }
-      return true;
+        return { templates, active };
+      });
     }
     if (request.method === 'PUT') {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      try {
-        const active = await saveActiveInstructTemplate(user, parsed.body.active || '');
-        sendJson(response, 200, { active });
-      } catch (error) {
-        sendError(response, error, 400);
-      }
-      return true;
+      return respondJson(
+        response,
+        async () => ({ active: await saveActiveInstructTemplate(user, parsed.body.active || '') }),
+        { onError: (res, error) => sendError(res, error, 400) }
+      );
     }
     if (request.method === 'POST') {
       const parsed = await readJsonOrSend(request, response);
       if (!parsed.ok) return true;
-      try {
-        const body = parsed.body;
-        const template = await saveInstructTemplate(user, body.template, body.originalId || '');
-        sendJson(response, 200, { template });
-      } catch (error) {
-        sendError(response, error, 400);
-      }
-      return true;
+      const body = parsed.body;
+      return respondJson(
+        response,
+        async () => ({ template: await saveInstructTemplate(user, body.template, body.originalId || '') }),
+        { onError: (res, error) => sendError(res, error, 400) }
+      );
     }
-    sendJson(response, 405, { error: 'Method not allowed' });
-    return true;
+    return methodNotAllowed(response);
   }
 
   if (request.method === 'POST' && pathname === '/api/instruct-templates/import') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    try {
-      const body = parsed.body;
-      const template = await importInstructTemplate(user, body.data, body.fileName || '');
-      sendJson(response, 200, { template });
-    } catch (error) {
-      sendError(response, error, 400);
-    }
-    return true;
+    const body = parsed.body;
+    return respondJson(
+      response,
+      async () => ({ template: await importInstructTemplate(user, body.data, body.fileName || '') }),
+      { onError: (res, error) => sendError(res, error, 400) }
+    );
   }
 
   if (request.method === 'POST' && pathname === '/api/instruct-templates/preview') {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return true;
-    try {
-      const body = parsed.body;
+    const body = parsed.body;
+    return respondJson(response, async () => {
       const template = normalizeInstructTemplate(body.template);
       const messages = Array.isArray(body.messages) ? body.messages : [];
       const prompt = renderInstructPrompt(messages, template, {
@@ -1384,11 +1229,8 @@ async function handleInstructTemplateRoutes(request, response, pathname) {
         userName: typeof body.userName === 'string' ? body.userName : '',
         group: body.group === true
       });
-      sendJson(response, 200, { prompt, stops });
-    } catch (error) {
-      sendError(response, error, 400);
-    }
-    return true;
+      return { prompt, stops };
+    }, { onError: (res, error) => sendError(res, error, 400) });
   }
 
   const match = pathname.match(/^\/api\/instruct-templates\/([^/]+)$/);
@@ -1397,27 +1239,20 @@ async function handleInstructTemplateRoutes(request, response, pathname) {
   if (id === null) return true;
 
   if (request.method === 'GET') {
-    try {
+    return respondJson(response, async () => {
       const template = await loadInstructTemplate(user, id);
-      sendJson(response, 200, { template: exportInstructTemplate(template), id: template.id, name: template.name, builtin: template.builtin });
-    } catch (error) {
-      sendError(response, error, 404);
-    }
-    return true;
+      return { template: exportInstructTemplate(template), id: template.id, name: template.name, builtin: template.builtin };
+    }, { onError: (res, error) => sendError(res, error, 404) });
   }
 
   if (request.method === 'DELETE') {
-    try {
+    return respondJson(response, async () => {
       await deleteInstructTemplate(user, id);
-      sendJson(response, 200, { ok: true });
-    } catch (error) {
-      sendError(response, error, 400);
-    }
-    return true;
+      return { ok: true };
+    }, { onError: (res, error) => sendError(res, error, 400) });
   }
 
-  sendJson(response, 405, { error: 'Method not allowed' });
-  return true;
+  return methodNotAllowed(response);
 }
 
 async function serveStyles(request, response) {

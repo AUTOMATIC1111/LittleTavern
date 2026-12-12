@@ -4,7 +4,7 @@ import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
 import { findSettingField } from '../setting-fields.js';
-import { formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
+import { extractExtraParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
 import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 import { clampNumericUiSetting } from '../ui-settings-schema.js';
 
@@ -227,13 +227,7 @@ export const quickSettingsMethods = {
     this.quickDrafts = drafts;
   },
   quickProviderExtras(provider) {
-    const known = new Set((this.quickActiveBackend?.requestParameters || []).map(field => field.name));
-    const params = isPlainObject(provider?.defaultParams) ? provider.defaultParams : {};
-    const extras = {};
-    for (const [key, value] of Object.entries(params)) {
-      if (!known.has(key)) extras[key] = value;
-    }
-    return extras;
+    return extractExtraParameters(provider?.defaultParams, this.quickActiveBackend?.requestParameters);
   },
   quickExtraInvalid(entry) {
     return !parseExtraParameters(this.quickDraftEditorValue(entry)).ok;

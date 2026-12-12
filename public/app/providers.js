@@ -3,8 +3,20 @@ import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../fo
 import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { quickParamPinId } from '../quick-settings.js';
-import { cloneParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parametersObject, parseExtraParameters } from '../request-parameters.js';
+import { cloneParameters, extractExtraParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parametersObject, parseExtraParameters } from '../request-parameters.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
+
+function resetProviderEditorState(vm) {
+  vm.providerApiKeyDirty = false;
+  vm.providerApiKeyCommitted = false;
+  vm.providerApiKeyLastCommitted = '';
+  vm.providerApiKeyVersion = 0;
+  vm.resetProviderParameterDrafts();
+  vm.providerTesting = false;
+  vm.providerTestResult = null;
+  vm.providerTestError = '';
+  vm.providerError = '';
+}
 
 export const providersMethods = {
   providerParamsChanged(raw, stored) {
@@ -65,15 +77,7 @@ export const providersMethods = {
   startNewProvider() {
     this.providerOriginalId = null;
     this.providerForm = emptyProviderForm();
-    this.providerApiKeyDirty = false;
-    this.providerApiKeyCommitted = false;
-    this.providerApiKeyLastCommitted = '';
-    this.providerApiKeyVersion = 0;
-    this.resetProviderParameterDrafts();
-    this.providerTesting = false;
-    this.providerTestResult = null;
-    this.providerTestError = '';
-    this.providerError = '';
+    resetProviderEditorState(this);
   },
   editProvider(provider) {
     const backend = this.backends.find(item => item.id === (provider.type || 'generic'));
@@ -93,15 +97,7 @@ export const providersMethods = {
       timeoutSeconds: timeoutSecondsFromMs(provider.timeoutMs),
       clearApiKey: false
     };
-    this.providerApiKeyDirty = false;
-    this.providerApiKeyCommitted = false;
-    this.providerApiKeyLastCommitted = '';
-    this.providerApiKeyVersion = 0;
-    this.resetProviderParameterDrafts();
-    this.providerTesting = false;
-    this.providerTestResult = null;
-    this.providerTestError = '';
-    this.providerError = '';
+    resetProviderEditorState(this);
   },
   selectProviderConnection(provider) {
     this.editProvider(provider);
@@ -196,12 +192,7 @@ export const providersMethods = {
     this.providerParameterDrafts = drafts;
   },
   providerParameterExtras(params = this.providerParamsObject()) {
-    const known = new Set(this.providerParameterFields.map(field => field.name));
-    const extras = {};
-    for (const [key, value] of Object.entries(params)) {
-      if (!known.has(key)) extras[key] = value;
-    }
-    return extras;
+    return extractExtraParameters(params, this.providerParameterFields);
   },
   providerExtraDraftRecord() {
     if (this.providerExtraDraft === null) return null;

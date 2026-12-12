@@ -1,5 +1,5 @@
 import { api as httpApi } from '../http.js';
-import { downloadBlob } from '../card-export.js';
+import { downloadBlob } from '../download.js';
 import { deriveInstructStops, emptyInstructTemplate, instructPromptNames, normalizeInstructTemplate, renderInstructPromptSections } from '../instruct-template.js';
 
 function cloneTemplate(value) {

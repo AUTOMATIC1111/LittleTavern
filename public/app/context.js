@@ -17,6 +17,7 @@ import {
   serializeContextTemplate,
   stripManagedBlockDefaults
 } from '../context.js';
+import { downloadBlob } from '../download.js';
 import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
 import {
   contextBlocks as registeredContextBlocks,
@@ -715,14 +716,7 @@ export const contextMethods = {
     const doc = stripManagedBlockDefaults(this.contextDoc, kind => this.contextBlockDefinition(kind));
     const template = serializeContextTemplate(doc, this.contextNameDraft);
     const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = contextFileName(this.contextNameDraft);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    downloadBlob(blob, contextFileName(this.contextNameDraft));
   },
   resolveLifecyclePrompt(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);

@@ -1,3 +1,5 @@
+import { downloadBlob } from './download.js';
+
 const CODE_EXTENSIONS = {
   javascript: 'js',
   jsx: 'jsx',
@@ -66,14 +68,7 @@ async function writeClipboard(text) {
 }
 
 function downloadText(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), filename);
 }
 
 function markCopied(button) {

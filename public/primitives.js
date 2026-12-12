@@ -2,6 +2,10 @@ export function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+export function deepEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 export function reasoningOf(message) {
   const extra = message?.extra;
   if (!extra) return '';

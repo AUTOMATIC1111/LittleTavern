@@ -53,7 +53,7 @@ import { defineSettings } from './settings-definition.js';
 import { requireLlmRequestType } from './llm-request-types.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
-import { runGenerationRounds } from './generation-runner.js';
+import { createGenerationState, runGenerationRounds } from './generation-runner.js';
 import {
   registerActionButton,
   registerAnchor,
@@ -1183,20 +1183,7 @@ export const api = Object.freeze({
         if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;
       }
 
-      const state = {
-        model: null,
-        usage: null,
-        usageTotal: null,
-        usageRounds: 0,
-        startUsage: null,
-        timings: null,
-        timingsTotal: null,
-        timingRounds: 0,
-        startTimings: null,
-        finishReason: null,
-        logprobs: [],
-        images: []
-      };
+      const state = createGenerationState();
       const toolMap = new Map(registeredTools.map(tool => [tool.name || tool.id, tool]));
       const snapshot = () => ({
         model: state.model,

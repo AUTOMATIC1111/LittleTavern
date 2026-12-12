@@ -2,34 +2,35 @@ import { computed, reactive, shallowRef } from 'vue';
 import { api as httpApi } from './http.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { clone, defaultFor, fieldDefaults, hasOwn, uniqueName } from './imagegen-helpers.js';
+import { deepEqual } from './primitives.js';
 import { extensionPinId } from './quick-settings.js';
 import { coerceFieldValue, registerSettingFields, setValueAtPath, valueAtPath } from './setting-fields.js';
 
 export const IMAGEGEN_PROFILE_PIN_OWNER = 'imagegen-profiles';
 
-export const imagegenProfileEditor = reactive({
-  providers: [],
-  connections: [],
-  profiles: [],
-  selectedName: '',
-  originalName: '',
-  draftName: '',
-  draft: null,
-  loaded: false,
-  loading: true,
-  saving: false,
-  deleting: false,
-  error: ''
-});
+function initialEditorState() {
+  return {
+    providers: [],
+    connections: [],
+    profiles: [],
+    selectedName: '',
+    originalName: '',
+    draftName: '',
+    draft: null,
+    loaded: false,
+    loading: true,
+    saving: false,
+    deleting: false,
+    error: ''
+  };
+}
+
+export const imagegenProfileEditor = reactive(initialEditorState());
 
 const baseline = shallowRef(null);
 let loadPromise = null;
 let writeChain = Promise.resolve();
 let disposeFields = () => {};
-
-function same(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
 
 function providerMap() {
   return new Map(imagegenProfileEditor.providers.map(provider => [provider.id, provider]));
@@ -102,12 +103,12 @@ export function resetImagegenProfileBaseline() {
 }
 
 export function imagegenProfileHasChanges() {
-  return Boolean(baseline.value) && !same(snapshot(), baseline.value);
+  return Boolean(baseline.value) && !deepEqual(snapshot(), baseline.value);
 }
 
 export function imagegenProfileChanged(path) {
   if (!baseline.value) return false;
-  return !same(valueAtPath(snapshot(), path), valueAtPath(baseline.value, path));
+  return !deepEqual(valueAtPath(snapshot(), path), valueAtPath(baseline.value, path));
 }
 
 function paramsPayload(provider, params) {
@@ -226,7 +227,7 @@ export const imagegenProfileSettings = {
     if (!field) return false;
     const coerced = coerceFieldValue(field, raw);
     if (coerced === undefined) return false;
-    if (same(valueAtPath(draft, path), coerced)) return false;
+    if (deepEqual(valueAtPath(draft, path), coerced)) return false;
     return setValueAtPath(draft, path, coerced);
   },
   changed(path) {
@@ -362,7 +363,7 @@ async function commitPathNow(path) {
       setValueAtPath(refreshed.draft, path, savedValue);
       baseline.value = refreshed;
     }
-    if (!same(valueAtPath(draft, path), savedValue)) setValueAtPath(draft, path, savedValue);
+    if (!deepEqual(valueAtPath(draft, path), savedValue)) setValueAtPath(draft, path, savedValue);
     refreshImagegenStatus({ force: true }).catch(() => {});
     return true;
   } catch (error) {
@@ -460,18 +461,5 @@ export function resetImagegenProfileEditor() {
   writeChain = Promise.resolve();
   loadPromise = null;
   baseline.value = null;
-  Object.assign(imagegenProfileEditor, {
-    providers: [],
-    connections: [],
-    profiles: [],
-    selectedName: '',
-    originalName: '',
-    draftName: '',
-    draft: null,
-    loaded: false,
-    loading: true,
-    saving: false,
-    deleting: false,
-    error: ''
-  });
+  Object.assign(imagegenProfileEditor, initialEditorState());
 }

@@ -14,6 +14,7 @@ import {
   speakerChain,
   speakerToolSchema
 } from '../group-chat.js';
+import { downloadUrl } from '../download.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { extensionsReady } from '../extension-core/loader.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
@@ -731,12 +732,7 @@ export const chatMethods = {
   },
   downloadChat(chat) {
     if (!this.selectedCharacter) return;
-    const link = document.createElement('a');
-    link.href = httpApi.chatDownloadUrl(this.selectedCharacter.id, chat.name);
-    link.download = `${chat.name}.jsonl`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    downloadUrl(httpApi.chatDownloadUrl(this.selectedCharacter.id, chat.name), `${chat.name}.jsonl`);
   },
   triggerChatImport() {
     if (this.extensionBusy || this.fileImporting || !this.selectedCharacter) return;
