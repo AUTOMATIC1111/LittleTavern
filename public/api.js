@@ -952,12 +952,23 @@ export const api = Object.freeze({
      * Register a block that this extension needs in every context builder.
      * The app inserts it when missing, hides it when the extension is disabled,
      * and keeps the label, lock state, and modes in memory. Its id must use the
-     * extension.block format, for example autosuggest.nudge. When include is set,
-     * it receives { mode, chat, characterName, userName } and the block is left
-     * out of a prompt when it returns false. When inactive is set, it returns
-     * an empty string while active or a short reason while inactive; the reason
-     * is shown after the block label and the block is dimmed.
-     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, legacyTexts?: string[], order?: number}} block
+     * extension.block format, for example autosuggest.nudge. The include and render
+     * callbacks receive { mode, inspect, chat, targetMessage, targetIndex,
+     * characterName, userName }; the block is left out of a prompt when include
+     * returns false. When render is set, it also receives the block as its second
+     * argument and its return value replaces the stored block text at prompt build
+     * time. Set wrapper to show editable text before and after the block text, with
+     * before and after as their defaults, and mergeText to hide the middle text
+     * field. Pass item to show one more framed group for a repeated entry: its before
+     * and after wrap every occurrence and its label names the group. A place of start
+     * inserts a missing block at the top of the layout, afterFirst places it after the
+     * first block, and the default inserts it before the user input. legacyTexts lists
+     * old default texts that are replaced by text on load; never include the current
+     * default text.
+     * When inactive is set, it returns an empty string while active or a short
+     * reason while inactive; the reason is shown after the block label and the
+     * block is dimmed.
+     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, legacyTexts?: string[], order?: number}} block
      * @returns {() => void} Unregister function.
      */
     registerBlock(block) {

@@ -88,59 +88,6 @@
       <textarea v-autosize v-model="contextDoc.groupCharacterMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
     </div>
   </article>
-  <article v-if="contextDoc.macroDefinitionsMessage" class="context-prompt" :class="{ 'changed-field': contextMacroDefinitionsMessageChanged() }">
-    <div class="context-handle">
-      <toggle-pill
-        :model-value="contextDoc.macroDefinitionsMessage.enabled === true"
-        title-on="Use these wrappers"
-        title-off="Use the default wrappers"
-        @update:model-value="toggleContextMacroDefinitions"
-      ></toggle-pill>
-    </div>
-    <div class="context-prompt-main">
-      <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps the generated inline macro definitions. Use {{macro_example}} where the shortest example should appear. Every single macro is inserted between these texts.">Macro definitions</span>
-        <icon-button
-          icon="icon-refresh"
-          label="Revert to default"
-          class="is-sm context-revert"
-          v-if="contextMacroDefinitionsRevertable()"
-          @click="revertMacroDefinitions"
-        ></icon-button>
-        <span class="spacer"></span>
-        <segmented-control :model-value="contextDoc.macroDefinitionsMessage.role" :options="contextRoleOptions" label="Macro definitions role" title="Role used for the macro definitions block" @update:model-value="setContextMacroDefinitionsField('role', $event)" small></segmented-control>
-      </div>
-      <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroDefinitionsField('before', $event.target.value)"></textarea>
-      <div class="context-system-message-label">Generated macro definitions</div>
-      <textarea v-autosize :value="contextDoc.macroDefinitionsMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after" @input="setContextMacroDefinitionsField('after', $event.target.value)"></textarea>
-    </div>
-  </article>
-  <article v-if="contextDoc.macroMessage" class="context-prompt" :class="{ 'changed-field': contextMacroMessageChanged() }">
-    <div class="context-handle">
-      <toggle-pill
-        :model-value="contextDoc.macroMessage.enabled === true"
-        title-on="Use this wrapper"
-        title-off="Use the default wrapper"
-        @update:model-value="toggleContextMacroMessage"
-      ></toggle-pill>
-    </div>
-    <div class="context-prompt-main">
-      <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps each generated macro definition. The role comes from Macro definitions.">Single macro definition</span>
-        <icon-button
-          icon="icon-refresh"
-          label="Revert to default"
-          class="is-sm context-revert"
-          v-if="contextMacroMessageRevertable()"
-          @click="revertMacroMessage"
-        ></icon-button>
-        <span class="spacer"></span>
-      </div>
-      <textarea v-autosize :value="contextDoc.macroMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before" @input="setContextMacroMessageField('before', $event.target.value)"></textarea>
-      <div class="context-system-message-label">Single macro entry</div>
-      <textarea v-autosize :value="contextDoc.macroMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after" @input="setContextMacroMessageField('after', $event.target.value)"></textarea>
-    </div>
-  </article>
   <extension-anchor name="context.prompts.after"></extension-anchor>
 </div>
 </div>

@@ -1,8 +1,11 @@
 import {
   EMPTY_CONTINUATION_PROMPT,
   DEFAULT_GROUP_CHARACTER_MESSAGE,
+  DEFAULT_MACRO_DEFINITIONS_MESSAGE,
+  DEFAULT_MACRO_MESSAGE,
   GROUP_FIELD_ID,
   INLINE_DEFINITIONS_FIELD_ID,
+  MACRO_BLOCK_ID,
   buildPersonaText,
   fieldCategory,
   fieldValue,
@@ -15,7 +18,7 @@ import { normalizeMergeSettings } from './merge-settings.js';
 import { activateLorebook } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH } from './ui-settings-schema.js';
-import { parseInlineToolCalls } from './inline-tools.js';
+import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
 import { resolveSpeaker, speakerToolSchema } from './group-chat.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
@@ -533,7 +536,10 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const deferred = [];
   const defer = preHistory => (!allowDisruptive && preHistory ? deferred : null);
   const inlineDefinitions = Array.isArray(options.inlineDefinitions) ? options.inlineDefinitions : [];
+  const inlineTools = Array.isArray(options.inlineTools) ? options.inlineTools : [];
+  const functionTools = options.functionTools === true;
   const hasDefinitionsField = layout.blocks.some(block => block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID);
+  const hasMacrosBlock = layout.blocks.some(block => block.kind === MACRO_BLOCK_ID);
   let definitionsPlaced = false;
 
   const pushInlineDefinitions = () => {
@@ -546,6 +552,13 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
       pushRendered(rendered, { role, content: text }, true);
       segments.push({ category: 'extension', text });
     }
+    if (!hasMacrosBlock) {
+      const text = run.resolve(generateInlineToolDefinitions(inlineTools, { functionTools }));
+      if (text.trim()) {
+        pushRendered(rendered, { role: 'system', content: text }, true);
+        segments.push({ category: 'extension', text });
+      }
+    }
   };
 
   if (!hasDefinitionsField) pushInlineDefinitions();
@@ -557,6 +570,27 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
 
     if (block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) {
       pushInlineDefinitions();
+      continue;
+    }
+
+    if (block.kind === MACRO_BLOCK_ID) {
+      const text = generateInlineToolDefinitions(inlineTools, {
+        functionTools,
+        macroDefinitions: {
+          before: typeof block.before === 'string' ? block.before : DEFAULT_MACRO_DEFINITIONS_MESSAGE.before,
+          after: typeof block.after === 'string' ? block.after : DEFAULT_MACRO_DEFINITIONS_MESSAGE.after
+        },
+        macroMessage: {
+          before: typeof block.itemBefore === 'string' ? block.itemBefore : DEFAULT_MACRO_MESSAGE.before,
+          after: typeof block.itemAfter === 'string' ? block.itemAfter : DEFAULT_MACRO_MESSAGE.after
+        }
+      });
+      const content = substitute(text, name, userName, run);
+      if (content.trim()) {
+        const role = MERGE_ROLES.has(block.role) ? block.role : 'system';
+        pushRendered(rendered, { role, content }, true);
+        segments.push({ category: 'extension', text: content });
+      }
       continue;
     }
 

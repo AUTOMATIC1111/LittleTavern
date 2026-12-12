@@ -1060,3 +1060,52 @@ test('refuses LLM requests without a declared request type', async () => {
     assert.ok(catalog.json.requestTypes.some(row => row.id === 'compaction'));
   });
 });
+
+test('serves the bookquotes author, passage, and refresh routes', async () => {
+  const booksRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-'));
+  const server = await startServer({ env: { TAVERN_BOOKQUOTES_BOOKS: booksRoot } });
+  try {
+    const authorRoot = path.join(booksRoot, 'Ursula K. Le Guin');
+    await fs.mkdir(authorRoot);
+    const lines = Array.from({ length: 20 }, (_, index) => (
+      `line${index} ${Array.from({ length: 20 }, (_, word) => `word${index}_${word}`).join(' ')}`
+    ));
+    await fs.writeFile(path.join(authorRoot, 'A Wizard of Earthsea.txt'), lines.join('\n'));
+
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Bookquotes' } });
+    assert.equal(user.status, 201);
+
+    const authors = await api(server, '/api/extensions/bookquotes/authors', { cookie: user.cookie });
+    assert.equal(authors.status, 200);
+    assert.deepEqual(authors.json.authors, [{ name: 'Ursula K. Le Guin', books: 1 }]);
+
+    const passages = await api(server, '/api/extensions/bookquotes/passages', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { authors: ['Ursula K. Le Guin'], count: 1, words: 40, booksPerAuthor: 0, skipPercent: 0 }
+    });
+    assert.equal(passages.status, 200);
+    assert.equal(passages.json.passages.length, 1);
+    assert.ok(passages.json.passages[0].text.split(/\s+/).length >= 12);
+
+    const empty = await api(server, '/api/extensions/bookquotes/passages', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { authors: [], count: 1, words: 40 }
+    });
+    assert.equal(empty.status, 400);
+
+    const refreshed = await api(server, '/api/extensions/bookquotes/refresh', {
+      method: 'POST',
+      cookie: user.cookie
+    });
+    assert.equal(refreshed.status, 200);
+    assert.deepEqual(refreshed.json, { ok: true });
+
+    const exposed = await api(server, '/extensions/bookquotes/books/Ursula%20K.%20Le%20Guin/A%20Wizard%20of%20Earthsea.txt');
+    assert.equal(exposed.status, 404);
+  } finally {
+    await server.stop();
+    await fs.rm(booksRoot, { recursive: true, force: true });
+  }
+});

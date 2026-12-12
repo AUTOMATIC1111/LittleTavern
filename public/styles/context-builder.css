@@ -145,7 +145,7 @@
 }
 
 .context-block-title {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 5rem;
   padding: 0.28rem 0.4rem;
   font-size: 0.82rem;
@@ -229,6 +229,53 @@
 .context-fixed-label {
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+.context-block-prompt-note {
+  padding: 0.35rem 0.45rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.context-repeat {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0.5rem 0.55rem;
+  background: var(--surface-shade);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.context-repeat-label {
+  flex: 0 0 auto;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.context-repeat-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.context-repeat-value {
+  padding: 0.45rem 0.55rem;
+  background: var(--surface-input);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-style: italic;
 }
 
 .context-remove,

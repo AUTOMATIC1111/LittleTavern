@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  MAX_BOOKS_PER_AUTHOR,
+  MAX_PASSAGE_COUNT,
+  MAX_PASSAGE_WORDS,
+  MAX_SKIP_PERCENT,
+  MAX_TOTAL_WORDS,
+  MIN_PASSAGE_WORDS,
+  MIN_TOTAL_WORDS,
+  createBookPicker,
+  normalizeBooksPerAuthor,
+  normalizePassageCount,
+  normalizeSkipPercent,
+  normalizeTotalWords,
+  passageStart,
+  passageWords,
+  pickBooks,
+  samplePassage,
+  scanBooks,
+  takeWords,
+  wordCount
+} from '../books.js';
+
+function prose(words, label = 'word') {
+  return Array.from({ length: words }, (_, index) => `${label}${index}`).join(' ');
+}
+
+test('normalizes passage settings and the shared word budget', () => {
+  assert.equal(normalizePassageCount(0), 0);
+  assert.equal(normalizePassageCount(-5), 0);
+  assert.equal(normalizePassageCount(99), MAX_PASSAGE_COUNT);
+  assert.equal(normalizeTotalWords(1), MIN_TOTAL_WORDS);
+  assert.equal(normalizeTotalWords(99999), MAX_TOTAL_WORDS);
+  assert.equal(normalizeBooksPerAuthor(''), 0);
+  assert.equal(normalizeBooksPerAuthor(999), MAX_BOOKS_PER_AUTHOR);
+  assert.equal(normalizeSkipPercent(-5), 0);
+  assert.equal(normalizeSkipPercent(99), MAX_SKIP_PERCENT);
+  assert.equal(passageWords(360, 2), 180);
+  assert.equal(passageWords(360, 0), 0);
+  assert.equal(passageWords(40, 8), MIN_PASSAGE_WORDS);
+  assert.equal(passageWords(2000, 1), MAX_PASSAGE_WORDS);
+});
+
+test('takes a word budget while keeping line breaks', () => {
+  const text = 'One line here.\n\nSecond paragraph follows now.';
+  assert.equal(takeWords(text, 3), 'One line here.');
+  assert.match(takeWords(text, 6), /^One line here\.\n\nSecond paragraph/);
+  assert.equal(takeWords('   ', 2), '');
+});
+
+test('finds the start of a passage at the previous line break', () => {
+  const text = 'first line\nsecond line\nthird line';
+  const buffer = Buffer.from(text);
+  const position = buffer.indexOf('third');
+  const start = passageStart(buffer, position);
+  assert.equal(buffer.subarray(start, start + 10).toString('utf8'), 'third line');
+  assert.equal(passageStart(buffer, 2), 0);
+});
+
+test('samples a passage that begins at a line break and stops at the word budget', () => {
+  const lines = Array.from({ length: 20 }, (_, index) => `line${index} ${prose(30, `w${index}`)}`).join('\n');
+  const buffer = Buffer.from(lines);
+  const sample = samplePassage(buffer, 40, 0);
+  assert.ok(sample);
+  assert.ok(wordCount(sample.text) >= MIN_PASSAGE_WORDS);
+  assert.ok(wordCount(sample.text) <= 40);
+  assert.equal(sample.text.startsWith('line'), true);
+  assert.equal(buffer[sample.start - 1], sample.start === 0 ? undefined : 0x0a);
+});
+
+test('keeps samples out of the skipped book edges', () => {
+  const body = Array.from({ length: 40 }, (_, index) => `line${index} ${prose(20, `edge${index}`)}`).join('\n');
+  const buffer = Buffer.from(`START\n${body}\nEND`);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const sample = samplePassage(buffer, 30, 40);
+    if (!sample) continue;
+    assert.doesNotMatch(sample.text, /^START/);
+    assert.ok(wordCount(sample.text) >= MIN_PASSAGE_WORDS);
+  }
+});
+
+test('collapses the start range to one middle position at half skip', () => {
+  const body = Array.from({ length: 80 }, (_, index) => `line${index} ${prose(30, `half${index}`)}`).join('\n');
+  const buffer = Buffer.from(`START\n${body}\nEND`);
+  const middle = Math.floor(buffer.length / 2);
+  const expectedStart = passageStart(buffer, middle);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const sample = samplePassage(buffer, 40, 50);
+    assert.ok(sample);
+    assert.equal(sample.start, expectedStart);
+    assert.equal(wordCount(sample.text), 40);
+  }
+});
+
+test('restricts each author to the requested number of books', () => {
+  const books = ['a', 'b', 'c', 'd'].map(title => ({ title }));
+  assert.equal(pickBooks(books, 2).length, 2);
+  assert.equal(new Set(pickBooks(books, 5)).size, 4);
+  assert.equal(pickBooks(books, 0).length, 4);
+  assert.deepEqual(pickBooks([], 2), []);
+});
+
+test('draws distinct books before repeating any', () => {
+  const picker = createBookPicker(['a', 'b', 'c']);
+  const first = [picker(), picker(), picker()];
+  assert.equal(new Set(first).size, 3);
+  assert.ok(['a', 'b', 'c'].includes(picker()));
+  assert.equal(createBookPicker([])(), null);
+});
+
+test('scans author folders for text books', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-'));
+  try {
+    await fs.mkdir(path.join(root, 'Ursula K. Le Guin'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Ursula K. Le Guin', 'A Wizard of Earthsea.txt'), 'prose');
+    await fs.writeFile(path.join(root, 'Ursula K. Le Guin', 'notes.md'), 'skip');
+    await fs.mkdir(path.join(root, 'empty'), { recursive: true });
+    const authors = await scanBooks(root);
+    assert.deepEqual(authors.map(author => author.name), ['Ursula K. Le Guin']);
+    assert.deepEqual(authors[0].books.map(book => book.title), ['A Wizard of Earthsea']);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

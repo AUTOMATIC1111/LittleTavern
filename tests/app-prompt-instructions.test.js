@@ -151,6 +151,44 @@ test('prompt context view includes generation-only appended prompts', async () =
   }
 });
 
+test('renders a dynamic extension block during prompt assembly', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  const doc = createDefaultContext();
+  app.contextDoc = doc;
+  const modes = [];
+  let rendered = 'DYNAMIC ONE';
+  registerContextBlock({
+    id: 'test.dynamic',
+    label: 'Dynamic block',
+    text: 'STATIC',
+    role: 'system',
+    render(context) {
+      modes.push(context.mode);
+      return rendered;
+    }
+  });
+  app.ensureContextBlocks(doc);
+
+  try {
+    const first = await app.assemblePrompt({ mode: 'generation' });
+    assert.ok(first.messages.some(message => String(message.content).includes('DYNAMIC ONE')));
+    assert.equal(modes.at(-1), 'generation');
+
+    rendered = 'DYNAMIC TWO';
+    const second = await app.assemblePrompt({ mode: 'inspect' });
+    assert.ok(second.messages.some(message => String(message.content).includes('DYNAMIC TWO')));
+    assert.equal(modes.at(-1), 'generation');
+    assert.equal(doc.blocks.find(block => block.kind === 'test.dynamic').text, 'STATIC');
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('uses the default lifecycle prompt while the override is off', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
@@ -225,8 +263,12 @@ test('uses the macro definitions and single macro wrappers with their role', asy
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
   keepAdjacent(app);
-  doc.macroDefinitionsMessage = { enabled: true, before: '<Macros>\nCUSTOM INTRO\n\nWrite exactly like this:\n{{macro_example}}\n\n', after: '\nCUSTOM END\n</Macros>', role: 'assistant' };
-  doc.macroMessage = { enabled: true, before: '<Macro>\n', after: '\n</Macro>\n' };
+  const macroBlock = doc.blocks.find(block => block.kind === 'macros');
+  macroBlock.before = '<Macros>\nCUSTOM INTRO\n\nWrite exactly like this:\n{{macro_example}}\n\n';
+  macroBlock.after = '\nCUSTOM END\n</Macros>';
+  macroBlock.itemBefore = '<Macro>\n';
+  macroBlock.itemAfter = '\n</Macro>\n';
+  macroBlock.role = 'assistant';
   app.contextDoc = doc;
   app.toolsDraft = { inline_note: true };
   const unregister = registerTool({
@@ -260,15 +302,13 @@ test('uses the macro definitions and single macro wrappers with their role', asy
   }
 });
 
-test('uses the default macro wrappers while their overrides are off', async () => {
+test('uses the default macro wrappers from the macros block', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
   app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
   const doc = createDefaultContext();
   keepAdjacent(app);
-  doc.macroDefinitionsMessage = { enabled: false, before: '<Macros>\nCUSTOM OFF\n\n', after: '\nCUSTOM OFF END\n</Macros>', role: 'assistant' };
-  doc.macroMessage = { enabled: false, before: '<Macro>\nOFF\n', after: '\nOFF END\n</Macro>\n' };
   app.contextDoc = doc;
   app.toolsDraft = { inline_note: true };
   const unregister = registerTool({

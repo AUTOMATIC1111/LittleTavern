@@ -133,13 +133,12 @@ test('generates macro definitions only for inline tools', () => {
   assert.match(text, /<background>example<\/background>/);
   assert.match(text, /<move>\{"x":0,"y":0\}<\/move>/);
   assert.match(text, /<end_chat><\/end_chat>/);
-  assert.match(text, /Never use a JSON object for a one-value macro/);
+  assert.match(text, /Write each macro directly in your reply text in the form its example shows/);
   assert.match(text, /Prefer the inline macro form over the fallback function form/);
   assert.match(text, /All other tools cannot be used as macros because their results must be returned to you\. Call them as tools\./);
   assert.match(text, /background: Change the background\./);
-  assert.match(text, /move: Move somewhere\.\nExample: <move>\{"x":0,"y":0\}<\/move>\nArguments: \{"type":"object"/);
-  assert.doesNotMatch(text, /background: Change the background\.\nExample: <background>example<\/background>\nArguments:/);
-  assert.doesNotMatch(text, /end_chat: End the chat\.\nExample: <end_chat><\/end_chat>\nArguments:/);
+  assert.match(text, /move: Move somewhere\.\nExample: <move>\{"x":0,"y":0\}<\/move>/);
+  assert.doesNotMatch(text, /Arguments:/);
   assert.doesNotMatch(text, /lookup/);
 });
 

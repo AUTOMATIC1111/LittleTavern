@@ -1,0 +1,7 @@
+client.js: settings tab panel with author filter, selected chips, compact author grid, bottom passage preview, prefetched selection queue with a send flush, macro-guarded excerpt wrapping, the editable Bookquotes passages block with merged Style text, a repeated passage item group, default revert, and per-message recording for context inspection
+server.js: fixed extension books folder with an environment override for tests, cached author scan, per-selection book choice, byte-cached books, and random line-aligned passage sampling
+books.js: word-budget slicing, line-break passage starts, skip-edge random sampling, prose-safe settings normalization, book folder scanning, and book picking
+style.css: settings panel, compact author list and filter, selected chips, and preview styles
+tests/books.test.js: word slicing, line-break passage starts, skip-edge sampling, book limits, and author folder scanning
+tests/client.test.js: settings normalization, passage wrapping, macro guarding, selection keys, prompt and block registration, dynamic block rendering, send-flush readiness, and wrapper edits surviving context ensures
+tests/prompt.test.js: assembled prompt placement of the style instruction and the passage block

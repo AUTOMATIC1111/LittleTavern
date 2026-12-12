@@ -53,6 +53,7 @@ const LlmRoutingTable = (await import('../public/components/llm-routing.js')).de
 const ImagegenProfiles = (await import('../public/components/imagegen-profiles.js')).default;
 const ShortcutRecorder = (await import('../public/components/shortcut-recorder.js')).default;
 const PromptProgress = (await import('../public/components/prompt-progress.js')).default;
+const { PANEL_TEMPLATE: BookquotesPanelTemplate } = await import('../extensions/bookquotes/client.js');
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
 const templatesView = await readFile(new URL('../public/views/templates.html', import.meta.url), 'utf8');
@@ -69,6 +70,10 @@ test('compiles the generated settings component templates', () => {
   for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
     assert.doesNotThrow(() => compile(component.template));
   }
+});
+
+test('compiles the bookquotes settings panel', () => {
+  assert.doesNotThrow(() => compile(BookquotesPanelTemplate));
 });
 
 test('compiles the quick sidebar view', () => {

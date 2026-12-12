@@ -605,6 +605,37 @@ export function registerContextBlock(item) {
   if (item.inactive !== undefined && typeof item.inactive !== 'function') {
     throw new Error('Context block inactive must be a function');
   }
+  if (item.render !== undefined && typeof item.render !== 'function') {
+    throw new Error('Context block render must be a function');
+  }
+  if (item.wrapper !== undefined && typeof item.wrapper !== 'boolean') {
+    throw new Error('Context block wrapper must be a boolean');
+  }
+  if (item.mergeText !== undefined && typeof item.mergeText !== 'boolean') {
+    throw new Error('Context block mergeText must be a boolean');
+  }
+  if (item.item !== undefined) {
+    if (!item.item || typeof item.item !== 'object' || Array.isArray(item.item)) {
+      throw new Error('Context block item must be an object');
+    }
+    if (typeof item.item.label !== 'string' || !item.item.label.trim()) {
+      throw new Error('Context block item label is required');
+    }
+    for (const key of ['before', 'after', 'placeholder', 'tooltip']) {
+      if (item.item[key] !== undefined && typeof item.item[key] !== 'string') {
+        throw new Error(`Context block item ${key} must be a string`);
+      }
+    }
+  }
+  if (item.renderNote !== undefined && typeof item.renderNote !== 'string') {
+    throw new Error('Context block renderNote must be a string');
+  }
+  if (item.before !== undefined && typeof item.before !== 'string') {
+    throw new Error('Context block before must be a string');
+  }
+  if (item.after !== undefined && typeof item.after !== 'string') {
+    throw new Error('Context block after must be a string');
+  }
   if (item.legacyTexts !== undefined && (!Array.isArray(item.legacyTexts) || item.legacyTexts.some(text => typeof text !== 'string'))) {
     throw new Error('Context block legacyTexts must be an array of strings');
   }
@@ -615,6 +646,13 @@ export function registerContextBlock(item) {
     throw new Error(`Duplicate context block id: ${item.id}`);
   }
 
+  const blockItem = item.item ? {
+    label: item.item.label.trim(),
+    before: typeof item.item.before === 'string' ? item.item.before : '',
+    after: typeof item.item.after === 'string' ? item.item.after : '',
+    placeholder: typeof item.item.placeholder === 'string' ? item.item.placeholder.trim() : '',
+    tooltip: typeof item.item.tooltip === 'string' ? item.item.tooltip.trim() : ''
+  } : null;
   const block = {
     id: item.id,
     label: item.label.trim(),
@@ -624,9 +662,18 @@ export function registerContextBlock(item) {
     place: typeof item.place === 'string' && item.place ? item.place : 'beforeInput',
     requires: typeof item.requires === 'string' ? item.requires.trim() : '',
     removable: item.removable !== false,
+    wrapper: item.wrapper === true,
+    mergeText: item.mergeText === true,
+    before: typeof item.before === 'string' ? item.before : '',
+    after: typeof item.after === 'string' ? item.after : '',
+    item: blockItem,
+    itemBefore: blockItem ? blockItem.before : '',
+    itemAfter: blockItem ? blockItem.after : '',
+    renderNote: typeof item.renderNote === 'string' ? item.renderNote.trim() : '',
     modes: Array.isArray(item.modes) ? item.modes.slice() : [],
     include: typeof item.include === 'function' ? item.include : null,
     inactive: typeof item.inactive === 'function' ? item.inactive : null,
+    render: typeof item.render === 'function' ? item.render : null,
     legacyTexts: Array.isArray(item.legacyTexts) ? item.legacyTexts.slice() : [],
     order: Number.isFinite(item.order) ? item.order : 0
   };

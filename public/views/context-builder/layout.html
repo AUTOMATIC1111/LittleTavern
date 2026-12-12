@@ -24,8 +24,16 @@
       </div>
       <template v-else>
         <div class="context-block-head">
-          <span v-if="contextBlockIsExtension(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}{{ contextBlockStatus(block) ? ' - ' + contextBlockStatus(block) : '' }}</span>
+          <span v-if="contextBlockIsManaged(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}{{ contextBlockStatus(block) ? ' - ' + contextBlockStatus(block) : '' }}</span>
           <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
+          <icon-button
+            v-if="contextBlockRevertable(block)"
+            icon="icon-refresh"
+            label="Revert to default"
+            class="is-sm context-revert"
+            @click="revertContextBlockText(block)"
+          ></icon-button>
+          <span class="spacer" v-if="contextBlockIsManaged(block)"></span>
           <segmented-control v-if="contextBlockCanEditRole(block)" v-model="block.role" :options="contextRoleOptions" label="Role" small></segmented-control>
           <icon-button
             icon="icon-delete"
@@ -46,11 +54,28 @@
           <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
         </template>
         <template v-else>
-          <div v-if="block.kind === 'text' && block.role === 'assistant'" class="context-reasoning-row">
-            <textarea v-autosize v-model="block.reasoning" rows="1" class="context-block-text" placeholder="Reasoning" aria-label="Reasoning"></textarea>
-            <span v-if="contextBlockReasoningHint(block)" class="context-reasoning-hint" :title="contextBlockReasoningHint(block)" :aria-label="contextBlockReasoningHint(block)" role="note" tabindex="0">!</span>
-          </div>
-          <textarea v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
+          <template v-if="contextBlockHasWrapper(block)">
+            <textarea v-autosize v-model="block.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
+            <textarea v-if="!contextBlockMergeText(block)" v-autosize v-model="block.text" rows="1" class="context-block-text" placeholder="Text" :aria-label="contextBlockLabel(block)"></textarea>
+            <div v-if="contextBlockRendersPrompt(block) && contextBlockRenderNote(block)" class="context-block-prompt-note">{{ contextBlockRenderNote(block) }}</div>
+            <div v-if="contextBlockHasItem(block)" class="context-repeat" :title="'Repeated for every inserted ' + contextBlockItem(block).label.toLowerCase()">
+              <span class="context-repeat-label">{{ contextBlockItem(block).label }}</span>
+              <div class="context-repeat-body">
+                <textarea v-autosize v-model="block.itemBefore" rows="1" class="context-block-text" :title="contextBlockItem(block).tooltip || ''" :placeholder="'Text before ' + contextBlockItem(block).label.toLowerCase()" :aria-label="'Text before ' + contextBlockItem(block).label"></textarea>
+                <div class="context-repeat-value">{{ contextBlockItem(block).placeholder || 'Inserted ' + contextBlockItem(block).label.toLowerCase() }}</div>
+                <textarea v-autosize v-model="block.itemAfter" rows="1" class="context-block-text" :title="contextBlockItem(block).tooltip || ''" :placeholder="'Text after ' + contextBlockItem(block).label.toLowerCase()" :aria-label="'Text after ' + contextBlockItem(block).label"></textarea>
+              </div>
+            </div>
+            <textarea v-autosize v-model="block.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
+          </template>
+          <div v-else-if="contextBlockIsExtension(block) && contextBlockRendersPrompt(block)" class="context-block-prompt-note">Text is generated when the prompt is built. Edit the extension prompts in Prompt overrides.</div>
+          <template v-else>
+            <div v-if="block.kind === 'text' && block.role === 'assistant'" class="context-reasoning-row">
+              <textarea v-autosize v-model="block.reasoning" rows="1" class="context-block-text" placeholder="Reasoning" aria-label="Reasoning"></textarea>
+              <span v-if="contextBlockReasoningHint(block)" class="context-reasoning-hint" :title="contextBlockReasoningHint(block)" :aria-label="contextBlockReasoningHint(block)" role="note" tabindex="0">!</span>
+            </div>
+            <textarea v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
+          </template>
         </template>
       </template>
     </div>

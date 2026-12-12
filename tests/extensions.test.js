@@ -268,7 +268,7 @@ test('collects shared font declarations from installed extensions', async () => 
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'mcp', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'bookquotes', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'mcp', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 

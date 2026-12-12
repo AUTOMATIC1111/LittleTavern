@@ -8,7 +8,7 @@ export const MAX_BLOCK_LABEL = 120;
 export const MAX_LIFECYCLE_TEXT = 50000;
 export const MAX_BLOCKS = 200;
 
-export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input'];
+export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input', 'macros'];
 export const BLOCK_ROLES = ['system', 'user', 'assistant'];
 
 export const ROLE_OPTIONS = [
@@ -62,14 +62,13 @@ export const DEFAULT_GROUP_CHARACTER_MESSAGE = Object.freeze({
 });
 
 export const DEFAULT_MACRO_DEFINITIONS_MESSAGE = Object.freeze({
-  enabled: false,
   before: [
     '<Macros>',
     'You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.',
     '',
     'Write exactly like this:',
     '{{macro_example}}',
-    'Only the macros listed below are available. Write each macro directly in your reply text as <MACRO_NAME>value</MACRO_NAME> when it takes one value, or as <MACRO_NAME>{"key":value}</MACRO_NAME> when it takes several values. Never use a JSON object for a one-value macro. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.',
+    'Only the macros listed below are available. Write each macro directly in your reply text in the form its example shows. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.',
     'All other tools cannot be used as macros because their results must be returned to you. Call them as tools.',
     '',
     ''
@@ -79,10 +78,40 @@ export const DEFAULT_MACRO_DEFINITIONS_MESSAGE = Object.freeze({
 });
 
 export const DEFAULT_MACRO_MESSAGE = Object.freeze({
-  enabled: false,
   before: '<Macro>\n',
   after: '\n</Macro>\n'
 });
+
+export const MACRO_BLOCK_ID = 'macros';
+
+export const MACRO_BLOCK_DEFINITION = Object.freeze({
+  id: MACRO_BLOCK_ID,
+  label: 'Macro definitions',
+  description: 'Generated inline macro definitions.',
+  role: DEFAULT_MACRO_DEFINITIONS_MESSAGE.role,
+  text: '',
+  before: DEFAULT_MACRO_DEFINITIONS_MESSAGE.before,
+  after: DEFAULT_MACRO_DEFINITIONS_MESSAGE.after,
+  item: Object.freeze({
+    label: 'Macro',
+    before: DEFAULT_MACRO_MESSAGE.before,
+    after: DEFAULT_MACRO_MESSAGE.after,
+    placeholder: 'Inserted macro definition'
+  }),
+  itemBefore: DEFAULT_MACRO_MESSAGE.before,
+  itemAfter: DEFAULT_MACRO_MESSAGE.after,
+  wrapper: true,
+  mergeText: true,
+  removable: false,
+  place: 'afterFirst',
+  order: 0
+});
+
+export const CORE_BLOCK_DEFINITIONS = Object.freeze([MACRO_BLOCK_DEFINITION]);
+
+export function coreBlockDefinition(kind) {
+  return CORE_BLOCK_DEFINITIONS.find(block => block.id === kind) || null;
+}
 
 export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
   image_prompt_from_image: {
@@ -212,28 +241,6 @@ function normalizeGroupCharacterMessage(input) {
   };
 }
 
-const LEGACY_MACRO_DEFINITIONS_BEFORE = '<Macros>\nYou can include scene macros in your reply. A macro is a plain text tag that changes the scene state.\n\n';
-
-function normalizeMacroDefinitionsMessage(input) {
-  const source = isPlainObject(input) ? input : {};
-  const before = typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_MACRO_DEFINITIONS_MESSAGE.before;
-  return {
-    enabled: source.enabled === true,
-    before: before === LEGACY_MACRO_DEFINITIONS_BEFORE ? DEFAULT_MACRO_DEFINITIONS_MESSAGE.before : before,
-    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_MACRO_DEFINITIONS_MESSAGE.after,
-    role: ROLE_IDS.has(source.role) ? source.role : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role
-  };
-}
-
-function normalizeMacroMessage(input) {
-  const source = isPlainObject(input) ? input : {};
-  return {
-    enabled: source.enabled === true,
-    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_MACRO_MESSAGE.before,
-    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_MACRO_MESSAGE.after
-  };
-}
-
 export function createDefaultContext() {
   const prompts = {};
   for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
@@ -243,10 +250,9 @@ export function createDefaultContext() {
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
     groupCharacterMessage: { ...DEFAULT_GROUP_CHARACTER_MESSAGE },
-    macroDefinitionsMessage: { ...DEFAULT_MACRO_DEFINITIONS_MESSAGE },
-    macroMessage: { ...DEFAULT_MACRO_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT, reasoning: '' },
+      { id: MACRO_BLOCK_ID, kind: MACRO_BLOCK_ID, enabled: true, role: MACRO_BLOCK_DEFINITION.role, label: '', field: '', before: MACRO_BLOCK_DEFINITION.before, after: MACRO_BLOCK_DEFINITION.after, text: '', reasoning: '', itemBefore: MACRO_BLOCK_DEFINITION.itemBefore, itemAfter: MACRO_BLOCK_DEFINITION.itemAfter },
       { id: 'inline-definitions', kind: 'field', enabled: true, role: 'system', label: '', field: INLINE_DEFINITIONS_FIELD_ID, before: '', after: '', text: '' },
       { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
@@ -296,12 +302,29 @@ function normalizeBlock(block, usedIds) {
     normalized.before = '';
     normalized.after = '';
   }
-  if (kind === 'text' || kind === 'comment' || extensionKind) {
+  if (kind === 'text' || kind === 'comment') {
     normalized.field = '';
     normalized.before = '';
     normalized.after = '';
   }
+  if (extensionKind) {
+    normalized.field = '';
+    normalized.itemBefore = textValue(block.itemBefore, MAX_BLOCK_TEXT);
+    normalized.itemAfter = textValue(block.itemAfter, MAX_BLOCK_TEXT);
+  }
+  if (kind === MACRO_BLOCK_ID) {
+    normalized.field = '';
+    normalized.text = '';
+    normalized.reasoning = '';
+    normalized.itemBefore = textValue(block.itemBefore, MAX_BLOCK_TEXT);
+    normalized.itemAfter = textValue(block.itemAfter, MAX_BLOCK_TEXT);
+  }
   if (kind !== 'text') normalized.reasoning = '';
+  if (extensionKind || kind === MACRO_BLOCK_ID) {
+    for (const key of ['text', 'before', 'after', 'itemBefore', 'itemAfter']) {
+      if (typeof block[key] !== 'string') delete normalized[key];
+    }
+  }
   if (extensionKind) normalized.label = '';
   if (kind === 'field') {
     normalized.text = '';
@@ -415,11 +438,31 @@ export function normalizeContextDocument(input) {
     systemMessage: normalizeSystemMessage(source.systemMessage),
     lorebookMessage: normalizeLorebookMessage(source.lorebookMessage),
     groupCharacterMessage: normalizeGroupCharacterMessage(source.groupCharacterMessage),
-    macroDefinitionsMessage: normalizeMacroDefinitionsMessage(source.macroDefinitionsMessage),
-    macroMessage: normalizeMacroMessage(source.macroMessage),
     blocks,
     prompts
   };
+}
+
+export function stripManagedBlockDefaults(context, definitionFor) {
+  if (!context || !Array.isArray(context.blocks) || typeof definitionFor !== 'function') return context;
+  let changed = false;
+  const blocks = context.blocks.map(block => {
+    const definition = definitionFor(block?.kind);
+    if (!definition) return block;
+    const next = { ...block };
+    if (typeof definition.text === 'string' && next.text === definition.text) delete next.text;
+    if (definition.wrapper) {
+      if (typeof definition.before === 'string' && next.before === definition.before) delete next.before;
+      if (typeof definition.after === 'string' && next.after === definition.after) delete next.after;
+    }
+    if (definition.item) {
+      if (typeof definition.itemBefore === 'string' && next.itemBefore === definition.itemBefore) delete next.itemBefore;
+      if (typeof definition.itemAfter === 'string' && next.itemAfter === definition.itemAfter) delete next.itemAfter;
+    }
+    if (Object.keys(next).length !== Object.keys(block).length) changed = true;
+    return next;
+  });
+  return changed ? { ...context, blocks } : context;
 }
 
 export function serializeContextTemplate(context, name = '') {
@@ -431,8 +474,6 @@ export function serializeContextTemplate(context, name = '') {
     systemMessage: normalized.systemMessage,
     lorebookMessage: normalized.lorebookMessage,
     groupCharacterMessage: normalized.groupCharacterMessage,
-    macroDefinitionsMessage: normalized.macroDefinitionsMessage,
-    macroMessage: normalized.macroMessage,
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };

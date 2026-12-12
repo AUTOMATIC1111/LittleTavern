@@ -1,18 +1,19 @@
 import { api as httpApi } from '../http.js';
 import {
+  CORE_BLOCK_DEFINITIONS,
   DEFAULT_GROUP_CHARACTER_MESSAGE,
   DEFAULT_LOREBOOK_MESSAGE,
-  DEFAULT_MACRO_DEFINITIONS_MESSAGE,
-  DEFAULT_MACRO_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
   blockRequires,
   contextTemplateName,
+  coreBlockDefinition,
   createDefaultContext,
   isExtensionBlockKind,
   normalizeContextDocument,
   parseContextTemplate,
-  serializeContextTemplate
+  serializeContextTemplate,
+  stripManagedBlockDefaults
 } from '../context.js';
 import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
 import {
@@ -106,12 +107,6 @@ export const contextMethods = {
     if (!context.groupCharacterMessage || typeof context.groupCharacterMessage !== 'object') {
       context.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
     }
-    if (!context.macroDefinitionsMessage || typeof context.macroDefinitionsMessage !== 'object') {
-      context.macroDefinitionsMessage = { ...DEFAULT_MACRO_DEFINITIONS_MESSAGE };
-    }
-    if (!context.macroMessage || typeof context.macroMessage !== 'object') {
-      context.macroMessage = { ...DEFAULT_MACRO_MESSAGE };
-    }
     if (!context.prompts || typeof context.prompts !== 'object') {
       context.prompts = {};
     }
@@ -134,9 +129,10 @@ export const contextMethods = {
   },
   ensureContextBlocks(context) {
     if (!context || !Array.isArray(context.blocks)) return;
-    const definitions = registeredContextBlocks.slice().sort(byDeclaredOrder);
+    const definitions = [...CORE_BLOCK_DEFINITIONS, ...registeredContextBlocks].sort(byDeclaredOrder);
     for (const definition of definitions) {
-      const requires = definition.requires || definition.id.slice(0, definition.id.indexOf('.'));
+      const inferredRequires = definition.id.includes('.') ? definition.id.slice(0, definition.id.indexOf('.')) : '';
+      const requires = definition.requires || inferredRequires;
       const matches = context.blocks.filter(block => block.kind === definition.id || block.id === definition.id);
       if (matches.length > 1) {
         for (const block of matches.slice(1)) {
@@ -154,13 +150,38 @@ export const contextMethods = {
           current.after = '';
         }
         if (!current.requires) current.requires = requires;
-        if (typeof current.text === 'string' && definition.legacyTexts.includes(current.text)) {
+        if (typeof current.text === 'string' && Array.isArray(definition.legacyTexts) && definition.legacyTexts.includes(current.text)) {
           current.text = definition.text;
+          if (definition.wrapper) {
+            current.before = definition.before;
+            current.after = definition.after;
+          }
+          if (definition.item) {
+            current.itemBefore = definition.item.before;
+            current.itemAfter = definition.item.after;
+          }
+        }
+        if (definition.mergeText && current.text) {
+          current.before = `${current.before || definition.before || ''}${current.text}`;
+          current.text = '';
+          if (!current.after) current.after = definition.after;
+        }
+        if (definition.wrapper) {
+          if (typeof current.before !== 'string') current.before = definition.before;
+          if (typeof current.after !== 'string') current.after = definition.after;
+        }
+        if (typeof current.text !== 'string') current.text = definition.text;
+        if (definition.item) {
+          if (typeof current.itemBefore !== 'string') current.itemBefore = definition.itemBefore;
+          if (typeof current.itemAfter !== 'string') current.itemAfter = definition.itemAfter;
         }
         continue;
       }
       const inputIndex = context.blocks.findIndex(block => block.kind === 'input');
-      const insertAt = inputIndex === -1 ? context.blocks.length : inputIndex;
+      let insertAt;
+      if (definition.place === 'start') insertAt = 0;
+      else if (definition.place === 'afterFirst') insertAt = Math.min(1, context.blocks.length);
+      else insertAt = inputIndex === -1 ? context.blocks.length : inputIndex;
       let id = definition.id;
       let counter = 2;
       while (context.blocks.some(block => block.id === id)) {
@@ -174,24 +195,74 @@ export const contextMethods = {
         role: definition.role,
         label: '',
         field: '',
-        before: '',
-        after: '',
+        before: definition.wrapper ? definition.before : '',
+        after: definition.wrapper ? definition.after : '',
+        itemBefore: definition.item ? definition.item.before : '',
+        itemAfter: definition.item ? definition.item.after : '',
         text: definition.text,
         requires
       });
     }
   },
   contextBlockDefinition(kind) {
-    return registeredContextBlocks.find(block => block.id === kind) || null;
+    return coreBlockDefinition(kind) || registeredContextBlocks.find(block => block.id === kind) || null;
   },
   contextBlockIsExtension(block) {
     return isExtensionBlockKind(block?.kind);
+  },
+  contextBlockIsManaged(block) {
+    return this.contextBlockIsExtension(block) || Boolean(coreBlockDefinition(block?.kind));
   },
   contextBlockLabel(block) {
     return this.contextBlockDefinition(block?.kind)?.label || block?.label || '';
   },
   contextBlockDescription(block) {
     return this.contextBlockDefinition(block?.kind)?.description || '';
+  },
+  contextBlockRendersPrompt(block) {
+    return Boolean(this.contextBlockDefinition(block?.kind)?.render);
+  },
+  contextBlockHasWrapper(block) {
+    return Boolean(this.contextBlockDefinition(block?.kind)?.wrapper);
+  },
+  contextBlockRenderNote(block) {
+    return this.contextBlockDefinition(block?.kind)?.renderNote || '';
+  },
+  contextBlockHasItem(block) {
+    return Boolean(this.contextBlockDefinition(block?.kind)?.item);
+  },
+  contextBlockItem(block) {
+    return this.contextBlockDefinition(block?.kind)?.item || null;
+  },
+  contextBlockMergeText(block) {
+    return Boolean(this.contextBlockDefinition(block?.kind)?.mergeText);
+  },
+  contextBlockRevertable(block) {
+    const definition = this.contextBlockDefinition(block?.kind);
+    if (!definition) return false;
+    if (String(block.text ?? '') !== String(definition.text ?? '')) return true;
+    if (definition.wrapper) {
+      if (String(block.before ?? '') !== String(definition.before ?? '')) return true;
+      if (String(block.after ?? '') !== String(definition.after ?? '')) return true;
+    }
+    if (definition.item) {
+      if (String(block.itemBefore ?? '') !== String(definition.itemBefore ?? '')) return true;
+      if (String(block.itemAfter ?? '') !== String(definition.itemAfter ?? '')) return true;
+    }
+    return false;
+  },
+  revertContextBlockText(block) {
+    const definition = this.contextBlockDefinition(block?.kind);
+    if (!definition) return;
+    block.text = definition.text;
+    if (definition.wrapper) {
+      block.before = definition.before;
+      block.after = definition.after;
+    }
+    if (definition.item) {
+      block.itemBefore = definition.itemBefore;
+      block.itemAfter = definition.itemAfter;
+    }
   },
   contextBlockOffNote(block) {
     if (!block || block.enabled !== false || block.kind !== 'field') return '';
@@ -284,7 +355,10 @@ export const contextMethods = {
     try {
       await httpApi.saveContexts({
         active: this.contextActive,
-        contexts: this.contexts.map(entry => ({ name: entry.name, context: entry.doc }))
+        contexts: this.contexts.map(entry => ({
+          name: entry.name,
+          context: stripManagedBlockDefaults(entry.doc, kind => this.contextBlockDefinition(kind))
+        }))
       });
       return true;
     } catch (error) {
@@ -466,54 +540,6 @@ export const contextMethods = {
     entry.enabled = entry.enabled !== true;
     delete this.contextPromptAutoOn[key];
   },
-  toggleContextMacroDefinitions() {
-    const entry = this.contextDoc?.macroDefinitionsMessage;
-    if (!entry) return;
-    entry.enabled = entry.enabled !== true;
-    delete this.contextPromptAutoOn.macroDefinitions;
-  },
-  toggleContextMacroMessage() {
-    const entry = this.contextDoc?.macroMessage;
-    if (!entry) return;
-    entry.enabled = entry.enabled !== true;
-    delete this.contextPromptAutoOn.macroMessage;
-  },
-  setContextMacroDefinitionsField(field, value) {
-    const entry = this.contextDoc?.macroDefinitionsMessage;
-    if (!entry) return;
-    const saved = this.contextBaseline?.macroDefinitionsMessage;
-    const autoOn = this.contextPromptAutoOn.macroDefinitions === true;
-    entry[field] = value;
-    if (!saved) return;
-    const same = entry.before === saved.before && entry.after === saved.after && entry.role === saved.role;
-    if (entry.enabled !== true && !same) {
-      entry.enabled = true;
-      this.contextPromptAutoOn.macroDefinitions = true;
-      return;
-    }
-    if (autoOn && entry.enabled === true && same) {
-      entry.enabled = false;
-      delete this.contextPromptAutoOn.macroDefinitions;
-    }
-  },
-  setContextMacroMessageField(field, value) {
-    const entry = this.contextDoc?.macroMessage;
-    if (!entry) return;
-    const saved = this.contextBaseline?.macroMessage;
-    const autoOn = this.contextPromptAutoOn.macroMessage === true;
-    entry[field] = value;
-    if (!saved) return;
-    const same = entry.before === saved.before && entry.after === saved.after;
-    if (entry.enabled !== true && !same) {
-      entry.enabled = true;
-      this.contextPromptAutoOn.macroMessage = true;
-      return;
-    }
-    if (autoOn && entry.enabled === true && same) {
-      entry.enabled = false;
-      delete this.contextPromptAutoOn.macroMessage;
-    }
-  },
   contextPromptFields(key) {
     const definition = this.contextPromptEntries.find(entry => entry.key === key);
     return definition?.wrapper ? ['before', 'after'] : ['text'];
@@ -572,31 +598,6 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     this.contextDoc.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
   },
-  revertMacroDefinitions() {
-    const entry = this.contextDoc?.macroDefinitionsMessage;
-    if (!entry) return;
-    entry.before = DEFAULT_MACRO_DEFINITIONS_MESSAGE.before;
-    entry.after = DEFAULT_MACRO_DEFINITIONS_MESSAGE.after;
-    entry.role = DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
-    const saved = this.contextBaseline?.macroDefinitionsMessage;
-    if (this.contextPromptAutoOn.macroDefinitions === true && entry.enabled === true && saved
-      && entry.before === saved.before && entry.after === saved.after && entry.role === saved.role) {
-      entry.enabled = false;
-      delete this.contextPromptAutoOn.macroDefinitions;
-    }
-  },
-  revertMacroMessage() {
-    const entry = this.contextDoc?.macroMessage;
-    if (!entry) return;
-    entry.before = DEFAULT_MACRO_MESSAGE.before;
-    entry.after = DEFAULT_MACRO_MESSAGE.after;
-    const saved = this.contextBaseline?.macroMessage;
-    if (this.contextPromptAutoOn.macroMessage === true && entry.enabled === true && saved
-      && entry.before === saved.before && entry.after === saved.after) {
-      entry.enabled = false;
-      delete this.contextPromptAutoOn.macroMessage;
-    }
-  },
   contextBaselineBlock(block) {
     return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
   },
@@ -611,6 +612,8 @@ export const contextMethods = {
       || saved.field !== block.field
       || saved.before !== block.before
       || saved.after !== block.after
+      || saved.itemBefore !== block.itemBefore
+      || saved.itemAfter !== block.itemAfter
       || saved.text !== block.text
       || saved.reasoning !== block.reasoning
       || saved.requires !== block.requires;
@@ -649,35 +652,6 @@ export const contextMethods = {
     const current = this.contextDoc?.groupCharacterMessage;
     if (!saved || !current) return true;
     return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
-  },
-  contextMacroDefinitionsMessageChanged() {
-    const saved = this.contextBaseline?.macroDefinitionsMessage;
-    const current = this.contextDoc?.macroDefinitionsMessage;
-    if (!saved || !current) return true;
-    return saved.enabled !== current.enabled
-      || saved.before !== current.before
-      || saved.after !== current.after
-      || saved.role !== current.role;
-  },
-  contextMacroDefinitionsRevertable() {
-    const current = this.contextDoc?.macroDefinitionsMessage;
-    if (!current) return false;
-    return current.before !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.before
-      || current.after !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.after
-      || current.role !== DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
-  },
-  contextMacroMessageChanged() {
-    const saved = this.contextBaseline?.macroMessage;
-    const current = this.contextDoc?.macroMessage;
-    if (!saved || !current) return true;
-    return saved.enabled !== current.enabled
-      || saved.before !== current.before
-      || saved.after !== current.after;
-  },
-  contextMacroMessageRevertable() {
-    const current = this.contextDoc?.macroMessage;
-    if (!current) return false;
-    return current.before !== DEFAULT_MACRO_MESSAGE.before || current.after !== DEFAULT_MACRO_MESSAGE.after;
   },
   triggerContextImport() {
     this.$refs.contextImportInput?.click();
@@ -718,7 +692,8 @@ export const contextMethods = {
   },
   exportContext() {
     if (!this.contextDoc) return;
-    const template = serializeContextTemplate(this.contextDoc, this.contextNameDraft);
+    const doc = stripManagedBlockDefaults(this.contextDoc, kind => this.contextBlockDefinition(kind));
+    const template = serializeContextTemplate(doc, this.contextNameDraft);
     const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

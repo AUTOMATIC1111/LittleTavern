@@ -4,7 +4,7 @@ import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
 import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
-import { createDefaultContext, serializeContextTemplate } from '../public/context.js';
+import { MACRO_BLOCK_ID, createDefaultContext, serializeContextTemplate } from '../public/context.js';
 import { resetExtensionState } from './support/reset.js';
 
 function contextEnvironment() {
@@ -63,51 +63,6 @@ test('loads context builders and applies edits to the selected one', async () =>
     const request = harness.request('PUT', '/api/context');
     assert.equal(request.json.active, 'main');
     assert.deepEqual(request.json.contexts.map(entry => entry.name), ['main', 'compact']);
-  } finally {
-    await harness.dispose();
-  }
-});
-
-test('auto-toggles and reverts the macro wrappers', async () => {
-  const harness = createAppHarness({ environment: contextEnvironment() });
-  try {
-    await harness.app.loadContext();
-    const app = harness.app;
-    const definitions = app.contextDoc.macroDefinitionsMessage;
-    const message = app.contextDoc.macroMessage;
-    const definitionsBaseline = app.contextBaseline.macroDefinitionsMessage;
-    const messageBaseline = app.contextBaseline.macroMessage;
-
-    assert.equal(definitions.enabled, false);
-    assert.equal(message.enabled, false);
-
-    app.setContextMacroDefinitionsField('before', '<Macros>\nCUSTOM\n\n');
-    assert.equal(definitions.enabled, true);
-    assert.equal(app.contextPromptAutoOn.macroDefinitions, true);
-    app.setContextMacroDefinitionsField('before', definitionsBaseline.before);
-    assert.equal(definitions.enabled, false);
-    assert.equal(app.contextPromptAutoOn.macroDefinitions, undefined);
-
-    app.setContextMacroDefinitionsField('role', 'assistant');
-    assert.equal(definitions.enabled, true);
-    assert.equal(app.contextMacroDefinitionsRevertable(), true);
-    app.revertMacroDefinitions();
-    assert.equal(definitions.role, 'system');
-    assert.equal(definitions.enabled, false);
-
-    app.setContextMacroMessageField('before', '<Macro>\nCUSTOM\n');
-    assert.equal(message.enabled, true);
-    assert.equal(app.contextPromptAutoOn.macroMessage, true);
-    app.setContextMacroMessageField('before', messageBaseline.before);
-    assert.equal(message.enabled, false);
-    assert.equal(app.contextPromptAutoOn.macroMessage, undefined);
-
-    app.setContextMacroMessageField('after', '\nCUSTOM\n</Macro>\n');
-    assert.equal(message.enabled, true);
-    assert.equal(app.contextMacroMessageRevertable(), true);
-    app.revertMacroMessage();
-    assert.equal(message.after, messageBaseline.after);
-    assert.equal(message.enabled, false);
   } finally {
     await harness.dispose();
   }
@@ -259,6 +214,25 @@ test('imports a SillyTavern preset as a new context builder', async () => {
   }
 });
 
+test('saves managed block defaults as absent fields', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    await harness.app.persistContexts();
+    const saved = harness.request('PUT', '/api/context').json;
+    const entry = saved.contexts.find(context => context.name === 'default');
+    const macros = entry.context.blocks.find(block => block.kind === 'macros');
+    assert.ok(macros);
+    assert.equal('before' in macros, false);
+    assert.equal('after' in macros, false);
+    assert.equal('text' in macros, false);
+    assert.equal('itemBefore' in macros, false);
+    assert.equal('itemAfter' in macros, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('adds registered extension blocks before input and hides them when unregistered', async () => {
   resetExtensionState();
   enabledExtensionIds.add('test');
@@ -300,6 +274,75 @@ test('adds registered extension blocks before input and hides them when unregist
   } finally {
     await harness.dispose();
     resetExtensionState();
+  }
+});
+
+test('reverts extension block text to its registered defaults and merges default text', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const unregister = registerContextBlock({
+      id: 'test.wrapped',
+      label: 'Test wrapped',
+      text: '',
+      role: 'system',
+      wrapper: true,
+      mergeText: true,
+      before: '<Style>\nNOTE\n',
+      after: '</Style>\n',
+      item: { label: 'Item', before: '<Item>\n', after: '</Item>\n' }
+    });
+    await harness.settle();
+
+    const block = harness.app.contextDoc.blocks.find(entry => entry.kind === 'test.wrapped');
+    assert.ok(block);
+    assert.equal(block.before, '<Style>\nNOTE\n');
+    assert.equal(block.text, '');
+    assert.equal(block.itemBefore, '<Item>\n');
+    assert.equal(harness.app.contextBlockMergeText(block), true);
+    assert.equal(harness.app.contextBlockRevertable(block), false);
+
+    block.before = '<Style>\n';
+    block.text = 'LEGACY NOTE';
+    harness.app.ensureContextBlocks(harness.app.contextDoc);
+    assert.equal(block.before, '<Style>\nLEGACY NOTE');
+    assert.equal(block.text, '');
+
+    block.before = '';
+    block.text = 'EMPTY BEFORE';
+    harness.app.ensureContextBlocks(harness.app.contextDoc);
+    assert.equal(block.before, '<Style>\nNOTE\nEMPTY BEFORE');
+    assert.equal(block.text, '');
+
+    block.before = 'CUSTOM';
+    block.itemAfter = 'CUSTOM END';
+    assert.equal(harness.app.contextBlockRevertable(block), true);
+    harness.app.revertContextBlockText(block);
+    assert.equal(block.before, '<Style>\nNOTE\n');
+    assert.equal(block.itemAfter, '</Item>\n');
+    assert.equal(harness.app.contextBlockRevertable(block), false);
+    unregister();
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
+test('inserts a missing macros block after the first block', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const doc = harness.app.contextDoc;
+    const index = doc.blocks.findIndex(block => block.kind === MACRO_BLOCK_ID);
+    assert.notEqual(index, -1);
+    doc.blocks.splice(index, 1);
+    harness.app.ensureContextBlocks(doc);
+    assert.equal(doc.blocks[0].kind, 'text');
+    assert.equal(doc.blocks[1].kind, MACRO_BLOCK_ID);
+  } finally {
+    await harness.dispose();
   }
 });
 

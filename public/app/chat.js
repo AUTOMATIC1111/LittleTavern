@@ -3,7 +3,7 @@ import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, messageChangeOps, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
-import { DEFAULT_GROUP_CHARACTER_MESSAGE, DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../context.js';
+import { DEFAULT_GROUP_CHARACTER_MESSAGE } from '../context.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -19,7 +19,7 @@ import { extensionsReady } from '../extension-core/loader.js';
 import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
 import { byDeclaredOrder } from '../primitives.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
-import { generateInlineToolDefinitions, parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
+import { parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
 import { registeredTools } from '../extension-core/tools.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
@@ -1411,29 +1411,14 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
-    const customMacroDefinitions = this.effectiveContextDoc?.macroDefinitionsMessage;
-    const customMacroMessage = this.effectiveContextDoc?.macroMessage;
-    const macroDefinitions = customMacroDefinitions?.enabled === true
-      ? customMacroDefinitions
-      : DEFAULT_MACRO_DEFINITIONS_MESSAGE;
-    const macroMessage = customMacroMessage?.enabled === true
-      ? customMacroMessage
-      : DEFAULT_MACRO_MESSAGE;
-    const macroRole = ['system', 'user', 'assistant'].includes(macroDefinitions.role)
-      ? macroDefinitions.role
-      : DEFAULT_MACRO_DEFINITIONS_MESSAGE.role;
     const toolContext = {
       mode: typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : mode,
       chat: this.chatInfo(),
       characterName: promptName,
       userName: this.activeUserName
     };
-    const toolDefinitions = generateInlineToolDefinitions(this.enabledInlineTools(toolContext), {
-      functionTools: this.enabledToolDefinitions(toolContext).length > 0,
-      macroDefinitions,
-      macroMessage
-    });
-    if (toolDefinitions) inlineDefinitions.push({ role: macroRole, text: toolDefinitions });
+    const inlineTools = this.enabledInlineTools(toolContext);
+    const functionTools = this.enabledToolDefinitions(toolContext).length > 0;
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       merge: this.activeProviderMerge,
@@ -1441,6 +1426,8 @@ export const chatMethods = {
       append,
       appendBeforeContinuation,
       inlineDefinitions,
+      inlineTools,
+      functionTools,
       authorNotes: authorNotePlan.notes,
       suppressCharacterAuthorNote: authorNotePlan.suppressCharacter,
       group,
@@ -1459,31 +1446,70 @@ export const chatMethods = {
     if (!doc) return doc;
     const mode = typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : options.mode;
     const blockMode = mode === 'inspect' || !mode ? 'generation' : mode;
-    const blocks = doc.blocks.filter(block => {
-      if (options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') return false;
+    const definitionContext = {
+      mode: blockMode,
+      inspect: options.mode === 'inspect',
+      chat: this.chatInfo(),
+      targetMessage: options.targetMessage ?? null,
+      targetIndex: Number.isInteger(options.targetIndex) ? options.targetIndex : -1,
+      characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+      userName: this.activeUserName
+    };
+    let changed = false;
+    const blocks = [];
+    for (const block of doc.blocks) {
+      if (block.enabled === false) {
+        blocks.push(block);
+        continue;
+      }
+      if (options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') {
+        changed = true;
+        continue;
+      }
       const requires = blockRequires(block);
-      if (requires && !enabledExtensionIds.has(requires)) return false;
-      if (!isExtensionBlockKind(block.kind)) return true;
+      if (requires && !enabledExtensionIds.has(requires)) {
+        changed = true;
+        continue;
+      }
+      if (!isExtensionBlockKind(block.kind)) {
+        blocks.push(block);
+        continue;
+      }
       const definition = contextBlocks.find(item => item.id === block.kind);
-      if (!definition) return false;
-      if (definition.modes.length > 0 && !definition.modes.includes(blockMode)) return false;
+      if (!definition) {
+        changed = true;
+        continue;
+      }
+      if (definition.modes.length > 0 && !definition.modes.includes(blockMode)) {
+        changed = true;
+        continue;
+      }
       if (typeof definition.include === 'function') {
         try {
-          const included = definition.include({
-            mode: blockMode,
-            chat: this.chatInfo(),
-            characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
-            userName: this.activeUserName
-          });
-          if (!included) return false;
+          if (!definition.include(definitionContext)) {
+            changed = true;
+            continue;
+          }
         } catch (error) {
           console.error(`Context block include failed for ${block.kind}`, error);
-          return false;
+          changed = true;
+          continue;
         }
       }
-      return true;
-    });
-    if (blocks.length === doc.blocks.length && blocks.every((block, index) => block === doc.blocks[index])) return doc;
+      if (typeof definition.render === 'function') {
+        changed = true;
+        let rendered = '';
+        try {
+          rendered = definition.render(definitionContext, block);
+        } catch (error) {
+          console.error(`Context block render failed for ${block.kind}`, error);
+        }
+        blocks.push({ ...block, text: typeof rendered === 'string' ? rendered : String(rendered ?? '') });
+        continue;
+      }
+      blocks.push(block);
+    }
+    if (!changed) return doc;
     return { ...doc, blocks };
   },
   async extensionBuildMessageContext(index, options = {}) {

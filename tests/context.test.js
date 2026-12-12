@@ -107,6 +107,28 @@ test('preserves extension prompt overrides through export and import', () => {
   assert.equal(imported.prompts['message-guidance.wrapper'].after, '</guide>');
 });
 
+test('strips managed block defaults and keeps missing fields missing', () => {
+  const context = shared.createDefaultContext();
+  const macros = context.blocks.find(block => block.kind === shared.MACRO_BLOCK_ID);
+  macros.before = 'CUSTOM INTRO';
+  const stripped = shared.stripManagedBlockDefaults(context, kind => shared.coreBlockDefinition(kind));
+  const saved = stripped.blocks.find(block => block.kind === shared.MACRO_BLOCK_ID);
+  assert.equal(saved.before, 'CUSTOM INTRO');
+  assert.equal('after' in saved, false);
+  assert.equal('text' in saved, false);
+  assert.equal('itemBefore' in saved, false);
+  assert.equal('itemAfter' in saved, false);
+
+  const normalized = shared.normalizeContextDocument({
+    blocks: [{ id: shared.MACRO_BLOCK_ID, kind: shared.MACRO_BLOCK_ID, role: 'system' }]
+  });
+  const missing = normalized.blocks.find(block => block.kind === shared.MACRO_BLOCK_ID);
+  assert.equal('before' in missing, false);
+  assert.equal('after' in missing, false);
+  assert.equal('text' in missing, false);
+  assert.equal('itemBefore' in missing, false);
+});
+
 test('defaults the system message wrappers and preserves overrides', () => {
   const context = shared.createDefaultContext();
   assert.deepEqual(context.systemMessage, { before: '<System>', after: '</System>' });
@@ -155,33 +177,24 @@ test('defaults the group character wrapper and preserves overrides', () => {
   assert.deepEqual(imported.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
 });
 
-test('defaults the macro wrappers and preserves overrides', () => {
+test('drops the legacy macro wrapper fields', () => {
   const context = shared.createDefaultContext();
-  assert.deepEqual(context.macroDefinitionsMessage, shared.DEFAULT_MACRO_DEFINITIONS_MESSAGE);
-  assert.deepEqual(context.macroMessage, shared.DEFAULT_MACRO_MESSAGE);
+  assert.equal('macroDefinitionsMessage' in context, false);
+  assert.equal('macroMessage' in context, false);
 
   const normalized = shared.normalizeContextDocument({
     macroDefinitionsMessage: { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' },
     macroMessage: { enabled: true, before: '<Macro>', after: '</Macro>' }
   });
-  assert.deepEqual(normalized.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
-  assert.deepEqual(normalized.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
+  assert.equal('macroDefinitionsMessage' in normalized, false);
+  assert.equal('macroMessage' in normalized, false);
 
   const template = shared.serializeContextTemplate(normalized);
-  assert.deepEqual(template.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
-  assert.deepEqual(template.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
+  assert.equal('macroDefinitionsMessage' in template, false);
+  assert.equal('macroMessage' in template, false);
   const imported = shared.parseContextTemplate(JSON.stringify(template));
-  assert.deepEqual(imported.macroDefinitionsMessage, { enabled: true, before: '<Macros>', after: '</Macros>', role: 'assistant' });
-  assert.deepEqual(imported.macroMessage, { enabled: true, before: '<Macro>', after: '</Macro>' });
-
-  const legacy = shared.normalizeContextDocument({
-    macroDefinitionsMessage: {
-      before: '<Macros>\nYou can include scene macros in your reply. A macro is a plain text tag that changes the scene state.\n\n',
-      after: '\n</Macros>',
-      role: 'system'
-    }
-  });
-  assert.equal(legacy.macroDefinitionsMessage.before, shared.DEFAULT_MACRO_DEFINITIONS_MESSAGE.before);
+  assert.equal('macroDefinitionsMessage' in imported, false);
+  assert.equal('macroMessage' in imported, false);
 });
 
 test('places the group field before the persona field in a new builder', () => {
@@ -308,10 +321,11 @@ test('defaults to one system identity, inline definitions, and user fields', () 
   const context = shared.createDefaultContext();
   assert.equal(context.blocks[0].kind, 'text');
   assert.equal(context.blocks[0].role, 'system');
+  assert.equal(context.blocks[1].kind, shared.MACRO_BLOCK_ID);
   const inlineDefinitions = context.blocks.find(block => block.field === shared.INLINE_DEFINITIONS_FIELD_ID);
   assert.ok(inlineDefinitions);
   assert.equal(inlineDefinitions.role, 'system');
-  assert.equal(context.blocks.indexOf(inlineDefinitions), 1);
+  assert.equal(context.blocks.indexOf(inlineDefinitions), 2);
   const fields = context.blocks.filter(block => block.kind === 'field' && block.field !== shared.INLINE_DEFINITIONS_FIELD_ID);
   assert.ok(fields.length > 0);
   assert.ok(fields.every(block => block.role === 'user'));

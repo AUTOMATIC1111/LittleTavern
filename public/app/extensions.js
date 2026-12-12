@@ -293,6 +293,12 @@ export const extensionsMethods = {
   isToolInline(tool) {
     return tool?.inline === true && this.uiSettings.inlineMacros !== 'disabled';
   },
+  macrosBlockEnabled() {
+    const blocks = this.effectiveContextDoc?.blocks;
+    if (!Array.isArray(blocks)) return true;
+    const macroBlocks = blocks.filter(block => block?.kind === 'macros');
+    return macroBlocks.length === 0 || macroBlocks.some(block => block.enabled !== false);
+  },
   isToolGloballyEnabled(tool) {
     const value = this.toolsDraft[tool.id];
     if (typeof value === 'boolean') return value;
@@ -328,7 +334,8 @@ export const extensionsMethods = {
         }
       });
     const mode = this.uiSettings.inlineMacros;
-    if (mode === 'disabled') return tools.map(tool => toolFunctionDefinition(tool, false));
+    const macrosEnabled = this.macrosBlockEnabled();
+    if (mode === 'disabled' || !macrosEnabled) return tools.map(tool => toolFunctionDefinition(tool, false));
     const functionTools = tools.filter(tool => tool.inline !== true);
     if (functionTools.length === 0) return [];
     if (mode === 'without-fallbacks') return functionTools.map(tool => toolFunctionDefinition(tool, false));
@@ -338,8 +345,9 @@ export const extensionsMethods = {
     const map = new Map();
     if (this.uiSettings.toolCalling === 'disabled') return map;
     const inlineMode = this.uiSettings.inlineMacros;
+    const macrosDisabled = inlineMode === 'disabled' || !this.macrosBlockEnabled();
     for (const tool of this.availableTools) {
-      if (inlineMode === 'without-fallbacks' && tool.inline === true) continue;
+      if (!macrosDisabled && inlineMode === 'without-fallbacks' && tool.inline === true) continue;
       if (this.isToolEnabled(tool)) map.set(tool.name, tool);
     }
     return map;
@@ -509,7 +517,7 @@ export const extensionsComputed = {
         type: 'function',
         function: {
           name: tool.name,
-          description: tool.inline === true && this.uiSettings.inlineMacros === 'with-fallbacks' ? fallbackToolDescription(tool) : tool.description,
+          description: tool.inline === true && this.uiSettings.inlineMacros === 'with-fallbacks' && this.macrosBlockEnabled() ? fallbackToolDescription(tool) : tool.description,
           parameters: tool.parameters
         }
       };

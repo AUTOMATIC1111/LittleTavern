@@ -1,0 +1,185 @@
+.bookquotes-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bookquotes-authors-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.bookquotes-authors-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.4rem;
+}
+
+.bookquotes-title {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.bookquotes-selected-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookquotes-selected {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  height: 1.9rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.bookquotes-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.32rem;
+  max-width: 14rem;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-shade);
+  color: var(--text);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.bookquotes-chip:hover {
+  border-color: var(--accent);
+}
+
+.bookquotes-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookquotes-chip-remove {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.bookquotes-chip:hover .bookquotes-chip-remove {
+  color: var(--text);
+}
+
+.bookquotes-filter {
+  width: 100%;
+}
+
+.bookquotes-author-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.05rem;
+  max-height: 17rem;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.bookquotes-author {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.22rem 0.4rem;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.74rem;
+}
+
+.bookquotes-author:hover {
+  color: var(--text);
+  background: rgba(var(--bg-rgb), 0.4);
+}
+
+.bookquotes-author.checked {
+  color: var(--text);
+}
+
+.bookquotes-author input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.bookquotes-author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookquotes-author-books {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookquotes-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.bookquotes-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.bookquotes-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bookquotes-preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.bookquotes-status {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.bookquotes-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.bookquotes-passage {
+  padding: 0.55rem 0.65rem;
+  background: rgba(var(--bg-rgb), 0.35);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bookquotes-passage-meta {
+  color: var(--muted);
+  font-size: 0.68rem;
+  margin-bottom: 0.3rem;
+}
+
+.bookquotes-passage-text {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
