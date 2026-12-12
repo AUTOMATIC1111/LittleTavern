@@ -34,6 +34,29 @@
             @click="revertContextBlockText(block)"
           ></icon-button>
           <span class="spacer" v-if="contextBlockIsManaged(block)"></span>
+          <div
+            v-if="contextBlockDepthAvailable(block)"
+            class="context-depth"
+            :class="{ active: contextBlockDepthOn(block) }"
+            title="Insert this block into chat history. 0 inserts after the last message, 1 before it, and so on."
+          >
+            <button
+              type="button"
+              class="context-depth-toggle"
+              :aria-pressed="contextBlockDepthOn(block)"
+              @click="toggleContextBlockDepth(block)"
+            >At depth</button>
+            <input
+              v-model.number="block.depth"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              class="context-depth-value"
+              aria-label="Depth"
+              @change="clampContextBlockDepth(block)"
+            >
+          </div>
           <segmented-control v-if="contextBlockCanEditRole(block)" v-model="block.role" :options="contextRoleOptions" label="Role" small></segmented-control>
           <icon-button
             icon="icon-delete"

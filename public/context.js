@@ -188,8 +188,48 @@ export function blockRequires(block) {
   return dot > 0 ? kind.slice(0, dot) : '';
 }
 
+export function contextDepthStates(blocks) {
+  const states = new Map();
+  if (!Array.isArray(blocks)) return states;
+  let afterChat = false;
+  let chainStarted = false;
+  let previousEnabled = false;
+  for (const block of blocks) {
+    if (!isPlainObject(block)) continue;
+    if (block.kind === 'chat') {
+      afterChat = true;
+      chainStarted = false;
+      previousEnabled = false;
+      continue;
+    }
+    if (!afterChat) continue;
+    if (block.kind === 'input') {
+      chainStarted = true;
+      previousEnabled = false;
+      continue;
+    }
+    if (block.kind === 'comment') continue;
+    const available = !chainStarted || previousEnabled;
+    chainStarted = true;
+    const enabled = available && block.depthEnabled === true;
+    states.set(block, {
+      available,
+      enabled,
+      depth: enabled ? normalizeBlockDepth(block.depth) : 0
+    });
+    previousEnabled = enabled;
+  }
+  return states;
+}
+
 function textValue(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit) : '';
+}
+
+export function normalizeBlockDepth(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return Math.max(0, Math.round(number));
 }
 
 function requiresValue(value) {
@@ -263,7 +303,11 @@ export function createDefaultContext() {
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' },
       { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.post_history_instructions', before: '', after: '', text: '' }
-    ],
+    ].map(block => (
+      block.kind === 'chat' || block.kind === 'input'
+        ? block
+        : { depth: 0, depthEnabled: false, ...block }
+    )),
     prompts
   };
 }
@@ -295,6 +339,10 @@ function normalizeBlock(block, usedIds) {
     reasoning: textValue(block.reasoning, MAX_BLOCK_TEXT),
     requires: requiresValue(block.requires) || inferredRequires
   };
+  if (kind !== 'chat' && kind !== 'input') {
+    normalized.depthEnabled = block.depthEnabled === true;
+    normalized.depth = normalizeBlockDepth(block.depth);
+  }
   if (kind === 'chat' || kind === 'input') {
     normalized.label = '';
     normalized.text = '';

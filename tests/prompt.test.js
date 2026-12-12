@@ -262,6 +262,96 @@ test('renders layout fields with before and after text', () => {
   ]);
 });
 
+test('inserts at-depth blocks at their depth in chat history', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'chat', enabled: true },
+      { kind: 'text', role: 'system', text: 'Depth one.', depthEnabled: true, depth: 1 },
+      { kind: 'text', role: 'system', text: 'Depth two.', depthEnabled: true, depth: 2 },
+      { kind: 'text', role: 'system', text: 'Depth zero.', depthEnabled: true, depth: 0 },
+      { kind: 'text', role: 'system', text: 'Depth nine.', depthEnabled: true, depth: 9 },
+      { kind: 'input', enabled: true, role: 'user' },
+      { kind: 'text', role: 'user', text: 'Tail.' }
+    ]
+  });
+  const messages = [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' },
+    { is_user: true, mes: 'Three.' }
+  ];
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages, null, {
+    layout,
+    merge: KEEP_MERGE,
+    inputIndex: 2
+  });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'Depth nine.' },
+    { role: 'assistant', content: 'One.' },
+    { role: 'system', content: 'Depth two.' },
+    { role: 'user', content: 'Two.' },
+    { role: 'system', content: 'Depth one.' },
+    { role: 'user', content: 'Three.' },
+    { role: 'system', content: 'Depth zero.' },
+    { role: 'user', content: 'Tail.' }
+  ]);
+});
+
+test('treats chain-hidden at-depth blocks as disabled', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'chat', enabled: true },
+      { kind: 'text', role: 'system', text: 'Not at depth.' },
+      { kind: 'text', role: 'system', text: 'Hidden depth.', depthEnabled: true, depth: 1 },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' }
+  ], null, {
+    layout,
+    merge: { adjacent: 'keep', system: 'keep' },
+    inputIndex: 1
+  });
+
+  assert.deepEqual(prompt, [
+    { role: 'assistant', content: 'One.' },
+    { role: 'system', content: 'Not at depth.' },
+    { role: 'system', content: 'Hidden depth.' },
+    { role: 'user', content: 'Two.' }
+  ]);
+});
+
+test('keeps at-depth system blocks in place when other system blocks hoist', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'chat', enabled: true },
+      { kind: 'text', role: 'system', text: 'At depth.', depthEnabled: true, depth: 1 },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    { is_user: false, mes: 'One.' },
+    { is_user: true, mes: 'Two.' },
+    { is_user: true, mes: 'Three.' }
+  ], null, {
+    layout,
+    merge: TOP_MERGE,
+    inputIndex: 2
+  });
+
+  assert.deepEqual(prompt, [
+    { role: 'assistant', content: 'One.' },
+    { role: 'user', content: 'Two.' },
+    { role: 'system', content: 'At depth.' },
+    { role: 'user', content: 'Three.' }
+  ]);
+});
+
 test('renders reasoning from assistant text blocks', () => {
   const layout = normalizeContextDocument({
     blocks: [

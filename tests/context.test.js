@@ -64,6 +64,43 @@ test('saves and reloads a normalized context', async () => {
   assert.deepEqual(loaded, saved);
 });
 
+test('normalizes at-depth fields and resolves the depth chain', () => {
+  const normalized = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'chat' },
+      { kind: 'text', text: 'A', depthEnabled: true, depth: '3' },
+      { kind: 'comment', text: 'Note.', depthEnabled: true, depth: 9 },
+      { kind: 'text', text: 'B', depthEnabled: true, depth: -2 },
+      { kind: 'text', text: 'C', depthEnabled: true, depth: 2 },
+      { kind: 'input' }
+    ]
+  });
+  const blocks = normalized.blocks;
+  const a = blocks.find(block => block.text === 'A');
+  const b = blocks.find(block => block.text === 'B');
+  const c = blocks.find(block => block.text === 'C');
+  assert.equal(a.depthEnabled, true);
+  assert.equal(a.depth, 3);
+  assert.equal(b.depth, 0);
+  const states = shared.contextDepthStates(blocks);
+  assert.deepEqual(states.get(a), { available: true, enabled: true, depth: 3 });
+  assert.deepEqual(states.get(c), { available: true, enabled: true, depth: 2 });
+  assert.equal(states.has(blocks.find(block => block.kind === 'chat')), false);
+  assert.equal(states.has(blocks.find(block => block.kind === 'input')), false);
+
+  const broken = shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'chat' },
+      { kind: 'text', text: 'First.', depthEnabled: false },
+      { kind: 'text', text: 'Hidden.', depthEnabled: true, depth: 4 },
+      { kind: 'input' }
+    ]
+  });
+  const brokenStates = shared.contextDepthStates(broken.blocks);
+  assert.deepEqual(brokenStates.get(broken.blocks.find(block => block.text === 'First.')), { available: true, enabled: false, depth: 0 });
+  assert.deepEqual(brokenStates.get(broken.blocks.find(block => block.text === 'Hidden.')), { available: false, enabled: false, depth: 0 });
+});
+
 test('keeps reasoning on text blocks and drops it from other kinds', () => {
   const normalized = shared.normalizeContextDocument({
     blocks: [

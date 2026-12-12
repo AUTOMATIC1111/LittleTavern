@@ -19,14 +19,14 @@ virtual-window.test.js: message height estimates, offset building, window lookup
 chat-message-list.test.js: hidden scroller guards, anchor-preserving layout changes, bottom pinning, changed message remeasurement, and window update helper tests
 app-character-switch.test.js: switching to a character without chats keeps the open chat until the draft is ready, and a failed new chat setup clears the previous chat tests
 html.test.js: HTML sanitization with tag allowlists that keep unknown tags as text, escaped comparisons and unfinished tags, HTML block parsing, and inline HTML tests
-prompt.test.js: prompt assembly, inline definitions, image-only input, and author note depth tests
+prompt.test.js: prompt assembly, inline definitions, image-only input, at-depth insertion, chain-hidden depth, and author note depth tests
 macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
-context.test.js: context builder normalization, legacy macro field dropping, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
+context.test.js: context builder normalization, at-depth fields and chain states, legacy macro field dropping, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
 instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
 instruct-templates.test.js: instruct template storage, built-in listing, import, export, override, and deletion tests
 app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
-app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, managed block default stripping, extension block adoption, and extension wrapper prompt editing and revert tests
+app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, managed block default stripping, at-depth chain visibility, extension block adoption, and extension wrapper prompt editing and revert tests
 extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks and unsaved discard confirmation tests
 app-character-tokens.test.js: character editor token counting through the chat route, approximate mode, on-demand precise counts, and failed count fallback tests

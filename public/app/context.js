@@ -6,10 +6,12 @@ import {
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
   blockRequires,
+  contextDepthStates as contextDepthStatesFor,
   contextTemplateName,
   coreBlockDefinition,
   createDefaultContext,
   isExtensionBlockKind,
+  normalizeBlockDepth,
   normalizeContextDocument,
   parseContextTemplate,
   serializeContextTemplate,
@@ -200,6 +202,8 @@ export const contextMethods = {
         itemBefore: definition.item ? definition.item.before : '',
         itemAfter: definition.item ? definition.item.after : '',
         text: definition.text,
+        depth: 0,
+        depthEnabled: false,
         requires
       });
     }
@@ -306,6 +310,20 @@ export const contextMethods = {
     if (block?.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) return false;
     if (block?.kind === 'text' || block?.kind === 'field') return true;
     return Boolean(this.contextBlockDefinition(block?.kind));
+  },
+  contextBlockDepthAvailable(block) {
+    return this.contextDepthStates.get(block)?.available === true;
+  },
+  contextBlockDepthOn(block) {
+    return this.contextDepthStates.get(block)?.enabled === true;
+  },
+  toggleContextBlockDepth(block) {
+    if (!this.contextBlockDepthAvailable(block)) return;
+    block.depthEnabled = block.depthEnabled !== true;
+  },
+  clampContextBlockDepth(block) {
+    if (!block) return;
+    block.depth = normalizeBlockDepth(block.depth);
   },
   contextBlockReasoningHint(block) {
     if (!block || block.kind !== 'text' || block.role !== 'assistant' || block.enabled === false) return '';
@@ -493,11 +511,11 @@ export const contextMethods = {
     const id = `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let block;
     if (kind === 'field') {
-      block = { id, kind, enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' };
+      block = { id, kind, enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '', depth: 0, depthEnabled: false };
     } else if (kind === 'comment') {
-      block = { id, kind, enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' };
+      block = { id, kind, enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '', depth: 0, depthEnabled: false };
     } else {
-      block = { id, kind: 'text', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '', reasoning: '' };
+      block = { id, kind: 'text', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '', reasoning: '', depth: 0, depthEnabled: false };
     }
     this.contextDoc.blocks.push(block);
     this.$nextTick(() => this.scrollToContextBlock(block.id));
@@ -616,7 +634,9 @@ export const contextMethods = {
       || saved.itemAfter !== block.itemAfter
       || saved.text !== block.text
       || saved.reasoning !== block.reasoning
-      || saved.requires !== block.requires;
+      || saved.requires !== block.requires
+      || (saved.depthEnabled === true) !== (block.depthEnabled === true)
+      || Number(saved.depth || 0) !== Number(block.depth || 0);
   },
   contextPromptChanged(key) {
     const saved = this.contextBaseline?.prompts?.[key];
@@ -738,6 +758,9 @@ export const contextComputed = {
   contextVisibleBlocks() {
     const blocks = this.contextDoc?.blocks;
     return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
+  },
+  contextDepthStates() {
+    return contextDepthStatesFor(this.contextVisibleBlocks);
   },
   effectiveContextDoc() {
     const override = (this.promptCharacter || this.selectedCharacter)?.contextOverride;

@@ -7,6 +7,7 @@ import {
   INLINE_DEFINITIONS_FIELD_ID,
   MACRO_BLOCK_ID,
   buildPersonaText,
+  contextDepthStates,
   fieldCategory,
   fieldValue,
   normalizeContextDocument,
@@ -246,6 +247,23 @@ function insertAuthorNotesMessages(history, groups, notes) {
   for (const item of orderedAuthorNotes(groups, notes, history.length)) {
     history.splice(item.index + offset, 0, { role: item.note.role, content: item.note.text });
     offset += 1;
+  }
+}
+
+function insertDepthBlockItems(rendered, entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return;
+  const groups = conversationGroups(rendered);
+  const items = entries.map((entry, order) => ({
+    entry,
+    index: groups.length === 0 ? rendered.length : authorNoteIndex(groups, entry.depth),
+    order
+  }));
+  items.sort((left, right) => left.index - right.index || left.order - right.order);
+  let offset = 0;
+  for (const item of items) {
+    if (item.entry.items.length === 0) continue;
+    rendered.splice(item.index + offset, 0, ...item.entry.items);
+    offset += item.entry.items.length;
   }
 }
 
@@ -541,6 +559,16 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const hasDefinitionsField = layout.blocks.some(block => block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID);
   const hasMacrosBlock = layout.blocks.some(block => block.kind === MACRO_BLOCK_ID);
   let definitionsPlaced = false;
+  const depthStates = contextDepthStates(layout.blocks);
+  const depthItems = [];
+  let pendingDepth = null;
+  const stageDepthItems = () => {
+    if (!pendingDepth) return;
+    const items = rendered.splice(pendingDepth.start);
+    for (const item of items) item.roleFixed = true;
+    if (items.length > 0) depthItems.push({ items, depth: pendingDepth.depth });
+    pendingDepth = null;
+  };
 
   const pushInlineDefinitions = () => {
     if (definitionsPlaced) return;
@@ -565,8 +593,11 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
 
   for (let index = 0; index < layout.blocks.length; index += 1) {
     const block = layout.blocks[index];
+    stageDepthItems();
     if (block.enabled === false || block.kind === 'comment') continue;
     const preHistory = index < chatIndex;
+    const depthState = depthStates.get(block);
+    pendingDepth = depthState?.enabled ? { start: rendered.length, depth: depthState.depth } : null;
 
     if (block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) {
       pushInlineDefinitions();
@@ -685,6 +716,9 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
       insertLorebookPosition(rendered, segments, groups, placed, '6', defer(preHistory), run);
     }
   }
+
+  stageDepthItems();
+  insertDepthBlockItems(rendered, depthItems);
 
   for (const group of deferred) pushLorebookGroup(rendered, segments, group, run);
 

@@ -68,6 +68,92 @@ test('loads context builders and applies edits to the selected one', async () =>
   }
 });
 
+test('shows at-depth only after chat history and an enabled at-depth predecessor', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const app = harness.app;
+    const blocks = app.contextDoc.blocks;
+    const identity = blocks[0];
+    const inputIndex = blocks.findIndex(block => block.kind === 'input');
+    const postHistory = blocks.find(block => block.field === 'character.post_history_instructions');
+
+    assert.equal(app.contextBlockDepthAvailable(identity), false);
+    assert.equal(app.contextBlockDepthAvailable(postHistory), false);
+
+    blocks.splice(inputIndex, 0, {
+      id: 'depth-first',
+      kind: 'text',
+      enabled: true,
+      role: 'system',
+      label: '',
+      field: '',
+      before: '',
+      after: '',
+      text: 'First.',
+      reasoning: '',
+      depth: 0,
+      depthEnabled: false
+    }, {
+      id: 'depth-tail',
+      kind: 'text',
+      enabled: true,
+      role: 'system',
+      label: '',
+      field: '',
+      before: '',
+      after: '',
+      text: 'Tail.',
+      reasoning: '',
+      depth: 2,
+      depthEnabled: true
+    });
+    await harness.settle();
+    const first = app.contextDoc.blocks.find(block => block.id === 'depth-first');
+    const tail = app.contextDoc.blocks.find(block => block.id === 'depth-tail');
+
+    assert.equal(app.contextBlockDepthAvailable(first), true);
+    assert.equal(app.contextBlockDepthAvailable(tail), false);
+    assert.equal(app.contextBlockDepthOn(tail), false);
+    assert.equal(tail.depth, 2);
+    assert.equal(app.contextBlockDepthAvailable(postHistory), false);
+
+    app.toggleContextBlockDepth(first);
+    await harness.settle();
+    assert.equal(app.contextBlockDepthOn(first), true);
+    assert.equal(app.contextBlockDepthAvailable(tail), true);
+    assert.equal(app.contextBlockDepthOn(tail), true);
+    assert.equal(tail.depth, 2);
+
+    app.toggleContextBlockDepth(first);
+    await harness.settle();
+    assert.equal(app.contextBlockDepthAvailable(tail), false);
+    assert.equal(tail.depthEnabled, true);
+    assert.equal(tail.depth, 2);
+
+    app.toggleContextBlockDepth(first);
+    blocks.push({
+      id: 'depth-after-input',
+      kind: 'text',
+      enabled: true,
+      role: 'system',
+      label: '',
+      field: '',
+      before: '',
+      after: '',
+      text: 'After input.',
+      reasoning: '',
+      depth: 1,
+      depthEnabled: true
+    });
+    await harness.settle();
+    const afterInput = app.contextDoc.blocks.find(block => block.id === 'depth-after-input');
+    assert.equal(app.contextBlockDepthAvailable(afterInput), false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('edits and reverts extension wrapper prompts', async () => {
   resetExtensionState();
   registerContextPrompt({
