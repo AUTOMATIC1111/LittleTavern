@@ -425,6 +425,8 @@ export const appOptions = {
       motionQuery: null,
       contextDoc: null,
       contextBaseline: null,
+      contextLoadPromise: null,
+      contextLoadFailed: false,
       contexts: [],
       contextActive: '',
       contextOriginalName: '',

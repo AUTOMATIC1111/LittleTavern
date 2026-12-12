@@ -19,7 +19,7 @@ virtual-window.test.js: message height estimates, offset building, window lookup
 chat-message-list.test.js: hidden scroller guards, anchor-preserving layout changes, bottom pinning, changed message remeasurement, and window update helper tests
 app-character-switch.test.js: switching to a character without chats keeps the open chat until the draft is ready, and a failed new chat setup clears the previous chat tests
 html.test.js: HTML sanitization with tag allowlists that keep unknown tags as text, escaped comparisons and unfinished tags, HTML block parsing, and inline HTML tests
-prompt.test.js: prompt assembly, inline definitions, image-only input, at-depth insertion, chain-hidden depth, and author note depth tests
+prompt.test.js: prompt assembly through the context layout, default context composition, inline definitions, image-only input, at-depth insertion, chain-hidden depth, and author note depth tests
 macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 context.test.js: context builder normalization, at-depth fields and chain states, legacy macro field dropping, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
@@ -59,7 +59,7 @@ inline-tools.test.js: macro definition generation, named-tag JSON and bare one-v
 app-session.test.js: headless app session, same-chat click reuse, and streamed generation tests
 app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
-app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, abort, stream error, and save conflict tests
+app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, failed context load gating, abort, stream error, and save conflict tests
 app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
 app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
 index-template.test.js: app template tag balance test

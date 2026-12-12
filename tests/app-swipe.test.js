@@ -201,7 +201,7 @@ test('generates a new swipe on the target message', async () => {
     assert.equal(app.messages.length, 2);
 
     const generation = harness.request('POST', '/api/generate');
-    assert.equal(generation.json.messages.at(-1).content, 'Hi.');
+    assert.equal(generation.json.messages.at(-1).content.endsWith('Hi.'), true);
     assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
   } finally {
     await harness.dispose();

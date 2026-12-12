@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { createDefaultContext, EMPTY_CONTINUATION_PROMPT } from '../public/context.js';
+import { createDefaultContext, EMPTY_CONTINUATION_PROMPT, normalizeContextDocument } from '../public/context.js';
 import {
   registerSpeakerTool,
   resolveSpeaker,
@@ -613,7 +613,7 @@ test('ignores ghosted messages for speaker flow in prompts and rendering', async
   const handle = await setupExtension(harness, 'message-ghost', { name: 'Message Ghost' });
   try {
     const built = await app.assemblePrompt({ mode: 'generation' });
-    const system = built.messages.filter(message => message.role === 'system').map(message => message.content).join('\n');
+    const system = built.messages.map(message => typeof message.content === 'string' ? message.content : '').join('\n');
     assert.ok(system.includes('Current speaker: Alice'));
     assert.ok(!system.includes('Current speaker: Bob'));
     assert.ok(!built.messages.some(message => message.content === 'Two.'));
@@ -758,7 +758,7 @@ test('generates in a group with the current speaker and group definitions', asyn
     assert.equal(app.messages[2].name, 'Bob');
     assert.equal(app.messages[2].mes, '<speaker>Bob</speaker> Bob answers.');
     const request = harness.request('POST', '/api/generate');
-    const systemText = request.json.messages.filter(message => message.role === 'system').map(message => message.content).join('\n');
+    const systemText = request.json.messages.map(message => typeof message.content === 'string' ? message.content : '').join('\n');
     assert.ok(systemText.includes('This is a group chat'));
     assert.ok(systemText.includes('Character: Bob'));
     assert.ok(systemText.includes('Current speaker: Bob'));
@@ -1430,7 +1430,7 @@ test('uses renamed character names while resolving older speaker tags', async ()
     const segments = app.messageSegments(app.messages[0], 0);
     assert.equal(segments[0].speaker.name, 'Robert');
     const built = await app.assemblePrompt({ mode: 'generation' });
-    const system = built.messages.filter(message => message.role === 'system').map(message => message.content).join('\n');
+    const system = built.messages.map(message => typeof message.content === 'string' ? message.content : '').join('\n');
     assert.ok(system.includes('Current speaker: Robert'));
     assert.ok(!system.includes('Current speaker: Bob'));
     assert.ok(built.messages.some(message => message.content === 'Robert continues.'));
@@ -1723,7 +1723,7 @@ test('empty reply after ghosting continues from the last visible message', async
     const request = harness.request('POST', '/api/generate');
     assert.ok(request);
     assert.ok(!request.json.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
-    assert.ok(request.json.messages.some(message => message.role === 'user' && message.content === 'Hi.'));
+    assert.ok(request.json.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.endsWith('Hi.')));
   } finally {
     await harness.dispose();
   }
@@ -1741,7 +1741,7 @@ test('context view ignores ghosted messages when deciding continuation', async (
     ];
     const context = await app.extensionBuildMessageContext(2);
     assert.ok(!context.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
-    assert.ok(context.messages.some(message => message.role === 'user' && message.content === 'Hi.'));
+    assert.ok(context.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.endsWith('Hi.')));
   } finally {
     await harness.dispose();
   }
@@ -2073,6 +2073,7 @@ test('renders macro user turns in a greeting and prompts them as user roles', as
   const harness = createAppHarness({ mount: false });
   try {
     const app = prepareChat(harness);
+    app.contextDoc = normalizeContextDocument({ blocks: [{ kind: 'chat', enabled: true }, { kind: 'input', enabled: true, role: 'user' }] });
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
     app.personas = [{ id: 'p1', name: 'Master', hasAvatar: true, avatarUrl: '/master.png' }];
     app.uiSettings = { ...app.uiSettings, personaId: 'p1' };
@@ -2103,6 +2104,7 @@ test('keeps a greeting that ends on a user turn as the last user role', async ()
   const harness = createAppHarness({ mount: false });
   try {
     const app = prepareChat(harness);
+    app.contextDoc = normalizeContextDocument({ blocks: [{ kind: 'chat', enabled: true }, { kind: 'input', enabled: true, role: 'user' }] });
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
     app.messages = [{
       name: 'Iris',

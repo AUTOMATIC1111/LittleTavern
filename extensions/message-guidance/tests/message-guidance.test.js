@@ -182,6 +182,8 @@ test('uses the nearest assistant message and ignores consecutive user messages',
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
+  app.providers = [{ id: 'test', merge: { adjacent: 'keep', system: 'keep' } }];
+  app.activeProviderId = 'test';
   app.messages = [assistant('be bolder'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 

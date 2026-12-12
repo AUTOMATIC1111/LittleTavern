@@ -45,7 +45,16 @@ function contextFileName(name) {
 }
 
 export const contextMethods = {
-  async loadContext() {
+  loadContext() {
+    if (this.contextLoadPromise) return this.contextLoadPromise;
+    const load = this.readContextDocument();
+    this.contextLoadPromise = load;
+    load.then(() => {
+      if (this.contextLoadPromise === load) this.contextLoadPromise = null;
+    });
+    return load;
+  },
+  async readContextDocument() {
     this.contexts = [];
     this.contextActive = '';
     this.contextOriginalName = '';
@@ -54,9 +63,11 @@ export const contextMethods = {
     this.contextDoc = null;
     this.contextPromptAutoOn = {};
     this.contextError = '';
+    this.contextLoadFailed = false;
     try {
       const data = await httpApi.contexts();
       const contexts = Array.isArray(data?.contexts) ? data.contexts : [];
+      if (contexts.length === 0) throw new Error('No context builders were returned.');
       this.contexts = contexts.map(entry => {
         const doc = normalizeContextDocument(entry?.context);
         this.ensureContextBlocks(doc);
@@ -66,16 +77,26 @@ export const contextMethods = {
         };
       });
       if (typeof data?.active === 'string') this.contextActive = data.active;
+      const active = this.contexts.find(entry => entry.name === this.contextActive) || this.contexts[0];
+      this.contextActive = active.name;
+      this.selectContext(active.name);
+      this.ensureBackendInfo().catch(() => {});
+      return true;
     } catch (error) {
+      this.contexts = [];
+      this.contextBaseline = null;
+      this.contextDoc = null;
       this.contextError = error.message;
+      this.contextLoadFailed = true;
+      return false;
     }
-    if (this.contexts.length === 0) {
-      this.contexts = [{ name: 'default', doc: createDefaultContext() }];
-    }
-    const active = this.contexts.find(entry => entry.name === this.contextActive) || this.contexts[0];
-    this.contextActive = active.name;
-    this.selectContext(active.name);
-    this.ensureBackendInfo().catch(() => {});
+  },
+  async ensureContextLoaded() {
+    if (this.contextDoc) return this.contextDoc;
+    if (this.contextLoadPromise) await this.contextLoadPromise;
+    else if (!this.contextLoadFailed) await this.loadContext();
+    if (!this.contextDoc) throw new Error(this.contextError || 'Context builder is not available.');
+    return this.contextDoc;
   },
   selectContextBuilderTab(tab) {
     if (this.contextBuilderTab === tab) return;

@@ -1,5 +1,6 @@
 import { computed, nextTick, reactive, toRaw, watch } from 'vue';
 import { appOptions } from '../../public/app-options.js';
+import { createDefaultContext } from '../../public/context.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { createBrowserEnvironment } from './browser-environment.js';
 
@@ -49,6 +50,7 @@ function installWatchers(state) {
 export function createAppHarness(options = {}) {
   const environment = options.environment || createBrowserEnvironment(options.environmentOptions || {});
   const state = reactive(appOptions.data.call(null));
+  state.contextDoc = createDefaultContext();
   defineComputedProperties(state);
   defineMethods(state);
 

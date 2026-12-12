@@ -1,12 +1,10 @@
 import {
-  EMPTY_CONTINUATION_PROMPT,
   DEFAULT_GROUP_CHARACTER_MESSAGE,
   DEFAULT_MACRO_DEFINITIONS_MESSAGE,
   DEFAULT_MACRO_MESSAGE,
   GROUP_FIELD_ID,
   INLINE_DEFINITIONS_FIELD_ID,
   MACRO_BLOCK_ID,
-  buildPersonaText,
   contextDepthStates,
   fieldCategory,
   fieldValue,
@@ -309,15 +307,6 @@ function orderedAuthorNotes(groups, notes, end) {
   }).sort((left, right) => left.index - right.index || left.order - right.order);
 }
 
-function insertAuthorNotesMessages(history, groups, notes) {
-  if (!Array.isArray(notes) || notes.length === 0) return;
-  let offset = 0;
-  for (const item of orderedAuthorNotes(groups, notes, history.length)) {
-    history.splice(item.index + offset, 0, { role: item.note.role, content: item.note.text });
-    offset += 1;
-  }
-}
-
 function insertDepthBlockItems(rendered, entries) {
   if (!Array.isArray(entries) || entries.length === 0) return;
   const groups = conversationGroups(rendered);
@@ -380,124 +369,7 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
       groupNames: groupMacroNames(options),
       chatSeed: options.chatSeed
     });
-  return options.layout
-    ? buildLayoutPrompt(character, userName, messages, persona, options, run)
-    : buildLegacyPrompt(character, userName, messages, persona, options, run);
-}
-
-function buildLegacyPrompt(character, userName, messages, persona, options, run) {
-  const name = character?.name || 'Character';
-  const maxDepth = normalizeMaxContextDepth(options.maxContextDepth);
-
-  const group = groupContext(options);
-  const systemParts = [];
-  const leading = [];
-  if (group) {
-    const preamble = groupPreambleText(group, userName, run);
-    const preambleRole = MERGE_ROLES.has(group.preamble?.role) ? group.preamble.role : 'system';
-    if (preamble.trim()) {
-      if (preambleRole === 'system') systemParts.push({ category: 'group', text: preamble });
-      else leading.push({ role: preambleRole, content: preamble, category: 'group' });
-    }
-    for (const entry of groupCharacterEntries(options, userName, run)) {
-      leading.push({ role: entry.role, content: entry.text, category: 'group' });
-    }
-  } else {
-    if (character?.system_prompt) {
-      systemParts.push({ category: 'card', text: substitute(character.system_prompt, name, userName, run) });
-    } else {
-      systemParts.push({ category: 'system', text: `You are ${name}. Stay in character.` });
-    }
-    if (character?.description) {
-      systemParts.push({ category: 'card', text: substitute(character.description, name, userName, run) });
-    }
-    if (character?.personality) {
-      systemParts.push({ category: 'card', text: `Personality: ${substitute(character.personality, name, userName, run)}` });
-    }
-    if (character?.scenario) {
-      systemParts.push({ category: 'card', text: `Scenario: ${substitute(character.scenario, name, userName, run)}` });
-    }
-  }
-  const personaPart = buildPersonaText(persona, name, userName, run);
-  if (personaPart) systemParts.push({ category: 'persona', text: personaPart });
-
-  const postHistoryParts = [];
-  if (character?.post_history_instructions) {
-    postHistoryParts.push({ category: 'card', text: substitute(character.post_history_instructions, name, userName, run) });
-  }
-  if (persona) {
-    const selected = Array.isArray(persona.personaFields) ? persona.personaFields : ['description'];
-    const personaPostHistory = String(persona.post_history_instructions ?? '').trim();
-    if (selected.includes('post_history_instructions') && personaPostHistory) {
-      postHistoryParts.push({ category: 'persona', text: substitute(personaPostHistory, name, userName, run) });
-    }
-  }
-
-  const history = [];
-  const conversation = [];
-  const segments = [...systemParts, ...leading].map(part => ({ ...part }));
-  const list = Array.isArray(messages) ? messages : [];
-  for (let index = 0; index < list.length; index += 1) {
-    const message = list[index];
-    if (message?.is_system) continue;
-    if (typeof message?.mes !== 'string') continue;
-    const start = history.length;
-    const speakerName = messageSpeakerName(options, index, name, message);
-    const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
-    if (!message.is_user && parts.length > 0) {
-      expandPartsMessage(message, parts, name, userName, history, segments, options.imageUrls, run, options, speakerName);
-      if (history.length > start) conversation.push({ start, end: history.length - 1 });
-      continue;
-    }
-    if (!message.is_user) {
-      const initialSpeaker = initialMessageSpeaker(options, index, speakerName, message);
-      const entries = roleMessageEntries(message, initialSpeaker, userName, options, run);
-      for (const entry of entries) {
-        if (entry.reasoning) segments.push({ category: 'reasoning', text: entry.reasoning });
-        segments.push({ category: entry.category, text: entry.message.content });
-        history.push(entry.message);
-      }
-      const images = imageMessage(message, options.imageUrls);
-      if (images) history.push(images);
-    } else {
-      const entry = userTurnEntry(message, name, userName, options.imageUrls, run, options);
-      segments.push({ category: 'user', text: entry.content });
-      history.push(entry.message);
-    }
-    if (history.length > start) conversation.push({ start, end: history.length - 1 });
-  }
-
-  const authorNotes = preparedAuthorNotes(
-    options.suppressCharacterAuthorNote === true ? [] : [authorNoteFromCard(character)],
-    options.authorNotes,
-    name,
-    userName,
-    maxDepth,
-    run
-  );
-  insertAuthorNotesMessages(history, conversation, authorNotes);
-  for (const note of authorNotes) segments.push({ category: 'author-note', text: note.text });
-
-  const prompt = [];
-  const systemText = systemParts.map(part => part.text).join('\n\n');
-  if (systemText) prompt.push({ role: 'system', content: systemText });
-  for (const part of leading) prompt.push({ role: part.role, content: part.content });
-  prompt.push(...history);
-
-  for (const part of postHistoryParts) {
-    prompt.push({ role: 'system', content: part.text });
-    segments.push(part);
-  }
-
-  if (options.continuation) {
-    prompt.push({ role: 'user', content: EMPTY_CONTINUATION_PROMPT });
-    segments.push({ category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
-  }
-
-  insertMessagesBeforeLast(prompt, segments, options.appendBeforeContinuation);
-  appendMessages(prompt, segments, options.append);
-
-  return { messages: prompt, segments };
+  return buildLayoutPrompt(character, userName, messages, persona, options, run);
 }
 
 function lorebookGroups(lorebook, lorebookMessage, maxDepth) {
@@ -881,29 +753,6 @@ function renderPersonaContent(layout, character, userName, persona, run) {
     parts.push(content);
   }
   return parts.join('\n\n');
-}
-
-function insertMessagesBeforeLast(prompt, segments, append) {
-  const insertAt = prompt.length > 0 ? prompt.length - 1 : 0;
-  let offset = 0;
-  for (const item of append || []) {
-    const text = typeof item?.text === 'string' ? item.text : '';
-    if (!text.trim()) continue;
-    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
-    prompt.splice(insertAt + offset, 0, { role, content: text, mergeable: false });
-    segments.push({ category: item.category || 'extension', text });
-    offset += 1;
-  }
-}
-
-function appendMessages(prompt, segments, append) {
-  for (const item of append || []) {
-    const text = typeof item?.text === 'string' ? item.text : '';
-    if (!text.trim()) continue;
-    const role = MERGE_ROLES.has(item.role) ? item.role : 'user';
-    prompt.push({ role, content: text });
-    segments.push({ category: item.category || 'extension', text });
-  }
 }
 
 function insertMessagesToRenderedBeforeLast(rendered, segments, append) {

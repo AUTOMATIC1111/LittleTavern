@@ -1275,6 +1275,7 @@ export const chatMethods = {
     };
   },
   async assemblePrompt(options = {}) {
+    await this.ensureContextLoaded();
     const end = Number.isInteger(options.end) ? options.end : this.messages.length;
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const targetMessage = options.targetMessage ?? null;
@@ -1445,7 +1446,6 @@ export const chatMethods = {
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,
-      continuation: this.effectiveContextDoc ? false : continuation,
       includeNames: this.activeProviderIsText,
       imageUrls,
       chatSeed: this.macroSeed()

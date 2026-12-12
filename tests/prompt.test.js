@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_CONTINUATION_PROMPT, buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { GROUP_FIELD_ID, INLINE_DEFINITIONS_FIELD_ID, normalizeContextDocument } from '../public/context.js';
+import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
+import { GROUP_FIELD_ID, INLINE_DEFINITIONS_FIELD_ID, createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
 const TOP_MERGE = { adjacent: 'merge', system: 'top' };
+const DEFAULT_LAYOUT = createDefaultContext();
 
-test('builds a system prompt and role history', () => {
+test('builds the default context prompt with role history', () => {
   const prompt = buildPrompt({
     name: 'Iris',
     description: 'A radio operator.',
@@ -17,19 +18,48 @@ test('builds a system prompt and role history', () => {
   }, 'Master', [
     { is_user: false, mes: 'The radio is warm.' },
     { is_user: true, mes: 'Anything on the wire?' }
-  ]);
+  ], null, { layout: DEFAULT_LAYOUT });
 
-  assert.equal(prompt[0].role, 'system');
-  assert.ok(prompt[0].content.includes('Iris'));
-  assert.ok(prompt[0].content.includes('A radio operator.'));
-  assert.ok(prompt[0].content.includes('Personality: Dry.'));
-  assert.deepEqual(prompt.slice(1), [
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'You are Iris. Stay in character.' },
+    { role: 'user', content: 'A radio operator.\n\nPersonality: Dry.\n\nScenario: A tower.' },
+    { role: 'assistant', content: 'The radio is warm.' },
+    { role: 'user', content: 'Anything on the wire?' }
+  ]);
+});
+
+test('places the card system prompt in its layout block', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.system_prompt' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
+  const prompt = buildPrompt({
+    name: 'Iris',
+    system_prompt: 'System card.'
+  }, 'Master', [
+    { is_user: false, mes: 'The radio is warm.' },
+    { is_user: true, mes: 'Anything on the wire?' }
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
+
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'System card.' },
     { role: 'assistant', content: 'The radio is warm.' },
     { role: 'user', content: 'Anything on the wire?' }
   ]);
 });
 
 test('substitutes character and user macros', () => {
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'field', enabled: true, role: 'system', field: 'character.system_prompt' },
+      { kind: 'field', enabled: true, role: 'user', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true }
+    ]
+  });
   const prompt = buildPrompt({
     name: 'Iris',
     description: '{{char}} watches {{user}}.',
@@ -40,10 +70,11 @@ test('substitutes character and user macros', () => {
   }, 'Master', [
     { is_user: false, mes: '{{char}} looks up.' },
     { is_user: true, mes: '{{user}} waits.' }
-  ]);
+  ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
 
-  assert.equal(prompt[0].content, 'You are Iris. The user is Master.\n\nIris watches Master.');
-  assert.deepEqual(prompt.slice(1), [
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'You are Iris. The user is Master.' },
+    { role: 'user', content: 'Iris watches Master.' },
     { role: 'assistant', content: 'Iris looks up.' },
     { role: 'user', content: 'Master waits.' }
   ]);
@@ -53,7 +84,7 @@ test('skips system messages and empty history', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, is_system: true, mes: 'hidden' },
     { is_user: true, mes: 'Hello.' }
-  ]);
+  ], null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: 'You are Iris. Stay in character.' },
@@ -65,7 +96,7 @@ test('includes prior assistant reasoning as reasoning_content', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
     { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden {{char}} thought.' } },
     { is_user: true, mes: 'Next.' }
-  ]);
+  ], null, { layout: DEFAULT_LAYOUT });
 
   assert.equal(prompt[1].role, 'assistant');
   assert.equal(prompt[1].content, 'Visible.');
@@ -98,7 +129,7 @@ test('expands tool call parts into assistant and tool messages', () => {
     }
   ];
 
-  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
   const prompt = built.messages;
 
   assert.deepEqual(prompt.slice(1), [
@@ -130,25 +161,15 @@ test('builds a persona section from selected fields', () => {
     description: 'A cartographer.',
     personality: 'Careful.',
     personaFields: ['description', 'personality']
-  });
+  }, { layout: DEFAULT_LAYOUT });
 
-  assert.ok(prompt[0].content.includes('User persona (Mara):'));
-  assert.ok(prompt[0].content.includes('Description: A cartographer.'));
-  assert.ok(prompt[0].content.includes('Personality: Careful.'));
-  assert.deepEqual(prompt[1], { role: 'user', content: 'Mara waits.' });
+  assert.deepEqual(prompt, [
+    { role: 'system', content: 'You are Iris. Stay in character.' },
+    { role: 'user', content: 'A cartographer.\n\nPersonality: Careful.\n\nMara waits.' }
+  ]);
 });
 
-test('appends an empty-message continuation prompt', () => {
-  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'The radio hisses.' }
-  ], null, { continuation: true });
-
-  assert.deepEqual(built.messages[built.messages.length - 1], { role: 'user', content: EMPTY_CONTINUATION_PROMPT });
-  assert.equal(built.messages.filter(message => message.role === 'user').length, 1);
-  assert.deepEqual(built.segments[built.segments.length - 1], { category: 'continuation', text: EMPTY_CONTINUATION_PROMPT });
-});
-
-test('appends post-history instructions after chat history', () => {
+test('places post-history instructions in the default layout', () => {
   const built = buildPromptWithSegments({
     name: 'Iris',
     system_prompt: 'System card.',
@@ -160,23 +181,16 @@ test('appends post-history instructions after chat history', () => {
     name: 'Mara',
     post_history_instructions: 'Speak as {{user}}.',
     personaFields: ['post_history_instructions']
-  });
+  }, { layout: DEFAULT_LAYOUT });
 
-  assert.deepEqual(built.messages.map(message => message.role), [
-    'system',
-    'assistant',
-    'user',
-    'system',
-    'system'
+  assert.deepEqual(built.messages, [
+    { role: 'system', content: 'You are Iris. Stay in character.' },
+    { role: 'user', content: 'Speak as Master.' },
+    { role: 'assistant', content: 'The radio is warm.' },
+    { role: 'user', content: 'Anything on the wire?\n\nStay as Iris.' }
   ]);
-  assert.ok(!built.messages[0].content.includes('Stay as Iris.'));
-  assert.deepEqual(built.messages.slice(3), [
-    { role: 'system', content: 'Stay as Iris.' },
-    { role: 'system', content: 'Speak as Master.' }
-  ]);
-  assert.deepEqual(built.segments.slice(-2), [
-    { category: 'card', text: 'Stay as Iris.' },
-    { category: 'persona', text: 'Speak as Master.' }
+  assert.deepEqual(built.segments.slice(-1), [
+    { category: 'card', text: 'Stay as Iris.' }
   ]);
 });
 
@@ -187,11 +201,6 @@ test('strips the original macro from character prompt overrides', () => {
     post_history_instructions: '{{original}}Stay as {{char}}.'
   };
   const messages = [{ is_user: false, mes: 'The radio is warm.' }];
-
-  const built = buildPromptWithSegments(character, 'Master', messages);
-  assert.equal(built.messages[0].content, 'System prompt.');
-  assert.deepEqual(built.messages[built.messages.length - 1], { role: 'system', content: 'Stay as Iris.' });
-
   const layout = normalizeContextDocument({
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.system_prompt' },
@@ -199,12 +208,13 @@ test('strips the original macro from character prompt overrides', () => {
       { kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions' }
     ]
   });
-  const rendered = buildPromptWithSegments(character, 'Master', messages, null, {
+
+  const built = buildPromptWithSegments(character, 'Master', messages, null, {
     layout,
     merge: { adjacent: 'keep', system: 'keep' }
   });
-  assert.equal(rendered.messages[0].content, 'System prompt.');
-  assert.deepEqual(rendered.messages[rendered.messages.length - 1], { role: 'system', content: 'Stay as Iris.' });
+  assert.equal(built.messages[0].content, 'System prompt.');
+  assert.deepEqual(built.messages[built.messages.length - 1], { role: 'system', content: 'Stay as Iris.' });
 });
 
 test('builds ordered prompt segments with categories', () => {
@@ -223,17 +233,19 @@ test('builds ordered prompt segments with categories', () => {
     personaFields: ['description']
   };
 
-  const built = buildPromptWithSegments(character, 'Master', messages, persona);
+  const built = buildPromptWithSegments(character, 'Master', messages, persona, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(built.segments.map(segment => segment.category), [
-    'card',
+    'system',
     'card',
     'persona',
     'reasoning',
     'character',
     'user'
   ]);
-  assert.deepEqual(buildPrompt(character, 'Master', messages, persona), built.messages);
+  assert.equal(built.messages[0].role, 'system');
+  assert.deepEqual(built.messages[1], { role: 'user', content: 'Description card.\n\nA cartographer.' });
+  assert.deepEqual(buildPrompt(character, 'Master', messages, persona, { layout: DEFAULT_LAYOUT }), built.messages);
 });
 
 test('renders layout fields with before and after text', () => {
@@ -761,7 +773,7 @@ test('adds images marked visible to the model as content parts', () => {
       mes: 'Now.',
       extra: { images: [{ id: 'img-1', modelVisible: true }] }
     }
-  ], null, { imageUrls });
+  ], null, { layout: DEFAULT_LAYOUT, imageUrls });
 
   assert.deepEqual(prompt.slice(1), [
     { role: 'assistant', content: 'Look.' },
@@ -803,7 +815,7 @@ test('adds an image-only input message as content parts', () => {
   ]);
 });
 
-test('inserts a legacy author note at its depth', () => {
+test('inserts an author note at its depth', () => {
   const prompt = buildPrompt({
     name: 'Iris',
     authorNote: { enabled: true, text: '{{char}} stays tense for {{user}}.', depth: 2, role: 'system' }
@@ -812,7 +824,7 @@ test('inserts a legacy author note at its depth', () => {
     { is_user: true, mes: 'Two.' },
     { is_user: false, mes: 'Three.' },
     { is_user: true, mes: 'Four.' }
-  ]);
+  ], null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(prompt, [
     { role: 'system', content: 'You are Iris. Stay in character.' },
@@ -899,7 +911,7 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     authorNote: { enabled: false, text: 'Hidden.', depth: 0, role: 'system' }
   }, 'Master', [
     { is_user: true, mes: 'Two.' }
-  ]);
+  ], null, { layout: DEFAULT_LAYOUT });
   assert.deepEqual(skipped, [
     { role: 'system', content: 'You are Iris. Stay in character.' },
     { role: 'user', content: 'Two.' }
@@ -924,7 +936,7 @@ test('groups parallel tool calls into one assistant message', () => {
     }
   ];
 
-  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(built.messages.slice(1), [
     {
@@ -964,7 +976,7 @@ test('keeps consecutive tool rounds separate', () => {
     }
   }];
 
-  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages).slice(1);
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT }).slice(1);
   assert.deepEqual(prompt.map(message => message.role), ['assistant', 'tool', 'tool', 'assistant', 'tool']);
   assert.deepEqual(prompt[0].tool_calls.map(call => call.id), ['call_1', 'call_2']);
   assert.deepEqual(prompt[3].tool_calls.map(call => call.id), ['call_3']);
@@ -982,7 +994,7 @@ test('passes tool results through without macro substitution', () => {
     }
   }];
 
-  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages);
+  const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
   assert.equal(built.messages.find(message => message.role === 'tool').content, result);
   assert.equal(built.segments.find(segment => segment.category === 'tool').text, result);
 });

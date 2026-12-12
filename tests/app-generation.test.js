@@ -820,7 +820,7 @@ test('sends an image-only composer message as prompt image parts', async () => {
     assert.equal(app.messages.length, 2);
     assert.equal(app.messages[0].extra.images[0].id, 'img-e2e');
     const generation = harness.requests('POST', '/api/generate')[0];
-    const user = generation.json.messages.find(message => message.role === 'user');
+    const user = generation.json.messages.find(message => message.role === 'user' && Array.isArray(message.content));
     assert.deepEqual(user.content, [{
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,AQID' }
@@ -864,7 +864,7 @@ test('builds raw prompt text for the message context in text mode', async () => 
 
     const context = await app.extensionBuildMessageContext(0);
     assert.equal(typeof context.promptText, 'string');
-    assert.match(context.promptText, /U<Hi\.>U/);
+    assert.match(context.promptText, /U<A radio operator\.\n\nHi\.>U/);
     assert.match(context.promptText, /A<$/);
     assert.equal(context.promptText.includes('<|im_start|>'), false);
     assert.equal(Array.isArray(context.promptTextSections), true);
@@ -881,7 +881,6 @@ test('builds raw prompt text for the message context in text mode', async () => 
       continuationUser: true,
       continuationText: 'And then'
     });
-    assert.equal(drafted.messages.length, context.messages.length + 1);
     assert.equal(drafted.messages.at(-1).content, 'And then');
     assert.match(drafted.promptText, /And then$/);
 
@@ -890,8 +889,6 @@ test('builds raw prompt text for the message context in text mode', async () => 
       continuationUser: true,
       continuationText: ''
     });
-    assert.equal(impersonated.messages.length, context.messages.length + 1);
-    assert.equal(impersonated.messages.at(-1).content, '');
     assert.equal(impersonated.promptText, continued.promptText);
 
     app.backends = [{ id: 'generic' }];
@@ -899,6 +896,28 @@ test('builds raw prompt text for the message context in text mode', async () => 
     app.activeProviderId = 'chat';
     const chatContext = await app.extensionBuildMessageContext(0);
     assert.equal(chatContext.promptText, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('reports a failed context load instead of generating', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+  app.contextDoc = null;
+  app.contextLoadFailed = true;
+  app.contextError = 'Context unavailable.';
+
+  try {
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(harness.request('POST', '/api/generate'), null);
+    assert.equal(app.chatRequestError?.message, 'Context unavailable.');
+    assert.equal(app.isGenerating, false);
   } finally {
     await harness.dispose();
   }

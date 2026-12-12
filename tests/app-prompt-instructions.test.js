@@ -407,7 +407,8 @@ test('includes the character author note in assembled prompts', async () => {
   try {
     const built = await app.assemblePrompt({ mode: 'inspect' });
     assert.deepEqual(built.messages, [
-      { role: 'system', content: 'You are Iris. Stay in character.\n\nA radio operator.' },
+      { role: 'system', content: 'You are Iris. Stay in character.' },
+      { role: 'user', content: 'A radio operator.' },
       { role: 'assistant', content: 'One.' },
       { role: 'system', content: 'Stay tense.' },
       { role: 'user', content: 'Two.' }
