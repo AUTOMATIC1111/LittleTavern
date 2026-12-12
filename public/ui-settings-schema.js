@@ -1,3 +1,5 @@
+import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
+
 export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
 export const DEFAULT_MAX_TOOL_ROUNDS = 100;
 
@@ -226,3 +228,50 @@ export function clampNumericUiSetting(key, value) {
   if (!bounds || !Number.isFinite(value)) return undefined;
   return Math.min(bounds.max, Math.max(bounds.min, value));
 }
+
+export function normalizeUiSettingValues(value) {
+  const source = isRecord(value) ? { ...value } : {};
+  for (const key of Object.keys(NUMERIC_UI_SETTINGS)) {
+    if (source[key] === '' || source[key] === null) continue;
+    const clamped = clampNumericUiSetting(key, Number(source[key]));
+    if (clamped !== undefined) source[key] = clamped;
+  }
+  return source;
+}
+
+export const DEFAULT_UI_SETTINGS = Object.freeze({
+  fontScale: 1,
+  chatWidth: 56,
+  autoLoadLastChat: true,
+  allowImages: true,
+  chatSearchMode: 'latest',
+  portraitTabs: DEFAULT_PORTRAIT_TABS,
+  renderChatHtml: true,
+  renderNotesHtml: true,
+  hideMessageButtons: true,
+  lorebooksEnabled: true,
+  allowDisruptiveContext: false,
+  maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
+  maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
+  toolCalling: DEFAULT_TOOL_CALLING,
+  inlineMacros: DEFAULT_INLINE_MACROS,
+  tokenCounting: DEFAULT_TOKEN_COUNTING,
+  chatboxMaxButtons: 4,
+  messageMaxButtons: 10,
+  reasoningMode: 'streaming',
+  prefillProgress: DEFAULT_PREFILL_PROGRESS,
+  textStyles: normalizeTextStyles(null),
+  fontSubsets: [...DEFAULT_FONT_SUBSETS],
+  fontOverrides: {},
+  characterPageSize: 20,
+  archivedChatRetentionDays: 7,
+  customCss: '',
+  personaId: '',
+  imagegenProfile: '',
+  actionButtons: { order: [], placements: {} },
+  toastDuration: 3.5,
+  toastAnimation: 120,
+  animations: DEFAULT_ANIMATIONS,
+  quickSettings: [],
+  shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS }
+});

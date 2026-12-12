@@ -4,14 +4,16 @@ import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
 import { findSettingField } from '../setting-fields.js';
-import { extractExtraParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parseExtraParameters } from '../request-parameters.js';
-import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
-import { clampNumericUiSetting } from '../ui-settings-schema.js';
-
-const SAVE_DELAY = 300;
+import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField } from '../provider-timeout.js';
 
 function quickPinsOf(settings) {
   return Array.isArray(settings?.quickSettings) ? settings.quickSettings : [];
+}
+
+function scheduleConnectionPath(controller, path, value) {
+  const changed = controller.setValue(path, value);
+  if (!changed && !controller.changed(path)) return Promise.resolve(false);
+  return controller.scheduleCommit(path);
 }
 
 export const quickSettingsMethods = {
@@ -19,31 +21,31 @@ export const quickSettingsMethods = {
     return quickCoreSetting(id)?.options || [];
   },
   isQuickPinned(id) {
-    return quickPinsOf(this.uiSettings).includes(id);
+    return quickPinsOf(this.settingsDraft).includes(id);
   },
   toggleQuickPinned(id) {
     if (typeof id !== 'string' || !id) return;
-    const pins = [...quickPinsOf(this.uiSettings)];
+    const pins = [...quickPinsOf(this.settingsDraft)];
     const index = pins.indexOf(id);
     if (index === -1) pins.push(id);
     else pins.splice(index, 1);
-    this.applyQuickPins(pins);
+    return this.applyQuickPins(pins);
   },
   applyQuickPins(pins) {
     const next = Array.isArray(pins) ? [...pins] : [];
-    this.uiSettings = { ...this.uiSettings, quickSettings: next };
-    this.syncSettingsValue({ quickSettings: next });
-    this.persistQuickPins(next);
+    const saved = this.coreSettingsController.commitValue('quickSettings', next)
+      .catch(error => this.showError(error.message, 'Quick settings not saved'));
     if (next.length === 0 && this.sidebarTab === 'quick') {
       this.sidebarTab = 'chats';
       this.savePanelState();
     }
+    return saved;
   },
   reorderQuickSettings({ from, to }) {
     const entries = this.quickSettingEntries;
     const moved = entries[from];
     if (!moved) return;
-    const pins = quickPinsOf(this.uiSettings).filter(id => id !== moved.id);
+    const pins = quickPinsOf(this.settingsDraft).filter(id => id !== moved.id);
     let insertAt;
     if (to >= entries.length) {
       const last = entries.filter(entry => entry.id !== moved.id).at(-1);
@@ -55,65 +57,17 @@ export const quickSettingsMethods = {
     }
     if (insertAt === -1) return;
     pins.splice(insertAt, 0, moved.id);
-    this.applyQuickPins(pins);
-  },
-  saveUiSettingsQueued(patch, errorTitle) {
-    const run = async () => {
-      try {
-        await httpApi.saveUiSettings(patch);
-      } catch (error) {
-        this.showError(error.message, errorTitle);
-      }
-    };
-    const previous = this.quickUiSaveChain || Promise.resolve();
-    this.quickUiSaveChain = previous.then(run, run);
-    return this.quickUiSaveChain;
-  },
-  persistQuickPins(pins) {
-    return this.saveUiSettingsQueued({ quickSettings: pins }, 'Quick settings not saved');
+    return this.applyQuickPins(pins);
   },
   setQuickCore(entry, raw) {
     const setting = entry.setting;
-    let value;
-    if (setting.kind === 'boolean') {
-      value = Boolean(raw);
-    } else if (setting.kind === 'enum') {
-      if (!setting.options.some(option => option.id === raw)) return;
-      value = raw;
-    } else {
-      if (raw === '' || raw === null || raw === undefined) return;
-      let number = Number(raw);
-      if (!Number.isFinite(number)) return;
-      if (setting.integer) number = Math.round(number);
-      value = clampNumericUiSetting(setting.key, number);
-      if (value === undefined) return;
-    }
-    if (this.uiSettings[setting.key] === value) return;
-    const previousPageSize = this.uiSettings.characterPageSize;
-    this.uiSettings = { ...this.uiSettings, [setting.key]: value };
-    this.syncSettingsValue({ [setting.key]: value });
-    this.applyUiSettings();
-    if (setting.key === 'characterPageSize' && this.uiSettings.characterPageSize !== previousPageSize) {
-      this.characterPage = 1;
-      this.loadCharacters().catch(error => this.showError(error.message));
-    }
-    this.queueQuickUiSave({ [setting.key]: value });
+    return this.coreSettingsController.commitValue(setting.key, raw)
+      .catch(error => this.showError(error.message, 'Quick settings not saved'));
   },
   commitQuickCore(entry, event) {
-    this.setQuickCore(entry, event.target.value);
-    event.target.value = this.uiSettings[entry.setting.key] ?? '';
-  },
-  queueQuickUiSave(patch) {
-    this.quickUiPatch = { ...(this.quickUiPatch || {}), ...patch };
-    if (this.quickUiTimer) clearTimeout(this.quickUiTimer);
-    this.quickUiTimer = setTimeout(() => this.flushQuickUiSave(), SAVE_DELAY);
-  },
-  async flushQuickUiSave() {
-    this.quickUiTimer = null;
-    const patch = this.quickUiPatch;
-    this.quickUiPatch = null;
-    if (!patch) return;
-    await this.saveUiSettingsQueued(patch, 'Quick settings not saved');
+    const saved = this.setQuickCore(entry, event.target.value);
+    event.target.value = this.coreSettingsController.value(entry.setting.key) ?? '';
+    return saved;
   },
   async loadQuickProviderModelOptions() {
     const provider = this.quickActiveProvider;
@@ -151,258 +105,81 @@ export const quickSettingsMethods = {
     return true;
   },
   setQuickModel(value) {
-    const provider = this.quickActiveProvider;
-    if (!provider) return;
-    const model = String(value ?? '').trim();
-    this.applyQuickProviderPatch(provider.id, { defaultModel: model });
-    if (this.providerOriginalId === provider.id) this.providerForm.defaultModel = model;
+    const controller = this.activeConnectionController;
+    if (!controller) return;
+    return scheduleConnectionPath(controller, 'defaultModel', String(value ?? '').trim())
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
   flushQuickModel() {
-    const provider = this.quickActiveProvider;
-    if (provider) this.flushQuickProviderPatch(provider.id);
+    const controller = this.activeConnectionController;
+    if (!controller) return;
+    return controller.flush('defaultModel')
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
   setQuickMerge(part, value) {
-    const provider = this.quickActiveProvider;
-    if (!provider) return;
-    const merge = normalizeMergeSettings({ ...(provider.merge || {}), [part]: value });
-    this.applyQuickProviderPatch(provider.id, { merge }, { immediate: true });
-    if (this.providerOriginalId === provider.id) this.providerForm.merge = merge;
+    const controller = this.activeConnectionController;
+    if (!controller) return;
+    const merge = normalizeMergeSettings({ ...(controller.value('merge') || {}), [part]: value });
+    return controller.commitValue('merge', merge)
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
   setQuickTimeout(value) {
-    const provider = this.quickActiveProvider;
-    if (!provider) return;
+    const controller = this.activeConnectionController;
+    if (!controller) return;
     const timeout = timeoutMsFromField(value);
     if (!timeout.ok) return;
-    this.applyQuickProviderPatch(provider.id, { timeoutMs: timeout.value });
-    if (this.providerOriginalId === provider.id) {
-      this.providerForm.timeoutSeconds = timeoutSecondsFromMs(timeout.value);
-    }
+    return scheduleConnectionPath(controller, 'timeoutSeconds', timeout.value === 0 ? '' : timeout.value / 1000)
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
-  quickDraftEditorValue(entry) {
-    if (Object.prototype.hasOwnProperty.call(this.quickDrafts, entry.id)) return this.quickDrafts[entry.id];
-    return entry.kind === 'extra'
-      ? formatExtraParameters(entry.value)
-      : parameterValueToEditor(entry.field, entry.value);
+  setQuickParameter(entry, converted) {
+    const controller = entry.controller;
+    if (!controller || !entry.field) return;
+    const path = `defaultParams.${entry.field.name}`;
+    return scheduleConnectionPath(controller, path, converted?.set ? converted.value : undefined)
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
-  setQuickDraft(entry, raw) {
-    this.quickDrafts = { ...this.quickDrafts, [entry.id]: String(raw ?? '') };
-    if (this.quickDraftTimers[entry.id]) clearTimeout(this.quickDraftTimers[entry.id]);
-    this.quickDraftTimers = {
-      ...this.quickDraftTimers,
-      [entry.id]: setTimeout(() => this.flushQuickDraft(entry, { clearDraft: false }), SAVE_DELAY)
-    };
+  flushQuickParameter(entry) {
+    const controller = entry.controller;
+    if (!controller || !entry.field) return;
+    return controller.flush(`defaultParams.${entry.field.name}`)
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
-  flushQuickDraft(entry, { clearDraft = true } = {}) {
-    if (entry.kind === 'extra') this.flushQuickExtra(entry, { clearDraft });
-    else if (entry.kind === 'param') this.flushQuickParam(entry, { clearDraft });
+  setQuickExtra(entry, converted) {
+    const controller = entry.controller;
+    if (!controller || !this.quickActiveBackend) return;
+    const value = converted?.set && isPlainObject(converted.value) ? converted.value : {};
+    return scheduleConnectionPath(controller, 'extraParams', value)
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
-  flushQuickParam(entry, { clearDraft = true } = {}) {
-    const raw = this.quickDrafts[entry.id];
-    if (raw === undefined) return;
-    let converted;
-    try {
-      converted = parameterEditorToValue(entry.field, raw);
-    } catch {
-      return;
-    }
-    if (clearDraft) this.clearQuickDraft(entry.id);
-    const provider = this.quickActiveProvider;
-    if (!provider) return;
-    const params = { ...(isPlainObject(provider.defaultParams) ? provider.defaultParams : {}) };
-    if (converted.set) params[entry.field.name] = converted.value;
-    else delete params[entry.field.name];
-    this.applyQuickProviderPatch(provider.id, { defaultParams: params }, { immediate: true });
-    if (this.providerOriginalId === provider.id) {
-      this.providerForm.defaultParams = { ...params };
-      this.dropProviderParameterDraft(entry.field.name);
-    }
-  },
-  clearQuickDraft(id) {
-    if (this.quickDraftTimers[id]) clearTimeout(this.quickDraftTimers[id]);
-    const timers = { ...this.quickDraftTimers };
-    delete timers[id];
-    this.quickDraftTimers = timers;
-    const drafts = { ...this.quickDrafts };
-    delete drafts[id];
-    this.quickDrafts = drafts;
-  },
-  quickProviderExtras(provider) {
-    return extractExtraParameters(provider?.defaultParams, this.quickActiveBackend?.requestParameters);
-  },
-  quickExtraInvalid(entry) {
-    return !parseExtraParameters(this.quickDraftEditorValue(entry)).ok;
-  },
-  quickParamInvalid(entry) {
-    try {
-      parameterEditorToValue(entry.field, this.quickDraftEditorValue(entry));
-      return false;
-    } catch {
-      return true;
-    }
-  },
-  flushQuickExtra(entry, { clearDraft = true } = {}) {
-    const raw = this.quickDrafts[entry.id];
-    if (raw === undefined) return;
-    const parsed = parseExtraParameters(raw);
-    if (!parsed.ok) return;
-    const backend = this.quickActiveBackend;
-    if (!backend) return;
-    if (clearDraft) this.clearQuickDraft(entry.id);
-    const provider = this.quickActiveProvider;
-    if (!provider) return;
-    const known = new Set((backend.requestParameters || []).map(field => field.name));
-    const params = {};
-    for (const [key, value] of Object.entries(isPlainObject(provider.defaultParams) ? provider.defaultParams : {})) {
-      if (known.has(key)) params[key] = value;
-    }
-    for (const [key, value] of Object.entries(parsed.value)) {
-      if (!known.has(key)) params[key] = value;
-    }
-    this.applyQuickProviderPatch(provider.id, { defaultParams: params }, { immediate: true });
-    if (this.providerOriginalId === provider.id) {
-      this.providerForm.defaultParams = { ...params };
-      this.providerExtraDraft = null;
-    }
-  },
-  clearQuickDrafts() {
-    for (const timer of Object.values(this.quickDraftTimers)) clearTimeout(timer);
-    this.quickDraftTimers = {};
-    this.quickDrafts = {};
-  },
-  flushQuickDraftSaves() {
-    for (const entry of this.quickSettingEntries) {
-      if (entry.kind === 'param' || entry.kind === 'extra') this.flushQuickDraft(entry);
-    }
+  flushQuickExtra(entry) {
+    const controller = entry.controller;
+    if (!controller) return;
+    return controller.flush('extraParams')
+      .catch(error => this.showError(error.message, 'Connection not saved'));
   },
   setQuickExtension(entry, raw) {
     if (!entry?.field || !entry.settings?.setValue) return;
     if (!entry.settings.setValue(entry.field.path, raw)) return;
-    if (this.quickExtensionTimers[entry.id]) clearTimeout(this.quickExtensionTimers[entry.id]);
-    this.quickExtensionTimers = {
-      ...this.quickExtensionTimers,
-      [entry.id]: setTimeout(() => this.flushQuickExtension(entry), SAVE_DELAY)
-    };
-  },
-  async flushQuickExtension(entry) {
-    if (!entry?.field || !entry.settings?.commitPath) return;
-    if (this.quickExtensionTimers[entry.id]) clearTimeout(this.quickExtensionTimers[entry.id]);
-    const timers = { ...this.quickExtensionTimers };
-    delete timers[entry.id];
-    this.quickExtensionTimers = timers;
-    try {
-      await entry.settings.commitPath(entry.field.path);
-    } catch (error) {
-      this.showError(error.message, 'Setting not saved');
-    }
-  },
-  flushQuickExtensionSaves() {
-    for (const entry of this.quickSettingEntries) {
-      if (entry.kind === 'extension' && this.quickExtensionTimers[entry.id]) this.flushQuickExtension(entry);
-    }
-  },
-  clearQuickExtensionTimers() {
-    for (const timer of Object.values(this.quickExtensionTimers)) clearTimeout(timer);
-    this.quickExtensionTimers = {};
-  },
-  discardQuickProviderPatches(id) {
-    if (!id) return;
-    if (this.quickProviderTimers[id]) clearTimeout(this.quickProviderTimers[id]);
-    const patches = { ...this.quickProviderPatches };
-    delete patches[id];
-    const timers = { ...this.quickProviderTimers };
-    delete timers[id];
-    this.quickProviderPatches = patches;
-    this.quickProviderTimers = timers;
-  },
-  flushQuickDraftsBeforeProviderChange(providers, defaultProvider) {
-    const previous = this.quickActiveProvider;
-    if (!previous) return;
-    const list = Array.isArray(providers) ? providers : [];
-    const next = list.find(provider => provider.id === defaultProvider) || list[0] || null;
-    if (next && next.id === previous.id) return;
-    if (!list.some(provider => provider.id === previous.id)) {
-      this.discardQuickProviderPatches(previous.id);
-      this.clearQuickDrafts();
-      return;
-    }
-    this.flushQuickDraftSaves();
-    this.clearQuickDrafts();
-  },
-  applyQuickProviderPatch(id, patch, { immediate = false } = {}) {
-    const index = this.providers.findIndex(provider => provider.id === id);
-    if (index !== -1) {
-      const current = this.providers[index];
-      const next = { ...current };
-      if (Object.prototype.hasOwnProperty.call(patch, 'defaultModel')) next.defaultModel = patch.defaultModel;
-      if (Object.prototype.hasOwnProperty.call(patch, 'defaultParams')) next.defaultParams = { ...patch.defaultParams };
-      if (Object.prototype.hasOwnProperty.call(patch, 'merge')) next.merge = normalizeMergeSettings(patch.merge);
-      if (Object.prototype.hasOwnProperty.call(patch, 'timeoutMs')) next.timeoutMs = patch.timeoutMs;
-      this.providers.splice(index, 1, next);
-    }
-    this.quickProviderPatches = {
-      ...this.quickProviderPatches,
-      [id]: { ...(this.quickProviderPatches[id] || {}), ...patch }
-    };
-    if (this.quickProviderTimers[id]) clearTimeout(this.quickProviderTimers[id]);
-    if (immediate) {
-      this.flushQuickProviderPatch(id);
-      return;
-    }
-    this.quickProviderTimers = {
-      ...this.quickProviderTimers,
-      [id]: setTimeout(() => this.flushQuickProviderPatch(id), SAVE_DELAY)
-    };
-  },
-  async flushQuickProviderPatch(id) {
-    if (this.quickProviderSaving[id]) return;
-    const patch = this.quickProviderPatches[id];
-    if (!patch) return;
-    if (this.quickProviderTimers[id]) clearTimeout(this.quickProviderTimers[id]);
-    const pending = { ...this.quickProviderPatches };
-    delete pending[id];
-    const timers = { ...this.quickProviderTimers };
-    delete timers[id];
-    this.quickProviderPatches = pending;
-    this.quickProviderTimers = timers;
-    this.quickProviderSaving = { ...this.quickProviderSaving, [id]: true };
-    try {
-      const data = await httpApi.saveProvider(id, patch);
-      this.resetVisionSupport();
-      if (!this.quickProviderPatches[id] && data?.provider) {
-        const index = this.providers.findIndex(provider => provider.id === id);
-        if (index !== -1) this.providers.splice(index, 1, data.provider);
-      }
-    } catch (error) {
-      this.showError(error.message, 'Connection not saved');
-      if (!this.quickProviderPatches[id] && this.providers.some(provider => provider.id === id)) {
-        this.loadProviders().catch(() => {});
-      }
-    } finally {
-      const saving = { ...this.quickProviderSaving };
-      delete saving[id];
-      this.quickProviderSaving = saving;
-      if (this.quickProviderPatches[id]) this.flushQuickProviderPatch(id);
-    }
-  },
-  flushQuickSaves() {
-    this.flushQuickDraftSaves();
-    this.flushQuickExtensionSaves();
-    if (this.quickUiPatch) this.flushQuickUiSave();
-    for (const id of Object.keys(this.quickProviderPatches)) this.flushQuickProviderPatch(id);
+    const scheduled = typeof entry.settings.scheduleCommit === 'function'
+      ? entry.settings.scheduleCommit(entry.field.path)
+      : entry.settings.commitPath(entry.field.path);
+    return Promise.resolve(scheduled)
+      .catch(error => this.showError(error.message, 'Setting not saved'));
   }
 };
 
 export const quickSettingsComputed = {
   quickSettingsVisible() {
-    return quickPinsOf(this.uiSettings).length > 0;
+    return quickPinsOf(this.settingsDraft).length > 0;
   },
   quickActiveProvider() {
     return this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0] || null;
   },
   quickActiveBackend() {
-    const provider = this.quickActiveProvider;
-    if (!provider) return null;
-    return this.backends.find(backend => backend.id === (provider.type || 'generic')) || null;
+    const controller = this.activeConnectionController;
+    const type = controller?.draft?.type || this.quickActiveProvider?.type;
+    if (!type) return null;
+    return this.backends.find(backend => backend.id === type) || null;
   },
   quickActiveProviderSupportsModelListing() {
     return Boolean(this.quickActiveProvider && this.quickActiveBackend?.supportsModelListing);
@@ -419,11 +196,12 @@ export const quickSettingsComputed = {
     });
   },
   quickSettingEntries() {
-    const pins = quickPinsOf(this.uiSettings);
+    const pins = quickPinsOf(this.settingsDraft);
     const provider = this.quickActiveProvider;
+    const controller = this.activeConnectionController;
     const fields = new Map((this.quickActiveBackend?.requestParameters || []).map(field => [field.name, field]));
-    const extras = provider ? this.quickProviderExtras(provider) : {};
-    const merge = provider ? normalizeMergeSettings(provider.merge) : null;
+    const extras = controller ? controller.value('extraParams') || {} : {};
+    const merge = normalizeMergeSettings(controller?.value('merge'));
     const entries = [];
 
     for (const id of pins) {
@@ -435,7 +213,7 @@ export const quickSettingsComputed = {
           setting: core,
           label: core.label,
           description: core.description || '',
-          value: this.uiSettings[core.key]
+          value: this.coreSettingsController.value(core.key)
         });
         continue;
       }
@@ -504,14 +282,15 @@ export const quickSettingsComputed = {
         });
         continue;
       }
-      if (!provider) continue;
+      if (!provider || !controller) continue;
       if (id === QUICK_PIN_PREFIX.model) {
         entries.push({
           id,
           kind: 'model',
+          controller,
           label: 'Model',
           description: 'Leave empty to use the server default.',
-          value: provider.defaultModel || ''
+          value: controller.value('defaultModel') || ''
         });
         continue;
       }
@@ -519,9 +298,10 @@ export const quickSettingsComputed = {
         entries.push({
           id,
           kind: 'timeout',
+          controller,
           label: 'Timeout',
           description: 'Idle timeout for requests to this connection. Clear the value for no timeout.',
-          value: timeoutSecondsFromMs(provider.timeoutMs),
+          value: controller.value('timeoutSeconds'),
           min: TIMEOUT_MIN_SECONDS,
           max: TIMEOUT_MAX_SECONDS
         });
@@ -531,6 +311,7 @@ export const quickSettingsComputed = {
         entries.push({
           id,
           kind: 'merge',
+          controller,
           part: 'adjacent',
           label: 'Adjacent messages from same role',
           description: 'Controls whether consecutive messages from the same role are kept separate or merged.',
@@ -543,6 +324,7 @@ export const quickSettingsComputed = {
         entries.push({
           id,
           kind: 'merge',
+          controller,
           part: 'system',
           label: 'System message in the middle of chat',
           description: 'Controls where system messages that appear after the start of the chat are placed.',
@@ -555,6 +337,7 @@ export const quickSettingsComputed = {
         entries.push({
           id,
           kind: 'extra',
+          controller,
           label: 'Extra parameters',
           description: 'Additional request parameters as a JSON object.',
           value: extras
@@ -568,10 +351,11 @@ export const quickSettingsComputed = {
       entries.push({
         id,
         kind: 'param',
+        controller,
         label: field.label,
         description: field.description || '',
         field,
-        value: provider.defaultParams?.[name]
+        value: controller.value(`defaultParams.${name}`)
       });
     }
 

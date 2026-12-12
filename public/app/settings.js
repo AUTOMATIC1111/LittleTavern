@@ -8,10 +8,6 @@ import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearc
 const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-function cloneSettings(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
 function textStyleVariables(key, style, plain) {
   const plainWeight = plain.bold ? '700' : '500';
   return {
@@ -23,7 +19,7 @@ function textStyleVariables(key, style, plain) {
   };
 }
 
-function uiSettingsPayload(settings) {
+export function uiSettingsPayload(settings) {
   return {
     fontScale: settings.fontScale,
     chatWidth: settings.chatWidth,
@@ -241,31 +237,27 @@ export const settingsMethods = {
       this.fontFamilies = Array.isArray(subsets.families)
         ? subsets.families.filter(family => typeof family === 'string' && family.trim())
         : [];
-      this.uiSettings = { ...this.uiSettings, ...data.settings };
+      this.coreSettingsController.replaceAll({ ...this.uiSettings, ...data.settings });
       if (!data.stored) applied = await this.migrateUiSettings();
     } catch (error) {
       this.uiSettingsError = error.message;
     }
     if (!applied) this.applyUiSettings();
-    this.syncSettingsDraft();
     if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
-  },
-  syncSettingsDraft() {
-    this.settingsBaseline = cloneSettings(this.uiSettings);
-    this.settingsDraft = cloneSettings(this.uiSettings);
-  },
-  syncSettingsValue(partial) {
-    if (this.settingsBaseline) this.settingsBaseline = { ...this.settingsBaseline, ...partial };
-    if (this.settingsDraft) this.settingsDraft = { ...this.settingsDraft, ...partial };
   },
   async migrateUiSettings() {
     const legacy = readLegacyUiSettings(localStorage, this.user);
     if (!legacy) return false;
-    this.uiSettings = applyLegacyUiSettings(this.uiSettings, legacy);
+    this.coreSettingsController.replaceAll(applyLegacyUiSettings(this.uiSettings, legacy));
     this.applyUiSettings();
-    const saved = await this.saveUiSettings();
-    if (saved) clearLegacyUiSettings(localStorage, this.user);
-    return saved;
+    try {
+      await this.coreSettingsController.apply();
+    } catch (error) {
+      this.showError(error.message, 'Settings not saved');
+      return false;
+    }
+    clearLegacyUiSettings(localStorage, this.user);
+    return true;
   },
   applyUiSettings() {
     const root = document.documentElement;
@@ -321,45 +313,23 @@ export const settingsMethods = {
     const css = this.uiSettings.customCss || '';
     if (element.textContent !== css) element.textContent = css;
   },
-  async saveUiSettings() {
-    if (!this.user) return false;
-    this.uiSettingsError = '';
-    try {
-      const data = await httpApi.saveUiSettings(uiSettingsPayload(this.uiSettings));
-      this.uiSettings = { ...this.uiSettings, ...data.settings };
-      return true;
-    } catch (error) {
-      this.showError(error.message, 'Settings not saved');
-      return false;
-    }
-  },
-  registerCoreSettingsDraft() {
-    if (this.coreSettingsDraft) return;
-    this.coreSettingsDraft = registerSettingsDraft({
-      id: 'core-settings',
-      hasChanges: () => this.settingsHasCoreChanges,
-      apply: () => this.applyCoreSettings(),
-      revert: () => this.revertCoreSettings()
-    });
+  bindCoreSettingsController() {
+    if (!this.coreSettingsController) return;
+    this.coreSettingsController.onApply = (value, previous) => this.handleCoreSettingsApplied(value, previous);
+    registerSettingsDraft(this.coreSettingsController);
   },
   settingsFieldChanged(path) {
+    if (this.coreSettingsController) return this.coreSettingsController.changed(path);
     return !valuesEqual(valueAtPath(this.settingsDraft, path), valueAtPath(this.settingsBaseline, path));
   },
-  async applyCoreSettings() {
-    if (!this.settingsDraft) return;
-    const previousPageSize = this.uiSettings.characterPageSize;
-    const previousTokenCounting = this.uiSettings.tokenCounting;
-    const previousSubsets = JSON.stringify(this.uiSettings.fontSubsets);
-    const previousOverrides = JSON.stringify(this.uiSettings.fontOverrides || {});
-    const data = await httpApi.saveUiSettings(uiSettingsPayload(this.settingsDraft));
-    this.uiSettings = { ...this.uiSettings, ...data.settings };
-    this.syncSettingsDraft();
+  async handleCoreSettingsApplied(value, previous) {
     this.textStylePicker = null;
     this.applyUiSettings();
-    const subsetsChanged = JSON.stringify(this.uiSettings.fontSubsets) !== previousSubsets;
-    const overridesChanged = JSON.stringify(this.uiSettings.fontOverrides || {}) !== previousOverrides;
+    const before = previous || {};
+    const subsetsChanged = JSON.stringify(value.fontSubsets) !== JSON.stringify(before.fontSubsets);
+    const overridesChanged = JSON.stringify(value.fontOverrides || {}) !== JSON.stringify(before.fontOverrides || {});
     if (overridesChanged) {
-      const families = [...new Set(Object.values(this.uiSettings.fontOverrides || {}))];
+      const families = [...new Set(Object.values(value.fontOverrides || {}))];
       try {
         for (let index = 0; index < families.length; index += 16) {
           await httpApi.resolveFonts(families.slice(index, index + 16));
@@ -369,10 +339,13 @@ export const settingsMethods = {
       }
     }
     if (subsetsChanged || overridesChanged) this.reloadStylesheet();
-    if (this.uiSettings.tokenCounting !== previousTokenCounting) this.scheduleCharacterTokenCounts(0);
-    if (this.uiSettings.characterPageSize !== previousPageSize) {
+    if (value.tokenCounting !== before.tokenCounting) this.scheduleCharacterTokenCounts(0);
+    if (value.characterPageSize !== before.characterPageSize) {
       this.characterPage = 1;
       this.loadCharacters().catch(error => this.showError(error.message));
+    }
+    if (value.archivedChatRetentionDays !== before.archivedChatRetentionDays || this.settingsCategory === 'interface') {
+      this.refreshArchivedCleanupCount();
     }
   },
   reloadStylesheet() {
@@ -392,12 +365,6 @@ export const settingsMethods = {
     }, { once: true });
     next.addEventListener('error', () => next.remove(), { once: true });
     container.insertBefore(next, link.nextSibling);
-  },
-  revertCoreSettings() {
-    if (!this.settingsBaseline) return;
-    this.settingsDraft = cloneSettings(this.settingsBaseline);
-    this.textStylePicker = null;
-    if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
   },
   async applySettings() {
     if (this.settingsSaving) return false;
@@ -754,11 +721,10 @@ export const settingsMethods = {
   },
   togglePersona(persona) {
     if (this.extensionBusy) return;
-    const personaId = this.uiSettings.personaId === persona.id ? '' : persona.id;
-    this.uiSettings = { ...this.uiSettings, personaId };
-    this.syncSettingsValue({ personaId });
+    const personaId = this.settingsDraft.personaId === persona.id ? '' : persona.id;
     if (!personaId && this.portraitTarget === 'persona') this.portraitOpen = false;
-    this.saveUiSettings();
+    this.coreSettingsController.commitValue('personaId', personaId)
+      .catch(error => this.showError(error.message, 'Settings not saved'));
   },
   togglePortrait(target) {
     const entity = target === 'persona' ? this.activePersona : this.selectedCharacter;
@@ -885,6 +851,7 @@ export const settingsComputed = {
     return this.visibleSettingsCategories.some(category => category.id === this.settingsCategory);
   },
   settingsHasCoreChanges() {
+    if (this.coreSettingsController) return this.coreSettingsController.hasChanges();
     if (!this.settingsDraft || !this.settingsBaseline) return false;
     return JSON.stringify(this.settingsDraft) !== JSON.stringify(this.settingsBaseline);
   },

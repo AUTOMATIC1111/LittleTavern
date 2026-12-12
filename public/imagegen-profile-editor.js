@@ -31,6 +31,7 @@ const baseline = shallowRef(null);
 let loadPromise = null;
 let writeChain = Promise.resolve();
 let disposeFields = () => {};
+const commitTimers = new Map();
 
 function providerMap() {
   return new Map(imagegenProfileEditor.providers.map(provider => [provider.id, provider]));
@@ -235,6 +236,27 @@ export const imagegenProfileSettings = {
   },
   commitPath(path) {
     return enqueue(() => commitPathNow(path));
+  },
+  scheduleCommit(path) {
+    let entry = commitTimers.get(path);
+    if (entry) {
+      clearTimeout(entry.timer);
+    } else {
+      let resolve;
+      let reject;
+      const promise = new Promise((resolvePromise, rejectPromise) => {
+        resolve = resolvePromise;
+        reject = rejectPromise;
+      });
+      entry = { promise, resolve, reject, timer: null };
+      commitTimers.set(path, entry);
+    }
+    entry.timer = setTimeout(() => {
+      commitTimers.delete(path);
+      imagegenProfileSettings.commitPath(path).then(entry.resolve, entry.reject);
+    }, 300);
+    if (typeof entry.timer.unref === 'function') entry.timer.unref();
+    return entry.promise;
   }
 };
 
@@ -458,6 +480,11 @@ export async function ensureImagegenProfiles() {
 export function resetImagegenProfileEditor() {
   disposeFields();
   disposeFields = () => {};
+  for (const entry of commitTimers.values()) {
+    clearTimeout(entry.timer);
+    entry.resolve(false);
+  }
+  commitTimers.clear();
   writeChain = Promise.resolve();
   loadPromise = null;
   baseline.value = null;

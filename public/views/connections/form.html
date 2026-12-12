@@ -125,17 +125,22 @@
         >
           <request-parameter-control
             :field="field"
-            :model-value="providerParameterEditorValue(field)"
-            :invalid="providerParameterInvalid(field)"
-            @update:model-value="setProviderParameterDraft(field, $event)"
-            @commit="commitProviderParameter(field)"
+            :model-value="providerForm.defaultParams?.[field.name]"
+            @update:model-value="setProviderParameterValue(field, $event)"
+            @invalid="setConnectionParameterInvalid(field.name, $event)"
           ></request-parameter-control>
           <small v-if="field.description">{{ field.description }}</small>
         </settings-field>
       </template>
 
       <settings-field tag="label" label="Extra parameters" setting-id="conn:extras" pin :changed="providerExtraChanged">
-        <textarea v-model="providerExtraEditor" class="parameter-extra-text" :class="{ invalid: providerExtraInvalid }" rows="8" spellcheck="false" :aria-invalid="providerExtraInvalid" aria-label="Extra parameters JSON" @change="commitProviderExtra"></textarea>
+        <request-parameter-control
+          :field="extraParametersField"
+          :model-value="providerForm.extraParams"
+          textarea-class="parameter-extra-text"
+          @update:model-value="setProviderExtraValue"
+          @invalid="setConnectionParameterInvalid('__extra', $event)"
+        ></request-parameter-control>
         <small v-if="providerExtraDroppedKeys.length">Declared parameters use their own fields: {{ providerExtraDroppedKeys.join(', ') }}.</small>
         <small v-else>Parameters not declared by the backend, as a JSON object.</small>
       </settings-field>

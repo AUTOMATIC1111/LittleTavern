@@ -1,34 +1,12 @@
-import { reactive, shallowRef } from 'vue';
-import { deepEqual } from './primitives.js';
+import { reactive } from 'vue';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { deleteOptionSource, setOptionSource } from './prompt-options.js';
-import { coerceFieldValue, normalizeFieldDescriptors, registerSettingFields, setValueAtPath, valueAtPath } from './setting-fields.js';
+import { normalizeFieldDescriptors, registerSettingFields, valueAtPath } from './setting-fields.js';
+import { createSettingsController, valuesEqual } from './settings-controller.js';
 
-export { valueAtPath };
+export { valueAtPath, valuesEqual };
 
 const editors = reactive([]);
-
-function cloneValue(value) {
-  if (value === undefined) return undefined;
-  return JSON.parse(JSON.stringify(value));
-}
-
-export const valuesEqual = deepEqual;
-
-function replaceContents(target, source) {
-  for (const key of Object.keys(target)) {
-    if (!Object.prototype.hasOwnProperty.call(source, key)) delete target[key];
-  }
-  for (const [key, value] of Object.entries(source)) {
-    const current = target[key];
-    if (value && typeof value === 'object' && !Array.isArray(value)
-      && current && typeof current === 'object' && !Array.isArray(current)) {
-      replaceContents(current, value);
-    } else {
-      target[key] = cloneValue(value);
-    }
-  }
-}
 
 export async function defineSettings({
   id,
@@ -51,7 +29,6 @@ export async function defineSettings({
   }
 
   const descriptors = normalizeFieldDescriptors(fields);
-  const fieldByPath = path => descriptors.find(field => field.path === path) || null;
 
   let stored = {};
   try {
@@ -62,97 +39,28 @@ export async function defineSettings({
 
   const initial = {};
   for (const key of Object.keys(defaults)) {
-    initial[key] = Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : cloneValue(defaults[key]);
+    initial[key] = Object.prototype.hasOwnProperty.call(stored, key)
+      ? stored[key]
+      : (defaults[key] === undefined ? undefined : JSON.parse(JSON.stringify(defaults[key])));
   }
 
-  const applied = reactive(normalize(initial));
-  const draft = reactive(cloneValue(applied));
-  const baseline = shallowRef(cloneValue(applied));
-  setOptionSource(id, applied, secret);
-
-  let disposed = false;
-  let writeChain = Promise.resolve();
-
-  function enqueue(task) {
-    const run = writeChain.then(task, task);
-    writeChain = run.then(() => undefined, () => undefined);
-    return run;
-  }
-
-  async function persist(value) {
-    if (save) {
-      await save(value, stored);
-      return;
-    }
-    const current = await readExtensionData(id);
-    const merged = { ...current, ...value };
-    await writeExtensionData(id, merged);
-    stored = merged;
-  }
-
-  async function commitPath(path) {
-    return enqueue(async () => {
-      if (disposed) return;
-      const field = fieldByPath(path);
-      if (!field) return;
-      const coerced = coerceFieldValue(field, valueAtPath(draft, path));
-      if (coerced === undefined) return;
-      const next = cloneValue(applied);
-      if (!setValueAtPath(next, path, coerced)) return;
-      const value = normalize(next);
-      await persist(value);
-      replaceContents(applied, value);
-      baseline.value = cloneValue(value);
-      const committed = valueAtPath(value, path);
-      if (!valuesEqual(valueAtPath(draft, path), committed)) setValueAtPath(draft, path, committed);
-      if (onApply) onApply(value);
-    });
-  }
-
-  const controller = {
+  const controller = createSettingsController({
     id,
+    initial,
     fields: descriptors,
-    draft,
-    applied,
-    value(path) {
-      return valueAtPath(draft, path);
-    },
-    setValue(path, raw) {
-      if (disposed) return false;
-      const field = fieldByPath(path);
-      if (!field) return false;
-      const coerced = coerceFieldValue(field, raw);
-      if (coerced === undefined) return false;
-      if (valuesEqual(valueAtPath(draft, path), coerced)) return false;
-      return setValueAtPath(draft, path, coerced);
-    },
-    commitPath,
-    hasChanges() {
-      return !valuesEqual(draft, baseline.value);
-    },
-    changed(path) {
-      return !valuesEqual(valueAtPath(draft, path), valueAtPath(baseline.value, path));
-    },
-    reset() {
-      baseline.value = cloneValue(applied);
-      replaceContents(draft, baseline.value);
-    },
-    async apply() {
-      return enqueue(async () => {
-        if (disposed) return;
-        const value = normalize(cloneValue(draft));
-        replaceContents(draft, value);
-        await persist(value);
-        replaceContents(applied, value);
-        baseline.value = cloneValue(value);
-        if (onApply) onApply(value);
-      });
-    },
-    revert() {
-      replaceContents(draft, baseline.value);
-    },
-    dispose() {}
-  };
+    normalize,
+    onApply,
+    save: async value => {
+      if (save) return save(value, stored);
+      const current = await readExtensionData(id);
+      const merged = { ...current, ...value };
+      await writeExtensionData(id, merged);
+      stored = merged;
+      return undefined;
+    }
+  });
+
+  setOptionSource(id, controller.applied, secret);
 
   const registered = registerSettingsDraft(controller);
   const disposeDraft = registered.dispose;
@@ -168,7 +76,6 @@ export async function defineSettings({
   }
 
   registered.dispose = () => {
-    disposed = true;
     disposeFields();
     deleteOptionSource(id);
     disposeDraft();

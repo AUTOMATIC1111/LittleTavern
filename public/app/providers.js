@@ -1,9 +1,11 @@
+import { markRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
 import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { quickParamPinId } from '../quick-settings.js';
-import { cloneParameters, extractExtraParameters, formatExtraParameters, parameterEditorToValue, parameterValueToEditor, parametersObject, parseExtraParameters } from '../request-parameters.js';
+import { cloneParameters, extractExtraParameters, parametersObject } from '../request-parameters.js';
+import { createSettingsController, valuesEqual } from '../settings-controller.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 
 function resetProviderEditorState(vm) {
@@ -11,11 +13,11 @@ function resetProviderEditorState(vm) {
   vm.providerApiKeyCommitted = false;
   vm.providerApiKeyLastCommitted = '';
   vm.providerApiKeyVersion = 0;
-  vm.resetProviderParameterDrafts();
   vm.providerTesting = false;
   vm.providerTestResult = null;
   vm.providerTestError = '';
   vm.providerError = '';
+  vm.connectionParameterInvalid = {};
 }
 
 export const providersMethods = {
@@ -35,14 +37,23 @@ export const providersMethods = {
     } finally {
       this.backendsLoaded = true;
     }
+    this.refreshConnectionControllers();
   },
   async loadProviders() {
     try {
       const data = await httpApi.providers();
-      this.flushQuickDraftsBeforeProviderChange(data.providers, data.defaultProvider);
+      const previousActive = this.connectionControllers.get(this.activeProviderId);
+      if (previousActive && data.defaultProvider !== this.activeProviderId) {
+        try {
+          await previousActive.flush();
+        } catch (error) {
+          this.showError(error.message, 'Connection not saved');
+        }
+      }
       this.providers = data.providers;
       this.providerRoutes = data.routing && typeof data.routing === 'object' ? data.routing : {};
       this.activeProviderId = data.defaultProvider;
+      this.syncConnectionControllers();
     } finally {
       this.providersLoaded = true;
     }
@@ -74,32 +85,161 @@ export const providersMethods = {
     this.visionSupportLoading = false;
     if (this.persistedImages instanceof Map && this.persistedImages.size > 0) this.ensureVisionSupport();
   },
-  startNewProvider() {
-    this.providerOriginalId = null;
-    this.providerForm = emptyProviderForm();
-    resetProviderEditorState(this);
-  },
-  editProvider(provider) {
+  connectionFormFromProvider(provider) {
     const backend = this.backends.find(item => item.id === (provider.type || 'generic'));
     const defaults = {};
     for (const option of backend?.connectionOptions || []) defaults[option.name] = option.default;
-    this.providerOriginalId = provider.id;
-    this.providerForm = {
+    const known = new Set((backend?.requestParameters || []).map(field => field.name));
+    const defaultParams = {};
+    const extraParams = {};
+    for (const [key, value] of Object.entries(cloneParameters(provider.defaultParams))) {
+      if (known.has(key)) defaultParams[key] = value;
+      else extraParams[key] = value;
+    }
+    return {
       id: provider.id,
       type: provider.type || 'generic',
-      baseUrl: provider.baseUrl,
+      baseUrl: provider.baseUrl || '',
       apiKey: '',
-      defaultModel: provider.defaultModel,
-      defaultParams: cloneParameters(provider.defaultParams),
+      defaultModel: provider.defaultModel || '',
+      defaultParams,
+      extraParams,
       options: { ...defaults, ...(provider.options || {}) },
       merge: normalizeMergeSettings(provider.merge),
       template: provider.template || 'alpaca',
       timeoutSeconds: timeoutSecondsFromMs(provider.timeoutMs),
       clearApiKey: false
     };
+  },
+  splitProviderParams(form) {
+    const backend = this.backends.find(item => item.id === (form.type || 'generic'));
+    const known = new Set((backend?.requestParameters || []).map(field => field.name));
+    const merged = { ...cloneParameters(form.extraParams), ...cloneParameters(form.defaultParams) };
+    const defaultParams = {};
+    const extraParams = {};
+    for (const [key, value] of Object.entries(merged)) {
+      if (known.has(key)) defaultParams[key] = value;
+      else extraParams[key] = value;
+    }
+    form.defaultParams = defaultParams;
+    form.extraParams = extraParams;
+  },
+  createConnectionController(providerId, form, { isNew = false } = {}) {
+    let savedProvider = null;
+    const controller = createSettingsController({
+      id: `connection:${providerId}`,
+      initial: form,
+      normalize: value => value,
+      save: async value => {
+        const built = this.buildProviderPayload(value, isNew ? null : providerId);
+        const data = await httpApi.saveProvider(built.id, built.payload);
+        if (!data?.provider) throw new Error('Connection not saved.');
+        savedProvider = data.provider;
+        return this.connectionFormFromProvider(data.provider);
+      },
+      onApply: value => this.applySavedConnection(savedProvider, value, { isNew })
+    });
+    return markRaw(controller);
+  },
+  connectionControllerFor(provider) {
+    if (!provider) return null;
+    return this.connectionControllers.get(provider.id) || null;
+  },
+  ensureConnectionController(provider) {
+    if (!provider) return null;
+    const existing = this.connectionControllers.get(provider.id);
+    if (existing) return existing;
+    const controller = this.createConnectionController(provider.id, this.connectionFormFromProvider(provider));
+    this.connectionControllers.set(provider.id, controller);
+    return controller;
+  },
+  syncConnectionControllers() {
+    const ids = new Set(this.providers.map(provider => provider.id));
+    for (const [id, controller] of [...this.connectionControllers]) {
+      if (ids.has(id)) continue;
+      controller.dispose();
+      this.connectionControllers.delete(id);
+      if (this.connectionFormController === controller) {
+        this.connectionFormController = null;
+        this.providerOriginalId = null;
+      }
+    }
+    for (const provider of this.providers) {
+      const existing = this.connectionControllers.get(provider.id);
+      if (!existing) {
+        this.connectionControllers.set(provider.id, this.createConnectionController(provider.id, this.connectionFormFromProvider(provider)));
+        continue;
+      }
+      if (!existing.hasChanges()) existing.replaceAll(this.connectionFormFromProvider(provider));
+    }
+  },
+  refreshConnectionControllers() {
+    for (const provider of this.providers) {
+      const controller = this.connectionControllers.get(provider.id);
+      if (!controller || controller.hasChanges()) continue;
+      controller.replaceAll(this.connectionFormFromProvider(provider));
+    }
+  },
+  applySavedConnection(provider, value, { isNew = false } = {}) {
+    if (!provider) return;
+    const index = this.providers.findIndex(item => item.id === provider.id);
+    if (index === -1) this.providers.push(provider);
+    else this.providers.splice(index, 1, provider);
+    this.resetVisionSupport();
+    if (isNew) {
+      this.activeProviderId = provider.id;
+      this.connectionFormController = this.ensureConnectionController(provider);
+      this.providerOriginalId = provider.id;
+      const draft = this.connectionNewController;
+      this.connectionNewController = null;
+      draft?.dispose();
+    }
+    if (this.providerSaving) resetProviderEditorState(this);
+  },
+  discardNewProvider() {
+    const controller = this.connectionNewController;
+    if (!controller) return;
+    this.connectionNewController = null;
+    if (this.connectionFormController === controller) this.connectionFormController = null;
+    controller.dispose();
+    this.connectionParameterInvalid = {};
+  },
+  async startNewProvider() {
+    const current = this.connectionFormController;
+    if (current && current !== this.connectionNewController) {
+      try {
+        await current.flush();
+      } catch (error) {
+        this.showError(error.message, 'Connection not saved');
+      }
+    }
+    this.discardNewProvider();
+    const controller = this.createConnectionController('new', emptyProviderForm(), { isNew: true });
+    this.connectionNewController = controller;
+    this.connectionFormController = controller;
+    this.providerOriginalId = null;
     resetProviderEditorState(this);
   },
-  selectProviderConnection(provider) {
+  editProvider(provider) {
+    if (!provider) return;
+    const controller = this.ensureConnectionController(provider);
+    controller.replaceAll(this.connectionFormFromProvider(provider));
+    this.connectionFormController = controller;
+    this.providerOriginalId = provider.id;
+    resetProviderEditorState(this);
+  },
+  async selectProviderConnection(provider) {
+    if (!provider) return;
+    if (this.connectionNewController) this.discardNewProvider();
+    const pending = new Set([this.connectionFormController, this.connectionControllers.get(this.activeProviderId)]);
+    for (const controller of pending) {
+      if (!controller) continue;
+      try {
+        await controller.flush();
+      } catch (error) {
+        this.showError(error.message, 'Connection not saved');
+      }
+    }
     this.editProvider(provider);
     if (provider.id !== this.activeProviderId) return this.activateProvider();
   },
@@ -119,10 +259,11 @@ export const providersMethods = {
     this.providerApiKeyCommitted = false;
     this.providerApiKeyLastCommitted = '';
     this.providerApiKeyVersion = 0;
-    this.resetProviderParameterDrafts();
     this.providerTestResult = null;
     this.providerTestError = '';
+    this.connectionParameterInvalid = {};
     this.providerForm.options = {};
+    this.splitProviderParams(this.providerForm);
     if (!backend) return;
     if (backend.kind === 'text') {
       if (!this.providerForm.template) this.providerForm.template = 'alpaca';
@@ -133,152 +274,88 @@ export const providersMethods = {
     }
   },
   providerParamsObject() {
-    return parametersObject(this.providerForm.defaultParams);
+    return {
+      ...cloneParameters(this.providerForm.extraParams),
+      ...cloneParameters(this.providerForm.defaultParams)
+    };
   },
   providerParameterPinId(field) {
     return quickParamPinId(field.name);
   },
-  providerParameterEditorValue(field) {
-    if (Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) {
-      return this.providerParameterDrafts[field.name];
-    }
-    const params = this.providerParamsObject();
-    return Object.prototype.hasOwnProperty.call(params, field.name)
-      ? parameterValueToEditor(field, params[field.name])
-      : '';
-  },
-  providerParameterInvalid(field) {
-    try {
-      parameterEditorToValue(field, this.providerParameterEditorValue(field));
-      return false;
-    } catch {
-      return true;
-    }
+  setConnectionParameterInvalid(name, invalid) {
+    const next = { ...this.connectionParameterInvalid };
+    if (invalid) next[name] = true;
+    else delete next[name];
+    this.connectionParameterInvalid = next;
   },
   providerParameterChanged(field) {
     if (this.providerOriginalId === null) return false;
     const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
     if (!stored) return false;
-    const formParams = this.providerParamsObject();
+    const formParams = parametersObject(this.providerForm.defaultParams);
     const storedParams = parametersObject(stored.defaultParams);
     const formHas = Object.prototype.hasOwnProperty.call(formParams, field.name);
     const storedHas = Object.prototype.hasOwnProperty.call(storedParams, field.name);
     if (formHas !== storedHas) return true;
-    return formHas && JSON.stringify(formParams[field.name]) !== JSON.stringify(storedParams[field.name]);
+    return formHas && !valuesEqual(formParams[field.name], storedParams[field.name]);
   },
-  applyProviderParameterDraft(field, raw) {
-    let converted;
-    try {
-      converted = parameterEditorToValue(field, raw);
-    } catch {
-      return false;
-    }
-    const params = { ...this.providerParamsObject() };
-    if (converted.set) params[field.name] = converted.value;
-    else delete params[field.name];
-    this.providerForm.defaultParams = params;
-    return true;
+  setProviderParameterValue(field, converted) {
+    if (!converted) return;
+    const value = converted.set ? converted.value : undefined;
+    this.connectionFormController?.setValue(`defaultParams.${field.name}`, value);
   },
-  setProviderParameterDraft(field, raw) {
-    const value = String(raw ?? '');
-    this.providerParameterDrafts = { ...this.providerParameterDrafts, [field.name]: value };
-    this.applyProviderParameterDraft(field, value);
-  },
-  commitProviderParameter(field) {
-    if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) return;
-    if (!this.applyProviderParameterDraft(field, this.providerParameterDrafts[field.name])) return;
-    const drafts = { ...this.providerParameterDrafts };
-    delete drafts[field.name];
-    this.providerParameterDrafts = drafts;
+  setProviderExtraValue(converted) {
+    if (!this.connectionFormController || !converted) return;
+    this.connectionFormController.setValue('extraParams', converted.set ? converted.value : {});
   },
   providerParameterExtras(params = this.providerParamsObject()) {
     return extractExtraParameters(params, this.providerParameterFields);
   },
-  providerExtraDraftRecord() {
-    if (this.providerExtraDraft === null) return null;
-    const parsed = parseExtraParameters(this.providerExtraDraft);
-    return parsed.ok ? parsed.value : null;
-  },
-  providerParameterDraftProblems() {
-    const problems = [];
-    for (const field of this.providerParameterFields) {
-      if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, field.name)) continue;
-      try {
-        parameterEditorToValue(field, this.providerParameterDrafts[field.name]);
-      } catch (error) {
-        problems.push(error.message);
-      }
-    }
-    if (this.providerExtraDraft !== null) {
-      const parsed = parseExtraParameters(this.providerExtraDraft);
-      if (!parsed.ok) problems.push(parsed.error);
-    }
-    return problems;
-  },
-  setProviderExtraDraft(raw) {
-    this.providerExtraDraft = String(raw ?? '');
-  },
-  applyProviderExtraDraft(raw) {
-    const parsed = parseExtraParameters(raw);
-    if (!parsed.ok) return false;
-    const params = { ...this.providerParamsObject() };
-    const known = new Set(this.providerParameterFields.map(field => field.name));
-    for (const key of Object.keys(params)) {
-      if (!known.has(key)) delete params[key];
-    }
-    for (const [key, value] of Object.entries(parsed.value)) {
-      if (!known.has(key)) params[key] = value;
-    }
-    this.providerForm.defaultParams = params;
-    return true;
-  },
-  commitProviderExtra() {
-    if (this.providerExtraDraft === null) return;
-    if (!this.applyProviderExtraDraft(this.providerExtraDraft)) return;
-    this.providerExtraDraft = null;
-  },
-  dropProviderParameterDraft(name) {
-    if (!Object.prototype.hasOwnProperty.call(this.providerParameterDrafts, name)) return;
-    const drafts = { ...this.providerParameterDrafts };
-    delete drafts[name];
-    this.providerParameterDrafts = drafts;
-  },
-  resetProviderParameterDrafts() {
-    this.providerParameterDrafts = {};
-    this.providerExtraDraft = null;
-  },
-  buildProviderPayload() {
-    const id = this.providerForm.id.trim().toLowerCase();
+  buildProviderPayloadFromForm(form, originalId) {
+    const id = String(form?.id ?? '').trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)) {
       throw new Error('Connection id must use lowercase letters, numbers, and hyphens.');
     }
-    if (!this.providerOriginalId && this.providers.some(provider => provider.id === id)) {
+    if (originalId === null && this.providers.some(provider => provider.id === id)) {
       throw new Error('A connection with that id already exists.');
     }
-    if (!this.providerForm.baseUrl.trim()) {
+    const baseUrl = String(form.baseUrl ?? '').trim();
+    if (!baseUrl) {
       throw new Error('Base URL is required.');
     }
-    const defaultParams = cloneParameters(this.providerForm.defaultParams);
-    const timeout = timeoutMsFromField(this.providerForm.timeoutSeconds);
+    const backend = this.backends.find(item => item.id === (form.type || 'generic')) || null;
+    const known = new Set((backend?.requestParameters || []).map(field => field.name));
+    const extraParams = cloneParameters(form.extraParams);
+    for (const key of Object.keys(extraParams)) {
+      if (known.has(key)) delete extraParams[key];
+    }
+    const defaultParams = {
+      ...extraParams,
+      ...cloneParameters(form.defaultParams)
+    };
+    const timeout = timeoutMsFromField(form.timeoutSeconds);
     if (!timeout.ok) throw new Error(timeout.error);
     const payload = {
-      type: this.providerForm.type,
-      baseUrl: this.providerForm.baseUrl.trim(),
-      defaultModel: this.providerForm.defaultModel.trim(),
+      type: form.type,
+      baseUrl,
+      defaultModel: String(form.defaultModel ?? '').trim(),
       defaultParams,
-      merge: normalizeMergeSettings(this.providerForm.merge),
+      merge: normalizeMergeSettings(form.merge),
       timeoutMs: timeout.value
     };
-    if (this.selectedBackend?.kind === 'text') payload.template = this.providerForm.template || 'alpaca';
+    if (backend?.kind === 'text') payload.template = form.template || 'alpaca';
     const options = {};
-    for (const option of this.providerConnectionOptions) {
-      options[option.name] = this.providerForm.options?.[option.name] === true;
+    for (const option of backend?.connectionOptions || []) {
+      options[option.name] = form.options?.[option.name] === true;
     }
-    if (this.providerConnectionOptions.length > 0) payload.options = options;
-    const apiKey = this.providerForm.apiKey.trim();
+    if ((backend?.connectionOptions || []).length > 0) payload.options = options;
+    const apiKey = String(form.apiKey ?? '').trim();
     if (apiKey) payload.apiKey = apiKey;
-    else if (this.providerForm.clearApiKey) payload.clearApiKey = true;
+    else if (form.clearApiKey) payload.clearApiKey = true;
     return { id, payload };
+  },
+  buildProviderPayload(form = this.providerForm, originalId = this.providerOriginalId) {
+    return this.buildProviderPayloadFromForm(form, originalId);
   },
   async loadProviderModelOptions() {
     this.providerError = '';
@@ -323,37 +400,27 @@ export const providersMethods = {
   },
   async saveProvider() {
     this.providerError = '';
-    const problems = this.providerParameterDraftProblems();
-    if (problems.length > 0) {
+    if (this.providerParametersInvalid) {
       this.providerParametersOpen = true;
-      this.providerError = `Fix the invalid request parameter values before saving. ${problems.join(' ')}`;
+      this.providerError = 'Fix the invalid request parameter values before saving.';
       return;
     }
-    this.commitProviderExtra();
-    let built;
-    try {
-      built = this.buildProviderPayload();
-    } catch (error) {
-      this.providerError = error.message;
-      return;
-    }
+    const controller = this.connectionFormController;
+    if (!controller) return;
     this.providerSaving = true;
     try {
-      const data = await httpApi.saveProvider(built.id, built.payload);
-      await this.loadProviders();
-      this.resetVisionSupport();
-      const saved = this.providers.find(provider => provider.id === data.provider.id);
-      if (saved) this.editProvider(saved);
+      await controller.apply();
     } catch (error) {
-      this.showError(error.message, 'Connection not saved');
+      this.providerError = error.message;
     } finally {
       this.providerSaving = false;
     }
   },
   revertProviderChanges() {
-    const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
-    if (!stored) return;
-    this.editProvider(stored);
+    const controller = this.connectionFormController;
+    if (!controller) return;
+    controller.revert();
+    resetProviderEditorState(this);
   },
   async activateProvider() {
     if (!this.providerOriginalId) return;
@@ -373,24 +440,30 @@ export const providersMethods = {
     if (!this.providerOriginalId) return;
     if (!window.confirm(`Delete connection "${this.providerOriginalId}"?`)) return;
     const id = this.providerOriginalId;
-    if (this.quickActiveProvider?.id === id) this.clearQuickDrafts();
-    this.discardQuickProviderPatches(id);
+    const controller = this.connectionControllers.get(id);
+    if (controller) {
+      controller.dispose();
+      this.connectionControllers.delete(id);
+    }
+    if (this.connectionFormController === controller) this.connectionFormController = null;
     this.providerSaving = true;
     this.providerError = '';
     try {
       const data = await httpApi.deleteProvider(id);
-      this.flushQuickDraftsBeforeProviderChange(data.providers, data.defaultProvider);
       this.providers = data.providers;
       this.providerRoutes = data.routing && typeof data.routing === 'object' ? data.routing : {};
       this.activeProviderId = data.defaultProvider;
+      this.syncConnectionControllers();
       this.resetVisionSupport();
       if (this.providers.length > 0) {
         const next = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
         this.editProvider(next);
       } else {
-        this.startNewProvider();
+        await this.startNewProvider();
       }
     } catch (error) {
+      const stored = this.providers.find(provider => provider.id === id);
+      if (stored && !this.connectionFormController) this.editProvider(stored);
       this.showError(error.message, 'Connection not deleted');
     } finally {
       this.providerSaving = false;
@@ -407,15 +480,34 @@ export const providersMethods = {
         const preferred = this.providers.find(provider => provider.id === this.activeProviderId) || this.providers[0];
         this.editProvider(preferred);
       } else {
-        this.startNewProvider();
+        await this.startNewProvider();
       }
     } catch (error) {
       this.showError(error.message, 'Connections unavailable');
     }
   },
+  async flushConnectionControllers() {
+    const controllers = [...this.connectionControllers.values()];
+    if (this.connectionNewController && !controllers.includes(this.connectionNewController)) {
+      controllers.push(this.connectionNewController);
+    }
+    await Promise.all(controllers.map(controller => controller.flush().catch(() => {})));
+  },
 };
 
 export const providersComputed = {
+  providerForm: {
+    get() {
+      return this.connectionFormController ? this.connectionFormController.draft : this.connectionFallbackForm;
+    },
+    set(value) {
+      if (this.connectionFormController) this.connectionFormController.replaceAll(value);
+      else this.connectionFallbackForm = value;
+    }
+  },
+  activeConnectionController() {
+    return this.connectionControllerFor(this.quickActiveProvider);
+  },
   selectedProviderHasKey() {
     return this.providers.some(provider => provider.id === this.providerOriginalId && provider.hasApiKey);
   },
@@ -446,41 +538,32 @@ export const providersComputed = {
       ? this.selectedBackend.connectionOptions
       : [];
   },
-  providerExtraEditor: {
-    get() {
-      if (this.providerExtraDraft !== null) return this.providerExtraDraft;
-      return formatExtraParameters(this.providerParameterExtras());
-    },
-    set(raw) {
-      this.setProviderExtraDraft(raw);
-    }
-  },
-  providerExtraInvalid() {
-    return !parseExtraParameters(this.providerExtraEditor).ok;
+  extraParametersField() {
+    return Object.freeze({
+      name: '__extra',
+      label: 'Extra parameters',
+      description: 'Parameters not declared by the backend, as a JSON object.',
+      type: 'json-object',
+      options: []
+    });
   },
   providerExtraDroppedKeys() {
-    const record = this.providerExtraDraftRecord();
-    if (!record) return [];
     const known = new Set(this.providerParameterFields.map(field => field.name));
-    return Object.keys(record).filter(key => known.has(key));
+    return Object.keys(cloneParameters(this.providerForm.extraParams)).filter(key => known.has(key));
   },
   providerExtraChanged() {
     if (this.providerOriginalId === null) return false;
     const stored = this.providers.find(provider => provider.id === this.providerOriginalId);
     if (!stored) return false;
-    const draftRecord = this.providerExtraDraftRecord();
-    if (this.providerExtraDraft !== null && draftRecord === null) return true;
-    const formExtras = draftRecord === null
-      ? this.providerParameterExtras()
-      : this.providerParameterExtras(draftRecord);
-    return JSON.stringify(formExtras)
-      !== JSON.stringify(this.providerParameterExtras(parametersObject(stored.defaultParams)));
+    const formExtras = cloneParameters(this.providerForm.extraParams);
+    const storedExtras = this.providerParameterExtras(parametersObject(stored.defaultParams));
+    return !valuesEqual(formExtras, storedExtras);
   },
   providerParameterSetCount() {
     return Object.keys(this.providerParamsObject()).length;
   },
   providerParametersInvalid() {
-    return this.providerParameterDraftProblems().length > 0;
+    return Object.values(this.connectionParameterInvalid).some(Boolean);
   },
   providerModelSourceKey() {
     return modelSourceKey({
@@ -529,7 +612,12 @@ export const providersComputed = {
     changes.baseUrl = form.baseUrl.trim() !== (stored.baseUrl || '');
     changes.apiKey = (Boolean(form.apiKey.trim()) && this.providerApiKeyDirty) || form.clearApiKey === true;
     changes.defaultModel = form.defaultModel.trim() !== (stored.defaultModel || '');
-    changes.defaultParams = this.providerParamsChanged(form.defaultParams, stored.defaultParams)
+    const known = new Set(this.providerParameterFields.map(field => field.name));
+    const storedKnown = {};
+    for (const [key, value] of Object.entries(parametersObject(stored.defaultParams))) {
+      if (known.has(key)) storedKnown[key] = value;
+    }
+    changes.defaultParams = this.providerParamsChanged(form.defaultParams, storedKnown)
       || this.providerExtraChanged
       || this.providerParametersInvalid;
     changes.template = this.selectedBackend?.kind === 'text'
@@ -564,6 +652,7 @@ export const providersComputed = {
   },
   providerHasChanges() {
     if (this.providerOriginalId === null) return true;
+    if (this.connectionFormController) return this.connectionFormController.hasChanges() || this.providerParametersInvalid;
     return Object.values(this.providerFieldChanges).some(Boolean);
   },
   activeProviderBackend() {
@@ -611,5 +700,6 @@ export const providersWatch = {
   },
   backends() {
     this.scheduleCharacterTokenCounts(0);
+    this.refreshConnectionControllers();
   },
 };

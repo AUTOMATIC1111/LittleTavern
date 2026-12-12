@@ -123,6 +123,13 @@ test('converts request parameter values for shared editors', () => {
     { set: true, value: ['one', 'two'] }
   );
   assert.throws(() => requestParameters.parameterEditorToValue({ type: 'json', label: 'JSON' }, '{'));
+  assert.deepEqual(
+    requestParameters.parameterEditorToValue({ type: 'json-object', label: 'Extras' }, '{"custom_flag":true}'),
+    { set: true, value: { custom_flag: true } }
+  );
+  assert.deepEqual(requestParameters.parameterEditorToValue({ type: 'json-object' }, ''), { set: false });
+  assert.throws(() => requestParameters.parameterEditorToValue({ type: 'json-object', label: 'Extras' }, '[1]'));
+  assert.throws(() => requestParameters.parameterEditorToValue({ type: 'json-object', label: 'Extras' }, '"text"'));
 });
 
 test('pins core settings into the quick tab and applies them immediately', async () => {
@@ -133,7 +140,7 @@ test('pins core settings into the quick tab and applies them immediately', async
     app.sidebarTab = 'quick';
     app.chatPanelOpen = true;
 
-    app.toggleQuickPinned('ui:fontScale');
+    await app.toggleQuickPinned('ui:fontScale');
     assert.equal(app.quickSettingsVisible, true);
     assert.deepEqual(app.uiSettings.quickSettings, ['ui:fontScale']);
     assert.deepEqual(app.settingsDraft.quickSettings, ['ui:fontScale']);
@@ -143,7 +150,7 @@ test('pins core settings into the quick tab and applies them immediately', async
     const entry = app.quickSettingEntries[0];
     assert.equal(entry.id, 'ui:fontScale');
     assert.equal(entry.description, 'Scales the interface text size.');
-    app.setQuickCore(entry, '1.2');
+    await app.setQuickCore(entry, '1.2');
     assert.equal(app.uiSettings.fontScale, 1.2);
     assert.equal(app.settingsDraft.fontScale, 1.2);
     assert.equal(app.settingsBaseline.fontScale, 1.2);
@@ -153,6 +160,50 @@ test('pins core settings into the quick tab and applies them immediately', async
     app.toggleQuickPinned('ui:fontScale');
     assert.equal(app.quickSettingsVisible, false);
     assert.equal(app.sidebarTab, 'chats');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('settings page apply after a quick edit does not undo it', async () => {
+  const environment = quickEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    app.bindCoreSettingsController();
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['ui:fontScale'] };
+    await app.setQuickCore(app.quickSettingEntries[0], '1.2');
+    app.setNumericUiSetting('toastDuration', 5);
+    assert.equal(app.settingsHasCoreChanges, true);
+
+    await app.applySettings();
+    assert.equal(app.uiSettings.fontScale, 1.2);
+    assert.equal(app.uiSettings.toastDuration, 5);
+    assert.equal(app.settingsHasCoreChanges, false);
+    const save = environment.quickSaved.at(-1);
+    assert.equal(save.fontScale, 1.2);
+    assert.equal(save.toastDuration, 5);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('quick provider edits update the open CONN draft', async () => {
+  const environment = quickEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    await app.loadProviders();
+    app.editProvider(app.providers.find(item => item.id === 'one'));
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:model'] };
+
+    assert.equal(app.quickSettingEntries[0].id, 'conn:model');
+    app.setQuickModel('draft-model');
+    assert.equal(app.providerForm.defaultModel, 'draft-model');
+    await app.flushQuickModel();
+    assert.equal(app.providerForm.defaultModel, 'draft-model');
+    assert.equal(app.providers[0].defaultModel, 'draft-model');
   } finally {
     await harness.dispose();
   }
@@ -257,12 +308,12 @@ test('quick numeric inputs show the value that was actually stored', async () =>
     const entry = app.quickSettingEntries[0];
     const input = { value: '9999' };
 
-    app.commitQuickCore(entry, { target: input });
+    await app.commitQuickCore(entry, { target: input });
     assert.equal(app.uiSettings.maxContextDepth, 10);
     assert.equal(input.value, 10);
 
     input.value = '7';
-    app.commitQuickCore(entry, { target: input });
+    await app.commitQuickCore(entry, { target: input });
     assert.equal(app.uiSettings.maxContextDepth, 7);
     assert.equal(input.value, 7);
   } finally {
@@ -270,27 +321,24 @@ test('quick numeric inputs show the value that was actually stored', async () =>
   }
 });
 
-test('quick JSON parameters show invalid text until they parse', async () => {
-  const harness = createAppHarness({ environment: quickEnvironment(), mount: false });
+test('quick JSON parameters stage and commit the parsed value', async () => {
+  const environment = quickEnvironment();
+  const harness = createAppHarness({ environment, mount: false });
   try {
     const app = harness.app;
     await app.loadBackends();
     await app.loadProviders();
     app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:param:response_format'] };
     const entry = app.quickSettingEntries[0];
+    assert.equal(entry.value, undefined);
 
-    app.setQuickDraft(entry, '{"type":');
-    assert.equal(app.quickParamInvalid(entry), true);
-    app.setQuickDraft(entry, '{"type":"json_object"}');
-    assert.equal(app.quickParamInvalid(entry), false);
+    app.setQuickParameter(entry, { set: true, value: { type: 'json_object' } });
+    assert.deepEqual(app.quickSettingEntries[0].value, { type: 'json_object' }, JSON.stringify({ direct: entry.controller.value('defaultParams.response_format'), entries: app.quickSettingEntries.map(item => [item.id, item.value]) }));
+    await app.flushQuickParameter(entry);
 
-    await wait(350);
-    assert.equal(app.quickDrafts[entry.id], '{"type":"json_object"}');
-    assert.equal(app.quickDraftEditorValue(entry), '{"type":"json_object"}');
-
-    app.flushQuickParam(entry);
-    assert.equal(app.quickDrafts[entry.id], undefined);
-    assert.equal(app.quickDraftEditorValue(app.quickSettingEntries[0]), '{\n  "type": "json_object"\n}');
+    const save = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.deepEqual(save.json.defaultParams, { temperature: 0.5, response_format: { type: 'json_object' } });
+    assert.deepEqual(app.quickSettingEntries[0].value, { type: 'json_object' });
   } finally {
     await harness.dispose();
   }
@@ -317,9 +365,10 @@ test('quick provider saves run in order and keep the newest edit', async () => {
     await app.loadProviders();
 
     app.setQuickModel('first-model');
-    const first = app.flushQuickProviderPatch('one');
+    const first = app.flushQuickModel();
     app.setQuickModel('second-model');
-    app.flushQuickProviderPatch('one');
+    app.flushQuickModel();
+    await wait(0);
     assert.equal(saves, 1);
 
     releaseFirst();
@@ -357,12 +406,11 @@ test('quick connection entries follow the active provider', async () => {
     assert.equal(app.quickSettingEntries[1].value, 'keep');
 
     const parameter = app.quickSettingEntries[2];
-    app.setQuickDraft(parameter, '0.9');
-    await wait(350);
+    app.setQuickParameter(parameter, { set: true, value: 0.9 });
+    await app.flushQuickParameter(parameter);
     const request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
     assert.deepEqual(request.json.defaultParams, { temperature: 0.9 });
 
-    app.providers = [{ ...app.providers[0], type: 'other' }];
     app.backends = [];
     assert.deepEqual(app.quickSettingEntries.map(entry => entry.id), ['conn:model', 'conn:merge:adjacent']);
   } finally {
@@ -387,15 +435,15 @@ test('timeout pins to quick and patches the active provider', async () => {
 
     app.setQuickTimeout('60');
     assert.equal(app.quickSettingEntries[0].value, 60);
+    await app.activeConnectionController.flush('timeoutSeconds');
     assert.equal(app.providers[0].timeoutMs, 60000);
-    await wait(350);
     let request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
     assert.equal(request.json.timeoutMs, 60000);
 
     app.setQuickTimeout('');
     assert.equal(app.quickSettingEntries[0].value, '');
+    await app.activeConnectionController.flush('timeoutSeconds');
     assert.equal(app.providers[0].timeoutMs, 0);
-    await wait(350);
     request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
     assert.equal(request.json.timeoutMs, 0);
 
@@ -416,60 +464,47 @@ test('reorders visible quick entries without disturbing hidden pins', async () =
     };
     assert.deepEqual(app.quickSettingEntries.map(entry => entry.id), ['ui:fontScale', 'chat:chatWidth']);
 
-    app.reorderQuickSettings({ from: 1, to: 0 });
+    await app.reorderQuickSettings({ from: 1, to: 0 });
     assert.deepEqual(app.uiSettings.quickSettings, ['chat:chatWidth', 'ui:fontScale', 'conn:param:missing']);
 
-    app.reorderQuickSettings({ from: 0, to: 2 });
+    await app.reorderQuickSettings({ from: 0, to: 2 });
     assert.deepEqual(app.uiSettings.quickSettings, ['ui:fontScale', 'chat:chatWidth', 'conn:param:missing']);
 
-    app.reorderQuickSettings({ from: 1, to: 2 });
+    await app.reorderQuickSettings({ from: 1, to: 2 });
     assert.deepEqual(app.uiSettings.quickSettings, ['ui:fontScale', 'chat:chatWidth', 'conn:param:missing']);
   } finally {
     await harness.dispose();
   }
 });
 
-test('extra request parameters use one JSON block and pin as a whole', async () => {
+test('extra request parameters stage in one field and save as a whole', async () => {
   const environment = quickEnvironment();
   const harness = createAppHarness({ environment, mount: false });
   try {
     const app = harness.app;
-    app.backends = [{ id: 'generic', requestParameters: [] }];
-    app.providerOriginalId = 'one';
-    app.providerForm = {
-      id: 'one',
-      type: 'generic',
-      baseUrl: 'http://one.test/v1',
-      apiKey: '',
-      defaultModel: '',
-      defaultParams: { custom_flag: true },
-      options: {},
-      merge: { adjacent: 'merge', system: 'user' },
-      clearApiKey: false
-    };
-    app.resetProviderParameterDrafts();
+    await app.loadBackends();
+    await app.loadProviders();
+    app.providers[0].defaultParams = { temperature: 0.5, custom_flag: true };
+    app.editProvider(app.providers[0]);
+    assert.deepEqual(app.providerForm.extraParams, { custom_flag: true });
 
-    assert.equal(app.providerExtraEditor, '{\n  "custom_flag": true\n}');
-    app.toggleQuickPinned('conn:extras');
+    await app.toggleQuickPinned('conn:extras');
     assert.equal(app.isQuickPinned('conn:extras'), true);
+    const entry = app.quickSettingEntries.find(item => item.id === 'conn:extras');
+    assert.deepEqual(entry.value, { custom_flag: true });
 
-    app.providerExtraEditor = '{';
-    assert.equal(app.providerExtraInvalid, true);
-    app.commitProviderExtra();
-    assert.equal(app.providerExtraEditor, '{');
-    assert.equal(app.providerExtraInvalid, true);
+    app.setQuickExtra(entry, { set: true, value: { custom_flag: false } });
+    assert.deepEqual(app.providerForm.extraParams, { custom_flag: false });
+    await app.flushQuickExtra(entry);
 
-    app.providerExtraEditor = '{"custom_flag":false}';
-    assert.equal(app.providerExtraInvalid, false);
-    app.commitProviderExtra();
-    assert.equal(app.providerExtraDraft, null);
-    assert.deepEqual(app.providerForm.defaultParams, { custom_flag: false });
+    const save = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.deepEqual(save.json.defaultParams, { temperature: 0.5, custom_flag: false });
   } finally {
     await harness.dispose();
   }
 });
 
-test('quick parameter edits drop the matching connection form draft', async () => {
+test('quick parameter and extras commits share the open CONN draft and leave staged paths staged', async () => {
   const environment = quickEnvironment();
   const harness = createAppHarness({ environment, mount: false });
   try {
@@ -480,32 +515,34 @@ test('quick parameter edits drop the matching connection form draft', async () =
     app.uiSettings = { ...app.uiSettings, quickSettings: ['conn:param:temperature', 'conn:extras'] };
 
     const temperature = app.providerParameterFields.find(field => field.name === 'temperature');
-    app.setProviderParameterDraft(temperature, 'hot');
-    app.commitProviderParameter(temperature);
-    assert.equal(app.providerParameterDrafts.temperature, 'hot');
-
-    app.setProviderExtraDraft('{');
-    app.commitProviderExtra();
-    assert.equal(app.providerExtraDraft, '{');
+    const topP = app.providerParameterFields.find(field => field.name === 'top_p');
+    app.setProviderParameterValue(temperature, { set: true, value: 0.7 });
+    app.setProviderParameterValue(topP, { set: true, value: 0.8 });
+    assert.deepEqual(app.providerForm.defaultParams, { temperature: 0.7, top_p: 0.8 });
 
     const parameterEntry = app.quickSettingEntries.find(entry => entry.id === 'conn:param:temperature');
-    app.setQuickDraft(parameterEntry, '1.2');
-    app.flushQuickParam(parameterEntry);
-    assert.deepEqual(app.providerParameterDrafts, {});
-    assert.deepEqual(app.providerForm.defaultParams, { temperature: 1.2 });
+    app.setQuickParameter(parameterEntry, { set: true, value: 1.2 });
+    assert.equal(app.providerForm.defaultParams.temperature, 1.2);
+    await app.flushQuickParameter(parameterEntry);
+    assert.equal(app.providerForm.defaultParams.temperature, 1.2);
+    assert.equal(app.providerForm.defaultParams.top_p, 0.8);
+    let save = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.deepEqual(save.json.defaultParams, { temperature: 1.2 });
 
     const extraEntry = app.quickSettingEntries.find(entry => entry.id === 'conn:extras');
-    app.setQuickDraft(extraEntry, '{"custom_flag":true}');
-    app.flushQuickExtra(extraEntry);
-    assert.equal(app.providerExtraDraft, null);
-    assert.deepEqual(app.providerForm.defaultParams, { temperature: 1.2, custom_flag: true });
-    await wait(20);
+    app.setQuickExtra(extraEntry, { set: true, value: { temperature: 2, custom_flag: true } });
+    assert.deepEqual(app.providerForm.extraParams, { temperature: 2, custom_flag: true });
+    await app.flushQuickExtra(extraEntry);
+    save = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
+    assert.deepEqual(save.json.defaultParams, { temperature: 1.2, custom_flag: true });
+    assert.equal(app.providerForm.defaultParams.temperature, 1.2);
+    assert.equal(app.providerForm.defaultParams.top_p, 0.8);
   } finally {
     await harness.dispose();
   }
 });
 
-test('quick extra parameters stay red and unsaved until the JSON is valid', async () => {
+test('quick extras stay unsaved while the active backend is unknown', async () => {
   const environment = quickEnvironment();
   const harness = createAppHarness({ environment, mount: false });
   try {
@@ -518,28 +555,11 @@ test('quick extra parameters stay red and unsaved until the JSON is valid', asyn
     assert.equal(entry.kind, 'extra');
     assert.deepEqual(entry.value, {});
 
-    app.setQuickDraft(entry, '{"custom_flag":');
-    assert.equal(app.quickExtraInvalid(entry), true);
-    await wait(350);
-    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').length, 0);
-
-    app.setQuickDraft(entry, '{"custom_flag":1}');
-    assert.equal(app.quickExtraInvalid(entry), false);
-    await wait(350);
-    const request = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
-    assert.deepEqual(request.json.defaultParams, { temperature: 0.5, custom_flag: 1 });
-
-    app.setQuickDraft(entry, '{"temperature":1.5,"custom_flag":2}');
-    await wait(350);
-    const knownRequest = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').at(-1);
-    assert.deepEqual(knownRequest.json.defaultParams, { temperature: 0.5, custom_flag: 2 });
-
-    const savesBeforeMissingBackend = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').length;
+    const savesBefore = environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').length;
     app.backends = [];
-    app.setQuickDraft(entry, '{"temperature":2,"custom_flag":3}');
-    await wait(350);
-    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').length, savesBeforeMissingBackend);
-    assert.equal(app.quickDrafts[entry.id], '{"temperature":2,"custom_flag":3}');
+    app.setQuickExtra(entry, { set: true, value: { custom_flag: 3 } });
+    await app.flushQuickExtra(entry);
+    assert.equal(environment.requests.filter(item => item.method === 'PUT' && item.path === '/api/providers/one').length, savesBefore);
   } finally {
     await harness.dispose();
   }

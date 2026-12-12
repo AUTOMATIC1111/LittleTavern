@@ -80,6 +80,7 @@ test('creates a blank provider form', () => {
     apiKey: '',
     defaultModel: '',
     defaultParams: {},
+    extraParams: {},
     options: {},
     merge: { adjacent: 'merge', system: 'user' },
     template: 'alpaca',

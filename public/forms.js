@@ -97,6 +97,7 @@ export function emptyProviderForm() {
     apiKey: '',
     defaultModel: '',
     defaultParams: {},
+    extraParams: {},
     options: {},
     merge: { ...DEFAULT_MERGE_SETTINGS },
     template: 'alpaca',

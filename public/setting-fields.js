@@ -150,8 +150,10 @@ export function valueAtPath(value, path) {
   let current = value;
   for (const part of parts) {
     if (current === null || current === undefined || typeof current !== 'object') return undefined;
-    if (!Object.prototype.propertyIsEnumerable.call(current, part)) return undefined;
-    current = current[part];
+    const own = Object.prototype.propertyIsEnumerable.call(current, part);
+    const next = current[part];
+    if (!own) return undefined;
+    current = next;
   }
   return current;
 }

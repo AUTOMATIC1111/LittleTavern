@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { api as httpApi } from './http.js';
 import { parseMarkdown } from './parser.js';
 import { reasoningOf, moveItem } from './primitives.js';
@@ -18,13 +19,15 @@ import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { messageCharacterSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
-import { DEFAULT_FONT_SUBSETS, DEFAULT_INLINE_MACROS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_PREFILL_PROGRESS, DEFAULT_TEXT_STYLES, DEFAULT_TOOL_CALLING, FONT_SUBSETS } from './ui-settings-schema.js';
+import { DEFAULT_UI_SETTINGS, FONT_SUBSETS, normalizeUiSettingValues } from './ui-settings-schema.js';
+import { QUICK_CORE_SETTINGS } from './quick-settings.js';
+import { createSettingsController, replaceObjectContents } from './settings-controller.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
 import { imagesMethods, imagesComputed } from './app/images.js';
 import { contextMethods, contextComputed, contextWatch } from './app/context.js';
-import { settingsMethods, settingsComputed } from './app/settings.js';
+import { settingsMethods, settingsComputed, uiSettingsPayload } from './app/settings.js';
 import { charactersMethods, charactersComputed, charactersWatch } from './app/characters.js';
 import { chatMethods, chatComputed, chatWatch, warmChatFonts } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
@@ -33,7 +36,6 @@ import { quickSettingsComputed, quickSettingsMethods } from './app/quick-setting
 import { imagegenProfileMethods } from './app/imagegen-profiles.js';
 import { templatesMethods, templatesComputed } from './app/templates.js';
 import { shortcutsMethods, shortcutsWatch } from './app/shortcuts.js';
-import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
 import { prefetchStartup } from './chat-prefetch.js';
 import { promptProgress as promptProgressStore } from './prompt-progress.js';
 
@@ -47,43 +49,33 @@ function actionCatalog(layout) {
   return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
 }
 
+function coreSettingFields() {
+  return QUICK_CORE_SETTINGS.map(setting => ({
+    path: setting.key,
+    label: setting.label,
+    description: setting.description,
+    type: setting.kind === 'number' ? 'number' : setting.kind,
+    options: setting.options,
+    min: setting.min,
+    max: setting.max,
+    step: setting.step,
+    integer: setting.integer
+  }));
+}
+
 export const appOptions = {
   data() {
     const wide = window.innerWidth > 900;
-    const uiSettings = {
-      fontScale: 1,
-      chatWidth: 56,
-      autoLoadLastChat: true,
-      allowImages: true,
-      chatSearchMode: 'latest',
-      portraitTabs: 'chat',
-      renderChatHtml: true,
-      renderNotesHtml: true,
-      hideMessageButtons: true,
-      lorebooksEnabled: true,
-      allowDisruptiveContext: false,
-      maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
-      maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
-      toolCalling: DEFAULT_TOOL_CALLING,
-      inlineMacros: DEFAULT_INLINE_MACROS,
-      chatboxMaxButtons: 4,
-      messageMaxButtons: 10,
-      reasoningMode: 'streaming',
-      prefillProgress: DEFAULT_PREFILL_PROGRESS,
-      textStyles: JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES)),
-      fontSubsets: [...DEFAULT_FONT_SUBSETS],
-      characterPageSize: 20,
-      archivedChatRetentionDays: 7,
-      customCss: '',
-      personaId: '',
-      imagegenProfile: '',
-      actionButtons: { order: [], placements: {} },
-      toastDuration: 3.5,
-      toastAnimation: 120,
-      animations: 'system',
-      quickSettings: [],
-      shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS }
-    };
+    const coreSettingsController = markRaw(createSettingsController({
+      id: 'core-settings',
+      initial: DEFAULT_UI_SETTINGS,
+      fields: coreSettingFields(),
+      normalize: normalizeUiSettingValues,
+      save: async value => {
+        const data = await httpApi.saveUiSettings(uiSettingsPayload(value));
+        return data?.settings;
+      }
+    }));
     return {
       loading: true,
       error: '',
@@ -252,7 +244,11 @@ export const appOptions = {
       visionSupportLoading: false,
       activeProviderId: null,
       providerOriginalId: null,
-      providerForm: emptyProviderForm(),
+      connectionControllers: new Map(),
+      connectionFormController: null,
+      connectionNewController: null,
+      connectionFallbackForm: emptyProviderForm(),
+      connectionParameterInvalid: {},
       providerContextOpen: false,
       providerParametersOpen: false,
       instructTemplates: [],
@@ -278,17 +274,6 @@ export const appOptions = {
       providerTesting: false,
       providerTestResult: null,
       providerTestError: '',
-      providerParameterDrafts: {},
-      providerExtraDraft: null,
-      quickUiPatch: null,
-      quickUiTimer: null,
-      quickUiSaveChain: null,
-      quickProviderPatches: {},
-      quickProviderTimers: {},
-      quickProviderSaving: {},
-      quickDrafts: {},
-      quickDraftTimers: {},
-      quickExtensionTimers: {},
       extensionsList: [],
       extensionsDraft: {},
       extensionsError: '',
@@ -408,14 +393,11 @@ export const appOptions = {
         '#681246'
       ],
       textStylePicker: null,
-      settingsDraft: JSON.parse(JSON.stringify(uiSettings)),
-      settingsBaseline: JSON.parse(JSON.stringify(uiSettings)),
       settingsSaving: false,
       archivedCleanupCount: 0,
       archivedCleanupSeq: 0,
       fontCacheBusy: false,
-      coreSettingsDraft: null,
-      uiSettings,
+      coreSettingsController,
       activeToasts: [],
       toastHistory: [],
       toastSeq: 0,
@@ -462,6 +444,25 @@ export const appOptions = {
     ...quickSettingsComputed,
     ...charactersComputed,
     ...chatComputed,
+    uiSettings: {
+      get() {
+        return this.coreSettingsController.applied;
+      },
+      set(value) {
+        this.coreSettingsController.replaceAll(value);
+      }
+    },
+    settingsDraft: {
+      get() {
+        return this.coreSettingsController.draft;
+      },
+      set(value) {
+        replaceObjectContents(this.coreSettingsController.draft, JSON.parse(JSON.stringify(value ?? {})));
+      }
+    },
+    settingsBaseline() {
+      return this.coreSettingsController.baseline;
+    },
     promptProgress() {
       return promptProgressStore.current;
     },
@@ -525,7 +526,7 @@ export const appOptions = {
     document.addEventListener('click', this.handleDocumentClick);
     this.setupFileDrop();
     this.remoteImageCleanup = this.trackRemoteImageMetadata();
-    this.registerCoreSettingsDraft();
+    this.bindCoreSettingsController();
     this.motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.motionQueryListener = () => this.applyMotionPreference();
     this.motionQuery?.addEventListener?.('change', this.motionQueryListener);
@@ -534,7 +535,7 @@ export const appOptions = {
     await this.refreshSession();
     this.scheduleTabsScrollState();
   },
-  beforeUnmount() {
+  async beforeUnmount() {
     window.removeEventListener('keydown', this.handleKeydown);
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('click', this.handleDocumentClick);
@@ -542,14 +543,10 @@ export const appOptions = {
     this.importHandlerCleanup?.();
     this.remoteImageCleanup?.();
     this.motionQuery?.removeEventListener?.('change', this.motionQueryListener);
-    this.coreSettingsDraft?.dispose();
+    this.coreSettingsController?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     if (this.instructTemplatePreviewTimer) clearTimeout(this.instructTemplatePreviewTimer);
-    if (this.quickUiTimer) clearTimeout(this.quickUiTimer);
-    for (const timer of Object.values(this.quickProviderTimers || {})) clearTimeout(timer);
-    this.flushQuickSaves();
-    this.clearQuickDrafts();
-    this.clearQuickExtensionTimers();
+    await this.flushConnectionControllers();
     this.clearPendingAvatarUpload();
   },
   methods: {

@@ -192,11 +192,7 @@ test('updates text style settings in the settings draft without applying them', 
   assert.equal(state.settingsDraft.textStyles.quoted.bold, true);
   assert.equal(state.saved, false);
   assert.equal(state.applied, 0);
-
-  appOptions.methods.revertCoreSettings.call(state);
-  assert.equal(state.settingsDraft.textStyles.quoted.color, '#e18a24');
-  assert.equal(state.settingsDraft.textStyles.quoted.background, '');
-  assert.equal(appOptions.computed.settingsHasCoreChanges.call(state), false);
+  assert.equal(appOptions.computed.settingsHasCoreChanges.call(state), true);
 });
 
 test('applies text style settings to css variables', () => {

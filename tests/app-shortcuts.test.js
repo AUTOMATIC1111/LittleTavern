@@ -122,8 +122,7 @@ test('edits shortcut drafts without applying them', async () => {
   const harness = readyHarness();
   try {
     const app = harness.app;
-    app.settingsDraft = { shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS } };
-    app.settingsBaseline = { shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS } };
+    app.coreSettingsController.replaceAll({ ...app.uiSettings, shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS } });
     const command = SHORTCUT_COMMANDS.find(item => item.id === 'nav.chats');
     app.setShortcutBinding(command, 'Ctrl+Shift+L');
     assert.equal(app.settingsDraft.shortcuts['nav.chats'], 'mod+shift+l');
@@ -315,8 +314,7 @@ test('dispatches and gates manifest-declared extension shortcuts', async () => {
     assert.equal(groups[3].disabled, false);
     assert.equal(groups[4].disabled, true);
 
-    app.settingsDraft = { shortcuts: { ...app.uiSettings.shortcuts } };
-    app.settingsBaseline = { shortcuts: { ...app.uiSettings.shortcuts } };
+    app.coreSettingsController.replaceAll(app.uiSettings);
     app.resetAllShortcuts();
     assert.equal(app.settingsDraft.shortcuts['demo.undo'], 'mod+shift+z');
 

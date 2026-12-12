@@ -865,10 +865,9 @@ export const charactersMethods = {
       if (current) this.selectedCharacter = current;
     }
     if (this.uiSettings.personaId && !this.personas.some(persona => persona.id === this.uiSettings.personaId)) {
-      this.uiSettings = { ...this.uiSettings, personaId: '' };
-      this.syncSettingsValue({ personaId: '' });
       if (this.portraitTarget === 'persona') this.portraitOpen = false;
-      this.saveUiSettings();
+      this.coreSettingsController.commitValue('personaId', '')
+        .catch(error => this.showError(error.message, 'Settings not saved'));
     }
   },
   scheduleCharacterLoad() {

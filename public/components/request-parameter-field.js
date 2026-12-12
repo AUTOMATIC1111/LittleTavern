@@ -14,8 +14,8 @@ export default {
       required: true
     },
     modelValue: {
-      type: [String, Number],
-      default: ''
+      type: null,
+      default: undefined
     },
     showPin: {
       type: Boolean,
@@ -25,12 +25,16 @@ export default {
       type: Boolean,
       default: true
     },
-    invalid: {
+    textareaClass: {
+      type: String,
+      default: ''
+    },
+    disabled: {
       type: Boolean,
       default: false
     }
   },
-  emits: ['update:modelValue', 'commit'],
+  emits: ['update:modelValue', 'commit', 'invalid'],
   setup() {
     return { quickParamPinId };
   },
@@ -43,9 +47,11 @@ export default {
       <request-parameter-control
         :field="field"
         :model-value="modelValue"
-        :invalid="invalid"
+        :textarea-class="textareaClass"
+        :disabled="disabled"
         @update:model-value="$emit('update:modelValue', $event)"
-        @commit="$emit('commit')"
+        @commit="$emit('commit', $event)"
+        @invalid="$emit('invalid', $event)"
       ></request-parameter-control>
     </label>
   `

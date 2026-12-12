@@ -29,9 +29,8 @@ export const imagegenProfileMethods = {
   },
   persistImagegenProfileSelection(name) {
     const value = typeof name === 'string' ? name.slice(0, 100) : '';
-    if ((this.uiSettings?.imagegenProfile || '') === value) return;
-    this.uiSettings = { ...this.uiSettings, imagegenProfile: value };
-    this.syncSettingsValue({ imagegenProfile: value });
-    this.saveUiSettingsQueued({ imagegenProfile: value }, 'Profile not saved');
+    if ((this.settingsDraft?.imagegenProfile || '') === value) return;
+    this.coreSettingsController.commitValue('imagegenProfile', value)
+      .catch(error => this.showError(error.message, 'Profile not saved'));
   }
 };
