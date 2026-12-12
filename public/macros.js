@@ -32,6 +32,7 @@ export const MACRO_NAMES = new Set([
   'getopt',
   'user',
   'char',
+  'group',
   'setvar',
   'setglobalvar',
   'addvar',
@@ -247,6 +248,9 @@ export class MacroRun {
   constructor(options = {}) {
     this.characterName = typeof options.characterName === 'string' ? options.characterName : 'Character';
     this.userName = typeof options.userName === 'string' ? options.userName : '';
+    this.groupNames = Array.isArray(options.groupNames)
+      ? options.groupNames.map(name => String(name ?? '').trim()).filter(Boolean)
+      : [];
     this.vars = options.vars instanceof Map ? options.vars : new Map();
     this.baseSeed = seedValue(options.chatSeed);
     this.hash = this.baseSeed;
@@ -284,6 +288,7 @@ export class MacroRun {
     const child = new MacroRun({
       characterName: this.characterName,
       userName: this.userName,
+      groupNames: this.groupNames,
       vars: this.vars,
       chatSeed: mix32(this.hash, hashText(text)),
       depth: this.depth + 1
@@ -345,6 +350,7 @@ export class MacroRun {
     if (name === 'noop' || name === 'original' || name === 'trim' || name === '//' || name === 'comment') return '';
     if (name === 'user') return this.userName;
     if (name === 'char') return this.characterName;
+    if (name === 'group') return this.groupNames.length > 0 ? this.groupNames.join(', ') : this.characterName;
 
     const args = rawArgs.map(argument => this.resolveNested(argument));
     const key = VARIABLE_ALIASES.get(name) || name;

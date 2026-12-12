@@ -168,6 +168,52 @@ test('builds group definitions and per-speaker character macros', () => {
   assert.equal(assistant.content, 'Bob waves.');
 });
 
+test('resolves the group macro with all non-user participants', () => {
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {
+      alice: { id: 'alice', name: 'Alice', description: 'Group members: {{group}}.' },
+      bob: { id: 'bob', name: 'Bob' },
+      cara: { id: 'cara', name: 'Cara' }
+    },
+    chain: []
+  };
+  const built = buildPromptWithSegments(
+    { name: 'Alice', description: 'Group members: {{group}}.' },
+    'Master',
+    [],
+    null,
+    { group }
+  );
+  const text = built.messages.map(message => message.content).join('\n');
+  assert.ok(text.includes('Group members: Alice, Bob, Cara.'));
+  assert.ok(text.includes('multiple characters: Alice, Bob, Cara.'));
+});
+
+test('resolves the group macro in rendered group messages', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: participants.map(participant => ({ ...participant }))
+        }
+      }
+    };
+    app.groupCards = {
+      alice: { id: 'alice', name: 'Alice' },
+      bob: { id: 'bob', name: 'Bob' },
+      cara: { id: 'cara', name: 'Cara' }
+    };
+    assert.equal(app.substituteNames('With {{group}}.'), 'With Alice, Bob, Cara.');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('uses the active speaker for stored message parts', () => {
   const messages = [{
     name: 'Bob',

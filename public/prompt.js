@@ -76,6 +76,12 @@ function groupContext(options) {
   return group;
 }
 
+function groupMacroNames(options) {
+  const group = groupContext(options);
+  if (!group) return [];
+  return group.participants.map(participant => participant.name || participant.id).filter(Boolean);
+}
+
 function substituteAs(text, name, userName, run) {
   if (!run) return substitute(text, name, userName);
   const previous = run.characterName;
@@ -306,7 +312,12 @@ export function buildPrompt(character, userName, messages, persona, options = {}
 export function buildPromptWithSegments(character, userName, messages, persona, options = {}) {
   const run = options.run instanceof MacroRun
     ? options.run
-    : new MacroRun({ characterName: character?.name || 'Character', userName, chatSeed: options.chatSeed });
+    : new MacroRun({
+      characterName: character?.name || 'Character',
+      userName,
+      groupNames: groupMacroNames(options),
+      chatSeed: options.chatSeed
+    });
   return options.layout
     ? buildLayoutPrompt(character, userName, messages, persona, options, run)
     : buildLegacyPrompt(character, userName, messages, persona, options, run);

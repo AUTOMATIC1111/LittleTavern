@@ -688,7 +688,10 @@ export const appOptions = {
       });
     },
     substituteNames(text) {
-      return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName);
+      const groupNames = this.isGroupChat
+        ? this.groupParticipants.map(participant => participant.name).filter(Boolean)
+        : [];
+      return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName, null, groupNames);
     },
     renderMessage(message, streaming = false) {
       const text = this.substituteNames(message?.mes ?? '');
@@ -1084,7 +1087,10 @@ export const appOptions = {
       return override || this.openChatAvatarUrl;
     },
     chatPreview(chat, characterName = '') {
-      const text = substitute(chat?.lastMessage ?? '', characterName || this.selectedCharacter?.name || 'Character', this.activeUserName);
+      const groupNames = Array.isArray(chat?.groupCharacters)
+        ? chat.groupCharacters.map(participant => participant.name || participant.id).filter(Boolean)
+        : [];
+      const text = substitute(chat?.lastMessage ?? '', characterName || this.selectedCharacter?.name || 'Character', this.activeUserName, null, groupNames);
       const tools = this.inlineTools.some(tool => tool.name === 'speaker')
         ? this.inlineTools
         : [...this.inlineTools, speakerToolSchema];

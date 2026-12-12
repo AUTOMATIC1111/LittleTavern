@@ -16,6 +16,15 @@ test('resolves basic utility and identity macros', () => {
   assert.equal(run.resolve('a\n\n{{trim}}\n\nb'), 'ab');
 });
 
+test('resolves the group macro from character names', () => {
+  const group = new MacroRun({ characterName: 'Iris', userName: 'Master', groupNames: ['Iris', ' Mara ', ''] });
+  assert.equal(group.resolve('{{group}}'), 'Iris, Mara');
+  assert.equal(group.resolve('Members: {{group}}.'), 'Members: Iris, Mara.');
+
+  const solo = new MacroRun({ characterName: 'Iris', userName: 'Master' });
+  assert.equal(solo.resolve('{{group}}'), 'Iris');
+});
+
 test('resolves options registered by extensions', () => {
   setOptionSource('autosuggest', {
     count: 4,

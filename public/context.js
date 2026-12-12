@@ -559,10 +559,10 @@ export function parseContextTemplate(text) {
   return normalizeContextDocument(parsed);
 }
 
-export function substitute(text, characterName, userName, run) {
+export function substitute(text, characterName, userName, run, groupNames) {
   const active = run && typeof run.resolve === 'function'
     ? run
-    : new MacroRun({ characterName, userName });
+    : new MacroRun({ characterName, userName, groupNames });
   return active.resolve(text);
 }
 
