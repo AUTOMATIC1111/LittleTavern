@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_EMOTIONS_TEXT,
   composeEmotionPrompt,
+  emotionEventsFromText,
   emotionFromMessage,
   emotionFromParts,
   emotionFromText,
@@ -73,6 +74,17 @@ test('reads the last emotion tag from text and parts', () => {
     mes: 'Hi',
     extra: { parts: [{ type: 'tool', inline: true, name: 'emotion', arguments: JSON.stringify({ emotion: 'pride' }) }] }
   }), 'pride');
+});
+
+test('attributes emotions around macro speaker tags', () => {
+  const events = emotionEventsFromText(
+    '<speaker>{{char}}</speaker><emotion>joy</emotion> One. <speaker>{{user}}</speaker><emotion>sad</emotion> Two. <speaker>{{Char}}</speaker><emotion>anger</emotion> Three.',
+    { characterId: 'iris', characterName: 'Iris' }
+  );
+  assert.deepEqual(events, [
+    { id: 'iris', name: 'Iris', label: 'joy' },
+    { id: 'iris', name: 'Iris', label: 'anger' }
+  ]);
 });
 
 test('generates only missing emotions with the accepted base seed and profile', async () => {

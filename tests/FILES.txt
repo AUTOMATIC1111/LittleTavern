@@ -30,6 +30,7 @@ app-context.test.js: headless context builder selection, draft diff, apply, reve
 extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks and unsaved discard confirmation tests
 app-character-tokens.test.js: character editor token counting through the chat route, approximate mode, on-demand precise counts, and failed count fallback tests
+app-greeting-preview.test.js: greeting preview speaker segments with persona avatars, macro tag stripping in snippets, caret raw offsets, and empty greetings tests
 asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
 fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tokenize.test.js: approximate pretoken counting, uncertainty bands, wide character pieces, unknown category fallback, single token measurement, and category validation tests
@@ -70,7 +71,7 @@ app-providers.test.js: connection selection activation, pending quick draft savi
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion, immediate core setting application, active provider quick entries, visible reorder with hidden pins, and extra parameter JSON validation and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
-component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel view templates, and the Bookquotes settings panel, including and-joined control expressions
+component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, and greeting preview view templates, and the Bookquotes settings panel, including and-joined control expressions
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests

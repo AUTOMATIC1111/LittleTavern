@@ -149,9 +149,72 @@ export function resolveSpeaker(value, participants) {
   return { id: '', name: raw, raw };
 }
 
+function speakerValue(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return { id: '', name: value };
+  return value;
+}
+
+function plainSpeaker(value, raw) {
+  const speaker = speakerValue(value);
+  if (!speaker) return null;
+  return {
+    id: String(speaker.id ?? ''),
+    name: String(speaker.name ?? ''),
+    raw: String(raw ?? speaker.raw ?? speaker.name ?? '')
+  };
+}
+
+export function speakerMacroName(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw.startsWith('{{') || !raw.endsWith('}}')) return '';
+  return raw.slice(2, -2).trim().toLowerCase();
+}
+
+export function resolveTaggedSpeaker(value, options = {}) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  const macro = speakerMacroName(raw);
+  if (macro === 'user') {
+    const user = speakerValue(options.userSpeaker) || {};
+    return {
+      id: String(user.id ?? ''),
+      name: String(user.name ?? options.userName ?? 'User'),
+      raw,
+      user: true
+    };
+  }
+  if (macro === 'char') return plainSpeaker(options.characterSpeaker, raw);
+  return resolveSpeaker(raw, options.participants);
+}
+
+export function speakerTagResolver(options = {}) {
+  let characterSpeaker = speakerValue(options.characterSpeaker);
+  return value => {
+    const resolved = resolveTaggedSpeaker(value, { ...options, characterSpeaker });
+    if (resolved && resolved.user !== true && resolved.name) characterSpeaker = resolved;
+    return resolved;
+  };
+}
+
+export function speakerSegmentText(segment) {
+  const parts = Array.isArray(segment?.parts) ? segment.parts : [];
+  return parts
+    .filter(part => part?.type === 'text')
+    .map(part => String(part.text ?? ''))
+    .join('');
+}
+
+export function messageCharacterSpeaker(message, participants, fallback = null) {
+  const name = String(message?.name ?? '').trim();
+  if (!name) return fallback;
+  return resolveSpeaker(name, participants) || fallback;
+}
+
 export function sameSpeaker(left, right) {
   if (!left && !right) return true;
   if (!left || !right) return false;
+  if (Boolean(left.user) !== Boolean(right.user)) return false;
   if (left.id && right.id) return left.id === right.id;
   return normalizeSpeakerName(left.name) === normalizeSpeakerName(right.name);
 }
@@ -185,17 +248,22 @@ function callsForText(text) {
   return parseInlineToolCalls(String(text ?? ''), new Map([['speaker', speakerToolSchema]]));
 }
 
-function speakerRefsForMessage(message, participants) {
+function speakerRefsForMessage(message, participants, options = {}) {
   const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
   const refs = [];
+  const resolve = speakerTagResolver({
+    participants,
+    userSpeaker: options.userSpeaker,
+    userName: options.userName,
+    characterSpeaker: options.characterSpeaker
+  });
   if (parts && parts.length > 0) {
     const text = parts
       .filter(part => part?.type === 'text')
       .map(part => String(part.text ?? ''))
       .join('');
     for (const call of callsForText(text)) {
-      const name = call.arguments?.name;
-      const resolved = resolveSpeaker(name, participants);
+      const resolved = resolve(call.arguments?.name);
       if (resolved) refs.push(resolved);
     }
     if (refs.length === 0) {
@@ -205,14 +273,13 @@ function speakerRefsForMessage(message, participants) {
         try {
           args = JSON.parse(part.arguments || '{}');
         } catch {}
-        const resolved = resolveSpeaker(args?.name, participants);
+        const resolved = resolve(args?.name);
         if (resolved) refs.push(resolved);
       }
     }
   } else {
     for (const call of callsForText(message?.mes)) {
-      const name = call.arguments?.name;
-      const resolved = resolveSpeaker(name, participants);
+      const resolved = resolve(call.arguments?.name);
       if (resolved) refs.push(resolved);
     }
   }
@@ -235,14 +302,18 @@ export function speakerChain(messages, options = {}) {
       entries.push({ start: null, end: null, speakers: [], active: current });
       continue;
     }
-    const { refs, fromExplicit } = speakerRefsForMessage(message, participants);
+    const { refs, fromExplicit } = speakerRefsForMessage(message, participants, {
+      ...options,
+      characterSpeaker: messageCharacterSpeaker(message, participants, current)
+    });
+    const characterRefs = refs.filter(ref => ref.user !== true);
     const start = current;
     let local = current;
-    for (const ref of refs) local = ref;
+    for (const ref of characterRefs) local = ref;
     const skipped = options.skip?.(message) === true;
     entries.push({
       start,
-      first: fromExplicit ? (refs[0] || start) : start,
+      first: fromExplicit ? (characterRefs[0] || start) : start,
       end: skipped ? current : local,
       speakers: refs,
       active: skipped ? current : local,
@@ -291,10 +362,17 @@ function hasSpeakingContent(parts) {
   });
 }
 
-export function speakerSegments(parts, initialSpeaker, participants) {
+export function speakerSegments(parts, initialSpeaker, participants, options = {}) {
   const list = Array.isArray(parts) ? parts : [];
   const segments = [];
-  let current = initialSpeaker || null;
+  let current = speakerValue(initialSpeaker) || null;
+  const resolve = speakerTagResolver({
+    participants,
+    userSpeaker: options.userSpeaker,
+    userName: options.userName,
+    characterSpeaker: speakerValue(options.characterSpeaker)
+      || (current && current.user !== true ? current : null)
+  });
   let segment = { speaker: current, parts: [] };
   let skipLeadingWhitespace = false;
   const finishSegment = () => {
@@ -308,7 +386,7 @@ export function speakerSegments(parts, initialSpeaker, participants) {
       try {
         args = JSON.parse(part.arguments || '{}');
       } catch {}
-      const resolved = resolveSpeaker(args?.name, participants);
+      const resolved = resolve(args?.name);
       const same = resolved && sameSpeaker(current, resolved);
       if (resolved) current = resolved;
       if (!same) {
@@ -352,20 +430,22 @@ export function speakerSegments(parts, initialSpeaker, participants) {
 export function splitTextOnSpeaker(text) {
   const source = String(text ?? '');
   const calls = callsForText(source);
-  if (calls.length === 0) return [{ type: 'text', text: source }];
+  if (calls.length === 0) return [{ type: 'text', text: source, start: 0, end: source.length }];
   const parts = [];
   let cursor = 0;
   for (const call of calls) {
-    if (call.start > cursor) parts.push({ type: 'text', text: source.slice(cursor, call.start) });
+    if (call.start > cursor) parts.push({ type: 'text', text: source.slice(cursor, call.start), start: cursor, end: call.start });
     parts.push({
       type: 'tool',
       inline: true,
       name: 'speaker',
-      arguments: JSON.stringify(call.arguments)
+      arguments: JSON.stringify(call.arguments),
+      start: call.start,
+      end: call.end
     });
     cursor = call.end;
   }
-  if (cursor < source.length) parts.push({ type: 'text', text: source.slice(cursor) });
+  if (cursor < source.length) parts.push({ type: 'text', text: source.slice(cursor), start: cursor, end: source.length });
   return parts;
 }
 
@@ -374,13 +454,13 @@ export function messageSpeakerSegments(message, options = {}) {
     return [{ speaker: null, parts: [], message }];
   }
   const participants = Array.isArray(options.participants) ? options.participants : [];
-  const initial = options.initialSpeaker || options.initial || null;
+  const initial = options.initialSpeaker || options.initial || options.characterSpeaker || null;
   const parts = Array.isArray(options.parts)
     ? options.parts
     : (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0
       ? message.extra.parts
       : splitTextOnSpeaker(message.mes));
-  return speakerSegments(parts, initial, participants);
+  return speakerSegments(parts, initial, participants, options);
 }
 
 export function registerSpeakerTool() {

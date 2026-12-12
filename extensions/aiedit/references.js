@@ -1,3 +1,4 @@
+import { messageCharacterSpeaker, speakerSegmentText, splitTextOnSpeaker, speakerSegments as splitSpeakerSegments } from '@tavern/group-chat';
 import { CARD_FIELDS, normalizeText } from './workspace.js';
 
 export const SOURCE_LIMIT = 60000;
@@ -7,65 +8,8 @@ export function messageText(message, strip = null) {
   return strip ? strip(value) : value;
 }
 
-const SPEAKER_TAG = /<speaker>\s*([\s\S]*?)\s*<\/speaker>/gi;
-
-function tagSpeaker(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return '';
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.name === 'string') return parsed.name.trim();
-  } catch {}
-  return raw.replace(/^["']|["']$/g, '').trim();
-}
-
-function textSegments(text, initialSpeaker) {
-  const output = [];
-  let speaker = initialSpeaker;
-  let cursor = 0;
-  let match;
-  SPEAKER_TAG.lastIndex = 0;
-  while ((match = SPEAKER_TAG.exec(text))) {
-    const chunk = text.slice(cursor, match.index);
-    if (chunk.trim()) output.push({ speaker, text: chunk });
-    speaker = tagSpeaker(match[1]) || speaker;
-    cursor = match.index + match[0].length;
-  }
-  const rest = text.slice(cursor);
-  if (rest.trim()) output.push({ speaker, text: rest });
-  return output;
-}
-
-function partSegments(parts, initialSpeaker) {
-  const output = [];
-  let speaker = initialSpeaker;
-  let text = '';
-  const flush = () => {
-    if (text.trim()) output.push({ speaker, text });
-    text = '';
-  };
-  for (const part of parts) {
-    if (part?.type === 'text') {
-      text += String(part.text ?? '');
-      continue;
-    }
-    if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') {
-      let name = '';
-      try {
-        const parsed = JSON.parse(part.arguments || '{}');
-        name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
-      } catch {}
-      if (!name) continue;
-      flush();
-      speaker = name;
-    }
-  }
-  flush();
-  return output;
-}
-
-export function messageSegments(message, participants, strip = null) {
-  if (!message || message.is_user || message.is_system || participants.length <= 1) {
+export function messageSegments(message, participants, strip = null, options = {}) {
+  if (!message || message.is_user || message.is_system) {
     const name = message?.is_user
       ? String(message.name || 'User')
       : message?.is_system
@@ -75,16 +19,23 @@ export function messageSegments(message, participants, strip = null) {
     return text.trim() ? [{ speaker: name, text }] : [];
   }
 
-  const initialSpeaker = String(message?.name || participants[0]?.name || 'Character');
-  const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
-  const segments = parts.length > 0
-    ? partSegments(parts, initialSpeaker)
-    : textSegments(String(message.mes ?? ''), initialSpeaker);
+  const roster = Array.isArray(participants) ? participants : [];
+  const fallbackName = String(message?.name || roster[0]?.name || 'Character');
+  const characterSpeaker = messageCharacterSpeaker(message, roster, { id: '', name: fallbackName });
+  const userName = String(options.userName || 'User');
+  const parts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0
+    ? message.extra.parts
+    : splitTextOnSpeaker(String(message.mes ?? ''));
+  const segments = splitSpeakerSegments(parts, characterSpeaker, roster, {
+    userName,
+    characterSpeaker
+  });
   const output = [];
   for (const segment of segments) {
-    const clean = strip ? strip(segment.text) : segment.text;
+    const text = speakerSegmentText(segment);
+    const clean = strip ? strip(text) : text;
     if (!clean.trim()) continue;
-    output.push({ speaker: String(segment.speaker || initialSpeaker), text: clean });
+    output.push({ speaker: String(segment.speaker?.name || fallbackName), text: clean });
   }
   return output;
 }
@@ -98,7 +49,7 @@ export function formatChat(entries, options = {}) {
     const message = entry.message;
     if (!message) continue;
     if (message.is_system && !includeSystem) continue;
-    const segments = messageSegments(message, participants, strip);
+    const segments = messageSegments(message, participants, strip, { userName: options.userName });
     for (const segment of segments) {
       const text = normalizeText(segment.text).trim();
       if (!text) continue;
@@ -223,7 +174,7 @@ export function buildSource(options) {
   const entries = (Array.isArray(options.chat?.messages) ? options.chat.messages : [])
     .map((message, index) => ({ message, index }));
   const strip = typeof options.strip === 'function' ? options.strip : null;
-  const body = formatChat(entries, { participants, includeSystem: true, strip });
+  const body = formatChat(entries, { participants, includeSystem: true, strip, userName: options.userName });
   const meta = [
     `Chat: ${options.chatName || 'Chat'}`,
     `Character: ${owner.name || owner.id || 'Unknown'}`

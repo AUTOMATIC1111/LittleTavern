@@ -132,6 +132,18 @@ test('splits group messages by speaker tool parts', () => {
   assert.equal(segments[1].text, 'Second line.');
 });
 
+test('splits macro speaker tags into character and user turns', () => {
+  const message = {
+    name: 'Iris',
+    mes: '<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.'
+  };
+  const character = { id: 'iris', name: 'Iris' };
+  const segments = speakerSegments(message, [character], character, { userName: 'Master' });
+  assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master', 'Iris']);
+  assert.deepEqual(segments.map(segment => segment.speaker.user === true), [false, true, false]);
+  assert.deepEqual(segments.map(segment => segment.text), ['One.', 'Two.', 'Three.']);
+});
+
 test('filters empty segments and caps text length', () => {
   assert.deepEqual(speakableSegments({ mes: '' }, [], null), []);
   const long = speakableSegments({ mes: 'a'.repeat(50) }, [], null, { maxChars: 10 });

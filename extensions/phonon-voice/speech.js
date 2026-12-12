@@ -1,3 +1,5 @@
+import { speakerTagResolver, splitTextOnSpeaker } from '@tavern/group-chat';
+
 export function hashText(value) {
   let hash = 2166136261;
   const text = String(value ?? '');
@@ -92,21 +94,28 @@ export function groupParticipants(header) {
     .filter(item => item.id);
 }
 
-export function speakerSegments(message, participants = [], defaultSpeaker = null) {
-  const resolve = name => participants.find(item => item.name.toLowerCase() === name.toLowerCase()) || null;
+export function speakerSegments(message, participants = [], defaultSpeaker = null, options = {}) {
+  const resolveExact = name => participants.find(item => item.name.toLowerCase() === name.toLowerCase()) || null;
   const stored = message?.extra?.speaker && typeof message.extra.speaker === 'object'
     ? { ...message.extra.speaker }
     : null;
-  const named = typeof message?.name === 'string' ? resolve(message.name) || { name: message.name } : null;
+  const named = typeof message?.name === 'string' ? resolveExact(message.name) || { name: message.name } : null;
   let base = stored || (participants.length === 1 ? { ...participants[0] } : null) || named;
-  if (base && !base.id && base.name) base = resolve(base.name) || base;
+  if (base && !base.id && base.name) base = resolveExact(base.name) || base;
   if (base && !base.id && participants.length === 0 && defaultSpeaker) {
     base = { ...defaultSpeaker, ...base };
   }
   if (!base && participants.length === 0) base = defaultSpeaker;
 
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
-  if (!parts) return [{ speaker: base, text: messageText(message) }];
+  const resolve = speakerTagResolver({
+    participants,
+    userName: options.userName,
+    characterSpeaker: base && base.user !== true ? base : null
+  });
+
+  const parts = Array.isArray(message?.extra?.parts) && message.extra.parts.length > 0
+    ? message.extra.parts
+    : splitTextOnSpeaker(messageText(message));
 
   const segments = [];
   let current = base;
@@ -121,7 +130,7 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
     if (part?.type === 'tool' && part?.name === 'speaker') {
       flush();
       const name = speakerName(part);
-      if (name) current = resolve(name) || { name };
+      if (name) current = resolve(name) || current;
       continue;
     }
     if (part?.type === 'text' && typeof part.text === 'string') {
@@ -135,7 +144,7 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
 }
 
 export function speakableSegments(message, participants, defaultSpeaker, options = {}) {
-  return speakerSegments(message, participants, defaultSpeaker)
+  return speakerSegments(message, participants, defaultSpeaker, options)
     .map(segment => {
       let text = segment.text;
       if (options.stripInline) text = options.stripInline(text);

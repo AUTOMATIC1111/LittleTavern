@@ -188,6 +188,28 @@ test('builds one source directory per character id', () => {
   assert.equal(characterOnly.files['chat.txt'], undefined);
 });
 
+test('formats macro speaker turns in chat sources', () => {
+  const source = buildSource({
+    chat: {
+      messages: [
+        {
+          name: 'Hana',
+          is_user: false,
+          mes: '<speaker>{{char}}</speaker> Hana hums. <speaker>{{user}}</speaker> Hi.'
+        }
+      ]
+    },
+    chatName: 'Campfire',
+    chatCharacterId: 'hana',
+    owner: { id: 'hana', name: 'Hana' },
+    cards: new Map(),
+    includeCharacters: false,
+    userName: 'Master'
+  });
+  assert.match(source.files['chat.txt'], /\[0\] Hana: Hana hums\./);
+  assert.match(source.files['chat.txt'], /\[0\] Master: Hi\./);
+});
+
 test('keeps one key for a group chat opened from any participant', () => {
   const owner = { id: 'hana', name: 'Hana' };
   const chat = { messages: [] };

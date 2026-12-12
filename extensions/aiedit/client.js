@@ -735,6 +735,7 @@ export function createComponent(api, settings = null) {
           chatFile,
           maxChars: this.settingsValues.sourceChars,
           label: existing?.label || '',
+          userName: api.chat.get()?.userName || '',
           strip: value => this.stripText(value)
         });
         this.sources = existing

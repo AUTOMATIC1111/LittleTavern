@@ -1,5 +1,11 @@
 export const EMOTION_LABEL = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
+export function speakerMacroName(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw.startsWith('{{') || !raw.endsWith('}}')) return '';
+  return raw.slice(2, -2).trim().toLowerCase();
+}
+
 export const DEFAULT_EMOTIONS = [
   ['admiration', 'looking up, star-shaped pupils, open mouth, blush'],
   ['amusement', 'grin, laughing, closed eyes, open mouth'],
@@ -119,14 +125,28 @@ export function emotionEventsFromText(text, options = {}) {
   let current = fallbackId
     ? { id: fallbackId, name: byId.get(fallbackId) || speakerName }
     : null;
+  let lastCharacter = current;
   const pattern = /<(speaker|emotion)>\s*([^<]*?)\s*<\/\1>/gi;
   let match;
   while ((match = pattern.exec(String(text ?? '')))) {
     if (match[1].toLowerCase() === 'speaker') {
-      const name = match[2].trim();
-      const id = byName.get(name) || '';
-      if (id) current = { id, name };
-      else if (name) current = { id: '', name };
+      const rawName = match[2].trim();
+      const macro = speakerMacroName(rawName);
+      if (macro === 'user') {
+        current = null;
+        continue;
+      }
+      if (macro === 'char') {
+        current = lastCharacter;
+        continue;
+      }
+      const id = byName.get(rawName) || '';
+      if (id) {
+        current = { id, name: byId.get(id) || rawName };
+        lastCharacter = current;
+      } else if (rawName) {
+        current = { id: '', name: rawName };
+      }
       continue;
     }
     const label = normalizeEmotionLabel(match[2]);

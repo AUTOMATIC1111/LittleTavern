@@ -223,6 +223,7 @@ import {
  * @property {string} characterId
  * @property {string} characterName
  * @property {string} userName Active user or persona name.
+ * @property {string|null} userAvatarUrl Active user or persona avatar URL.
  * @property {string|null} revision
  * @property {boolean} draft Whether the chat has not been saved to disk yet.
  */

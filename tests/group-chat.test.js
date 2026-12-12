@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPromptWithSegments } from '../public/prompt.js';
+import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
 import { createDefaultContext, EMPTY_CONTINUATION_PROMPT } from '../public/context.js';
 import {
   registerSpeakerTool,
@@ -1996,4 +1996,222 @@ test('records the initial speaker in the first swipe info', async () => {
   } finally {
     await harness.dispose();
   }
+});
+
+test('resolves character and user macro speaker tags in one message', () => {
+  const parts = splitTextOnSpeaker('<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.');
+  const segments = speakerSegments(parts, { id: 'iris', name: 'Iris' }, [], {
+    userSpeaker: { id: 'p1', name: 'Master', user: true },
+    characterSpeaker: { id: 'iris', name: 'Iris' },
+    userName: 'Master'
+  });
+  assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master', 'Iris']);
+  assert.deepEqual(segments.map(segment => Boolean(segment.speaker.user)), [false, true, false]);
+  assert.deepEqual(
+    segments.map(segment => segment.parts.filter(part => part.type === 'text').map(part => part.text).join('')),
+    ['One.', 'Two.', 'Three.']
+  );
+});
+
+test('keeps user speaker tags out of the group speaker chain', () => {
+  const messages = [
+    { name: 'Alice', is_user: false, mes: '<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.' },
+    { name: 'Alice', is_user: false, mes: '<speaker>{{user}}</speaker> Four.' }
+  ];
+  const chain = speakerChain(messages, {
+    participants,
+    initialSpeaker: participants[0],
+    userSpeaker: { id: 'p1', name: 'Master', user: true }
+  });
+  assert.equal(chain[0].first.name, 'Alice');
+  assert.equal(chain[0].end.name, 'Alice');
+  assert.equal(chain[1].start.name, 'Alice');
+  assert.equal(chain[1].end.name, 'Alice');
+});
+
+test('sends macro speaker blocks as alternating prompt roles', () => {
+  const messages = [{
+    name: 'Iris',
+    is_user: false,
+    mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> {{char}} again.'
+  }];
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages);
+  assert.deepEqual(prompt.slice(1), [
+    { role: 'assistant', content: 'Hello.' },
+    { role: 'user', content: 'Hi.' },
+    { role: 'assistant', content: 'Iris again.' }
+  ]);
+});
+
+test('resolves macro speaker roles in group prompts', () => {
+  const messages = [{
+    name: 'Alice',
+    is_user: false,
+    mes: '<speaker>{{char}}</speaker> Hello. <speaker>{{user}}</speaker> Hi.'
+  }];
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {
+      alice: { id: 'alice', name: 'Alice', description: 'The host.' },
+      bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
+    },
+    chain: speakerChain(messages, {
+      participants,
+      initialSpeaker: participants[0],
+      userSpeaker: { id: 'p1', name: 'Master', user: true }
+    })
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, merge: KEEP_MERGE });
+  const assistantIndex = built.messages.findIndex(message => message.role === 'assistant' && message.content === 'Hello.');
+  const userIndex = built.messages.findIndex(message => message.role === 'user' && message.content === 'Hi.');
+  assert.ok(assistantIndex >= 0);
+  assert.equal(userIndex, assistantIndex + 1);
+});
+
+test('renders macro user turns in a greeting and prompts them as user roles', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+    app.personas = [{ id: 'p1', name: 'Master', hasAvatar: true, avatarUrl: '/master.png' }];
+    app.uiSettings = { ...app.uiSettings, personaId: 'p1' };
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> Again.'
+    }];
+
+    const segments = app.messageSegments(app.messages[0], 0);
+    assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master', 'Iris']);
+    assert.equal(app.segmentIsUser(segments[1]), true);
+    assert.equal(app.segmentIsPrimary(segments[1]), false);
+    assert.equal(app.segmentAvatarUrl(segments[1]), '/master.png');
+    assert.equal(app.messageSpeakerChain[0].end.name, 'Iris');
+
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    const history = built.messages.filter(message => message.role !== 'system');
+    assert.deepEqual(history.map(message => message.role), ['assistant', 'user', 'assistant']);
+    assert.deepEqual(history.map(message => message.content), ['Hello.', 'Hi.', 'Again.']);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('keeps a greeting that ends on a user turn as the last user role', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
+    app.messages = [{
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.'
+    }];
+
+    assert.equal(app.messageSpeakerChain[0].end.name, 'Iris');
+    const built = await app.assemblePrompt({ mode: 'generation' });
+    const history = built.messages.filter(message => message.role !== 'system');
+    assert.deepEqual(history.map(message => message.role), ['assistant', 'user']);
+    assert.equal(history[1].content, 'Hi.');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('splits macro user speaker parts in stored prompt parts', () => {
+  const messages = [{
+    name: 'Iris',
+    is_user: false,
+    mes: 'Hello. Hi.',
+    extra: {
+      parts: [
+        { type: 'text', text: '<speaker>{{char}}</speaker> Hello. ' },
+        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"{{user}}"}' },
+        { type: 'text', text: 'Hi.' }
+      ]
+    }
+  }];
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages);
+  assert.deepEqual(prompt.slice(1), [
+    { role: 'assistant', content: 'Hello.' },
+    { role: 'user', content: 'Hi.' }
+  ]);
+});
+
+test('resolves speaker macro tags case-insensitively', () => {
+  const parts = splitTextOnSpeaker('<speaker>{{Char}}</speaker> One. <speaker>{{USER}}</speaker> Two.');
+  const segments = speakerSegments(parts, { id: 'iris', name: 'Iris' }, [], {
+    userSpeaker: { id: 'p1', name: 'Master', user: true },
+    characterSpeaker: { id: 'iris', name: 'Iris' },
+    userName: 'Master'
+  });
+  assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master']);
+  assert.deepEqual(segments.map(segment => Boolean(segment.speaker.user)), [false, true]);
+});
+
+test('resolves the character macro to the message character in a group greeting', () => {
+  const messages = [{ name: 'Bob', is_user: false, mes: '<speaker>{{char}}</speaker> Bob here.' }];
+  const chain = speakerChain(messages, {
+    participants,
+    initialSpeaker: participants[0],
+    userSpeaker: { id: 'p1', name: 'Master', user: true }
+  });
+  assert.equal(chain[0].start.name, 'Alice');
+  assert.equal(chain[0].end.name, 'Bob');
+
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {
+      alice: { id: 'alice', name: 'Alice', description: 'The host.' },
+      bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
+    },
+    chain
+  };
+  const built = buildPromptWithSegments({ name: 'Bob' }, 'Master', messages, null, {
+    group,
+    includeNames: true,
+    merge: KEEP_MERGE
+  });
+  const entry = built.messages.find(message => message.role === 'assistant' && message.content === 'Bob here.');
+  assert.ok(entry);
+  assert.equal(entry.name, 'Bob');
+});
+
+test('names function tool calls after the character following a user turn', () => {
+  const messages = [{
+    name: 'Alice',
+    is_user: false,
+    mes: 'First. Question.',
+    extra: {
+      parts: [
+        { type: 'text', text: '<speaker>{{char}}</speaker> First.' },
+        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"{{user}}"}' },
+        { type: 'text', text: 'Question.' },
+        { type: 'tool', name: 'lookup', arguments: '{"q":"x"}', result: 'found', round: 0 }
+      ]
+    }
+  }];
+  const chain = speakerChain(messages, {
+    participants,
+    initialSpeaker: participants[0],
+    userSpeaker: { id: 'p1', name: 'Master', user: true }
+  });
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: { alice: { id: 'alice', name: 'Alice', description: 'The host.' } },
+    chain
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, {
+    group,
+    includeNames: true,
+    merge: KEEP_MERGE
+  });
+  const call = built.messages.find(message => message.role === 'assistant' && Array.isArray(message.tool_calls));
+  assert.ok(call);
+  assert.equal(call.name, 'Alice');
 });

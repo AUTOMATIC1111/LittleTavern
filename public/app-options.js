@@ -17,7 +17,7 @@ import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
-import { speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
+import { messageCharacterSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 import { DEFAULT_FONT_SUBSETS, DEFAULT_INLINE_MACROS, DEFAULT_MAX_CONTEXT_DEPTH, DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_PREFILL_PROGRESS, DEFAULT_TEXT_STYLES, DEFAULT_TOOL_CALLING, FONT_SUBSETS } from './ui-settings-schema.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
@@ -906,13 +906,13 @@ export const appOptions = {
         ? (entry?.first || entry?.start || this.groupParticipants[0] || null)
         : (this.groupParticipants[0] || null);
       const hadStoredParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
-      const segments = speakerSegments(parts, initialSpeaker, this.groupParticipants);
+      const segments = speakerSegments(parts, initialSpeaker, this.groupParticipants, {
+        userSpeaker: this.userSpeaker,
+        characterSpeaker: messageCharacterSpeaker(message, this.groupParticipants, initialSpeaker)
+      });
       return segments.map((segment, segmentIndex) => {
         const isLast = segmentIndex === segments.length - 1;
-        const text = segment.parts
-          .filter(part => part?.type === 'text')
-          .map(part => String(part.text ?? ''))
-          .join('');
+        const text = speakerSegmentText(segment);
         return {
           speaker: this.speakerInfo(segment.speaker),
           parts: segment.parts,
@@ -943,6 +943,7 @@ export const appOptions = {
     },
     segmentAvatarUrl(segment, index) {
       if (!segment) return null;
+      if (segment.speaker?.user === true) return segment.speaker.avatarUrl || this.activePersona?.avatarUrl || null;
       const characterId = segment.speaker
         ? (segment.speaker.id || null)
         : (this.isGroupChat ? null : this.selectedCharacter?.id);
@@ -967,10 +968,10 @@ export const appOptions = {
       return this.messageName(segment.message);
     },
     segmentIsUser(segment) {
-      return this.isUserMessage(segment?.message);
+      return segment?.speaker?.user === true || this.isUserMessage(segment?.message);
     },
     segmentIsPrimary(segment) {
-      return Boolean(segment?.speaker && segment.speaker.id === this.selectedCharacter?.id);
+      return Boolean(segment?.speaker && segment.speaker.user !== true && segment.speaker.id === this.selectedCharacter?.id);
     },
     firstTextPartIndex(message) {
       const parts = this.messageParts(message);

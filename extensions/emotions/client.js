@@ -7,6 +7,7 @@ import {
   emotionLabelList,
   normalizeEmotionLabel,
   parseEmotionConfig,
+  speakerMacroName,
   stripEmotionTags
 } from './config.js';
 import { generateMissingEmotions } from './generation.js';
@@ -119,15 +120,27 @@ function messageEmotionEvents(message, fallbackSpeakerId, byName) {
   const text = String(message?.mes ?? '');
   const pattern = /<(speaker|emotion)>\s*([^<]*?)\s*<\/\1>/gi;
   let speakerId = fallbackSpeakerId;
+  let lastSpeakerId = fallbackSpeakerId;
   const speakers = fallbackSpeakerId ? [fallbackSpeakerId] : [];
   const seen = new Set(speakers);
   const events = [];
   let match;
   while ((match = pattern.exec(text))) {
     if (match[1].toLowerCase() === 'speaker') {
-      const id = byName.get(match[2].trim());
+      const rawName = match[2].trim();
+      const macro = speakerMacroName(rawName);
+      if (macro === 'user') {
+        speakerId = '';
+        continue;
+      }
+      if (macro === 'char') {
+        speakerId = lastSpeakerId || '';
+        continue;
+      }
+      const id = byName.get(rawName) || '';
+      speakerId = id;
       if (id) {
-        speakerId = id;
+        lastSpeakerId = id;
         if (!seen.has(id)) {
           seen.add(id);
           speakers.push(id);

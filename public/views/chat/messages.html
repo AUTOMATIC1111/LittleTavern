@@ -33,7 +33,7 @@
             <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment))" @load="rememberImageSize" alt="">
             <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
           </button>
-          <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
+          <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': segmentHasAvatar(segment), 'avatar-user': segmentIsUser(segment) }" :title="segment.speaker ? segment.speaker.name : selectedCharacter.name" :aria-label="segment.speaker ? segment.speaker.name : selectedCharacter.name" @click="toggleSpeakerPortrait(segment.speaker)">
             <img v-if="segmentHasAvatar(segment)" :src="segmentAvatarUrl(segment)" :style="avatarImageStyle(segment.speaker, segmentAvatarUrl(segment))" @load="rememberImageSize" alt="">
             <template v-else>{{ initial(segment.speaker ? segment.speaker.name : selectedCharacter.name) }}</template>
           </button>

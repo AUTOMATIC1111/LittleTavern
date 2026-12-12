@@ -60,6 +60,7 @@ const templatesView = await readFile(new URL('../public/views/templates.html', i
 const contextBuilderView = await readFile(new URL('../public/views/context-builder.html', import.meta.url), 'utf8');
 const settingsView = await readFile(new URL('../public/views/settings.html', import.meta.url), 'utf8');
 const messagesView = await readFile(new URL('../public/views/chat/messages.html', import.meta.url), 'utf8');
+const greetingsView = await readFile(new URL('../public/views/character/greetings.html', import.meta.url), 'utf8');
 const settingsPanelViews = await Promise.all(
   ['interface', 'fonts', 'chat', 'chats', 'buttons', 'shortcuts', 'characters', 'toast', 'context', 'tools', 'routing'].map(
     name => readFile(new URL(`../public/views/settings/${name}.html`, import.meta.url), 'utf8')
@@ -86,6 +87,10 @@ test('compiles the tools view', () => {
 
 test('compiles the chat message list', () => {
   assert.doesNotThrow(() => compile(messagesView));
+});
+
+test('compiles the character greeting preview', () => {
+  assert.doesNotThrow(() => compile(greetingsView));
 });
 
 test('compiles the template and context builder views', () => {

@@ -105,6 +105,18 @@ test('splits a swipe into speaker segments using text tags and stored speaker pa
   assert.equal(plain[0].speaker.name, 'Nina');
 });
 
+test('names macro user segments in swipe transcripts', () => {
+  const character = { id: 'iris', name: 'Iris' };
+  const segments = swipeEntrySpeakerSegments(
+    { text: '<speaker>{{user}}</speaker> Hello. <speaker>{{char}}</speaker> Back.' },
+    [],
+    character,
+    { userName: 'Master', userSpeaker: { name: 'Master', user: true }, characterSpeaker: character }
+  );
+  assert.deepEqual(segments.map(segment => segment.speaker.name), ['Master', 'Iris']);
+  assert.equal(segments[0].speaker.user, true);
+});
+
 test('resolves the message index from a swipe counter click', () => {  const article = { getAttribute: name => (name === 'data-message-index' ? '7' : null) };
   const counter = { closest: selector => (selector === '[data-message-index]' ? article : null) };
   const target = { closest: selector => (selector === '.swipes' ? counter : null) };

@@ -20,7 +20,7 @@ import { activateLorebook } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { DEFAULT_MAX_CONTEXT_DEPTH } from './ui-settings-schema.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
-import { resolveSpeaker, speakerToolSchema } from './group-chat.js';
+import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
@@ -184,10 +184,13 @@ function pushGroupField(rendered, segments, options, userName, run, block = null
   }
 }
 
-function messageSpeakerName(options, index, fallback, message) {
+function messageSpeakerEntry(options, index, message) {
   const group = groupContext(options);
-  const entry = (message ? group?.entryFor?.(message) : null)
-    || (Array.isArray(group?.chain) ? group.chain[index] : null);
+  return (message ? group?.entryFor?.(message) : null) || group?.chain?.[index] || null;
+}
+
+function messageSpeakerName(options, index, fallback, message) {
+  const entry = messageSpeakerEntry(options, index, message);
   return entry?.first?.name || entry?.start?.name || fallback;
 }
 
@@ -207,6 +210,57 @@ function substituteMessageChunk(text, currentName, options, userName, run) {
   }
   result += substituteAs(source.slice(cursor), name, userName, run);
   return { text: result, currentName: name };
+}
+
+function initialMessageSpeaker(options, index, speakerName, message) {
+  const entry = messageSpeakerEntry(options, index, message);
+  return entry?.first || entry?.start || { id: '', name: speakerName };
+}
+
+function speakerObject(value, fallback) {
+  if (value && typeof value === 'object') return value;
+  return { id: '', name: String(value || fallback) };
+}
+
+function roleMessageEntries(message, initialSpeaker, userName, options, run) {
+  const group = groupContext(options);
+  const participants = group?.participants || [];
+  const characterSpeaker = speakerObject(initialSpeaker, '');
+  const messageCharacter = messageCharacterSpeaker(message, participants, characterSpeaker);
+  const segments = speakerSegments(
+    splitTextOnSpeaker(message.mes),
+    characterSpeaker,
+    participants,
+    { userSpeaker: options.userSpeaker, userName, characterSpeaker: messageCharacter }
+  );
+  const reasoning = typeof message.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
+  const entries = [];
+  let lastCharacter = characterSpeaker.name || '';
+  let reasoningAttached = false;
+  for (const segment of segments) {
+    const text = speakerSegmentText(segment).trim();
+    if (!text) continue;
+    const user = segment.speaker?.user === true;
+    if (!user && segment.speaker?.name) lastCharacter = segment.speaker.name;
+    const speakerName = segment.speaker?.name || lastCharacter || '';
+    const content = substituteAs(text, lastCharacter || speakerName, userName, run);
+    if (!content.trim()) continue;
+    const mapped = { role: user ? 'user' : 'assistant', content };
+    if (options.includeNames === true) mapped.name = user ? userName : speakerName;
+    const reasoningText = !user && !reasoningAttached && reasoning
+      ? substituteAs(reasoning, speakerName, userName, run)
+      : '';
+    if (reasoningText) {
+      mapped.reasoning_content = reasoningText;
+      reasoningAttached = true;
+    }
+    entries.push({
+      message: mapped,
+      reasoning: reasoningText,
+      category: user ? 'user' : 'character'
+    });
+  }
+  return entries;
 }
 
 function preparedAuthorNote(note, name, userName, maxDepth, run) {
@@ -387,22 +441,25 @@ function buildLegacyPrompt(character, userName, messages, persona, options, run)
       if (history.length > start) conversation.push({ start, end: history.length - 1 });
       continue;
     }
-    const content = substituteMessageChunk(message.mes, message.is_user ? name : speakerName, options, userName, run).text;
-    const mapped = {
-      role: message.is_user ? 'user' : 'assistant',
-      content: message.is_user ? promptContent(message, content, options.imageUrls) : content
-    };
-    const reasoning = message.extra?.reasoning;
-    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
-      const reasoningText = substituteAs(reasoning, speakerName, userName, run);
-      mapped.reasoning_content = reasoningText;
-      segments.push({ category: 'reasoning', text: reasoningText });
-    }
-    segments.push({ category: message.is_user ? 'user' : 'character', text: content });
-    history.push(mapped);
     if (!message.is_user) {
+      const initialSpeaker = initialMessageSpeaker(options, index, speakerName, message);
+      const entries = roleMessageEntries(message, initialSpeaker, userName, options, run);
+      for (const entry of entries) {
+        if (entry.reasoning) segments.push({ category: 'reasoning', text: entry.reasoning });
+        segments.push({ category: entry.category, text: entry.message.content });
+        history.push(entry.message);
+      }
       const images = imageMessage(message, options.imageUrls);
       if (images) history.push(images);
+    } else {
+      const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
+      const mapped = {
+        role: 'user',
+        content: promptContent(message, content, options.imageUrls)
+      };
+      if (options.includeNames === true) mapped.name = userName;
+      segments.push({ category: 'user', text: content });
+      history.push(mapped);
     }
     if (history.length > start) conversation.push({ start, end: history.length - 1 });
   }
@@ -888,23 +945,22 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
       continue;
     }
 
-    const content = substituteMessageChunk(message.mes, message.is_user ? name : speakerName, options, userName, run).text;
-    const mapped = {
-      role: message.is_user ? 'user' : 'assistant',
-      content: message.is_user ? promptContent(message, content, imageUrls) : content
-    };
-    if (options.includeNames === true) mapped.name = message.is_user ? userName : speakerName;
-    const reasoning = message.extra?.reasoning;
-    if (!message.is_user && typeof reasoning === 'string' && reasoning.trim()) {
-      const reasoningText = substituteAs(reasoning, speakerName, userName, run);
-      mapped.reasoning_content = reasoningText;
-      segments.push({ category: 'reasoning', text: reasoningText });
-    }
-    segments.push({ category: message.is_user ? 'user' : 'character', text: content });
-    pushRendered(rendered, mapped, !mapped.reasoning_content, index);
     if (!message.is_user) {
+      const initialSpeaker = initialMessageSpeaker(options, index, speakerName, message);
+      const entries = roleMessageEntries(message, initialSpeaker, userName, options, run);
+      for (const entry of entries) {
+        if (entry.reasoning) segments.push({ category: 'reasoning', text: entry.reasoning });
+        segments.push({ category: entry.category, text: entry.message.content });
+        pushRendered(rendered, entry.message, !entry.message.reasoning_content, index);
+      }
       const images = imageMessage(message, imageUrls);
       if (images) pushRendered(rendered, images, false, index);
+    } else {
+      const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
+      const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
+      if (options.includeNames === true) mapped.name = userName;
+      segments.push({ category: 'user', text: content });
+      pushRendered(rendered, mapped, true, index);
     }
   }
 }
@@ -971,7 +1027,13 @@ function toolResultText(part) {
 }
 
 function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls, run, options = {}, initialSpeaker = name) {
-  let speakerName = initialSpeaker || name;
+  const participants = groupContext(options)?.participants || [];
+  let currentSpeaker = speakerObject(initialSpeaker, name);
+  const messageCharacter = messageCharacterSpeaker(message, participants, currentSpeaker);
+  let lastCharacter = messageCharacter && messageCharacter.user !== true
+    ? messageCharacter
+    : (currentSpeaker.user === true ? { id: '', name } : currentSpeaker);
+  let role = 'assistant';
   let text = '';
   let reasoning = '';
   let reasoningSegments = [];
@@ -979,17 +1041,35 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
 
   const flush = (toolCalls = null) => {
     if (!text && !reasoning && !toolCalls) return;
-    const mapped = { role: 'assistant', content: text || (toolCalls ? null : '') };
-    if (options.includeNames === true) mapped.name = speakerName;
-    if (reasoning) mapped.reasoning_content = reasoning;
+    const messageRole = toolCalls ? 'assistant' : role;
+    if (messageRole === 'user' && !text) return;
+    const mapped = { role: messageRole, content: text || (toolCalls ? null : '') };
+    if (options.includeNames === true) {
+      mapped.name = messageRole === 'user' ? userName : (lastCharacter?.name || currentSpeaker.name);
+    }
+    if (reasoning && messageRole === 'assistant') mapped.reasoning_content = reasoning;
     if (toolCalls) {
       mapped.tool_calls = toolCalls;
       for (const segment of reasoningSegments) segment.sent = true;
     }
     history.push(mapped);
     text = '';
-    reasoning = '';
-    reasoningSegments = [];
+    if (messageRole === 'assistant') {
+      reasoning = '';
+      reasoningSegments = [];
+    }
+  };
+
+  const switchSpeaker = resolved => {
+    if (!resolved || !resolved.name) return false;
+    const nextRole = resolved.user === true ? 'user' : 'assistant';
+    if (nextRole !== role) {
+      flush();
+      role = nextRole;
+    }
+    currentSpeaker = resolved;
+    if (resolved.user !== true) lastCharacter = resolved;
+    return true;
   };
 
   for (let index = 0; index < parts.length; index += 1) {
@@ -999,7 +1079,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     if (part.type === 'reasoning') {
       const value = String(part.text ?? '');
       if (!value.trim()) continue;
-      const replaced = substituteAs(value, speakerName, userName, run);
+      const replaced = substituteAs(value, lastCharacter.name || name, userName, run);
       reasoning = reasoning ? `${reasoning}\n\n${replaced}` : replaced;
       const segment = { category: 'reasoning', text: replaced };
       reasoningSegments.push(segment);
@@ -1010,10 +1090,21 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     if (part.type === 'text') {
       const value = String(part.text ?? '');
       if (!value.trim()) continue;
-      const chunk = substituteMessageChunk(value, speakerName, options, userName, run);
-      speakerName = chunk.currentName;
-      text = text ? `${text}\n\n${chunk.text}` : chunk.text;
-      segments.push({ category: 'character', text: chunk.text });
+      const partSegments = speakerSegments(
+        splitTextOnSpeaker(value),
+        currentSpeaker,
+        participants,
+        { userSpeaker: options.userSpeaker, userName, characterSpeaker: lastCharacter }
+      );
+      for (const segment of partSegments) {
+        const segmentText = speakerSegmentText(segment).trim();
+        if (!segmentText) continue;
+        if (segment.speaker) switchSpeaker(segment.speaker);
+        const chunk = substituteAs(segmentText, lastCharacter.name || name, userName, run);
+        if (!chunk.trim()) continue;
+        text = text ? `${text}\n\n${chunk}` : chunk;
+        segments.push({ category: role === 'user' ? 'user' : 'character', text: chunk });
+      }
       continue;
     }
 
@@ -1024,10 +1115,20 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
           try {
             args = JSON.parse(part.arguments || '{}');
           } catch {}
-          const resolved = resolveSpeaker(args?.name, options.group?.participants || []);
-          if (resolved?.name) speakerName = resolved.name;
+          const resolved = resolveTaggedSpeaker(args?.name, {
+            participants,
+            userSpeaker: options.userSpeaker,
+            userName,
+            characterSpeaker: lastCharacter
+          });
+          if (resolved) switchSpeaker(resolved);
         }
         continue;
+      }
+      if (role === 'user') {
+        flush();
+        role = 'assistant';
+        if (lastCharacter) currentSpeaker = lastCharacter;
       }
       const calls = [];
       const results = [];
@@ -1066,6 +1167,11 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
   }
 
   flush();
+  if (reasoning) {
+    role = 'assistant';
+    if (lastCharacter) currentSpeaker = lastCharacter;
+    flush();
+  }
 
   if (imagesPending) {
     const images = imageMessage(message, imageUrls);

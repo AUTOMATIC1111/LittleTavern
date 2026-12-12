@@ -2,6 +2,8 @@ import { api as httpApi } from '../http.js';
 import { characterCardName, characterCardPng, characterFileName, downloadBlob } from '../card-export.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
+import { speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from '../group-chat.js';
+import { visibleInlineToolText } from '../inline-tools.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
@@ -150,12 +152,15 @@ export const charactersMethods = {
     if (index < 0 || index >= this.characterGreetingList.length) return;
     this.characterGreetingIndex = index;
   },
-  startGreetingEdit(event) {
+  startGreetingEdit(event, segment = null) {
     if (this.characterGreetingEditing) return;
     const container = scrollParent(event?.currentTarget);
     const scrollTop = container?.scrollTop ?? 0;
+    const raw = String(this.selectedGreetingText ?? '');
+    const segmentText = typeof segment?.rawText === 'string' ? segment.rawText : raw;
+    const segmentStart = Number.isFinite(segment?.rawStart) ? segment.rawStart : 0;
     const target = event
-      ? renderedClickTarget(event.currentTarget, event.clientX, event.clientY, this.selectedGreetingText ?? '')
+      ? renderedClickTarget(event.currentTarget, event.clientX, event.clientY, segmentText)
       : null;
     this.characterGreetingEditing = true;
     this.$nextTick(() => {
@@ -163,7 +168,7 @@ export const charactersMethods = {
         const input = this.$refs.greetingEditInput;
         if (!input) return;
         if (container) container.scrollTop = scrollTop;
-        const caret = target === null ? input.value.length : Math.min(target.offset, input.value.length);
+        const caret = target === null ? raw.length : Math.min(segmentStart + target.offset, input.value.length);
         if (container && target && target.top !== null) {
           const lineTop = caretLineTop(input, caret);
           if (lineTop !== null) container.scrollTop = scrollTop + lineTop - target.top;
@@ -212,7 +217,8 @@ export const charactersMethods = {
   },
   greetingSnippet(text) {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
-    const value = substitute(text, name, this.activeUserName).replace(/\s+/g, ' ').trim();
+    const visible = visibleInlineToolText(String(text ?? ''), [speakerToolSchema], { final: true });
+    const value = substitute(visible, name, this.activeUserName).replace(/\s+/g, ' ').trim();
     return value || 'empty';
   },
   setCharacterLorebook(value) {
@@ -1212,9 +1218,44 @@ export const charactersComputed = {
       this.characterEditForm.alternate_greetings[this.characterGreetingIndex - 1] = value;
     }
   },
-  greetingPreviewHtml() {
+  greetingPreviewSegments() {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
-    return this.renderMarkdown(substitute(this.selectedGreetingText ?? '', name, this.activeUserName));
+    const raw = String(this.selectedGreetingText ?? '');
+    const characterSpeaker = { id: this.selectedCharacter?.id || '', name };
+    const segments = speakerSegments(splitTextOnSpeaker(raw), characterSpeaker, [], {
+      userName: this.activeUserName,
+      characterSpeaker
+    });
+    return segments.map(segment => {
+      const speaker = segment.speaker || characterSpeaker;
+      const user = speaker.user === true;
+      const speakerName = String(speaker.name || name);
+      const isCharacter = !user && (speaker.id === characterSpeaker.id || speakerName === name);
+      const entity = user ? this.activePersona : (isCharacter ? this.selectedCharacter : null);
+      const textParts = segment.parts.filter(part => part?.type === 'text');
+      const rawStart = textParts.length > 0
+        ? Math.min(...textParts.map(part => Number.isFinite(part.start) ? part.start : 0))
+        : raw.length;
+      const rawEnd = textParts.length > 0
+        ? Math.max(...textParts.map(part => Number.isFinite(part.end) ? part.end : raw.length))
+        : raw.length;
+      const text = speakerSegmentText(segment);
+      const avatarUrl = user
+        ? (this.activePersona?.avatarUrl || null)
+        : (isCharacter && this.selectedCharacter?.hasAvatar ? this.selectedCharacter.avatarUrl : null);
+      return {
+        name: speakerName,
+        user,
+        entity,
+        avatarUrl,
+        hasAvatar: Boolean(avatarUrl),
+        initial: this.initial(speakerName),
+        html: this.renderMarkdown(substitute(text, name, this.activeUserName)),
+        text,
+        rawText: raw.slice(rawStart, rawEnd),
+        rawStart
+      };
+    });
   },
   creatorNotesHtml() {
     const notes = String(this.characterEditForm.creator_notes ?? '');

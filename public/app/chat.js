@@ -385,6 +385,17 @@ export const chatMethods = {
   },
   speakerInfo(speaker) {
     if (!speaker) return null;
+    if (speaker.user === true) {
+      const persona = this.activePersona;
+      return {
+        id: persona?.id || String(speaker.id ?? ''),
+        name: persona?.name || speaker.name || this.activeUserName,
+        hasAvatar: Boolean(persona?.hasAvatar),
+        avatarUrl: persona?.avatarUrl || null,
+        avatarCrop: persona?.avatarCrop || null,
+        user: true
+      };
+    }
     const participant = this.groupParticipants.find(item => (
       speaker.id ? item.id === speaker.id : normalizeSpeakerName(item.name) === normalizeSpeakerName(speaker.name)
     ));
@@ -415,6 +426,7 @@ export const chatMethods = {
     return lastSpeakerFromChain(speakerChain(slice, {
       participants,
       initialSpeaker: fallback,
+      userSpeaker: this.userSpeaker,
       skip: message => this.skippedFromSpeakerFlow(message)
     }), fallback);
   },
@@ -1259,6 +1271,7 @@ export const chatMethods = {
       characterId: this.selectedCharacter.id,
       characterName: this.selectedCharacter.name,
       userName: this.activeUserName,
+      userAvatarUrl: this.activePersona?.avatarUrl || null,
       revision: this.chatRevision,
       draft: Boolean(this.selectedChat.draft),
       archived: Boolean(this.selectedChat.archived),
@@ -1298,6 +1311,7 @@ export const chatMethods = {
       ? speakerChain(history, {
         participants: this.groupParticipants,
         initialSpeaker: this.groupParticipants[0] || null,
+        userSpeaker: this.userSpeaker,
         skip: message => this.skippedFromSpeakerFlow(message)
       })
       : null;
@@ -1311,6 +1325,7 @@ export const chatMethods = {
         chain: speakerChain(promptMessages, {
           participants: this.groupParticipants,
           initialSpeaker: this.groupParticipants[0] || null,
+          userSpeaker: this.userSpeaker,
           skip: message => this.skippedFromSpeakerFlow(message)
         }),
         entryFor: message => speakerEntries.get(message) || null,
@@ -1792,6 +1807,9 @@ export const chatMethods = {
 };
 
 export const chatComputed = {
+  userSpeaker() {
+    return { id: this.activePersona?.id || '', name: this.activeUserName, user: true };
+  },
   groupParticipants() {
     const group = groupFromHeader(this.chatHeader);
     if (group) {
@@ -1867,6 +1885,7 @@ export const chatComputed = {
     return speakerChain(this.messages, {
       participants: this.groupParticipants,
       initialSpeaker: this.groupParticipants[0] || null,
+      userSpeaker: this.userSpeaker,
       skip: message => this.skippedFromSpeakerFlow(message)
     });
   },

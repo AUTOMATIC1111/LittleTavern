@@ -772,6 +772,10 @@ export const settingsMethods = {
   },
   toggleSpeakerPortrait(speaker) {
     if (!speaker || this.extensionBusy) return;
+    if (speaker.user === true) {
+      if (this.activePersona) this.togglePersonaPortrait();
+      return;
+    }
     if (this.portraitOpen && this.portraitTarget === 'speaker' && this.portraitSpeaker?.id === speaker.id) {
       this.portraitOpen = false;
       return;

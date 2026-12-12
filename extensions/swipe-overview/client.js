@@ -57,8 +57,8 @@ export function swipeEntrySpeakerParts(entry) {
   return output;
 }
 
-export function swipeEntrySpeakerSegments(entry, participants, initialSpeaker = null) {
-  return speakerSegments(swipeEntrySpeakerParts(entry), initialSpeaker, participants);
+export function swipeEntrySpeakerSegments(entry, participants, initialSpeaker = null, options = {}) {
+  return speakerSegments(swipeEntrySpeakerParts(entry), initialSpeaker, participants, options);
 }
 
 export function swipeCounterIndex(target) {
@@ -120,7 +120,7 @@ export const swipeOverviewTemplate = `
       >
         <template v-for="(segment, segmentIndex) in entry.segments" :key="segmentIndex">
           <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
-            <span class="avatar" :class="{ 'avatar-image': showAvatar(segment) }">
+            <span class="avatar" :class="{ 'avatar-image': showAvatar(segment), 'avatar-user': segment.user }">
               <img v-if="showAvatar(segment)" :src="avatarUrl(segment)" alt="" @error="markAvatarFailed(segment)">
               <template v-else>{{ avatarInitial(segment) }}</template>
             </span>
@@ -269,11 +269,17 @@ export async function setup(api) {
       },
       entrySegments(entry, tools) {
         const initial = this.initialSpeaker(entry);
-        return swipeEntrySpeakerSegments(entry, this.participants, initial).map(segment => {
+        const chat = api.chat.get();
+        const userName = chat?.userName;
+        const userSpeaker = userName ? { id: '', name: userName, user: true } : null;
+        return swipeEntrySpeakerSegments(entry, this.participants, initial, { userName, userSpeaker }).map(segment => {
+          const user = segment.speaker?.user === true;
           const name = segment.speaker?.name || this.entryName(entry);
           return {
             id: this.speakerIdFor(segment.speaker),
             name,
+            user,
+            avatarUrl: user ? (chat?.userAvatarUrl || '') : '',
             blocks: this.entryBlocks({ ...entry, parts: segment.parts }, tools)
           };
         });
@@ -306,13 +312,14 @@ export async function setup(api) {
         return this.chat?.characterName || 'Character';
       },
       avatarKey(segment) {
-        return segment?.id || 'unknown';
+        return segment?.avatarUrl || segment?.id || 'unknown';
       },
       avatarUrl(segment) {
+        if (segment?.avatarUrl) return segment.avatarUrl;
         return segment?.id ? `/api/characters/${encodeURIComponent(segment.id)}/avatar` : '';
       },
       showAvatar(segment) {
-        return Boolean(segment?.id) && !this.failedAvatars[this.avatarKey(segment)];
+        return Boolean(this.avatarUrl(segment)) && !this.failedAvatars[this.avatarKey(segment)];
       },
       markAvatarFailed(segment) {
         const key = this.avatarKey(segment);

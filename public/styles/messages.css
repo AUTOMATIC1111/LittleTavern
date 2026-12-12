@@ -75,7 +75,8 @@
   height: 46px;
 }
 
-.message.user .avatar {
+.message.user .avatar,
+.message .avatar.avatar-user {
   background: var(--success-soft);
   color: var(--success);
 }

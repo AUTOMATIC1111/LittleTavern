@@ -62,7 +62,7 @@ export default {
               <img v-if="app.segmentHasAvatar(segment, index)" :src="app.segmentAvatarUrl(segment, index)" :style="app.avatarImageStyle(segment.speaker, app.segmentAvatarUrl(segment, index))" @load="app.rememberImageSize" alt="">
               <template v-else>{{ app.initial(segment.speaker.name) }}</template>
             </button>
-            <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': app.segmentHasAvatar(segment, index) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="app.toggleSpeakerPortrait(segment.speaker)">
+            <button v-else type="button" class="avatar avatar-button" :class="{ 'avatar-image': app.segmentHasAvatar(segment, index), 'avatar-user': app.segmentIsUser(segment) }" :title="segment.speaker.name" :aria-label="segment.speaker.name" @click="app.toggleSpeakerPortrait(segment.speaker)">
               <img v-if="app.segmentHasAvatar(segment, index)" :src="app.segmentAvatarUrl(segment, index)" :style="app.avatarImageStyle(segment.speaker, app.segmentAvatarUrl(segment, index))" @load="app.rememberImageSize" alt="">
               <template v-else>{{ app.initial(segment.speaker.name) }}</template>
             </button>

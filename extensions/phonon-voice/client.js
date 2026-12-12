@@ -405,7 +405,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
   async function* sourceFor(tts, segments, signal, authorVoice) {
     for (const segment of segments) {
       if (signal.aborted) return;
-      const speakerVoice = await voiceFor(segment.speaker);
+      const speakerVoice = segment.speaker?.user === true
+        ? (authorVoice || settings.applied.voice || '')
+        : await voiceFor(segment.speaker);
       if (signal.aborted) return;
       const pieces = authorVoice && authorVoice !== speakerVoice
         ? quotePieces(segment.text).map(piece => ({
@@ -446,12 +448,14 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     }
 
     stopPlayback();
+    const chat = api.chat.get();
     const segments = speakableSegments(
       message,
       groupParticipants(api.chat.header()),
       defaultSpeaker(),
       {
         maxChars: MAX_CHARS,
+        userName: chat?.userName,
         stripInline: text => api.tools.stripInline(text)
       }
     );
