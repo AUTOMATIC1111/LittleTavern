@@ -927,6 +927,7 @@ export const charactersMethods = {
     this.chatSearch = '';
     this.error = '';
     const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
+    const preferredChatRef = options.chatRef?.characterId && options.chatRef?.chatName ? options.chatRef : null;
     const keepEmpty = options.keepEmpty === true;
     const hadChat = Boolean(this.selectedChat);
     const keepChatVisible = this.activeTab === 'chat' && hadChat;
@@ -965,8 +966,18 @@ export const charactersMethods = {
     try {
       await this.loadChats(character);
       let opened = false;
-      if (preferredChatName) {
-        const preferred = this.chats.find(chat => chat.name === preferredChatName && !chat.error);
+      if (preferredChatRef) {
+        const preferred = this.chats.find(chat => !chat.error
+          && chat.groupRef?.characterId === preferredChatRef.characterId
+          && chat.groupRef?.chatName === preferredChatRef.chatName);
+        if (preferred) {
+          await this.openChat(preferred);
+          opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);
+        }
+      }
+      if (!opened && preferredChatName) {
+        const preferred = this.chats.find(chat => chat.name === preferredChatName && !chat.error)
+          || this.chats.find(chat => chat.groupRef?.chatName === preferredChatName && !chat.error);
         if (preferred) {
           await this.openChat(preferred);
           opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);

@@ -456,7 +456,7 @@ export const generationMethods = {
         this.serverImages.delete(id);
         if (!this.selectedCharacter) continue;
         try {
-          await httpApi.deleteCharacterImage(this.selectedCharacter.id, id, { chat: this.chatImageChatName() });
+          await httpApi.deleteCharacterImage(this.chatImageCharacterId(), id);
         } catch (error) {
           console.error('Failed to remove unsaved generated image', error);
         }

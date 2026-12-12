@@ -702,7 +702,10 @@ export const api = Object.freeze({
       const chat = getChat();
       if (!chat) throw new Error('No chat is open');
       if (chat.draft) return {};
-      const result = await httpApi.chatData(chat.characterId, chat.name);
+      const source = chat.groupSource;
+      const characterId = source?.characterId || chat.characterId;
+      const chatName = source?.chatName || chat.name;
+      const result = await httpApi.chatData(characterId, chatName);
       return result?.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : {};
     },
 
@@ -719,7 +722,10 @@ export const api = Object.freeze({
       const chat = getChat();
       if (!chat) throw new Error('No chat is open');
       if (chat.draft) throw new Error('Save the chat before changing its data');
-      const result = await httpApi.saveChatData(chat.characterId, chat.name, value);
+      const source = chat.groupSource;
+      const characterId = source?.characterId || chat.characterId;
+      const chatName = source?.chatName || chat.name;
+      const result = await httpApi.saveChatData(characterId, chatName, value);
       return result?.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : value;
     },
 
@@ -834,8 +840,7 @@ export const api = Object.freeze({
     },
 
     /**
-     * Read a chat by character id and chat name. Group chats resolve through
-     * their link and also return group and groupSource metadata.
+     * Read a chat by character id and chat name.
      * @param {string} id
      * @param {string} name
      * @returns {Promise<Object>}

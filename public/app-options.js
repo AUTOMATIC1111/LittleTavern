@@ -1168,7 +1168,7 @@ export const appOptions = {
           const restoreChat = Boolean(savedChat);
           this.chatLoading = restoreChat;
           if (savedChat) {
-            prefetchStartup(savedChat.characterId, savedChat.name, {
+            prefetchStartup(savedChat.characterId, savedChat.group ? '' : savedChat.name, {
               chat: () => httpApi.chat(savedChat.characterId, savedChat.name),
               card: () => httpApi.character(savedChat.characterId).then(data => data?.character || null),
               chats: () => httpApi.chats(savedChat.characterId)

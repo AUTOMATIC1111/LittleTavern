@@ -415,6 +415,23 @@ test('refuses to rename onto an existing chat', async () => {
   await assert.rejects(storage.renameChat(alice, 'Mira', 'missing', 'other'), storage.ChatNotFoundError);
 });
 
+test('keeps a renamed chat in place when its data sidecar cannot move', async () => {
+  const content = `${JSON.stringify(storage.createChatHeader())}\n${JSON.stringify({ name: 'Mira', is_user: false, mes: 'Kept.', extra: {} })}`;
+  const sourcePath = await writeChat(alice, 'Mira', 'move source', content);
+  await storage.saveChatData(alice, 'Mira', 'move source', { authorsNote: { text: 'Keep.' } });
+  const blocker = storage.chatDataFilePath(alice, 'Mira', 'move target');
+  await fs.mkdir(blocker, { recursive: true });
+  await fs.writeFile(path.join(blocker, 'keep.txt'), 'x', 'utf8');
+  try {
+    await assert.rejects(storage.renameChat(alice, 'Mira', 'move source', 'move target'));
+    assert.equal(await fs.readFile(sourcePath, 'utf8'), content);
+    await assert.rejects(storage.loadChat(alice, 'Mira', 'move target'), storage.ChatNotFoundError);
+    assert.deepEqual(await storage.loadChatData(alice, 'Mira', 'move source'), { authorsNote: { text: 'Keep.' } });
+  } finally {
+    await fs.rm(blocker, { recursive: true, force: true });
+  }
+});
+
 test('deletes a chat file', async () => {
   await storage.saveChat(alice, 'Mira', 'to delete', { messages: [] }, { expectedRevision: null, backupThrottleMs: 0 });
 

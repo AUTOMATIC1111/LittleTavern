@@ -80,6 +80,33 @@ test('attaches and removes a message image while updating stored records', async
   }
 });
 
+test('uploads group chat images under the owner character', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/alice/images', () => imageResponse('img-group'));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedChat = {
+      characterId: 'bob',
+      characterName: 'Bob',
+      name: 'tavern',
+      groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    };
+
+    const record = await app.uploadMessageImage({ base64: 'AAECAw==', mime: 'image/png', width: 4, height: 5 });
+
+    assert.equal(record.id, 'img-group');
+    assert.equal(app.chatImageCharacterId(), 'alice');
+    const upload = harness.request('POST', '/api/characters/alice/images');
+    assert.ok(upload);
+    assert.equal(harness.requests('POST', '/api/characters/bob/images').length, 0);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('configures the image attach button through action button settings', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });

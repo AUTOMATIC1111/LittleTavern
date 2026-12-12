@@ -8,6 +8,7 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-chat-search-
 process.env.TAVERN_STORAGE = root;
 
 const storage = await import('../lib/storage.js');
+const group = await import('../lib/group-chats.js');
 const { searchChats } = await import('../lib/chat-search.js');
 
 const alice = { handle: 'alice' };
@@ -78,28 +79,18 @@ test('searches archived chats only when asked', async () => {
   assert.equal(archived[0].firstIndex, 0);
 });
 
-test('reads group chat content through a participant dummy', async () => {
-  await saveChat('Mira', 'campfire', ['The dragon circled the campfire.'], {
+test('reads group chat content for a participant through the index', async () => {
+  const created = await saveChat('Mira', 'campfire', ['The dragon circled the campfire.'], {
     group: { characters: [{ id: 'Mira', name: 'Mira' }, { id: 'Hana', name: 'Hana' }] }
   });
-  await storage.saveChat(
-    alice,
-    'Hana',
-    'campfire',
-    {
-      header: storage.createChatHeader({
-        group_ref: { characterId: 'Mira', chatName: 'campfire', characterName: 'Mira' },
-        group: { characters: [{ id: 'Mira', name: 'Mira' }, { id: 'Hana', name: 'Hana' }] }
-      }),
-      messages: []
-    },
-    { expectedRevision: null }
-  );
+  await group.registerGroupChat(alice, 'Mira', 'campfire', created.header);
 
   const results = await searchChats(alice, 'Hana', 'campfire');
 
   assert.equal(results.length, 1);
   assert.equal(results[0].name, 'campfire');
+  assert.equal(results[0].groupRef.characterId, 'Mira');
+  assert.equal(results[0].groupRef.chatName, 'campfire');
   assert.equal(results[0].matches, 1);
   assert.equal(results[0].firstIndex, 0);
   assert.match(results[0].snippet, /dragon circled the campfire/);

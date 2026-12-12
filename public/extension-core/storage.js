@@ -63,8 +63,17 @@ export async function writeCharacterSettings(id, value) {
   return plainObject(data?.settings);
 }
 
+function chatTarget(chat) {
+  const source = chat?.groupSource;
+  if (source?.characterId && source?.chatName) {
+    return { characterId: source.characterId, chatName: source.chatName };
+  }
+  return { characterId: chat?.characterId, chatName: chat?.name };
+}
+
 function chatDataPath(chat) {
-  return `/api/characters/${encodeURIComponent(chat.characterId)}/chats/${encodeURIComponent(chat.name)}/data`;
+  const target = chatTarget(chat);
+  return `/api/characters/${encodeURIComponent(target.characterId)}/chats/${encodeURIComponent(target.chatName)}/data`;
 }
 
 function legacyChatDataKey(id) {

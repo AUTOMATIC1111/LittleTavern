@@ -1381,3 +1381,107 @@ test('keeps the chat scrolled to the bottom only when the user is near it', asyn
     await harness.dispose();
   }
 });
+
+test('attaches a group chat from a viewing participant through the owner', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/alice', () => ({
+    character: { id: 'alice', name: 'Alice', description: 'A host.' }
+  }));
+  env.route('GET', '/api/characters/bob', () => ({
+    character: { id: 'bob', name: 'Bob', description: 'A guest.' }
+  }));
+  env.route('GET', '/api/characters/alice/chats/tavern', () => ({
+    header: { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } },
+    group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] },
+    messages: [{ name: 'Alice', is_user: false, mes: 'Welcome to the tavern.' }]
+  }));
+  characterSettings(env, 'bob');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    harness.app.selectedCharacter = { id: 'bob', name: 'Bob' };
+    harness.app.selectedChat = {
+      characterId: 'bob',
+      characterName: 'Bob',
+      name: 'tavern',
+      groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    };
+    const form = characterFormFromCard({ name: 'Bob' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'bob' });
+    await app.loadState();
+
+    assert.equal(app.canIncludeCurrentChat, true);
+    await app.attachCurrentChat();
+
+    const chatSource = app.sources.find(source => source.chatName);
+    assert.equal(chatSource.characterId, 'alice');
+    assert.equal(chatSource.chatCharacterId, 'alice');
+    assert.equal(chatSource.chatName, 'tavern');
+    assert.equal(chatSource.path, 'source/alice');
+    assert.match(chatSource.files['chat.txt'], /Welcome to the tavern/);
+    assert.equal(harness.requests('GET', '/api/characters/alice/chats/tavern').length, 1);
+    assert.equal(harness.requests('GET', '/api/characters/bob/chats/tavern').length, 0);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('loads a picked participant group row from the owner chat', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters', () => ({
+    characters: [{ id: 'bob', name: 'Bob', hasAvatar: false, hasCard: true }],
+    total: 1,
+    allTotal: 1,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0,
+    personas: []
+  }));
+  env.route('GET', '/api/characters/bob/chats', () => ({
+    chats: [{
+      name: 'tavern 2',
+      messageCount: 1,
+      groupRef: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    }]
+  }));
+  env.route('GET', '/api/characters/alice/chats/tavern', () => ({
+    header: { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } },
+    group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] },
+    messages: [{ name: 'Alice', is_user: false, mes: 'Welcome to the tavern.' }]
+  }));
+  env.route('GET', '/api/characters/alice', () => ({
+    character: { id: 'alice', name: 'Alice', description: 'A host.' }
+  }));
+  env.route('GET', '/api/characters/bob', () => ({
+    character: { id: 'bob', name: 'Bob', description: 'A guest.' }
+  }));
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const picking = app.openPicker(true);
+    await harness.settle();
+    await harness.app.loadCharacters();
+    await harness.app.chooseReferenceCharacter(harness.app.characters[0]);
+    harness.app.pickReferenceChat(harness.app.referenceChats[0]);
+    await picking;
+
+    const chatSource = app.sources.find(source => source.chatName);
+    assert.equal(chatSource.characterId, 'alice');
+    assert.equal(chatSource.chatName, 'tavern');
+    assert.equal(chatSource.path, 'source/alice');
+    assert.match(chatSource.files['chat.txt'], /Welcome to the tavern/);
+    assert.equal(harness.requests('GET', '/api/characters/alice/chats/tavern').length, 1);
+    assert.equal(harness.requests('GET', '/api/characters/bob/chats/tavern 2').length, 0);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});

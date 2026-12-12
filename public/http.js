@@ -85,7 +85,7 @@ export const api = {
   }),
   updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
   deleteCharacter: characterId => jsonRequest(characterPath(characterId), 'DELETE'),
-  uploadCharacterImage: (characterId, blob, options = {}) => request(collectionPath(characterPath(characterId, '/images'), { chat: options.chat }), {
+  uploadCharacterImage: (characterId, blob, options = {}) => request(characterPath(characterId, '/images'), {
     method: 'POST',
     headers: {
       'Content-Type': blob.type || 'application/octet-stream',
@@ -93,8 +93,8 @@ export const api = {
     },
     body: blob
   }),
-  deleteCharacterImage: (characterId, imageId, options = {}) => jsonRequest(
-    collectionPath(characterPath(characterId, `/images/${encodeURIComponent(imageId)}`), { chat: options.chat }),
+  deleteCharacterImage: (characterId, imageId) => jsonRequest(
+    characterPath(characterId, `/images/${encodeURIComponent(imageId)}`),
     'DELETE'
   ),
   uploadAvatar: (characterId, file) => request(characterPath(characterId, '/avatar'), {

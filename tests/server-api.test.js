@@ -537,7 +537,7 @@ test('merges per-chat extension data by key without clobbering other keys', asyn
   });
 });
 
-test('resolves group chat handles, saves through them, archives and purges the aggregate', async () => {
+test('lists and saves group chats through the owner, then archives and purges the aggregate', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Group User' } });
     assert.equal(user.status, 201);
@@ -596,43 +596,46 @@ test('resolves group chat handles, saves through them, archives and purges the a
 
     const bobSearch = await api(server, `/api/characters/${bobId}/chats?search=hello`, { cookie: user.cookie });
     assert.equal(bobSearch.status, 200);
-    assert.deepEqual(bobSearch.json.matches, [{ name: bobChats.json.chats[0].name, matches: 1, snippet: 'Hello.', firstIndex: 0 }]);
+    assert.deepEqual(bobSearch.json.matches, [{
+      name: bobChats.json.chats[0].name,
+      groupRef: { characterId: aliceId, chatName: 'group chat', characterName: 'Alice Group' },
+      matches: 1,
+      snippet: 'Hello.',
+      firstIndex: 0
+    }]);
 
-    const bobDummyName = bobChats.json.chats[0].name;
-    const bobDummyPath = `/api/characters/${bobId}/chats/${encodeURIComponent(bobDummyName)}`;
-    const bobDummy = await api(server, bobDummyPath, { cookie: user.cookie });
-    assert.equal(bobDummy.status, 200);
-    assert.equal(bobDummy.json.messages.length, 1);
-    assert.equal(bobDummy.json.messages[0].mes, 'Hello.');
-    assert.equal(bobDummy.json.groupRef, undefined);
-    assert.equal(bobDummy.json.groupSource.characterId, aliceId);
-    assert.equal(bobDummy.json.groupSource.chatName, 'group chat');
+    const ownerChatPath = `${base}/${encodeURIComponent('group chat')}`;
+    const groupView = await api(server, ownerChatPath, { cookie: user.cookie });
+    assert.equal(groupView.status, 200);
+    assert.equal(groupView.json.messages.length, 1);
+    assert.equal(groupView.json.messages[0].mes, 'Hello.');
+    assert.equal(groupView.json.group.characters.length, 3);
 
-    const savedThroughDummy = await api(server, bobDummyPath, {
+    const savedThroughOwner = await api(server, ownerChatPath, {
       method: 'PUT',
       cookie: user.cookie,
       body: {
-        header: bobDummy.json.header,
-        messages: [...bobDummy.json.messages, { name: 'Bob Group', is_user: false, mes: 'Hi.' }],
-        expectedRevision: bobDummy.json.revision
+        header: groupView.json.header,
+        messages: [...groupView.json.messages, { name: 'Bob Group', is_user: false, mes: 'Hi.' }],
+        expectedRevision: groupView.json.revision
       }
     });
-    assert.equal(savedThroughDummy.status, 200);
-    const primary = await api(server, `${base}/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
+    assert.equal(savedThroughOwner.status, 200);
+    const primary = await api(server, ownerChatPath, { cookie: user.cookie });
     assert.equal(primary.json.messages.length, 2);
     assert.equal(primary.json.messages[1].mes, 'Hi.');
 
-    const savedData = await api(server, `${bobDummyPath}/data`, {
+    const savedData = await api(server, `${ownerChatPath}/data`, {
       method: 'PUT',
       cookie: user.cookie,
       body: { data: { from: 'bob' } }
     });
     assert.equal(savedData.status, 200);
-    const primaryData = await api(server, `${base}/${encodeURIComponent('group chat')}/data`, { cookie: user.cookie });
+    const primaryData = await api(server, `${ownerChatPath}/data`, { cookie: user.cookie });
     assert.deepEqual(primaryData.json.data, { from: 'bob' });
 
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-    const uploaded = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(bobDummyName)}`, {
+    const uploaded = await api(server, `/api/characters/${aliceId}/images`, {
       method: 'POST',
       cookie: user.cookie,
       rawBody: png,
@@ -642,16 +645,16 @@ test('resolves group chat handles, saves through them, archives and purges the a
     const imagePath = uploaded.json.image.path;
     const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
     assert.equal(ownerImage.status, 200);
-    const dummyImage = await api(server, `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(bobDummyName)}`, { cookie: user.cookie });
-    assert.equal(dummyImage.status, 200);
-    const deletedImage = await api(server, `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(bobDummyName)}`, {
+    const viewerImage = await api(server, `/api/characters/${bobId}${imagePath}`, { cookie: user.cookie });
+    assert.equal(viewerImage.status, 404);
+    const deletedImage = await api(server, `/api/characters/${aliceId}${imagePath}`, {
       method: 'DELETE',
       cookie: user.cookie
     });
     assert.equal(deletedImage.status, 200);
     assert.equal(deletedImage.json.found, true);
 
-    const removedBob = await api(server, `${bobDummyPath}/group/${bobId}/remove`, {
+    const removedBob = await api(server, `${ownerChatPath}/group/${bobId}/remove`, {
       method: 'POST',
       cookie: user.cookie
     });
@@ -661,9 +664,7 @@ test('resolves group chat handles, saves through them, archives and purges the a
     const bobAfter = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
     assert.deepEqual(bobAfter.json.chats, []);
 
-    const carolChats = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
-    const carolDummyName = carolChats.json.chats[0].name;
-    const deleted = await api(server, `/api/characters/${carolId}/chats/${encodeURIComponent(carolDummyName)}`, {
+    const deleted = await api(server, ownerChatPath, {
       method: 'DELETE',
       cookie: user.cookie
     });
@@ -706,7 +707,6 @@ test('resolves group chat handles, saves through them, archives and purges the a
     });
     assert.equal(purged.status, 200);
     assert.equal(purged.json.name, 'group chat');
-    assert.deepEqual(purged.json.deletedDummies, [carolDummyName]);
     const archivedAfter = await api(server, `/api/characters/${aliceId}/archived-chats`, { cookie: user.cookie });
     assert.deepEqual(archivedAfter.json.chats, []);
     const carolPurged = await api(server, `/api/characters/${carolId}/chats`, { cookie: user.cookie });
@@ -714,7 +714,7 @@ test('resolves group chat handles, saves through them, archives and purges the a
   });
 });
 
-test('rejects stale dummy image routes', async () => {
+test('hides a stale index entry when the host roster no longer includes the viewer', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Stale Images' } });
     const create = async name => {
@@ -738,11 +738,9 @@ test('rejects stale dummy image routes', async () => {
       cookie: user.cookie,
       body: { characterId: bobId, expectedRevision: chat.json.chat.revision }
     });
-    const bobChats = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
-    const dummyName = bobChats.json.chats[0].name;
 
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-    const uploaded = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(dummyName)}`, {
+    const uploaded = await api(server, `/api/characters/${aliceId}/images`, {
       method: 'POST',
       cookie: user.cookie,
       rawBody: png,
@@ -750,6 +748,10 @@ test('rejects stale dummy image routes', async () => {
     });
     assert.equal(uploaded.status, 201);
     const imagePath = uploaded.json.image.path;
+    const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
+    assert.equal(ownerImage.status, 200);
+    const viewerImage = await api(server, `/api/characters/${bobId}${imagePath}`, { cookie: user.cookie });
+    assert.equal(viewerImage.status, 404);
 
     const primaryPath = path.join(
       server.storage,
@@ -767,21 +769,9 @@ test('rejects stale dummy image routes', async () => {
     lines[0] = JSON.stringify(header);
     await fs.writeFile(primaryPath, lines.join('\n'), 'utf8');
 
-    const dummyImagePath = `/api/characters/${bobId}${imagePath}?chat=${encodeURIComponent(dummyName)}`;
-    const readStale = await api(server, dummyImagePath, { cookie: user.cookie });
-    assert.equal(readStale.status, 404);
-    const deleteStale = await api(server, dummyImagePath, { method: 'DELETE', cookie: user.cookie });
-    assert.equal(deleteStale.status, 404);
-    const uploadStale = await api(server, `/api/characters/${bobId}/images?chat=${encodeURIComponent(dummyName)}`, {
-      method: 'POST',
-      cookie: user.cookie,
-      rawBody: png,
-      headers: { 'content-type': 'image/png' }
-    });
-    assert.equal(uploadStale.status, 404);
-
-    const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
-    assert.equal(ownerImage.status, 200);
+    const bobChats = await api(server, `/api/characters/${bobId}/chats`, { cookie: user.cookie });
+    assert.equal(bobChats.status, 200);
+    assert.deepEqual(bobChats.json.chats, []);
   });
 });
 

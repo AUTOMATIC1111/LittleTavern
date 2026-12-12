@@ -58,11 +58,25 @@ export function readLastChat(storage, user) {
   if (!saved) return null;
   if (typeof saved.characterId !== 'string' || !saved.characterId) return null;
   if (typeof saved.name !== 'string' || !saved.name) return null;
-  return { characterId: saved.characterId, name: saved.name };
+  const group = saved.group && typeof saved.group === 'object' && !Array.isArray(saved.group)
+    ? {
+      characterId: typeof saved.group.characterId === 'string' ? saved.group.characterId : '',
+      chatName: typeof saved.group.chatName === 'string' ? saved.group.chatName : ''
+    }
+    : null;
+  return {
+    characterId: saved.characterId,
+    name: saved.name,
+    ...(group?.characterId && group.chatName ? { group } : {})
+  };
 }
 
-export function writeLastChat(storage, user, characterId, name) {
-  writeValue(storage, lastChatStorageKey(user), { characterId, name });
+export function writeLastChat(storage, user, characterId, name, group = null) {
+  const payload = { characterId, name };
+  if (group?.characterId && group?.chatName) {
+    payload.group = { characterId: group.characterId, chatName: group.chatName };
+  }
+  writeValue(storage, lastChatStorageKey(user), payload);
 }
 
 export function clearLastChat(storage, user) {

@@ -579,19 +579,22 @@ export function createComponent(api, settings = null) {
           const selection = await api.characters.pickChat();
           if (token !== this.loadToken) return;
           if (!selection?.character || !selection?.chat) return;
+          const target = this.chatTarget(selection.chat, selection.character.id);
           if (!includeCharacters) {
             const source = await this.buildSourceFromChat({
-              chatCharacterId: selection.character.id,
-              chatName: selection.chat.name,
+              chatCharacterId: target.chatCharacterId,
+              chatName: target.chatName,
               character: selection.character,
+              owner: target.owner,
               includeCharacters: false
             });
             if (!source) return;
           } else {
             await this.addChatWithCharacters({
-              chatCharacterId: selection.character.id,
-              chatName: selection.chat.name,
-              character: selection.character
+              chatCharacterId: target.chatCharacterId,
+              chatName: target.chatName,
+              character: selection.character,
+              owner: target.owner
             });
             if (token !== this.loadToken) return;
           }
@@ -602,11 +605,32 @@ export function createComponent(api, settings = null) {
           this.picking = false;
         }
       },
+      chatTarget(chat, fallbackCharacterId = '') {
+        const source = chat?.groupRef || chat?.groupSource;
+        if (source?.characterId && source?.chatName) {
+          return {
+            chatCharacterId: source.characterId,
+            chatName: source.chatName,
+            owner: {
+              id: source.characterId,
+              name: source.characterName || source.characterId
+            }
+          };
+        }
+        return {
+          chatCharacterId: chat?.characterId || fallbackCharacterId || '',
+          chatName: chat?.name || '',
+          owner: null
+        };
+      },
       async addChatWithCharacters(options) {
         const token = this.loadToken;
+        const owner = options.owner || {
+          id: options.character?.id || options.chatCharacterId,
+          name: options.character?.name || options.chatCharacterId
+        };
         const data = options.chatData ?? await api.characters.chat(options.chatCharacterId, options.chatName);
         if (token !== this.loadToken) return;
-        const owner = options.owner ?? this.ownerFor(data, options.character);
         const participants = options.participants ?? chatParticipants(data, owner);
         const source = await this.buildSourceFromChat({
           chatCharacterId: options.chatCharacterId,
@@ -676,10 +700,12 @@ export function createComponent(api, settings = null) {
         const token = this.loadToken;
         this.error = '';
         try {
+          const target = this.chatTarget(chat);
           await this.addChatWithCharacters({
-            chatCharacterId: chat.characterId,
-            chatName: chat.name,
-            character: { id: chat.characterId, name: chat.characterName || this.form.name || '' }
+            chatCharacterId: target.chatCharacterId,
+            chatName: target.chatName,
+            character: { id: chat.characterId, name: chat.characterName || this.form.name || '' },
+            owner: target.owner
           });
           if (token !== this.loadToken) return;
           await this.saveState();
@@ -694,21 +720,15 @@ export function createComponent(api, settings = null) {
           return String(value ?? '');
         }
       },
-      ownerFor(data, character) {
-        if (data?.groupSource?.characterId) {
-          return {
-            id: data.groupSource.characterId,
-            name: data.groupSource.characterName || data.groupSource.characterId
-          };
-        }
-        return { id: character.id, name: character.name };
-      },
       async buildSourceFromChat(options) {
         const token = this.loadToken;
         const includeCharacters = options.includeCharacters !== false;
         const data = options.chatData ?? await api.characters.chat(options.chatCharacterId, options.chatName);
         if (token !== this.loadToken) return null;
-        const owner = options.owner ?? this.ownerFor(data, options.character);
+        const owner = options.owner || {
+          id: options.character?.id || options.chatCharacterId || '',
+          name: options.character?.name || ''
+        };
         const participants = options.participants ?? chatParticipants(data, owner);
         const cards = new Map();
         if (includeCharacters) {

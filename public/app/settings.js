@@ -207,14 +207,21 @@ export const settingsMethods = {
   },
   rememberLastChat() {
     if (!this.selectedCharacter || !this.selectedChat || this.selectedChat.draft || this.selectedChat.archived) return;
-    writeLastChat(localStorage, this.user, this.selectedCharacter.id, this.selectedChat.name);
+    const source = this.selectedChat.groupSource;
+    writeLastChat(
+      localStorage,
+      this.user,
+      this.selectedCharacter.id,
+      this.selectedChat.name,
+      source ? { characterId: source.characterId, chatName: source.chatName } : null
+    );
   },
   async restoreLastChat() {
     const saved = this.readLastChat();
     if (!saved) return false;
     const character = await this.characterById(saved.characterId);
     if (!character) return false;
-    await this.selectCharacter(character, false, { chatName: saved.name, keepEmpty: true });
+    await this.selectCharacter(character, false, { chatName: saved.name, chatRef: saved.group || null, keepEmpty: true });
     return Boolean(this.selectedChat);
   },
   uiSettingsStorageKey() {

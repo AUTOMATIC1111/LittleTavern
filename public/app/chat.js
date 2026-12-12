@@ -328,9 +328,10 @@ export const chatMethods = {
         await this.persistChat();
         if (this.selectedChat.draft) throw new Error('The chat could not be saved');
       }
+      const target = this.chatRequestTarget();
       const data = await httpApi.addGroupCharacter(
-        this.selectedCharacter.id,
-        this.selectedChat.name,
+        target.characterId,
+        target.chatName,
         character.id,
         this.chatRevision
       );
@@ -359,7 +360,8 @@ export const chatMethods = {
     this.groupAdding = true;
     this.error = '';
     try {
-      const data = await httpApi.removeGroupCharacter(this.selectedCharacter.id, this.selectedChat.name, id, this.chatRevision);
+      const target = this.chatRequestTarget();
+      const data = await httpApi.removeGroupCharacter(target.characterId, target.chatName, id, this.chatRevision);
       if (self) {
         const source = this.selectedChat?.groupSource;
         const owner = source?.characterId ? await this.characterById(source.characterId) : null;
@@ -698,13 +700,29 @@ export const chatMethods = {
     if (!name || name === chat.name) return;
     this.error = '';
     try {
-      const data = await httpApi.renameChat(this.selectedCharacter.id, chat.name, name);
-      renameChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, data.chat.name);
-      if (this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name) {
-        this.selectedChat = { ...this.selectedChat, name: data.chat.name };
+      const target = this.chatRequestTarget(chat);
+      const data = await httpApi.renameChat(target.characterId, target.chatName, name);
+      renameChatDraft(localStorage, this.user, target.characterId, target.chatName, data.chat.name);
+      const openChat = Boolean(this.selectedChat && !this.selectedChat.draft && !this.selectedChat.archived
+        && this.selectedChat.name === chat.name);
+      const openSource = openChat ? this.selectedChat.groupSource : null;
+      if (openChat) {
+        this.selectedChat = {
+          ...this.selectedChat,
+          name: openSource ? this.selectedChat.name : data.chat.name,
+          ...(openSource ? { groupSource: { ...openSource, chatName: data.chat.name } } : {})
+        };
         this.rememberLastChat();
       }
       await this.loadChats(this.selectedCharacter);
+      if (openSource) {
+        const row = this.chats.find(item => item.groupRef?.characterId === openSource.characterId
+          && item.groupRef?.chatName === data.chat.name);
+        if (row && this.selectedChat?.groupSource?.chatName === data.chat.name) {
+          this.selectedChat = { ...this.selectedChat, name: row.name };
+          this.rememberLastChat();
+        }
+      }
       this.refreshChatSearch();
     } catch (error) {
       this.showError(error.message);
@@ -716,8 +734,9 @@ export const chatMethods = {
     if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
     this.error = '';
     try {
-      await httpApi.deleteChat(this.selectedCharacter.id, chat.name);
-      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
+      const target = this.chatRequestTarget(chat);
+      await httpApi.deleteChat(target.characterId, target.chatName);
+      writeChatDraft(localStorage, this.user, target.characterId, target.chatName, '');
       const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
       await this.loadChats(this.selectedCharacter);
       if (wasSelected) {
@@ -732,7 +751,8 @@ export const chatMethods = {
   },
   downloadChat(chat) {
     if (!this.selectedCharacter) return;
-    downloadUrl(httpApi.chatDownloadUrl(this.selectedCharacter.id, chat.name), `${chat.name}.jsonl`);
+    const target = this.chatRequestTarget(chat);
+    downloadUrl(httpApi.chatDownloadUrl(target.characterId, target.chatName), `${chat.name}.jsonl`);
   },
   triggerChatImport() {
     if (this.extensionBusy || this.fileImporting || !this.selectedCharacter) return;
@@ -833,6 +853,16 @@ export const chatMethods = {
     }
     return this.openChat(chat);
   },
+  chatRequestTarget(chat = this.selectedChat) {
+    const source = chat?.groupRef || chat?.groupSource;
+    if (source?.characterId && source?.chatName) {
+      return { characterId: source.characterId, chatName: source.chatName };
+    }
+    return {
+      characterId: this.selectedCharacter?.id || '',
+      chatName: chat?.name || ''
+    };
+  },
   async openChat(chat) {
     if (this.extensionBusy) return false;
     await extensionsReady();
@@ -845,6 +875,9 @@ export const chatMethods = {
       return false;
     }
     if (!this.selectedCharacter) return false;
+    const listed = this.chats.find(item => item.name === chat.name && !item.error);
+    const row = chat.groupRef ? chat : (listed || chat);
+    const target = this.chatRequestTarget(row);
     this.saveChatDraft();
     this.dropDraftImages();
     this.closeTemporaryTab();
@@ -854,31 +887,31 @@ export const chatMethods = {
     const reveal = !this.selectedChat;
     if (reveal) this.chatRevealPending = true;
     const cardCharacterId = this.selectedCharacter.id;
-    const prefetchedCard = takePrefetchedCard(cardCharacterId);
-    const cardPromise = chat.groupRef
+    const prefetchedCard = row.groupRef ? null : takePrefetchedCard(cardCharacterId);
+    const cardPromise = row.groupRef
       ? null
       : prefetchedCard
         ? prefetchedCard.catch(() => null)
         : httpApi.character(cardCharacterId).then(data => data?.character || null).catch(() => null);
-    const searchIndex = this.chatSearchMatchIndex(chat);
+    const searchIndex = this.chatSearchMatchIndex(row);
     try {
-      const prefetched = takePrefetchedChat(this.selectedCharacter.id, chat.name);
+      const prefetched = takePrefetchedChat(target.characterId, target.chatName);
       const data = prefetched
-        ? await prefetched.catch(() => httpApi.chat(this.selectedCharacter.id, chat.name))
-        : await httpApi.chat(this.selectedCharacter.id, chat.name);
+        ? await prefetched.catch(() => httpApi.chat(target.characterId, target.chatName))
+        : await httpApi.chat(target.characterId, target.chatName);
       if (openSeq !== this.chatOpenSeq) return false;
-      const groupSource = data.groupSource || (chat.groupRef
+      const groupSource = row.groupRef
         ? {
-          characterId: chat.groupRef.characterId,
-          chatName: chat.groupRef.chatName,
-          characterName: chat.groupRef.characterName
+          characterId: row.groupRef.characterId,
+          chatName: row.groupRef.chatName,
+          characterName: row.groupRef.characterName
         }
-        : null);
+        : null;
       this.selectedChat = {
         characterId: this.selectedCharacter.id,
         characterName: this.selectedCharacter.name,
         characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
-        name: chat.name,
+        name: row.name,
         ...(groupSource ? { groupSource } : {})
       };
       this.restoreChatDraft();
@@ -1170,8 +1203,9 @@ export const chatMethods = {
       && this.chatRevision !== undefined;
     const header = options.header ?? this.chatHeader;
     const snapshot = cloneMessages(messages);
+    const target = this.chatRequestTarget();
     try {
-      const data = await httpApi.saveChat(this.selectedCharacter.id, this.selectedChat.name, canPatch
+      const data = await httpApi.saveChat(target.characterId, target.chatName, canPatch
         ? {
           header,
           ops: messageChangeOps(this.savedMessages, snapshot),
@@ -1235,6 +1269,8 @@ export const chatMethods = {
   },
   chatDraftKey() {
     if (!this.user || !this.selectedChat || this.selectedChat.draft || this.selectedChat.archived) return null;
+    const source = this.selectedChat.groupSource;
+    if (source?.characterId && source?.chatName) return { characterId: source.characterId, chatName: source.chatName };
     const characterId = this.selectedChat.characterId || this.selectedCharacter?.id;
     const chatName = this.selectedChat.name;
     if (!characterId || !chatName) return null;
@@ -1248,7 +1284,24 @@ export const chatMethods = {
   },
   restoreChatDraft() {
     const key = this.chatDraftKey();
-    this.draftMessage = key ? readChatDraft(localStorage, this.user, key.characterId, key.chatName) : '';
+    if (!key) {
+      this.draftMessage = '';
+      return;
+    }
+    let text = readChatDraft(localStorage, this.user, key.characterId, key.chatName);
+    if (!text && this.selectedChat?.groupSource) text = this.adoptLegacyGroupDraft(key);
+    this.draftMessage = text;
+  },
+  adoptLegacyGroupDraft(stable) {
+    const viewer = this.selectedChat?.characterId || this.selectedCharacter?.id;
+    const displayName = this.selectedChat?.name;
+    if (!viewer || !displayName) return '';
+    if (viewer === stable.characterId && displayName === stable.chatName) return '';
+    const text = readChatDraft(localStorage, this.user, viewer, displayName);
+    if (!text) return '';
+    writeChatDraft(localStorage, this.user, stable.characterId, stable.chatName, text);
+    writeChatDraft(localStorage, this.user, viewer, displayName, '');
+    return text;
   },
   newMacroSeed() {
     const cryptoApi = globalThis.crypto;
@@ -1271,6 +1324,7 @@ export const chatMethods = {
       revision: this.chatRevision,
       draft: Boolean(this.selectedChat.draft),
       archived: Boolean(this.selectedChat.archived),
+      ...(this.selectedChat.groupSource ? { groupSource: { ...this.selectedChat.groupSource } } : {}),
       ...(this.isGroupChat ? { characters: this.groupParticipants.map(participant => ({ ...participant })) } : {})
     };
   },

@@ -2,10 +2,10 @@ activity.test.js: busy reason nesting, slow-flag body dim class, reset, and canc
 author-note.test.js: author note normalization and character card default tests
 avatar-crop.test.js: avatar crop normalization, comparison, object-position transform, cover size, cursor-anchored zoom, crop mapping across image shapes, and extension portrait tests
 storage.test.js: storage format, revision, backup, path, archived chat move, restore, and permanent removal tests
-chat-search.test.js: chat message text matching with terms, snippets, first matching message index, name matches, archived chats, group dummy content, and cache invalidation tests
+chat-search.test.js: chat message text matching with terms, snippets, first matching message index, name matches, archived chats, indexed group content, and cache invalidation tests
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
-group-storage.test.js: group participant storage, dummy link decoration and ordering, resolve, rename, validation, greeting isolation, removal, aggregate deletion, archived group hiding and restore, and permanent archived group deletion tests
-group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, dummy opening, self removal, swipe speaker metadata, and group generation tests
+group-storage.test.js: group participant storage through the derived index, no pointer chats, verified participant rows, rename updates and failed-rename rollback, revision checks, archiving and restore, image pruning, legacy pointer hiding, rebuild seeding and owner-listing repair, roster stripping, character purge cleanup, and synthetic name limits tests
+group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly, group add flow, participant row opening by owner reference, stable owner-keyed group drafts, last-chat group restore, self removal, swipe speaker metadata, and group generation tests
 providers.test.js: provider settings, backend reasoning, SSE normalization, prompt progress forwarding, and validation tests
 net.test.js: resettable timeout signals and per-chunk SSE read activity tests
 providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
@@ -76,14 +76,14 @@ app-prompt-instructions.test.js: extension context prompt append, mode include, 
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
-app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, and cropped avatar override tests
-server-api.test.js: health, authentication, replacement font family resolution, user isolation, malformed and oversized bodies, response compression, traversal, group handle resolution, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
+app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, and cropped avatar override tests
+server-api.test.js: health, authentication, replacement font family resolution, user isolation, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
 users-integrity.test.js: user registry validation tests
 llm-request-types.test.js: manifest request type normalization, merged catalog visibility, configurable routes for disabled extension types, routed generation and token counting, validation errors, and provider deletion cleanup tests
 ui-errors.test.js: UI error reporting and teardown tests
 forms.test.js: character and provider form defaults, author note mapping, and change detection tests
 greeting-caret.test.js: rendered greeting click offset to raw markdown mapping with markdown and macro tests
-session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and legacy UI settings tests
+session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, last chat with an optional group owner reference, and legacy UI settings tests
 sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 extension-tabs.test.js: manifest-declared tabs, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
 extension-shortcuts.test.js: manifest-declared shortcut declarations, re-declaration, handler registration validation, and disposer tests

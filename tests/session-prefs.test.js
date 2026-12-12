@@ -75,9 +75,21 @@ test('reads, writes, and clears the last chat', () => {
   assert.equal(readLastChat(storage, user), null);
   writeLastChat(storage, user, 'iris', 'tavern');
   assert.deepEqual(readLastChat(storage, user), { characterId: 'iris', name: 'tavern' });
+  writeLastChat(storage, user, 'bob', 'tavern 2', { characterId: 'alice', chatName: 'tavern' });
+  assert.deepEqual(readLastChat(storage, user), {
+    characterId: 'bob',
+    name: 'tavern 2',
+    group: { characterId: 'alice', chatName: 'tavern' }
+  });
 
   storage.setItem('little-tavern:last-chat:u1', JSON.stringify({ characterId: 'iris' }));
   assert.equal(readLastChat(storage, user), null);
+  storage.setItem('little-tavern:last-chat:u1', JSON.stringify({
+    characterId: 'iris',
+    name: 'tavern',
+    group: { characterId: 'alice' }
+  }));
+  assert.deepEqual(readLastChat(storage, user), { characterId: 'iris', name: 'tavern' });
 
   writeLastChat(storage, user, 'iris', 'tavern');
   clearLastChat(storage, user);

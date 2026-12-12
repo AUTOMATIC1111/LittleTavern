@@ -21,6 +21,7 @@ import { createBrowserEnvironment, jsonResponse, streamResponse } from './suppor
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
 import { actionButtons, messageBodyRenderers } from '../public/extension-core/registry.js';
+import { readChatDraft, readLastChat, writeChatDraft, writeLastChat } from '../public/session-prefs.js';
 
 const participants = [
   { id: 'alice', name: 'Alice' },
@@ -643,8 +644,7 @@ test('adds a character through the group endpoint and merges greetings', async (
       }
     },
     revision: 'r2',
-    participant: { id: 'bob', name: 'Bob' },
-    dummyName: 'tavern'
+    participant: { id: 'bob', name: 'Bob' }
   }));
   let saved = null;
   env.route('PUT', '/api/characters/alice/chats/tavern', request => {
@@ -696,8 +696,7 @@ test('persists the first greeting when adding a participant to an empty group ch
       }
     },
     revision: 'r2',
-    participant: { id: 'bob', name: 'Bob' },
-    dummyName: 'tavern'
+    participant: { id: 'bob', name: 'Bob' }
   }));
   let saved = null;
   env.route('PUT', '/api/characters/alice/chats/tavern', request => {
@@ -850,17 +849,17 @@ test('records the switched speaker when reasoning precedes the reply', async () 
   }
 });
 
-test('selecting a group participant auto-opens its group dummy chat', async () => {
+test('selecting a group participant auto-opens the group chat from the owner', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters/bob/chats', () => ({
     chats: [{
-      name: 'group dummy',
+      name: 'tavern',
       messageCount: 2,
       lastMessage: 'Hello.',
       groupRef: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
     }]
   }));
-  env.route('GET', '/api/characters/bob/chats/group%20dummy', () => ({
+  env.route('GET', '/api/characters/alice/chats/tavern', () => ({
     header: {
       chat_metadata: {
         group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] }
@@ -888,7 +887,7 @@ test('selecting a group participant auto-opens its group dummy chat', async () =
     await app.selectCharacter({ id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }, true);
     assert.equal(app.selectedCharacter.id, 'bob');
     assert.equal(app.isGroupChat, true);
-    assert.equal(app.selectedChat.name, 'group dummy');
+    assert.equal(app.selectedChat.name, 'tavern');
     assert.equal(app.selectedChat.draft, undefined);
     assert.equal(app.selectedChat.groupSource.characterId, 'alice');
   } finally {
@@ -1766,9 +1765,9 @@ test('context view trusts an explicit continuation decision', async () => {
   }
 });
 
-test('opens a group dummy chat without switching away from the viewing participant', async () => {
+test('opens a participant group chat without switching away from the viewing participant', async () => {
   const env = createBrowserEnvironment();
-  env.route('GET', '/api/characters/bob/chats/group%20dummy', () => ({
+  env.route('GET', '/api/characters/alice/chats/tavern', () => ({
     header: {
       chat_metadata: {
         group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] }
@@ -1777,8 +1776,7 @@ test('opens a group dummy chat without switching away from the viewing participa
     revision: 'r1',
     messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
     imageMetadata: {},
-    warnings: [],
-    groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    warnings: []
   }));
   env.route('GET', '/api/characters/alice', () => ({
     character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, first_mes: '' }
@@ -1789,14 +1787,21 @@ test('opens a group dummy chat without switching away from the viewing participa
     app.user = { id: 'u1', name: 'Master' };
     app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
     app.characterCard = { id: 'bob', name: 'Bob', description: '' };
-    await app.openChat({ name: 'group dummy' });
+    app.chats = [{
+      name: 'tavern',
+      messageCount: 1,
+      groupRef: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    }];
+    await app.openChat({ name: 'tavern' });
     assert.equal(app.selectedCharacter.id, 'bob');
-    assert.equal(app.selectedChat.name, 'group dummy');
+    assert.equal(app.selectedChat.name, 'tavern');
     assert.equal(app.selectedChat.groupSource.characterId, 'alice');
     assert.equal(app.selectedChat.groupSource.chatName, 'tavern');
     assert.equal(app.isGroupChat, true);
     assert.equal(app.groupOwnerId, 'alice');
     assert.equal(app.promptCharacter.id, 'alice');
+    assert.equal(app.chatInfo().groupSource.characterId, 'alice');
+    assert.equal(app.chatInfo().groupSource.chatName, 'tavern');
   } finally {
     await harness.dispose();
   }
@@ -1804,7 +1809,7 @@ test('opens a group dummy chat without switching away from the viewing participa
 
 test('removing the viewing participant switches to the group owner', async () => {
   const env = createBrowserEnvironment();
-  env.route('POST', '/api/characters/bob/chats/group%20dummy/group/bob/remove', () => ({
+  env.route('POST', '/api/characters/alice/chats/tavern/group/bob/remove', () => ({
     header: {
       chat_metadata: {
         group: { characters: [{ id: 'alice', name: 'Alice' }] }
@@ -1820,7 +1825,7 @@ test('removing the viewing participant switches to the group owner', async () =>
     app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
     app.selectedChat = {
       characterId: 'bob',
-      name: 'group dummy',
+      name: 'tavern',
       groupSource: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
     };
     app.chatHeader = {
@@ -2216,4 +2221,122 @@ test('names function tool calls after the character following a user turn', () =
   const call = built.messages.find(message => message.role === 'assistant' && Array.isArray(message.tool_calls));
   assert.ok(call);
   assert.equal(call.name, 'Alice');
+});
+
+test('keeps a group draft under its owner chat when display names shift', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
+  const groupSource = { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' };
+  try {
+    app.selectedChat = { characterId: 'bob', characterName: 'Bob', name: 'tavern 3', groupSource };
+    writeChatDraft(env.storage, app.user, 'bob', 'tavern 3', 'Half-written');
+    app.restoreChatDraft();
+    assert.equal(app.draftMessage, 'Half-written');
+    assert.equal(readChatDraft(env.storage, app.user, 'alice', 'tavern'), 'Half-written');
+    assert.equal(readChatDraft(env.storage, app.user, 'bob', 'tavern 3'), '');
+
+    app.draftMessage = 'Kept across the shift';
+    app.saveChatDraft();
+    app.selectedChat = { characterId: 'bob', characterName: 'Bob', name: 'tavern 2', groupSource };
+    app.restoreChatDraft();
+    assert.equal(app.draftMessage, 'Kept across the shift');
+
+    writeChatDraft(env.storage, app.user, 'alice', 'tavern', '');
+    writeChatDraft(env.storage, app.user, 'bob', 'tavern', 'Own chat draft');
+    app.restoreChatDraft();
+    assert.equal(app.draftMessage, '');
+    assert.equal(readChatDraft(env.storage, app.user, 'bob', 'tavern'), 'Own chat draft');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('remembers and restores the last group chat through its owner reference', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.user = { id: 'u1', name: 'Master' };
+  app.selectedCharacter = { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null };
+  const groupSource = { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' };
+  try {
+    app.selectedChat = { characterId: 'bob', characterName: 'Bob', name: 'tavern 3', groupSource };
+    app.rememberLastChat();
+    assert.deepEqual(readLastChat(env.storage, app.user), {
+      characterId: 'bob',
+      name: 'tavern 3',
+      group: { characterId: 'alice', chatName: 'tavern' }
+    });
+  } finally {
+    await harness.dispose();
+  }
+
+  const restoreEnv = createBrowserEnvironment();
+  const restoreHarness = createAppHarness({ environment: restoreEnv, mount: false });
+  const restoreApp = prepareChat(restoreHarness);
+  restoreApp.user = { id: 'u1', name: 'Master' };
+  writeLastChat(restoreEnv.storage, restoreApp.user, 'bob', 'tavern 3', {
+    characterId: 'alice',
+    chatName: 'tavern'
+  });
+  let captured = null;
+  restoreApp.characterById = async () => ({ id: 'bob', name: 'Bob' });
+  restoreApp.selectCharacter = async (character, openFirst, options) => {
+    captured = { character, openFirst, options };
+    restoreApp.selectedChat = { name: 'tavern 2' };
+  };
+  try {
+    assert.equal(await restoreApp.restoreLastChat(), true);
+    assert.deepEqual(captured.options.chatRef, { characterId: 'alice', chatName: 'tavern' });
+    assert.equal(captured.options.chatName, 'tavern 3');
+    assert.equal(captured.openFirst, false);
+  } finally {
+    await restoreHarness.dispose();
+  }
+});
+
+test('opens a participant group row by owner reference when its name changed', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/bob/chats', () => ({
+    chats: [{
+      name: 'tavern 2',
+      messageCount: 1,
+      lastMessage: 'Hello.',
+      groupRef: { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' }
+    }]
+  }));
+  env.route('GET', '/api/characters/alice/chats/tavern', () => ({
+    header: {
+      chat_metadata: {
+        group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] }
+      }
+    },
+    revision: 'r1',
+    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    imageMetadata: {},
+    warnings: []
+  }));
+  env.route('GET', '/api/characters/bob', () => ({
+    character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, first_mes: '' }
+  }));
+  env.route('GET', '/api/characters/alice', () => ({
+    character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, first_mes: '' }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.user = { id: 'u1', name: 'Master' };
+    await app.selectCharacter({ id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }, false, {
+      chatRef: { characterId: 'alice', chatName: 'tavern' },
+      keepEmpty: true
+    });
+    assert.equal(app.selectedCharacter.id, 'bob');
+    assert.equal(app.selectedChat.name, 'tavern 2');
+    assert.equal(app.selectedChat.groupSource.characterId, 'alice');
+    assert.equal(app.selectedChat.groupSource.chatName, 'tavern');
+  } finally {
+    await harness.dispose();
+  }
 });
