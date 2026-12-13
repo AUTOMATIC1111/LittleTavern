@@ -88,6 +88,10 @@ function field(body, fieldIndent, name) {
   return dedent(content);
 }
 
+function endsBlock(line, indent) {
+  return line !== undefined && line.trim() === '...' && line.length - line.trimStart().length === indent + 2;
+}
+
 function failingTests(output) {
   const lines = output.split(/\r?\n/);
   const failures = [];
@@ -98,7 +102,7 @@ function failingTests(output) {
     const body = [];
     let end = i + 1;
     for (; end < lines.length; end++) {
-      if (lines[end].trim() === '...') break;
+      if (endsBlock(lines[end], indent)) break;
       body.push(lines[end]);
     }
     i = end;

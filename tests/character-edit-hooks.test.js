@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { prepareChat } from './support/chat-fixture.js';
-import { registerCharacterEditTab } from '../public/extension-core/registry.js';
+import { characterEditTabs, registerCharacterEditTab } from '../public/extension-core/registry.js';
 import { resetExtensionState } from './support/reset.js';
 
 test('character editor Revert is available for extension previews without Apply changes', async () => {
@@ -62,6 +62,27 @@ test('character editor dirty state and revert include extension tabs', async () 
     dispose();
     resetExtensionState();
     await harness.dispose();
+  }
+});
+
+test('character edit tabs keep a declared short label', () => {
+  try {
+    const dispose = registerCharacterEditTab({
+      id: 'short-test',
+      label: 'Short test',
+      shortLabel: ' sht ',
+      component: { template: '<div></div>' }
+    });
+    assert.equal(characterEditTabs.find(tab => tab.id === 'short-test').shortLabel, 'SHT');
+    dispose();
+    assert.throws(() => registerCharacterEditTab({
+      id: 'bad-short',
+      label: 'Bad short',
+      shortLabel: 'too long',
+      component: { template: '<div></div>' }
+    }), /short label/);
+  } finally {
+    resetExtensionState();
   }
 });
 

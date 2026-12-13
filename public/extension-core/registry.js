@@ -1,5 +1,6 @@
 import { h, reactive } from 'vue';
 import { extensionShortcutCommands } from '../shortcuts.js';
+import { normalizeShortLabel } from '../tab-label.js';
 
 export const anchorItems = reactive([]);
 export const avatarProviders = reactive([]);
@@ -282,10 +283,15 @@ export function registerSettingsPanel(item) {
     typeof item.extension.description === 'string' ? item.extension.description : '',
     typeof item.keywords === 'string' ? item.keywords : ''
   ].filter(Boolean).join(' ');
+  const label = typeof item.label === 'string' && item.label.trim()
+    ? item.label.trim()
+    : item.extension.name.trim();
+  const group = typeof item.group === 'string' ? item.group.trim() : '';
 
   return register(settingsPanels, {
     id: `extension:${item.extension.id}`,
-    label: item.extension.name.trim(),
+    label,
+    group,
     keywords,
     category: typeof item.category === 'string' ? item.category.trim() : '',
     component: item.component,
@@ -436,7 +442,12 @@ export function registerCharacterEditTab(item) {
   if (RESERVED_CHARACTER_TAB_IDS.has(item.id)) {
     throw new Error(`Character edit tab id is reserved: ${item.id}`);
   }
-  return register(characterEditTabs, item);
+  const declared = typeof item.shortLabel === 'string' ? item.shortLabel.trim() : '';
+  const shortLabel = normalizeShortLabel(declared);
+  if (declared && !shortLabel) {
+    throw new Error('Character edit tab short label must be 1 to 7 letters or digits');
+  }
+  return register(characterEditTabs, shortLabel ? { ...item, shortLabel } : item);
 }
 
 export function registerGenerationOption(provider) {

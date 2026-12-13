@@ -808,21 +808,30 @@ export const settingsComputed = {
   },
   allSettingsCategories() {
     const panels = this.extensionSettingsPanels || [];
+    const requestTypes = (this.requestTypes || [])
+      .map(type => {
+        const owners = Array.isArray(type.owners) ? type.owners : [];
+        return [
+          type.id,
+          ...owners.map(owner => owner.name),
+          ...owners.map(owner => owner.description)
+        ].filter(Boolean).join(' ');
+      })
+      .join(' ');
     const categories = this.settingsCategories.map(category => {
       const keywords = panels
         .filter(panel => panel.category === category.id)
         .map(panel => settingsPanelSearchText(panel))
         .filter(Boolean)
         .join(' ');
-      if (!keywords) return category;
-      return { ...category, keywords: `${category.keywords || ''} ${keywords}`.trim() };
+      const extra = [keywords, category.id === 'routing' ? requestTypes : ''].filter(Boolean).join(' ');
+      if (!extra) return category;
+      return { ...category, keywords: `${category.keywords || ''} ${extra}`.trim() };
     });
     const extensions = this.extensionSettingsCategories.map(category => {
       const keywords = settingsPanelSearchText(category);
       const panel = keywords ? { ...category, keywords } : category;
-      return category.id === 'extension:imagegen-chat'
-        ? { ...panel, group: 'imagegen', label: 'Generation' }
-        : { ...panel, group: 'extensions' };
+      return { ...panel, group: panel.group || 'extensions' };
     });
     return [...categories, ...extensions]
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { sensitivity: 'base' }));

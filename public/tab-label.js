@@ -1,32 +1,13 @@
-const TAB_SHORT_LABELS = {
-  chat: 'CHAT',
-  chats: 'CHATS',
-  character: 'CHAR',
-  characters: 'CHARS',
-  connections: 'CONN',
-  'context builder': 'CNTX',
-  templates: 'TMPL',
-  'text templates': 'TMPL',
-  extensions: 'EXT',
-  backgrounds: 'BCGR',
-  "author's note": 'AUTH',
-  context: 'CTX',
-  logprobs: 'PROBS',
-  personas: 'PERS',
-  settings: 'CFG',
-  main: 'MAIN',
-  greetings: 'GREET',
-  overrides: 'OVERR',
-  lorebook: 'LORE',
-  metadata: 'META',
-  persona: 'PERS',
-  changes: 'DIFF',
-  emotions: 'EMOT',
-  'ai edit': 'AIEDIT'
-};
+const SHORT_LABEL = /^[A-Z0-9]{1,7}$/;
 
-export function shortTabLabel(label) {
-  const value = String(label ?? '').trim();
-  if (!value) return '';
-  return TAB_SHORT_LABELS[value.toLowerCase()] || value.slice(0, 5).toUpperCase();
+export function normalizeShortLabel(value) {
+  if (typeof value !== 'string') return '';
+  const text = value.trim().toUpperCase();
+  return SHORT_LABEL.test(text) ? text : '';
+}
+
+export function shortTabLabel(label, declared) {
+  const short = normalizeShortLabel(declared);
+  if (short) return short;
+  return String(label ?? '').trim().slice(0, 5).toUpperCase();
 }

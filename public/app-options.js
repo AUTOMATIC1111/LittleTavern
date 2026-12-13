@@ -239,6 +239,8 @@ export const appOptions = {
       providers: [],
       providerRoutes: {},
       providersLoaded: false,
+      requestTypes: [],
+      requestTypesLoaded: false,
       visionSupported: false,
       visionSupportLoaded: false,
       visionSupportLoading: false,
@@ -306,7 +308,7 @@ export const appOptions = {
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
-        { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary compaction suggest image prompt continue impersonate aiedit' },
+        { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },
         { id: 'imagegen-connections', group: 'imagegen', label: 'Connections', keywords: 'image generation imagegen images connections backends provider checkpoint api url' },
         { id: 'imagegen', group: 'imagegen', label: 'Profiles', keywords: 'image generation imagegen images profiles connection checkpoint sampler diffusion' }

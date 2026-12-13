@@ -28,7 +28,16 @@ export const providersMethods = {
     const tasks = [];
     if (!this.backendsLoaded) tasks.push(this.loadBackends().catch(() => {}));
     if (!this.providersLoaded) tasks.push(this.loadProviders().catch(() => {}));
+    if (!this.requestTypesLoaded) tasks.push(this.loadRequestTypes().catch(() => {}));
     await Promise.all(tasks);
+  },
+  async loadRequestTypes() {
+    try {
+      const data = await httpApi.llmRequestTypes();
+      this.requestTypes = Array.isArray(data?.requestTypes) ? data.requestTypes : [];
+    } finally {
+      this.requestTypesLoaded = true;
+    }
   },
   async loadBackends() {
     try {

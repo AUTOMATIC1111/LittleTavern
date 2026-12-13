@@ -125,7 +125,7 @@ test('groups settings categories in fixed order and sorts them inside groups', (
     ],
     extensionSettingsCategories: [
       { id: 'extension:message-copy', label: 'Message copy' },
-      { id: 'extension:imagegen-chat', label: 'Image gen - chat' },
+      { id: 'extension:imagegen-chat', label: 'Generation', group: 'imagegen' },
       { id: 'extension:backgrounds', label: 'Backgrounds' }
     ],
     settingsSearch: ''
@@ -146,6 +146,24 @@ test('groups settings categories in fixed order and sorts them inside groups', (
   const filtered = appOptions.computed.visibleSettingsGroups.call(state);
   assert.deepEqual(filtered.map(group => group.label), ['Image generation']);
   assert.deepEqual(filtered[0].categories.map(category => category.label), ['Profiles']);
+});
+
+test('adds routing search keywords from the request type catalog', () => {
+  const state = {
+    settingsCategories: [{ id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing' }],
+    extensionSettingsPanels: [],
+    extensionSettingsCategories: [],
+    requestTypes: [
+      { id: 'compaction', owners: [{ name: 'Context compaction', description: 'Summarizes earlier chat messages.' }] },
+      { id: 'direction', owners: [] }
+    ]
+  };
+  const categories = appOptions.computed.allSettingsCategories.call(state);
+  const routing = categories.find(category => category.id === 'routing');
+  assert.match(routing.keywords, /compaction/);
+  assert.match(routing.keywords, /context compaction/i);
+  assert.match(routing.keywords, /summarizes earlier chat messages/i);
+  assert.match(routing.keywords, /direction/);
 });
 
 test('updates text style settings in the settings draft without applying them', () => {

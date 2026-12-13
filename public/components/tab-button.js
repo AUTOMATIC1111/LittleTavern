@@ -4,6 +4,7 @@ export default {
   name: 'TabButton',
   props: {
     label: { type: String, required: true },
+    shortLabel: { type: String, default: '' },
     icon: { type: String, default: '' },
     active: { type: Boolean, default: false },
     title: { type: String, default: '' },
@@ -14,8 +15,8 @@ export default {
   },
   emits: ['select'],
   computed: {
-    shortLabel() {
-      return shortTabLabel(this.label);
+    text() {
+      return shortTabLabel(this.label, this.shortLabel);
     },
     resolvedTitle() {
       return this.title || this.label;
@@ -35,7 +36,7 @@ export default {
       @click="$emit('select')"
     >
       <span v-if="icon" class="icon tab-icon" :class="icon" aria-hidden="true"></span>
-      <span class="tab-label">{{ shortLabel }}</span>
+      <span class="tab-label">{{ text }}</span>
     </button>
   `
 };

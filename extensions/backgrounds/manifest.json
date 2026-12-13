@@ -3,7 +3,7 @@
   "version": "1.5.0",
   "description": "Pick a background image for the tavern, manage your own uploads, generate new backgrounds, let the model change the background, and tune blur.",
   "tabs": [
-    { "id": "backgrounds", "place": "main", "label": "Backgrounds", "icon": "icon-tab-backgrounds", "order": 10, "exportName": "backgroundsTab" }
+    { "id": "backgrounds", "place": "main", "label": "Backgrounds", "shortLabel": "BG", "icon": "icon-tab-backgrounds", "order": 10, "exportName": "backgroundsTab" }
   ],
   "assets": {
     "embeddings": {

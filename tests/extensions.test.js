@@ -58,10 +58,14 @@ test('normalizes declared extension tabs', () => {
     { id: 'bad-export', label: 'Bad export', exportName: 'bad export' },
     { id: '', label: 'Missing id', exportName: 'missingIdTab' },
     { id: 'bad id', label: 'Bad id', exportName: 'badIdTab' },
+    { id: 'short-panel', label: 'Short panel', exportName: 'shortPanelTab', shortLabel: ' shp ' },
+    { id: 'long-short', label: 'Long short', exportName: 'longShortTab', shortLabel: 'too long' },
     'not a tab'
   ]), [
     { id: 'panel', place: 'right', label: 'Panel', exportName: 'panelTab', icon: 'icon-panel', order: 7, when: { option: 'shown', default: true } },
-    { id: 'left-panel', place: 'left', label: 'Left panel', exportName: 'leftPanelTab' }
+    { id: 'left-panel', place: 'left', label: 'Left panel', exportName: 'leftPanelTab' },
+    { id: 'short-panel', place: 'main', label: 'Short panel', exportName: 'shortPanelTab', shortLabel: 'SHP' },
+    { id: 'long-short', place: 'main', label: 'Long short', exportName: 'longShortTab' }
   ]);
   assert.deepEqual(extensions.normalizeTabDeclarations([{ id: 'chat-only', label: 'Chat', exportName: 'chatOnlyTab', when: 'isChatOpen' }]), [
     { id: 'chat-only', place: 'main', label: 'Chat', exportName: 'chatOnlyTab', when: 'isChatOpen' }
@@ -74,10 +78,10 @@ test('normalizes declared extension tabs', () => {
 test('publishes declared tabs for installed extensions', async () => {
   const list = await extensions.listExtensions(user);
   assert.deepEqual(list.find(item => item.id === 'authors-note').tabs, [
-    { id: 'authors-note', place: 'left', label: "Author's Note", exportName: 'authorsNoteTab', icon: 'icon-authors-note', order: 20, when: 'isChatOpen' }
+    { id: 'authors-note', place: 'left', label: "Author's Note", exportName: 'authorsNoteTab', shortLabel: 'NOTE', icon: 'icon-authors-note', order: 20, when: 'isChatOpen' }
   ]);
   assert.deepEqual(list.find(item => item.id === 'backgrounds').tabs, [
-    { id: 'backgrounds', place: 'main', label: 'Backgrounds', exportName: 'backgroundsTab', icon: 'icon-tab-backgrounds', order: 10 }
+    { id: 'backgrounds', place: 'main', label: 'Backgrounds', exportName: 'backgroundsTab', shortLabel: 'BG', icon: 'icon-tab-backgrounds', order: 10 }
   ]);
   assert.deepEqual(list.find(item => item.id === 'strudel').tabs, [
     {
@@ -94,7 +98,24 @@ test('publishes declared tabs for installed extensions', async () => {
     { id: 'notes.panel', place: 'right', label: 'Notes', exportName: 'notesTab', icon: 'icon-notes', order: 10, when: 'isChatOpen' }
   ]);
   assert.deepEqual(list.find(item => item.id === 'logprobs').tabs, [
-    { id: 'logprobs', place: 'left', label: 'Logprobs', exportName: 'logprobsTab', icon: 'icon-logprobs', order: 10, when: 'isChatOpen' }
+    { id: 'logprobs', place: 'left', label: 'Logprobs', exportName: 'logprobsTab', shortLabel: 'PROBS', icon: 'icon-logprobs', order: 10, when: 'isChatOpen' }
+  ]);
+});
+
+test('normalizes declared card extension aliases', async () => {
+  assert.deepEqual(extensions.normalizeCardExtensionAliases(null), {});
+  assert.deepEqual(extensions.normalizeCardExtensionAliases({
+    strudel: 'little_tavern_strudel',
+    ' bad key': 'target',
+    same: 'same',
+    ok: ' target ',
+    number: 5
+  }), {
+    strudel: 'little_tavern_strudel',
+    ok: 'target'
+  });
+  assert.deepEqual(await extensions.listCardExtensionAliases(), [
+    { from: 'strudel', to: 'little_tavern_strudel' }
   ]);
 });
 

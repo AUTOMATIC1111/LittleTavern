@@ -188,6 +188,8 @@ test('registers generated settings panels without a component', () => {
     const panel = settingsPanels.find(item => item.id === 'extension:panel-demo');
     assert.ok(panel);
     assert.equal(panel.component, undefined);
+    assert.equal(panel.label, 'Panel Demo');
+    assert.equal(panel.group, '');
     assert.equal(toRaw(panel.settings), settings);
     assert.equal(panel.fields.length, 1);
   } finally {
@@ -198,4 +200,32 @@ test('registers generated settings panels without a component', () => {
     extension: { id: 'empty-panel', name: 'Empty Panel' },
     settings: { fields: [] }
   }));
+});
+
+test('settings panels can choose their category label and group', () => {
+  const extension = { id: 'panel-group', name: 'Panel Group' };
+  const draft = { value: '' };
+  const settings = {
+    fields: [{ path: 'value', label: 'Value', type: 'text' }],
+    draft,
+    value(path) {
+      return draft[path];
+    },
+    setValue(path, value) {
+      draft[path] = value;
+      return true;
+    },
+    changed() {
+      return false;
+    }
+  };
+  const dispose = extensionApi.ui.registerSettingsPanel({ extension, settings, label: 'Generation', group: 'imagegen' });
+
+  try {
+    const panel = settingsPanels.find(item => item.id === 'extension:panel-group');
+    assert.equal(panel.label, 'Generation');
+    assert.equal(panel.group, 'imagegen');
+  } finally {
+    dispose();
+  }
 });

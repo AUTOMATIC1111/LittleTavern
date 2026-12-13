@@ -38,6 +38,7 @@ test('a declared tab fills its content in place and keeps manifest metadata', ()
     registerTab('main', {
       id: 'backgrounds',
       label: 'Backgrounds',
+      shortLabel: 'BG',
       icon: 'icon-tab-backgrounds',
       order: 10
     });
@@ -50,6 +51,7 @@ test('a declared tab fills its content in place and keeps manifest metadata', ()
     assert.equal(uiTabs.length, 1);
     assert.equal(toRaw(uiTabs[0].component), component);
     assert.equal(uiTabs[0].label, 'Backgrounds');
+    assert.equal(uiTabs[0].shortLabel, 'BG');
     assert.equal(uiTabs[0].icon, 'icon-tab-backgrounds');
     assert.equal(uiTabs[0].order, 10);
   } finally {

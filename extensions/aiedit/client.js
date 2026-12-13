@@ -907,6 +907,7 @@ export async function setup(api, extension) {
   const disposeTab = api.ui.registerCharacterEditTab({
     id: 'aiedit',
     label: 'AI edit',
+    shortLabel: 'AI',
     description: 'Revise this card with an AI assistant.',
     icon: 'icon-char-ai',
     component: createComponent(api, settings),

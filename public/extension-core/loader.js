@@ -85,6 +85,7 @@ export function declareExtensionTabs(api, extensions) {
         disposers.push(registerTab(tab.place || 'main', {
           id: tab.id,
           label: tab.label,
+          shortLabel: tab.shortLabel,
           icon: tab.icon,
           order: tab.order,
           extension: extension.id,

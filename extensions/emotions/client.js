@@ -1133,6 +1133,7 @@ export async function setup(extensionApi, extension) {
     api.ui.registerCharacterEditTab({
       id: 'emotions',
       label: 'Emotions',
+      shortLabel: 'EMOTE',
       description: 'View and generate emotion portraits for this character.',
       icon: 'icon-emotions',
       order: 60,

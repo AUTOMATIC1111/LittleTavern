@@ -160,7 +160,7 @@ async function autoGenerate(settings) {
     mode: getUiSettings().reasoningMode || 'streaming',
     onDismiss: () => controller.abort()
   });
-  begin('imagegen-chat', { slow: true });
+  begin('image-tab', { slow: true });
 
   let streamError = '';
   try {
@@ -219,7 +219,7 @@ async function autoGenerate(settings) {
     }
   } finally {
     removeCancel();
-    end('imagegen-chat');
+    end('image-tab');
     panel.finish();
   }
 }

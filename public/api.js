@@ -159,6 +159,8 @@ import {
  * @typedef {Object} SettingsPanel
  * @property {Object} extension The extension manifest passed to setup.
  * @property {Object|Function} component Vue component rendered in Settings.
+ * @property {string} [label] Category label. Defaults to the extension name.
+ * @property {string} [group] Settings group id, such as 'imagegen'. Defaults to 'extensions'.
  * @property {string} [keywords] Extra words that settings search matches, for field labels the description does not cover.
  * @property {number} [order]
  */

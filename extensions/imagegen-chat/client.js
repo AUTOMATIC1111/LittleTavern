@@ -233,7 +233,7 @@ export async function setup(api, extension) {
       text: DEFAULT_PROMPT,
       order: 10
     }),
-    api.ui.registerSettingsPanel({ extension, settings: settingsDraft, order: 30 }),
+    api.ui.registerSettingsPanel({ extension, settings: settingsDraft, order: 30, group: 'imagegen', label: 'Generation' }),
     settingsDraft.dispose,
     registerImageTool(),
     api.events.on('chatOpened', payload => {
