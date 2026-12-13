@@ -23,6 +23,7 @@ export function uiSettingsPayload(settings) {
   return {
     fontScale: settings.fontScale,
     chatWidth: settings.chatWidth,
+    minMountedMessages: settings.minMountedMessages,
     autoLoadLastChat: settings.autoLoadLastChat,
     allowImages: settings.allowImages,
     chatSearchMode: settings.chatSearchMode === 'full' ? 'full' : 'latest',
@@ -544,6 +545,10 @@ export const settingsMethods = {
   },
   setChatWidth(value) {
     this.setNumericUiSetting('chatWidth', Math.round(Number(value)));
+  },
+  setMinMountedMessages(value) {
+    if (value === '' || value === null || value === undefined) return;
+    this.setNumericUiSetting('minMountedMessages', Math.round(Number(value) / 5) * 5);
   },
   setToastDuration(value) {
     this.setNumericUiSetting('toastDuration', value);

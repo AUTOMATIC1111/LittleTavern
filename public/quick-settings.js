@@ -65,6 +65,14 @@ const definitions = [
     description: 'Sets how wide the chat column is.'
   },
   {
+    id: 'chat:minMountedMessages',
+    key: 'minMountedMessages',
+    label: 'Mounted messages',
+    kind: 'number',
+    step: 5,
+    description: 'Messages kept in the page at once. Very tall messages keep fewer so scrolling stays fast. Higher values let browser find reach further back.'
+  },
+  {
     id: 'chat:reasoningMode',
     key: 'reasoningMode',
     label: 'Show reasoning',

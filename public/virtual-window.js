@@ -63,7 +63,7 @@ function lastIndexAtOrBefore(offsets, value, count) {
   return low;
 }
 
-export function findWindow(offsets, scrollTop, viewportHeight, overscan = DEFAULT_OVERSCAN) {
+export function findWindow(offsets, scrollTop, viewportHeight, overscan = DEFAULT_OVERSCAN, minItems = 0, maxHeight = Infinity) {
   const count = Math.max(0, offsets.length - 1);
   const total = count > 0 ? offsets[count] : 0;
   if (count === 0) {
@@ -76,9 +76,41 @@ export function findWindow(offsets, scrollTop, viewportHeight, overscan = DEFAUL
   const min = Math.max(0, top - margin);
   const max = Math.min(total, top + height + margin);
 
-  const start = Math.min(count - 1, lastIndexAtOrBefore(offsets, min, count));
+  let start = Math.min(count - 1, lastIndexAtOrBefore(offsets, min, count));
   const last = Math.min(count - 1, lastIndexAtOrBefore(offsets, max, count));
-  const end = Math.max(start + 1, Math.min(count, last + 1));
+  let end = Math.max(start + 1, Math.min(count, last + 1));
+  const windowStart = start;
+  const windowEnd = end;
+
+  const floor = Math.min(count, Math.max(0, Math.floor(minItems) || 0));
+  if (end - start < floor) {
+    let extra = floor - (end - start);
+    const before = Math.min(start, Math.floor(extra / 2));
+    start -= before;
+    extra -= before;
+    const after = Math.min(count - end, extra);
+    end += after;
+    extra -= after;
+    start -= Math.min(start, extra);
+  }
+
+  const cap = Number.isFinite(maxHeight) && maxHeight > 0 ? maxHeight : Infinity;
+  if (cap !== Infinity && count > floor) {
+    let addedBefore = offsets[windowStart] - offsets[start];
+    let addedAfter = offsets[end] - offsets[windowEnd];
+    while (offsets[end] - offsets[start] > cap) {
+      const canBefore = start < windowStart;
+      const canAfter = end > windowEnd;
+      if (!canBefore && !canAfter) break;
+      if (canBefore && (!canAfter || addedBefore >= addedAfter)) {
+        addedBefore -= offsets[start + 1] - offsets[start];
+        start += 1;
+      } else {
+        addedAfter -= offsets[end] - offsets[end - 1];
+        end -= 1;
+      }
+    }
+  }
 
   return {
     start,

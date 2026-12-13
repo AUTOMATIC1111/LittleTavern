@@ -47,6 +47,71 @@ test('findWindow always includes at least one item', () => {
   assert.deepEqual([result.start, result.end], [0, 1]);
 });
 
+test('findWindow expands a small range to the item floor', () => {
+  const offsets = buildOffsets(Array.from({ length: 200 }, () => 100));
+  const result = findWindow(offsets, 5000, 300, 0, 20);
+  assert.deepEqual([result.start, result.end], [42, 62]);
+  assert.equal(result.end - result.start, 20);
+  assert.equal(result.top, 4200);
+  assert.equal(result.bottom, 20000 - 6200);
+});
+
+test('findWindow clamps the floor at the start of the list', () => {
+  const offsets = buildOffsets(Array.from({ length: 200 }, () => 100));
+  const result = findWindow(offsets, 0, 300, 0, 20);
+  assert.deepEqual([result.start, result.end], [0, 20]);
+  assert.equal(result.top, 0);
+});
+
+test('findWindow clamps the floor at the end of the list', () => {
+  const offsets = buildOffsets(Array.from({ length: 200 }, () => 100));
+  const result = findWindow(offsets, 19700, 300, 0, 20);
+  assert.deepEqual([result.start, result.end], [180, 200]);
+  assert.equal(result.bottom, 0);
+});
+
+test('findWindow caps the floor height and keeps the closest messages', () => {
+  const offsets = buildOffsets(Array.from({ length: 200 }, () => 1000));
+  const capped = findWindow(offsets, 20000, 400, 0, 20, 10000);
+  assert.ok(capped.start <= 20, `start ${capped.start}`);
+  assert.ok(capped.end >= 21, `end ${capped.end}`);
+  assert.ok(capped.end - capped.start < 20);
+  assert.ok(offsets[capped.end] - offsets[capped.start] <= 10000);
+  assert.equal(capped.end - capped.start, 10);
+});
+
+test('findWindow never caps below the viewport window', () => {
+  const offsets = buildOffsets(Array.from({ length: 10 }, () => 5000));
+  const result = findWindow(offsets, 0, 100, 0, 5, 1000);
+  assert.deepEqual([result.start, result.end], [0, 1]);
+});
+
+test('findWindow does not cap a chat that fits inside the floor', () => {
+  const offsets = buildOffsets(Array.from({ length: 60 }, () => 1000));
+  const result = findWindow(offsets, 0, 400, 0, 120, 10000);
+  assert.deepEqual([result.start, result.end], [0, 60]);
+});
+
+test('findWindow leaves an already larger viewport range alone', () => {
+  const offsets = buildOffsets(Array.from({ length: 200 }, () => 100));
+  const plain = findWindow(offsets, 5000, 3000, 1000);
+  const floored = findWindow(offsets, 5000, 3000, 1000, 20);
+  assert.deepEqual(floored, plain);
+  assert.ok(plain.end - plain.start > 20);
+});
+
+test('findWindow never mounts more items than the list holds', () => {
+  const offsets = buildOffsets([100, 100, 100]);
+  const result = findWindow(offsets, 0, 100, 0, 120);
+  assert.deepEqual([result.start, result.end], [0, 3]);
+  assert.equal(result.top, 0);
+  assert.equal(result.bottom, 0);
+});
+
+test('findWindow returns an empty range for an empty list even with a floor', () => {
+  assert.deepEqual(findWindow([0], 0, 800, 1000, 120), { start: 0, end: 0, top: 0, bottom: 0, total: 0 });
+});
+
 test('window spacers plus rendered heights equal the total', () => {
   const heights = [80, 640, 120, 900, 300];
   const offsets = buildOffsets(heights);

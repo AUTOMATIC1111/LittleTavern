@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes } from './support/chat-fixture.js';
@@ -114,13 +115,17 @@ test('applies and reverts UI settings as a draft', async () => {
   app.setNumericUiSetting('fontScale', 1.2);
   app.setPortraitTabs('all');
   app.setTokenCounting('approximate');
+  app.setMinMountedMessages(147);
+  app.setMinMountedMessages('');
   assert.equal(app.settingsDraft.reasoningMode, 'always');
   assert.equal(app.settingsDraft.fontScale, 1.2);
   assert.equal(app.settingsDraft.portraitTabs, 'all');
   assert.equal(app.settingsDraft.tokenCounting, 'approximate');
+  assert.equal(app.settingsDraft.minMountedMessages, 145);
   assert.equal(app.uiSettings.reasoningMode, 'streaming');
   assert.equal(app.uiSettings.fontScale, 1);
   assert.equal(app.uiSettings.portraitTabs, 'chat');
+  assert.equal(app.uiSettings.minMountedMessages, 120);
   assert.equal(app.settingsHasChanges, true);
   assert.equal(harness.requests('PUT', '/api/ui-settings').length, 0);
 
@@ -130,6 +135,7 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(app.uiSettings.fontScale, 1.2);
   assert.equal(app.uiSettings.portraitTabs, 'all');
   assert.equal(app.uiSettings.tokenCounting, 'approximate');
+  assert.equal(app.uiSettings.minMountedMessages, 145);
   assert.equal(app.settingsHasChanges, false);
   assert.equal(app.settingsDraft.reasoningMode, 'always');
 
@@ -138,6 +144,7 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(save.json.fontScale, 1.2);
   assert.equal(save.json.portraitTabs, 'all');
   assert.equal(save.json.tokenCounting, 'approximate');
+  assert.equal(save.json.minMountedMessages, 145);
 
   app.setNumericUiSetting('fontScale', 1.4);
   assert.equal(app.settingsHasChanges, true);
@@ -146,6 +153,20 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(app.settingsHasChanges, false);
 
   await harness.dispose();
+});
+
+test('every chat settings view handler exists on the app', async () => {
+  const harness = createAppHarness({ environment: sessionEnvironment(), mount: false });
+  try {
+    const view = await readFile(new URL('../public/views/settings/chat.html', import.meta.url), 'utf8');
+    const handlers = [...new Set([...view.matchAll(/@[a-zA-Z:.-]+="([A-Za-z_$][\w$]*)"/g)].map(match => match[1]))];
+    assert.ok(handlers.includes('setMinMountedMessages'));
+    for (const handler of handlers) {
+      assert.equal(typeof harness.app[handler], 'function', `${handler} is missing`);
+    }
+  } finally {
+    await harness.dispose();
+  }
 });
 
 test('remembers unsent composer text per chat', async () => {

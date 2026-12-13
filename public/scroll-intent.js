@@ -12,6 +12,7 @@ export function createScrollIntent() {
   let element = null;
   let listeners = null;
   let previousTop = null;
+  let previousHeight = null;
   let lastUpInputAt = -Infinity;
   let programmaticTop = null;
   let programmaticAt = -Infinity;
@@ -94,6 +95,7 @@ export function createScrollIntent() {
       this.detach();
       element = target;
       previousTop = null;
+      previousHeight = null;
       lastUpInputAt = -Infinity;
       programmaticTop = null;
       pointerDown = false;
@@ -127,16 +129,19 @@ export function createScrollIntent() {
     },
     classify(target) {
       const top = target.scrollTop;
+      const height = target.scrollHeight;
       const oldTop = previousTop;
+      const oldHeight = previousHeight;
       const topChanged = oldTop === null || Math.abs(top - oldTop) > 0.5;
       previousTop = top;
+      previousHeight = height;
       if (!topChanged) return 'ignore';
       if (isProgrammatic(top)) return 'programmatic';
-      const distance = target.scrollHeight - top - target.clientHeight;
+      const distance = height - top - target.clientHeight;
       if (distance <= BOTTOM_THRESHOLD) return 'follow';
-      if (oldTop !== null && top < oldTop - 0.5 && time() - lastUpInputAt <= UP_INPUT_WINDOW) {
-        return 'unfollow';
-      }
+      const movedUp = oldTop !== null && top < oldTop - 0.5;
+      const heightChanged = oldHeight !== null && oldHeight !== height;
+      if (movedUp && (time() - lastUpInputAt <= UP_INPUT_WINDOW || !heightChanged)) return 'unfollow';
       return 'ignore';
     }
   };

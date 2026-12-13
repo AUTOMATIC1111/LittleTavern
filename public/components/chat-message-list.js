@@ -1,7 +1,9 @@
 import { buildOffsets, estimateMessageHeight, findWindow } from '../virtual-window.js';
 import { scrollIntent } from '../scroll-intent.js';
 
-const VIRTUALIZE_AFTER = 120;
+const MIN_MOUNTED_MESSAGES = 120;
+const AVG_MESSAGE_HEIGHT = 200;
+const MIN_MOUNTED_HEIGHT = 20000;
 const OVERSCAN = 1000;
 const MIN_VIEWPORT = 320;
 
@@ -22,6 +24,7 @@ export default {
     messages: { type: Array, required: true },
     chatKey: { type: [String, Number], default: '' },
     layoutKey: { type: String, default: '' },
+    minMountedMessages: { type: Number, default: MIN_MOUNTED_MESSAGES },
     selectedMessageIndex: { type: Number, default: null },
     messageMenuIndex: { type: Number, default: null },
     draftOpen: { type: Boolean, default: false },
@@ -44,7 +47,6 @@ export default {
   },
   data() {
     return {
-      virtual: false,
       range: { start: 0, end: 0 },
       topSpacer: 0,
       bottomSpacer: 0
@@ -71,6 +73,7 @@ export default {
     this.revealing = false;
     this.editAnchorIndex = null;
     this.layoutChangePending = false;
+    this.windowChangePending = false;
     this.lastScrollerWidth = 0;
     this.lastScrollerHeight = 0;
     this.$watch(() => [this.messages, this.messages.length], () => this.onMessagesChanged());
@@ -102,6 +105,13 @@ export default {
     },
     layoutKey() {
       this.onLayoutChanged();
+    },
+    minMountedMessages() {
+      if (!this.hasVisibleScroller()) {
+        this.windowChangePending = true;
+        return;
+      }
+      this.updateWindow(false);
     }
   },
   methods: {
@@ -130,9 +140,17 @@ export default {
       if (width <= 0 || height <= 0) return;
       if (this.layoutChangePending) {
         this.layoutChangePending = false;
+        this.windowChangePending = false;
         this.lastScrollerWidth = width;
         this.lastScrollerHeight = height;
         this.onLayoutChanged();
+        return;
+      }
+      if (this.windowChangePending) {
+        this.windowChangePending = false;
+        this.lastScrollerWidth = width;
+        this.lastScrollerHeight = height;
+        this.updateWindow(false);
         return;
       }
       if (width !== this.lastScrollerWidth) {
@@ -147,7 +165,7 @@ export default {
       }
     },
     onScroll() {
-      if (!this.virtual || this.scrollFrame) return;
+      if (this.scrollFrame) return;
       this.scrollFrame = nextFrame(() => {
         this.scrollFrame = 0;
         this.updateWindow(false);
@@ -157,7 +175,11 @@ export default {
       return this.follow && !this.revealing && !Number.isInteger(this.editAnchorIndex);
     },
     viewportHeight() {
-      return Math.max(MIN_VIEWPORT, this.scroller?.clientHeight || 0);
+      const height = this.lastScrollerHeight > 0 ? this.lastScrollerHeight : (this.scroller?.clientHeight || 0);
+      return Math.max(MIN_VIEWPORT, height);
+    },
+    hasVisibleScroller() {
+      return Boolean(this.scroller && this.scroller.clientWidth > 0 && this.scroller.clientHeight > 0);
     },
     syncModel(reset = false) {
       const messages = this.messages;
@@ -196,27 +218,12 @@ export default {
         total: count > 0 ? offsets[count] : 0,
         factor
       };
-      const wasVirtual = this.virtual;
-      this.virtual = count >= VIRTUALIZE_AFTER;
-      if (this.virtual && !wasVirtual) {
-        this.$nextTick(() => this.observeMountedItems());
-      }
-      if (!this.virtual) {
-        this.itemObserver?.disconnect();
-        this.itemObserver = null;
-        this.measureQueue.clear();
-        this.range = { start: 0, end: count };
-        this.topSpacer = 0;
-        this.bottomSpacer = 0;
-        return;
-      }
       if (remeasureMounted) {
         this.$nextTick(() => this.measureMountedItems());
       }
     },
     onMessagesChanged() {
       this.syncModel(false);
-      if (!this.virtual) return;
       if (this.shouldPinBottom()) {
         this.updateWindow(true);
         this.scheduleBottomAndMeasure();
@@ -228,6 +235,7 @@ export default {
       this.revealing = false;
       this.editAnchorIndex = null;
       this.layoutChangePending = false;
+      this.windowChangePending = false;
       this.measureQueue.clear();
       this.elementByIndex.clear();
       this.indexByElement.clear();
@@ -239,7 +247,6 @@ export default {
       this.scheduleBottomAndMeasure();
     },
     onLayoutChanged() {
-      if (!this.virtual) return;
       if (this.scroller && (this.scroller.clientWidth <= 0 || this.scroller.clientHeight <= 0)) {
         this.layoutChangePending = true;
         return;
@@ -277,14 +284,6 @@ export default {
     },
     updateWindow(startAtEnd = false) {
       const count = this.messages.length;
-      if (!this.virtual) {
-        if (this.range.start !== 0 || this.range.end !== count) {
-          this.range = { start: 0, end: count };
-        }
-        this.topSpacer = 0;
-        this.bottomSpacer = 0;
-        return;
-      }
       if (count === 0) {
         if (this.range.start !== 0 || this.range.end !== 0) this.range = { start: 0, end: 0 };
         this.topSpacer = 0;
@@ -306,7 +305,6 @@ export default {
       if (previous && previous !== element) this.unregisterItem(index, previous);
       this.elementByIndex.set(index, element);
       this.indexByElement.set(element, index);
-      if (!this.virtual) return;
       if (!this.ensureObserver()) return;
       this.itemObserver.observe(element);
     },
@@ -316,7 +314,6 @@ export default {
       this.itemObserver?.unobserve(element);
     },
     observeMountedItems() {
-      if (!this.virtual) return;
       if (!this.ensureObserver()) {
         this.measureMountedItems();
         return;
@@ -326,7 +323,7 @@ export default {
       }
     },
     measureMountedItems() {
-      if (this.disposed || !this.virtual) return;
+      if (this.disposed) return;
       for (const [index, element] of this.elementByIndex) {
         const height = element.getBoundingClientRect().height;
         if (Number.isFinite(height) && height > 0) this.measureQueue.set(index, height);
@@ -334,7 +331,6 @@ export default {
       if (this.measureQueue.size > 0) this.scheduleMeasure();
     },
     onItemsResized(entries) {
-      if (!this.virtual) return;
       for (const entry of entries) {
         const index = this.indexByElement.get(entry.target);
         if (!Number.isInteger(index)) continue;
@@ -374,32 +370,67 @@ export default {
       }
     },
     applyMeasurements() {
-      if (this.disposed || !this.virtual || !this.scroller || this.measureQueue.size === 0) return;
+      if (this.disposed || !this.scroller || this.measureQueue.size === 0) return;
       const changes = this.measureQueue;
       this.measureQueue = new Map();
-      const pin = this.shouldPinBottom();
-      const anchor = this.captureAnchor();
-      let changed = false;
+      const updates = [];
       for (const [index, height] of changes) {
         if (index < 0 || index >= this.model.heights.length) continue;
         if (this.model.measured[index] && Math.abs(this.model.heights[index] - height) < 0.5) continue;
+        updates.push([index, height]);
+      }
+      if (updates.length === 0) return;
+      const pin = this.shouldPinBottom();
+      const anchorIndex = pin ? null : this.viewportAnchorIndex();
+      const aboveChanged = anchorIndex !== null && updates.some(([index]) => index < anchorIndex);
+      const offsetAnchor = aboveChanged
+        && !Number.isInteger(this.editAnchorIndex)
+        && !this.scrollerHasFocus()
+        && this.mountedAboveAreMeasured(anchorIndex, updates);
+      const anchor = aboveChanged && !offsetAnchor ? this.captureAnchor() : null;
+      const previousOffset = offsetAnchor ? this.model.offsets[anchorIndex] : 0;
+      for (const [index, height] of updates) {
         this.model.heights[index] = height;
         this.model.measured[index] = true;
-        changed = true;
       }
-      if (!changed) return;
       this.recalculateEstimates();
       this.model.offsets = buildOffsets(this.model.heights);
       this.model.total = this.model.offsets[this.model.offsets.length - 1] || 0;
+      const delta = offsetAnchor ? this.model.offsets[anchorIndex] - previousOffset : 0;
       const viewport = this.viewportHeight();
       const targetScrollTop = pin
         ? Math.max(0, this.model.total - viewport)
-        : (anchor ? Math.max(0, this.model.offsets[anchor.index] - anchor.top) : this.scroller.scrollTop);
-      this.setWindowForOffset(targetScrollTop, pin ? null : anchor?.index);
-      this.$nextTick(() => {
-        if (pin) this.pinBottom();
-        else if (anchor) this.restoreAnchor(anchor);
-      });
+        : (anchor
+          ? Math.max(0, this.model.offsets[anchor.index] - anchor.top)
+          : Math.max(0, this.scroller.scrollTop + delta));
+      this.setWindowForOffset(targetScrollTop, pin ? null : (anchor?.index ?? anchorIndex));
+      if (pin || anchor) {
+        this.$nextTick(() => {
+          if (pin) this.pinBottom();
+          else if (anchor) this.restoreAnchor(anchor);
+        });
+      } else if (delta !== 0) {
+        this.$nextTick(() => {
+          if (this.disposed) return;
+          this.scroller.scrollTop += delta;
+          scrollIntent.noteProgrammatic(this.scroller.scrollTop);
+        });
+      }
+    },
+    viewportAnchorIndex() {
+      if (!this.scroller) return null;
+      return findWindow(this.model.offsets, this.scroller.scrollTop, 0, 0).start;
+    },
+    mountedAboveAreMeasured(anchorIndex, updates) {
+      const pending = new Set(updates.map(update => update[0]));
+      for (const index of this.elementByIndex.keys()) {
+        if (index < anchorIndex && !this.model.measured[index] && !pending.has(index)) return false;
+      }
+      return true;
+    },
+    scrollerHasFocus() {
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      return Boolean(active && this.scroller && this.scroller.contains(active));
     },
     captureAnchor() {
       const scroller = this.scroller;
@@ -446,13 +477,14 @@ export default {
     pinBottom() {
       if (this.disposed) return;
       const scroller = this.scroller;
-      if (!scroller || !this.virtual) return;
+      if (!scroller) return;
       scroller.scrollTop = scroller.scrollHeight;
       scrollIntent.noteProgrammatic(scroller.scrollTop);
     },
     setWindowForOffset(scrollTop, keepIndex = null) {
       const viewport = this.viewportHeight();
-      const window = findWindow(this.model.offsets, scrollTop, viewport, OVERSCAN);
+      const maxHeight = Math.max(MIN_MOUNTED_HEIGHT, this.minMountedMessages * AVG_MESSAGE_HEIGHT);
+      const window = findWindow(this.model.offsets, scrollTop, viewport, OVERSCAN, this.minMountedMessages, maxHeight);
       let start = window.start;
       let end = window.end;
       if (Number.isInteger(keepIndex) && keepIndex >= 0 && keepIndex < this.messages.length) {
@@ -476,10 +508,9 @@ export default {
           existing.scrollIntoView({ block: 'nearest' });
           scrollIntent.noteProgrammatic(scroller.scrollTop);
         }
-        if (this.virtual) this.updateWindow(false);
+        this.updateWindow(false);
         return;
       }
-      if (!this.virtual) return;
       this.revealing = true;
       this.syncModelIfNeeded();
       const targetTop = this.model.offsets[index];
@@ -529,7 +560,7 @@ export default {
   },
   template: `
     <div class="message-list">
-      <div v-if="virtual" class="message-list-spacer" :style="{ height: topSpacer + 'px' }" aria-hidden="true"></div>
+      <div class="message-list-spacer" :style="{ height: topSpacer + 'px' }" aria-hidden="true"></div>
       <chat-message
         v-for="(message, offset) in visibleMessages"
         :key="chatKey + ':' + (range.start + offset)"
@@ -540,7 +571,7 @@ export default {
         :last="!draftOpen && range.start + offset === messages.length - 1"
         v-measure="range.start + offset"
       ></chat-message>
-      <div v-if="virtual" class="message-list-spacer" :style="{ height: bottomSpacer + 'px' }" aria-hidden="true"></div>
+      <div class="message-list-spacer" :style="{ height: bottomSpacer + 'px' }" aria-hidden="true"></div>
     </div>
   `
 };

@@ -62,6 +62,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.animations, 'system');
   assert.equal(result.settings.prefillProgress, 'full');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
+  assert.equal(result.settings.minMountedMessages, 120);
 });
 
 test('resolves the animations setting against the system preference', () => {
@@ -108,6 +109,7 @@ test('saves, merges, and reloads UI settings', async () => {
   const saved = await uiSettings.saveUiSettings(user, {
     fontScale: 1.2,
     chatWidth: 62,
+    minMountedMessages: 150,
     autoLoadLastChat: false,
     allowImages: false,
     hideMessageButtons: false,
@@ -148,6 +150,7 @@ test('saves, merges, and reloads UI settings', async () => {
 
   assert.equal(saved.fontScale, 1.2);
   assert.equal(saved.chatWidth, 62);
+  assert.equal(saved.minMountedMessages, 150);
   assert.equal(saved.autoLoadLastChat, false);
   assert.equal(saved.allowImages, false);
   assert.equal(saved.hideMessageButtons, false);
@@ -196,6 +199,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.hideMessageButtons, true);
   assert.equal(partial.fontScale, 1.2);
   assert.equal(partial.chatWidth, 62);
+  assert.equal(partial.minMountedMessages, 150);
   assert.equal(partial.allowDisruptiveContext, true);
   assert.equal(partial.maxContextDepth, 8);
   assert.equal(partial.maxToolRounds, 12);
@@ -214,12 +218,13 @@ test('clamps stored values while reading', async () => {
   const extensions = await import('../lib/extensions.js');
   const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
+    ui: { fontScale: 3, chatWidth: 500, minMountedMessages: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
   assert.equal(loaded.settings.fontScale, 1.4);
   assert.equal(loaded.settings.chatWidth, 80);
+  assert.equal(loaded.settings.minMountedMessages, 300);
   assert.equal(loaded.settings.characterPageSize, 25);
   assert.equal(loaded.settings.archivedChatRetentionDays, 30);
   assert.equal(loaded.settings.maxContextDepth, 10);
@@ -327,6 +332,9 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 20 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 81 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { chatWidth: 55.5 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { minMountedMessages: 4 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { minMountedMessages: 301 }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { minMountedMessages: 40.5 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastDuration: 0 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { toastAnimation: 39 }));
   await assert.rejects(uiSettings.saveUiSettings(user, { autoLoadLastChat: 1 }));

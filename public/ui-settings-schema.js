@@ -128,6 +128,7 @@ export function normalizeFontOverrides(value) {
 export const NUMERIC_UI_SETTINGS = Object.freeze({
   fontScale: { min: 0.8, max: 1.4 },
   chatWidth: { min: 30, max: 80, integer: true },
+  minMountedMessages: { min: 5, max: 300, integer: true },
   toastDuration: { min: 1, max: 30 },
   toastAnimation: { min: 40, max: 1000 },
   characterPageSize: { min: 5, max: 25, integer: true },
@@ -242,6 +243,7 @@ export function normalizeUiSettingValues(value) {
 export const DEFAULT_UI_SETTINGS = Object.freeze({
   fontScale: 1,
   chatWidth: 56,
+  minMountedMessages: 120,
   autoLoadLastChat: true,
   allowImages: true,
   chatSearchMode: 'latest',

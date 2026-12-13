@@ -119,20 +119,45 @@ test('opening a chat reveals it already scrolled to the bottom', async () => {
   }
 });
 
-test('a scroll without scroll-up input does not unpin a following chat', async () => {
+test('an unexplained upward jump with a stable height unpins a following chat', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   try {
     const app = harness.app;
     const messagesEl = fakeMessagesElement({ scrollTop: 300, scrollHeight: 400, clientHeight: 100 });
     app.$refs.messagesEl = messagesEl;
     app.followChatEnd = true;
+    app.ensureScrollIntent();
 
     app.onMessagesScroll({ target: messagesEl });
+    assert.equal(app.followChatEnd, true);
+
+    messagesEl.scrollTop = 100;
+    app.onMessagesScroll({ target: messagesEl });
+
+    assert.equal(app.followChatEnd, false);
+    assert.equal(messagesEl.scrollTop, 100);
+  } finally {
+    harness.app.resetChatState();
+    await harness.dispose();
+  }
+});
+
+test('a scroll during a content size change does not unpin a following chat', async () => {
+  const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
+  try {
+    const app = harness.app;
+    const messagesEl = fakeMessagesElement({ scrollTop: 300, scrollHeight: 400, clientHeight: 100 });
+    app.$refs.messagesEl = messagesEl;
+    app.followChatEnd = true;
+    app.ensureScrollIntent();
+
+    app.onMessagesScroll({ target: messagesEl });
+    messagesEl.scrollHeight = 500;
     messagesEl.scrollTop = 100;
     app.onMessagesScroll({ target: messagesEl });
 
     assert.equal(app.followChatEnd, true);
-    assert.equal(messagesEl.scrollTop, 400);
+    assert.equal(messagesEl.scrollTop, 500);
   } finally {
     harness.app.resetChatState();
     await harness.dispose();
@@ -192,6 +217,7 @@ test('horizontal and programmatic scrolls are ignored', () => {
 test('wheel down does not count as scroll-up intent', () => {
   const { element, intent } = elementAt(300);
   element.fire('wheel', { deltaY: 1 });
+  element.scrollHeight = 500;
   element.scrollTop = 100;
   assert.equal(intent.classify(element), 'ignore');
   intent.detach();

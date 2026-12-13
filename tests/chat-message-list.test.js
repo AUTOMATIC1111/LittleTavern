@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 const ChatMessageList = (await import('../public/components/chat-message-list.js')).default;
 const { estimateMessageHeight } = await import('../public/virtual-window.js');
 
+const MIN_MOUNTED_MESSAGES = 120;
+const visibleMessages = ChatMessageList.computed.visibleMessages;
+
 function messagesOf(count) {
   return Array.from({ length: count }, (_, index) => ({ mes: `message ${index}` }));
 }
@@ -22,13 +25,14 @@ function modelOf(messages, height) {
   };
 }
 
-function createList({ messages = [], scroller = { clientWidth: 700, clientHeight: 400, scrollTop: 0 }, height = 100 } = {}) {
+function createList({ messages = [], scroller = { clientWidth: 700, clientHeight: 400, scrollTop: 0 }, height = 100, minMountedMessages = MIN_MOUNTED_MESSAGES } = {}) {
   const list = {
     messages,
-    virtual: messages.length >= 120,
     range: { start: 0, end: 0 },
     topSpacer: 0,
     bottomSpacer: 0,
+    follow: false,
+    minMountedMessages,
     scroller,
     elementByIndex: new Map(),
     indexByElement: new Map(),
@@ -160,21 +164,283 @@ test('a changed mounted message is measured again even when its size did not cha
   assert.equal(measures, 1);
 });
 
-test('syncModel measures changed items after crossing the virtualization threshold', () => {
-  const messages = messagesOf(120);
+test('a changed mounted message is measured again in a short chat', () => {
+  const messages = messagesOf(40);
   const list = createList({ messages });
-  list.virtual = false;
   list.elementByIndex.set(3, {});
   let measures = 0;
   list.measureMountedItems = () => { measures += 1; };
-  list.observeMountedItems = () => {};
 
   list.messages = messages.map((message, index) => (index === 3 ? { mes: 'edited' } : message));
   list.syncModel(false);
   list.flushTicks();
 
-  assert.equal(list.virtual, true);
   assert.equal(measures, 1);
+});
+
+test('a measurement below the viewport does not capture or correct the anchor', () => {
+  const messages = messagesOf(200);
+  const list = createList({ messages, scroller: { clientWidth: 700, clientHeight: 400, scrollTop: 500 } });
+  let captures = 0;
+  let restores = 0;
+  let windows = 0;
+  list.captureAnchor = () => { captures += 1; return null; };
+  list.restoreAnchor = () => { restores += 1; };
+  list.setWindowForOffset = () => { windows += 1; };
+  list.measureQueue.set(6, 140);
+
+  list.applyMeasurements();
+  list.flushTicks();
+
+  assert.equal(captures, 0);
+  assert.equal(restores, 0);
+  assert.equal(windows, 1);
+  assert.equal(list.scroller.scrollTop, 500);
+  assert.equal(list.model.heights[6], 140);
+  assert.equal(list.model.measured[6], true);
+});
+
+test('a measurement above the viewport corrects from offsets without a layout read', () => {
+  const messages = messagesOf(200);
+  const list = createList({ messages, scroller: { clientWidth: 700, clientHeight: 400, scrollTop: 500 } });
+  let captures = 0;
+  let restored = 0;
+  let windowCall = null;
+  list.captureAnchor = () => { captures += 1; return null; };
+  list.restoreAnchor = () => { restored += 1; };
+  list.setWindowForOffset = (scrollTop, keepIndex) => { windowCall = { scrollTop, keepIndex }; };
+  list.measureQueue.set(2, 140);
+
+  list.applyMeasurements();
+  list.flushTicks();
+
+  assert.equal(captures, 0);
+  assert.equal(restored, 0);
+  assert.equal(windowCall.keepIndex, 5);
+  assert.equal(windowCall.scrollTop, 540);
+  assert.equal(list.scroller.scrollTop, 540);
+});
+
+test('an unmeasured message above the viewport falls back to the DOM anchor', () => {
+  const messages = messagesOf(200);
+  const list = createList({ messages, scroller: { clientWidth: 700, clientHeight: 400, scrollTop: 500 } });
+  const element = { getBoundingClientRect: () => ({ top: 0, bottom: 100 }) };
+  list.elementByIndex.set(3, element);
+  list.model.measured[3] = false;
+  let captures = 0;
+  let restored = null;
+  let windowCall = null;
+  list.captureAnchor = () => { captures += 1; return { index: 5, top: -20 }; };
+  list.restoreAnchor = anchor => { restored = anchor; };
+  list.setWindowForOffset = (scrollTop, keepIndex) => { windowCall = { scrollTop, keepIndex }; };
+  list.measureQueue.set(2, 140);
+
+  list.applyMeasurements();
+  list.flushTicks();
+
+  assert.equal(captures, 1);
+  assert.deepEqual(restored, { index: 5, top: -20 });
+  assert.equal(windowCall.keepIndex, 5);
+  assert.equal(windowCall.scrollTop, Math.max(0, list.model.offsets[5] + 20));
+});
+
+test('pinning skips the anchor capture and pins the bottom', () => {
+  const messages = messagesOf(200);
+  const list = createList({ messages });
+  list.shouldPinBottom = () => true;
+  let captures = 0;
+  let pinned = 0;
+  list.captureAnchor = () => { captures += 1; return null; };
+  list.pinBottom = () => { pinned += 1; };
+  list.setWindowForOffset = () => {};
+  list.measureQueue.set(3, 140);
+
+  list.applyMeasurements();
+  list.flushTicks();
+
+  assert.equal(captures, 0);
+  assert.equal(pinned, 1);
+});
+
+test('unchanged measurements do no work', () => {
+  const list = createList({ messages: messagesOf(200) });
+  let captures = 0;
+  let windows = 0;
+  list.captureAnchor = () => { captures += 1; return null; };
+  list.setWindowForOffset = () => { windows += 1; };
+  list.measureQueue.set(4, 100);
+
+  list.applyMeasurements();
+
+  assert.equal(captures, 0);
+  assert.equal(windows, 0);
+});
+
+test('the viewport height uses the cached scroller size', () => {
+  const list = createList({ messages: messagesOf(10), scroller: { clientWidth: 700, clientHeight: 400, scrollTop: 0 } });
+  assert.equal(list.viewportHeight(), 400);
+
+  list.lastScrollerHeight = 600;
+  assert.equal(list.viewportHeight(), 600);
+});
+
+test('a short chat mounts every message with zero spacers', () => {
+  const messages = messagesOf(60);
+  const list = createList({ messages });
+
+  list.updateWindow(true);
+
+  assert.deepEqual(list.range, { start: 0, end: 60 });
+  assert.equal(visibleMessages.call(list).length, 60);
+  assert.equal(list.topSpacer, 0);
+  assert.equal(list.bottomSpacer, 0);
+});
+
+test('a short chat still measures its mounted messages', () => {
+  const list = createList({ messages: messagesOf(40) });
+  const element = { getBoundingClientRect: () => ({ height: 180 }) };
+  list.elementByIndex.set(3, element);
+  list.indexByElement.set(element, 3);
+  let scheduled = 0;
+  list.scheduleMeasure = () => { scheduled += 1; };
+
+  list.measureMountedItems();
+
+  assert.equal(list.measureQueue.get(3), 180);
+  assert.equal(scheduled, 1);
+  list.measureQueue.clear();
+});
+
+test('a long chat mounts at least the message floor', () => {
+  const messages = messagesOf(400);
+  const list = createList({ messages });
+
+  list.updateWindow(true);
+
+  const mounted = list.range.end - list.range.start;
+  assert.ok(mounted >= MIN_MOUNTED_MESSAGES, `mounted ${mounted}`);
+  assert.ok(mounted < messages.length);
+  assert.ok(list.topSpacer > 0);
+  assert.equal(list.bottomSpacer, 0);
+  assert.equal(list.range.end, messages.length);
+});
+
+test('crossing the message floor keeps one rendering path', () => {
+  const list = createList({ messages: messagesOf(119) });
+  assert.equal('virtual' in ChatMessageList.data.call({}), false);
+
+  list.updateWindow(true);
+  assert.deepEqual(list.range, { start: 0, end: 119 });
+  assert.equal(visibleMessages.call(list).length, 119);
+
+  list.messages = messagesOf(120);
+  list.onMessagesChanged();
+  assert.deepEqual(list.range, { start: 0, end: 120 });
+  assert.equal(visibleMessages.call(list).length, 120);
+  assert.equal(list.topSpacer, 0);
+  assert.equal(list.bottomSpacer, 0);
+
+  list.messages = messagesOf(121);
+  list.onMessagesChanged();
+  assert.equal(list.range.start, 0);
+  assert.equal(list.range.end - list.range.start, MIN_MOUNTED_MESSAGES);
+  assert.equal(visibleMessages.call(list).length, MIN_MOUNTED_MESSAGES);
+});
+
+test('the mounted message floor follows the configured value', () => {
+  const messages = messagesOf(400);
+  const list = createList({ messages, minMountedMessages: 40 });
+
+  list.updateWindow(true);
+  assert.equal(list.range.end - list.range.start, 40);
+  assert.equal(list.range.end, messages.length);
+
+  list.minMountedMessages = 300;
+  list.updateWindow(true);
+  assert.equal(list.range.end - list.range.start, 300);
+  assert.equal(list.range.end, messages.length);
+
+  list.minMountedMessages = 5;
+  list.scroller.scrollTop = 0;
+  list.updateWindow(false);
+  const mounted = list.range.end - list.range.start;
+  assert.ok(mounted >= 5);
+  assert.ok(mounted < MIN_MOUNTED_MESSAGES);
+});
+
+test('a floor on very tall messages is capped to keep the window bounded', () => {
+  const messages = messagesOf(400);
+  const list = createList({ messages, height: 1000 });
+
+  list.updateWindow(true);
+
+  const mounted = list.range.end - list.range.start;
+  assert.ok(mounted < MIN_MOUNTED_MESSAGES, `mounted ${mounted}`);
+  assert.ok(mounted >= 20, `mounted ${mounted}`);
+  assert.equal(list.range.end, messages.length);
+  assert.ok(list.topSpacer > 0);
+  assert.equal(list.bottomSpacer, 0);
+});
+
+test('a short chat of tall messages still mounts every message', () => {
+  const messages = messagesOf(60);
+  const list = createList({ messages, height: 1000 });
+
+  list.updateWindow(true);
+
+  assert.deepEqual(list.range, { start: 0, end: 60 });
+  assert.equal(list.topSpacer, 0);
+  assert.equal(list.bottomSpacer, 0);
+});
+
+test('a floor change while the scroller is hidden waits for it to become visible', () => {
+  const list = createList({ messages: messagesOf(400), scroller: { clientWidth: 0, clientHeight: 0, scrollTop: 0 } });
+  list.lastScrollerWidth = 700;
+  list.lastScrollerHeight = 400;
+  list.windowChangePending = false;
+  let windows = 0;
+  list.updateWindow = () => { windows += 1; };
+
+  ChatMessageList.watch.minMountedMessages.call(list);
+  assert.equal(list.windowChangePending, true);
+  assert.equal(windows, 0);
+
+  list.scroller.clientWidth = 700;
+  list.scroller.clientHeight = 400;
+  list.onScrollerResize();
+  assert.equal(list.windowChangePending, false);
+  assert.equal(windows, 1);
+});
+
+test('a floor change while visible recomputes the window immediately', () => {
+  const list = createList({ messages: messagesOf(400) });
+  list.windowChangePending = false;
+  let windows = 0;
+  list.updateWindow = () => { windows += 1; };
+
+  ChatMessageList.watch.minMountedMessages.call(list);
+
+  assert.equal(list.windowChangePending, false);
+  assert.equal(windows, 1);
+});
+
+test('scrolling slides the window by single messages and keeps the floor', () => {
+  const messages = messagesOf(400);
+  const list = createList({ messages });
+  let previous = null;
+
+  for (let scrollTop = 0; scrollTop <= list.model.total; scrollTop += 100) {
+    list.setWindowForOffset(scrollTop);
+    const mounted = list.range.end - list.range.start;
+    assert.ok(mounted >= MIN_MOUNTED_MESSAGES, `mounted ${mounted} at ${scrollTop}`);
+    if (previous) {
+      assert.ok(list.range.start - previous.start <= 1, `start jumped at ${scrollTop}`);
+      assert.ok(list.range.end - previous.end <= 1, `end jumped at ${scrollTop}`);
+      assert.ok(list.range.start >= previous.start);
+      assert.ok(list.range.end >= previous.end);
+    }
+    previous = { ...list.range };
+  }
 });
 
 test('updateWindow mounts through the shared offset helper', () => {

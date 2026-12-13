@@ -5,6 +5,10 @@
   <settings-field tag="label" label="Chat width" setting-id="chat:chatWidth" pin :changed="settingsFieldChanged('chatWidth')">
     <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" unit="%" input-label="Chat width" @update:model-value="setChatWidth"></slider-input>
   </settings-field>
+  <settings-field tag="label" label="Mounted messages" setting-id="chat:minMountedMessages" pin :changed="settingsFieldChanged('minMountedMessages')">
+    <slider-input :model-value="settingsDraft.minMountedMessages" :min="5" :max="300" :step="5" input-label="Mounted messages" @update:model-value="setMinMountedMessages"></slider-input>
+    <small>Messages kept in the page at once. Very tall messages keep fewer so scrolling stays fast. Higher values let browser find reach further back.</small>
+  </settings-field>
   <settings-field label="Show reasoning" setting-id="chat:reasoningMode" pin :changed="settingsFieldChanged('reasoningMode')">
     <segmented-control :model-value="settingsDraft.reasoningMode" :options="coreSettingOptions('chat:reasoningMode')" label="Show reasoning" class="reasoning-mode-group" @update:model-value="setReasoningMode"></segmented-control>
   </settings-field>
