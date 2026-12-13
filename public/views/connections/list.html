@@ -10,7 +10,6 @@
     <div class="settings-category-group">
       <button v-for="provider in providers" :key="provider.id" type="button" class="selectable settings-category connection-category" :class="{ active: providerOriginalId === provider.id }" :title="provider.baseUrl" @click="selectProviderConnection(provider)">
         <span class="connection-category-name">{{ provider.id }}</span>
-        <span v-if="provider.id === activeProviderId" class="badge badge-filled badge-upper">active</span>
       </button>
     </div>
   </nav>

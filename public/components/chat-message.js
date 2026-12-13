@@ -76,7 +76,7 @@ export default {
               <img v-if="app.userMessageAvatar(segment.message)" :src="app.userMessageAvatar(segment.message)" :style="app.avatarImageStyle(app.activePersona, app.userMessageAvatar(segment.message))" @load="app.rememberImageSize" alt="">
               <template v-else>{{ app.initial(app.messageName(segment.message)) }}</template>
             </button>
-            <span v-else-if="!app.isUserMessage(segment.message)" class="avatar" aria-hidden="true">{{ app.initial(app.messageName(segment.message)) }}</span>
+            <span v-else class="avatar" aria-hidden="true">{{ app.initial(app.messageName(segment.message)) }}</span>
           </template>
           <template v-if="segmentIndex === 0">
             <div class="message-gutter-meta">
