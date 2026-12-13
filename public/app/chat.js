@@ -1385,7 +1385,9 @@ export const chatMethods = {
       }
       : null;
     const imageUrls = this.hasPromptImages(promptMessages) && await this.ensureVisionSupport()
-      ? await this.resolvePromptImages(promptMessages)
+      ? (options.previewImages === true
+        ? this.previewPromptImageUrls(promptMessages)
+        : await this.resolvePromptImages(promptMessages))
       : new Map();
     if (textContinuation && options.continuationUser === true) {
       promptMessages.push({

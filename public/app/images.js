@@ -411,6 +411,17 @@ export const imagesMethods = {
     }));
     return urls;
   },
+  previewPromptImageUrls(messages) {
+    const urls = new Map();
+    for (const message of Array.isArray(messages) ? messages : []) {
+      for (const image of messageImageRecords(message)) {
+        if (!image || image.modelVisible !== true) continue;
+        if (typeof image.id !== 'string' || !image.id) continue;
+        urls.set(image.id, `preview-image:${image.id}`);
+      }
+    }
+    return urls;
+  },
   async setImageFlag(index, imageId, flag, value, source) {
     assertChatWritable(this);
     if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {

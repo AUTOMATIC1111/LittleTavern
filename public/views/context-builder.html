@@ -43,12 +43,15 @@
     <div class="edit-tabs" role="tablist" aria-label="Context builder sections">
       <edit-tab label="Context layout" icon="icon-context-layout" :active="contextBuilderTab === 'layout'" title="Sections that make up the prompt and their order." @select="selectContextBuilderTab('layout')"></edit-tab>
       <edit-tab label="Prompt overrides" icon="icon-context-prompts" :active="contextBuilderTab === 'prompts'" title="Texts used for lifecycle actions and extension prompts." @select="selectContextBuilderTab('prompts')"></edit-tab>
+      <edit-tab label="Preview" icon="icon-context-preview" :active="contextBuilderTab === 'preview'" title="The request that would be sent with this chat." @select="selectContextBuilderTab('preview')"></edit-tab>
     </div>
 
     <template v-if="contextDoc">
       <!-- @include /views/context-builder/layout.html -->
 
       <!-- @include /views/context-builder/prompts.html -->
+
+      <!-- @include /views/context-builder/preview.html -->
     </template>
   </div>
 </section>

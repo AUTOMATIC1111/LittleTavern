@@ -1,0 +1,67 @@
+<div v-show="contextBuilderTab === 'preview'" class="context-builder-panel context-preview-panel">
+  <empty-state v-if="!selectedChat" icon="icon-context-preview">Open a chat to preview the request.</empty-state>
+  <template v-else>
+    <div class="context-preview-head">
+      <div class="context-preview-meta">
+        <span v-if="contextPreview" class="badge badge-plain">{{ contextPreview.messages.length }} messages</span>
+        <span v-if="contextPreview?.provider" class="badge badge-plain">{{ contextPreview.provider }}</span>
+        <span v-if="contextPreview?.model" class="badge badge-plain">{{ contextPreview.model }}</span>
+        <span v-if="contextPreview?.textCompletion" class="badge badge-filled">Text completion</span>
+        <span v-if="contextPreview?.group" class="badge badge-filled">Group</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" :disabled="contextPreviewLoading" @click="refreshContextPreview">Refresh</button>
+    </div>
+
+    <p v-if="contextPreviewError" class="error">{{ contextPreviewError }}</p>
+    <p v-if="contextPreview?.override" class="muted context-preview-note">This character overrides the context builder, so the preview uses that builder instead of the one selected above.</p>
+    <p v-if="contextPreview?.imageCount" class="muted context-preview-note">Attached images are shown as placeholders.</p>
+    <p v-if="!contextPreview && !contextPreviewError" class="muted">Building the preview...</p>
+
+    <template v-if="contextPreview">
+      <section class="context-preview-section">
+        <h3 class="context-preview-heading">Messages</h3>
+        <div class="context-preview-messages">
+          <article v-for="(message, index) in contextPreview.messages" :key="index" class="context-preview-message" :class="'is-' + (message.role || 'system')">
+            <header class="context-preview-message-head">
+              <span class="context-preview-role">{{ message.role }}</span>
+              <span v-if="message.name" class="context-preview-name">{{ message.name }}</span>
+              <span class="spacer"></span>
+              <span class="context-preview-index">{{ index + 1 }}</span>
+            </header>
+            <pre v-if="message.reasoning_content" class="context-preview-reasoning">{{ message.reasoning_content }}</pre>
+            <template v-if="Array.isArray(message.content)">
+              <template v-for="(part, partIndex) in message.content" :key="partIndex">
+                <pre v-if="part?.type === 'text' && part.text" class="context-preview-content">{{ part.text }}</pre>
+                <p v-else-if="part?.type === 'image_url'" class="context-preview-image">Attached image</p>
+              </template>
+            </template>
+            <pre v-else-if="message.content" class="context-preview-content">{{ message.content }}</pre>
+            <div v-if="message.tool_calls?.length" class="context-preview-tool-calls">
+              <div v-for="(call, callIndex) in message.tool_calls" :key="callIndex" class="context-preview-tool-call">
+                <div class="context-preview-message-head">
+                  <span class="context-preview-role">tool call</span>
+                  <span class="context-preview-tool-name">{{ call.function?.name }}</span>
+                </div>
+                <pre class="context-preview-content">{{ call.function?.arguments }}</pre>
+              </div>
+            </div>
+            <p v-if="!message.content && !message.reasoning_content && !message.tool_calls?.length" class="context-preview-empty">Empty message</p>
+          </article>
+        </div>
+      </section>
+
+      <details v-if="contextPreview.tools.length" class="context-preview-details">
+        <summary class="context-preview-heading">Tools ({{ contextPreview.tools.length }})</summary>
+        <ul class="context-preview-tools">
+          <li v-for="(tool, index) in contextPreview.tools" :key="tool.function?.name || index">{{ tool.function?.name || 'Unnamed tool' }}</li>
+        </ul>
+      </details>
+
+      <details class="context-preview-details">
+        <summary class="context-preview-heading">{{ contextPreview.promptText ? 'Rendered prompt text' : 'Request JSON' }}</summary>
+        <pre v-if="contextPreview.promptText" class="context-preview-prompt">{{ contextPreview.promptText }}</pre>
+        <pre v-else class="context-preview-json">{{ contextPreviewJson }}</pre>
+      </details>
+    </template>
+  </template>
+</div>

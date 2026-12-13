@@ -98,9 +98,87 @@ export const contextMethods = {
     return this.contextDoc;
   },
   selectContextBuilderTab(tab) {
-    if (this.contextBuilderTab === tab) return;
+    if (this.contextBuilderTab === tab) {
+      if (tab === 'preview') this.refreshContextPreview();
+      return;
+    }
     this.contextBuilderTab = tab;
     this.$nextTick(() => this.resizeAutosizeTextareas());
+  },
+  scheduleContextPreviewRefresh() {
+    if (this.contextPreviewTimer) clearTimeout(this.contextPreviewTimer);
+    this.contextPreviewTimer = setTimeout(() => {
+      this.contextPreviewTimer = 0;
+      this.refreshContextPreview();
+    }, 350);
+  },
+  async refreshContextPreview() {
+    if (this.contextPreviewTimer) {
+      clearTimeout(this.contextPreviewTimer);
+      this.contextPreviewTimer = 0;
+    }
+    const seq = this.contextPreviewSeq + 1;
+    this.contextPreviewSeq = seq;
+    if (!this.selectedChat || !this.selectedCharacter) {
+      this.contextPreview = null;
+      this.contextPreviewError = '';
+      this.contextPreviewLoading = false;
+      return;
+    }
+    this.contextPreviewError = '';
+    this.contextPreviewLoading = true;
+    try {
+      await this.ensureContextLoaded();
+      if (seq !== this.contextPreviewSeq) return;
+      const built = await this.assemblePrompt({
+        end: this.messages.length,
+        mode: 'generation',
+        inputIndexMode: 'last-user',
+        generationExtra: {},
+        previewImages: true
+      });
+      if (seq !== this.contextPreviewSeq) return;
+      let tools = [];
+      try {
+        await this.ensureToolsLoaded();
+        tools = this.enabledToolDefinitions({
+          mode: 'generation',
+          chat: this.chatInfo(),
+          characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+          userName: this.activeUserName
+        });
+      } catch {}
+      const promptData = await this.renderTextPromptData(built.messages, { continuation: false });
+      if (seq !== this.contextPreviewSeq) return;
+      const provider = this.requestTypeProvider('chat');
+      const override = (this.promptCharacter || this.selectedCharacter)?.contextOverride || '';
+      const overrideActive = override && override !== this.contextOriginalName && override !== this.contextActive;
+      const imageCount = built.messages.reduce((total, message) => (
+        total + (Array.isArray(message.content) ? message.content.filter(part => part?.type === 'image_url').length : 0)
+      ), 0);
+      this.contextPreview = {
+        messages: built.messages,
+        segments: built.segments,
+        tools,
+        imageCount,
+        promptText: promptData?.text ?? null,
+        promptSections: promptData?.sections ?? null,
+        provider: provider?.id || '',
+        model: this.requestTypeModel('chat'),
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName,
+        chatName: this.selectedChat?.name || '',
+        textCompletion: this.activeProviderIsText,
+        group: this.isGroupChat,
+        override: overrideActive ? override : ''
+      };
+    } catch (error) {
+      if (seq !== this.contextPreviewSeq) return;
+      this.contextPreview = null;
+      this.contextPreviewError = error.message;
+    } finally {
+      if (seq === this.contextPreviewSeq) this.contextPreviewLoading = false;
+    }
   },
   selectContext(name) {
     const entry = this.contexts.find(item => item.name === name);
@@ -776,6 +854,9 @@ export const contextComputed = {
   contextBlockDefinitions() {
     return registeredContextBlocks.slice();
   },
+  contextPreviewJson() {
+    return this.contextPreview ? JSON.stringify(this.contextPreview.messages, null, 2) : '';
+  },
   contextVisibleBlocks() {
     const blocks = this.contextDoc?.blocks;
     return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
@@ -837,5 +918,20 @@ export const contextWatch = {
   contextPromptEntries() {
     this.ensureContextPrompts(this.contextDoc);
     this.ensureContextPrompts(this.contextBaseline);
+  },
+  contextBuilderTab(value) {
+    if (value === 'preview') this.refreshContextPreview();
+  },
+  contextDoc: {
+    deep: true,
+    handler() {
+      if (this.contextBuilderTab === 'preview') this.scheduleContextPreviewRefresh();
+    }
+  },
+  selectedChat() {
+    if (this.contextBuilderTab === 'preview') this.refreshContextPreview();
+  },
+  'messages.length'() {
+    if (this.contextBuilderTab === 'preview') this.refreshContextPreview();
   }
 };

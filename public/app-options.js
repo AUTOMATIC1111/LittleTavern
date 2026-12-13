@@ -419,6 +419,11 @@ export const appOptions = {
       contextSaving: false,
       contextPromptAutoOn: {},
       contextBuilderTab: 'layout',
+      contextPreview: null,
+      contextPreviewLoading: false,
+      contextPreviewError: '',
+      contextPreviewSeq: 0,
+      contextPreviewTimer: 0,
       chatboxMenuOpen: false,
       messageMenuIndex: null,
       contextFields: FIELD_DEFINITIONS,
@@ -507,6 +512,7 @@ export const appOptions = {
     ...shortcutsWatch,
     activeTab(value) {
       if (value === 'templates') this.loadInstructTemplates();
+      if (value === 'context-builder' && this.contextBuilderTab === 'preview') this.refreshContextPreview();
     },
     'uiSettings.fontScale'() {
       this.scheduleTabsScrollState();
@@ -548,6 +554,7 @@ export const appOptions = {
     this.coreSettingsController?.dispose();
     if (this.characterLoadTimer) clearTimeout(this.characterLoadTimer);
     if (this.instructTemplatePreviewTimer) clearTimeout(this.instructTemplatePreviewTimer);
+    if (this.contextPreviewTimer) clearTimeout(this.contextPreviewTimer);
     await this.flushConnectionControllers();
     this.clearPendingAvatarUpload();
   },

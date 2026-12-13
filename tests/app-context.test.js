@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
+import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
 import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
 import { MACRO_BLOCK_ID, createDefaultContext, DEFAULT_GROUP_CHARACTERS_BEFORE, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, serializeContextTemplate } from '../public/context.js';
@@ -627,6 +628,79 @@ test('shows a reasoning hint when the backend drops the block', async () => {
     before.role = 'assistant';
     before.reasoning = '';
     assert.equal(app.contextBlockReasoningHint(before), '');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('previews the request for the open chat', async () => {
+  const env = contextEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.user = { id: 'u1', name: 'Master' };
+    await app.loadContext();
+    app.messages = [
+      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} },
+      { name: 'Master', is_user: true, is_system: false, mes: 'Hi Iris.', extra: {} }
+    ];
+
+    await app.refreshContextPreview();
+
+    assert.ok(app.contextPreview);
+    assert.equal(app.contextPreview.textCompletion, false);
+    assert.equal(app.contextPreview.promptText, null);
+    assert.equal(app.contextPreview.characterName, 'Iris');
+    assert.equal(app.contextPreview.userName, 'Master');
+    assert.equal(app.contextPreview.messages.at(-1).role, 'user');
+    assert.equal(app.contextPreview.messages.at(-1).content, 'Hi Iris.');
+    assert.ok(app.contextPreview.messages.some(message => message.role === 'system'));
+    assert.ok(app.contextPreview.messages.some(message => message.role === 'assistant' && message.content.includes('Hello there.')));
+    assert.equal(app.contextPreviewError, '');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('previews the rendered text completion prompt', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [{
+      id: 'raw',
+      name: 'Raw',
+      builtin: false,
+      template: {
+        name: 'Raw',
+        input_sequence: 'U<',
+        input_suffix: '>U',
+        output_sequence: 'A<',
+        output_suffix: '>A',
+        system_sequence: 'S<',
+        system_suffix: '>S',
+        story_string_prefix: 'S<',
+        story_string_suffix: '>S',
+        wrap: false,
+        macro: false
+      }
+    }],
+    active: 'raw'
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.backends = [{ id: 'openai-text', kind: 'text' }];
+    app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
+    app.activeProviderId = 'txt';
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+
+    await app.refreshContextPreview();
+
+    assert.ok(app.contextPreview);
+    assert.equal(app.contextPreview.textCompletion, true);
+    assert.match(app.contextPreview.promptText, /U<A radio operator\.\n\nHi\.>U/);
+    assert.match(app.contextPreview.promptText, /A<$/);
   } finally {
     await harness.dispose();
   }
