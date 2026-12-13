@@ -1,4 +1,4 @@
-import { declareExtensionShortcuts, enabledExtensionIds, registerTab, removeTab, resolveTab } from './registry.js';
+import { declareExtensionShortcuts, enabledExtensionIds, registerContextMode, registerTab, removeTab, resolveTab } from './registry.js';
 import { primeExtensionData, readChatExtensionData, writeChatExtensionData } from './storage.js';
 import { tabConditions } from './tab-conditions.js';
 
@@ -12,6 +12,15 @@ export function scopeExtensionApi(api, extension) {
       ...api.chat,
       data: () => readChatExtensionData(extension.id, api.chat.get()),
       setData: value => writeChatExtensionData(extension.id, api.chat.get(), value)
+    }),
+    context: Object.freeze({
+      ...api.context,
+      registerMode: item => registerContextMode({
+        ...item,
+        id: `${extension.id}.${item?.mode || ''}`,
+        owner: extension.id,
+        ownerName: extension.name || extension.id
+      })
     })
   });
 }

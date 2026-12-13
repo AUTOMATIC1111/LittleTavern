@@ -420,6 +420,7 @@ export const appOptions = {
       contextPromptAutoOn: {},
       contextBuilderTab: 'layout',
       contextPreview: null,
+      contextPreviewMode: 'core.generation',
       contextPreviewLoading: false,
       contextPreviewError: '',
       contextPreviewSeq: 0,

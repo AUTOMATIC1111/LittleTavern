@@ -1,10 +1,9 @@
 import { reactive, watch } from 'vue';
 
 export const GUIDANCE_EXTRA_KEY = 'messageGuidance';
-export const WRAPPER_PROMPT_ID = 'message-guidance.wrapper';
-export const DEFAULT_BEFORE = '\n\n[OOC: ';
+export const GUIDANCE_BLOCK_ID = 'message-guidance.guidance';
+export const DEFAULT_BEFORE = '[OOC: ';
 export const DEFAULT_AFTER = ']';
-export const WRAPPER_LABEL = 'Guidance';
 export const VISIBILITY_SETTING = 'oocVisibility';
 export const DEFAULT_VISIBILITY = 'hidden';
 export const VISIBILITY_TOOLTIP = 'Chooses whether to show or hide the OOC input field that lets you guide the next reply.';
@@ -175,42 +174,30 @@ export async function setup(api, extension) {
     state.dirty = false;
   }
 
-  function guidanceWrapper() {
-    try {
-      const resolved = api.context.prompt(WRAPPER_PROMPT_ID);
-      return {
-        before: typeof resolved?.before === 'string' ? resolved.before : DEFAULT_BEFORE,
-        after: typeof resolved?.after === 'string' ? resolved.after : DEFAULT_AFTER
-      };
-    } catch (error) {
-      console.error('Message guidance prompt failed', error);
-      return { before: DEFAULT_BEFORE, after: DEFAULT_AFTER };
+  function guidanceTextFor(context = {}) {
+    const messages = api.messages.get();
+    const target = context?.targetMessage || null;
+    if (target) {
+      if (target.is_user !== true || target.is_system === true) return '';
+      const targetIndex = Number.isInteger(context?.targetIndex)
+        ? context.targetIndex
+        : messages.indexOf(target);
+      let index = targetIndex - 1;
+      while (index >= 0 && messages[index]?.is_system) index -= 1;
+      return index >= 0 && isAssistantMessage(messages[index])
+        ? storedGuidance(messages[index])
+        : '';
     }
+    const last = lastConversationIndex(messages);
+    if (last < 0 || messages[last]?.is_user !== true) return '';
+    const index = guidanceTargetIndex(messages);
+    return index >= 0 ? storedGuidance(messages[index]) : '';
   }
 
-  function applyTransform(messages) {
-    if (!Array.isArray(messages) || messages.length === 0) return messages;
-    const lastIndex = messages.length - 1;
-    const request = messages[lastIndex];
-    if (!request || request.is_user !== true || request.is_system === true) return messages;
-    let sourceIndex = lastIndex - 1;
-    while (sourceIndex >= 0 && messages[sourceIndex]?.is_system) sourceIndex -= 1;
-    if (sourceIndex < 0) return messages;
-    const source = messages[sourceIndex];
-    if (!isAssistantMessage(source)) return messages;
-    const guidance = storedGuidance(source);
-    if (!guidance) return messages;
-    const wrapper = guidanceWrapper();
-    const wrapped = wrapGuidance(wrapper.before, wrapper.after, guidance);
-    if (!wrapped) return messages;
-    const text = typeof request.mes === 'string' ? request.mes : '';
-    const newline = /^[\r\n]/.test(wrapper.before) ? '' : '\n\n';
-    const transformed = messages.slice();
-    transformed[lastIndex] = {
-      ...request,
-      mes: text ? `${text}${newline}${wrapped}` : wrapped
-    };
-    return transformed;
+  function renderGuidanceBlock(context, block) {
+    const guidance = guidanceTextFor(context);
+    if (!guidance) return '';
+    return wrapGuidance(block?.before, block?.after, guidance);
   }
 
   const GuidanceToggle = {
@@ -318,21 +305,24 @@ export async function setup(api, extension) {
       keywords: 'OOC guidance direction steer next reply',
       order: 20
     }),
-    api.context.registerPrompt({
-      id: WRAPPER_PROMPT_ID,
-      label: 'Message Guidance',
-      description: 'Wraps the guidance written under a message. It is not sent on its own.',
+    api.context.registerBlock({
+      id: GUIDANCE_BLOCK_ID,
+      label: 'Message guidance',
+      description: 'Placed here by the Message Guidance extension and cannot be removed. Renders the OOC guidance written under the nearest character message.',
+      text: '',
       role: 'user',
+      place: 'afterKind',
+      afterKind: 'input',
+      requires: 'message-guidance',
+      removable: false,
+      wrapper: true,
+      mergeText: true,
       before: DEFAULT_BEFORE,
       after: DEFAULT_AFTER,
-      wrapperLabel: WRAPPER_LABEL,
-      order: 60,
-      hideRole: true
-    }),
-    api.prompt.registerTransform({
-      id: 'message-guidance.prompt',
-      order: 30,
-      apply: applyTransform
+      renderNote: 'Rendered from the OOC guidance stored on the nearest character message.',
+      render: renderGuidanceBlock,
+      include: context => Boolean(guidanceTextFor(context)),
+      order: 60
     }),
     api.chat.registerFlush({
       id: 'message-guidance.flush',

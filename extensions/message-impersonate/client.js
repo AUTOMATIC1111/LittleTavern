@@ -34,6 +34,43 @@ export function setup(api) {
   let panel = null;
   let discard = false;
 
+  const impersonateMode = api.context.registerMode({
+    mode: 'impersonate',
+    label: 'Impersonate',
+    description: 'Writes the next message as the user.',
+    async build({ messages, prefix = '' }) {
+      if (!Array.isArray(messages) || messages.length === 0) return null;
+      const template = api.context.activeInstructTemplate?.();
+      const unsupported = template?.user_continuation_unsupported === true;
+      const prompt = api.context.prompt(prefix ? 'impersonate_draft' : 'impersonate');
+      const contextOptions = {
+        includeTarget: true,
+        mode: 'impersonate',
+        skipStored: true,
+        skipPostHistory: true,
+        ...(!unsupported ? { textContinuation: true, continuationUser: true, continuationText: prefix } : {})
+      };
+      let context = await api.context.forMessage(messages.length - 1, contextOptions);
+      const textMode = context.promptText !== null && context.promptText !== undefined;
+      const textContinuation = textMode && !unsupported;
+      if (!textContinuation) {
+        const instructionParts = [];
+        if (prompt.text.trim()) instructionParts.push(prompt.text);
+        if (prefix) instructionParts.push(`Draft:\n${prefix}`);
+        const instruction = instructionParts.join('\n\n');
+        if (instruction.trim()) {
+          context = await api.context.forMessage(messages.length - 1, {
+            ...contextOptions,
+            appendPrompt: instruction,
+            appendRole: prompt.role,
+            appendCategory: 'impersonate'
+          });
+        }
+      }
+      return { ...context, requestType: 'impersonate', textContinuation };
+    }
+  });
+
   function cancelPanel() {
     if (panel) panel.cancel();
     panel = null;
@@ -53,7 +90,6 @@ export function setup(api) {
     if (!chat || messages.length === 0) return;
     const draft = api.ui.getComposerDraft();
     const prefix = draft.trim() ? draft : '';
-    const prompt = api.context.prompt(prefix ? 'impersonate_draft' : 'impersonate');
 
     state.running = true;
     state.text = '';
@@ -80,39 +116,15 @@ export function setup(api) {
     let outputFinishReason = '';
     let sawToolCall = false;
     try {
-      const template = api.context.activeInstructTemplate?.();
-      const unsupported = template?.user_continuation_unsupported === true;
-      const contextOptions = {
-        includeTarget: true,
-        mode: 'impersonate',
-        skipStored: true,
-        skipPostHistory: true,
-        ...(!unsupported ? { textContinuation: true, continuationUser: true, continuationText: prefix } : {})
-      };
-      requestContext = await api.context.forMessage(messages.length - 1, contextOptions);
-      const textMode = requestContext.promptText !== null && requestContext.promptText !== undefined;
-      const useUserContinuation = textMode && !unsupported;
-      if (!useUserContinuation) {
-        const instructionParts = [];
-        if (prompt.text.trim()) instructionParts.push(prompt.text);
-        if (prefix) instructionParts.push(`Draft:\n${prefix}`);
-        const instruction = instructionParts.join('\n\n');
-        if (instruction.trim()) {
-          requestContext = await api.context.forMessage(messages.length - 1, {
-            ...contextOptions,
-            appendPrompt: instruction,
-            appendRole: prompt.role,
-            appendCategory: 'impersonate'
-          });
-        }
-      }
+      requestContext = await impersonateMode.build({ messages, prefix });
+      if (!requestContext) return;
       api.events.emit('impersonateContext', { context: contextView(requestContext) });
       await api.generate.stream(requestContext.messages, {
         signal: generationController.signal,
         tools: requestContext.tools,
         toolChoice: 'none',
-        llmRequestType: 'impersonate',
-        ...(useUserContinuation ? { textContinuation: true } : {}),
+        llmRequestType: requestContext.requestType || 'impersonate',
+        ...(requestContext.textContinuation ? { textContinuation: true } : {}),
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             panel.append(event.text);
@@ -193,6 +205,7 @@ export function setup(api) {
   };
 
   const disposers = [
+    impersonateMode.dispose,
     api.shortcuts.register('message-impersonate.impersonate', {
       run: () => runImpersonate(),
       when: () => {

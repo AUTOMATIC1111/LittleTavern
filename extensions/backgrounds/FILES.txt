@@ -1,4 +1,4 @@
-client.js: backgrounds tab, upload and image drag and drop, deletion, selection, baked blurred background rendering, declared blur and profile settings fields with async profile options, background generation button with fixed 16:9 images, inline background scene tool with local and server semantic matching, and Context Builder prompt registration
+client.js: backgrounds tab, upload and image drag and drop, deletion, selection, baked blurred background rendering, declared blur and profile settings fields with async profile options, background generation button with fixed 16:9 images through a registered background prompt context mode, inline background scene tool with local and server semantic matching, and Context Builder prompt registration
 server.js: backgrounds image listing, upload, per-user image serving, and model-backed synonym-expanded scene matching
 metadata.js: background filename labels, text normalization, and non-scene background set
 synonyms.js: plural-aware synonym index construction from generated groups and word lists, and longest-phrase text expansion

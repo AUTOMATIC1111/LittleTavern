@@ -1,4 +1,5 @@
 import { downloadBlob } from './download.js';
+import { writeClipboard } from './clipboard.js';
 
 const CODE_EXTENSIONS = {
   javascript: 'js',
@@ -46,25 +47,6 @@ function codeFileNameOf(frame) {
   const language = match ? match[1].toLowerCase() : '';
   const extension = CODE_EXTENSIONS[language] || (/^[a-z0-9]{1,8}$/.test(language) ? language : 'txt');
   return `code.${extension}`;
-}
-
-async function writeClipboard(text) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return;
-    } catch {}
-  }
-  const field = document.createElement('textarea');
-  field.value = text;
-  field.style.position = 'fixed';
-  field.style.left = '-10000px';
-  field.style.top = '0';
-  document.body.appendChild(field);
-  field.select();
-  const copied = document.execCommand('copy');
-  field.remove();
-  if (!copied) throw new Error('Failed to copy code');
 }
 
 function downloadText(text, filename) {

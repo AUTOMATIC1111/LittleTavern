@@ -25,6 +25,7 @@ const detection = reactive({ status: 'idle', value: null, error: '' });
 
 let running = false;
 let controller = null;
+let summaryMode = null;
 let windowCache = { key: '', value: null, at: 0 };
 let windowWarned = false;
 let compactedHistory = { key: '', entries: [], serial: 0 };
@@ -598,22 +599,13 @@ async function generateCompaction(api, plan, messages, chat) {
   const lastIndex = messages.indexOf(lastMessage);
   if (lastIndex < 0) return;
 
-  const summaryContext = await api.context.forMessage(lastIndex, {
-    includeTarget: true,
-    mode: 'summary',
-    skipStored: true
-  });
-  const instruction = summaryInstruction(plan.hasPreviousSummary);
-  const promptMessages = [
-    ...summaryContext.messages,
-    { role: 'user', content: instruction }
-  ];
+  if (!summaryMode) return;
+  const summaryContext = await summaryMode.build({ messages, plan });
+  if (!summaryContext) return;
+  const promptMessages = summaryContext.messages;
   const promptContext = {
     messages: promptMessages,
-    segments: [
-      ...(summaryContext.segments || []),
-      { category: 'user', text: instruction }
-    ],
+    segments: Array.isArray(summaryContext.segments) ? summaryContext.segments : [],
     tools: Array.isArray(summaryContext.tools) ? JSON.parse(JSON.stringify(summaryContext.tools)) : [],
     lorebook: summaryContext.lorebook ? JSON.parse(JSON.stringify(summaryContext.lorebook)) : null,
     userName: summaryContext.userName,
@@ -638,7 +630,7 @@ async function generateCompaction(api, plan, messages, chat) {
       signal: controller.signal,
       tools: summaryContext.tools,
       toolChoice: 'none',
-      llmRequestType: 'compaction',
+      llmRequestType: summaryContext.requestType || 'compaction',
       onEvent(event) {
         if (event.type === 'delta' && typeof event.text === 'string') {
           if (!produced) stream.reasoningOpen = false;
@@ -880,6 +872,39 @@ export async function setup(api, extension) {
   });
   settings = settingsState.applied;
 
+  summaryMode = api.context.registerMode({
+    mode: 'summary',
+    label: 'Summary',
+    description: 'Summarizes older messages for context compaction.',
+    async build({ messages, plan: suppliedPlan } = {}) {
+      const plan = suppliedPlan || planCompaction(messages);
+      if (!plan) return null;
+      const lastMessage = plan.toSummarize[plan.toSummarize.length - 1];
+      const lastIndex = messages.indexOf(lastMessage);
+      if (lastIndex < 0) return null;
+      const summaryContext = await api.context.forMessage(lastIndex, {
+        includeTarget: true,
+        mode: 'summary',
+        skipStored: true
+      });
+      const instruction = summaryInstruction(plan.hasPreviousSummary);
+      return {
+        ...summaryContext,
+        messages: [
+          ...summaryContext.messages,
+          { role: 'user', content: instruction }
+        ],
+        segments: [
+          ...(summaryContext.segments || []),
+          { category: 'user', text: instruction }
+        ],
+        promptText: null,
+        promptTextSections: null,
+        requestType: 'compaction'
+      };
+    }
+  });
+
   const SummaryBody = {
     props: ['message'],
     template: `
@@ -951,6 +976,7 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    summaryMode.dispose,
     api.ui.registerActionButton({
       id: 'context-compaction.compact',
       component: CompactButton,
@@ -1002,6 +1028,7 @@ export async function setup(api, extension) {
 
   return () => {
     for (const dispose of disposers) dispose();
+    summaryMode = null;
     clearCompactedHistory();
     if (controller) controller.abort();
   };

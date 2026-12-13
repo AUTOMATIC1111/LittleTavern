@@ -60,6 +60,26 @@ function promptRole(value) {
   return ROLES.has(value) ? value : 'system';
 }
 
+async function buildPromptContext(settings, chat, messages, targetIndex) {
+  if (settings.contextMode && typeof settings.contextMode.build === 'function') {
+    return settings.contextMode.build({
+      chat,
+      messages,
+      targetIndex,
+      instruction: settings.instruction,
+      instructionRole: settings.instructionRole
+    });
+  }
+  return buildMessageContext(targetIndex, {
+    includeTarget: true,
+    mode: 'inspect',
+    skipStored: true,
+    appendPrompt: settings.instruction,
+    appendRole: settings.instructionRole,
+    appendCategory: 'image-tab'
+  });
+}
+
 const CLAUSE_PUNCTUATION = new Set([',', '.', ';', ':', '!', '?', '…']);
 const CLOSING_MARKS = new Set(['"', "'", '”', '’', ')', ']', '}', '»']);
 
@@ -164,14 +184,8 @@ async function autoGenerate(settings) {
 
   let streamError = '';
   try {
-    const context = await buildMessageContext(targetIndex, {
-      includeTarget: true,
-      mode: 'inspect',
-      skipStored: true,
-      appendPrompt: instruction,
-      appendRole: settings.instructionRole,
-      appendCategory: 'image-tab'
-    });
+    const context = await buildPromptContext(settings, chat, messages, targetIndex);
+    if (!context) throw new Error(settings.promptHint);
     let generated = '';
     let sawText = false;
     await streamGenerate(context.messages, controller.signal, event => {
@@ -251,6 +265,7 @@ export function openImageTab(options = {}) {
       : 'Set the image prompt in the Context builder tab.',
     addToChat: options.addToChat !== false,
     auto: options.auto === true,
+    contextMode: options.contextMode && typeof options.contextMode.build === 'function' ? options.contextMode : null,
     browse
   };
 
@@ -542,15 +557,9 @@ export function openImageTab(options = {}) {
         let lastType = '';
 
         try {
-          const context = await buildMessageContext(messages.length - 1, {
-            includeTarget: true,
-            mode: 'inspect',
-            skipStored: true,
-            appendPrompt: instruction,
-            appendRole: props.settings.instructionRole,
-            appendCategory: 'image-tab'
-          });
+          const context = await buildPromptContext(props.settings, chat, messages, messages.length - 1);
           if (disposed) return;
+          if (!context) throw new Error(props.settings.promptHint);
 
           const requestOptions = imageTabPromptRequestOptions(context, chat);
           let generated = '';

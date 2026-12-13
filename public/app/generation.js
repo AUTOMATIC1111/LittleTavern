@@ -300,9 +300,7 @@ export const generationMethods = {
     this.error = '';
     if (!text && !hasImages) {
       this.draftMessage = '';
-      const last = [...this.messages].reverse().find(message => message && !message.is_system && !this.skippedFromSpeakerFlow(message));
-      const continuation = !last || !last.is_user;
-      await this.generateReply({ continuation });
+      await this.generateReply({ continuation: this.replyContinuation() });
       return;
     }
     this.sendingMessage = true;

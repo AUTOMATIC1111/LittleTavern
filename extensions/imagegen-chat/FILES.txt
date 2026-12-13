@@ -1,3 +1,3 @@
-client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, inline generate_image tool with stored prompt and profile, declared profile, tool profile, and aspect ratio fields with async profile options, and Context Builder prompt registration
+client.js: Generate Image composer button with automatic chat attachment and reasoning panel output, registered image prompt context mode passed to the image tab, inline generate_image tool with stored prompt and profile, declared profile, tool profile, and aspect ratio fields with async profile options, and Context Builder prompt registration
 aspect-ratios.js: offered aspect ratio list normalization, validation, deduplication, and count limit
 tests/imagegen-chat.test.js: offered aspect ratio list normalization and count limit tests

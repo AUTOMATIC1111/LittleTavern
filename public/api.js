@@ -63,6 +63,7 @@ import {
   registerComposerPlaceholder,
   registerCharacterEditTab,
   registerContextBlock,
+  registerContextMode,
   registerContextPrompt,
   registerDropZone,
   registerMessageBody,
@@ -957,6 +958,22 @@ export const api = Object.freeze({
     },
 
     /**
+     * Register a request mode for the Context Builder preview.
+     * Extensions receive this method through the scoped API and only pass the
+     * assembly mode. The registry prefixes the id with the extension id.
+     * The returned object is the mode itself; call mode.build() to assemble the
+     * request and mode.dispose() when the extension unloads.
+     * @param {{mode: string, label: string, description?: string, build?: (context: Object) => Promise<Object|null>|Object|null, order?: number}} mode
+     * @returns {Object}
+     */
+    registerMode(mode) {
+      if (!mode || typeof mode !== 'object' || !mode.id) {
+        throw new Error('Context mode registration is scoped to extensions');
+      }
+      return registerContextMode(mode);
+    },
+
+    /**
      * Register a block that this extension needs in every context builder.
      * The app inserts it when missing, hides it when the extension is disabled,
      * and keeps the label, lock state, and modes in memory. Its id must use the
@@ -976,7 +993,7 @@ export const api = Object.freeze({
      * When inactive is set, it returns an empty string while active or a short
      * reason while inactive; the reason is shown after the block label and the
      * block is dimmed.
-     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, legacyTexts?: string[], order?: number}} block
+     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, afterKind?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, legacyTexts?: string[], order?: number}} block
      * @returns {() => void} Unregister function.
      */
     registerBlock(block) {

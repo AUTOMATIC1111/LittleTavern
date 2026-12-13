@@ -232,6 +232,35 @@ export function setup(api) {
   let discard = false;
   let previewId = null;
 
+  const continueMode = api.context.registerMode({
+    mode: 'continue',
+    label: 'Continue',
+    description: 'Continues the last message from where it stopped.',
+    async build({ messages, targetIndex, targetText, generationExtra }) {
+      const index = Number.isInteger(targetIndex) ? targetIndex : messages.length - 1;
+      const target = messages[index];
+      if (!target) return null;
+      const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
+      const unsupportedUserContinuation = target.is_user && api.context.activeInstructTemplate?.()?.user_continuation_unsupported === true;
+      const textContinuation = !unsupportedUserContinuation;
+      const contextOptions = {
+        includeTarget: true,
+        mode: 'continue',
+        skipStored: true,
+        generationExtra: isPlainObject(generationExtra) ? generationExtra : {},
+        textContinuation
+      };
+      if (typeof targetText === 'string' && targetText !== target.mes) contextOptions.targetText = targetText;
+      if (lifecycle.text.trim()) {
+        contextOptions.appendPrompt = lifecycle.text;
+        contextOptions.appendRole = lifecycle.role;
+        contextOptions.appendCategory = 'continuation';
+      }
+      const context = await api.context.forMessage(index, contextOptions);
+      return { ...context, requestType: 'continue', textContinuation };
+    }
+  });
+
   function currentChatKey() {
     return chatKeyOf(api.chat.get());
   }
@@ -335,26 +364,16 @@ export function setup(api) {
     let generationExtra = {};
     let startedAt = new Date().toISOString();
     try {
-      const lifecycle = api.context.prompt(target.is_user ? 'continue_user' : 'continue_character');
-      const template = api.context.activeInstructTemplate?.();
-      const unsupportedUserContinuation = target.is_user && template?.user_continuation_unsupported === true;
-      const contextOptions = {
-        includeTarget: true,
-        mode: 'continue',
-        skipStored: true,
-        generationExtra,
-        textContinuation: !unsupportedUserContinuation
-      };
-      if (baseText !== target.mes) contextOptions.targetText = baseText;
-      if (lifecycle.text.trim()) {
-        contextOptions.appendPrompt = lifecycle.text;
-        contextOptions.appendRole = lifecycle.role;
-        contextOptions.appendCategory = 'continuation';
-      }
-      const context = await api.context.forMessage(index, contextOptions);
+      const context = await continueMode.build({
+        messages,
+        targetIndex: index,
+        targetText: baseText !== target.mes ? baseText : undefined,
+        generationExtra
+      });
+      if (!context) return;
       if (isPlainObject(context.generationExtra)) generationExtra = context.generationExtra;
       const textMode = context.promptText !== null && context.promptText !== undefined;
-      const useTextContinuation = textMode && !unsupportedUserContinuation;
+      const useTextContinuation = textMode && context.textContinuation === true;
       const inlineTools = Array.isArray(context.inlineTools) ? context.inlineTools : [];
       if (!textMode && !target.is_user && context.tools.length > 0) {
         const hint = 'If you need to use tools in the continuation, use them.';
@@ -379,7 +398,7 @@ export function setup(api) {
       startedAt = new Date().toISOString();
       const runOptions = {
         signal: generationController.signal,
-        llmRequestType: 'continue',
+        llmRequestType: context.requestType || 'continue',
         ...(useTextContinuation ? { textContinuation: true } : {}),
         onText(text) {
           state.text += text;
@@ -497,6 +516,7 @@ export function setup(api) {
   const removeContinuation = api.continuation.register(runContinue);
 
   const disposers = [
+    continueMode.dispose,
     api.messages.registerSwipeHandler(redoContinueSwipe),
     api.messages.registerSwipeExtraKey('promptContext'),
     api.messages.registerSwipeExtraKey('rawResponse'),

@@ -4,13 +4,14 @@ import { createBrowserEnvironment } from '../../../tests/support/browser-environ
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
-import { actionButtons, anchorItems, contextPrompts, flushHandlers, promptTransforms, settingsPanels } from '../../../public/extension-core/registry.js';
+import { actionButtons, anchorItems, contextBlocks, contextPrompts, flushHandlers, promptTransforms, settingsPanels } from '../../../public/extension-core/registry.js';
 import { createDefaultContext } from '../../../public/context.js';
 import {
+  DEFAULT_AFTER,
   DEFAULT_BEFORE,
+  GUIDANCE_BLOCK_ID,
   GUIDANCE_EXTRA_KEY,
   VISIBILITY_SETTING,
-  WRAPPER_PROMPT_ID,
   guidanceTargetIndex,
   lastConversationIndex,
   normalizeGuidance,
@@ -80,7 +81,7 @@ test('finds the assistant message that receives guidance', () => {
   assert.equal(guidanceTargetIndex([]), -1);
 });
 
-test('registers the field, prompts, transform, flush, and settings', async () => {
+test('registers the field, context block, flush, and settings', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
@@ -93,12 +94,19 @@ test('registers the field, prompts, transform, flush, and settings', async () =>
     assert.equal(actionButtons[0].scope, 'last');
     assert.equal(actionButtons[0].defaultPlacement, 'message');
     assert.equal(actionButtons[0].label, 'OOC guidance');
-    assert.deepEqual(contextPrompts.map(item => item.id), [WRAPPER_PROMPT_ID]);
-    assert.equal(contextPrompts[0].wrapper, true);
-    assert.equal(contextPrompts[0].before, DEFAULT_BEFORE);
-    assert.equal(contextPrompts[0].after, ']');
-    assert.equal(contextPrompts[0].wrapperLabel, 'Guidance');
-    assert.deepEqual(promptTransforms.map(item => item.id), ['message-guidance.prompt']);
+    assert.deepEqual(contextBlocks.map(item => item.id), [GUIDANCE_BLOCK_ID]);
+    const block = contextBlocks[0];
+    assert.equal(block.removable, false);
+    assert.equal(block.wrapper, true);
+    assert.equal(block.mergeText, true);
+    assert.equal(block.role, 'user');
+    assert.equal(block.before, DEFAULT_BEFORE);
+    assert.equal(block.after, DEFAULT_AFTER);
+    assert.equal(block.place, 'afterKind');
+    assert.equal(block.afterKind, 'input');
+    assert.equal(block.renderNote, 'Rendered from the OOC guidance stored on the nearest character message.');
+    assert.deepEqual(contextPrompts.map(item => item.id), []);
+    assert.deepEqual(promptTransforms.map(item => item.id), []);
     assert.deepEqual(flushHandlers.map(item => item.id), ['message-guidance.flush']);
     assert.equal(settingsPanels.length, 1);
     assert.equal(settingsPanels[0].id, 'extension:message-guidance');
@@ -114,9 +122,32 @@ test('registers the field, prompts, transform, flush, and settings', async () =>
 
   assert.equal(anchorItems.length, 0);
   assert.equal(actionButtons.length, 0);
+  assert.equal(contextBlocks.length, 0);
   assert.equal(contextPrompts.length, 0);
   assert.equal(promptTransforms.length, 0);
   assert.equal(flushHandlers.length, 0);
+});
+
+test('inserts the undeletable guidance block after the input', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.contextDoc = createDefaultContext();
+  const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
+
+  try {
+    app.ensureContextBlocks(app.contextDoc);
+    const kinds = app.contextDoc.blocks.map(block => block.kind);
+    const inputIndex = kinds.indexOf('input');
+    const blockIndex = kinds.indexOf(GUIDANCE_BLOCK_ID);
+    assert.ok(inputIndex >= 0);
+    assert.equal(blockIndex, inputIndex + 1);
+    const block = app.contextDoc.blocks[blockIndex];
+    assert.equal(app.contextBlockRemovable(block), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
 });
 
 test('saves the field into the assistant message before sending', async () => {
@@ -154,23 +185,31 @@ test('saves the field into the assistant message before sending', async () => {
   }
 });
 
-test('wraps stored guidance in the configured CNTX prompts', async () => {
+test('renders stored guidance as a context block', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  const doc = createDefaultContext();
-  doc.prompts[WRAPPER_PROMPT_ID] = { enabled: true, role: 'user', before: '<guide> ', after: ' </guide>' };
-  app.contextDoc = doc;
+  app.providers = [{ id: 'test', merge: { adjacent: 'keep', system: 'keep' } }];
+  app.activeProviderId = 'test';
+  app.contextDoc = createDefaultContext();
   app.messages = [assistant('be bolder'), user('Hi there.')];
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
+    app.ensureContextBlocks(app.contextDoc);
+    const block = app.contextDoc.blocks.find(item => item.kind === GUIDANCE_BLOCK_ID);
+    assert.ok(block);
+    block.before = '<guide> ';
+    block.after = ' </guide>';
+
     const generation = await app.assemblePrompt({ mode: 'generation' });
-    assert.equal(generation.messages.at(-1).content, 'Hi there.\n\n<guide> be bolder </guide>');
+    assert.equal(generation.messages.at(-1).role, 'user');
+    assert.equal(generation.messages.at(-1).content, '<guide> be bolder </guide>');
+    assert.ok(generation.messages.some(message => message.content === 'Hi there.'));
 
     const inspect = await app.assemblePrompt({ mode: 'inspect' });
-    assert.equal(inspect.messages.at(-1).content, 'Hi there.\n\n<guide> be bolder </guide>');
+    assert.equal(inspect.messages.at(-1).content, '<guide> be bolder </guide>');
   } finally {
     await handle.close();
     await harness.dispose();
@@ -185,11 +224,13 @@ test('uses the nearest assistant message and ignores consecutive user messages',
   app.providers = [{ id: 'test', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'test';
   app.messages = [assistant('be bolder'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
+  app.contextDoc = createDefaultContext();
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
+    app.ensureContextBlocks(app.contextDoc);
     const withNote = await app.assemblePrompt({ mode: 'generation' });
-    assert.equal(withNote.messages.at(-1).content, 'Hi there.\n\n[OOC: be bolder]');
+    assert.equal(withNote.messages.at(-1).content, '[OOC: be bolder]');
 
     app.messages = [assistant('be bolder'), user('First.'), user('Second.')];
     const consecutive = await app.assemblePrompt({ mode: 'generation' });
@@ -262,6 +303,7 @@ test('does not repeat stored guidance in later requests', async () => {
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
+  app.contextDoc = createDefaultContext();
   app.messages = [
     assistant('be bolder', 's1'),
     user('Hi there.'),
@@ -271,6 +313,7 @@ test('does not repeat stored guidance in later requests', async () => {
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
+    app.ensureContextBlocks(app.contextDoc);
     const built = await app.assemblePrompt({ mode: 'generation' });
     assert.equal(built.messages.at(-1).content, 'Next.');
   } finally {

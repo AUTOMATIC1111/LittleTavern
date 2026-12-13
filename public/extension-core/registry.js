@@ -23,6 +23,7 @@ export const composerPlaceholders = reactive([]);
 export const flushHandlers = reactive([]);
 export const contextPrompts = reactive([]);
 export const contextBlocks = reactive([]);
+export const contextModes = reactive([]);
 export const enabledExtensionIds = reactive(new Set());export const imageTabActions = reactive([]);
 export const imageTabAspectRatioProviders = reactive([]);
 export const continuationRunners = reactive([]);
@@ -34,6 +35,7 @@ export const shortcutHandlers = new Map();
 const RESERVED_CHARACTER_TAB_IDS = new Set(['main', 'greetings', 'overrides', 'lorebook', 'metadata', 'persona']);
 const ANCHOR_NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 const CONTEXT_PROMPT_ID = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9._-]{0,99}$/;
+const CONTEXT_MODE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const TAB_LOADING_COMPONENT = {
   name: 'ExtensionTabLoading',
   render: () => h('p', { class: 'empty' }, 'Loading...')
@@ -601,6 +603,9 @@ export function registerContextBlock(item) {
   if (item.place !== undefined && typeof item.place !== 'string') {
     throw new Error('Context block place must be a string');
   }
+  if (item.afterKind !== undefined && typeof item.afterKind !== 'string') {
+    throw new Error('Context block afterKind must be a string');
+  }
   if (item.removable !== undefined && typeof item.removable !== 'boolean') {
     throw new Error('Context block removable must be a boolean');
   }
@@ -671,6 +676,7 @@ export function registerContextBlock(item) {
     text: item.text,
     role: item.role,
     place: typeof item.place === 'string' && item.place ? item.place : 'beforeInput',
+    afterKind: typeof item.afterKind === 'string' ? item.afterKind : '',
     requires: typeof item.requires === 'string' ? item.requires.trim() : '',
     removable: item.removable !== false,
     wrapper: item.wrapper === true,
@@ -694,6 +700,53 @@ export function registerContextBlock(item) {
     const index = contextBlocks.indexOf(block);
     if (index !== -1) contextBlocks.splice(index, 1);
   };
+}
+
+export function registerContextMode(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Context mode must be an object');
+  }
+  if (typeof item.id !== 'string' || !CONTEXT_PROMPT_ID.test(item.id)) {
+    throw new Error('Context mode id must use an owner.mode format');
+  }
+  if (typeof item.mode !== 'string' || !CONTEXT_MODE.test(item.mode)) {
+    throw new Error('Context mode name is invalid');
+  }
+  if (typeof item.label !== 'string' || !item.label.trim()) {
+    throw new Error('Context mode label is required');
+  }
+  if (item.description !== undefined && typeof item.description !== 'string') {
+    throw new Error('Context mode description must be a string');
+  }
+  if (item.build !== undefined && item.build !== null && typeof item.build !== 'function') {
+    throw new Error('Context mode build must be a function');
+  }
+  if (item.order !== undefined && !Number.isFinite(item.order)) {
+    throw new Error('Context mode order must be a number');
+  }
+  if (contextModes.some(existing => existing.id === item.id)) {
+    throw new Error(`Duplicate context mode id: ${item.id}`);
+  }
+
+  const mode = {
+    id: item.id,
+    owner: typeof item.owner === 'string' ? item.owner : '',
+    ownerName: typeof item.ownerName === 'string' ? item.ownerName : '',
+    mode: item.mode,
+    label: item.label.trim(),
+    description: typeof item.description === 'string' ? item.description : '',
+    build: typeof item.build === 'function' ? item.build : null,
+    order: Number.isFinite(item.order) ? item.order : 0
+  };
+  contextModes.push(mode);
+
+  return Object.freeze({
+    ...mode,
+    dispose: () => {
+      const index = contextModes.indexOf(mode);
+      if (index !== -1) contextModes.splice(index, 1);
+    }
+  });
 }
 
 export function registerContinuation(runner) {

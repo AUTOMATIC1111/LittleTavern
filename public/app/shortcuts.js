@@ -108,12 +108,7 @@ const SHORTCUT_HANDLERS = {
   'chat.nextChat': app => app.openAdjacentChat(1),
   'chat.archive': app => app.archiveChat(app.selectedChat),
   'chat.newSwipe': app => app.generateSwipe(lastCharacterIndex(app)),
-  'chat.generateReply': app => {
-    const last = [...app.messages].reverse().find(
-      message => message && !message.is_system && !app.skippedFromSpeakerFlow(message)
-    );
-    return app.generateReply({ continuation: !last || !last.is_user });
-  },
+  'chat.generateReply': app => app.generateReply({ continuation: app.replyContinuation() }),
   'chat.swipePrev': app => app.switchSwipe(lastCharacterIndex(app), -1),
   'chat.swipeNext': app => app.switchSwipe(lastCharacterIndex(app), 1),
   'chat.messagePrev': app => app.selectMessageByOffset(-1),

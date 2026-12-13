@@ -75,6 +75,28 @@ export async function setup(api, extension) {
   state.toolProfile = settingsDraft.applied.toolProfile;
   state.aspectRatios = aspectRatioList(settingsDraft.applied.aspectRatios);
 
+  const imagePromptMode = api.context.registerMode({
+    mode: 'inspect',
+    label: 'Image prompt',
+    description: 'Turns the recent chat into an image generation prompt.',
+    async build({ messages, targetIndex, instruction, instructionRole } = {}) {
+      const index = Number.isInteger(targetIndex) ? targetIndex : (messages?.length || 0) - 1;
+      if (index < 0) return null;
+      const prompt = api.context.prompt('imagegen-chat.prompt');
+      const text = String(instruction ?? prompt.text ?? '').trim();
+      if (!text) return null;
+      const context = await api.context.forMessage(index, {
+        includeTarget: true,
+        mode: 'inspect',
+        skipStored: true,
+        appendPrompt: text,
+        appendRole: instructionRole || prompt.role,
+        appendCategory: 'image-tab'
+      });
+      return { ...context, requestType: 'image-prompt' };
+    }
+  });
+
   try {
     await api.imagegen.refresh();
   } catch {}
@@ -216,13 +238,15 @@ export async function setup(api, extension) {
           settingsLabel: 'Image gen - chat',
           promptHint: 'Set the image prompt in the Context builder tab.',
           addToChat: true,
-          auto: true
+          auto: true,
+          contextMode: imagePromptMode
         });
       }
     }
   };
 
   const disposers = [
+    imagePromptMode.dispose,
     api.ui.registerActionButton({ id: 'imagegen-chat.button', component: GenerateImageButton, scope: 'last', menu: false, label: 'Generate image', description: 'Generates an image from the recent chat.', icon: 'icon-tab-imagegen', order: 10, when: () => state.available && api.imagegen.available.value }),
     api.ui.registerImageTabAspectRatios(() => state.aspectRatios),
     api.context.registerPrompt({

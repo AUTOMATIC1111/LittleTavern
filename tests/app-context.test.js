@@ -4,8 +4,8 @@ import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
-import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
-import { MACRO_BLOCK_ID, createDefaultContext, DEFAULT_GROUP_CHARACTERS_BEFORE, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, serializeContextTemplate } from '../public/context.js';
+import { enabledExtensionIds, registerContextBlock, registerContextMode, registerContextPrompt } from '../public/extension-core/registry.js';
+import { EMPTY_CONTINUATION_PROMPT, MACRO_BLOCK_ID, createDefaultContext, DEFAULT_GROUP_CHARACTERS_BEFORE, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, serializeContextTemplate } from '../public/context.js';
 import { resetExtensionState } from './support/reset.js';
 
 function contextEnvironment() {
@@ -649,7 +649,6 @@ test('previews the request for the open chat', async () => {
     await app.refreshContextPreview();
 
     assert.ok(app.contextPreview);
-    assert.equal(app.contextPreview.textCompletion, false);
     assert.equal(app.contextPreview.promptText, null);
     assert.equal(app.contextPreview.characterName, 'Iris');
     assert.equal(app.contextPreview.userName, 'Master');
@@ -659,6 +658,71 @@ test('previews the request for the open chat', async () => {
     assert.ok(app.contextPreview.messages.some(message => message.role === 'assistant' && message.content.includes('Hello there.')));
     assert.equal(app.contextPreviewError, '');
   } finally {
+    await harness.dispose();
+  }
+});
+
+test('previews the empty input continuation when the last message is from the character', async () => {
+  const env = contextEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.user = { id: 'u1', name: 'Master' };
+    await app.loadContext();
+    app.messages = [
+      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }
+    ];
+
+    await app.refreshContextPreview();
+
+    assert.ok(app.contextPreview);
+    assert.equal(app.contextPreview.messages.at(-1).role, 'user');
+    assert.equal(app.contextPreview.messages.at(-1).content, EMPTY_CONTINUATION_PROMPT);
+    assert.equal(app.contextPreviewError, '');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('previews a registered context mode through its build function', async () => {
+  const env = contextEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const mode = registerContextMode({
+    id: 'test.summary',
+    owner: 'test',
+    ownerName: 'Test',
+    mode: 'summary',
+    label: 'Summary',
+    description: 'Test summary.',
+    build: async () => ({
+      messages: [{ role: 'system', content: 'Built summary.' }],
+      segments: [],
+      tools: [],
+      promptText: null,
+      requestType: 'compaction'
+    })
+  });
+  try {
+    const app = prepareChat(harness);
+    app.user = { id: 'u1', name: 'Master' };
+    await app.loadContext();
+    app.messages = [
+      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }
+    ];
+
+    assert.ok(app.contextPreviewModeEntries.some(entry => entry.id === 'core.generation'));
+    assert.ok(app.contextPreviewModeEntries.some(entry => entry.id === 'test.summary'));
+    app.contextPreviewMode = 'test.summary';
+    await app.refreshContextPreview();
+
+    assert.equal(app.contextPreview.modeId, 'test.summary');
+    assert.deepEqual(app.contextPreview.messages, [{ role: 'system', content: 'Built summary.' }]);
+    assert.equal(app.contextPreview.requestType, 'compaction');
+    assert.equal(app.contextPreviewError, '');
+  } finally {
+    mode.dispose();
     await harness.dispose();
   }
 });
@@ -698,7 +762,6 @@ test('previews the rendered text completion prompt', async () => {
     await app.refreshContextPreview();
 
     assert.ok(app.contextPreview);
-    assert.equal(app.contextPreview.textCompletion, true);
     assert.match(app.contextPreview.promptText, /U<A radio operator\.\n\nHi\.>U/);
     assert.match(app.contextPreview.promptText, /A<$/);
   } finally {

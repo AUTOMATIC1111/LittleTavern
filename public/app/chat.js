@@ -1312,6 +1312,12 @@ export const chatMethods = {
     if (typeof stored === 'string' && stored) return stored;
     return this.selectedChat?.name || '';
   },
+  replyContinuation() {
+    const last = [...this.messages].reverse().find(message => (
+      message && !message.is_system && !this.skippedFromSpeakerFlow(message)
+    ));
+    return !last || !last.is_user;
+  },
   chatInfo() {
     if (!this.selectedChat || !this.selectedCharacter) return null;
     return {

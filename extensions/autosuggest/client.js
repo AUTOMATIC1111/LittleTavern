@@ -105,6 +105,36 @@ export async function setup(api, extension) {
   let directionPanel = null;
   let directionReady = false;
 
+  const suggestMode = api.context.registerMode({
+    mode: 'autosuggest',
+    label: 'Suggest',
+    description: 'Writes optional next-step suggestions under a reply.',
+    async build({ messages, targetIndex } = {}) {
+      let index = Number.isInteger(targetIndex) ? targetIndex : messages.length - 1;
+      if (!isCharacterMessage(messages[index])) {
+        index = -1;
+        for (let cursor = messages.length - 1; cursor >= 0; cursor -= 1) {
+          if (isCharacterMessage(messages[cursor])) {
+            index = cursor;
+            break;
+          }
+        }
+      }
+      if (index < 0) return null;
+      const prompt = api.context.prompt(DIRECTIONS_PROMPT_ID);
+      const instruction = String(prompt.text ?? '').trim();
+      const context = await api.context.forMessage(index, {
+        includeTarget: true,
+        skipStored: true,
+        mode: 'autosuggest',
+        appendPrompt: instruction,
+        appendRole: prompt.role,
+        appendCategory: 'autosuggest'
+      });
+      return { ...context, requestType: 'suggest' };
+    }
+  });
+
   const settingsDraft = await api.settings.define({
     id: extension.id,
     defaults: { autoRequest: true, clickAction: 'none', showSeparateReasoning: false, count: 4 },
@@ -201,9 +231,6 @@ export async function setup(api, extension) {
     const message = messages[index];
     if (!api.chat.get() || !isCharacterMessage(message)) return false;
 
-    const prompt = api.context.prompt(DIRECTIONS_PROMPT_ID);
-    const instruction = String(prompt.text ?? '').trim();
-
     state.running = true;
     state.streaming = true;
     state.streamingIndex = index;
@@ -229,19 +256,13 @@ export async function setup(api, extension) {
     let sawToolCall = false;
     let aborted = false;
     try {
-      const context = await api.context.forMessage(index, {
-        includeTarget: true,
-        skipStored: true,
-        mode: 'autosuggest',
-        appendPrompt: instruction,
-        appendRole: prompt.role,
-        appendCategory: 'autosuggest'
-      });
+      const context = await suggestMode.build({ messages, targetIndex: index });
+      if (!context) return false;
       await api.generate.stream(context.messages, {
         signal: generationController.signal,
         tools: context.tools,
         toolChoice: 'none',
-        llmRequestType: 'suggest',
+        llmRequestType: context.requestType || 'suggest',
         onEvent(event) {
           if (event.type === 'reasoning' && typeof event.text === 'string') {
             reasoning?.append(event.text);
@@ -483,6 +504,7 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    suggestMode.dispose,
     api.messages.registerSwipeExtraKey('autosuggest'),
     api.context.registerPrompt({
       id: INSTRUCTIONS_PROMPT_ID,

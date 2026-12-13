@@ -73,6 +73,28 @@ export async function setup(api, extension) {
     profile: ''
   });
   const profiles = reactive([]);
+
+  const backgroundPromptMode = api.context.registerMode({
+    mode: 'inspect',
+    label: 'Background prompt',
+    description: 'Turns the recent chat into a background image prompt.',
+    async build({ messages, targetIndex, instruction, instructionRole } = {}) {
+      const index = Number.isInteger(targetIndex) ? targetIndex : (messages?.length || 0) - 1;
+      if (index < 0) return null;
+      const prompt = api.context.prompt('backgrounds.prompt');
+      const text = String(instruction ?? prompt.text ?? '').trim();
+      if (!text) return null;
+      const context = await api.context.forMessage(index, {
+        includeTarget: true,
+        mode: 'inspect',
+        skipStored: true,
+        appendPrompt: text,
+        appendRole: instructionRole || prompt.role,
+        appendCategory: 'image-tab'
+      });
+      return { ...context, requestType: 'image-prompt' };
+    }
+  });
   let profilesPromise = null;
   const profileState = reactive({
     loading: false,
@@ -614,7 +636,8 @@ export async function setup(api, extension) {
           aspectRatio: '16:9',
           settingsLabel: 'Backgrounds',
           promptHint: 'Set the prompt in the Context builder tab.',
-          addToChat: true
+          addToChat: true,
+          contextMode: backgroundPromptMode
         });
       }
     }
@@ -734,6 +757,7 @@ export async function setup(api, extension) {
     settingsDraft?.dispose();
     disposePrompt();
     disposeTool?.();
+    backgroundPromptMode.dispose();
     offBackgroundsChanged();
     window.removeEventListener('resize', onWindowResize);
     if (backgroundTimer) clearTimeout(backgroundTimer);

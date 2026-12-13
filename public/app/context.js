@@ -16,13 +16,16 @@ import {
   serializeContextTemplate,
   stripManagedBlockDefaults
 } from '../context.js';
+import { writeClipboard } from '../clipboard.js';
 import { downloadBlob } from '../download.js';
 import { convertSillyTavernPreset, isSillyTavernPreset } from '../sillytavern-preset.js';
 import {
   contextBlocks as registeredContextBlocks,
+  contextModes as registeredContextModes,
   contextPrompts as registeredContextPrompts,
   enabledExtensionIds
 } from '../extension-core/registry.js';
+import { CORE_CONTEXT_MODES, contextModeDisplayEntries } from '../context-modes.js';
 import { byDeclaredOrder } from '../primitives.js';
 
 function cloneContext(value) {
@@ -105,12 +108,59 @@ export const contextMethods = {
     this.contextBuilderTab = tab;
     this.$nextTick(() => this.resizeAutosizeTextareas());
   },
+  selectContextPreviewMode(id) {
+    if (!id || id === this.contextPreviewMode) return;
+    this.contextPreviewMode = id;
+    this.refreshContextPreview();
+  },
   scheduleContextPreviewRefresh() {
     if (this.contextPreviewTimer) clearTimeout(this.contextPreviewTimer);
     this.contextPreviewTimer = setTimeout(() => {
       this.contextPreviewTimer = 0;
       this.refreshContextPreview();
     }, 350);
+  },
+  async buildCoreContextPreview(entry) {
+    if (entry.id === 'core.generation') {
+      const built = await this.assemblePrompt({
+        end: this.messages.length,
+        mode: 'generation',
+        inputIndexMode: 'last-user',
+        generationExtra: {},
+        continuation: this.replyContinuation(),
+        previewImages: true
+      });
+      const promptData = await this.renderTextPromptData(built.messages, { continuation: false });
+      return {
+        messages: built.messages,
+        segments: built.segments,
+        promptText: promptData?.text ?? null,
+        promptTextSections: promptData?.sections ?? null,
+        requestType: 'chat'
+      };
+    }
+    const lastIndex = this.messages.length - 1;
+    if (lastIndex < 0) return null;
+    const context = await this.extensionBuildMessageContext(lastIndex, {
+      includeTarget: true,
+      mode: entry.id === 'core.inspect' ? 'inspect' : entry.mode,
+      skipStored: true
+    });
+    return { ...context, requestType: 'chat' };
+  },
+  async buildContextPreview() {
+    const entry = this.contextPreviewSelectedMode;
+    if (!entry) return null;
+    if (typeof entry.build === 'function') {
+      return entry.build({
+        chat: this.chatInfo(),
+        messages: this.messages,
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName,
+        targetIndex: this.messages.length - 1
+      });
+    }
+    return this.buildCoreContextPreview(entry);
   },
   async refreshContextPreview() {
     if (this.contextPreviewTimer) {
@@ -125,51 +175,50 @@ export const contextMethods = {
       this.contextPreviewLoading = false;
       return;
     }
+    const entry = this.contextPreviewSelectedMode;
+    if (!entry) {
+      this.contextPreview = null;
+      this.contextPreviewError = 'No context mode is available.';
+      this.contextPreviewLoading = false;
+      return;
+    }
     this.contextPreviewError = '';
     this.contextPreviewLoading = true;
     try {
       await this.ensureContextLoaded();
       if (seq !== this.contextPreviewSeq) return;
-      const built = await this.assemblePrompt({
-        end: this.messages.length,
-        mode: 'generation',
-        inputIndexMode: 'last-user',
-        generationExtra: {},
-        previewImages: true
-      });
+      const context = await this.buildContextPreview();
       if (seq !== this.contextPreviewSeq) return;
-      let tools = [];
-      try {
-        await this.ensureToolsLoaded();
-        tools = this.enabledToolDefinitions({
-          mode: 'generation',
-          chat: this.chatInfo(),
-          characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
-          userName: this.activeUserName
-        });
-      } catch {}
-      const promptData = await this.renderTextPromptData(built.messages, { continuation: false });
-      if (seq !== this.contextPreviewSeq) return;
-      const provider = this.requestTypeProvider('chat');
+      if (!context) {
+        this.contextPreview = null;
+        return;
+      }
+      const requestType = typeof context.requestType === 'string' && context.requestType ? context.requestType : 'chat';
       const override = (this.promptCharacter || this.selectedCharacter)?.contextOverride || '';
       const overrideActive = override && override !== this.contextOriginalName && override !== this.contextActive;
-      const imageCount = built.messages.reduce((total, message) => (
+      const messages = Array.isArray(context.messages) ? context.messages : [];
+      let promptText = typeof context.promptText === 'string' ? context.promptText : null;
+      let promptSections = Array.isArray(context.promptTextSections) ? context.promptTextSections : null;
+      if (!promptText && !promptSections && this.activeProviderIsText && messages.length > 0) {
+        const promptData = await this.renderTextPromptData(messages, { continuation: context.textContinuation === true });
+        if (seq !== this.contextPreviewSeq) return;
+        promptText = promptData?.text ?? null;
+        promptSections = promptData?.sections ?? null;
+      }
+      const imageCount = messages.reduce((total, message) => (
         total + (Array.isArray(message.content) ? message.content.filter(part => part?.type === 'image_url').length : 0)
       ), 0);
       this.contextPreview = {
-        messages: built.messages,
-        segments: built.segments,
-        tools,
+        modeId: entry.id,
+        messages,
+        segments: Array.isArray(context.segments) ? context.segments : [],
         imageCount,
-        promptText: promptData?.text ?? null,
-        promptSections: promptData?.sections ?? null,
-        provider: provider?.id || '',
-        model: this.requestTypeModel('chat'),
+        promptText,
+        promptSections,
+        requestType,
         characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
         userName: this.activeUserName,
         chatName: this.selectedChat?.name || '',
-        textCompletion: this.activeProviderIsText,
-        group: this.isGroupChat,
         override: overrideActive ? override : ''
       };
     } catch (error) {
@@ -178,6 +227,15 @@ export const contextMethods = {
       this.contextPreviewError = error.message;
     } finally {
       if (seq === this.contextPreviewSeq) this.contextPreviewLoading = false;
+    }
+  },
+  async copyContextPreviewJson() {
+    const text = this.contextPreviewJson;
+    if (!text) return;
+    try {
+      await writeClipboard(text);
+    } catch (error) {
+      this.showError(error.message, 'Copy failed');
     }
   },
   selectContext(name) {
@@ -283,6 +341,10 @@ export const contextMethods = {
       else if (definition.place === 'beforeKind') {
         const target = context.blocks.findIndex(block => block.kind === definition.beforeKind || block.field === definition.beforeKind);
         insertAt = target === -1 ? (inputIndex === -1 ? context.blocks.length : inputIndex) : target;
+      }
+      else if (definition.place === 'afterKind') {
+        const target = context.blocks.findIndex(block => block.kind === definition.afterKind || block.field === definition.afterKind);
+        insertAt = target === -1 ? (inputIndex === -1 ? context.blocks.length : inputIndex + 1) : target + 1;
       }
       else insertAt = inputIndex === -1 ? context.blocks.length : inputIndex;
       let id = definition.id;
@@ -857,6 +919,24 @@ export const contextComputed = {
   contextPreviewJson() {
     return this.contextPreview ? JSON.stringify(this.contextPreview.messages, null, 2) : '';
   },
+  contextPreviewModeEntries() {
+    const extensionModes = registeredContextModes.slice().sort(byDeclaredOrder);
+    return contextModeDisplayEntries([
+      ...CORE_CONTEXT_MODES.map(entry => ({ ...entry })),
+      ...extensionModes.map(entry => ({ ...entry }))
+    ]);
+  },
+  contextPreviewModeOptions() {
+    return this.contextPreviewModeEntries.map(entry => ({
+      id: entry.id,
+      label: entry.displayLabel,
+      description: entry.description
+    }));
+  },
+  contextPreviewSelectedMode() {
+    const entries = this.contextPreviewModeEntries;
+    return entries.find(entry => entry.id === this.contextPreviewMode) || entries[0] || null;
+  },
   contextVisibleBlocks() {
     const blocks = this.contextDoc?.blocks;
     return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
@@ -921,6 +1001,12 @@ export const contextWatch = {
   },
   contextBuilderTab(value) {
     if (value === 'preview') this.refreshContextPreview();
+  },
+  contextPreviewModeEntries(value) {
+    if (!value.some(entry => entry.id === this.contextPreviewMode)) {
+      this.contextPreviewMode = value[0]?.id || 'core.generation';
+      if (this.contextBuilderTab === 'preview') this.refreshContextPreview();
+    }
   },
   contextDoc: {
     deep: true,

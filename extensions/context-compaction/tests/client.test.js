@@ -518,3 +518,38 @@ test('context window override skips context window detection', async () => {
     await harness.dispose();
   }
 });
+
+test('previews the compaction summary request', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [];
+  for (let index = 0; index < 12; index += 1) {
+    app.messages.push({ name: 'Reader', is_user: true, is_system: false, send_date: `u${index}`, mes: `Question ${index}.`, extra: {} });
+    app.messages.push({ name: 'Iris', is_user: false, is_system: false, send_date: `a${index}`, mes: `Answer ${index}.`, extra: {} });
+  }
+  const handle = await setupExtension(harness, 'context-compaction', {
+    name: 'Context Compaction',
+    storage: {
+      automatic: false,
+      triggerMode: 'words',
+      wordThreshold: 100000,
+      keepMessages: 6,
+      minCharacterResponses: 10
+    }
+  });
+
+  try {
+    app.contextPreviewMode = 'context-compaction.summary';
+    await app.refreshContextPreview();
+
+    assert.ok(app.contextPreview);
+    assert.equal(app.contextPreview.requestType, 'compaction');
+    assert.match(app.contextPreview.messages.at(-1).content, /context compaction/);
+    assert.equal(app.contextPreviewError, '');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
