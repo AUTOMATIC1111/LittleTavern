@@ -6,7 +6,7 @@
   @reorder="reorderContextBlocks"
 >
   <template #default="{ draggingIndex, wouldMove, start, end }">
-  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: (block.enabled === false || Boolean(contextBlockStatus(block))) && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
+  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: (block.enabled === false || Boolean(contextBlockStatus(block)) || contextBlockMuted(block)) && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
     <div class="context-handle" :class="{ 'has-toggle': contextBlockCanToggle(block) }">
       <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
       <toggle-pill v-if="contextBlockCanToggle(block)" :model-value="block.enabled !== false" @update:model-value="block.enabled = $event"></toggle-pill>

@@ -3,7 +3,6 @@ import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
 import { cloneMessages, collectMessageImages, isPlainObjectValue, messageChangeOps, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
 import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
-import { DEFAULT_GROUP_CHARACTER_MESSAGE } from '../context.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -1380,8 +1379,9 @@ export const chatMethods = {
           skip: message => this.skippedFromSpeakerFlow(message)
         }),
         entryFor: message => speakerEntries.get(message) || null,
-        preamble: this.resolveLifecyclePrompt('group_preamble'),
-        characterMessage: this.effectiveContextDoc?.groupCharacterMessage || DEFAULT_GROUP_CHARACTER_MESSAGE
+        currentSpeaker: !textContinuation && mode !== 'impersonate'
+          ? (lastSpeakerFromChain(historyChain, this.groupParticipants[0] || null)?.name || '')
+          : ''
       }
       : null;
     const imageUrls = this.hasPromptImages(promptMessages) && await this.ensureVisionSupport()
@@ -1449,14 +1449,6 @@ export const chatMethods = {
       const resolved = this.resolveLifecyclePrompt(prompt.id);
       if (!resolved.text.trim()) continue;
       append.push({ role: resolved.role, text: resolved.text, category: 'extension' });
-    }
-    if (!textContinuation && group && mode !== 'impersonate') {
-      const speaker = lastSpeakerFromChain(historyChain, group.participants[0] || null);
-      if (speaker) {
-        const lifecycle = this.resolveLifecyclePrompt('group_current_speaker');
-        const text = String(lifecycle.text ?? '').replaceAll('{{speaker}}', speaker.name);
-        if (text.trim()) append.push({ role: lifecycle.role, text, category: 'group' });
-      }
     }
     const inlineDefinitions = [];
     const inlinePrompts = contextPrompts

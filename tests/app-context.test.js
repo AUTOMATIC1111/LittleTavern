@@ -4,7 +4,7 @@ import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resolveImportHandler } from '../public/extension-core/imports.js';
 import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from '../public/extension-core/registry.js';
-import { MACRO_BLOCK_ID, createDefaultContext, serializeContextTemplate } from '../public/context.js';
+import { MACRO_BLOCK_ID, createDefaultContext, DEFAULT_GROUP_CHARACTERS_BEFORE, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, serializeContextTemplate } from '../public/context.js';
 import { resetExtensionState } from './support/reset.js';
 
 function contextEnvironment() {
@@ -427,6 +427,42 @@ test('inserts a missing macros block after the first block', async () => {
     harness.app.ensureContextBlocks(doc);
     assert.equal(doc.blocks[0].kind, 'text');
     assert.equal(doc.blocks[1].kind, MACRO_BLOCK_ID);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('inserts the group chat blocks and mutes them outside group chats', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const doc = createDefaultContext();
+    doc.blocks = doc.blocks.filter(block => (
+      block.kind !== GROUP_CHARACTERS_BLOCK_ID && block.kind !== GROUP_SPEAKER_BLOCK_ID
+    ));
+    harness.app.contextDoc = doc;
+    harness.app.ensureContextBlocks(doc);
+
+    const characters = doc.blocks.find(block => block.kind === GROUP_CHARACTERS_BLOCK_ID);
+    const speaker = doc.blocks.find(block => block.kind === GROUP_SPEAKER_BLOCK_ID);
+    const chatIndex = doc.blocks.findIndex(block => block.kind === 'chat');
+    assert.ok(characters);
+    assert.ok(speaker);
+    assert.equal(characters.before, DEFAULT_GROUP_CHARACTERS_BEFORE);
+    assert.ok(doc.blocks.indexOf(characters) < chatIndex);
+    assert.equal(doc.blocks[doc.blocks.length - 1], speaker);
+    assert.equal(harness.app.contextBlockRemovable(characters), false);
+    assert.equal(harness.app.contextBlockCanEditRole(characters), true);
+    assert.equal(harness.app.contextBlockStatus(characters), '');
+    assert.equal(harness.app.contextBlockStatus(speaker), '');
+    assert.equal(harness.app.contextBlockMuted(characters), true);
+    assert.equal(harness.app.contextBlockMuted(speaker), true);
+
+    harness.app.selectedChat = { characterId: 'alice', characterName: 'Alice', name: 'tavern' };
+    harness.app.selectedCharacter = { id: 'alice', name: 'Alice' };
+    harness.app.chatHeader = { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } };
+    assert.equal(harness.app.contextBlockMuted(characters), false);
+    assert.equal(harness.app.contextBlockMuted(speaker), false);
   } finally {
     await harness.dispose();
   }

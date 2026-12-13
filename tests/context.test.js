@@ -199,19 +199,54 @@ test('defaults the lorebook message wrappers and preserves overrides', () => {
   assert.deepEqual(imported.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
 });
 
-test('defaults the group character wrapper and preserves overrides', () => {
+test('converts the group character wrapper into the group chat characters block', () => {
   const context = shared.createDefaultContext();
-  assert.deepEqual(context.groupCharacterMessage, { before: '', after: '', role: 'system' });
+  const block = context.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.ok(block);
+  assert.equal(block.before, shared.DEFAULT_GROUP_CHARACTERS_BEFORE);
+  assert.equal(block.after, shared.DEFAULT_GROUP_CHARACTERS_AFTER);
+  assert.equal(block.itemBefore, shared.DEFAULT_GROUP_CHARACTER_ITEM.before);
+  assert.equal(block.itemAfter, shared.DEFAULT_GROUP_CHARACTER_ITEM.after);
+  assert.equal('groupCharacterMessage' in context, false);
 
   const normalized = shared.normalizeContextDocument({
-    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' }
+    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' },
+    blocks: [
+      { kind: 'field', field: 'group', role: 'user', before: '<All>', after: '</All>' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
   });
-  assert.deepEqual(normalized.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+  const converted = normalized.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.ok(converted);
+  assert.equal(converted.before, '<All>');
+  assert.equal(converted.after, '</All>');
+  assert.equal(converted.itemBefore, '<Group>');
+  assert.equal(converted.itemAfter, '</Group>');
+  assert.equal(converted.role, 'assistant');
+  assert.equal('groupCharacterMessage' in normalized, false);
 
   const template = shared.serializeContextTemplate(normalized);
-  assert.deepEqual(template.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+  assert.equal('groupCharacterMessage' in template, false);
   const imported = shared.parseContextTemplate(JSON.stringify(template));
-  assert.deepEqual(imported.groupCharacterMessage, { before: '<Group>', after: '</Group>', role: 'assistant' });
+  assert.equal('groupCharacterMessage' in imported, false);
+  assert.equal(imported.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID).itemBefore, '<Group>');
+});
+
+test('inserts a group characters block for a legacy wrapper without a group field', () => {
+  const normalized = shared.normalizeContextDocument({
+    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' },
+    blocks: [
+      { kind: 'text', text: 'Identity.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const block = normalized.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.ok(block);
+  assert.equal(block.itemBefore, '<Group>');
+  assert.equal(block.itemAfter, '</Group>');
+  assert.equal(normalized.blocks.indexOf(block) + 1, normalized.blocks.findIndex(item => item.kind === 'chat'));
 });
 
 test('drops the legacy macro wrapper fields', () => {
@@ -234,11 +269,31 @@ test('drops the legacy macro wrapper fields', () => {
   assert.equal('macroMessage' in imported, false);
 });
 
-test('places the group field before the persona field in a new builder', () => {
+test('merges a legacy group preamble block into the characters before text', () => {
+  const normalize = enabled => shared.normalizeContextDocument({
+    blocks: [
+      { kind: 'group-preamble', enabled, role: 'system', text: 'Preamble.' },
+      { kind: shared.GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', before: '<Outer>', itemBefore: '<Item>' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const enabledBlock = normalize(true).blocks.find(block => block.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.equal(enabledBlock.before, '<Group>\nPreamble.\n\n<Outer>');
+  assert.equal(enabledBlock.itemBefore, '<Item>');
+  assert.equal(normalize(true).blocks.some(block => block.kind === 'group-preamble'), false);
+
+  const disabledBlock = normalize(false).blocks.find(block => block.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.equal(disabledBlock.before, '<Outer>');
+});
+
+test('places the group chat characters before the persona field in a new builder', () => {
   const context = shared.createDefaultContext();
-  const groupIndex = context.blocks.findIndex(block => block.field === shared.GROUP_FIELD_ID);
+  const groupIndex = context.blocks.findIndex(block => block.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
   const personaIndex = context.blocks.findIndex(block => block.field === 'persona');
+  const group = context.blocks[groupIndex];
   assert.ok(groupIndex >= 0);
+  assert.equal(group.before, shared.DEFAULT_GROUP_CHARACTERS_BEFORE);
   assert.ok(personaIndex > groupIndex);
 });
 

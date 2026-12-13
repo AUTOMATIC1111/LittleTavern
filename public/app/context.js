@@ -1,7 +1,6 @@
 import { api as httpApi } from '../http.js';
 import {
   CORE_BLOCK_DEFINITIONS,
-  DEFAULT_GROUP_CHARACTER_MESSAGE,
   DEFAULT_LOREBOOK_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
@@ -128,9 +127,6 @@ export const contextMethods = {
     if (!context.lorebookMessage || typeof context.lorebookMessage !== 'object') {
       context.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
     }
-    if (!context.groupCharacterMessage || typeof context.groupCharacterMessage !== 'object') {
-      context.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
-    }
     if (!context.prompts || typeof context.prompts !== 'object') {
       context.prompts = {};
     }
@@ -205,6 +201,11 @@ export const contextMethods = {
       let insertAt;
       if (definition.place === 'start') insertAt = 0;
       else if (definition.place === 'afterFirst') insertAt = Math.min(1, context.blocks.length);
+      else if (definition.place === 'end') insertAt = context.blocks.length;
+      else if (definition.place === 'beforeKind') {
+        const target = context.blocks.findIndex(block => block.kind === definition.beforeKind || block.field === definition.beforeKind);
+        insertAt = target === -1 ? (inputIndex === -1 ? context.blocks.length : inputIndex) : target;
+      }
       else insertAt = inputIndex === -1 ? context.blocks.length : inputIndex;
       let id = definition.id;
       let counter = 2;
@@ -311,6 +312,21 @@ export const contextMethods = {
     } catch (error) {
       console.error(`Context block status failed for ${block.kind}`, error);
       return '';
+    }
+  },
+  contextBlockMuted(block) {
+    const definition = this.contextBlockDefinition(block?.kind);
+    if (!definition || typeof definition.muted !== 'function') return false;
+    try {
+      return definition.muted({
+        mode: 'generation',
+        chat: this.chatInfo(),
+        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
+        userName: this.activeUserName
+      }) === true;
+    } catch (error) {
+      console.error(`Context block mute failed for ${block.kind}`, error);
+      return false;
     }
   },
   contextBlockVisible(block) {
@@ -634,10 +650,6 @@ export const contextMethods = {
     if (!this.contextDoc) return;
     this.contextDoc.lorebookMessage = { ...DEFAULT_LOREBOOK_MESSAGE };
   },
-  resetGroupCharacterMessage() {
-    if (!this.contextDoc) return;
-    this.contextDoc.groupCharacterMessage = { ...DEFAULT_GROUP_CHARACTER_MESSAGE };
-  },
   contextBaselineBlock(block) {
     return this.contextBaseline?.blocks?.find(item => item.id === block?.id) || null;
   },
@@ -686,12 +698,6 @@ export const contextMethods = {
   contextLorebookMessageChanged() {
     const saved = this.contextBaseline?.lorebookMessage;
     const current = this.contextDoc?.lorebookMessage;
-    if (!saved || !current) return true;
-    return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
-  },
-  contextGroupCharacterMessageChanged() {
-    const saved = this.contextBaseline?.groupCharacterMessage;
-    const current = this.contextDoc?.groupCharacterMessage;
     if (!saved || !current) return true;
     return saved.before !== current.before || saved.after !== current.after || saved.role !== current.role;
   },

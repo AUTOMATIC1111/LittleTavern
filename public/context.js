@@ -8,7 +8,11 @@ export const MAX_BLOCK_LABEL = 120;
 export const MAX_LIFECYCLE_TEXT = 50000;
 export const MAX_BLOCKS = 200;
 
-export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input', 'macros'];
+const LEGACY_GROUP_PREAMBLE_BLOCK_ID = 'group-preamble';
+export const GROUP_CHARACTERS_BLOCK_ID = 'group-characters';
+export const GROUP_SPEAKER_BLOCK_ID = 'group-speaker';
+
+export const BLOCK_KINDS = ['text', 'comment', 'field', 'chat', 'input', 'macros', GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID];
 export const BLOCK_ROLES = ['system', 'user', 'assistant'];
 
 export const ROLE_OPTIONS = [
@@ -30,7 +34,6 @@ export const FIELD_DEFINITIONS = [
   { id: 'character.post_history_instructions', label: 'Post-history instructions', description: 'Instructions from the character definition, sent where this section is placed.' },
   { id: 'lorebook.before_char', label: 'Lorebooks: before character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
   { id: 'lorebook.after_char', label: 'Lorebooks: after character', description: 'Activated lorebook entries placed at this position. Omitted when empty.' },
-  { id: GROUP_FIELD_ID, label: 'Group chat participants', description: 'Renders every group chat character definition, including the chat origin character. Used only in group chats.' },
   { id: 'persona', label: 'Persona description', description: 'Renders the persona fields using the character sections, in their order and before/after text.' }
 ];
 
@@ -55,10 +58,56 @@ export const DEFAULT_LOREBOOK_MESSAGE = Object.freeze({
   role: 'system'
 });
 
-export const DEFAULT_GROUP_CHARACTER_MESSAGE = Object.freeze({
-  before: '',
-  after: '',
-  role: 'system'
+export const DEFAULT_GROUP_CHARACTER_ITEM = Object.freeze({
+  label: 'Character',
+  before: '<Character name="{{char}}">\n',
+  after: '\n</Character>\n',
+  placeholder: 'Inserted character definition'
+});
+
+export const DEFAULT_GROUP_PREAMBLE_TEXT = 'This is a group chat with multiple characters: {{group}}. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character\'s speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for {{user}}.';
+
+export const DEFAULT_GROUP_CHARACTERS_BEFORE = `<Group>\n${DEFAULT_GROUP_PREAMBLE_TEXT}`;
+
+export const DEFAULT_GROUP_CHARACTERS_AFTER = '</Group>';
+
+export const DEFAULT_GROUP_CURRENT_SPEAKER_TEXT = 'Current speaker: {{speaker}}. Continue as {{speaker}} unless you switch with <speaker>.';
+
+function groupChatMuted(context) {
+  const characters = context?.chat?.characters;
+  return !Array.isArray(characters) || characters.length === 0;
+}
+
+export const GROUP_CHARACTERS_BLOCK_DEFINITION = Object.freeze({
+  id: GROUP_CHARACTERS_BLOCK_ID,
+  label: 'Group chat characters',
+  description: 'Every group chat character definition, including the chat origin character, with a shared group preamble. Rendered only in group chats.',
+  role: 'system',
+  text: '',
+  before: DEFAULT_GROUP_CHARACTERS_BEFORE,
+  after: DEFAULT_GROUP_CHARACTERS_AFTER,
+  item: DEFAULT_GROUP_CHARACTER_ITEM,
+  itemBefore: DEFAULT_GROUP_CHARACTER_ITEM.before,
+  itemAfter: DEFAULT_GROUP_CHARACTER_ITEM.after,
+  wrapper: true,
+  mergeText: true,
+  removable: false,
+  place: 'beforeKind',
+  beforeKind: 'chat',
+  order: 5,
+  muted: groupChatMuted
+});
+
+export const GROUP_SPEAKER_BLOCK_DEFINITION = Object.freeze({
+  id: GROUP_SPEAKER_BLOCK_ID,
+  label: 'Group chat current speaker',
+  description: 'Reminds the model who spoke last. Placeholder: {{speaker}}. Rendered only in group chats.',
+  role: 'system',
+  text: DEFAULT_GROUP_CURRENT_SPEAKER_TEXT,
+  removable: false,
+  place: 'end',
+  order: 20,
+  muted: groupChatMuted
 });
 
 export const DEFAULT_MACRO_DEFINITIONS_MESSAGE = Object.freeze({
@@ -107,7 +156,7 @@ export const MACRO_BLOCK_DEFINITION = Object.freeze({
   order: 0
 });
 
-export const CORE_BLOCK_DEFINITIONS = Object.freeze([MACRO_BLOCK_DEFINITION]);
+export const CORE_BLOCK_DEFINITIONS = Object.freeze([MACRO_BLOCK_DEFINITION, GROUP_CHARACTERS_BLOCK_DEFINITION, GROUP_SPEAKER_BLOCK_DEFINITION]);
 
 export function coreBlockDefinition(kind) {
   return CORE_BLOCK_DEFINITIONS.find(block => block.id === kind) || null;
@@ -125,18 +174,6 @@ export const DEFAULT_LIFECYCLE_PROMPTS = Object.freeze({
     description: 'Used when turning character fields and the first greeting into an image generation prompt.',
     role: 'system',
     text: 'Turn the following character description, personality, scenario, and first greeting into one concise image generation prompt. Describe the character appearance, face, hair, clothing, pose, framing, lighting, and art style. Do not mention emotions, expression, dialogue, or explanations. Output only the prompt.'
-  },
-  group_preamble: {
-    label: 'Group chat',
-    description: 'Added to group chat prompts. Placeholders: {{group}}, {{user}}.',
-    role: 'system',
-    text: 'This is a group chat with multiple characters: {{group}}. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character\'s speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for {{user}}.'
-  },
-  group_current_speaker: {
-    label: 'Group chat current speaker',
-    description: 'Added near the end of group chat prompts. Placeholder: {{speaker}}.',
-    role: 'system',
-    text: 'Current speaker: {{speaker}}. Continue as {{speaker}} unless you switch with <speaker>.'
   },
   impersonate: {
     label: 'Impersonate',
@@ -272,13 +309,19 @@ function normalizeLorebookMessage(input) {
   };
 }
 
-function normalizeGroupCharacterMessage(input) {
+function legacyGroupCharacterMessage(input) {
   const source = isPlainObject(input) ? input : {};
   return {
-    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : DEFAULT_GROUP_CHARACTER_MESSAGE.before,
-    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : DEFAULT_GROUP_CHARACTER_MESSAGE.after,
-    role: ROLE_IDS.has(source.role) ? source.role : DEFAULT_GROUP_CHARACTER_MESSAGE.role
+    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : '',
+    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : '',
+    role: ROLE_IDS.has(source.role) ? source.role : 'system'
   };
+}
+
+function legacyGroupPreamble(text) {
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('<Group>') ? trimmed : `<Group>\n${trimmed}`;
 }
 
 export function createDefaultContext() {
@@ -289,7 +332,6 @@ export function createDefaultContext() {
     version: CONTEXT_VERSION,
     systemMessage: { ...DEFAULT_SYSTEM_MESSAGE },
     lorebookMessage: { ...DEFAULT_LOREBOOK_MESSAGE },
-    groupCharacterMessage: { ...DEFAULT_GROUP_CHARACTER_MESSAGE },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT, reasoning: '' },
       { id: MACRO_BLOCK_ID, kind: MACRO_BLOCK_ID, enabled: true, role: MACRO_BLOCK_DEFINITION.role, label: '', field: '', before: MACRO_BLOCK_DEFINITION.before, after: MACRO_BLOCK_DEFINITION.after, text: '', reasoning: '', itemBefore: MACRO_BLOCK_DEFINITION.itemBefore, itemAfter: MACRO_BLOCK_DEFINITION.itemAfter },
@@ -297,12 +339,13 @@ export function createDefaultContext() {
       { id: 'description', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.description', before: '', after: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.personality', before: 'Personality: ', after: '', text: '' },
       { id: 'scenario', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.scenario', before: 'Scenario: ', after: '', text: '' },
-      { id: 'group', kind: 'field', enabled: true, role: 'user', label: '', field: GROUP_FIELD_ID, before: '', after: '', text: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: GROUP_CHARACTERS_BLOCK_DEFINITION.role, label: '', field: '', before: DEFAULT_GROUP_CHARACTERS_BEFORE, after: DEFAULT_GROUP_CHARACTERS_AFTER, text: '', reasoning: '', itemBefore: DEFAULT_GROUP_CHARACTER_ITEM.before, itemAfter: DEFAULT_GROUP_CHARACTER_ITEM.after },
       { id: 'persona', kind: 'field', enabled: true, role: 'user', label: '', field: 'persona', before: '', after: '', text: '' },
       { id: 'example-messages', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.mes_example', before: '', after: '', text: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', label: '', field: '', before: '', after: '', text: '' },
-      { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.post_history_instructions', before: '', after: '', text: '' }
+      { id: 'card-post-history', kind: 'field', enabled: true, role: 'user', label: '', field: 'character.post_history_instructions', before: '', after: '', text: '' },
+      { id: GROUP_SPEAKER_BLOCK_ID, kind: GROUP_SPEAKER_BLOCK_ID, enabled: true, role: GROUP_SPEAKER_BLOCK_DEFINITION.role, label: '', field: '', before: '', after: '', text: DEFAULT_GROUP_CURRENT_SPEAKER_TEXT, reasoning: '' }
     ].map(block => (
       block.kind === 'chat' || block.kind === 'input'
         ? block
@@ -321,6 +364,9 @@ function normalizeBlock(block, usedIds) {
     return normalizeBlock({ ...block, kind: 'text', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT }, usedIds);
   }
   if (kind === 'field' && block.field === 'character.name') return null;
+  if (kind === 'field' && block.field === GROUP_FIELD_ID) {
+    return normalizeBlock({ ...block, kind: GROUP_CHARACTERS_BLOCK_ID, field: '', role: 'system' }, usedIds);
+  }
   const role = kind === 'input' ? 'user' : (ROLE_IDS.has(block.role) ? block.role : 'system');
   const requestedField = typeof block.field === 'string' ? block.field : '';
   const mappedField = requestedField.startsWith('persona.') ? 'persona' : requestedField;
@@ -355,8 +401,7 @@ function normalizeBlock(block, usedIds) {
     normalized.before = '';
     normalized.after = '';
   }
-  if (extensionKind) {
-    normalized.field = '';
+  if (extensionKind || coreBlockDefinition(kind)?.item) {
     normalized.itemBefore = textValue(block.itemBefore, MAX_BLOCK_TEXT);
     normalized.itemAfter = textValue(block.itemAfter, MAX_BLOCK_TEXT);
   }
@@ -368,7 +413,7 @@ function normalizeBlock(block, usedIds) {
     normalized.itemAfter = textValue(block.itemAfter, MAX_BLOCK_TEXT);
   }
   if (kind !== 'text') normalized.reasoning = '';
-  if (extensionKind || kind === MACRO_BLOCK_ID) {
+  if (extensionKind || coreBlockDefinition(kind)) {
     for (const key of ['text', 'before', 'after', 'itemBefore', 'itemAfter']) {
       if (typeof block[key] !== 'string') delete normalized[key];
     }
@@ -382,11 +427,29 @@ function normalizeBlock(block, usedIds) {
 
 export function normalizeContextDocument(input) {
   const source = isPlainObject(input) ? input : {};
+  const legacyGroupCharacters = legacyGroupCharacterMessage(source.groupCharacterMessage);
+  let legacyPreamble = null;
+  let sourceBlocks = null;
+  if (Array.isArray(source.blocks)) {
+    sourceBlocks = [];
+    for (const block of source.blocks) {
+      if (block?.kind === LEGACY_GROUP_PREAMBLE_BLOCK_ID) {
+        if (!legacyPreamble) {
+          legacyPreamble = {
+            text: typeof block.text === 'string' ? block.text : DEFAULT_GROUP_PREAMBLE_TEXT,
+            enabled: block.enabled !== false
+          };
+        }
+        continue;
+      }
+      sourceBlocks.push(block);
+    }
+  }
   const usedIds = new Set();
   let blocks = [];
 
-  if (Array.isArray(source.blocks)) {
-    for (const block of source.blocks.slice(0, MAX_BLOCKS)) {
+  if (sourceBlocks) {
+    for (const block of sourceBlocks.slice(0, MAX_BLOCKS)) {
       const normalized = normalizeBlock(block, usedIds);
       if (normalized) blocks.push(normalized);
     }
@@ -437,19 +500,59 @@ export function normalizeContextDocument(input) {
   if (inputBlock) inputBlock.enabled = true;
 
   let personaSeen = false;
-  let groupSeen = false;
+  let groupCharactersSeen = false;
   blocks = blocks.filter(block => {
+    if (block.kind === GROUP_CHARACTERS_BLOCK_ID) {
+      if (groupCharactersSeen) return false;
+      groupCharactersSeen = true;
+      return true;
+    }
     if (block.kind !== 'field') return true;
     if (block.field === 'persona') {
       if (personaSeen) return false;
       personaSeen = true;
     }
-    if (block.field === GROUP_FIELD_ID) {
-      if (groupSeen) return false;
-      groupSeen = true;
-    }
     return true;
   });
+
+  const legacyPreambleBefore = legacyPreamble ? (legacyPreamble.enabled ? legacyGroupPreamble(legacyPreamble.text) : '') : null;
+  const legacyItemBefore = legacyGroupCharacters.before || DEFAULT_GROUP_CHARACTER_ITEM.before;
+  const legacyItemAfter = legacyGroupCharacters.after || DEFAULT_GROUP_CHARACTER_ITEM.after;
+  const groupCharactersBlock = blocks.find(block => block.kind === GROUP_CHARACTERS_BLOCK_ID);
+  if (groupCharactersBlock) {
+    const hadItemBefore = typeof groupCharactersBlock.itemBefore === 'string';
+    const hadItemAfter = typeof groupCharactersBlock.itemAfter === 'string';
+    if (!hadItemBefore || !groupCharactersBlock.itemBefore) groupCharactersBlock.itemBefore = legacyItemBefore;
+    if (!hadItemAfter || !groupCharactersBlock.itemAfter) groupCharactersBlock.itemAfter = legacyItemAfter;
+    if (!hadItemBefore && !hadItemAfter && legacyGroupCharacters.role !== 'system') {
+      groupCharactersBlock.role = legacyGroupCharacters.role;
+    }
+    if (legacyPreamble) {
+      const currentBefore = typeof groupCharactersBlock.before === 'string' ? groupCharactersBlock.before : '';
+      groupCharactersBlock.before = [legacyPreambleBefore, currentBefore].filter(Boolean).join('\n\n');
+    }
+  } else if (legacyGroupCharacters.before || legacyGroupCharacters.after || legacyGroupCharacters.role !== 'system' || legacyPreamble) {
+    const insertAt = blocks.findIndex(block => block.kind === 'chat');
+    const insertBefore = legacyPreamble
+      ? legacyPreambleBefore
+      : DEFAULT_GROUP_CHARACTERS_BEFORE;
+    blocks.splice(insertAt === -1 ? blocks.length : insertAt, 0, {
+      id: uniqueId(GROUP_CHARACTERS_BLOCK_ID, usedIds),
+      kind: GROUP_CHARACTERS_BLOCK_ID,
+      enabled: true,
+      role: legacyGroupCharacters.role,
+      label: '',
+      field: '',
+      before: insertBefore,
+      after: DEFAULT_GROUP_CHARACTERS_AFTER,
+      text: '',
+      itemBefore: legacyItemBefore,
+      itemAfter: legacyItemAfter,
+      depth: 0,
+      depthEnabled: false,
+      requires: ''
+    });
+  }
 
   const prompts = {};
   const sourcePrompts = isPlainObject(source.prompts) ? source.prompts : {};
@@ -485,7 +588,6 @@ export function normalizeContextDocument(input) {
     version: CONTEXT_VERSION,
     systemMessage: normalizeSystemMessage(source.systemMessage),
     lorebookMessage: normalizeLorebookMessage(source.lorebookMessage),
-    groupCharacterMessage: normalizeGroupCharacterMessage(source.groupCharacterMessage),
     blocks,
     prompts
   };
@@ -521,7 +623,6 @@ export function serializeContextTemplate(context, name = '') {
     version: CONTEXT_VERSION,
     systemMessage: normalized.systemMessage,
     lorebookMessage: normalized.lorebookMessage,
-    groupCharacterMessage: normalized.groupCharacterMessage,
     blocks: normalized.blocks,
     prompts: normalized.prompts
   };
@@ -622,7 +723,6 @@ export function fieldValue(fieldId, character, userName, persona, run) {
 }
 
 export function fieldCategory(fieldId) {
-  if (fieldId === GROUP_FIELD_ID) return 'group';
   return String(fieldId ?? '').startsWith('persona') ? 'persona' : 'card';
 }
 

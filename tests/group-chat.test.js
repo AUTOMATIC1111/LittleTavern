@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { createDefaultContext, EMPTY_CONTINUATION_PROMPT, normalizeContextDocument } from '../public/context.js';
+import { createDefaultContext, EMPTY_CONTINUATION_PROMPT, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, normalizeContextDocument } from '../public/context.js';
 import {
   registerSpeakerTool,
   resolveSpeaker,
@@ -162,7 +162,7 @@ test('builds group definitions and per-speaker character macros', () => {
   );
   const system = built.messages.filter(message => message.role === 'system').map(message => message.content).join('\n');
   assert.ok(system.includes('This is a group chat'));
-  assert.ok(system.includes('Character: Bob'));
+  assert.ok(system.includes('Character name="Bob"'));
   assert.ok(system.includes('Bob is Bob.'));
     const assistant = built.messages[built.messages.length - 1];
   assert.equal(assistant.role, 'assistant');
@@ -759,7 +759,7 @@ test('generates in a group with the current speaker and group definitions', asyn
     const request = harness.request('POST', '/api/generate');
     const systemText = request.json.messages.map(message => typeof message.content === 'string' ? message.content : '').join('\n');
     assert.ok(systemText.includes('This is a group chat'));
-    assert.ok(systemText.includes('Character: Bob'));
+    assert.ok(systemText.includes('Character name="Bob"'));
     assert.ok(systemText.includes('Current speaker: Bob'));
   } finally {
     await harness.dispose();
@@ -1438,7 +1438,7 @@ test('uses renamed character names while resolving older speaker tags', async ()
   }
 });
 
-test('renders the group field with every character and the group character wrapper', () => {
+test('renders the group characters block with every character and its item wrapper', () => {
   const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
   const cards = {
     alice: { id: 'alice', name: 'Alice', description: 'The host.' },
@@ -1448,15 +1448,13 @@ test('renders the group field with every character and the group character wrapp
     participants,
     primaryId: 'alice',
     cards,
-    preamble: { role: 'system', text: 'Custom group instructions.' },
-    characterMessage: { before: '<GC>', after: '</GC>', role: 'user' },
     chain: speakerChain(messages, { participants })
   };
   const layout = {
     systemMessage: { before: '<System>', after: '</System>' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
-      { id: 'group', kind: 'field', enabled: true, role: 'user', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', before: '<Group>\nCustom group instructions.', after: '</Group>', text: '', itemBefore: '<GC>\n<Character name="{{char}}">\n', itemAfter: '\n</Character>\n</GC>' },
       { id: 'description', kind: 'field', enabled: true, role: 'user', field: 'character.description', before: '', after: '', label: '', text: '' },
       { id: 'persona', kind: 'field', enabled: true, role: 'user', field: 'persona', before: '', after: '', label: '', text: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
@@ -1466,9 +1464,9 @@ test('renders the group field with every character and the group character wrapp
   };
   const built = buildPromptWithSegments({ name: 'Alice', description: 'The host.' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const contents = built.messages.map(message => message.content);
-  assert.ok(contents.includes('Custom group instructions.'));
-  assert.ok(contents.includes('<GC>Character: Alice\nDescription: The host.</GC>'));
-  assert.ok(contents.includes('<GC>Character: Bob\nDescription: The guest.</GC>'));
+  assert.ok(contents.some(content => content.includes('Custom group instructions.')));
+  assert.ok(contents.some(content => content.includes('<GC>\n<Character name="Alice">\nDescription: The host.\n</Character>\n</GC>')));
+  assert.ok(contents.some(content => content.includes('<GC>\n<Character name="Bob">\nDescription: The guest.\n</Character>\n</GC>')));
   const text = contents.join('\n');
   assert.equal((text.match(/Description: The host\./g) || []).length, 1);
 });
@@ -1490,7 +1488,7 @@ test('merges adjacent group definitions into one system message', () => {
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: 'Identity.' },
-      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', after: '', text: '', itemBefore: '', itemAfter: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
     ],
@@ -1501,8 +1499,8 @@ test('merges adjacent group definitions into one system message', () => {
   assert.equal(systems.length, 1);
   assert.ok(systems[0].content.includes('Identity.'));
   assert.ok(systems[0].content.includes('This is a group chat'));
-  assert.ok(systems[0].content.includes('Character: Alice'));
-  assert.ok(systems[0].content.includes('Character: Bob'));
+  assert.ok(systems[0].content.includes('Character name="Alice"'));
+  assert.ok(systems[0].content.includes('Character name="Bob"'));
 });
 
 test('honors enabled, disabled, and deleted character blocks in group definitions', () => {
@@ -1530,7 +1528,7 @@ test('honors enabled, disabled, and deleted character blocks in group definition
       { id: 'description', kind: 'field', enabled: true, role: 'system', field: 'character.description', before: '', after: '', label: '', text: '' },
       { id: 'personality', kind: 'field', enabled: true, role: 'system', field: 'character.personality', before: '', after: '', label: '', text: '' },
       { id: 'scenario', kind: 'field', enabled: false, role: 'system', field: 'character.scenario', before: '', after: '', label: '', text: '' },
-      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '', itemBefore: '', itemAfter: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
     ],
@@ -1563,7 +1561,7 @@ test('renders group post-history instructions at their block instead of in defin
     systemMessage: { before: '', after: '' },
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
-      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', before: '', after: '', text: '', itemBefore: '', itemAfter: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' },
       { id: 'post-history', kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions', before: '', after: '', label: '', text: '' }
@@ -1579,30 +1577,29 @@ test('renders group post-history instructions at their block instead of in defin
   assert.equal(built.messages[built.messages.length - 1], postHistory[0]);
 });
 
-test('respects an empty group preamble but keeps the default when it is omitted', () => {
+test('uses the default group preamble as the characters block before text and an empty text suppresses it', () => {
   const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
-  const layout = {
-    systemMessage: { before: '', after: '' },
-    lorebookMessage: { before: '', after: '', role: 'system' },
-    blocks: [
-      { id: 'group', kind: 'field', enabled: true, role: 'system', field: 'group', before: '', after: '', label: '', text: '' },
-      { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
-      { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
-    ],
-    prompts: {}
-  };
-  const build = preamble => {
+  const build = before => {
+    const layout = {
+      systemMessage: { before: '', after: '' },
+      lorebookMessage: { before: '', after: '', role: 'system' },
+      blocks: [
+        { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', before, after: '', text: '', itemBefore: '', itemAfter: '' },
+        { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
+        { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
+      ],
+      prompts: {}
+    };
     const group = {
       participants,
       primaryId: 'alice',
       cards: {},
-      preamble,
       chain: speakerChain(messages, { participants })
     };
     return buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   };
 
-  const empty = build({ role: 'system', text: '' });
+  const empty = build('');
   const emptyText = empty.messages.map(message => message.content).join('\n');
   assert.ok(!emptyText.includes('This is a group chat'));
 
@@ -1611,7 +1608,72 @@ test('respects an empty group preamble but keeps the default when it is omitted'
   assert.ok(omittedText.includes('This is a group chat'));
 });
 
-test('falls back to the group field right before chat history when it is missing', () => {
+test('renders the group characters before text and current speaker at their block positions', () => {
+  const messages = [
+    { name: 'Master', is_user: true, mes: 'Hi.' }
+  ];
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {},
+    currentSpeaker: 'Bob',
+    chain: speakerChain(messages, { participants })
+  };
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'text', role: 'system', text: 'Identity.' },
+      { kind: 'chat', enabled: true },
+      { kind: GROUP_SPEAKER_BLOCK_ID, enabled: true, role: 'system', text: 'Speaking: {{speaker}}.' },
+      { kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', before: 'Group: {{group}}.' },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
+  const contents = built.messages.map(message => message.content);
+  const historyIndex = contents.indexOf('Hi.');
+  const speakerIndex = contents.findIndex(content => typeof content === 'string' && content.includes('Speaking: Bob.'));
+  const preambleIndex = contents.findIndex(content => typeof content === 'string' && content.includes('Group: Alice, Bob, Cara.'));
+  assert.ok(historyIndex >= 0);
+  assert.ok(speakerIndex > historyIndex);
+  assert.ok(preambleIndex > speakerIndex);
+});
+
+test('appends the current speaker when its block is missing and skips group blocks outside group chats', () => {
+  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {},
+    currentSpeaker: 'Bob',
+    chain: speakerChain(messages, { participants })
+  };
+  const layout = normalizeContextDocument({
+    blocks: [
+      { kind: 'text', role: 'system', text: 'Identity.' },
+      { kind: 'field', enabled: true, role: 'user', field: 'character.description' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
+  const contents = built.messages.map(message => message.content);
+  assert.ok(String(contents[contents.length - 1]).includes('Current speaker: Bob. Continue as Bob unless you switch with <speaker>.'));
+
+  const soloLayout = normalizeContextDocument({
+    blocks: [
+      { kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', before: 'Group only.' },
+      { kind: GROUP_SPEAKER_BLOCK_ID, enabled: true, role: 'system', text: 'Speaker only.' },
+      { kind: 'chat', enabled: true },
+      { kind: 'input', enabled: true, role: 'user' }
+    ]
+  });
+  const solo = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { layout: soloLayout, merge: KEEP_MERGE });
+  const soloText = solo.messages.map(message => message.content).join('\n');
+  assert.ok(!soloText.includes('Group only.'));
+  assert.ok(!soloText.includes('Speaker only.'));
+});
+
+test('falls back to the group characters right before chat history when they are missing', () => {
   const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
   const group = {
     participants,
@@ -1620,8 +1682,6 @@ test('falls back to the group field right before chat history when it is missing
       alice: { id: 'alice', name: 'Alice', description: 'The host.' },
       bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
     },
-    preamble: { role: 'system', text: 'Group instructions.' },
-    characterMessage: { before: '', after: '', role: 'system' },
     chain: speakerChain(messages, { participants })
   };
   const layout = {
@@ -1636,12 +1696,12 @@ test('falls back to the group field right before chat history when it is missing
   };
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const contents = built.messages.map(message => message.content);
-  const groupIndex = contents.indexOf('Group instructions.');
+  const groupIndex = contents.findIndex(content => content.includes('This is a group chat'));
   const historyIndex = contents.indexOf('Hi.');
   assert.ok(groupIndex >= 0);
   assert.ok(historyIndex > groupIndex);
-  assert.ok(contents.some(content => content.includes('Character: Alice')));
-  assert.ok(contents.some(content => content.includes('Character: Bob')));
+  assert.ok(contents.some(content => content.includes('Character name="Alice"')));
+  assert.ok(contents.some(content => content.includes('Character name="Bob"')));
 });
 
 test('uses editable group prompt overrides and wrapper settings', async () => {
@@ -1665,9 +1725,12 @@ test('uses editable group prompt overrides and wrapper settings', async () => {
       bob: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, description: 'The guest.' }
     };
     app.contextDoc = createDefaultContext();
-    app.contextDoc.groupCharacterMessage = { before: '<GC>', after: '</GC>', role: 'user' };
-    app.contextDoc.prompts.group_preamble = { enabled: true, role: 'system', text: 'Custom group: {{group}}.' };
-    app.contextDoc.prompts.group_current_speaker = { enabled: true, role: 'system', text: 'Next speaker: {{speaker}}.' };
+    const groupCharacters = app.contextDoc.blocks.find(block => block.kind === GROUP_CHARACTERS_BLOCK_ID);
+    groupCharacters.before = 'Custom group: {{group}}.';
+    groupCharacters.itemBefore = '<GC>\n<Character name="{{char}}">\n';
+    groupCharacters.itemAfter = '\n</Character>\n</GC>';
+    groupCharacters.role = 'user';
+    app.contextDoc.blocks.find(block => block.kind === GROUP_SPEAKER_BLOCK_ID).text = 'Next speaker: {{speaker}}.';
     app.messages = [
       { name: 'Bob', is_user: false, mes: '<speaker>Bob</speaker> Bob was here.' },
       { name: 'Master', is_user: true, mes: 'Hi.' }
@@ -1676,8 +1739,8 @@ test('uses editable group prompt overrides and wrapper settings', async () => {
     const text = built.messages.map(message => message.content).join('\n');
     assert.ok(text.includes('Custom group: Alice, Bob.'));
     assert.ok(text.includes('Next speaker: Bob.'));
-    assert.ok(text.includes('<GC>Character: Alice'));
-    assert.ok(text.includes('<GC>Character: Bob'));
+    assert.ok(text.includes('<GC>\n<Character name="Alice">'));
+    assert.ok(text.includes('<GC>\n<Character name="Bob">'));
   } finally {
     await harness.dispose();
   }

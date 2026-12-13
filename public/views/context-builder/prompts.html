@@ -50,8 +50,7 @@
       <textarea v-autosize v-model="contextDoc.systemMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
     </div>
   </article>
-  <article v-if="contextDoc.lorebookMessage" class="context-prompt" :class="{ 'changed-field': contextLorebookMessageChanged() }">
-    <div class="context-handle" aria-hidden="true"></div>
+  <article v-if="contextDoc.lorebookMessage" class="context-prompt" :class="{ 'changed-field': contextLorebookMessageChanged() }">    <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook message</span>
@@ -67,25 +66,6 @@
       <textarea v-autosize v-model="contextDoc.lorebookMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
       <div class="context-system-message-label">Combined lorebook entries</div>
       <textarea v-autosize v-model="contextDoc.lorebookMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
-    </div>
-  </article>
-  <article v-if="contextDoc.groupCharacterMessage" class="context-prompt" :class="{ 'changed-field': contextGroupCharacterMessageChanged() }">
-    <div class="context-handle" aria-hidden="true"></div>
-    <div class="context-prompt-main">
-      <div class="context-prompt-head">
-        <span class="context-prompt-title" title="Wraps each group chat character definition. Every character is sent as its own block.">Group character</span>
-        <span class="spacer"></span>
-        <segmented-control v-model="contextDoc.groupCharacterMessage.role" :options="contextRoleOptions" label="Group character role" title="Role used for each group character definition" small></segmented-control>
-        <icon-button
-          icon="icon-delete"
-          label="Reset to default"
-          class="is-sm is-bordered is-danger context-remove"
-          @click="resetGroupCharacterMessage"
-        ></icon-button>
-      </div>
-      <textarea v-autosize v-model="contextDoc.groupCharacterMessage.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
-      <div class="context-system-message-label">Single character definition</div>
-      <textarea v-autosize v-model="contextDoc.groupCharacterMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
     </div>
   </article>
   <extension-anchor name="context.prompts.after"></extension-anchor>

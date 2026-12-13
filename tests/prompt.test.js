@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
-import { GROUP_FIELD_ID, INLINE_DEFINITIONS_FIELD_ID, createDefaultContext, normalizeContextDocument } from '../public/context.js';
+import { GROUP_CHARACTERS_BLOCK_ID, INLINE_DEFINITIONS_FIELD_ID, createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
 const TOP_MERGE = { adjacent: 'merge', system: 'top' };
@@ -484,11 +484,11 @@ test('omits group inline definitions when their field is disabled', () => {
   assert.equal(built.messages[built.messages.length - 1].content, 'Hi.');
 });
 
-test('omits the group field when its block is disabled', () => {
+test('omits group characters when their block is disabled', () => {
   const layout = normalizeContextDocument({
     blocks: [
       { kind: 'text', enabled: true, role: 'system', text: 'Identity.' },
-      { kind: 'field', enabled: false, role: 'system', field: GROUP_FIELD_ID },
+      { kind: GROUP_CHARACTERS_BLOCK_ID, enabled: false, role: 'system' },
       { kind: 'chat', enabled: true },
       { kind: 'input', enabled: true, role: 'user' }
     ]
@@ -506,7 +506,7 @@ test('omits the group field when its block is disabled', () => {
 
   const text = built.messages.map(message => message.content).join('\n');
   assert.ok(!text.includes('This is a group chat'));
-  assert.ok(!text.includes('Character: Bob'));
+  assert.ok(!text.includes('Character name="Bob"'));
   assert.equal(built.messages[built.messages.length - 1].content, 'Hi.');
 });
 
