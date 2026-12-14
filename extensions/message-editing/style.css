@@ -8,7 +8,7 @@
 .message-edit-input,
 .reasoning-edit-input {
   width: 100%;
-  min-height: 6rem;
+  min-height: 0;
   max-height: none;
   margin: 0;
   padding: 0;
@@ -26,6 +26,7 @@
 .message-edit-input {
   font-size: 0.94rem;
   line-height: 1.55;
+  min-height: 1.55em;
   overflow-wrap: anywhere;
 }
 
@@ -33,7 +34,7 @@
   color: var(--muted);
   font-size: 0.85rem;
   line-height: 1.5;
-  min-height: 4rem;
+  min-height: 1.5em;
 }
 
 .message-edit-input:focus-visible,

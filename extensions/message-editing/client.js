@@ -465,7 +465,7 @@ export async function setup(api, extension) {
 
   const MessageEditor = {
     props: ['message', 'index', 'part', 'partIndex'],
-    template: `<textarea v-if="primary" class="message-edit-input" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    template: `<textarea v-if="primary" class="message-edit-input" rows="1" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
     computed: {
       hasPart() {
         return Number.isInteger(this.partIndex) && this.part?.type === 'text';
@@ -631,7 +631,7 @@ export async function setup(api, extension) {
 
   const ReasoningEditor = {
     props: ['message', 'index'],
-    template: `<textarea class="reasoning-edit-input" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
+    template: `<textarea class="reasoning-edit-input" rows="1" :value="draft" :disabled="saving" @input="onInput" aria-label="Edit reasoning"></textarea>`,
     computed: {
       draft() {
         return state.reasoningDraft;
