@@ -83,6 +83,17 @@ export const appOptions = {
       user: null,
       users: [],
       newUserName: '',
+      newUserPassword: '',
+      newUserPasswordConfirm: '',
+      pendingProfileId: null,
+      profilePassword: '',
+      profileLoginError: '',
+      profileLoginBusy: false,
+      profilePasswordCurrent: '',
+      profilePasswordNew: '',
+      profilePasswordConfirm: '',
+      profilePasswordError: '',
+      profilePasswordBusy: false,
       characters: [],
       personas: [],
       characterSource: 'active',
@@ -300,6 +311,7 @@ export const appOptions = {
       ],
       settingsCategories: [
         { id: 'interface', group: 'main', label: 'User interface', keywords: 'appearance ui font scale custom css window color quote italic portrait full-size image character tabs chat token tokens count counting approximate backend use backend char character editor' },
+        { id: 'profile', group: 'main', label: 'Profile', keywords: 'profile account password lock login security session user' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
@@ -1212,20 +1224,56 @@ export const appOptions = {
     async createUser() {
       if (!this.newUserName) return;
       this.error = '';
+      if (this.newUserPassword !== this.newUserPasswordConfirm) {
+        this.error = 'Passwords do not match';
+        return;
+      }
       try {
-        await httpApi.createUser(this.newUserName);
+        await httpApi.createUser(this.newUserName, this.newUserPassword || undefined);
         window.location.reload();
       } catch (error) {
-        this.error = error.message;
+        this.error = error.serverMessage || error.message;
       }
     },
     async selectUser(profile) {
       this.error = '';
+      if (profile?.hasPassword) {
+        if (this.pendingProfileId !== profile.id) {
+          this.profilePassword = '';
+          this.profileLoginError = '';
+        }
+        this.pendingProfileId = profile.id;
+        return;
+      }
+      this.pendingProfileId = null;
       try {
         await httpApi.selectUser(profile.id);
         window.location.reload();
       } catch (error) {
-        this.error = error.message;
+        this.error = error.serverMessage || error.message;
+      }
+    },
+    cancelProfilePassword() {
+      this.pendingProfileId = null;
+      this.profilePassword = '';
+      this.profileLoginError = '';
+    },
+    async submitProfilePassword(profile) {
+      if (this.profileLoginBusy || !profile) return;
+      this.profileLoginError = '';
+      if (!this.profilePassword) {
+        this.profileLoginError = 'Password is required';
+        return;
+      }
+      this.profileLoginBusy = true;
+      try {
+        await httpApi.selectUser(profile.id, this.profilePassword);
+        window.location.reload();
+      } catch (error) {
+        this.profileLoginError = error.serverMessage || error.message;
+        this.profilePassword = '';
+      } finally {
+        this.profileLoginBusy = false;
       }
     },
     async switchProfile() {

@@ -4,6 +4,7 @@ import { requireLlmRequestType } from './llm-request-types.js';
 function requestFailure(method, path, message, status) {
   const error = new Error(`${method} ${path} failed: ${message}`);
   if (status) error.status = status;
+  error.serverMessage = String(message ?? '');
   return error;
 }
 
@@ -61,8 +62,11 @@ function encodedHeader(value) {
 export const api = {
   me: () => request('/api/me'),
   users: () => request('/api/users'),
-  createUser: name => jsonRequest('/api/users', 'POST', { name }),
-  selectUser: userId => jsonRequest('/api/users/select', 'POST', { userId }),
+  createUser: (name, password) => jsonRequest('/api/users', 'POST', password ? { name, password } : { name }),
+  selectUser: (userId, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { userId } : { userId, password }),
+  setPassword: password => jsonRequest('/api/me/password', 'PUT', { password }),
+  changePassword: (currentPassword, password) => jsonRequest('/api/me/password', 'PUT', { currentPassword, password }),
+  removePassword: currentPassword => jsonRequest('/api/me/password', 'DELETE', { currentPassword }),
   logout: () => jsonRequest('/api/users/select', 'DELETE'),
   characters: (options = {}) => request(collectionPath('/api/characters', options)),
   deletedCharacters: (options = {}) => request(collectionPath('/api/trash/characters', options)),

@@ -3,8 +3,8 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, ensureDefaultUser, findUser, listUsers, toPublicUser } from './lib/users.js';
-import { clearUserCookie, resolveUser, setUserCookie } from './lib/identity.js';
+import { createUser, ensureDefaultUser, getUserRecord, listUsers, toPublicUser, updateUserPassword, validatePassword, verifyUserPassword } from './lib/users.js';
+import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
 import {
@@ -112,6 +112,10 @@ import {
 const PORT = Number(process.env.PORT || 9123);
 const HOST = process.env.HOST || '127.0.0.1';
 const SECURE_COOKIES = process.env.SECURE_COOKIES === '1';
+const LOOPBACK_BIND = isLoopbackHostname(HOST);
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_WINDOW_MS = 30_000;
+const LOGIN_LOCKOUT_MS = 30_000;
 const PUBLIC_ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
@@ -244,6 +248,63 @@ async function requireUser(request, response) {
 }
 
 const activeControllers = new Set();
+const loginFailures = new Map();
+
+function requestHostAllowed(request) {
+  if (!LOOPBACK_BIND) return true;
+  const hostHeader = typeof request.headers.host === 'string' ? request.headers.host : '';
+  let hostUrl;
+  try {
+    hostUrl = new URL(`http://${hostHeader}`);
+  } catch {
+    return false;
+  }
+  if (hostUrl.username || hostUrl.password || !isLoopbackHostname(hostUrl.hostname)) return false;
+  const origin = request.headers.origin;
+  if (origin === undefined) return true;
+  try {
+    const originUrl = new URL(origin);
+    if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false;
+    return originUrl.host.toLowerCase() === hostUrl.host.toLowerCase()
+      && isLoopbackHostname(originUrl.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function loginRateKey(request, userId) {
+  return `${request.socket?.remoteAddress || ''}:${userId}`;
+}
+
+function reserveLoginAttempt(key, now = Date.now()) {
+  let entry = loginFailures.get(key);
+  if (entry && entry.lockedUntil) {
+    if (entry.lockedUntil > now) return entry.lockedUntil - now;
+    loginFailures.delete(key);
+    entry = null;
+  }
+  if (entry && now - entry.firstAt > LOGIN_WINDOW_MS) {
+    loginFailures.delete(key);
+    entry = null;
+  }
+  if (!entry) entry = { count: 0, firstAt: now, lockedUntil: 0 };
+  entry.count += 1;
+  if (entry.count >= LOGIN_MAX_FAILURES) entry.lockedUntil = now + LOGIN_LOCKOUT_MS;
+  loginFailures.set(key, entry);
+  if (loginFailures.size > 1000) {
+    for (const [candidate, value] of loginFailures) {
+      if (now - value.firstAt > LOGIN_WINDOW_MS && (!value.lockedUntil || value.lockedUntil <= now)) {
+        loginFailures.delete(candidate);
+      }
+      if (loginFailures.size <= 500) break;
+    }
+  }
+  return 0;
+}
+
+function clearLoginFailures(key) {
+  loginFailures.delete(key);
+}
 
 function createRequestController(response) {
   const controller = new AbortController();
@@ -1458,8 +1519,8 @@ async function handleApi(request, response, pathname) {
     if (!parsed.ok) return;
     const body = parsed.body;
     try {
-      const user = await createUser(body.name);
-      setUserCookie(response, user.id, SECURE_COOKIES);
+      const user = await createUser(body?.name, { password: body?.password });
+      await setUserCookie(response, user, SECURE_COOKIES);
       sendJson(response, 201, { user });
     } catch (error) {
       sendJson(response, 400, { error: error.message });
@@ -1471,13 +1532,28 @@ async function handleApi(request, response, pathname) {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
     const body = parsed.body;
-    const user = await findUser(body.userId);
-    if (!user) {
+    const record = await getUserRecord(body?.userId);
+    if (!record) {
       sendJson(response, 404, { error: 'Unknown user' });
       return;
     }
-    setUserCookie(response, user.id, SECURE_COOKIES);
-    sendJson(response, 200, { user: toPublicUser(user) });
+    if (record.password) {
+      const key = loginRateKey(request, record.id);
+      const remaining = reserveLoginAttempt(key);
+      if (remaining > 0) {
+        response.setHeader('Retry-After', String(Math.ceil(remaining / 1000)));
+        sendJson(response, 429, { error: 'Too many attempts. Try again later.' });
+        return;
+      }
+      const accepted = typeof body?.password === 'string' && await verifyUserPassword(record, body.password);
+      if (!accepted) {
+        sendJson(response, 401, { error: 'Incorrect password' });
+        return;
+      }
+      clearLoginFailures(key);
+    }
+    await setUserCookie(response, record, SECURE_COOKIES);
+    sendJson(response, 200, { user: toPublicUser(record) });
     return;
   }
 
@@ -1490,7 +1566,38 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'GET' && pathname === '/api/me') {
     const user = await resolveUser(request);
     if (!user && request.headers.cookie) clearUserCookie(response);
-    sendJson(response, 200, { user: user ? toPublicUser(user) : null });
+    sendJson(response, 200, { user: user || null });
+    return;
+  }
+
+  if (request.method === 'PUT' && pathname === '/api/me/password') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    try {
+      validatePassword(parsed.body?.password);
+      const updated = await updateUserPassword(user.id, parsed.body.currentPassword, parsed.body.password);
+      await setUserCookie(response, updated, SECURE_COOKIES);
+      sendJson(response, 200, { user: toPublicUser(updated) });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
+    return;
+  }
+
+  if (request.method === 'DELETE' && pathname === '/api/me/password') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    try {
+      const updated = await updateUserPassword(user.id, parsed.body.currentPassword, null);
+      await setUserCookie(response, updated, SECURE_COOKIES);
+      sendJson(response, 200, { user: toPublicUser(updated) });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
     return;
   }
 
@@ -1894,6 +2001,10 @@ async function handleApi(request, response, pathname) {
 
 const server = http.createServer(async (request, response) => {
   try {
+    if (!requestHostAllowed(request)) {
+      sendJson(response, 403, { error: 'Host is not allowed' });
+      return;
+    }
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/styles/style.css') {
       await serveStyles(request, response);

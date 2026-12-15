@@ -1099,3 +1099,279 @@ test('serves the bookquotes author, passage, and refresh routes', async () => {
     await fs.rm(booksRoot, { recursive: true, force: true });
   }
 });
+
+test('rejects non-loopback hosts and mismatched origins on the default bind', async () => {
+  await withServer(async server => {
+    const rejected = await new Promise((resolve, reject) => {
+      const request = http.request({
+        host: '127.0.0.1',
+        port: server.port,
+        path: '/api/health',
+        headers: { host: 'evil.example:9123' }
+      }, response => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode));
+      });
+      request.on('error', reject);
+      request.end();
+    });
+    assert.equal(rejected, 403);
+
+    const badOrigin = await api(server, '/api/health', { headers: { origin: 'http://evil.example' } });
+    assert.equal(badOrigin.status, 403);
+
+    const goodOrigin = await api(server, '/api/health', {
+      headers: { origin: `http://127.0.0.1:${server.port}` }
+    });
+    assert.equal(goodOrigin.status, 200);
+  });
+});
+
+test('requires passwords for protected profiles and signs session cookies', async () => {
+  await withServer(async server => {
+    const locked = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Locked', password: 'secret' }
+    });
+    assert.equal(locked.status, 201);
+    assert.equal(locked.json.user.hasPassword, true);
+    assert.equal('password' in locked.json.user, false);
+
+    const listed = await api(server, '/api/users');
+    const profile = listed.json.users.find(item => item.id === locked.json.user.id);
+    assert.equal(profile.hasPassword, true);
+    assert.equal('password' in profile, false);
+    assert.equal(JSON.stringify(listed.json).includes('scrypt'), false);
+
+    const me = await api(server, '/api/me', { cookie: locked.cookie });
+    assert.equal(me.status, 200);
+    assert.equal(me.json.user.name, 'Locked');
+    assert.equal(me.json.user.hasPassword, true);
+
+    const forged = await api(server, '/api/ui-settings', {
+      cookie: `tavern_user=${locked.json.user.id}`
+    });
+    assert.equal(forged.status, 401);
+
+    const token = decodeURIComponent(locked.cookie.slice(locked.cookie.indexOf('=') + 1));
+    const tampered = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+    const tamperedMe = await api(server, '/api/me', {
+      cookie: `tavern_user=${encodeURIComponent(tampered)}`
+    });
+    assert.equal(tamperedMe.status, 200);
+    assert.equal(tamperedMe.json.user, null);
+    assert.match(tamperedMe.setCookie, /Max-Age=0/);
+
+    const wrong = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId: locked.json.user.id, password: 'wrong' }
+    });
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.json.error, 'Incorrect password');
+
+    const missing = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId: locked.json.user.id }
+    });
+    assert.equal(missing.status, 401);
+    assert.equal(missing.json.error, 'Incorrect password');
+
+    const selected = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId: locked.json.user.id, password: 'secret' }
+    });
+    assert.equal(selected.status, 200);
+    assert.ok(selected.cookie);
+    assert.equal(selected.json.user.hasPassword, true);
+
+    const open = await api(server, '/api/users', { method: 'POST', body: { name: 'Open' } });
+    assert.equal(open.status, 201);
+    assert.equal(open.json.user.hasPassword, false);
+    const openSelect = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId: open.json.user.id }
+    });
+    assert.equal(openSelect.status, 200);
+    assert.ok(openSelect.cookie);
+  });
+});
+
+test('changes and removes profile passwords and invalidates other sessions', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Rotating', password: 'first' }
+    });
+    assert.equal(created.status, 201);
+    const userId = created.json.user.id;
+    const secondSession = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'first' }
+    });
+    assert.equal(secondSession.status, 200);
+
+    const wrongCurrent = await api(server, '/api/me/password', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { currentPassword: 'nope', password: 'second' }
+    });
+    assert.equal(wrongCurrent.status, 401);
+    assert.equal(wrongCurrent.json.error, 'Current password is incorrect');
+
+    const nullPassword = await api(server, '/api/me/password', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { currentPassword: 'first', password: null }
+    });
+    assert.equal(nullPassword.status, 400);
+
+    const changed = await api(server, '/api/me/password', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { currentPassword: 'first', password: 'second' }
+    });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.json.user.hasPassword, true);
+    assert.ok(changed.cookie);
+    assert.notEqual(changed.cookie, created.cookie);
+
+    const oldSession = await api(server, '/api/me', { cookie: secondSession.cookie });
+    assert.equal(oldSession.status, 200);
+    assert.equal(oldSession.json.user, null);
+
+    const currentSession = await api(server, '/api/me', { cookie: changed.cookie });
+    assert.equal(currentSession.status, 200);
+    assert.equal(currentSession.json.user.name, 'Rotating');
+
+    const oldPassword = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'first' }
+    });
+    assert.equal(oldPassword.status, 401);
+    const newPassword = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'second' }
+    });
+    assert.equal(newPassword.status, 200);
+
+    const removeWrong = await api(server, '/api/me/password', {
+      method: 'DELETE',
+      cookie: changed.cookie,
+      body: { currentPassword: 'first' }
+    });
+    assert.equal(removeWrong.status, 401);
+    const removed = await api(server, '/api/me/password', {
+      method: 'DELETE',
+      cookie: changed.cookie,
+      body: { currentPassword: 'second' }
+    });
+    assert.equal(removed.status, 200);
+    assert.equal(removed.json.user.hasPassword, false);
+    assert.ok(removed.cookie);
+
+    const afterRemoval = await api(server, '/api/me', { cookie: removed.cookie });
+    assert.equal(afterRemoval.status, 200);
+    assert.equal(afterRemoval.json.user.name, 'Rotating');
+
+    const openSelect = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId }
+    });
+    assert.equal(openSelect.status, 200);
+
+    const removeAgain = await api(server, '/api/me/password', {
+      method: 'DELETE',
+      cookie: removed.cookie,
+      body: {}
+    });
+    assert.equal(removeAgain.status, 400);
+    assert.equal(removeAgain.json.error, 'No password is set');
+  });
+});
+
+test('rate limits repeated profile password failures', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Rate', password: 'secret' }
+    });
+    assert.equal(created.status, 201);
+    const userId = created.json.user.id;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await api(server, '/api/users/select', {
+        method: 'POST',
+        body: { userId, password: 'wrong' }
+      });
+      assert.equal(response.status, 401);
+    }
+    const locked = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'secret' }
+    });
+    assert.equal(locked.status, 429);
+    assert.match(locked.json.error, /Too many attempts/);
+  });
+});
+
+test('reserves login attempts before verifying concurrent passwords', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Burst', password: 'secret' }
+    });
+    assert.equal(created.status, 201);
+    const userId = created.json.user.id;
+    const responses = await Promise.all(Array.from({ length: 8 }, () => api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'wrong' }
+    })));
+    const statuses = responses.map(response => response.status).sort();
+    assert.deepEqual(statuses, [401, 401, 401, 401, 401, 429, 429, 429]);
+  });
+});
+
+test('rejects empty passwords when creating profiles', async () => {
+  await withServer(async server => {
+    const empty = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Empty', password: '' }
+    });
+    assert.equal(empty.status, 400);
+    assert.equal(empty.json.error, 'Password is required');
+    const listed = await api(server, '/api/users');
+    assert.equal(listed.json.users.some(item => item.name === 'Empty'), false);
+  });
+});
+
+test('serializes concurrent password changes against the current password', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Atomic', password: 'first' }
+    });
+    assert.equal(created.status, 201);
+    const userId = created.json.user.id;
+    const [left, right] = await Promise.all([
+      api(server, '/api/me/password', {
+        method: 'PUT',
+        cookie: created.cookie,
+        body: { currentPassword: 'first', password: 'second' }
+      }),
+      api(server, '/api/me/password', {
+        method: 'PUT',
+        cookie: created.cookie,
+        body: { currentPassword: 'first', password: 'third' }
+      })
+    ]);
+    assert.deepEqual([left.status, right.status].sort(), [200, 401]);
+    const second = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'second' }
+    });
+    const third = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId, password: 'third' }
+    });
+    assert.deepEqual([second.status, third.status].sort(), [200, 401]);
+  });
+});

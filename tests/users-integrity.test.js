@@ -39,3 +39,40 @@ test('rejects duplicate ids and handles', () => {
     /duplicate user handle/
   );
 });
+
+test('validates optional password records and session versions', () => {
+  assert.throws(
+    () => validateUserRegistry({ users: [{ ...user, password: 'plain text' }] }),
+    /users\[0\] has an invalid password record/
+  );
+  assert.throws(
+    () => validateUserRegistry({ users: [{ ...user, password: { algorithm: 'plain', salt: 'bad', hash: 'bad' } }] }),
+    /users\[0\] has an invalid password record/
+  );
+  assert.throws(
+    () => validateUserRegistry({ users: [{ ...user, sessionVersion: -1 }] }),
+    /users\[0\] has an invalid session version/
+  );
+});
+
+test('hashes passwords with scrypt and compares them safely', async () => {
+  const { createPasswordRecord, toPublicUser, verifyUserPassword } = await import('../lib/users.js');
+  const record = await createPasswordRecord('correct horse');
+  assert.equal(record.algorithm, 'scrypt');
+  assert.ok(record.salt);
+  assert.ok(record.hash);
+  assert.equal(JSON.stringify(record).includes('correct horse'), false);
+  assert.equal(await verifyUserPassword({ password: record }, 'correct horse'), true);
+  assert.equal(await verifyUserPassword({ password: record }, 'wrong horse'), false);
+  assert.equal(await verifyUserPassword({}, 'correct horse'), false);
+
+  const registry = { users: [{ ...user, password: record, sessionVersion: 2 }] };
+  assert.equal(validateUserRegistry(registry), registry);
+
+  const visible = toPublicUser({ ...user, password: record });
+  assert.equal(visible.hasPassword, true);
+  assert.equal('password' in visible, false);
+  assert.equal('salt' in visible, false);
+  assert.equal('hash' in visible, false);
+  assert.equal(toPublicUser(user).hasPassword, false);
+});

@@ -1,0 +1,27 @@
+<div v-if="settingsPanelRendered('profile')" v-show="settingsPanelShown('profile')" data-settings-category="profile" class="settings-options">
+  <settings-field label="Password">
+    <template #head>
+      <span class="muted">{{ user && user.hasPassword ? 'Password set' : 'No password set' }}</span>
+    </template>
+    <small>Profiles without a password open directly from the picker. Setting a password asks for it on this device and signs out other browsers.</small>
+    <form class="account-password-form" @submit.prevent="setProfilePassword">
+      <label v-if="user && user.hasPassword">
+        <span>Current password</span>
+        <input v-model="profilePasswordCurrent" type="password" maxlength="256" autocomplete="current-password" @input="clearProfilePasswordError">
+      </label>
+      <label>
+        <span>{{ user && user.hasPassword ? 'New password' : 'Password' }}</span>
+        <input v-model="profilePasswordNew" type="password" maxlength="256" autocomplete="new-password" @input="clearProfilePasswordError">
+      </label>
+      <label>
+        <span>Confirm password</span>
+        <input v-model="profilePasswordConfirm" type="password" maxlength="256" autocomplete="new-password" @input="clearProfilePasswordError">
+      </label>
+      <p v-if="profilePasswordError" class="error">{{ profilePasswordError }}</p>
+      <div class="profile-password-actions">
+        <button type="submit" class="btn btn-primary" :disabled="profilePasswordBusy || !profilePasswordNew || !profilePasswordConfirm || (user && user.hasPassword && !profilePasswordCurrent)">{{ user && user.hasPassword ? 'Change password' : 'Set password' }}</button>
+        <button v-if="user && user.hasPassword" type="button" class="btn btn-ghost" :disabled="profilePasswordBusy || !profilePasswordCurrent" @click="removeProfilePassword">Remove password</button>
+      </div>
+    </form>
+  </settings-field>
+</div>

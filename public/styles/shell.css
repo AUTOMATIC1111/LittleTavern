@@ -176,10 +176,24 @@
 .profile-chip {
   max-width: 16ch;
   overflow: hidden;
+  padding: 0;
+  background: transparent;
+  border: 0;
   color: var(--muted);
+  cursor: pointer;
+  font: inherit;
   font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.profile-chip:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.profile-chip:disabled {
+  opacity: var(--dim-control);
+  cursor: default;
 }
 
 .topbar-button {

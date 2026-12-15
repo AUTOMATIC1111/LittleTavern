@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createBrowserEnvironment, streamResponse } from './support/browser-environment.js';
+import { createBrowserEnvironment, jsonResponse, streamResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes } from './support/chat-fixture.js';
 import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
@@ -392,6 +392,124 @@ test('composer Enter sends on desktop and inserts a newline on touch', async () 
     app.composerEnter({ preventDefault: () => { prevented += 1; } });
     assert.equal(prevented, 1);
     assert.equal(sent, 1);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+
+test('prompts for passwords on protected profiles and creates protected profiles', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/users/select', request => {
+    if (request.json.password !== 'secret') return jsonResponse({ error: 'Incorrect password' }, { status: 401 });
+    return { user: { id: 'u1', name: 'Locked', hasPassword: true } };
+  });
+  env.route('POST', '/api/users', request => ({
+    user: { id: 'u2', name: request.json.name, hasPassword: true }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    const profile = { id: 'u1', name: 'Locked', hasPassword: true };
+    await app.selectUser(profile);
+    assert.equal(app.pendingProfileId, 'u1');
+    assert.equal(harness.requests('POST', '/api/users/select').length, 0);
+
+    app.profilePassword = 'wrong';
+    await app.submitProfilePassword(profile);
+    assert.equal(app.profileLoginError, 'Incorrect password');
+    assert.equal(app.profilePassword, '');
+    assert.equal(env.reloads(), 0);
+
+    app.profilePassword = 'secret';
+    await app.submitProfilePassword(profile);
+    assert.equal(harness.requests('POST', '/api/users/select').at(-1).json.password, 'secret');
+    assert.equal(env.reloads(), 1);
+
+    app.cancelProfilePassword();
+    assert.equal(app.pendingProfileId, null);
+
+    app.newUserName = 'New profile';
+    app.newUserPassword = 'first';
+    app.newUserPasswordConfirm = 'second';
+    await app.createUser();
+    assert.equal(app.error, 'Passwords do not match');
+    assert.equal(harness.requests('POST', '/api/users').length, 0);
+
+    app.newUserPasswordConfirm = 'first';
+    await app.createUser();
+    assert.equal(harness.request('POST', '/api/users').json.password, 'first');
+    assert.equal(env.reloads(), 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('sets, changes, and removes the profile password from settings', async () => {
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/me/password', () => ({
+    user: { id: 'u1', name: 'Master', hasPassword: true }
+  }));
+  env.route('DELETE', '/api/me/password', request => ({
+    user: { id: 'u1', name: 'Master', hasPassword: false },
+    currentPassword: request.json.currentPassword
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    app.user = { id: 'u1', name: 'Master', hasPassword: false };
+    assert.ok(app.settingsCategories.some(category => category.id === 'profile'));
+
+    app.profilePasswordNew = 'secret';
+    app.profilePasswordConfirm = 'other';
+    await app.setProfilePassword();
+    assert.equal(app.profilePasswordError, 'Passwords do not match');
+    assert.equal(harness.requests('PUT', '/api/me/password').length, 0);
+
+    app.profilePasswordConfirm = 'secret';
+    await app.setProfilePassword();
+    assert.deepEqual(harness.request('PUT', '/api/me/password').json, { password: 'secret' });
+    assert.equal(app.user.hasPassword, true);
+    assert.equal(app.profilePasswordNew, '');
+
+    app.profilePasswordCurrent = 'secret';
+    app.profilePasswordNew = 'next';
+    app.profilePasswordConfirm = 'next';
+    await app.setProfilePassword();
+    assert.deepEqual(harness.requests('PUT', '/api/me/password')[1].json, {
+      currentPassword: 'secret',
+      password: 'next'
+    });
+
+    app.profilePasswordCurrent = 'next';
+    await app.removeProfilePassword();
+    assert.deepEqual(harness.request('DELETE', '/api/me/password').json, { currentPassword: 'next' });
+    assert.equal(app.user.hasPassword, false);
+    assert.equal(app.profilePasswordError, '');
+
+    await app.openProfileSettings();
+    assert.equal(app.activeTab, 'settings');
+    assert.equal(app.settingsCategory, 'profile');
+
+    app.profilePasswordCurrent = 'draft-current';
+    app.profilePasswordNew = 'draft-new';
+    app.profilePasswordConfirm = 'draft-confirm';
+    app.profilePasswordError = 'draft-error';
+    app.selectSettingsCategory('interface');
+    assert.equal(app.profilePasswordCurrent, '');
+    assert.equal(app.profilePasswordNew, '');
+    assert.equal(app.profilePasswordConfirm, '');
+    assert.equal(app.profilePasswordError, '');
+
+    app.selectSettingsCategory('profile');
+    app.profilePasswordNew = 'draft-new';
+    app.profilePasswordConfirm = 'draft-confirm';
+    app.profilePasswordError = 'draft-error';
+    await app.selectTab('chat');
+    assert.equal(app.profilePasswordNew, '');
+    assert.equal(app.profilePasswordConfirm, '');
+    assert.equal(app.profilePasswordError, '');
+    assert.equal(app.activeTab, 'chat');
   } finally {
     await harness.dispose();
   }

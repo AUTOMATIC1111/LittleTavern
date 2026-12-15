@@ -25,7 +25,7 @@
       </div>
     </div>
     <div class="topbar-account">
-      <span class="profile-chip">{{ user.name }}</span>
+      <button type="button" class="profile-chip" title="Profile settings" aria-label="Open profile settings" :disabled="extensionBusy" @click="openProfileSettings">{{ user.name }}</button>
       <button type="button" class="selectable topbar-button" title="Log out" aria-label="Log out" :disabled="extensionBusy" @click="switchProfile">
         <span class="icon icon-switch" aria-hidden="true"></span>
       </button>
