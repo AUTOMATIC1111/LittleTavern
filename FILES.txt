@@ -53,8 +53,10 @@ lib/net.js: network error codes, HTTP URL validation, resettable timeout signals
 lib/providers.js: backend-driven OpenAI-compatible adapters, backend request URL and header preparation hooks, tool calls, token counting, logprobs, model listing, connection tests, per-connection prompt merge settings, default-model vision detection, normalized streaming with llama.cpp prompt progress events, per-request-type connection routing for generation, token counting, and vision, text completion continuation rendering, and reasoning marker splitting
 lib/llm-request-types.js: core request type catalog, merged core and manifest declarations with owner enablement, route persistence, request type validation, and provider deletion route cleanup
 lib/logprobs.js: shared OpenAI logprob request and normalization helpers
-public/index.html: Vue shell entry point: document head, loading and profile branches, app shell skeleton, and `<!-- @include /views/... -->` markers assembled by lib/views.js; the actual panels live under public/views
-public/views/picker.html: recent profile buttons, a More profiles dropdown, profile creation and password login dialogs, and Other profile login for profiles hidden from the list
+public/index.html: Vue shell entry point: document head including the picker style partial, loading and profile branches, app shell skeleton, and `<!-- @include /views/... -->` markers assembled by lib/views.js; the actual panels live under public/views
+public/views/picker.html: illustrated login dialog with the interactive tavern scene SVG, the favicon house artwork without its black outline and smoke, animated chimney smoke, recent profile buttons, a More profiles dropdown, profile creation and password login dialogs, and Other profile login for profiles hidden from the list
+public/styles/picker.css: login dialog and illustrated SVG scene styles, profile rows, draggable handle touch-action, animation keyframes, and motion freeze overrides, imported by style.css before freeze.css
+public/picker-scene.js: draggable sun and moon scene controller with sky, mountain, tree, hill, path, house, shadow, and spill shading, lunar phase geometry, drag offset persistence, and cleanup, plus the current-time phase and arc helpers
 public/views/topbar.html: topbar with chat and sidebar toggles, main view tabs, temporary tab indicator, profile settings button, and profile logout
 public/views/panel-menu.html: overflow panel menu for quick settings, extension panels, toasts, personas, and log out
 public/views/toasts.html: toast overlay stack with title, message, optional action, and dismiss control
@@ -100,7 +102,7 @@ public/views/sidebars/persona.html: persona list with selection and persona acti
 public/views/sidebars/toasts.html: toast history list with the messages and actions from earlier toasts
 public/views/modals/character.html: new character dialog with name entry and creation errors
 public/views/modals/image.html: full-size image preview dialog
-public/app.js: Vue app creation, global error reporting, component registration including quick pins, request parameter fields, and the shortcut recorder, notes and autosize directives, extension loading, and browser mount
+public/app.js: Vue app creation, global error reporting, component registration including quick pins, request parameter fields, and the shortcut recorder, notes, picker scene, and autosize directives, extension loading, and browser mount
 public/autosize.js: shared max-line height measurement used by the autosize directive
 public/author-note.js: author note normalization, SillyTavern depth prompt mapping, and character card defaults
 public/avatar-crop.js: shared round avatar crop normalization, focus position and zoom clamping, object-position transform, cover size, cursor-anchored zoom helpers, and crop mapping between differently shaped images

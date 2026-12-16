@@ -55,6 +55,7 @@ const ShortcutRecorder = (await import('../public/components/shortcut-recorder.j
 const PromptProgress = (await import('../public/components/prompt-progress.js')).default;
 const { PANEL_TEMPLATE: BookquotesPanelTemplate } = await import('../extensions/bookquotes/client.js');
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
+const pickerView = await readFile(new URL('../public/views/picker.html', import.meta.url), 'utf8');
 const toolsView = await readFile(new URL('../public/views/tools.html', import.meta.url), 'utf8');
 const templatesView = await readFile(new URL('../public/views/templates.html', import.meta.url), 'utf8');
 const contextBuilderView = await readFile(new URL('../public/views/context-builder.html', import.meta.url), 'utf8');
@@ -83,6 +84,10 @@ test('compiles the quick sidebar view', () => {
 
 test('compiles the tools view', () => {
   assert.doesNotThrow(() => compile(toolsView));
+});
+
+test('compiles the login picker view', () => {
+  assert.doesNotThrow(() => compile(pickerView));
 });
 
 test('compiles the chat message list', () => {

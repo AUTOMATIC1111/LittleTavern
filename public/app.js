@@ -37,6 +37,7 @@ import PromptProgress from './components/prompt-progress.js';
 import ToolDefinition from './components/tool-definition.js';
 import ActionInput from './components/action-input.js';
 import ShortcutRecorder from './components/shortcut-recorder.js';
+import { createTavernScene } from './picker-scene.js';
 
 const app = createApp(appOptions);
 
@@ -198,6 +199,16 @@ function scheduleAutosize(element) {
   if (autosizeFrame) return;
   autosizeFrame = requestAnimationFrame(flushAutosize);
 }
+
+app.directive('picker-scene', {
+  mounted(element) {
+    element.tavernSceneCleanup = createTavernScene(element);
+  },
+  unmounted(element) {
+    element.tavernSceneCleanup?.();
+    element.tavernSceneCleanup = null;
+  }
+});
 
 app.directive('autosize', {
   mounted(element, binding) {

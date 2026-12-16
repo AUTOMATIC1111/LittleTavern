@@ -1,0 +1,424 @@
+body:has(.tavern-dialog) {
+  background-color: #0e1015;
+}
+
+.center-screen:has(.tavern-dialog) {
+  align-items: safe center;
+  padding: 24px 16px;
+  overflow-x: hidden;
+  color: #e6eaf2;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body.tavern-dragging,
+body.tavern-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.tavern-dialog {
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+  color: #e6eaf2;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.6));
+}
+
+.tavern-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+  position: relative;
+  z-index: 1;
+}
+
+.tavern-celestial-handle,
+.tavern-celestial-handle * {
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.tavern-celestial-handle:active,
+.tavern-celestial-handle:active * {
+  cursor: grabbing;
+}
+
+.dialog-body {
+  position: relative;
+  margin-top: -62px;
+  padding: 0.75em 24px 24px;
+  z-index: 2;
+  background: linear-gradient(to bottom, transparent 0, transparent 62px, #181b22 62px, #181b22 100%);
+  border-radius: 0 0 12px 12px;
+}
+
+.dialog-body::before {
+  content: "";
+  position: absolute;
+  top: 62px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-left: 1px solid #262b36;
+  border-right: 1px solid #262b36;
+  border-bottom: 1px solid #262b36;
+  border-radius: 0 0 12px 12px;
+  pointer-events: none;
+}
+
+.tavern-header {
+  text-align: center;
+  margin: 0 0 18px;
+}
+
+.tavern-title {
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', serif;
+  font-size: 27px;
+  font-weight: 600;
+  color: #f0e6d2;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+  margin: 0 0 10px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.tavern-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tavern-divider-line {
+  width: 52px;
+  height: 1px;
+}
+
+.tavern-divider-line.left {
+  background: linear-gradient(to right, transparent, rgba(138, 152, 178, 0.45));
+}
+
+.tavern-divider-line.right {
+  background: linear-gradient(to left, transparent, rgba(138, 152, 178, 0.45));
+}
+
+.tavern-divider-diamond {
+  width: 6px;
+  height: 6px;
+  background-color: #e5a34e;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.tavern-profile-login,
+.tavern-profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tavern-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background-color: #1f242e;
+  border: 1px solid #2c3342;
+  border-radius: 8px;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 140ms ease, box-shadow 180ms ease;
+  cursor: pointer;
+  outline: none;
+}
+
+.tavern-row:hover,
+.tavern-row:focus-visible {
+  background-color: #252b38;
+  border-color: #3b4458;
+  box-shadow: 0 0 0 1px rgba(255, 188, 102, 0.08), 0 4px 12px rgba(0, 0, 0, 0.28);
+  outline: none;
+}
+
+.tavern-row:active {
+  transform: scale(0.992);
+}
+
+.tavern-profile-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.tavern-profile-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.tavern-profile-lock {
+  width: 14px;
+  height: 14px;
+  color: #7b8494;
+  transition: color 180ms ease;
+}
+
+.tavern-profile-role {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7b8494;
+  transition: color 180ms ease;
+}
+
+.tavern-row:hover .tavern-profile-role,
+.tavern-row:focus-visible .tavern-profile-role,
+.tavern-row:hover .tavern-profile-lock,
+.tavern-row:focus-visible .tavern-profile-lock {
+  color: #cbd5e1;
+}
+
+.tavern-more {
+  position: relative;
+}
+
+.tavern-more-toggle {
+  padding: 10px 16px;
+  list-style: none;
+}
+
+.tavern-more-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.tavern-more-label {
+  font-size: 14px;
+  font-weight: 400;
+  color: #d8dee9;
+  transition: color 180ms ease;
+}
+
+.tavern-more-toggle:hover .tavern-more-label,
+.tavern-more-toggle:focus-visible .tavern-more-label {
+  color: #ffffff;
+}
+
+.tavern-more-chevron {
+  width: 16px;
+  height: 16px;
+  color: #7b8494;
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.tavern-more-toggle:hover .tavern-more-chevron,
+.tavern-more-toggle:focus-visible .tavern-more-chevron {
+  color: #e2e8f0;
+  transform: translateX(2px);
+}
+
+.tavern-more[open] .tavern-more-chevron {
+  transform: rotate(90deg);
+}
+
+.tavern-more-list {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 0.4rem;
+  max-height: min(16rem, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  background: #181b22;
+  border: 1px solid #2c3342;
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.tavern-more-list .tavern-row {
+  padding: 10px 12px;
+}
+
+.tavern-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.tavern-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  background-color: #232d42;
+  color: #7eb2ff;
+  border: 1px solid #2f3c56;
+  border-radius: 8px;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 140ms ease, box-shadow 180ms ease;
+  cursor: pointer;
+  outline: none;
+}
+
+.tavern-btn:hover,
+.tavern-btn:focus-visible {
+  background-color: #2b3852;
+  border-color: rgba(104, 155, 242, 0.36);
+  box-shadow: 0 0 18px rgba(104, 155, 242, 0.16);
+  outline: none;
+}
+
+.tavern-btn:active {
+  transform: scale(0.992);
+}
+
+.tavern-error {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.tavern-dialog .empty-state {
+  min-height: 6rem;
+}
+
+@keyframes tavernSmokePuffA {
+  0% {
+    transform: translate(0, 0) scale(0.55);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.44;
+  }
+  60% {
+    transform: translate(9px, -26px) scale(1.22);
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate(19px, -54px) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes tavernSmokePuffB {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.38;
+  }
+  64% {
+    transform: translate(-4px, -28px) scale(1.28);
+    opacity: 0.24;
+  }
+  100% {
+    transform: translate(7px, -56px) scale(1.68);
+    opacity: 0;
+  }
+}
+
+@keyframes tavernTwinkle {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes tavernFireflyFloatA {
+  0%, 100% {
+    transform: translate(0, 0);
+    opacity: 0.2;
+  }
+  32% {
+    transform: translate(10px, -8px);
+    opacity: 0.95;
+  }
+  68% {
+    transform: translate(-6px, -14px);
+    opacity: 0.45;
+  }
+}
+
+@keyframes tavernFireflyFloatB {
+  0%, 100% {
+    transform: translate(0, 0);
+    opacity: 0.25;
+  }
+  40% {
+    transform: translate(-9px, -10px);
+    opacity: 0.9;
+  }
+  75% {
+    transform: translate(6px, -5px);
+    opacity: 0.38;
+  }
+}
+
+.tavern-anim-smoke-1 {
+  animation: tavernSmokePuffA 5.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tavern-anim-smoke-2 {
+  animation: tavernSmokePuffB 5.8s ease-out infinite 1.35s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tavern-anim-smoke-3 {
+  animation: tavernSmokePuffA 6.2s ease-out infinite 2.75s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tavern-anim-smoke-4 {
+  animation: tavernSmokePuffB 5.6s ease-out infinite 4.1s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tavern-anim-twinkle {
+  animation: tavernTwinkle 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tavern-anim-firefly-a {
+  animation: tavernFireflyFloatA 7.2s ease-in-out infinite;
+}
+
+.tavern-anim-firefly-b {
+  animation: tavernFireflyFloatB 6.4s ease-in-out infinite;
+}
+
+body.freeze [class*="tavern-anim-"] {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="tavern-anim-"] {
+    animation: none !important;
+  }
+}
