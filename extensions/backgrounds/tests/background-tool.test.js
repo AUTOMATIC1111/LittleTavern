@@ -11,12 +11,12 @@ test('background tool matches scenes locally and with a semantic request', async
     {
       name: '_black.jpg',
       source: 'bundled',
-      url: '/extensions/backgrounds/backgrounds/_black.jpg?v=1'
+      url: '/api/extensions/backgrounds/bundled/_black.jpg?v=1'
     },
     {
       name: 'warm tavern interior with wooden tables and a fireplace.jpg',
       source: 'bundled',
-      url: '/extensions/backgrounds/backgrounds/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1'
+      url: '/api/extensions/backgrounds/bundled/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1'
     }
   ];
   env.route('GET', '/api/extensions/backgrounds/images', () => ({ images }));
@@ -44,7 +44,7 @@ test('background tool matches scenes locally and with a semantic request', async
     assert.deepEqual(handle.storage.data.background, { source: 'bundled', file: 'warm tavern interior with wooden tables and a fireplace.jpg' });
     assert.equal(
       env.document.documentElement.style['--tavern-background-image'],
-      'url("/extensions/backgrounds/backgrounds/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1")'
+      'url("/api/extensions/backgrounds/bundled/warm%20tavern%20interior%20with%20wooden%20tables%20and%20a%20fireplace.jpg?v=1")'
     );
     assert.equal(env.document.documentElement.classList.contains('tavern-has-background'), true);
 

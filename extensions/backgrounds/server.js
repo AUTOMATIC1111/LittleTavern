@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetDownloadsDisabled } from '../../lib/asset-cache.js';
+import { ensureBundledArchives, listBundledImages, readBundledImage } from './bundled.js';
 import { NON_SCENE_BACKGROUNDS, labelFor, normalizeText } from './metadata.js';
 import { createSynonymIndex, expandText } from './synonyms.js';
 import { StaticModel, similarity } from './vendor/mini-semantic-search/model.js';
 
-const BUNDLED_ROOT = fileURLToPath(new URL('./backgrounds/', import.meta.url));
 const SYNONYMS_FILE = fileURLToPath(new URL('./synonyms.json', import.meta.url));
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 const MAX_SCENE_LENGTH = 1000;
@@ -125,6 +126,20 @@ async function serveImage(context, name) {
   };
 }
 
+async function serveBundledImage(context, name) {
+  const data = await readBundledImage(name, context.bundledOptions || {});
+  if (!data) throw httpError(404, 'Image not found');
+  return {
+    status: 200,
+    body: data,
+    headers: {
+      'Content-Type': imageMime(name),
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  };
+}
+
 async function uploadImage(context) {
   const name = normalizeName(context.query.get('name'));
   const body = await context.readBody(MAX_UPLOAD_BYTES);
@@ -165,8 +180,25 @@ async function deleteImage(context, name) {
   return { deleted: name };
 }
 
+async function bundledImages(context) {
+  const base = `/api/extensions/${context.extension.id}/bundled`;
+  try {
+    const images = await listBundledImages(context.bundledOptions || {});
+    return images.map(image => ({
+      name: image.name,
+      source: 'bundled',
+      url: imageUrl(base, image.name, image.modifiedMs),
+      size: image.size,
+      modifiedAt: new Date(image.modifiedMs).toISOString()
+    }));
+  } catch (error) {
+    if (!assetDownloadsDisabled()) console.error(`Failed to prepare bundled backgrounds: ${error.message}`);
+    return [];
+  }
+}
+
 async function allImages(context) {
-  const bundled = await listImages(BUNDLED_ROOT, 'bundled', `/extensions/${context.extension.id}/backgrounds`);
+  const bundled = await bundledImages(context);
   const user = await listImages(userRoot(context), 'user', userBase(context));
   return [...bundled, ...user];
 }
@@ -269,9 +301,23 @@ async function matchBackground(context) {
   };
 }
 
+export function startup() {
+  ensureBundledArchives().catch(error => {
+    if (!assetDownloadsDisabled()) console.error(`Failed to prepare bundled backgrounds: ${error.message}`);
+  });
+}
+
 export default async function handle(context) {
   if (context.path === '/match' || context.path === '/match/') {
     if (context.method === 'POST') return matchBackground(context);
+    throw httpError(405, 'Method not allowed');
+  }
+
+  if (context.path.startsWith('/bundled/')) {
+    const encoded = context.path.slice('/bundled/'.length);
+    if (!encoded) throw httpError(404, 'Image not found');
+    const name = normalizeName(decodeSegment(encoded));
+    if (context.method === 'GET') return serveBundledImage(context, name);
     throw httpError(405, 'Method not allowed');
   }
 

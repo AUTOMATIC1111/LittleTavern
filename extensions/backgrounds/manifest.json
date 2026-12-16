@@ -10,7 +10,19 @@
       "url": "https://cdn.jsdelivr.net/npm/mini-semantic-search@0.3.0/models/potion-base-8M.bin",
       "sha256": "64467c23c78e6b2ad9eaa1704c3c786db60a49f1aa4cc19b743afc0b6bd35ee0",
       "bytes": 2169608
+    },
+    "backgrounds-1.zip": {
+      "url": "https://github.com/user-attachments/files/36443159/backgrounds-1.zip",
+      "sha256": "c0be45ba928c3c15652ccdc6ebdb506b182c747c65862338b8bce00bf699e26d",
+      "bytes": 15763956,
+      "prefetch": false
+    },
+    "backgrounds-2.zip": {
+      "url": "https://github.com/user-attachments/files/36443165/backgrounds-2.zip",
+      "sha256": "62505b5bcde3517c210bf1d50386dddb725f859181bb5d049673c90fae336507",
+      "bytes": 16755663,
+      "prefetch": false
     }
   },
-  "public": ["metadata.js", "backgrounds"]
+  "public": ["metadata.js"]
 }

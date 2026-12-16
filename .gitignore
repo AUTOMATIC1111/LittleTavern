@@ -6,6 +6,5 @@ storage/
 .openchamber/
 /extensions/thirdparty/*
 !/extensions/thirdparty/.gitkeep
-/extensions/backgrounds/backgrounds/*.jpg
-/extensions/backgrounds/backgrounds/*.png
+/extensions/backgrounds/backgrounds/
 /extensions/artifacts/objects/
