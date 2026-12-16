@@ -499,6 +499,25 @@ test('groups recent profiles, opens login dialogs, and hides profiles from the l
   }
 });
 
+test('uses the server hidden profile flag without receiving hidden profile records', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/me', () => ({ user: null }));
+  env.route('GET', '/api/users', () => ({
+    users: [{ id: 'visible', name: 'Visible', hasPassword: true, hiddenFromLogin: false }],
+    hasHiddenProfiles: true
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    await app.refreshSession();
+    assert.deepEqual(app.users.map(profile => profile.id), ['visible']);
+    assert.equal(app.hiddenProfilesPresent, true);
+    assert.equal(app.hasHiddenProfiles, true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('sets, changes, and removes the profile password from settings', async () => {
   const env = createBrowserEnvironment();
   env.route('PUT', '/api/me/password', () => ({

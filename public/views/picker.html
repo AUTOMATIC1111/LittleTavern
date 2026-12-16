@@ -1,6 +1,7 @@
 <main class="tavern-dialog" aria-label="Little Tavern login">
   <svg id="tavern-svg"
        v-picker-scene
+       v-once
        class="tavern-svg"
        width="420"
        height="220"
@@ -369,7 +370,7 @@
       </div>
     </header>
 
-    <div v-if="users.length" class="tavern-profile-login">
+    <div v-if="users.length || hasHiddenProfiles" class="tavern-profile-login">
       <div v-if="recentProfileUsers.length" class="tavern-profile-list" id="profile-list">
         <button v-for="profile in recentProfileUsers" :key="profile.id" type="button" class="tavern-row" @click="selectUser(profile)">
           <span class="tavern-profile-name">{{ profile.name }}</span>

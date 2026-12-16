@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, ensureDefaultUser, findUserRecordForLogin, getUserRecord, listUsers, recordUserLogin, toPublicUser, updateUserLoginVisibility, updateUserPassword, validatePassword, verifyUserPassword } from './lib/users.js';
+import { createUser, ensureDefaultUser, findUserRecordForLogin, getUserRecord, listUsers, recordUserLogin, toPublicUser, updateUserLoginVisibility, updateUserPassword, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
 import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
@@ -1509,9 +1509,10 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'GET' && pathname === '/api/health') {
     try {
       const users = await listUsers();
+      const listedUsers = users.filter(user => !user.hiddenFromLogin);
       sendJson(response, 200, {
         ok: true,
-        users: users.length,
+        users: listedUsers.length,
         uptime: Math.round(process.uptime())
       });
     } catch (error) {
@@ -1522,7 +1523,11 @@ async function handleApi(request, response, pathname) {
   }
 
   if (request.method === 'GET' && pathname === '/api/users') {
-    sendJson(response, 200, { users: await listUsers() });
+    const users = await listUsers();
+    sendJson(response, 200, {
+      users: users.filter(user => !user.hiddenFromLogin),
+      hasHiddenProfiles: users.some(user => user.hiddenFromLogin)
+    });
     return;
   }
 
@@ -1544,22 +1549,31 @@ async function handleApi(request, response, pathname) {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
     const body = parsed.body;
+    const genericLoginError = 'Incorrect username or password';
     let record = null;
+    let fallbackLoginKey = 'unknown';
     if (typeof body?.userId === 'string' && body.userId) {
       record = await getUserRecord(body.userId);
+      fallbackLoginKey = `id:${body.userId}`;
     } else {
       const identifier = typeof body?.username === 'string' ? body.username : (typeof body?.name === 'string' ? body.name : '');
-      if (identifier.trim()) {
-        try {
-          record = await findUserRecordForLogin(identifier);
-        } catch (error) {
-          sendError(response, error, 400);
-          return;
-        }
+      const trimmed = identifier.trim();
+      if (trimmed) {
+        record = await findUserRecordForLogin(trimmed);
+        fallbackLoginKey = `name:${trimmed.toLowerCase()}`;
       }
     }
+    const providedPassword = typeof body?.password === 'string' ? body.password : null;
     if (!record) {
-      sendJson(response, 404, { error: 'Unknown user' });
+      const key = loginRateKey(request, fallbackLoginKey);
+      const remaining = reserveLoginAttempt(key);
+      if (remaining > 0) {
+        response.setHeader('Retry-After', String(Math.ceil(remaining / 1000)));
+        sendJson(response, 429, { error: 'Too many attempts. Try again later.' });
+        return;
+      }
+      if (providedPassword !== null) await verifyDummyPassword(providedPassword);
+      sendJson(response, 401, { error: genericLoginError });
       return;
     }
     if (record.password) {
@@ -1570,9 +1584,9 @@ async function handleApi(request, response, pathname) {
         sendJson(response, 429, { error: 'Too many attempts. Try again later.' });
         return;
       }
-      const accepted = typeof body?.password === 'string' && await verifyUserPassword(record, body.password);
+      const accepted = providedPassword !== null && await verifyUserPassword(record, providedPassword);
       if (!accepted) {
-        sendJson(response, 401, { error: 'Incorrect password' });
+        sendJson(response, 401, { error: genericLoginError });
         return;
       }
       clearLoginFailures(key);

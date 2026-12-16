@@ -16,6 +16,19 @@ body.tavern-dragging * {
   user-select: none !important;
 }
 
+body:has(.tavern-dialog) .modal-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body:has(.modal-backdrop) .tavern-dialog {
+  filter: none;
+}
+
+body:has(.modal-backdrop) [class*="tavern-anim-"] {
+  animation-play-state: paused;
+}
+
 .tavern-dialog {
   width: 100%;
   max-width: 420px;
@@ -231,15 +244,16 @@ body.tavern-dragging * {
 
 .tavern-more-list {
   position: absolute;
-  top: calc(100% + 0.35rem);
+  bottom: calc(100% + 0.35rem);
   left: 0;
   right: 0;
   z-index: 30;
   display: grid;
   gap: 0.4rem;
-  max-height: min(16rem, 50vh);
+  max-height: min(16rem, 45vh);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 0.4rem;
   background: #181b22;
   border: 1px solid #2c3342;

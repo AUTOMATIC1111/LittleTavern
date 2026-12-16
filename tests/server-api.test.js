@@ -1194,14 +1194,14 @@ test('requires passwords for protected profiles and signs session cookies', asyn
       body: { userId: locked.json.user.id, password: 'wrong' }
     });
     assert.equal(wrong.status, 401);
-    assert.equal(wrong.json.error, 'Incorrect password');
+    assert.equal(wrong.json.error, 'Incorrect username or password');
 
     const missing = await api(server, '/api/users/select', {
       method: 'POST',
       body: { userId: locked.json.user.id }
     });
     assert.equal(missing.status, 401);
-    assert.equal(missing.json.error, 'Incorrect password');
+    assert.equal(missing.json.error, 'Incorrect username or password');
 
     const selected = await api(server, '/api/users/select', {
       method: 'POST',
@@ -1389,15 +1389,24 @@ test('hides profiles from the login list and selects them by username', async ()
     assert.equal(hidden.json.user.hiddenFromLogin, true);
 
     const listed = await api(server, '/api/users');
-    const profile = listed.json.users.find(item => item.id === created.json.user.id);
-    assert.equal(profile.hiddenFromLogin, true);
+    assert.equal(listed.json.hasHiddenProfiles, true);
+    assert.equal(listed.json.users.some(item => item.id === created.json.user.id), false);
+    assert.equal(listed.json.users.some(item => item.name === 'Hidden'), false);
+    assert.equal(listed.text.includes(created.json.user.id), false);
 
     const wrong = await api(server, '/api/users/select', {
       method: 'POST',
       body: { username: 'hidden', password: 'wrong' }
     });
     assert.equal(wrong.status, 401);
-    assert.equal(wrong.json.error, 'Incorrect password');
+    assert.equal(wrong.json.error, 'Incorrect username or password');
+
+    const unknown = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'missing-profile', password: 'wrong' }
+    });
+    assert.equal(unknown.status, wrong.status);
+    assert.deepEqual(unknown.json, wrong.json);
 
     const selected = await api(server, '/api/users/select', {
       method: 'POST',
@@ -1407,9 +1416,24 @@ test('hides profiles from the login list and selects them by username', async ()
     assert.ok(selected.cookie);
     assert.equal(selected.json.user.name, 'Hidden');
 
+    const removeHiddenPassword = await api(server, '/api/me/password', {
+      method: 'DELETE',
+      cookie: created.cookie,
+      body: { currentPassword: 'secret' }
+    });
+    assert.equal(removeHiddenPassword.status, 200);
+    assert.equal(removeHiddenPassword.json.user.hasPassword, false);
+
+    const selectedWithoutPassword = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'hidden' }
+    });
+    assert.equal(selectedWithoutPassword.status, 200);
+    assert.equal(selectedWithoutPassword.json.user.name, 'Hidden');
+
     const invalid = await api(server, '/api/me/login-visibility', {
       method: 'PUT',
-      cookie: created.cookie,
+      cookie: removeHiddenPassword.cookie,
       body: { hiddenFromLogin: 'yes' }
     });
     assert.equal(invalid.status, 400);
@@ -1419,6 +1443,49 @@ test('hides profiles from the login list and selects them by username', async ()
       body: { hiddenFromLogin: true }
     });
     assert.equal(unauthenticated.status, 401);
+  });
+});
+
+test('hides passwordless profiles and hides unknown login differences', async () => {
+  await withServer(async server => {
+    const open = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Open hidden' }
+    });
+    assert.equal(open.status, 201);
+    const hide = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      cookie: open.cookie,
+      body: { hiddenFromLogin: true }
+    });
+    assert.equal(hide.status, 200);
+    assert.equal(hide.json.user.hiddenFromLogin, true);
+
+    const listed = await api(server, '/api/users');
+    assert.equal(listed.json.hasHiddenProfiles, true);
+    assert.equal(listed.json.users.some(user => user.id === open.json.user.id), false);
+
+    const selected = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'open hidden' }
+    });
+    assert.equal(selected.status, 200);
+    assert.equal(selected.json.user.id, open.json.user.id);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const unknown = await api(server, '/api/users/select', {
+        method: 'POST',
+        body: { username: 'nobody-here', password: 'wrong' }
+      });
+      assert.equal(unknown.status, 401);
+      assert.deepEqual(unknown.json, { error: 'Incorrect username or password' });
+    }
+    const lockedUnknown = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'nobody-here', password: 'wrong' }
+    });
+    assert.equal(lockedUnknown.status, 429);
+    assert.match(lockedUnknown.json.error, /Too many attempts/);
   });
 });
 

@@ -82,6 +82,7 @@ export const appOptions = {
       lastErrorMessage: '',
       user: null,
       users: [],
+      hiddenProfilesPresent: false,
       newUserName: '',
       newUserPassword: '',
       newUserPasswordConfirm: '',
@@ -526,7 +527,7 @@ export const appOptions = {
       return this.profileUsersSorted.slice(3);
     },
     hasHiddenProfiles() {
-      return this.users.some(profile => profile.hiddenFromLogin === true);
+      return this.hiddenProfilesPresent === true || this.users.some(profile => profile.hiddenFromLogin === true);
     },
     mobilePanelOpen() {
       return Boolean(this.chatPanelOpen || this.characterPanelOpen || this.personaPanelOpen || this.toastPanelOpen || this.rightExtensionPanelId);
@@ -1215,6 +1216,7 @@ export const appOptions = {
         const [me, users] = await Promise.all([httpApi.me(), httpApi.users()]);
         this.user = me.user;
         this.users = users.users;
+        this.hiddenProfilesPresent = users.hasHiddenProfiles === true;
         if (this.user) {
           const startupLoads = Promise.all([
             this.loadContext(),

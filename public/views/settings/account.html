@@ -9,7 +9,7 @@
       <button v-if="user && user.hasPassword" type="button" class="btn btn-ghost" @click="openRemoveProfilePasswordDialog">Remove password</button>
     </div>
   </settings-field>
-  <settings-toggle :model-value="profileHiddenFromLogin" label="Hide from login screen" description="Remove this profile from the login list. Log in through Other with your profile name and password." :changed="profileHiddenChanged" @update:model-value="setHiddenFromLogin"></settings-toggle>
+  <settings-toggle :model-value="profileHiddenFromLogin" label="Hide from login screen" description="Remove this profile from the login list. Log in through Other with your profile name and password. Without a password, anyone who knows the name can still open it." :changed="profileHiddenChanged" @update:model-value="setHiddenFromLogin"></settings-toggle>
 
   <div v-if="profilePasswordDialog" class="modal-backdrop" @click.self="closeProfilePasswordDialog">
     <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="profile-password-title">
