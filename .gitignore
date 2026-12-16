@@ -4,6 +4,8 @@ coverage/
 storage/
 /mcp.json
 .openchamber/
+/extensions/thirdparty/*
+!/extensions/thirdparty/.gitkeep
 /extensions/backgrounds/backgrounds/*.jpg
 /extensions/backgrounds/backgrounds/*.png
 /extensions/artifacts/objects/

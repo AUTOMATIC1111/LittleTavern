@@ -1326,7 +1326,7 @@ async function extensionPreloadTags() {
   const manifests = await listExtensionManifests();
   return manifests
     .filter(manifest => manifest.hasClient)
-    .map(manifest => `<link rel="modulepreload" href="/extensions/${encodeURIComponent(manifest.directory)}/client.js?v=${encodeURIComponent(manifest.version)}" fetchpriority="low">`)
+    .map(manifest => `<link rel="modulepreload" href="/extensions/${encodeURIComponent(manifest.id)}/client.js?v=${encodeURIComponent(manifest.version)}" fetchpriority="low">`)
     .join('\n');
 }
 
@@ -1489,7 +1489,7 @@ async function serveExtensionAsset(request, response, pathname) {
     return;
   }
 
-  await serveStaticFile(request, response, EXTENSIONS_ROOT, parts.join('/'));
+  await serveStaticFile(request, response, path.join(EXTENSIONS_ROOT, manifest.directory), relative);
 }
 
 async function serveStatic(request, response, pathname) {
