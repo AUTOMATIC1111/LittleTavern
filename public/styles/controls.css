@@ -8,14 +8,14 @@
   border-radius: var(--radius-lg);
 }
 
-.profile-list {
+.profile-login {
   display: grid;
   gap: 0.5rem;
 }
 
-.profile-entry {
+.profile-list {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .profile-button {
@@ -58,38 +58,74 @@
   letter-spacing: 0.05em;
 }
 
-.profile-password-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 0.4rem;
-  align-items: center;
+.profile-more {
+  position: relative;
 }
 
-.profile-password-form input {
-  min-width: 0;
+.profile-more-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.profile-more-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.profile-more-toggle:hover {
+  border-color: var(--accent);
+}
+
+.profile-more-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform var(--fade);
+}
+
+.profile-more[open] .profile-more-chevron {
+  transform: rotate(90deg);
+}
+
+.profile-more-list {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 0.4rem;
+  max-height: min(16rem, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px var(--shadow-soft);
+}
+
+.profile-more-list .profile-button {
   padding: 0.55rem 0.7rem;
 }
 
-.profile-password-error {
-  margin: 0;
-}
-
-.create-profile {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.picker-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.create-profile input {
-  min-width: 0;
-  padding: 0.6rem 0.7rem;
-}
-
-.create-profile-passwords {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+.picker-actions > .btn {
+  flex: 1 1 8rem;
 }
 
 .btn {

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, ensureDefaultUser, getUserRecord, listUsers, toPublicUser, updateUserPassword, validatePassword, verifyUserPassword } from './lib/users.js';
+import { createUser, ensureDefaultUser, findUserRecordForLogin, getUserRecord, listUsers, recordUserLogin, toPublicUser, updateUserLoginVisibility, updateUserPassword, validatePassword, verifyUserPassword } from './lib/users.js';
 import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
@@ -1544,7 +1544,20 @@ async function handleApi(request, response, pathname) {
     const parsed = await readJsonOrSend(request, response);
     if (!parsed.ok) return;
     const body = parsed.body;
-    const record = await getUserRecord(body?.userId);
+    let record = null;
+    if (typeof body?.userId === 'string' && body.userId) {
+      record = await getUserRecord(body.userId);
+    } else {
+      const identifier = typeof body?.username === 'string' ? body.username : (typeof body?.name === 'string' ? body.name : '');
+      if (identifier.trim()) {
+        try {
+          record = await findUserRecordForLogin(identifier);
+        } catch (error) {
+          sendError(response, error, 400);
+          return;
+        }
+      }
+    }
     if (!record) {
       sendJson(response, 404, { error: 'Unknown user' });
       return;
@@ -1564,8 +1577,9 @@ async function handleApi(request, response, pathname) {
       }
       clearLoginFailures(key);
     }
-    await setUserCookie(response, record, SECURE_COOKIES);
-    sendJson(response, 200, { user: toPublicUser(record) });
+    const updated = await recordUserLogin(record.id) || record;
+    await setUserCookie(response, updated, SECURE_COOKIES);
+    sendJson(response, 200, { user: toPublicUser(updated) });
     return;
   }
 
@@ -1579,6 +1593,21 @@ async function handleApi(request, response, pathname) {
     const user = await resolveUser(request);
     if (!user && request.headers.cookie) clearUserCookie(response);
     sendJson(response, 200, { user: user || null });
+    return;
+  }
+
+  if (request.method === 'PUT' && pathname === '/api/me/login-visibility') {
+    const user = await requireUser(request, response);
+    if (!user) return;
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    const hidden = typeof parsed.body?.hiddenFromLogin === 'boolean' ? parsed.body.hiddenFromLogin : parsed.body?.hidden;
+    try {
+      const updated = await updateUserLoginVisibility(user.id, hidden);
+      sendJson(response, 200, { user: toPublicUser(updated) });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
     return;
   }
 

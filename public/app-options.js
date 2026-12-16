@@ -85,10 +85,19 @@ export const appOptions = {
       newUserName: '',
       newUserPassword: '',
       newUserPasswordConfirm: '',
+      createProfileOpen: false,
       pendingProfileId: null,
       profilePassword: '',
       profileLoginError: '',
       profileLoginBusy: false,
+      otherProfileOpen: false,
+      otherProfileName: '',
+      otherProfilePassword: '',
+      otherProfileError: '',
+      otherProfileBusy: false,
+      profilePasswordDialog: '',
+      profileHiddenDraft: null,
+      profilePasswordDraft: null,
       profilePasswordCurrent: '',
       profilePasswordNew: '',
       profilePasswordConfirm: '',
@@ -311,7 +320,7 @@ export const appOptions = {
       ],
       settingsCategories: [
         { id: 'interface', group: 'main', label: 'User interface', keywords: 'appearance ui font scale custom css window color quote italic portrait full-size image character tabs chat token tokens count counting approximate backend use backend char character editor' },
-        { id: 'profile', group: 'main', label: 'Profile', keywords: 'profile account password lock login security session user' },
+        { id: 'profile', group: 'main', label: 'Profile', keywords: 'profile account password lock login security session user hide hidden exclude list other username' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
@@ -497,6 +506,27 @@ export const appOptions = {
     },
     settingsBaselineActionButtonCatalog() {
       return actionCatalog(this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons);
+    },
+    pendingProfile() {
+      return this.users.find(profile => profile.id === this.pendingProfileId) || null;
+    },
+    profileUsersSorted() {
+      const loginTime = profile => {
+        const time = Date.parse(profile.lastLoginAt || profile.createdAt || '');
+        return Number.isNaN(time) ? 0 : time;
+      };
+      return this.users
+        .filter(profile => !profile.hiddenFromLogin)
+        .sort((left, right) => loginTime(right) - loginTime(left));
+    },
+    recentProfileUsers() {
+      return this.profileUsersSorted.slice(0, 3);
+    },
+    moreProfileUsers() {
+      return this.profileUsersSorted.slice(3);
+    },
+    hasHiddenProfiles() {
+      return this.users.some(profile => profile.hiddenFromLogin === true);
     },
     mobilePanelOpen() {
       return Boolean(this.chatPanelOpen || this.characterPanelOpen || this.personaPanelOpen || this.toastPanelOpen || this.rightExtensionPanelId);
@@ -692,6 +722,22 @@ export const appOptions = {
         }
         if (this.characterModalOpen) {
           this.closeCharacterModal();
+          return;
+        }
+        if (this.profilePasswordDialog) {
+          this.closeProfilePasswordDialog();
+          return;
+        }
+        if (this.createProfileOpen) {
+          this.closeCreateProfile();
+          return;
+        }
+        if (this.pendingProfileId) {
+          this.cancelProfilePassword();
+          return;
+        }
+        if (this.otherProfileOpen) {
+          this.closeOtherProfile();
           return;
         }
         if (this.groupAddMode) {
@@ -1221,6 +1267,20 @@ export const appOptions = {
         this.loading = false;
       }
     },
+    openCreateProfile() {
+      this.error = '';
+      this.newUserName = '';
+      this.newUserPassword = '';
+      this.newUserPasswordConfirm = '';
+      this.createProfileOpen = true;
+    },
+    closeCreateProfile() {
+      this.createProfileOpen = false;
+      this.newUserName = '';
+      this.newUserPassword = '';
+      this.newUserPasswordConfirm = '';
+      this.error = '';
+    },
     async createUser() {
       if (!this.newUserName) return;
       this.error = '';
@@ -1274,6 +1334,37 @@ export const appOptions = {
         this.profilePassword = '';
       } finally {
         this.profileLoginBusy = false;
+      }
+    },
+    openOtherProfile() {
+      this.otherProfileName = '';
+      this.otherProfilePassword = '';
+      this.otherProfileError = '';
+      this.otherProfileOpen = true;
+    },
+    closeOtherProfile() {
+      this.otherProfileOpen = false;
+      this.otherProfileName = '';
+      this.otherProfilePassword = '';
+      this.otherProfileError = '';
+    },
+    async submitOtherProfile() {
+      if (this.otherProfileBusy) return;
+      this.otherProfileError = '';
+      const username = this.otherProfileName.trim();
+      if (!username) {
+        this.otherProfileError = 'Username is required';
+        return;
+      }
+      this.otherProfileBusy = true;
+      try {
+        await httpApi.selectUserByName(username, this.otherProfilePassword);
+        window.location.reload();
+      } catch (error) {
+        this.otherProfileError = error.serverMessage || error.message;
+        this.otherProfilePassword = '';
+      } finally {
+        this.otherProfileBusy = false;
       }
     },
     async switchProfile() {

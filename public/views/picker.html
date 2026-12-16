@@ -1,31 +1,107 @@
 <section class="picker">
   <h1>Little Tavern</h1>
-  <p class="muted">Choose a profile. Profiles keep chats and settings separate.</p>
-  <div v-if="users.length" class="profile-list">
-    <div v-for="profile in users" :key="profile.id" class="profile-entry">
-      <button type="button" class="profile-button" @click="selectUser(profile)">
+  <div v-if="users.length" class="profile-login">
+    <div v-if="recentProfileUsers.length" class="profile-list">
+      <button v-for="profile in recentProfileUsers" :key="profile.id" type="button" class="profile-button" @click="selectUser(profile)">
         <span class="profile-name">{{ profile.name }}</span>
         <span class="profile-meta">
           <span v-if="profile.hasPassword" class="icon icon-lock profile-lock" aria-hidden="true"></span>
           <span class="profile-role">{{ profile.role }}</span>
         </span>
       </button>
-      <form v-if="pendingProfileId === profile.id" class="profile-password-form" @submit.prevent="submitProfilePassword(profile)">
-        <input v-model="profilePassword" type="password" maxlength="256" autocomplete="current-password" placeholder="Password" :aria-label="'Password for ' + profile.name" :disabled="profileLoginBusy" autofocus @input="profileLoginError = ''">
-        <button type="submit" class="btn btn-primary" :disabled="profileLoginBusy || !profilePassword">Log in</button>
-        <button type="button" class="btn btn-ghost" :disabled="profileLoginBusy" @click="cancelProfilePassword">Cancel</button>
-      </form>
-      <p v-if="pendingProfileId === profile.id && profileLoginError" class="error profile-password-error">{{ profileLoginError }}</p>
     </div>
+    <details v-if="moreProfileUsers.length" class="profile-more">
+      <summary class="profile-more-toggle">
+        <span>More profiles</span>
+        <span class="icon icon-chevron profile-more-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="profile-more-list">
+        <button v-for="profile in moreProfileUsers" :key="profile.id" type="button" class="profile-button" @click="selectUser(profile)">
+          <span class="profile-name">{{ profile.name }}</span>
+          <span class="profile-meta">
+            <span v-if="profile.hasPassword" class="icon icon-lock profile-lock" aria-hidden="true"></span>
+            <span class="profile-role">{{ profile.role }}</span>
+          </span>
+        </button>
+      </div>
+    </details>
   </div>
   <empty-state v-else icon="icon-empty" compact>No profiles yet.<template #hint>Create one below.</template></empty-state>
-  <form class="create-profile" @submit.prevent="createUser">
-    <input v-model.trim="newUserName" type="text" maxlength="64" placeholder="New profile name" aria-label="New profile name">
-    <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create</button>
-    <div class="create-profile-passwords">
-      <input v-model="newUserPassword" type="password" maxlength="256" autocomplete="new-password" placeholder="Password (optional)" aria-label="New profile password">
-      <input v-model="newUserPasswordConfirm" type="password" maxlength="256" autocomplete="new-password" placeholder="Confirm password" aria-label="Confirm new profile password">
-    </div>
-  </form>
-  <p v-if="error" class="error">{{ error }}</p>
+  <div class="picker-actions">
+    <button type="button" class="btn btn-primary" @click="openCreateProfile">New profile</button>
+    <button v-if="hasHiddenProfiles" type="button" class="btn btn-secondary" @click="openOtherProfile">Other</button>
+  </div>
+  <p v-if="error && !createProfileOpen && !otherProfileOpen && !pendingProfileId" class="error">{{ error }}</p>
+
+  <div v-if="createProfileOpen" class="modal-backdrop" @click.self="closeCreateProfile">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="profile-create-title">
+      <header class="modal-header">
+        <h2 id="profile-create-title">New profile</h2>
+        <icon-button icon="icon-close" label="Close" @click="closeCreateProfile"></icon-button>
+      </header>
+      <form class="modal-body form-grid" @submit.prevent="createUser">
+        <label>
+          <span>Name</span>
+          <input v-model.trim="newUserName" type="text" maxlength="64" autocomplete="off" required autofocus @input="error = ''">
+        </label>
+        <label>
+          <span>Password (optional)</span>
+          <input v-model="newUserPassword" type="password" maxlength="256" autocomplete="new-password" @input="error = ''">
+        </label>
+        <label>
+          <span>Confirm password</span>
+          <input v-model="newUserPasswordConfirm" type="password" maxlength="256" autocomplete="new-password" @input="error = ''">
+        </label>
+        <p v-if="error" class="error">{{ error }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" @click="closeCreateProfile">Cancel</button>
+          <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create profile</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div v-if="pendingProfile" class="modal-backdrop" @click.self="cancelProfilePassword">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="profile-login-title">
+      <header class="modal-header">
+        <h2 id="profile-login-title">Log in as {{ pendingProfile.name }}</h2>
+        <icon-button icon="icon-close" label="Close" @click="cancelProfilePassword"></icon-button>
+      </header>
+      <form class="modal-body form-grid" @submit.prevent="submitProfilePassword(pendingProfile)">
+        <label>
+          <span>Password</span>
+          <input v-model="profilePassword" type="password" maxlength="256" autocomplete="current-password" :aria-label="'Password for ' + pendingProfile.name" :disabled="profileLoginBusy" autofocus @input="profileLoginError = ''">
+        </label>
+        <p v-if="profileLoginError" class="error">{{ profileLoginError }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="profileLoginBusy" @click="cancelProfilePassword">Cancel</button>
+          <button type="submit" class="btn btn-primary" :disabled="profileLoginBusy || !profilePassword">Log in</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div v-if="otherProfileOpen" class="modal-backdrop" @click.self="closeOtherProfile">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="other-profile-title">
+      <header class="modal-header">
+        <h2 id="other-profile-title">Other profile</h2>
+        <icon-button icon="icon-close" label="Close" @click="closeOtherProfile"></icon-button>
+      </header>
+      <form class="modal-body form-grid" @submit.prevent="submitOtherProfile">
+        <label>
+          <span>Username</span>
+          <input v-model="otherProfileName" type="text" maxlength="64" autocomplete="username" :disabled="otherProfileBusy" autofocus @input="otherProfileError = ''">
+        </label>
+        <label>
+          <span>Password</span>
+          <input v-model="otherProfilePassword" type="password" maxlength="256" autocomplete="current-password" :disabled="otherProfileBusy" @input="otherProfileError = ''">
+        </label>
+        <p v-if="otherProfileError" class="error">{{ otherProfileError }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="otherProfileBusy" @click="closeOtherProfile">Cancel</button>
+          <button type="submit" class="btn btn-primary" :disabled="otherProfileBusy || !otherProfileName.trim()">Log in</button>
+        </div>
+      </form>
+    </section>
+  </div>
 </section>

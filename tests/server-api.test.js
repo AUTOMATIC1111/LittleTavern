@@ -1370,6 +1370,58 @@ test('rejects empty passwords when creating profiles', async () => {
   });
 });
 
+test('hides profiles from the login list and selects them by username', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', {
+      method: 'POST',
+      body: { name: 'Hidden', password: 'secret' }
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.user.hiddenFromLogin, false);
+    assert.equal(typeof created.json.user.lastLoginAt, 'string');
+
+    const hidden = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { hiddenFromLogin: true }
+    });
+    assert.equal(hidden.status, 200);
+    assert.equal(hidden.json.user.hiddenFromLogin, true);
+
+    const listed = await api(server, '/api/users');
+    const profile = listed.json.users.find(item => item.id === created.json.user.id);
+    assert.equal(profile.hiddenFromLogin, true);
+
+    const wrong = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'hidden', password: 'wrong' }
+    });
+    assert.equal(wrong.status, 401);
+    assert.equal(wrong.json.error, 'Incorrect password');
+
+    const selected = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'hidden', password: 'secret' }
+    });
+    assert.equal(selected.status, 200);
+    assert.ok(selected.cookie);
+    assert.equal(selected.json.user.name, 'Hidden');
+
+    const invalid = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { hiddenFromLogin: 'yes' }
+    });
+    assert.equal(invalid.status, 400);
+
+    const unauthenticated = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      body: { hiddenFromLogin: true }
+    });
+    assert.equal(unauthenticated.status, 401);
+  });
+});
+
 test('serializes concurrent password changes against the current password', async () => {
   await withServer(async server => {
     const created = await api(server, '/api/users', {

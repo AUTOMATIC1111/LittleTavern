@@ -64,6 +64,8 @@ export const api = {
   users: () => request('/api/users'),
   createUser: (name, password) => jsonRequest('/api/users', 'POST', password ? { name, password } : { name }),
   selectUser: (userId, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { userId } : { userId, password }),
+  selectUserByName: (username, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { username } : { username, password }),
+  setLoginVisibility: hiddenFromLogin => jsonRequest('/api/me/login-visibility', 'PUT', { hiddenFromLogin }),
   setPassword: password => jsonRequest('/api/me/password', 'PUT', { password }),
   changePassword: (currentPassword, password) => jsonRequest('/api/me/password', 'PUT', { currentPassword, password }),
   removePassword: currentPassword => jsonRequest('/api/me/password', 'DELETE', { currentPassword }),

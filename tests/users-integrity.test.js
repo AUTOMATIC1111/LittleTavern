@@ -53,6 +53,14 @@ test('validates optional password records and session versions', () => {
     () => validateUserRegistry({ users: [{ ...user, sessionVersion: -1 }] }),
     /users\[0\] has an invalid session version/
   );
+  assert.throws(
+    () => validateUserRegistry({ users: [{ ...user, hiddenFromLogin: 'yes' }] }),
+    /users\[0\] has an invalid login visibility/
+  );
+  assert.throws(
+    () => validateUserRegistry({ users: [{ ...user, lastLoginAt: '' }] }),
+    /users\[0\] has an invalid last login timestamp/
+  );
 });
 
 test('hashes passwords with scrypt and compares them safely', async () => {
@@ -71,6 +79,8 @@ test('hashes passwords with scrypt and compares them safely', async () => {
 
   const visible = toPublicUser({ ...user, password: record });
   assert.equal(visible.hasPassword, true);
+  assert.equal(visible.hiddenFromLogin, false);
+  assert.equal(visible.lastLoginAt, null);
   assert.equal('password' in visible, false);
   assert.equal('salt' in visible, false);
   assert.equal('hash' in visible, false);

@@ -26,6 +26,10 @@
   max-height: 88vh;
 }
 
+.modal.compact {
+  width: min(420px, 100%);
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;

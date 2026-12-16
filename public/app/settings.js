@@ -128,7 +128,7 @@ export const settingsMethods = {
   },
   selectSettingsCategory(id) {
     if (this.settingsCategory === id) return;
-    if (this.settingsCategory === 'profile') this.clearProfilePasswordFields();
+    if (this.settingsCategory === 'profile') this.closeProfilePasswordDialog();
     this.settingsCategory = id;
     this.savePanelState();
     if (id === 'interface') this.refreshArchivedCleanupCount();
@@ -143,6 +143,18 @@ export const settingsMethods = {
     this.profilePasswordNew = '';
     this.profilePasswordConfirm = '';
     this.profilePasswordError = '';
+  },
+  openProfilePasswordDialog() {
+    this.clearProfilePasswordFields();
+    this.profilePasswordDialog = this.user?.hasPassword ? 'change' : 'set';
+  },
+  openRemoveProfilePasswordDialog() {
+    this.clearProfilePasswordFields();
+    this.profilePasswordDialog = 'remove';
+  },
+  closeProfilePasswordDialog() {
+    this.clearProfilePasswordFields();
+    this.profilePasswordDialog = '';
   },
   clearProfilePasswordError() {
     this.profilePasswordError = '';
@@ -162,18 +174,12 @@ export const settingsMethods = {
       this.profilePasswordError = 'Current password is required';
       return;
     }
-    this.profilePasswordBusy = true;
-    try {
-      const data = this.user?.hasPassword
-        ? await httpApi.changePassword(this.profilePasswordCurrent, this.profilePasswordNew)
-        : await httpApi.setPassword(this.profilePasswordNew);
-      if (data?.user) this.user = { ...this.user, ...data.user };
-      this.clearProfilePasswordFields();
-    } catch (error) {
-      this.profilePasswordError = error.serverMessage || error.message;
-    } finally {
-      this.profilePasswordBusy = false;
-    }
+    this.profilePasswordDraft = {
+      action: this.user?.hasPassword ? 'change' : 'set',
+      currentPassword: this.user?.hasPassword ? this.profilePasswordCurrent : '',
+      password: this.profilePasswordNew
+    };
+    this.closeProfilePasswordDialog();
   },
   async removeProfilePassword() {
     if (this.profilePasswordBusy || !this.user?.hasPassword) return;
@@ -183,16 +189,52 @@ export const settingsMethods = {
       return;
     }
     if (!window.confirm('Remove this profile password? The profile will be selectable without one.')) return;
-    this.profilePasswordBusy = true;
-    try {
-      const data = await httpApi.removePassword(this.profilePasswordCurrent);
-      if (data?.user) this.user = { ...this.user, ...data.user };
-      this.clearProfilePasswordFields();
-    } catch (error) {
-      this.profilePasswordError = error.serverMessage || error.message;
-    } finally {
-      this.profilePasswordBusy = false;
+    this.profilePasswordDraft = {
+      action: 'remove',
+      currentPassword: this.profilePasswordCurrent,
+      password: ''
+    };
+    this.closeProfilePasswordDialog();
+  },
+  setHiddenFromLogin(hiddenFromLogin) {
+    const next = Boolean(hiddenFromLogin);
+    this.profileHiddenDraft = next === (this.user?.hiddenFromLogin === true) ? null : next;
+  },
+  profileSettingsHasChanges() {
+    return this.profileHiddenDraft !== null || this.profilePasswordDraft !== null;
+  },
+  revertProfileSettings() {
+    this.profileHiddenDraft = null;
+    this.profilePasswordDraft = null;
+  },
+  async applyProfileSettings() {
+    let firstError = null;
+    if (this.profileHiddenDraft !== null) {
+      const hidden = this.profileHiddenDraft;
+      try {
+        const data = await httpApi.setLoginVisibility(hidden);
+        if (data?.user) this.user = { ...this.user, ...data.user, hiddenFromLogin: Boolean(data.user.hiddenFromLogin ?? hidden) };
+        else if (this.user) this.user = { ...this.user, hiddenFromLogin: hidden };
+        this.profileHiddenDraft = null;
+      } catch (error) {
+        firstError = error;
+      }
     }
+    const passwordDraft = this.profilePasswordDraft;
+    if (passwordDraft) {
+      try {
+        const data = passwordDraft.action === 'remove'
+          ? await httpApi.removePassword(passwordDraft.currentPassword)
+          : passwordDraft.action === 'change'
+            ? await httpApi.changePassword(passwordDraft.currentPassword, passwordDraft.password)
+            : await httpApi.setPassword(passwordDraft.password);
+        if (data?.user) this.user = { ...this.user, ...data.user };
+        this.profilePasswordDraft = null;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    }
+    if (firstError) throw firstError;
   },
   settingsPanelRendered(id) {
     return this.settingsCategory === id || settingsSearchTokens(this.settingsSearch).length > 0;
@@ -433,11 +475,22 @@ export const settingsMethods = {
     this.uiSettingsError = '';
     this.settingsSaving = true;
     try {
-      await applySettingsDrafts();
+      let firstError = null;
+      try {
+        await applySettingsDrafts();
+      } catch (error) {
+        firstError = error;
+      }
+      try {
+        await this.applyProfileSettings();
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+      if (firstError) throw firstError;
       return true;
     } catch (error) {
-      this.uiSettingsError = error.message;
-      this.showError(error.message, 'Settings not saved');
+      this.uiSettingsError = error.serverMessage || error.message;
+      this.showError(error.serverMessage || error.message, 'Settings not saved');
       return false;
     } finally {
       this.settingsSaving = false;
@@ -445,6 +498,7 @@ export const settingsMethods = {
   },
   revertSettings() {
     revertSettingsDrafts();
+    this.revertProfileSettings();
     this.uiSettingsError = '';
   },
   setReasoningMode(mode) {
@@ -834,7 +888,7 @@ export const settingsMethods = {
     if (this.referencePickMode && tab !== this.activeTab) this.cancelReferencePick();
     if (tab === 'templates' && !this.activeProviderIsText) return;
     if (tab !== this.activeTab && tab !== 'settings' && this.activeTab === 'settings') {
-      this.clearProfilePasswordFields();
+      this.closeProfilePasswordDialog();
     }
     if (tab === 'temporary') {
       if (!this.temporaryTab || this.activeTab === 'temporary') return;
@@ -934,7 +988,23 @@ export const settingsComputed = {
     return JSON.stringify(this.settingsDraft) !== JSON.stringify(this.settingsBaseline);
   },
   settingsHasChanges() {
-    return settingsDraftsHaveChanges();
+    return settingsDraftsHaveChanges() || this.profileSettingsHasChanges();
+  },
+  profileHiddenFromLogin() {
+    return this.profileHiddenDraft === null ? this.user?.hiddenFromLogin === true : this.profileHiddenDraft;
+  },
+  profileHiddenChanged() {
+    return this.profileHiddenDraft !== null;
+  },
+  profilePasswordChanged() {
+    return this.profilePasswordDraft !== null;
+  },
+  profilePasswordStatus() {
+    const draft = this.profilePasswordDraft;
+    if (draft?.action === 'remove') return 'Password will be removed';
+    if (draft?.action === 'change') return 'Password will be changed';
+    if (draft?.action === 'set') return 'Password will be set';
+    return this.user && this.user.hasPassword ? 'Password set' : 'No password set';
   },
   animationModeTitle() {
     const system = this.systemReduceMotion ? 'Reduce Motion is on' : 'Reduce Motion is off';

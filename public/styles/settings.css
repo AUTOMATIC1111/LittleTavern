@@ -840,16 +840,6 @@ input[type="color"]::-webkit-color-swatch {
 
 
 
-.account-password-form {
-  display: grid;
-  gap: 0.65rem;
-  max-width: 28rem;
-}
-
-.account-password-form input {
-  padding: 0.55rem 0.7rem;
-}
-
 .profile-password-actions {
   display: flex;
   align-items: center;

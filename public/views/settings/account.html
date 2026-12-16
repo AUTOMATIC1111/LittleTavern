@@ -1,27 +1,44 @@
 <div v-if="settingsPanelRendered('profile')" v-show="settingsPanelShown('profile')" data-settings-category="profile" class="settings-options">
-  <settings-field label="Password">
+  <settings-field label="Password" :changed="profilePasswordChanged">
     <template #head>
-      <span class="muted">{{ user && user.hasPassword ? 'Password set' : 'No password set' }}</span>
+      <span class="muted">{{ profilePasswordStatus }}</span>
     </template>
-    <small>Profiles without a password open directly from the picker. Setting a password asks for it on this device and signs out other browsers.</small>
-    <form class="account-password-form" @submit.prevent="setProfilePassword">
-      <label v-if="user && user.hasPassword">
-        <span>Current password</span>
-        <input v-model="profilePasswordCurrent" type="password" maxlength="256" autocomplete="current-password" @input="clearProfilePasswordError">
-      </label>
-      <label>
-        <span>{{ user && user.hasPassword ? 'New password' : 'Password' }}</span>
-        <input v-model="profilePasswordNew" type="password" maxlength="256" autocomplete="new-password" @input="clearProfilePasswordError">
-      </label>
-      <label>
-        <span>Confirm password</span>
-        <input v-model="profilePasswordConfirm" type="password" maxlength="256" autocomplete="new-password" @input="clearProfilePasswordError">
-      </label>
-      <p v-if="profilePasswordError" class="error">{{ profilePasswordError }}</p>
-      <div class="profile-password-actions">
-        <button type="submit" class="btn btn-primary" :disabled="profilePasswordBusy || !profilePasswordNew || !profilePasswordConfirm || (user && user.hasPassword && !profilePasswordCurrent)">{{ user && user.hasPassword ? 'Change password' : 'Set password' }}</button>
-        <button v-if="user && user.hasPassword" type="button" class="btn btn-ghost" :disabled="profilePasswordBusy || !profilePasswordCurrent" @click="removeProfilePassword">Remove password</button>
-      </div>
-    </form>
+    <small>Profiles without a password open with one click. Setting a password asks for it when selected and signs out other browsers.</small>
+    <div class="profile-password-actions">
+      <button type="button" class="btn btn-secondary" @click="openProfilePasswordDialog">{{ user && user.hasPassword ? 'Change password' : 'Set password' }}</button>
+      <button v-if="user && user.hasPassword" type="button" class="btn btn-ghost" @click="openRemoveProfilePasswordDialog">Remove password</button>
+    </div>
   </settings-field>
+  <settings-toggle :model-value="profileHiddenFromLogin" label="Hide from login screen" description="Remove this profile from the login list. Log in through Other with your profile name and password." :changed="profileHiddenChanged" @update:model-value="setHiddenFromLogin"></settings-toggle>
+
+  <div v-if="profilePasswordDialog" class="modal-backdrop" @click.self="closeProfilePasswordDialog">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="profile-password-title">
+      <header class="modal-header">
+        <h2 id="profile-password-title">{{ profilePasswordDialog === 'remove' ? 'Remove password' : (user && user.hasPassword ? 'Change password' : 'Set password') }}</h2>
+        <icon-button icon="icon-close" label="Close" @click="closeProfilePasswordDialog"></icon-button>
+      </header>
+      <form class="modal-body form-grid" @submit.prevent="profilePasswordDialog === 'remove' ? removeProfilePassword() : setProfilePassword()">
+        <small v-if="profilePasswordDialog === 'remove'">This profile will open with one click from the login screen.</small>
+        <label v-if="user && user.hasPassword">
+          <span>Current password</span>
+          <input v-model="profilePasswordCurrent" type="password" maxlength="256" autocomplete="off" :disabled="profilePasswordBusy" :autofocus="profilePasswordDialog !== 'remove'" @input="clearProfilePasswordError">
+        </label>
+        <template v-if="profilePasswordDialog !== 'remove'">
+          <label>
+            <span>{{ user && user.hasPassword ? 'New password' : 'Password' }}</span>
+            <input v-model="profilePasswordNew" type="password" maxlength="256" autocomplete="new-password" :disabled="profilePasswordBusy" :autofocus="!(user && user.hasPassword)" @input="clearProfilePasswordError">
+          </label>
+          <label>
+            <span>Confirm password</span>
+            <input v-model="profilePasswordConfirm" type="password" maxlength="256" autocomplete="new-password" :disabled="profilePasswordBusy" @input="clearProfilePasswordError">
+          </label>
+        </template>
+        <p v-if="profilePasswordError" class="error">{{ profilePasswordError }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="profilePasswordBusy" @click="closeProfilePasswordDialog">Cancel</button>
+          <button type="submit" class="btn btn-primary" :disabled="profilePasswordBusy || (profilePasswordDialog === 'remove' ? !profilePasswordCurrent : (!profilePasswordNew || !profilePasswordConfirm || (user && user.hasPassword && !profilePasswordCurrent)))">{{ profilePasswordDialog === 'remove' ? 'Remove password' : (user && user.hasPassword ? 'Change password' : 'Set password') }}</button>
+        </div>
+      </form>
+    </section>
+  </div>
 </div>

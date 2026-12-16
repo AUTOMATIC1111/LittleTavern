@@ -445,6 +445,60 @@ test('prompts for passwords on protected profiles and creates protected profiles
   }
 });
 
+test('groups recent profiles, opens login dialogs, and hides profiles from the list', async () => {
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/me/login-visibility', request => ({
+    user: { id: 'u1', name: 'Master', hiddenFromLogin: request.json.hiddenFromLogin }
+  }));
+  env.route('POST', '/api/users/select', () => ({
+    user: { id: 'hidden', name: 'Hidden', hasPassword: true }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    app.users = [
+      { id: 'a', name: 'Alpha', hasPassword: false, createdAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-01-01T00:00:00Z' },
+      { id: 'b', name: 'Beta', hasPassword: true, createdAt: '2026-01-02T00:00:00Z', lastLoginAt: '2026-01-02T00:00:00Z' },
+      { id: 'c', name: 'Gamma', hasPassword: false, createdAt: '2026-01-03T00:00:00Z', lastLoginAt: '2026-01-03T00:00:00Z' },
+      { id: 'd', name: 'Delta', hasPassword: false, createdAt: '2026-01-04T00:00:00Z', lastLoginAt: '2026-01-04T00:00:00Z' },
+      { id: 'hidden', name: 'Hidden', hasPassword: true, hiddenFromLogin: true, createdAt: '2026-01-05T00:00:00Z', lastLoginAt: '2026-01-05T00:00:00Z' }
+    ];
+    assert.deepEqual(app.recentProfileUsers.map(profile => profile.name), ['Delta', 'Gamma', 'Beta']);
+    assert.deepEqual(app.moreProfileUsers.map(profile => profile.name), ['Alpha']);
+    assert.equal(app.hasHiddenProfiles, true);
+
+    await app.selectUser(app.recentProfileUsers[0]);
+    assert.equal(env.reloads(), 1);
+
+    await app.selectUser(app.recentProfileUsers[2]);
+    assert.equal(app.pendingProfileId, 'b');
+    assert.equal(app.profilePassword, '');
+    assert.equal(harness.requests('POST', '/api/users/select').length, 1);
+    app.cancelProfilePassword();
+
+    app.newUserName = 'stale';
+    app.newUserPassword = 'first';
+    app.openCreateProfile();
+    assert.equal(app.createProfileOpen, true);
+    assert.equal(app.newUserName, '');
+    assert.equal(app.newUserPassword, '');
+    app.closeCreateProfile();
+
+    app.openOtherProfile();
+    assert.equal(app.otherProfileOpen, true);
+    app.otherProfileName = 'Hidden';
+    app.otherProfilePassword = 'secret';
+    await app.submitOtherProfile();
+    assert.deepEqual(harness.requests('POST', '/api/users/select').at(-1).json, {
+      username: 'Hidden',
+      password: 'secret'
+    });
+    assert.equal(env.reloads(), 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('sets, changes, and removes the profile password from settings', async () => {
   const env = createBrowserEnvironment();
   env.route('PUT', '/api/me/password', () => ({
@@ -453,6 +507,9 @@ test('sets, changes, and removes the profile password from settings', async () =
   env.route('DELETE', '/api/me/password', request => ({
     user: { id: 'u1', name: 'Master', hasPassword: false },
     currentPassword: request.json.currentPassword
+  }));
+  env.route('PUT', '/api/me/login-visibility', request => ({
+    user: { id: 'u1', name: 'Master', hasPassword: false, hiddenFromLogin: request.json.hiddenFromLogin }
   }));
   const harness = createAppHarness({ environment: env, mount: false });
   const app = harness.app;
@@ -468,21 +525,44 @@ test('sets, changes, and removes the profile password from settings', async () =
 
     app.profilePasswordConfirm = 'secret';
     await app.setProfilePassword();
+    assert.equal(harness.requests('PUT', '/api/me/password').length, 0);
+    assert.equal(app.user.hasPassword, false);
+    assert.equal(app.profilePasswordDraft.action, 'set');
+    assert.equal(app.profilePasswordStatus, 'Password will be set');
+    assert.equal(app.settingsHasChanges, true);
+    assert.equal(await app.applySettings(), true);
     assert.deepEqual(harness.request('PUT', '/api/me/password').json, { password: 'secret' });
     assert.equal(app.user.hasPassword, true);
-    assert.equal(app.profilePasswordNew, '');
+    assert.equal(app.profilePasswordDraft, null);
+    assert.equal(app.profilePasswordStatus, 'Password set');
+    assert.equal(app.settingsHasChanges, false);
 
     app.profilePasswordCurrent = 'secret';
     app.profilePasswordNew = 'next';
     app.profilePasswordConfirm = 'next';
     await app.setProfilePassword();
+    assert.equal(harness.requests('PUT', '/api/me/password').length, 1);
+    assert.equal(app.profilePasswordDraft.action, 'change');
+    await app.applySettings();
     assert.deepEqual(harness.requests('PUT', '/api/me/password')[1].json, {
       currentPassword: 'secret',
       password: 'next'
     });
+    assert.equal(app.profilePasswordDraft, null);
 
     app.profilePasswordCurrent = 'next';
     await app.removeProfilePassword();
+    assert.equal(harness.requests('DELETE', '/api/me/password').length, 0);
+    assert.equal(app.profilePasswordDraft.action, 'remove');
+    assert.equal(app.profilePasswordStatus, 'Password will be removed');
+    app.revertSettings();
+    assert.equal(app.profilePasswordDraft, null);
+    assert.equal(app.user.hasPassword, true);
+    assert.equal(harness.requests('DELETE', '/api/me/password').length, 0);
+
+    app.profilePasswordCurrent = 'next';
+    await app.removeProfilePassword();
+    await app.applySettings();
     assert.deepEqual(harness.request('DELETE', '/api/me/password').json, { currentPassword: 'next' });
     assert.equal(app.user.hasPassword, false);
     assert.equal(app.profilePasswordError, '');
@@ -490,6 +570,44 @@ test('sets, changes, and removes the profile password from settings', async () =
     await app.openProfileSettings();
     assert.equal(app.activeTab, 'settings');
     assert.equal(app.settingsCategory, 'profile');
+
+    app.user = { id: 'u1', name: 'Master', hasPassword: true };
+    app.profilePasswordCurrent = 'leaked';
+    app.profilePasswordNew = 'leaked-new';
+    app.profilePasswordConfirm = 'leaked-confirm';
+    app.profilePasswordError = 'old error';
+    app.openProfilePasswordDialog();
+    assert.equal(app.profilePasswordDialog, 'change');
+    assert.equal(app.profilePasswordCurrent, '');
+    assert.equal(app.profilePasswordNew, '');
+    assert.equal(app.profilePasswordConfirm, '');
+    assert.equal(app.profilePasswordError, '');
+    app.profilePasswordCurrent = 'again';
+    app.closeProfilePasswordDialog();
+    assert.equal(app.profilePasswordDialog, '');
+    assert.equal(app.profilePasswordCurrent, '');
+
+    app.user = { id: 'u1', name: 'Master', hasPassword: false, hiddenFromLogin: false };
+    app.openProfilePasswordDialog();
+    assert.equal(app.profilePasswordDialog, 'set');
+    app.closeProfilePasswordDialog();
+    app.openRemoveProfilePasswordDialog();
+    assert.equal(app.profilePasswordDialog, 'remove');
+    app.closeProfilePasswordDialog();
+
+    app.setHiddenFromLogin(true);
+    assert.equal(app.profileHiddenFromLogin, true);
+    assert.equal(app.user.hiddenFromLogin, false);
+    assert.equal(app.settingsHasChanges, true);
+    assert.equal(harness.requests('PUT', '/api/me/login-visibility').length, 0);
+    app.revertSettings();
+    assert.equal(app.profileHiddenFromLogin, false);
+    assert.equal(app.settingsHasChanges, false);
+    app.setHiddenFromLogin(true);
+    assert.equal(await app.applySettings(), true);
+    assert.equal(app.user.hiddenFromLogin, true);
+    assert.equal(app.profileHiddenDraft, null);
+    assert.deepEqual(harness.request('PUT', '/api/me/login-visibility').json, { hiddenFromLogin: true });
 
     app.profilePasswordCurrent = 'draft-current';
     app.profilePasswordNew = 'draft-new';
