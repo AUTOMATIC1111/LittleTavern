@@ -67,6 +67,9 @@
   --hover-blur: blur(4px);
   --bg-glass: rgba(var(--bg-rgb), 0.7);
   --panel-glass: rgba(var(--panel-rgb), 0.6);
+  --glass-surface: rgba(var(--menu-rgb), 0.55);
+  --glass-ring-surface: rgba(var(--panel-raised-rgb), 0.38);
+  --glass-blur: blur(10px) saturate(130%);
   --bg-deep: rgba(7, 9, 13, 0.8);
   --highlight-soft: rgba(255, 255, 255, 0.08);
   --highlight-strong: rgba(255, 255, 255, 0.16);

@@ -469,3 +469,48 @@ test('setWindowForOffset only schedules a fallback measure when the range change
   list.setWindowForOffset(100);
   assert.equal(fallbacks, 1);
 });
+
+function overlapGutter(avatarTop, metaBottom = null) {
+  const dataset = {};
+  return {
+    dataset,
+    hasAttribute(name) {
+      return name === 'data-avatar-glass' && 'avatarGlass' in dataset;
+    },
+    removeAttribute(name) {
+      if (name === 'data-avatar-glass') delete dataset.avatarGlass;
+    },
+    querySelector(selector) {
+      if (selector === '.avatar') {
+        return { getBoundingClientRect: () => ({ top: avatarTop, height: 46 }) };
+      }
+      if (selector === '.message-gutter-meta' && metaBottom !== null) {
+        return { getBoundingClientRect: () => ({ bottom: metaBottom, height: 24 }) };
+      }
+      return null;
+    }
+  };
+}
+
+test('avatar glass is marked only when the previous meta overlaps the avatar', () => {
+  const first = overlapGutter(0, 120);
+  const second = overlapGutter(110, 260);
+  const stale = overlapGutter(400, 500);
+  stale.dataset.avatarGlass = 'true';
+  const third = overlapGutter(470, 600);
+  const gutters = [first, second, stale, third];
+  const root = {
+    querySelectorAll(selector) {
+      return selector === '.message-gutter' ? gutters : [];
+    }
+  };
+  const list = createList({ messages: [] });
+  list.scroller = root;
+
+  list.updateAvatarOverlaps();
+
+  assert.equal('avatarGlass' in first.dataset, false);
+  assert.equal(second.dataset.avatarGlass, 'true');
+  assert.equal('avatarGlass' in stale.dataset, false);
+  assert.equal(third.dataset.avatarGlass, 'true');
+});

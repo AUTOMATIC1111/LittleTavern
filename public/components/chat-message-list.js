@@ -76,6 +76,9 @@ export default {
     this.windowChangePending = false;
     this.lastScrollerWidth = 0;
     this.lastScrollerHeight = 0;
+    this.overlapObserver = null;
+    this.avatarOverlapScheduled = false;
+    this.avatarOverlapFrame = 0;
     this.$watch(() => [this.messages, this.messages.length], () => this.onMessagesChanged());
   },
   mounted() {
@@ -87,6 +90,7 @@ export default {
       this.$nextTick(() => {
         this.observeMountedItems();
         this.pinBottom();
+        this.scheduleAvatarOverlapUpdate();
       });
     }
   },
@@ -94,9 +98,11 @@ export default {
     this.disposed = true;
     this.scroller?.removeEventListener('scroll', this.onScroll);
     this.itemObserver?.disconnect();
+    this.overlapObserver?.disconnect();
     this.scrollerObserver?.disconnect();
     if (this.scrollFrame) cancelFrame(this.scrollFrame);
     if (this.measureFrame) cancelFrame(this.measureFrame);
+    if (this.avatarOverlapFrame) cancelFrame(this.avatarOverlapFrame);
     this.scroller = null;
   },
   watch: {
@@ -105,6 +111,9 @@ export default {
     },
     layoutKey() {
       this.onLayoutChanged();
+    },
+    draftOpen() {
+      this.scheduleAvatarOverlapUpdate();
     },
     minMountedMessages() {
       if (!this.hasVisibleScroller()) {
@@ -130,6 +139,14 @@ export default {
       if (typeof ResizeObserver !== 'function') return false;
       if (!this.itemObserver) {
         this.itemObserver = new ResizeObserver(entries => this.onItemsResized(entries));
+      }
+      return true;
+    },
+    ensureOverlapObserver() {
+      if (this.disposed) return false;
+      if (typeof ResizeObserver !== 'function') return false;
+      if (!this.overlapObserver) {
+        this.overlapObserver = new ResizeObserver(() => this.scheduleAvatarOverlapUpdate());
       }
       return true;
     },
@@ -163,6 +180,7 @@ export default {
         this.lastScrollerHeight = height;
         this.updateWindow(false);
       }
+      this.scheduleAvatarOverlapUpdate();
     },
     onScroll() {
       if (this.scrollFrame) return;
@@ -224,6 +242,7 @@ export default {
     },
     onMessagesChanged() {
       this.syncModel(false);
+      this.scheduleAvatarOverlapUpdate();
       if (this.shouldPinBottom()) {
         this.updateWindow(true);
         this.scheduleBottomAndMeasure();
@@ -241,10 +260,13 @@ export default {
       this.indexByElement.clear();
       this.itemObserver?.disconnect();
       this.itemObserver = null;
+      this.overlapObserver?.disconnect();
+      this.overlapObserver = null;
       this.syncModel(true);
       if (this.messages.length === 0) return;
       this.updateWindow(true);
       this.scheduleBottomAndMeasure();
+      this.scheduleAvatarOverlapUpdate();
     },
     onLayoutChanged() {
       if (this.scroller && (this.scroller.clientWidth <= 0 || this.scroller.clientHeight <= 0)) {
@@ -305,22 +327,30 @@ export default {
       if (previous && previous !== element) this.unregisterItem(index, previous);
       this.elementByIndex.set(index, element);
       this.indexByElement.set(element, index);
+      const meta = element.querySelector?.('.message-gutter-meta');
+      if (meta && this.ensureOverlapObserver()) this.overlapObserver.observe(meta);
       if (!this.ensureObserver()) return;
       this.itemObserver.observe(element);
     },
     unregisterItem(index, element) {
       this.indexByElement.delete(element);
       if (this.elementByIndex.get(index) === element) this.elementByIndex.delete(index);
+      const meta = element.querySelector?.('.message-gutter-meta');
+      if (meta) this.overlapObserver?.unobserve(meta);
       this.itemObserver?.unobserve(element);
     },
     observeMountedItems() {
       if (!this.ensureObserver()) {
         this.measureMountedItems();
+        this.scheduleAvatarOverlapUpdate();
         return;
       }
       for (const element of this.elementByIndex.values()) {
         this.itemObserver.observe(element);
+        const meta = element.querySelector?.('.message-gutter-meta');
+        if (meta && this.ensureOverlapObserver()) this.overlapObserver.observe(meta);
       }
+      this.scheduleAvatarOverlapUpdate();
     },
     measureMountedItems() {
       if (this.disposed) return;
@@ -341,6 +371,38 @@ export default {
         this.measureQueue.set(index, block);
       }
       this.scheduleMeasure();
+      this.scheduleAvatarOverlapUpdate();
+    },
+    scheduleAvatarOverlapUpdate() {
+      if (this.disposed || this.avatarOverlapScheduled) return;
+      this.avatarOverlapScheduled = true;
+      this.avatarOverlapFrame = nextFrame(() => {
+        this.avatarOverlapFrame = 0;
+        this.avatarOverlapScheduled = false;
+        if (!this.disposed) this.updateAvatarOverlaps();
+      });
+    },
+    updateAvatarOverlaps() {
+      const root = this.scroller || this.$el;
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      let previousMetaBottom = -Infinity;
+      for (const gutter of root.querySelectorAll('.message-gutter')) {
+        const avatar = gutter.querySelector('.avatar');
+        if (avatar) {
+          const avatarRect = avatar.getBoundingClientRect();
+          const overlaps = avatarRect.height > 0 && previousMetaBottom > avatarRect.top + 0.5;
+          if (overlaps) {
+            if (gutter.dataset.avatarGlass !== 'true') gutter.dataset.avatarGlass = 'true';
+          } else if (gutter.hasAttribute('data-avatar-glass')) {
+            gutter.removeAttribute('data-avatar-glass');
+          }
+        }
+        const meta = gutter.querySelector('.message-gutter-meta');
+        if (meta) {
+          const metaRect = meta.getBoundingClientRect();
+          previousMetaBottom = metaRect.height > 0 ? metaRect.bottom : -Infinity;
+        }
+      }
     },
     scheduleMeasure() {
       if (this.measureScheduled) return;
@@ -396,6 +458,7 @@ export default {
       this.recalculateEstimates();
       this.model.offsets = buildOffsets(this.model.heights);
       this.model.total = this.model.offsets[this.model.offsets.length - 1] || 0;
+      this.scheduleAvatarOverlapUpdate();
       const delta = offsetAnchor ? this.model.offsets[anchorIndex] - previousOffset : 0;
       const viewport = this.viewportHeight();
       const targetScrollTop = pin
@@ -495,7 +558,10 @@ export default {
       if (changed) this.range = { start, end };
       this.topSpacer = this.model.offsets[start];
       this.bottomSpacer = this.model.total - this.model.offsets[end];
-      if (changed) this.scheduleFallbackMeasure();
+      if (changed) {
+        this.scheduleFallbackMeasure();
+        this.scheduleAvatarOverlapUpdate();
+      }
     },
     scrollToIndex(index) {
       if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) return;
