@@ -102,6 +102,70 @@ test('publishes declared tabs for installed extensions', async () => {
   ]);
 });
 
+test('normalizes public extension paths and rejects private names', () => {
+  assert.deepEqual(extensions.normalizePublicDeclarations(null), []);
+  assert.deepEqual(extensions.normalizePublicDeclarations([
+    ' cards/ ',
+    'cards',
+    'fonts\\cinzel.woff2',
+    './cards',
+    '../outside',
+    'node_modules/pkg/index.js',
+    'captures',
+    'tests/file.js',
+    'books/file.txt',
+    '.hidden',
+    'pkg/package.json',
+    'pkg/package-lock.json',
+    'server.js',
+    '/absolute',
+    'cards//file.png',
+    42
+  ]), ['cards', 'fonts/cinzel.woff2']);
+
+  const manifest = { publicPaths: ['cards', 'fonts', 'conversation.js'] };
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'client.js'), true);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'style.css'), true);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'cards/00-the-fool.png'), true);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'fonts/cinzel.woff2'), true);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'conversation.js'), true);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'cards-extra/file.png'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'manifest.json'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'cards/package.json'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'node_modules/pkg/index.js'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'cards/../package.json'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'cards/.hidden'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'captures/log.jsonl'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'tests/test.js'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'books/book.txt'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'server.js'), false);
+  assert.equal(extensions.isExtensionPublicPath(manifest, ''), false);
+});
+
+test('declares every browser module reachable from a client entry', async () => {
+  const manifests = await extensions.listExtensionManifests();
+  const importPattern = /\b(?:import|export)\b[^;]*?\bfrom\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)/gs;
+  for (const manifest of manifests) {
+    if (!manifest.hasClient) continue;
+    const root = path.join(extensions.EXTENSIONS_ROOT, manifest.directory);
+    const seen = new Set();
+    const pending = ['client.js'];
+    while (pending.length) {
+      const relative = pending.pop();
+      if (seen.has(relative)) continue;
+      seen.add(relative);
+      const source = await fs.readFile(path.join(root, relative), 'utf8');
+      for (const match of source.matchAll(importPattern)) {
+        const specifier = match[1] || match[2];
+        const target = path.resolve(root, path.dirname(relative), specifier);
+        const targetRelative = path.relative(root, target).split(path.sep).join('/');
+        assert.equal(extensions.isExtensionPublicPath(manifest, targetRelative), true, `${manifest.id} does not declare ${targetRelative}`);
+        pending.push(targetRelative);
+      }
+    }
+  }
+});
+
 test('normalizes declared card extension aliases', async () => {
   assert.deepEqual(extensions.normalizeCardExtensionAliases(null), {});
   assert.deepEqual(extensions.normalizeCardExtensionAliases({

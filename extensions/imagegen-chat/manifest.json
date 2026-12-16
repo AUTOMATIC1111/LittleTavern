@@ -1,5 +1,6 @@
 {
   "name": "Image gen - chat",
   "version": "1.2.0",
-  "description": "Generate an image from the current chat with a composer button or a model tool."
+  "description": "Generate an image from the current chat with a composer button or a model tool.",
+  "public": ["aspect-ratios.js"]
 }

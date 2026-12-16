@@ -4,5 +4,6 @@
   "description": "Edit character cards with an AI assistant that can read attached chats and write card fields directly.",
   "llmRequestTypes": {
     "aiedit": { "description": "Edits a character card through the AI Edit assistant." }
-  }
+  },
+  "public": ["conversation.js", "prompts.js", "references.js", "settings.js", "workspace.js"]
 }

@@ -10,5 +10,6 @@
       "defaultBinding": "mod+alt+shift+e",
       "description": "Opens the editor for the newest message."
     }
-  ]
+  ],
+  "public": ["tool-validation.js"]
 }

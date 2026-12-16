@@ -1,5 +1,6 @@
 {
   "name": "MCP",
   "version": "1.1.2",
-  "description": "Connect Model Context Protocol servers and offer their tools to the model."
+  "description": "Connect Model Context Protocol servers and offer their tools to the model.",
+  "public": ["config.js", "panel.js"]
 }

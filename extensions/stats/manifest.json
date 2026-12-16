@@ -1,5 +1,6 @@
 {
   "name": "Stats",
   "version": "1.9.0",
-  "description": "Lets the model register, read, update, and unregister historical stats attached to assistant messages."
+  "description": "Lets the model register, read, update, and unregister historical stats attached to assistant messages.",
+  "public": ["history.js"]
 }

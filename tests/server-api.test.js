@@ -322,6 +322,33 @@ test('blocks static and extension path traversal', async () => {
 
     const extensionClient = await rawGet(server, '/extensions/notes/client.js');
     assert.equal(extensionClient.status, 200);
+
+    const extensionModule = await rawGet(server, '/extensions/aiedit/conversation.js');
+    assert.equal(extensionModule.status, 200);
+
+    const extensionCard = await rawGet(server, '/extensions/tarot/cards/00-the-fool.png');
+    assert.equal(extensionCard.status, 200);
+
+    const extensionFont = await rawGet(server, '/extensions/tarot/fonts/cinzel-latin.woff2');
+    assert.equal(extensionFont.status, 200);
+
+    const extensionManifest = await rawGet(server, '/extensions/notes/manifest.json');
+    assert.equal(extensionManifest.status, 404);
+
+    const extensionFiles = await rawGet(server, '/extensions/notes/FILES.txt');
+    assert.equal(extensionFiles.status, 404);
+
+    const extensionPackage = await rawGet(server, '/extensions/backend-opencode-zen/package.json');
+    assert.equal(extensionPackage.status, 404);
+
+    const extensionCapture = await rawGet(server, '/extensions/backend-opencode-zen/captures/opencode-capture.jsonl');
+    assert.equal(extensionCapture.status, 404);
+
+    const extensionNodeModules = await rawGet(server, '/extensions/backend-opencode-zen/node_modules/');
+    assert.equal(extensionNodeModules.status, 404);
+
+    const extensionDotfile = await rawGet(server, '/extensions/notes/.env');
+    assert.equal(extensionDotfile.status, 404);
   });
 });
 

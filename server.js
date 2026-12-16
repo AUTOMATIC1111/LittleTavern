@@ -27,7 +27,7 @@ import {
   updateCharacter,
   warmCharacterIndexes
 } from './lib/characters.js';
-import { EXTENSIONS_ROOT, isExtensionId, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { EXTENSIONS_ROOT, isExtensionId, isExtensionPublicPath, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
@@ -1469,15 +1469,27 @@ async function serveExtensionAsset(request, response, pathname) {
   const decoded = decodePathPart(pathname, response, 'Invalid path');
   if (decoded === null) return;
 
-  const relative = decoded.replace(/^\/extensions\/?/, '');
-  const segments = relative.split(/[\\/]/).map(segment => segment.toLowerCase());
-  const fileName = relative.split(/[\\/]/).pop().toLowerCase().replace(/[. ]+$/g, '');
-  if (!relative || fileName === 'server.js' || segments[1] === 'tests' || segments[1] === 'books') {
+  if (!decoded.startsWith('/extensions/') || decoded.includes('\\')) {
     sendJson(response, 404, { error: 'Not found' });
     return;
   }
 
-  await serveStaticFile(request, response, EXTENSIONS_ROOT, relative);
+  const parts = decoded.slice('/extensions/'.length).split('/');
+  const extensionId = parts[0];
+  if (!isExtensionId(extensionId)) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+
+  const manifests = await listExtensionManifests();
+  const manifest = manifests.find(item => item.id === extensionId);
+  const relative = parts.slice(1).join('/');
+  if (!manifest || !isExtensionPublicPath(manifest, relative)) {
+    sendJson(response, 404, { error: 'Not found' });
+    return;
+  }
+
+  await serveStaticFile(request, response, EXTENSIONS_ROOT, parts.join('/'));
 }
 
 async function serveStatic(request, response, pathname) {

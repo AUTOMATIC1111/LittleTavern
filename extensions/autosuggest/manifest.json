@@ -6,5 +6,6 @@
   "llmRequestTypes": {
     "suggest": { "description": "Writes optional next-step suggestions under a reply." },
     "direction": { "description": "Writes a reply from a suggestion the user picks." }
-  }
+  },
+  "public": ["suggestions.js"]
 }

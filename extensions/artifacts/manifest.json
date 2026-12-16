@@ -171,5 +171,6 @@
       "style": "normal",
       "weight": "100 900"
     }
-  ]
+  ],
+  "public": ["fit.js", "format.js"]
 }

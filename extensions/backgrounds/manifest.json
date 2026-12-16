@@ -11,5 +11,6 @@
       "sha256": "64467c23c78e6b2ad9eaa1704c3c786db60a49f1aa4cc19b743afc0b6bd35ee0",
       "bytes": 2169608
     }
-  }
+  },
+  "public": ["metadata.js", "backgrounds"]
 }

@@ -17,5 +17,6 @@
     "version": "0.8.0",
     "bytes": 5673943,
     "integrity": "sha512-/4cuaX+z06u6/pfMXKPbe8k35MllfNjqaKsfCOkWP/fdNKTVHRb8ZXE6t95PV1InnWCuQKC4j/cDhdvY/oymTw=="
-  }
+  },
+  "public": ["engine.js", "player.js", "speech.js", "voices.js"]
 }

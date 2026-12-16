@@ -4,5 +4,6 @@
   "description": "Summarize older chat history into a visible system message when the model context fills up.",
   "llmRequestTypes": {
     "compaction": { "description": "Summarizes earlier chat messages when the context fills up." }
-  }
+  },
+  "public": ["history.js"]
 }

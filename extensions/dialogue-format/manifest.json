@@ -1,5 +1,6 @@
 {
   "name": "Dialogue format",
   "version": "1.0.0",
-  "description": "Convert greetings and example messages between plain action, italic action, and italic speech styles."
+  "description": "Convert greetings and example messages between plain action, italic action, and italic speech styles.",
+  "public": ["examples.js", "format.js"]
 }
