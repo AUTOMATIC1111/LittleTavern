@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ensureExtensionAsset, normalizeAssetDeclarations } from '../../lib/asset-cache.js';
-import { readZipEntries, readZipEntry } from './archive.js';
+import { readZipEntries, readZipEntry } from '../../lib/zip.js';
 
 const MANIFEST_FILE = fileURLToPath(new URL('./manifest.json', import.meta.url));
 const IMAGE_FILE = /\.(?:jpe?g|png|webp|gif|avif)$/i;

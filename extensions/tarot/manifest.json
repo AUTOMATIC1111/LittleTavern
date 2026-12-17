@@ -2,5 +2,22 @@
   "name": "Tarot",
   "version": "1.0.0",
   "description": "A 78-card tarot deck for the model to draw from and shuffle, with selectable card art styles.",
-  "public": ["deck.js", "cards", "fonts"]
+  "fonts": [
+    {
+      "family": "Cinzel",
+      "style": "normal",
+      "weight": "400 900"
+    },
+    {
+      "family": "Cormorant Garamond",
+      "style": "normal",
+      "weight": "300 700"
+    },
+    {
+      "family": "Cormorant Garamond",
+      "style": "italic",
+      "weight": "300 700"
+    }
+  ],
+  "public": ["deck.js"]
 }

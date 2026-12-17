@@ -1,0 +1,1180 @@
+{
+  "words": {
+    "singularExceptions": ["alias","alumnus","analysis","apparatus","atlas","axis","basis","bias","bonus","cactus","campus","canvas","chaos","chassis","chorus","circus","citrus","corpus","cosmos","ethos","focus","forceps","fungus","genius","hiatus","kudos","lens","means","naos","news","nucleus","octopus","pathos","pronaos","radius","series","species","status","stimulus","surplus","syllabus","temenos","tholos","virus"],
+    "pluralOnly": ["barracks","belongings","binoculars","clothes","cyclades","data","falls","goggles","goods","headquarters","hours","jeans","media","outskirts","pajamas","pants","pliers","premises","remains","riches","savings","scissors","shears","shorts","spectacles","stairs","suds","surroundings","thanks","tongs","tweezers","woods","works"],
+    "irregularPlurals": {"analyses":"analysis","armories":"armory","aunties":"auntie","bakeries":"bakery","berries":"berry","birdies":"birdie","bookshelves":"bookshelf","boundaries":"boundary","breweries":"brewery","brownies":"brownie","calories":"calorie","calves":"calf","canopies":"canopy","cemeteries":"cemetery","children":"child","cities":"city","collies":"collie","cookies":"cookie","countries":"country","crises":"crisis","criteria":"criterion","diagnoses":"diagnosis","dice":"die","distilleries":"distillery","dwarves":"dwarf","elves":"elf","factories":"factory","feet":"foot","foundries":"foundry","galleries":"gallery","geese":"goose","genies":"genie","halves":"half","hippies":"hippie","hooves":"hoof","hypotheses":"hypothesis","knives":"knife","leaves":"leaf","libraries":"library","lice":"louse","lives":"life","loaves":"loaf","memories":"memory","men":"man","menageries":"menagerie","mice":"mouse","monasteries":"monastery","movies":"movie","nurseries":"nursery","oases":"oasis","oxen":"ox","parentheses":"parenthesis","parties":"party","people":"person","phenomena":"phenomenon","prairies":"prairie","reveries":"reverie","rookies":"rookie","scarves":"scarf","selfies":"selfie","selves":"self","sheaves":"sheaf","shelves":"shelf","skies":"sky","smoothies":"smoothie","sorties":"sortie","stories":"story","supplies":"supply","teeth":"tooth","territories":"territory","theses":"thesis","thieves":"thief","wharves":"wharf","wives":"wife","wolves":"wolf","women":"woman","zombies":"zombie"}
+  },
+  "groups": {
+    "place to stay the night": [
+      "tavern",
+      "inn",
+      "hotel",
+      "motel",
+      "hostel",
+      "lodge",
+      "guesthouse",
+      "resort"
+    ],
+    "place to drink": [
+      "tavern",
+      "bar",
+      "pub",
+      "saloon",
+      "alehouse",
+      "taproom",
+      "cantina",
+      "speakeasy",
+      "lounge",
+      "brewery"
+    ],
+    "restaurant": [
+      "restaurant",
+      "bistro",
+      "diner",
+      "eatery"
+    ],
+    "cafe": [
+      "cafe",
+      "coffee shop",
+      "teahouse",
+      "bakery"
+    ],
+    "cafeteria": [
+      "cafeteria",
+      "canteen",
+      "mess hall",
+      "dining hall"
+    ],
+    "bedroom": [
+      "bedroom",
+      "bedchamber",
+      "quarters",
+      "suite",
+      "dorm",
+      "dormitory",
+      "bunkroom"
+    ],
+    "living room": [
+      "living room",
+      "parlor",
+      "sitting room",
+      "den",
+      "drawing room",
+      "lounge"
+    ],
+    "lobby": [
+      "lobby",
+      "foyer",
+      "reception",
+      "entryway"
+    ],
+    "kitchen": [
+      "kitchen",
+      "galley",
+      "kitchenette",
+      "pantry"
+    ],
+    "bathroom": [
+      "bathroom",
+      "washroom",
+      "restroom",
+      "lavatory"
+    ],
+    "bathhouse": [
+      "bathhouse",
+      "sauna",
+      "spa",
+      "hot spring",
+      "onsen"
+    ],
+    "attic": [
+      "attic",
+      "loft",
+      "garret"
+    ],
+    "basement": [
+      "basement",
+      "cellar"
+    ],
+    "garage": [
+      "garage",
+      "carport"
+    ],
+    "hallway": [
+      "hallway",
+      "corridor",
+      "passageway",
+      "passage"
+    ],
+    "stairwell": [
+      "stairwell",
+      "staircase",
+      "stairs"
+    ],
+    "elevator": [
+      "elevator",
+      "lift"
+    ],
+    "balcony": [
+      "balcony",
+      "porch",
+      "patio",
+      "veranda",
+      "terrace"
+    ],
+    "rooftop": [
+      "rooftop",
+      "roof"
+    ],
+    "cabin": [
+      "cabin",
+      "cottage",
+      "hut",
+      "shack",
+      "lodge"
+    ],
+    "mansion": [
+      "mansion",
+      "manor",
+      "estate",
+      "villa",
+      "chateau"
+    ],
+    "apartment": [
+      "apartment",
+      "flat",
+      "penthouse",
+      "condo"
+    ],
+    "school": [
+      "school",
+      "university",
+      "college",
+      "academy",
+      "campus"
+    ],
+    "classroom": [
+      "classroom",
+      "lecture hall",
+      "auditorium"
+    ],
+    "library": [
+      "library",
+      "archive",
+      "archives",
+      "study"
+    ],
+    "locker room": [
+      "locker room",
+      "changing room"
+    ],
+    "hospital": [
+      "hospital",
+      "clinic",
+      "infirmary",
+      "medbay",
+      "ward"
+    ],
+    "surgery": [
+      "surgery",
+      "operating room",
+      "operating theater"
+    ],
+    "morgue": [
+      "morgue",
+      "mortuary"
+    ],
+    "asylum": [
+      "asylum",
+      "sanatorium"
+    ],
+    "pharmacy": [
+      "pharmacy",
+      "apothecary",
+      "drugstore"
+    ],
+    "prison": [
+      "prison",
+      "jail",
+      "dungeon",
+      "cell",
+      "penitentiary"
+    ],
+    "police station": [
+      "police station",
+      "precinct"
+    ],
+    "courtroom": [
+      "courtroom",
+      "courthouse"
+    ],
+    "office": [
+      "office",
+      "cubicle",
+      "boardroom",
+      "conference room",
+      "workspace"
+    ],
+    "laboratory": [
+      "laboratory",
+      "lab",
+      "cleanroom"
+    ],
+    "server room": [
+      "server room",
+      "data center",
+      "mainframe"
+    ],
+    "workshop": [
+      "workshop",
+      "studio",
+      "atelier"
+    ],
+    "forge": [
+      "forge",
+      "smithy",
+      "foundry",
+      "blacksmith"
+    ],
+    "theater": [
+      "theater",
+      "cinema",
+      "opera house",
+      "concert hall",
+      "auditorium"
+    ],
+    "nightclub": [
+      "nightclub",
+      "club",
+      "cabaret"
+    ],
+    "casino": [
+      "casino",
+      "gambling hall"
+    ],
+    "carnival": [
+      "carnival",
+      "circus",
+      "fairground",
+      "amusement park"
+    ],
+    "arcade": [
+      "arcade",
+      "game room"
+    ],
+    "museum": [
+      "museum",
+      "gallery"
+    ],
+    "observatory": [
+      "observatory",
+      "planetarium"
+    ],
+    "aquarium": [
+      "aquarium",
+      "oceanarium"
+    ],
+    "aviary": [
+      "aviary",
+      "birdhouse"
+    ],
+    "greenhouse": [
+      "greenhouse",
+      "conservatory"
+    ],
+    "gym": [
+      "gym",
+      "gymnasium",
+      "dojo",
+      "training ground"
+    ],
+    "arena": [
+      "arena",
+      "stadium",
+      "colosseum"
+    ],
+    "market": [
+      "market",
+      "bazaar",
+      "marketplace"
+    ],
+    "store": [
+      "shop",
+      "store",
+      "mall",
+      "supermarket",
+      "grocery"
+    ],
+    "laundromat": [
+      "laundromat",
+      "laundry room"
+    ],
+    "gas station": [
+      "gas station",
+      "service station",
+      "petrol station"
+    ],
+    "vault": [
+      "vault",
+      "bank",
+      "treasury"
+    ],
+    "factory": [
+      "factory",
+      "plant",
+      "mill",
+      "refinery",
+      "powerplant",
+      "power plant"
+    ],
+    "reactor": [
+      "reactor",
+      "reactor core",
+      "engine room"
+    ],
+    "warehouse": [
+      "warehouse",
+      "depot",
+      "hangar",
+      "storeroom"
+    ],
+    "construction": [
+      "construction",
+      "construction site",
+      "scaffolding"
+    ],
+    "abattoir": [
+      "abattoir",
+      "slaughterhouse"
+    ],
+    "sewer": [
+      "sewer",
+      "drain",
+      "storm drain"
+    ],
+    "subway": [
+      "subway",
+      "metro",
+      "underground"
+    ],
+    "bunker": [
+      "bunker",
+      "shelter",
+      "vault"
+    ],
+    "city": [
+      "city",
+      "metropolis",
+      "megacity",
+      "downtown",
+      "urban",
+      "skyline"
+    ],
+    "village": [
+      "village",
+      "town",
+      "hamlet",
+      "settlement",
+      "outpost"
+    ],
+    "camp": [
+      "camp",
+      "campsite",
+      "encampment"
+    ],
+    "farm": [
+      "farm",
+      "barn",
+      "homestead",
+      "ranch"
+    ],
+    "slum": [
+      "slum",
+      "ghetto",
+      "shantytown",
+      "undercity"
+    ],
+    "street": [
+      "street",
+      "road",
+      "highway",
+      "avenue"
+    ],
+    "alley": [
+      "alley",
+      "alleyway",
+      "back alley"
+    ],
+    "bridge": [
+      "bridge",
+      "overpass",
+      "viaduct"
+    ],
+    "parking lot": [
+      "parking lot",
+      "parking garage",
+      "car park"
+    ],
+    "castle": [
+      "castle",
+      "fortress",
+      "citadel",
+      "keep",
+      "bastion",
+      "stronghold"
+    ],
+    "tower": [
+      "tower",
+      "wizard tower",
+      "spire",
+      "watchtower"
+    ],
+    "barracks": [
+      "barracks",
+      "garrison",
+      "armory"
+    ],
+    "palace": [
+      "palace",
+      "throne room",
+      "great hall",
+      "ballroom",
+      "court"
+    ],
+    "church": [
+      "church",
+      "cathedral",
+      "chapel",
+      "monastery",
+      "abbey"
+    ],
+    "temple": [
+      "temple",
+      "shrine",
+      "sanctuary",
+      "altar"
+    ],
+    "graveyard": [
+      "graveyard",
+      "cemetery",
+      "churchyard"
+    ],
+    "crypt": [
+      "crypt",
+      "catacomb",
+      "necropolis",
+      "mausoleum",
+      "ossuary",
+      "tomb"
+    ],
+    "battlefield": [
+      "battlefield",
+      "warzone",
+      "trenches",
+      "invasion"
+    ],
+    "ruins": [
+      "ruin",
+      "ruins",
+      "derelict",
+      "wreck",
+      "abandoned",
+      "ruined"
+    ],
+    "train station": [
+      "train station",
+      "railway station",
+      "depot"
+    ],
+    "airport": [
+      "airport",
+      "airfield",
+      "runway",
+      "terminal"
+    ],
+    "spaceport": [
+      "spaceport",
+      "starport",
+      "launch pad",
+      "hangar"
+    ],
+    "harbor": [
+      "harbor",
+      "port",
+      "dock",
+      "pier",
+      "marina",
+      "shipyard"
+    ],
+    "lighthouse": [
+      "lighthouse",
+      "beacon"
+    ],
+    "car": [
+      "car",
+      "automobile",
+      "truck",
+      "bus"
+    ],
+    "train": [
+      "train",
+      "tram",
+      "railcar"
+    ],
+    "carriage": [
+      "carriage",
+      "wagon",
+      "stagecoach"
+    ],
+    "ship": [
+      "ship",
+      "boat",
+      "yacht",
+      "galleon",
+      "vessel"
+    ],
+    "submarine": [
+      "submarine",
+      "submersible",
+      "u-boat"
+    ],
+    "airplane": [
+      "airplane",
+      "plane",
+      "jet",
+      "aircraft"
+    ],
+    "airship": [
+      "airship",
+      "zeppelin",
+      "blimp"
+    ],
+    "spaceship": [
+      "spaceship",
+      "starship",
+      "shuttle",
+      "dreadnought",
+      "ufo"
+    ],
+    "cockpit": [
+      "cockpit",
+      "bridge",
+      "command center"
+    ],
+    "airlock": [
+      "airlock",
+      "hatch",
+      "docking bay"
+    ],
+    "cryo": [
+      "cryo",
+      "cryo chamber",
+      "stasis bay"
+    ],
+    "space station": [
+      "space station",
+      "moon base",
+      "mars colony",
+      "habitat",
+      "colony"
+    ],
+    "ocean": [
+      "ocean",
+      "sea"
+    ],
+    "underwater": [
+      "underwater",
+      "seabed",
+      "reef",
+      "abyss"
+    ],
+    "beach": [
+      "beach",
+      "shore",
+      "coast",
+      "coastline"
+    ],
+    "island": [
+      "island",
+      "archipelago",
+      "atoll"
+    ],
+    "fjord": [
+      "fjord",
+      "inlet",
+      "bay"
+    ],
+    "river": [
+      "river",
+      "stream",
+      "creek",
+      "delta"
+    ],
+    "waterfall": [
+      "waterfall",
+      "cascade",
+      "falls"
+    ],
+    "lake": [
+      "lake",
+      "pond",
+      "cenote",
+      "oasis"
+    ],
+    "geyser": [
+      "geyser",
+      "hot spring",
+      "thermal vent"
+    ],
+    "swamp": [
+      "swamp",
+      "marsh",
+      "bog",
+      "wetland",
+      "bayou",
+      "mangrove"
+    ],
+    "forest": [
+      "forest",
+      "woods",
+      "woodland",
+      "grove",
+      "taiga"
+    ],
+    "jungle": [
+      "jungle",
+      "rainforest"
+    ],
+    "meadow": [
+      "meadow",
+      "field",
+      "plains",
+      "prairie",
+      "savanna",
+      "steppe",
+      "pasture",
+      "clearing"
+    ],
+    "desert": [
+      "desert",
+      "dune",
+      "dunes",
+      "badland",
+      "badlands",
+      "wasteland"
+    ],
+    "canyon": [
+      "canyon",
+      "chasm",
+      "gorge",
+      "mesa",
+      "plateau"
+    ],
+    "valley": [
+      "valley",
+      "glen",
+      "hill",
+      "hills"
+    ],
+    "mountain": [
+      "mountain",
+      "peak",
+      "cliff",
+      "volcano",
+      "caldera"
+    ],
+    "cave": [
+      "cave",
+      "cavern",
+      "grotto",
+      "sinkhole",
+      "mine"
+    ],
+    "tundra": [
+      "tundra",
+      "glacier",
+      "arctic",
+      "icefield",
+      "snowfield",
+      "frozen",
+      "ice"
+    ],
+    "garden": [
+      "garden",
+      "park",
+      "orchard",
+      "courtyard"
+    ],
+    "sky": [
+      "sky",
+      "clouds",
+      "heavens"
+    ],
+    "floating island": [
+      "floating island",
+      "sky island"
+    ],
+    "daytime": [
+      "daylight",
+      "noon",
+      "afternoon",
+      "sunny"
+    ],
+    "sunrise": [
+      "sunrise",
+      "dawn",
+      "morning"
+    ],
+    "sunset": [
+      "sunset",
+      "dusk",
+      "twilight",
+      "evening"
+    ],
+    "night": [
+      "night",
+      "midnight",
+      "moonlight",
+      "starlight"
+    ],
+    "eclipse": [
+      "eclipse",
+      "blood moon"
+    ],
+    "shadow": [
+      "shadow",
+      "shadows",
+      "silhouette"
+    ],
+    "storm": [
+      "storm",
+      "thunderstorm",
+      "wind"
+    ],
+    "sandstorm": [
+      "sandstorm",
+      "dust storm"
+    ],
+    "rain": [
+      "rain",
+      "overcast",
+      "drizzle"
+    ],
+    "snow": [
+      "snow",
+      "blizzard",
+      "winter"
+    ],
+    "fog": [
+      "fog",
+      "mist",
+      "haze"
+    ],
+    "smoke": [
+      "smoke",
+      "ash",
+      "smog"
+    ],
+    "rainbow": [
+      "rainbow",
+      "aurora"
+    ],
+    "firelight": [
+      "firelight",
+      "candlelight",
+      "campfire",
+      "torchlight"
+    ],
+    "spring": [
+      "spring",
+      "springtime",
+      "blossom"
+    ],
+    "summer": [
+      "summer",
+      "summertime"
+    ],
+    "autumn": [
+      "autumn",
+      "fall"
+    ],
+    "cyberspace": [
+      "cyberspace",
+      "virtual reality",
+      "simulation",
+      "metaverse",
+      "mainframe",
+      "circuit",
+      "digital"
+    ],
+    "pixel": [
+      "pixel",
+      "voxel",
+      "video game",
+      "8-bit"
+    ],
+    "glitch": [
+      "glitch",
+      "static",
+      "corrupted"
+    ],
+    "hologram": [
+      "hologram",
+      "holographic",
+      "projection"
+    ],
+    "robot": [
+      "robot",
+      "android",
+      "cyborg",
+      "mecha",
+      "automaton"
+    ],
+    "deep space": [
+      "nebula",
+      "asteroid",
+      "comet",
+      "black hole",
+      "wormhole",
+      "satellite"
+    ],
+    "alien world": [
+      "alien planet",
+      "alien biome",
+      "alien hive",
+      "terraform",
+      "xenomorph"
+    ],
+    "hell": [
+      "hellscape",
+      "hell",
+      "demon world",
+      "underworld",
+      "purgatory",
+      "abyss"
+    ],
+    "occult": [
+      "occult",
+      "ritual",
+      "pentagram"
+    ],
+    "eldritch": [
+      "eldritch",
+      "cosmic horror"
+    ],
+    "haunted": [
+      "haunted",
+      "ghost",
+      "ghostly",
+      "spectral"
+    ],
+    "monster": [
+      "monster",
+      "beast",
+      "creature"
+    ],
+    "portal": [
+      "portal",
+      "rift",
+      "gateway"
+    ],
+    "surreal": [
+      "dreamscape",
+      "surreal",
+      "psychedelic"
+    ],
+    "nightmare": [
+      "nightmare",
+      "nightmarish"
+    ],
+    "liminal": [
+      "liminal",
+      "backrooms"
+    ],
+    "fantasy": [
+      "fantasy",
+      "faerie",
+      "enchanted",
+      "magical"
+    ],
+    "heaven": [
+      "heaven",
+      "celestial",
+      "astral",
+      "elysium",
+      "olympus",
+      "asgard",
+      "valhalla",
+      "avalon",
+      "arcadia",
+      "shambhala"
+    ],
+    "atlantis": [
+      "atlantis",
+      "sunken city"
+    ],
+    "babylon": [
+      "babylon",
+      "mesopotamian",
+      "ziggurat"
+    ],
+    "lair": [
+      "dungeon",
+      "lair",
+      "dragon lair"
+    ],
+    "gore": [
+      "flesh",
+      "gore",
+      "viscera",
+      "carrion",
+      "bone",
+      "tumor",
+      "maw",
+      "tentacle"
+    ],
+    "rot": [
+      "slime",
+      "mold",
+      "fungus",
+      "plague",
+      "parasite",
+      "hive",
+      "insectoid"
+    ],
+    "zombie apocalypse": [
+      "zombie apocalypse",
+      "outbreak",
+      "infected"
+    ],
+    "post-apocalyptic": [
+      "post-apocalyptic",
+      "apocalyptic",
+      "wasteland"
+    ],
+    "dystopian": [
+      "dystopian",
+      "dystopia"
+    ],
+    "utopian": [
+      "utopian",
+      "utopia"
+    ],
+    "cyberpunk": [
+      "cyberpunk",
+      "neon-noir"
+    ],
+    "steampunk": [
+      "steampunk",
+      "clockpunk"
+    ],
+    "dieselpunk": [
+      "dieselpunk",
+      "decopunk"
+    ],
+    "solarpunk": [
+      "solarpunk",
+      "ecopunk"
+    ],
+    "biopunk": [
+      "biopunk",
+      "biomechanical"
+    ],
+    "atompunk": [
+      "atompunk",
+      "retrofuturism"
+    ],
+    "synthwave": [
+      "vaporwave",
+      "synthwave",
+      "retrowave"
+    ],
+    "noir": [
+      "noir",
+      "film noir"
+    ],
+    "western": [
+      "western",
+      "wild west",
+      "frontier"
+    ],
+    "gothic": [
+      "gothic",
+      "victorian"
+    ],
+    "baroque": [
+      "baroque",
+      "rococo"
+    ],
+    "art deco": [
+      "art deco",
+      "gatsby"
+    ],
+    "art nouveau": [
+      "art nouveau",
+      "jugendstil"
+    ],
+    "brutalist": [
+      "brutalist",
+      "concrete"
+    ],
+    "industrial": [
+      "industrial",
+      "utilitarian"
+    ],
+    "rustic": [
+      "rustic",
+      "cottagecore",
+      "pastoral"
+    ],
+    "dark academia": [
+      "dark academia",
+      "collegiate"
+    ],
+    "retro": [
+      "retro",
+      "vintage"
+    ],
+    "modern": [
+      "modern",
+      "contemporary",
+      "minimalist"
+    ],
+    "medieval": [
+      "medieval",
+      "middle ages",
+      "feudal"
+    ],
+    "renaissance": [
+      "renaissance",
+      "early modern"
+    ],
+    "prehistoric": [
+      "prehistoric",
+      "primordial",
+      "stone age"
+    ],
+    "classical": [
+      "roman",
+      "greek",
+      "classical"
+    ],
+    "egyptian": [
+      "egyptian",
+      "pharaonic"
+    ],
+    "norse": [
+      "norse",
+      "viking"
+    ],
+    "celtic": [
+      "celtic",
+      "gaelic"
+    ],
+    "mesoamerican": [
+      "aztec",
+      "mayan",
+      "incan",
+      "mesoamerican"
+    ],
+    "japanese": [
+      "japanese",
+      "edo",
+      "feudal japan"
+    ],
+    "chinese": [
+      "chinese",
+      "imperial china"
+    ],
+    "indian": [
+      "indian",
+      "south asian"
+    ],
+    "african": [
+      "african",
+      "sub-saharan"
+    ],
+    "polynesian": [
+      "polynesian",
+      "pacific island"
+    ],
+    "middle eastern": [
+      "arabian",
+      "persian",
+      "middle eastern"
+    ],
+    "slavic": [
+      "slavic",
+      "eastern european"
+    ],
+    "overgrown": [
+      "overgrown",
+      "reclaimed"
+    ],
+    "cluttered": [
+      "cluttered",
+      "messy",
+      "crowded"
+    ],
+    "clean": [
+      "clean",
+      "sterile",
+      "pristine"
+    ],
+    "cozy": [
+      "cozy",
+      "warm",
+      "homely"
+    ],
+    "luxury": [
+      "luxury",
+      "opulent",
+      "lavish"
+    ],
+    "glowing": [
+      "glowing",
+      "bioluminescent",
+      "neon",
+      "iridescent"
+    ],
+    "crystal": [
+      "crystal",
+      "crystalline",
+      "translucent",
+      "glass"
+    ],
+    "stone": [
+      "stone",
+      "marble",
+      "obsidian"
+    ],
+    "metal": [
+      "metal",
+      "chrome",
+      "steel"
+    ],
+    "rust": [
+      "rust",
+      "rusted",
+      "corroded"
+    ],
+    "wood": [
+      "wood",
+      "wooden",
+      "timber"
+    ],
+    "velvet": [
+      "velvet",
+      "plush"
+    ],
+    "gold": [
+      "gold",
+      "gilded",
+      "golden"
+    ],
+    "organic": [
+      "organic",
+      "living"
+    ]
+  }
+}

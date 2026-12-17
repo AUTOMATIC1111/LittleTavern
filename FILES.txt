@@ -16,6 +16,7 @@ lib/views.js: index HTML view include inlining with indentation propagation thro
 lib/includes.js: shared line-based include engine with root and cycle guards, per-file change tracking, an optional transform per included file, and cached readers
 lib/asset-cache.js: extension-declared asset download with sha256 verification, shared font download with signature checks, a shared download and cache gate, cache paths, and background prefetch
 lib/assets.js: asset revision, etag, and file removal helpers
+lib/zip.js: shared file-based zip central directory parsing and entry reads with stored and deflated entries, ZIP64 support, configurable size and entry limits, and CRC-32 validation
 lib/normalize.js: unique-by-name and option-list normalization helpers
 lib/errors.js: HTTP status error helper for domain errors
 lib/objects.js: shared plain object type guard

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { makeZip } from '../../../tests/support/zip.js';
 import {
   MAX_BOOKS_PER_AUTHOR,
   MAX_PASSAGE_COUNT,
@@ -122,6 +123,27 @@ test('scans author folders for text books', async () => {
     const authors = await scanBooks(root);
     assert.deepEqual(authors.map(author => author.name), ['Ursula K. Le Guin']);
     assert.deepEqual(authors[0].books.map(book => book.title), ['A Wizard of Earthsea']);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('scans zip archives for author book sources', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-'));
+  try {
+    await fs.mkdir(path.join(root, 'Ursula K. Le Guin'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Ursula K. Le Guin', 'Folder Book.txt'), 'prose');
+    await fs.writeFile(path.join(root, 'library.zip'), makeZip([
+      { name: 'Terry Pratchett/Guards! Guards!.txt', data: 'prose', deflate: true },
+      { name: 'Ursula K. Le Guin/A Wizard of Earthsea.txt', data: 'prose' },
+      { name: 'notes.txt', data: 'skip' },
+      { name: 'Terry Pratchett/extra/sub.txt', data: 'skip' }
+    ]));
+    const authors = await scanBooks(root);
+    assert.deepEqual(authors.map(author => author.name), ['Terry Pratchett', 'Ursula K. Le Guin']);
+    assert.deepEqual(authors[0].books.map(book => book.title), ['Guards! Guards!']);
+    assert.equal(authors[0].books[0].archive, path.join(root, 'library.zip'));
+    assert.deepEqual(authors[1].books.map(book => book.title), ['A Wizard of Earthsea', 'Folder Book']);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

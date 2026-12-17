@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { makeZip } from '../../../tests/support/zip.js';
 import { getArtifactCatalog, readArtifactLibrary } from '../library.js';
 import { matchesEtag } from '../server.js';
 
@@ -158,6 +159,40 @@ test('keeps CSS comments that start with a class name inside the entry', async (
     assert.deepEqual(library.skins.map(skin => skin.className), ['receipt-one']);
     assert.match(library.skins[0].css, /\.artifact__header spacing/);
     assert.match(library.skins[0].css, /padding: 4px/);
+    assert.equal(library.warnings.length, 0);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('loads artifact sources from zip archives', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'artifact-library-'));
+  try {
+    await write(root, 'default/note.txt', [
+      '/* Object: note; family=Print & paper ephemera; fallback=1 */',
+      '/* .note-a: note; white */',
+      '.artifact.note-a { color: black; }'
+    ].join('\n'));
+    await fs.writeFile(path.join(root, 'extra.zip'), makeZip([
+      {
+        name: 'default/receipt.txt',
+        data: [
+          '/* Object: receipt; family=Print & paper ephemera; desc=Purchase slip */',
+          '/* .receipt-a: receipt; thermal */',
+          '.artifact.receipt-a { color: red; }'
+        ].join('\n'),
+        deflate: true
+      },
+      {
+        name: 'default/tags.txt',
+        data: '/* Tag synonyms: worn, faded */'
+      },
+      { name: 'readme.md', data: 'ignored' }
+    ]));
+    const library = await readArtifactLibrary(root);
+    assert.deepEqual(library.objects.map(object => object.id), ['note', 'receipt']);
+    assert.deepEqual(library.skins.map(skin => skin.className), ['note-a', 'receipt-a']);
+    assert.deepEqual(library.tagSynonyms.worn, ['faded']);
     assert.equal(library.warnings.length, 0);
   } finally {
     await fs.rm(root, { recursive: true, force: true });

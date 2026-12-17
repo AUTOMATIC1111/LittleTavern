@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readZipEntry } from '../../lib/zip.js';
 import {
   createBookPicker,
   normalizeBooksPerAuthor,
@@ -54,30 +55,36 @@ async function authorsFor(root, refresh) {
   }
 }
 
-function forgetBook(cachePath) {
-  const cached = bookCache.get(cachePath);
+function bookKey(book) {
+  return book.archive ? `${book.archive}\u0000${book.entry.name}` : book.path;
+}
+
+function forgetBook(key) {
+  const cached = bookCache.get(key);
   if (!cached) return;
   bookCacheBytes -= cached.buffer.length;
-  bookCache.delete(cachePath);
+  bookCache.delete(key);
 }
 
 async function bookBuffer(book) {
+  const key = bookKey(book);
+  const stamp = book.archive || book.path;
   let stats;
   try {
-    stats = await fs.stat(book.path);
+    stats = await fs.stat(stamp);
   } catch {
     return null;
   }
-  const cached = bookCache.get(book.path);
+  const cached = bookCache.get(key);
   if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
-    bookCache.delete(book.path);
-    bookCache.set(book.path, cached);
+    bookCache.delete(key);
+    bookCache.set(key, cached);
     return cached.buffer;
   }
-  if (cached) forgetBook(book.path);
+  if (cached) forgetBook(key);
   let buffer;
   try {
-    buffer = await fs.readFile(book.path);
+    buffer = book.archive ? await readZipEntry(book.archive, book.entry) : await fs.readFile(book.path);
   } catch {
     return null;
   }
@@ -86,7 +93,7 @@ async function bookBuffer(book) {
       || (bookCache.size > 0 && bookCacheBytes + buffer.length > BOOK_CACHE_BYTES)) {
       forgetBook(bookCache.keys().next().value);
     }
-    bookCache.set(book.path, { mtimeMs: stats.mtimeMs, size: stats.size, buffer });
+    bookCache.set(key, { mtimeMs: stats.mtimeMs, size: stats.size, buffer });
     bookCacheBytes += buffer.length;
   }
   return buffer;
@@ -133,7 +140,7 @@ async function buildSelection(groups, count, words, skipPercent) {
     if (!book) continue;
     const sample = await sampleBook(book, words, skipPercent);
     if (!sample) continue;
-    const key = `${book.path}\u0000${sample.start}`;
+    const key = `${bookKey(book)}\u0000${sample.start}`;
     if (seen.has(key)) continue;
     seen.add(key);
     passages.push({ author: group.author, title: book.title, text: sample.text });

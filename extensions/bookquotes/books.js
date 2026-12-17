@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readZipEntries } from '../../lib/zip.js';
 
 export const MIN_PASSAGE_WORDS = 12;
 export const MIN_TOTAL_WORDS = 40;
@@ -87,6 +88,23 @@ export function samplePassage(buffer, words, skipPercent = 0) {
   return null;
 }
 
+function zipBookEntry(entry, archive) {
+  if (typeof entry.name !== 'string' || entry.name.includes('\\') || entry.name.includes('\0')) return null;
+  const parts = entry.name.split('/');
+  if (parts.length !== 2) return null;
+  const [author, fileName] = parts;
+  if (!author || !fileName || author.startsWith('.') || author === '..' || fileName === '..') return null;
+  if (!fileName.toLowerCase().endsWith('.txt')) return null;
+  return {
+    author,
+    book: {
+      title: fileName.replace(/\.txt$/i, ''),
+      archive,
+      entry
+    }
+  };
+}
+
 export async function scanBooks(root) {
   let entries;
   try {
@@ -99,28 +117,56 @@ export async function scanBooks(root) {
     }
     throw error;
   }
-  const scanned = await Promise.all(entries.map(async entry => {
-    if (!entry.isDirectory() || entry.name.startsWith('.')) return null;
-    const authorRoot = path.join(root, entry.name);
-    let files;
-    try {
-      files = await fs.readdir(authorRoot, { withFileTypes: true });
-    } catch {
-      return null;
+  const authors = new Map();
+  const addBook = (author, book) => {
+    if (!authors.has(author)) authors.set(author, []);
+    authors.get(author).push(book);
+  };
+  await Promise.all(entries.map(async entry => {
+    if (entry.name.startsWith('.')) return;
+    if (entry.isDirectory()) {
+      const authorRoot = path.join(root, entry.name);
+      let files;
+      try {
+        files = await fs.readdir(authorRoot, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const file of files) {
+        if (!file.isFile() || !file.name.toLowerCase().endsWith('.txt')) continue;
+        addBook(entry.name, {
+          title: file.name.replace(/\.txt$/i, ''),
+          path: path.join(authorRoot, file.name)
+        });
+      }
+      return;
     }
-    const books = files
-      .filter(file => file.isFile() && file.name.toLowerCase().endsWith('.txt'))
-      .map(file => ({
-        title: file.name.replace(/\.txt$/i, ''),
-        path: path.join(authorRoot, file.name)
-      }))
-      .sort((left, right) => left.title.localeCompare(right.title));
-    return books.length > 0 ? { name: entry.name, books } : null;
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) return;
+    const archive = path.join(root, entry.name);
+    let zipEntries;
+    try {
+      zipEntries = await readZipEntries(archive);
+    } catch (error) {
+      console.warn(`Skipping books archive ${entry.name}: ${error.message}`);
+      return;
+    }
+    for (const zipEntry of zipEntries) {
+      const parsed = zipBookEntry(zipEntry, archive);
+      if (parsed) addBook(parsed.author, parsed.book);
+    }
   }));
-  return scanned
-    .filter(Boolean)
+  const sourceKey = book => (book.archive ? `${book.archive}\u0000${book.entry.name}` : book.path);
+  return [...authors.entries()]
+    .map(([name, books]) => ({
+      name,
+      books: books.sort((left, right) => (
+        left.title.localeCompare(right.title) || sourceKey(left).localeCompare(sourceKey(right))
+      ))
+    }))
+    .filter(author => author.books.length > 0)
     .sort((left, right) => left.name.localeCompare(right.name));
 }
+
 
 export function shuffle(values) {
   const list = values.slice();

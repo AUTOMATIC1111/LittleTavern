@@ -172,9 +172,23 @@ function drawSolmax(canvas, style, card) {
   ctx.restore();
 }
 
+async function fetchCardOptions(extensionId) {
+  try {
+    const response = await fetch(`/api/extensions/${encodeURIComponent(extensionId)}/sources`, { cache: 'no-store' });
+    if (!response.ok) return [];
+    const data = await response.json().catch(() => null);
+    return (Array.isArray(data?.sources) ? data.sources : [])
+      .filter(source => source && typeof source.id === 'string' && source.id && typeof source.name === 'string' && source.name)
+      .map(source => ({ id: source.id, label: source.name }));
+  } catch {
+    return [];
+  }
+}
+
 export async function setup(api, extension) {
   let baseData = {};
   let initialStyle = DEFAULT_STYLE;
+  const optionsPromise = fetchCardOptions(extension.id);
 
   try {
     const stored = await api.storage.get(extension.id);
@@ -186,6 +200,12 @@ export async function setup(api, extension) {
   } catch (error) {
     console.error('Failed to load tarot settings', error);
   }
+
+  let cardOptions = await optionsPromise;
+  if (cardOptions.length === 0) cardOptions = [{ id: 'default', label: 'Default' }];
+  const storedCardSet = typeof baseData.cardSet === 'string' ? baseData.cardSet : '';
+  const fallbackCardSet = cardOptions.some(option => option.id === 'default') ? 'default' : cardOptions[0].id;
+  const initialCardSet = cardOptions.some(option => option.id === storedCardSet) ? storedCardSet : fallbackCardSet;
 
   const TarotCard = {
     props: ['card', 'style'],
@@ -226,7 +246,8 @@ export async function setup(api, extension) {
         return classes;
       },
       imageUrl() {
-        return `/extensions/tarot/cards/${encodeURIComponent(this.card.file)}`;
+        const cardSet = encodeURIComponent(settings.cardSet || 'default');
+        return `/api/extensions/tarot/cards/${cardSet}/${encodeURIComponent(this.card.file)}`;
       },
       artStyle() {
         return { backgroundImage: `url("${this.imageUrl}")` };
@@ -383,11 +404,21 @@ export async function setup(api, extension) {
 
   const settingsState = await api.settings.define({
     id: extension.id,
-    defaults: { styleId: initialStyle },
+    defaults: { styleId: initialStyle, cardSet: initialCardSet },
     normalize: value => ({
-      styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE
+      styleId: STYLES.some(style => style.id === value.styleId) ? value.styleId : DEFAULT_STYLE,
+      cardSet: cardOptions.some(option => option.id === value.cardSet) ? value.cardSet : initialCardSet
     }),
     fields: [
+      {
+        path: 'cardSet',
+        label: 'Card set',
+        type: 'enum',
+        control: 'segmented',
+        options: cardOptions,
+        show: () => cardOptions.length > 1,
+        description: 'Choose which card artwork set to use.'
+      },
       {
         path: 'styleId',
         label: 'Card style',
@@ -398,7 +429,7 @@ export async function setup(api, extension) {
       }
     ],
     async save(value) {
-      await api.storage.set(extension.id, { ...baseData, style: value.styleId });
+      await api.storage.set(extension.id, { ...baseData, style: value.styleId, cardSet: value.cardSet });
     }
   });
   const settings = settingsState.applied;

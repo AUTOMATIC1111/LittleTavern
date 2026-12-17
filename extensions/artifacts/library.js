@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readZipEntries, readZipEntry } from '../../lib/zip.js';
 
 export const ARTIFACT_SOURCE_ROOT = fileURLToPath(new URL('./objects/', import.meta.url));
 
@@ -30,7 +31,7 @@ const ANIMATION_KEYWORDS = new Set([
   'step-end'
 ]);
 
-async function listSourceFiles(root) {
+async function listSourceFiles(root, warnings = null) {
   let entries;
   try {
     entries = await fs.readdir(root, { withFileTypes: true });
@@ -40,15 +41,43 @@ async function listSourceFiles(root) {
   }
 
   const files = [];
-  for (const entry of entries) {
-    const target = path.join(root, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...await listSourceFiles(target));
-    } else if (entry.isFile() && entry.name.endsWith('.txt')) {
-      files.push(target);
+  const scan = async (directory, prefix, directoryEntries) => {
+    for (const entry of directoryEntries) {
+      const target = path.join(directory, entry.name);
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        let children;
+        try {
+          children = await fs.readdir(target, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        await scan(target, relative, children);
+      } else if (entry.isFile() && entry.name.endsWith('.txt')) {
+        files.push({ kind: 'file', path: target, label: relative });
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.zip')) {
+        let zipEntries;
+        try {
+          zipEntries = await readZipEntries(target);
+        } catch (error) {
+          warnings?.push(`${relative}: ${error.message}`);
+          continue;
+        }
+        for (const zipEntry of zipEntries) {
+          const entryPath = zipEntry.name.replace(/\\/g, '/');
+          if (!entryPath.endsWith('.txt')) continue;
+          files.push({
+            kind: 'zip',
+            archive: target,
+            entry: zipEntry,
+            label: `${relative}/${entryPath}`
+          });
+        }
+      }
     }
-  }
-  return files.sort((left, right) => left.localeCompare(right));
+  };
+  await scan(root, '', entries);
+  return files.sort((left, right) => left.label.localeCompare(right.label));
 }
 
 function tagList(value) {
@@ -357,7 +386,7 @@ function buildObjects(definitions, skins) {
 
 export async function readArtifactLibrary(root = ARTIFACT_SOURCE_ROOT) {
   const warnings = [];
-  const files = await listSourceFiles(root);
+  const files = await listSourceFiles(root, warnings);
   if (files.length === 0) {
     return { objects: [], skins: [], tagSynonyms: {}, warnings: [`no artifact sources under ${root}`] };
   }
@@ -365,15 +394,19 @@ export async function readArtifactLibrary(root = ARTIFACT_SOURCE_ROOT) {
   const entries = [];
   const definitions = new Map();
   const tagSynonyms = Object.create(null);
-  for (const file of files) {
+  for (const source of files) {
     let text;
     try {
-      text = await fs.readFile(file, 'utf8');
+      if (source.kind === 'zip') {
+        text = (await readZipEntry(source.archive, source.entry)).toString('utf8');
+      } else {
+        text = await fs.readFile(source.path, 'utf8');
+      }
     } catch (error) {
-      warnings.push(`${path.relative(root, file)}: ${error.message}`);
+      warnings.push(`${source.label}: ${error.message}`);
       continue;
     }
-    parseSource(text, path.relative(root, file), entries, definitions, tagSynonyms, warnings);
+    parseSource(text, source.label, entries, definitions, tagSynonyms, warnings);
   }
 
   const valid = validateEntries(entries, warnings);
@@ -417,15 +450,23 @@ function viewEtag(json) {
 
 export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
   const files = await listSourceFiles(root);
-  const signature = await Promise.all(files.map(async file => {
-    try {
-      const stats = await fs.stat(file);
-      return `${path.relative(root, file)}:${stats.mtimeMs}:${stats.size}`;
-    } catch (error) {
-      if (error.code === 'ENOENT') return '';
-      throw error;
+  const statsCache = new Map();
+  const statsFor = target => {
+    if (!statsCache.has(target)) {
+      statsCache.set(target, fs.stat(target).catch(error => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      }));
     }
-  })).then(parts => parts.filter(Boolean).join('|'));
+    return statsCache.get(target);
+  };
+  const parts = [];
+  for (const source of files) {
+    const target = source.kind === 'zip' ? source.archive : source.path;
+    const stats = await statsFor(target);
+    if (stats) parts.push(`${source.label}:${stats.mtimeMs}:${stats.size}`);
+  }
+  const signature = parts.join('|');
 
   if (cache && cache.root === root && cache.signature === signature) return cache;
 

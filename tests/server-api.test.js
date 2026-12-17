@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnServerProcess, startServer } from './support/server-process.js';
+import { makeZip } from './support/zip.js';
 
 async function withServer(run) {
   const server = await startServer();
@@ -326,11 +327,14 @@ test('blocks static and extension path traversal', async () => {
     const extensionModule = await rawGet(server, '/extensions/aiedit/conversation.js');
     assert.equal(extensionModule.status, 200);
 
+    const extensionDeck = await rawGet(server, '/extensions/tarot/deck.js');
+    assert.equal(extensionDeck.status, 200);
+
     const extensionCard = await rawGet(server, '/extensions/tarot/cards/00-the-fool.png');
-    assert.equal(extensionCard.status, 200);
+    assert.equal(extensionCard.status, 404);
 
     const extensionFont = await rawGet(server, '/extensions/tarot/fonts/cinzel-latin.woff2');
-    assert.equal(extensionFont.status, 200);
+    assert.equal(extensionFont.status, 404);
 
     const extensionManifest = await rawGet(server, '/extensions/notes/manifest.json');
     assert.equal(extensionManifest.status, 404);
@@ -1088,13 +1092,19 @@ test('serves the bookquotes author, passage, and refresh routes', async () => {
       `line${index} ${Array.from({ length: 20 }, (_, word) => `word${index}_${word}`).join(' ')}`
     ));
     await fs.writeFile(path.join(authorRoot, 'A Wizard of Earthsea.txt'), lines.join('\n'));
+    await fs.writeFile(path.join(booksRoot, 'archive.zip'), makeZip([
+      { name: 'Terry Pratchett/Guards! Guards!.txt', data: lines.join('\n'), deflate: true }
+    ]));
 
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Bookquotes' } });
     assert.equal(user.status, 201);
 
     const authors = await api(server, '/api/extensions/bookquotes/authors', { cookie: user.cookie });
     assert.equal(authors.status, 200);
-    assert.deepEqual(authors.json.authors, [{ name: 'Ursula K. Le Guin', books: 1 }]);
+    assert.deepEqual(authors.json.authors, [
+      { name: 'Terry Pratchett', books: 1 },
+      { name: 'Ursula K. Le Guin', books: 1 }
+    ]);
 
     const passages = await api(server, '/api/extensions/bookquotes/passages', {
       method: 'POST',
@@ -1104,6 +1114,16 @@ test('serves the bookquotes author, passage, and refresh routes', async () => {
     assert.equal(passages.status, 200);
     assert.equal(passages.json.passages.length, 1);
     assert.ok(passages.json.passages[0].text.split(/\s+/).length >= 12);
+
+    const archivedPassages = await api(server, '/api/extensions/bookquotes/passages', {
+      method: 'POST',
+      cookie: user.cookie,
+      body: { authors: ['Terry Pratchett'], count: 1, words: 40, booksPerAuthor: 0, skipPercent: 0 }
+    });
+    assert.equal(archivedPassages.status, 200);
+    assert.equal(archivedPassages.json.passages.length, 1);
+    assert.equal(archivedPassages.json.passages[0].title, 'Guards! Guards!');
+    assert.ok(archivedPassages.json.passages[0].text.split(/\s+/).length >= 12);
 
     const empty = await api(server, '/api/extensions/bookquotes/passages', {
       method: 'POST',
