@@ -47,6 +47,10 @@ body:has(.modal-backdrop) [class*="tavern-anim-"] {
   z-index: 1;
 }
 
+.tavern-svg.tavern-celestial-hover {
+  cursor: grab;
+}
+
 .tavern-celestial-handle,
 .tavern-celestial-handle * {
   cursor: grab;

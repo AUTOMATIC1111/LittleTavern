@@ -74,7 +74,7 @@ option-source.test.js: model source key matching and option source cache sharing
 quick-settings.test.js: quick pin storage validation, shared parameter conversion including object-only JSON, core path commits that survive a settings page apply, active connection controller quick entries, open connection draft sharing, visible reorder with hidden pins, shared quick explanation text with hint and tooltip, reactive dynamic option text, and extras staging and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
 component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, greeting preview, and login picker view templates, and the Bookquotes settings panel, including and-joined control expressions
-picker-scene.test.js: celestial arc geometry, local time phase mapping, and lunar phase shape tests
+picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests

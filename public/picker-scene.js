@@ -1,8 +1,16 @@
 const SVG_VIEW_WIDTH = 420;
+const SVG_VIEW_HEIGHT = 220;
 const X_MIN = -24;
 const X_SPAN = 468;
+const ZENITH_Y = 26;
+const HORIZON_Y = 124;
+const LATITUDE = 45 * Math.PI / 180;
+const AXIAL_TILT = 23.44 * Math.PI / 180;
+const DRAG_HOURS_PER_SPAN = 12;
+const MS_PER_HOUR = 3600000;
 const SYNODIC_MS = 29.53058867 * 86400000;
 const NEW_MOON_EPOCH = Date.UTC(2024, 0, 11, 11, 57, 0);
+const MAX_SIN_ALT = Math.sin(Math.PI / 2 - LATITUDE + AXIAL_TILT);
 
 const PALETTE = {
   skyTop: {
@@ -134,14 +142,99 @@ function blendThree(palette, twilightAmount, dayAmount) {
   return lerpRGB(base, palette.twilight, twilightAmount * 0.72);
 }
 
-export function arcYFromX(x) {
-  const u = (x - 210) / 210;
-  return 26 + 98 * Math.pow(Math.abs(u), 4.66);
+export function screenYFromSinAlt(sinAlt) {
+  const fraction = clamp(sinAlt / MAX_SIN_ALT, 0, 1);
+  return HORIZON_Y - (HORIZON_Y - ZENITH_Y) * Math.sqrt(fraction);
+}
+
+function dayOfYear(dateObj) {
+  const yearStart = Date.UTC(dateObj.getFullYear(), 0, 1);
+  const dayStart = Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  return Math.floor((dayStart - yearStart) / 86400000) + 1;
+}
+
+function solarEclipticLongitude(dateObj) {
+  return 2 * Math.PI * (dayOfYear(dateObj) - 80) / 365.24;
+}
+
+function declinationFromLongitude(longitude) {
+  return Math.asin(Math.sin(AXIAL_TILT) * Math.sin(longitude));
+}
+
+function hourAngleAtHorizon(declination) {
+  const cosHourAngle = clamp(-Math.tan(LATITUDE) * Math.tan(declination), -1, 1);
+  return Math.acos(cosHourAngle);
+}
+
+function normalizeAngle(angle) {
+  const turn = 2 * Math.PI;
+  return ((angle + Math.PI) % turn + turn) % turn - Math.PI;
+}
+
+function localHours(dateObj) {
+  return dateObj.getHours() +
+    dateObj.getMinutes() / 60 +
+    dateObj.getSeconds() / 3600 +
+    dateObj.getMilliseconds() / MS_PER_HOUR;
+}
+
+function wrapHours(hours) {
+  return ((hours % 24) + 24) % 24;
+}
+
+function bodyState(declination, hourAngle, halfArc) {
+  const sinAlt = Math.sin(LATITUDE) * Math.sin(declination) +
+    Math.cos(LATITUDE) * Math.cos(declination) * Math.cos(hourAngle);
+  const aboveHorizon = sinAlt > 0;
+  const progress = aboveHorizon ? clamp((hourAngle + halfArc) / (2 * halfArc), 0, 1) : 0;
+  return {
+    declination,
+    hourAngle,
+    halfArc,
+    sinAlt,
+    aboveHorizon,
+    progress,
+    x: X_MIN + progress * X_SPAN,
+    y: screenYFromSinAlt(sinAlt)
+  };
+}
+
+export function sunState(dateObj) {
+  const declination = declinationFromLongitude(solarEclipticLongitude(dateObj));
+  const halfArc = hourAngleAtHorizon(declination);
+  const hourAngle = normalizeAngle((localHours(dateObj) - 12) * Math.PI / 12);
+  return {
+    ...bodyState(declination, hourAngle, halfArc),
+    noonSinAlt: Math.cos(LATITUDE - declination),
+    dayLengthHours: halfArc * 24 / Math.PI
+  };
+}
+
+export function moonCycle(dateObj) {
+  const ageMs = (((dateObj.getTime() - NEW_MOON_EPOCH) % SYNODIC_MS) + SYNODIC_MS) % SYNODIC_MS;
+  return ageMs / SYNODIC_MS;
+}
+
+export function moonState(dateObj) {
+  const cycle = moonCycle(dateObj);
+  const solarLongitude = solarEclipticLongitude(dateObj);
+  const declination = declinationFromLongitude(solarLongitude + cycle * 2 * Math.PI);
+  const halfArc = hourAngleAtHorizon(declination);
+  const sunHourAngle = normalizeAngle((localHours(dateObj) - 12) * Math.PI / 12);
+  const hourAngle = normalizeAngle(sunHourAngle - cycle * 2 * Math.PI);
+  const halfDayHours = halfArc * 12 / Math.PI;
+  const transitHours = 12 + cycle * 24;
+  return {
+    ...bodyState(declination, hourAngle, halfArc),
+    cycle,
+    transitHours: wrapHours(transitHours),
+    riseHours: wrapHours(transitHours - halfDayHours),
+    setHours: wrapHours(transitHours + halfDayHours)
+  };
 }
 
 export function moonPhaseShape(dateObj) {
-  const ageMs = (((dateObj.getTime() - NEW_MOON_EPOCH) % SYNODIC_MS) + SYNODIC_MS) % SYNODIC_MS;
-  const cycle = ageMs / SYNODIC_MS;
+  const cycle = moonCycle(dateObj);
   const rawIllum = (1 - Math.cos(cycle * 2 * Math.PI)) / 2;
   let effectiveCycle = cycle;
   if (rawIllum < 0.08) effectiveCycle = cycle < 0.5 ? 0.092 : 0.908;
@@ -166,19 +259,6 @@ export function moonPhaseShape(dateObj) {
     tiltDeg,
     haloOpacity: 0.34 + 0.66 * rawIllum
   };
-}
-
-export function getRealTimePhase(dateObj) {
-  const localHours =
-    dateObj.getHours() +
-    dateObj.getMinutes() / 60 +
-    dateObj.getSeconds() / 3600 +
-    dateObj.getMilliseconds() / 3600000;
-  return ((((localHours - 18) / 12) % 2) + 2) % 2;
-}
-
-function normalizePhase(value) {
-  return ((value % 2) + 2) % 2;
 }
 
 export function createTavernScene(svgEl) {
@@ -235,8 +315,9 @@ export function createTavernScene(svgEl) {
   const frontSpill = pick('#front-spill');
   const doorWallGlow = pick('#door-wall-glow');
 
-  let manualPhaseOffset = 0;
-  let phase = getRealTimePhase(new Date());
+  let manualOffsetMs = 0;
+  let latestSun = null;
+  let latestMoon = null;
 
   const applyCurrentMoonPhase = dateObj => {
     const shape = moonPhaseShape(dateObj);
@@ -245,39 +326,52 @@ export function createTavernScene(svgEl) {
     moonHaloGroup.setAttribute('opacity', shape.haloOpacity.toFixed(3));
   };
 
-  const updateScene = () => {
-    const p = normalizePhase(phase);
-    const isDay = p >= 1;
-    const localT = isDay ? p - 1 : p;
+  const updateScene = current => {
+    const sun = sunState(current);
+    const moon = moonState(current);
+    latestSun = sun;
+    latestMoon = moon;
 
-    const activeX = X_MIN + localT * X_SPAN;
-    const activeY = arcYFromX(activeX);
+    const sunAlt = sun.sinAlt;
+    const dayFactor = smoothstep(-0.18, 0.44, sunAlt);
+    const twilightFactor = Math.exp(-Math.pow((sunAlt - 0.02) / 0.25, 2));
+    const skyLightness = clamp(dayFactor * 1.15 + twilightFactor * 0.78, 0, 1);
 
-    celestialHitHandle.setAttribute('transform', `translate(${activeX.toFixed(2)}, ${activeY.toFixed(2)})`);
-
-    if (!isDay) {
-      const moonHorizonFade = 1 - smoothstep(112, 144, activeY);
-      moonGroup.setAttribute('transform', `translate(${activeX.toFixed(2)}, ${activeY.toFixed(2)})`);
-      moonGroup.setAttribute('opacity', moonHorizonFade.toFixed(3));
-      sunGroup.setAttribute('transform', 'translate(-40, 190)');
-      sunGroup.setAttribute('opacity', '0');
+    if (moon.aboveHorizon) {
+      const moonHorizonFade = smoothstep(0, 0.12, moon.sinAlt);
+      const moonLightnessOpacity = lerp(1, 0.1, skyLightness);
+      moonGroup.setAttribute('transform', `translate(${moon.x.toFixed(2)}, ${moon.y.toFixed(2)})`);
+      moonGroup.setAttribute('opacity', (moonHorizonFade * moonLightnessOpacity).toFixed(3));
     } else {
-      sunGroup.setAttribute('transform', `translate(${activeX.toFixed(2)}, ${activeY.toFixed(2)})`);
-      sunGroup.setAttribute('opacity', '1');
       moonGroup.setAttribute('transform', 'translate(-40, 190)');
       moonGroup.setAttribute('opacity', '0');
     }
 
-    const sunAlt = -Math.sin(p * Math.PI);
-    const dayFactor = smoothstep(-0.18, 0.44, sunAlt);
-    const twilightFactor = Math.exp(-Math.pow((sunAlt - 0.02) / 0.25, 2));
-    const horizonWeight = Math.sin(localT * Math.PI);
-    const elevation = clamp(1 - Math.abs((activeX - 210) / 210), 0, 1);
-    const sunDir = clamp((activeX - 210) / 210, -1, 1);
+    if (sun.aboveHorizon) {
+      sunGroup.setAttribute('transform', `translate(${sun.x.toFixed(2)}, ${sun.y.toFixed(2)})`);
+      sunGroup.setAttribute('opacity', '1');
+    } else {
+      sunGroup.setAttribute('transform', 'translate(-40, 190)');
+      sunGroup.setAttribute('opacity', '0');
+    }
+
+    const handleBody = moon.aboveHorizon ? moon : sun.aboveHorizon ? sun : null;
+    if (handleBody) {
+      celestialHitHandle.setAttribute('transform', `translate(${handleBody.x.toFixed(2)}, ${handleBody.y.toFixed(2)})`);
+      celestialHitHandle.setAttribute('opacity', '1');
+    } else {
+      celestialHitHandle.setAttribute('transform', 'translate(-100, -100)');
+      celestialHitHandle.setAttribute('opacity', '0');
+    }
+
+    const horizonWeight = sun.aboveHorizon ? clamp(sun.sinAlt / sun.noonSinAlt, 0, 1) : 0;
+    const elevation = horizonWeight;
+    const sunDir = sun.aboveHorizon ? clamp(sun.progress * 2 - 1, -1, 1) : 0;
+    const sunProgress = sun.aboveHorizon ? sun.progress : 0.5;
+    const lightX = sun.aboveHorizon ? sun.x : 210;
     const lowSun = 1 - horizonWeight;
 
-    const skyOpacity = clamp(dayFactor * 1.15 + twilightFactor * 0.78, 0, 1);
-    skyBackdrop.setAttribute('opacity', skyOpacity.toFixed(3));
+    skyBackdrop.setAttribute('opacity', skyLightness.toFixed(3));
 
     const skyBlend = smoothstep(0.14, 0.78, dayFactor);
     skyStop0.setAttribute('stop-color', rgbString(lerpRGB(PALETTE.skyTop.twilight, PALETTE.skyTop.day, skyBlend)));
@@ -287,11 +381,11 @@ export function createTavernScene(svgEl) {
     const cloudOpacity = smoothstep(0.32, 0.85, dayFactor);
     dayClouds.setAttribute('opacity', cloudOpacity.toFixed(3));
 
-    const nightElementsOpacity = 1 - smoothstep(0.05, 0.55, skyOpacity);
+    const nightElementsOpacity = 1 - smoothstep(0.05, 0.55, skyLightness);
     starsGroup.setAttribute('opacity', nightElementsOpacity.toFixed(3));
     firefliesGroup.setAttribute('opacity', nightElementsOpacity.toFixed(3));
 
-    const edgeOpacity = smoothstep(0.05, 0.55, skyOpacity);
+    const edgeOpacity = smoothstep(0.05, 0.55, skyLightness);
     mtnFadeLeft.setAttribute('stop-opacity', edgeOpacity.toFixed(3));
     mtnFadeRight.setAttribute('stop-opacity', edgeOpacity.toFixed(3));
 
@@ -309,7 +403,7 @@ export function createTavernScene(svgEl) {
       const layer = poly.dataset.layer;
       const treeX = parseFloat(poly.dataset.x);
       const baseCol = blendThree(PALETTE.trees[layer], twilightFactor, dayFactor);
-      const dist = Math.abs(treeX - activeX);
+      const dist = Math.abs(treeX - lightX);
       const proximity = clamp(1 - dist / 340, 0, 1);
       const dirBias = (proximity - 0.5) * treeDirStrength;
       const warmShift = proximity * treeWarmStrength;
@@ -329,7 +423,7 @@ export function createTavernScene(svgEl) {
     pathOuter.setAttribute('fill', rgbString(lerpRGB(PALETTE.pathOuter.night, PALETTE.pathOuter.day, dayFactor)));
     pathInner.setAttribute('fill', rgbString(lerpRGB(PALETTE.pathInner.night, PALETTE.pathInner.day, dayFactor)));
 
-    const houseShadowOpacity = smoothstep(0.18, 0.72, sunAlt) * (isDay ? horizonWeight : 0);
+    const houseShadowOpacity = smoothstep(0.18, 0.72, sunAlt) * (sun.aboveHorizon ? horizonWeight : 0);
     houseShadow.setAttribute('opacity', houseShadowOpacity.toFixed(3));
     if (houseShadowOpacity > 0.005) {
       const houseDx = -sunDir * 34;
@@ -340,7 +434,7 @@ export function createTavernScene(svgEl) {
       );
     }
 
-    const treeShadowPresence = isDay ? smoothstep(0.04, 0.28, sunAlt) : 0;
+    const treeShadowPresence = sun.aboveHorizon ? smoothstep(0.04, 0.28, sunAlt) : 0;
     const treeShadowOpacity = treeShadowPresence * lerp(0.04, 0.92, lowSun);
     const treeShadowStretch = lerp(0.35, 2.3, lowSun);
     const treeShadowDrop = lerp(2.5, 16, lowSun);
@@ -368,9 +462,8 @@ export function createTavernScene(svgEl) {
 
     const roofShadowLevel = lerp(0.04, 1, dayFactor);
     const roofShadowDepth = lerp(0.55, 1.15, lowSun);
-    const sunProgress = clamp((sunDir + 1) / 2, 0, 1);
     const sunFromLeft = Math.max(0, -sunDir);
-    const roofShadowShift = isDay ? -sunDir * 16 * dayFactor : 0;
+    const roofShadowShift = sun.aboveHorizon ? -sunDir * 16 * dayFactor : 0;
     roofShadowFront.setAttribute('transform', `translate(${roofShadowShift.toFixed(1)} 0)`);
     roofShadowFront.setAttribute('opacity', (0.52 * roofShadowLevel).toFixed(3));
     roofShadowSide.setAttribute('x', (144 + Math.max(0, sunDir) * 12 * dayFactor).toFixed(1));
@@ -409,9 +502,8 @@ export function createTavernScene(svgEl) {
     if (!rect.width) return;
     const dxSvg = ((clientX - lastClientX) / rect.width) * SVG_VIEW_WIDTH;
     lastClientX = clientX;
-    manualPhaseOffset = normalizePhase(manualPhaseOffset + dxSvg / X_SPAN);
-    phase = normalizePhase(getRealTimePhase(new Date()) + manualPhaseOffset);
-    updateScene();
+    manualOffsetMs += (dxSvg / X_SPAN) * DRAG_HOURS_PER_SPAN * MS_PER_HOUR;
+    syncSceneToTime();
   };
 
   const endDrag = () => {
@@ -419,21 +511,46 @@ export function createTavernScene(svgEl) {
     const pointerId = activePointerId;
     activePointerId = null;
     try {
-      celestialHitHandle.releasePointerCapture(pointerId);
+      svgEl.releasePointerCapture(pointerId);
     } catch {}
     document.body.classList.remove('tavern-dragging');
+    svgEl.classList.remove('tavern-celestial-hover');
+  };
+
+  const isNearCelestialBody = event => {
+    const rect = svgEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const pointX = ((event.clientX - rect.left) / rect.width) * SVG_VIEW_WIDTH;
+    const pointY = ((event.clientY - rect.top) / rect.height) * SVG_VIEW_HEIGHT;
+    return [latestMoon, latestSun].some(body => body &&
+      body.aboveHorizon &&
+      Math.hypot(pointX - body.x, pointY - body.y) <= 34);
   };
 
   const onPointerStart = event => {
     if (activePointerId !== null || !event.isPrimary) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!isNearCelestialBody(event)) return;
     event.preventDefault();
     activePointerId = event.pointerId;
     lastClientX = event.clientX;
     document.body.classList.add('tavern-dragging');
     try {
-      celestialHitHandle.setPointerCapture(event.pointerId);
+      svgEl.setPointerCapture(event.pointerId);
     } catch {}
+  };
+
+  const updateHover = event => {
+    if (activePointerId !== null) return;
+    svgEl.classList.toggle('tavern-celestial-hover', isNearCelestialBody(event));
+  };
+
+  const onHoverMove = event => {
+    updateHover(event);
+  };
+
+  const onPointerLeave = () => {
+    if (activePointerId === null) svgEl.classList.remove('tavern-celestial-hover');
   };
 
   const onPointerMove = event => {
@@ -454,25 +571,26 @@ export function createTavernScene(svgEl) {
     if (document.visibilityState === 'hidden') endDrag();
   };
 
-  celestialHitHandle.addEventListener('pointerdown', onPointerStart);
-  celestialHitHandle.addEventListener('lostpointercapture', onPointerEnd);
+  svgEl.addEventListener('pointerdown', onPointerStart);
+  svgEl.addEventListener('pointermove', onHoverMove);
+  svgEl.addEventListener('pointerleave', onPointerLeave);
+  svgEl.addEventListener('lostpointercapture', onPointerEnd);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerEnd);
   window.addEventListener('pointercancel', onPointerEnd);
   window.addEventListener('blur', onWindowBlur);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  let lastMoonPhaseHour = -1;
+  let lastMoonPhaseHour = Number.NaN;
 
   const syncSceneToTime = () => {
-    const current = new Date();
-    phase = normalizePhase(getRealTimePhase(current) + manualPhaseOffset);
-    const hour = Math.floor(current.getTime() / 3600000);
+    const current = new Date(Date.now() + manualOffsetMs);
+    const hour = Math.floor(current.getTime() / MS_PER_HOUR);
     if (hour !== lastMoonPhaseHour) {
       lastMoonPhaseHour = hour;
       applyCurrentMoonPhase(current);
     }
-    updateScene();
+    updateScene(current);
   };
 
   const timer = setInterval(() => {
@@ -484,8 +602,10 @@ export function createTavernScene(svgEl) {
 
   return () => {
     clearInterval(timer);
-    celestialHitHandle.removeEventListener('pointerdown', onPointerStart);
-    celestialHitHandle.removeEventListener('lostpointercapture', onPointerEnd);
+    svgEl.removeEventListener('pointerdown', onPointerStart);
+    svgEl.removeEventListener('pointermove', onHoverMove);
+    svgEl.removeEventListener('pointerleave', onPointerLeave);
+    svgEl.removeEventListener('lostpointercapture', onPointerEnd);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerEnd);
     window.removeEventListener('pointercancel', onPointerEnd);
