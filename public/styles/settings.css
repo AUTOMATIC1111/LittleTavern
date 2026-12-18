@@ -503,19 +503,19 @@
 }
 
 .llm-routing-table th {
-  padding: 0.35rem 0.75rem 0.35rem 0;
+  padding: 0.5rem 0.75rem 0.5rem 0;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   text-align: left;
   white-space: nowrap;
   text-transform: uppercase;
 }
 
 .llm-routing-table td {
-  padding: 0.35rem 0.75rem 0.35rem 0;
+  padding: 0.5rem 0.75rem 0.5rem 0;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -538,6 +538,7 @@
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.8rem;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
@@ -547,7 +548,8 @@
 
 .llm-routing-owners {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 
 .llm-routing-owner {
@@ -562,21 +564,45 @@
   opacity: var(--dim-row);
 }
 
+.llm-routing-connection select,
+.llm-routing-model .editable-picker-input input {
+  font-size: 0.8rem;
+}
+
+.llm-routing-connection select:disabled,
+.llm-routing-model .editable-picker-input input:disabled {
+  opacity: var(--dim-text);
+  cursor: default;
+}
+
 .llm-routing-connection select {
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  height: 2rem;
+  padding: 0 0.55rem;
 }
 
 .llm-routing-model .editable-picker {
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
 }
 
-.llm-routing-model-note {
-  display: flex;
-  align-items: center;
-  min-height: 2.2rem;
-  font-size: 0.8rem;
+.llm-routing-model .editable-picker-input {
+  height: 2rem;
+}
+
+.llm-routing-model .editable-picker-input input {
+  height: 100%;
+  padding: 0 0.55rem;
+}
+
+.llm-routing-model .editable-picker-input input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.llm-routing-model .editable-picker-refresh,
+.llm-routing-model .editable-picker-toggle {
+  height: 100%;
 }
 
 .font-override-table {

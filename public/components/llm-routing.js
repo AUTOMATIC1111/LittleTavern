@@ -241,16 +241,15 @@ export default {
               </td>
               <td class="llm-routing-model" :class="{ 'changed-field': modelChanged(row) }">
                 <editable-picker
-                  v-if="row.route"
-                  :model-value="row.route.model"
+                  :model-value="row.route ? row.route.model : (activeProvider?.defaultModel || '')"
                   :load-options="() => loadModels(row)"
                   :source-key="modelSourceKey(row)"
-                  :placeholder="defaultModelFor(row) ? 'Connection default: ' + defaultModelFor(row) : 'Connection default'"
+                  :disabled="!row.route"
+                  :placeholder="row.route ? (defaultModelFor(row) ? 'Connection default: ' + defaultModelFor(row) : 'Connection default') : 'Connection default'"
                   input-label="Model"
                   @update:model-value="updateModel(row, $event)"
                   @commit="commitModel(row, $event)"
                 ></editable-picker>
-                <span v-else class="muted llm-routing-model-note">{{ activeProvider?.defaultModel || 'Connection default' }}</span>
               </td>
             </tr>
           </tbody>

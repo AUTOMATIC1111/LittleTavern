@@ -158,18 +158,18 @@
   <div v-else-if="providerTestResult" class="connection-test">
     <p class="connection-test-title">Connection OK</p>
     <p>
-      <span class="muted">Model:</span>
+      <span class="muted">Model: </span>
       <template v-if="providerTestResult.model">
         {{ providerTestResult.model.name }}<span v-if="providerTestResult.model.id !== providerTestResult.model.name" class="muted"> ({{ providerTestResult.model.id }})</span>
       </template>
       <template v-else>Server default</template>
     </p>
     <p>
-      <span class="muted">Capabilities:</span>
+      <span class="muted">Capabilities: </span>
       {{ providerTestResult.model && providerTestResult.model.capabilities.length ? providerTestResult.model.capabilities.join(', ') : 'none reported' }}
     </p>
     <p>
-      <span class="muted">Token counting:</span>
+      <span class="muted">Token counting: </span>
       <template v-if="providerTestResult.tokenCounting.supported">
         <template v-if="providerTestResult.tokenCounting.ok">{{ providerTestResult.tokenCounting.count }} tokens</template>
         <template v-else>failed: {{ providerTestResult.tokenCounting.error }}</template>

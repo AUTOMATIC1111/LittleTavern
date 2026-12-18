@@ -141,8 +141,13 @@ button.field-count.field-count-refine {
   cursor: pointer;
 }
 
-.editable-picker-toggle:hover {
+.editable-picker-toggle:hover:not(:disabled) {
   color: var(--text);
+}
+
+.editable-picker-toggle:disabled {
+  opacity: var(--dim-control);
+  cursor: default;
 }
 
 .editable-picker-toggle .icon {

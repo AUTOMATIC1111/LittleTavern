@@ -48,6 +48,10 @@ export default {
       type: Boolean,
       default: true
     },
+    disabled: {
+      type: Boolean,
+      default: false
+    },
     placeholder: {
       type: String,
       default: ''
@@ -85,12 +89,13 @@ export default {
     });
 
     const refreshTitle = computed(() => {
+      if (props.disabled) return 'Unavailable';
       if (!props.canRefresh) return 'Options are not available';
       return loading.value ? 'Loading options...' : 'Reload options';
     });
 
     function canLoad() {
-      return props.canRefresh && typeof props.loadOptions === 'function';
+      return !props.disabled && props.canRefresh && typeof props.loadOptions === 'function';
     }
 
     function elementIsVisible() {
@@ -187,7 +192,7 @@ export default {
     }
 
     async function toggle() {
-      if (options.value.length === 0) return;
+      if (props.disabled || options.value.length === 0) return;
       open.value = !open.value;
       if (!open.value) return;
       updateMenuDirection();
@@ -196,17 +201,19 @@ export default {
     }
 
     function choose(option) {
+      if (props.disabled) return;
       emit('update:modelValue', option.value);
       emit('commit', option.value);
       open.value = false;
     }
 
     function commit(event) {
+      if (props.disabled) return;
       emit('commit', event.target.value);
     }
 
     async function refresh() {
-      if (loading.value || !canLoad()) return;
+      if (props.disabled || loading.value || !canLoad()) return;
       const key = sourceKey.value;
       const result = await requestOptions(true, true);
       if (!result || key !== sourceKey.value || options.value.length === 0) return;
@@ -255,6 +262,11 @@ export default {
       if (value) ensureSourceLoaded();
     });
 
+    watch(() => props.disabled, value => {
+      if (value) open.value = false;
+      else ensureSourceLoaded();
+    });
+
     return {
       root,
       menu,
@@ -275,23 +287,23 @@ export default {
       <div class="editable-picker-row">
         <div class="editable-picker-combo">
           <div class="editable-picker-input">
-            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" @change="commit">
+            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :disabled="disabled" @change="commit">
             <button
               type="button"
               class="editable-picker-refresh"
               :class="{ loading }"
-              :disabled="loading || !canRefresh"
+              :disabled="disabled || loading || !canRefresh"
               :title="refreshTitle"
               aria-label="Reload options"
               @click="refresh"
             >
               <span class="icon icon-refresh" aria-hidden="true"></span>
             </button>
-            <button v-if="options.length" type="button" class="editable-picker-toggle" :class="{ open }" title="Choose option" aria-label="Choose option" @click="toggle">
+            <button v-if="disabled || options.length" type="button" class="editable-picker-toggle" :class="{ open }" :disabled="disabled" title="Choose option" aria-label="Choose option" @click="toggle">
               <span class="icon icon-chevron" aria-hidden="true"></span>
             </button>
           </div>
-          <div v-if="options.length && open" ref="menu" class="editable-picker-menu" :class="{ 'drop-up': dropUp }">
+          <div v-if="!disabled && options.length && open" ref="menu" class="editable-picker-menu" :class="{ 'drop-up': dropUp }">
             <button
               v-for="option in options"
               :key="option.value"
