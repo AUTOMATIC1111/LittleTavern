@@ -1,4 +1,4 @@
-<form class="split-body settings-body connection-form" @submit.prevent="saveProvider">
+<form class="split-body settings-body connection-form" autocomplete="off" @submit.prevent="saveProvider">
   <header class="settings-head">
     <h2>{{ providerOriginalId === null ? 'New connection' : providerOriginalId }}</h2>
     <div class="editor-actions">
@@ -34,8 +34,30 @@
     </settings-field>
 
     <settings-field tag="label" label="Base URL" :changed="providerFieldChanges.baseUrl">
-      <input v-model.trim="providerForm.baseUrl" type="url" :placeholder="selectedBackendPlaceholder" aria-label="Base URL" required>
-      <small>OpenAI-compatible endpoint, usually ending in /v1.</small>
+      <editable-picker
+        v-if="providerBaseUrlOptions.length > 1"
+        v-model="providerForm.baseUrl"
+        :load-options="loadProviderBaseUrlOptions"
+        :source-key="providerBaseUrlSourceKey"
+        :show-refresh="false"
+        :placeholder="selectedBackendPlaceholder"
+        input-label="Base URL"
+        autocomplete="url"
+      ></editable-picker>
+      <input
+        v-else
+        v-model.trim="providerForm.baseUrl"
+        type="url"
+        :placeholder="selectedBackendPlaceholder"
+        aria-label="Base URL"
+        autocomplete="url"
+        data-form-type="other"
+        data-lpignore="true"
+        data-1p-ignore
+        data-bwignore
+        required
+      >
+      <small>{{ providerBaseUrlOptions.length > 1 ? 'Choose a preset or enter any compatible endpoint.' : 'Enter the server endpoint.' }}</small>
     </settings-field>
 
     <settings-field tag="label" label="API key" :changed="providerFieldChanges.apiKey">
@@ -93,7 +115,7 @@
     </template>
   </div>
 
-  <div v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="settings-options">
+  <div class="settings-options">
     <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerContextOpen" @click="providerContextOpen = !providerContextOpen">
       <span>Context transformation</span>
       <span class="settings-field-tail">

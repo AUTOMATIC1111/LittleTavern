@@ -2,6 +2,7 @@ import { markRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
 import { normalizeMergeSettings } from '../merge-settings.js';
+import { providerBaseUrlOptions } from '../provider-base-urls.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { quickParamPinId } from '../settings.js';
 import { cloneParameters, extractExtraParameters, parametersObject } from '../request-parameters.js';
@@ -395,6 +396,9 @@ export const providersMethods = {
   buildProviderPayload(form = this.providerForm, originalId = this.providerOriginalId) {
     return this.buildProviderPayloadFromForm(form, originalId);
   },
+  loadProviderBaseUrlOptions() {
+    return this.providerBaseUrlOptions;
+  },
   async loadProviderModelOptions() {
     this.providerError = '';
     this.providerTestError = '';
@@ -563,6 +567,13 @@ export const providersComputed = {
   selectedBackendPlaceholder() {
     return this.selectedBackend ? this.selectedBackend.baseUrlPlaceholder : 'http://localhost:8000/v1';
   },
+  providerBaseUrlOptions() {
+    return providerBaseUrlOptions(this.selectedBackend);
+  },
+  providerBaseUrlSourceKey() {
+    const backendId = this.selectedBackend ? this.selectedBackend.id : '';
+    return `base-url:${backendId}:${this.providerForm.type || 'generic'}`;
+  },
   providerBackendSupportsModelListing() {
     return Boolean(this.selectedBackend && this.selectedBackend.supportsModelListing);
   },
@@ -726,7 +737,6 @@ export const providersComputed = {
     return this.activeProviderToolSupport.supported;
   },
   activeProviderMerge() {
-    if (this.activeProviderIsText) return { adjacent: 'keep', system: 'keep' };
     return normalizeMergeSettings(this.currentTokenProvider()?.merge);
   },
 };

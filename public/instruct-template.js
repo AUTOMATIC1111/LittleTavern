@@ -366,7 +366,7 @@ export function renderInstructPromptSections(messages, value, options = {}) {
     prepared.push({ role, content, name, reasoning, hasToolCalls, mergeable: message.mergeable });
   }
 
-  const merged = mergeRoleEntries(prepared, template, context);
+  const merged = options.mergeAdjacent === false ? prepared : mergeRoleEntries(prepared, template, context);
   let index = 0;
   const leading = [];
   while (index < merged.length && merged[index].role === 'system') {

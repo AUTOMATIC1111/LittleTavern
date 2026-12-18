@@ -187,7 +187,8 @@ export const templatesMethods = {
       return renderInstructPromptSections(messages, template, {
         ...instructPromptNames(messages),
         group: this.isGroupChat,
-        continuation
+        continuation,
+        mergeAdjacent: this.activeProviderMerge.adjacent === 'merge'
       });
     } catch {
       return null;

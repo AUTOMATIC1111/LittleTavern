@@ -67,6 +67,10 @@ export default {
       type: Boolean,
       default: true
     },
+    showRefresh: {
+      type: Boolean,
+      default: true
+    },
     disabled: {
       type: Boolean,
       default: false
@@ -78,6 +82,10 @@ export default {
     inputLabel: {
       type: String,
       default: ''
+    },
+    autocomplete: {
+      type: String,
+      default: 'off'
     }
   },
   emits: ['update:modelValue', 'loaded', 'error', 'commit'],
@@ -354,8 +362,9 @@ export default {
       <div class="editable-picker-row">
         <div class="editable-picker-combo">
           <div class="editable-picker-input">
-            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :disabled="disabled" @input="handleInput" @change="commit">
+            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :autocomplete="autocomplete" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore :disabled="disabled" @input="handleInput" @change="commit">
             <button
+              v-if="showRefresh"
               type="button"
               class="editable-picker-refresh"
               :class="{ loading }"

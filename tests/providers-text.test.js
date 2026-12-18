@@ -97,6 +97,43 @@ test('renders a local template and sends an OpenAI text completion request', asy
   assert.equal(events.at(-1).finishReason, 'stop');
 });
 
+test('honors adjacent keep for text prompts and merges adjacent turns by default', async () => {
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+  await providers.saveProvider(user, 'text-merge-default', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml'
+  });
+  await providers.saveProvider(user, 'text-merge-keep', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml',
+    merge: { adjacent: 'keep', system: 'keep' }
+  });
+
+  const prompts = [];
+  const fakeFetch = async (url, options) => {
+    prompts.push(JSON.parse(options.body).prompt);
+    return sseResponse([
+      'data: {"choices":[{"text":"Hi","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+  const messages = [
+    { role: 'user', name: 'Master', content: 'One.' },
+    { role: 'user', name: 'Master', content: 'Two.' }
+  ];
+
+  await collect(providers.streamGenerate(user, { provider: 'text-merge-default', messages }, { fetch: fakeFetch }));
+  await collect(providers.streamGenerate(user, { provider: 'text-merge-keep', messages }, { fetch: fakeFetch }));
+
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /<\|im_start\|>user\nOne\.\n\nTwo\.<\|im_end\|>/);
+  assert.doesNotMatch(prompts[1], /One\.\n\nTwo\./);
+  assert.equal((prompts[1].match(/<\|im_start\|>user\n/g) || []).length, 2);
+});
+
 test('counts tokens from a rendered text prompt', async () => {
   await providers.saveProvider(user, 'text', {
     type: 'llamacpp-text',
@@ -123,6 +160,32 @@ test('counts tokens from a rendered text prompt', async () => {
   assert.equal(calls[0].url, 'http://text.test/tokenize');
   assert.match(calls[0].body.content, /<\|im_start\|>user\nHi\.<\|im_end\|>/);
   assert.equal(calls[0].body.add_special, false);
+});
+
+test('honors adjacent keep when rendering text prompts for token counting', async () => {
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+  await providers.saveProvider(user, 'count-keep', {
+    type: 'llamacpp-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml',
+    merge: { adjacent: 'keep', system: 'keep' }
+  });
+  let content = '';
+  const fakeFetch = async (url, options = {}) => {
+    content = JSON.parse(options.body).content;
+    return new Response(JSON.stringify({ tokens: [1, 2] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await providers.countTokens(user, {
+    provider: 'count-keep',
+    messages: [{ role: 'user', content: 'One.' }, { role: 'user', content: 'Two.' }]
+  }, { fetch: fakeFetch });
+  assert.equal(result.count, 2);
+  assert.doesNotMatch(content, /One\.\n\nTwo\./);
+  assert.equal((content.match(/<\|im_start\|>user\n/g) || []).length, 2);
 });
 
 test('reports text providers as not vision capable', async () => {

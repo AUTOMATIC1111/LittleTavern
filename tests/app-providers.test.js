@@ -89,6 +89,22 @@ test('selecting a connection makes it active without an explicit activate action
   }
 });
 
+test('uses stored context transformation for text providers and defaults to merge', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    app.backends = [{ id: 'openai-text', kind: 'text' }];
+    app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'top' } }];
+    app.activeProviderId = 'txt';
+    assert.deepEqual(app.activeProviderMerge, { adjacent: 'keep', system: 'top' });
+
+    app.providers = [{ id: 'txt', type: 'openai-text' }];
+    assert.deepEqual(app.activeProviderMerge, { adjacent: 'merge', system: 'user' });
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('switching connections flushes pending quick commits first', async () => {
   const environment = draftEnvironment();
   const harness = createAppHarness({ environment, mount: false });

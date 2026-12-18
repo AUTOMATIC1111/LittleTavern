@@ -45,6 +45,7 @@ globalThis.document = decoderDocument();
 const { compile } = await import('vue');
 const { readFile } = await import('node:fs/promises');
 const AsyncSelect = (await import('../public/components/async-select.js')).default;
+const EditablePicker = (await import('../public/components/editable-picker.js')).default;
 const RequestParameterControl = (await import('../public/components/request-parameter-control.js')).default;
 const RequestParameterField = (await import('../public/components/request-parameter-field.js')).default;
 const SettingsControl = (await import('../public/components/settings-control.js')).default;
@@ -73,7 +74,7 @@ const settingsPanelViews = await Promise.all(
 const connectionsFormView = await readFile(new URL('../public/views/connections/form.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
+  for (const component of [AsyncSelect, EditablePicker, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });

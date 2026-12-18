@@ -762,7 +762,7 @@ test('previews the rendered text completion prompt', async () => {
     await app.refreshContextPreview();
 
     assert.ok(app.contextPreview);
-    assert.match(app.contextPreview.promptText, /U<A radio operator\.\n\nHi\.>U/);
+    assert.equal(app.contextPreview.promptText, 'S<You are Iris. Stay in character.>SU<A radio operator.>UU<Hi.>UA<');
     assert.match(app.contextPreview.promptText, /A<$/);
   } finally {
     await harness.dispose();

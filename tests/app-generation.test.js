@@ -958,7 +958,7 @@ test('builds raw prompt text for the message context in text mode', async () => 
 
     const context = await app.extensionBuildMessageContext(0);
     assert.equal(typeof context.promptText, 'string');
-    assert.match(context.promptText, /U<A radio operator\.\n\nHi\.>U/);
+    assert.equal(context.promptText, 'S<You are Iris. Stay in character.>SU<A radio operator.>UU<Hi.>UA<');
     assert.match(context.promptText, /A<$/);
     assert.equal(context.promptText.includes('<|im_start|>'), false);
     assert.equal(Array.isArray(context.promptTextSections), true);

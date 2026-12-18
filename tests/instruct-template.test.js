@@ -166,6 +166,25 @@ test('merges adjacent messages with the same role before wrapping them', () => {
   assert.equal(prompt.includes('[a]Bob: A2[/a]'), true);
 });
 
+test('keeps adjacent same-role messages separate when adjacent merge is off', () => {
+  const template = normalizeInstructTemplate({
+    name: 'Keep',
+    input_sequence: '[u]',
+    input_suffix: '[/u]',
+    output_sequence: '[a]',
+    output_suffix: '[/a]',
+    wrap: false,
+    macro: false
+  });
+  const prompt = renderInstructPrompt([
+    { role: 'user', content: 'U1' },
+    { role: 'user', content: 'U2' },
+    { role: 'assistant', content: 'A1' },
+    { role: 'assistant', content: 'A2' }
+  ], template, { mergeAdjacent: false });
+  assert.equal(prompt, '[u]U1[/u][u]U2[/u][a]A1[/a][a]A2[/a][a]');
+});
+
 test('reports prompt text sections with role and template flags', () => {
   const template = normalizeInstructTemplate({
     name: 'Sections',
