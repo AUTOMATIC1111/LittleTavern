@@ -38,7 +38,7 @@ npm run check
 
 Prefer direct module tests for pure logic. Use `tests/support/app-harness.js` for app flows, with `createBrowserEnvironment` for fake browser globals and HTTP routes. Use `streamResponse` for generation streams. Use `tests/support/extension-harness.js` to run extension `setup`, and `handle.close()` to clean up registries.
 
-For API tests, use `startServer` from `tests/support/server-process.js` and stop it in a `finally` block inside the test. Do not share a running child server across tests: Node 18 runs `after` hooks only after the event loop drains.
+For API tests, use `createServerPool` from `tests/support/server-process.js` so all tests in a file share one server, and close the pool in an `after` hook. Shared-server tests must stay independent: use unique profile names and relative user counts instead of assuming empty storage. Tests that need fresh storage or startup behavior should call `startServer` or `spawnServerProcess` directly, or pass `{ fresh: true }` to the pool. Set `TEST_FRESH_SERVER=1` to spawn a separate server for every pooled test when debugging isolation issues.
 
 Assert observable behavior: returned values, messages, request bodies, and stored payloads. Always dispose the harness. Never touch real `storage/`, the network, or a browser.
 

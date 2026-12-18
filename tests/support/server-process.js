@@ -92,3 +92,33 @@ export async function startServer(options = {}) {
     throw error;
   }
 }
+
+export function createServerPool(options = {}) {
+  let shared = null;
+  const killOnExit = () => {
+    if (!shared) return;
+    shared.then(server => {
+      if (server.child.exitCode === null) server.child.kill();
+    }).catch(() => {});
+  };
+  const acquire = async testOptions => {
+    if (testOptions.fresh || process.env.TEST_FRESH_SERVER === '1') {
+      const server = await startServer(testOptions.serverOptions || options);
+      return { server, fresh: true };
+    }
+    if (!shared) {
+      shared = startServer(options);
+      process.once('exit', killOnExit);
+    }
+    return { server: await shared, fresh: false };
+  };
+  const close = async () => {
+    process.off('exit', killOnExit);
+    const pending = shared;
+    shared = null;
+    if (!pending) return;
+    const server = await pending.catch(() => null);
+    if (server) await server.stop();
+  };
+  return { acquire, close };
+}

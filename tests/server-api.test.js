@@ -1,10 +1,10 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnServerProcess, startServer } from './support/server-process.js';
+import { createServerPool, spawnServerProcess, startServer } from './support/server-process.js';
 import { makeZip } from './support/zip.js';
 
 async function allowProfileCreation(server) {
@@ -22,13 +22,19 @@ async function allowProfileCreation(server) {
   assert.equal(enabled.status, 200);
 }
 
+const servers = createServerPool();
+
+after(async () => {
+  await servers.close();
+});
+
 async function withServer(run, options = {}) {
-  const server = await startServer();
+  const { server, fresh } = await servers.acquire({ fresh: options.fresh });
   try {
     if (options.allowProfileCreation !== false) await allowProfileCreation(server);
     await run(server);
   } finally {
-    await server.stop();
+    if (fresh) await server.stop();
   }
 }
 
@@ -439,9 +445,9 @@ test('disallows new profiles by default once a profile exists', async () => {
     const rejected = await api(server, '/api/users', { method: 'POST', body: { name: 'Blocked' } });
     assert.equal(rejected.status, 403);
     assert.equal(rejected.json.error, 'Creating new profiles is disabled');
-    const after = await api(server, '/api/users');
-    assert.equal(after.json.users.length, 1);
-  }, { allowProfileCreation: false });
+    const afterRejection = await api(server, '/api/users');
+    assert.equal(afterRejection.json.users.length, 1);
+  }, { fresh: true, allowProfileCreation: false });
 });
 
 test('ignores the profile creation setting while no profiles exist', async () => {
@@ -473,6 +479,9 @@ test('lets admins manage profile roles and profile creation', async () => {
     });
     assert.equal(admin.status, 200);
     assert.equal(admin.json.user.role, 'admin');
+    const baseline = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(baseline.status, 200);
+    const baselineCount = baseline.json.users.length;
     const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Member' } });
     assert.equal(member.status, 201);
     assert.equal(member.json.user.role, 'user');
@@ -481,7 +490,7 @@ test('lets admins manage profile roles and profile creation', async () => {
 
     const publicListing = await api(server, '/api/users');
     assert.equal(publicListing.json.allowNewProfiles, true);
-    assert.equal(publicListing.json.users.length, 3);
+    assert.equal(publicListing.json.users.length, initialListing.json.users.length + 2);
 
     const anonymousAdmin = await api(server, '/api/admin/users');
     assert.equal(anonymousAdmin.status, 401);
@@ -509,7 +518,7 @@ test('lets admins manage profile roles and profile creation', async () => {
     assert.equal(hidden.status, 200);
     const listing = await api(server, '/api/admin/users', { cookie: admin.cookie });
     assert.equal(listing.status, 200);
-    assert.equal(listing.json.users.length, 3);
+    assert.equal(listing.json.users.length, baselineCount + 2);
     assert.equal(listing.json.users.find(user => user.id === third.json.user.id).hiddenFromLogin, true);
     assert.equal(listing.json.allowNewProfiles, true);
 
@@ -568,7 +577,7 @@ test('lets admins manage profile roles and profile creation', async () => {
     assert.equal(rejectedCreate.status, 403);
     assert.equal(rejectedCreate.json.error, 'Creating new profiles is disabled');
     const afterReject = await api(server, '/api/admin/users', { cookie: admin.cookie });
-    assert.equal(afterReject.json.users.length, 3);
+    assert.equal(afterReject.json.users.length, baselineCount + 2);
 
     const invalidSetting = await api(server, '/api/admin/settings', {
       method: 'PUT',

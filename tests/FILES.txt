@@ -81,7 +81,7 @@ reasoning-panel.test.js: shared reasoning panel start, stream, status badge, err
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, and cropped avatar override tests
-server-api.test.js: health, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
+server-api.test.js: shared per-file server pool with fresh-server opt-out, health, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
 users-integrity.test.js: user registry validation tests
 llm-request-types.test.js: manifest request type normalization, merged catalog visibility, configurable routes for disabled extension types, routed generation and token counting, validation errors, and provider deletion cleanup tests
 ui-errors.test.js: UI error reporting and teardown tests
@@ -103,7 +103,7 @@ support/browser-environment.js: fake browser globals, fetch route registry, and 
 support/chat-fixture.js: shared chat harness state and save route fixtures
 support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper
 support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
-support/server-process.js: child server startup, health wait, output capture, and shutdown helper
+support/server-process.js: child server startup, health wait, output capture, shutdown helper, and per-file shared server pool with fresh-server flag support
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
 support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
