@@ -9,6 +9,7 @@ process.env.TAVERN_STORAGE = root;
 const settings = await import('../lib/settings.js');
 const backends = await import('../lib/backends.js');
 const providers = await import('../lib/providers.js');
+const uiSettings = await import('../lib/ui-settings.js');
 
 const user = { handle: 'backend-user' };
 
@@ -26,7 +27,7 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'vllm', 'vllm-text']) {
+  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'openrouter', 'vllm', 'vllm-text']) {
     assert.ok(ids.includes(id), `missing backend ${id}`);
   }
 
@@ -61,6 +62,12 @@ test('lists the built-in backend and extension backends', async () => {
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'max_tokens'));
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'add_special_tokens'));
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'chat_template_kwargs'));
+  const genericReasoning = generic.connectionOptions.find(option => option.name === 'reasoningField');
+  assert.equal(genericReasoning.type, 'enum');
+  assert.equal(genericReasoning.label, 'Send reasoning in field');
+  assert.equal(genericReasoning.default, 'none');
+  assert.deepEqual(genericReasoning.options.map(option => option.value), ['none', 'reasoning_content', 'reasoning']);
+  assert.deepEqual(genericReasoning.options.map(option => option.label), ["Don't send", 'reasoning_content', 'reasoning']);
   const genericTemperature = generic.requestParameters.find(parameter => parameter.name === 'temperature');
   assert.equal(genericTemperature.type, 'number');
   assert.equal(genericTemperature.min, 0);
@@ -113,6 +120,22 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(opencodeGo.supportsLogprobs, false);
   assert.equal(opencodeGo.requiresApiKey, true);
   assert.ok(opencodeGo.requestParameters.some(parameter => parameter.name === 'reasoning_effort'));
+
+  const openrouter = list.find(backend => backend.id === 'openrouter');
+  assert.equal(openrouter.defaultBaseUrl, 'https://openrouter.ai/api/v1');
+  assert.equal(openrouter.requiresApiKey, true);
+  assert.equal(openrouter.supportsTokenCounting, false);
+  assert.equal(openrouter.reasoningField, 'reasoning');
+  assert.equal(openrouter.reasoningPlacement, 'all');
+  const rawOpenRouter = await backends.getBackend(user, 'openrouter');
+  assert.equal(rawOpenRouter.reasoningSignatures, true);
+  assert.ok(openrouter.requestParameters.some(parameter => parameter.name === 'providerSort'));
+  assert.ok(openrouter.requestParameters.some(parameter => parameter.name === 'disableFallbacks' && parameter.type === 'boolean'));
+  assert.ok(openrouter.requestParameters.some(parameter => parameter.name === 'requireParameters' && parameter.type === 'boolean'));
+  assert.ok(openrouter.requestParameters.some(parameter => parameter.name === 'blockDataCollection' && parameter.group === 'Privacy'));
+  assert.ok(openrouter.requestParameters.some(parameter => parameter.name === 'zeroDataRetention' && parameter.group === 'Privacy'));
+  assert.equal(openrouter.connectionOptions.length, 0);
+  assert.equal(openrouter.requestParameters.some(parameter => parameter.name === 'webSearch'), false);
 });
 
 test('maps legacy openai provider types to the generic backend', async () => {
@@ -527,6 +550,7 @@ test('routes OpenCode Go messages models through the Anthropic endpoint', async 
     defaultModel: 'claude-haiku-5-5',
     makeDefault: true
   });
+  await uiSettings.saveUiSettings(goUser, { sendReasoningBack: true });
 
   const calls = [];
   const fakeFetch = async (url, options) => {
@@ -687,6 +711,69 @@ test('makes the OpenCode Go connection test request without a saved API key', as
   );
   assert.equal(captured.url, 'https://opencode.ai/inference/go/openai/v1/models');
   assert.match(captured.headers.Authorization, /^Bearer\s*$/);
+});
+
+test('streams OpenRouter requests with routing, reasoning, and session fields', async () => {
+  const openrouterUser = { handle: 'openrouter-user' };
+  await providers.saveProvider(openrouterUser, 'openrouter', {
+    type: 'openrouter',
+    baseUrl: 'https://openrouter.test/api/v1',
+    apiKey: 'or-secret',
+    defaultModel: 'test/model',
+    defaultParams: {
+      providerSort: 'price',
+      maxPricePrompt: 3,
+      reasoning_effort: 'high',
+      disableFallbacks: true
+    },
+    makeDefault: true
+  });
+  await uiSettings.saveUiSettings(openrouterUser, { sendReasoningBack: true });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, options, body: JSON.parse(options.body) };
+    return jsonResponse({
+      choices: [{ message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }]
+    });
+  };
+
+  const events = [];
+  for await (const event of providers.streamGenerate(openrouterUser, {
+    provider: 'openrouter',
+    messages: [
+      { role: 'system', content: 'You are a character.' },
+      {
+        role: 'assistant',
+        content: 'Hello.',
+        reasoning_content: 'A private thought.',
+        reasoning_blocks: [{ text: 'A private thought.', signature: 'or-sig' }]
+      },
+      { role: 'user', content: 'Hi.' }
+    ]
+  }, { fetch: fakeFetch })) {
+    events.push(event);
+  }
+
+  assert.equal(captured.url, 'https://openrouter.test/api/v1/chat/completions');
+  assert.equal(captured.options.headers.Authorization, 'Bearer or-secret');
+  assert.equal(captured.options.headers['X-Title'], 'LittleTavern');
+  assert.equal(captured.body.provider.sort, 'price');
+  assert.equal(captured.body.provider.allow_fallbacks, false);
+  assert.deepEqual(captured.body.provider.max_price, { prompt: 3 });
+  assert.deepEqual(captured.body.reasoning, { effort: 'high' });
+  assert.equal(captured.body.messages[1].reasoning, 'A private thought.');
+  assert.equal(captured.body.messages[1].reasoning_blocks, undefined);
+  assert.deepEqual(captured.body.messages[1].reasoning_details, [{
+    type: 'reasoning.text',
+    text: 'A private thought.',
+    signature: 'or-sig'
+  }]);
+  assert.match(captured.body.session_id, /^tavern-[0-9a-f]{32}$/);
+  assert.equal(captured.body.providerSort, undefined);
+  assert.equal(captured.body.maxPricePrompt, undefined);
+  assert.equal(captured.body.reasoning_effort, undefined);
+  assert.ok(events.some(event => event.type === 'delta' && event.text === 'Hi'));
 });
 
 test('shows remote model listing errors verbatim', async () => {

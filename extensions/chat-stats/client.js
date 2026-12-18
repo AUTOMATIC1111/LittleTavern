@@ -40,7 +40,7 @@ function firstNumber(...values) {
 }
 
 function emptyUsage() {
-  return { prompt: null, completion: null, reasoning: null, cacheRead: null, cacheWrite: null };
+  return { prompt: null, completion: null, reasoning: null, cacheRead: null, cacheWrite: null, cost: null };
 }
 
 function usageShape(usage, timings) {
@@ -60,7 +60,8 @@ function usageShape(usage, timings) {
     cacheWrite: firstNumber(
       usage.cache_creation_input_tokens,
       usage.prompt_tokens_details?.cache_write_tokens
-    )
+    ),
+    cost: firstNumber(usage.cost)
   };
 }
 
@@ -91,7 +92,7 @@ function speakerName(message, chat) {
 }
 
 function emptyTotals() {
-  return { prompt: 0, completion: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, replies: 0, swipes: 0 };
+  return { prompt: 0, completion: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0, costed: 0, replies: 0, swipes: 0 };
 }
 
 export function collectMessageUsage(messages, chat) {
@@ -114,6 +115,10 @@ export function collectMessageUsage(messages, chat) {
     totals.reasoning += summed.reasoning ?? 0;
     totals.cacheRead += summed.cacheRead ?? 0;
     totals.cacheWrite += summed.cacheWrite ?? 0;
+    if (summed.cost !== null) {
+      totals.cost += summed.cost;
+      totals.costed += 1;
+    }
     totals.replies += 1;
 
     const current = currentUsage(extra);
@@ -122,7 +127,8 @@ export function collectMessageUsage(messages, chat) {
       name: speakerName(message, chat),
       prompt: current.prompt ?? summed.prompt,
       completion: current.completion ?? summed.completion,
-      cacheRead: current.cacheRead ?? summed.cacheRead
+      cacheRead: current.cacheRead ?? summed.cacheRead,
+      cost: summed.cost
     };
     rows.push(row);
     if (row.prompt !== null || row.completion !== null) last = { ...row };
@@ -206,6 +212,16 @@ export function formatTokens(value) {
   if (number >= 10000) return `${Math.round(number / 1000)}k`;
   if (number >= 1000) return `${(number / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   return String(Math.round(number));
+}
+
+export function formatCost(value) {
+  if (!Number.isFinite(value) || value < 0) return 'n/a';
+  if (value === 0) return '$0.00';
+  if (value >= 1) return `$${value.toFixed(2)}`;
+  if (value >= 0.01) return `$${value.toFixed(3)}`;
+  if (value >= 0.0001) return `$${value.toFixed(4)}`;
+  if (value >= 0.000001) return `$${value.toFixed(6)}`;
+  return `$${value.toFixed(8)}`;
 }
 
 export function gaugeState(prompt, windowValue, applied) {
@@ -429,15 +445,19 @@ export async function setup(api, extension) {
       },
       title() {
         const gauge = this.gauge;
+        let text;
         if (gauge.tokens === null) {
-          return gauge.window === null
+          text = gauge.window === null
             ? 'No token usage recorded for this chat'
             : `No token usage recorded for this chat. Window: ${formatExact(gauge.window)} tokens.`;
+        } else if (gauge.window === null) {
+          text = `Context ${formatExact(gauge.tokens)} tokens. No context window is reported for this model.`;
+        } else {
+          text = `Context ${formatExact(gauge.tokens)} of ${formatExact(gauge.window)} tokens (${Math.round(gauge.percent)}%)`;
         }
-        if (gauge.window === null) {
-          return `Context ${formatExact(gauge.tokens)} tokens. No context window is reported for this model.`;
-        }
-        return `Context ${formatExact(gauge.tokens)} of ${formatExact(gauge.window)} tokens (${Math.round(gauge.percent)}%)`;
+        const cost = state.usage.last?.cost;
+        if (Number.isFinite(cost)) text += ` Last reply cost ${formatCost(cost)}.`;
+        return text;
       }
     },
     methods: {
@@ -480,6 +500,7 @@ export async function setup(api, extension) {
               </div>
               <p class="chat-stats-muted">{{ cache.label }}</p>
             </div>
+            <p v-if="lastCost !== null" class="chat-stats-muted chat-stats-last-cost">Last reply cost {{ lastCostText }}</p>
           </div>
         </section>
 
@@ -515,22 +536,24 @@ export async function setup(api, extension) {
         <section v-if="rows.length > 0" class="chat-stats-block">
           <div class="chat-stats-block-head">
             <h3>Recent replies</h3>
-            <span>Prompt, generated, and cached tokens</span>
+            <span>Prompt, generated, cached tokens, and cost</span>
           </div>
           <div class="chat-stats-table">
-            <div class="chat-stats-row chat-stats-row-head">
+            <div class="chat-stats-row chat-stats-row-head" :class="{ 'chat-stats-row-cost': hasCost }">
               <span>#</span>
               <span>Message</span>
               <span class="chat-stats-num">Prompt</span>
               <span class="chat-stats-num">Gen</span>
               <span class="chat-stats-num">Cache</span>
+              <span v-if="hasCost" class="chat-stats-num">Cost</span>
             </div>
-            <div v-for="row in rows" :key="row.index" class="chat-stats-row">
+            <div v-for="row in rows" :key="row.index" class="chat-stats-row" :class="{ 'chat-stats-row-cost': hasCost }">
               <span class="chat-stats-num">{{ row.index + 1 }}</span>
               <span class="chat-stats-name">{{ row.name }}</span>
               <span class="chat-stats-num">{{ row.prompt }}</span>
               <span class="chat-stats-num">{{ row.completion }}</span>
               <span class="chat-stats-num">{{ row.cache }}</span>
+              <span v-if="hasCost" class="chat-stats-num">{{ row.cost }}</span>
             </div>
           </div>
         </section>
@@ -607,6 +630,13 @@ export async function setup(api, extension) {
             title: `${formatExact(totals.completion)} generated tokens`
           }
         ];
+        if (totals.costed > 0) {
+          list.push({
+            label: 'Cost',
+            value: formatCost(totals.cost),
+            title: `${formatCost(totals.cost)} recorded across ${formatExact(totals.costed)} replies with cost data`
+          });
+        }
         if (totals.reasoning > 0) {
           list.push({
             label: 'Reasoning',
@@ -657,13 +687,24 @@ export async function setup(api, extension) {
       composition() {
         return this.report.composition;
       },
+      lastCost() {
+        const value = this.report.usage.last?.cost;
+        return Number.isFinite(value) ? value : null;
+      },
+      lastCostText() {
+        return this.lastCost === null ? '' : formatCost(this.lastCost);
+      },
+      hasCost() {
+        return this.report.usage.rows.some(row => Number.isFinite(row.cost));
+      },
       rows() {
         return this.report.usage.rows.map(row => ({
           index: row.index,
           name: row.name,
           prompt: formatTokens(row.prompt),
           completion: formatTokens(row.completion),
-          cache: formatTokens(row.cacheRead)
+          cache: formatTokens(row.cacheRead),
+          cost: formatCost(row.cost)
         }));
       }
     }

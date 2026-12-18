@@ -3,7 +3,26 @@ import { getOptionSource, loadOptionSource, subscribeOptionSource } from '../opt
 
 const SOURCE_REFRESH_DELAY = 400;
 const FRESH_SOURCE_MS = 30000;
+const MENU_GAP = 4;
+const MENU_MARGIN = 8;
+const MENU_PREFERRED_HEIGHT = 220;
+const MENU_MIN_HEIGHT = 60;
 let pickerSequence = 0;
+
+export function filterPickerOptions(options, query) {
+  const needle = String(query ?? '').trim().toLowerCase();
+  if (!needle) return options;
+  const exactName = options.some(option => (
+    String(option.label ?? '').trim().toLowerCase() === needle
+    || String(option.value ?? '').trim().toLowerCase() === needle
+  ));
+  if (exactName) return options;
+  return options.filter(option => (
+    String(option.label ?? '').toLowerCase().includes(needle)
+    || String(option.value ?? '').toLowerCase().includes(needle)
+    || String(option.description ?? '').toLowerCase().includes(needle)
+  ));
+}
 
 export function normalizeOptions(result) {
   const list = Array.isArray(result)
@@ -72,6 +91,8 @@ export default {
     const open = ref(false);
     const visible = ref(false);
     const dropUp = ref(false);
+    const filterText = ref('');
+    const menuStyle = ref({});
 
     let sourceListener = null;
     let observer = null;
@@ -87,6 +108,8 @@ export default {
         emit('update:modelValue', next);
       }
     });
+
+    const filteredOptions = computed(() => filterPickerOptions(options.value, filterText.value));
 
     const refreshTitle = computed(() => {
       if (props.disabled) return 'Unavailable';
@@ -155,6 +178,7 @@ export default {
       }
       const key = sourceKey.value;
       open.value = false;
+      filterText.value = '';
       try {
         const result = await loadOptionSource(key, props.loadOptions, { force });
         if (key !== sourceKey.value) return null;
@@ -181,29 +205,63 @@ export default {
       }
     }
 
-    function updateMenuDirection() {
+    function updateMenuPosition() {
       const element = root.value;
       if (!element || typeof window === 'undefined') return;
-      if (!window.matchMedia?.('(pointer: coarse)').matches) {
-        dropUp.value = false;
-        return;
-      }
-      dropUp.value = element.getBoundingClientRect().bottom + 228 > window.innerHeight;
+      const rect = element.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = document.documentElement?.clientWidth || window.innerWidth;
+      const below = Math.max(0, viewportHeight - rect.bottom - MENU_GAP - MENU_MARGIN);
+      const above = Math.max(0, rect.top - MENU_GAP - MENU_MARGIN);
+      const up = below < MENU_PREFERRED_HEIGHT && above > below;
+      const available = Math.max(MENU_MIN_HEIGHT, Math.min(up ? above : below, viewportHeight - MENU_MARGIN * 2));
+      const width = Math.max(0, Math.min(rect.width, viewportWidth - MENU_MARGIN * 2));
+      const left = Math.min(
+        Math.max(rect.left, MENU_MARGIN),
+        Math.max(MENU_MARGIN, viewportWidth - MENU_MARGIN - width)
+      );
+      dropUp.value = up;
+      menuStyle.value = {
+        left: `${left}px`,
+        width: `${width}px`,
+        maxHeight: `${available}px`,
+        top: up ? 'auto' : `${rect.bottom + MENU_GAP}px`,
+        bottom: up ? `${viewportHeight - rect.top + MENU_GAP}px` : 'auto'
+      };
+    }
+
+    async function openMenu() {
+      filterText.value = '';
+      open.value = true;
+      updateMenuPosition();
+      await nextTick();
+      scrollSelectedIntoView();
     }
 
     async function toggle() {
       if (props.disabled || options.value.length === 0) return;
-      open.value = !open.value;
-      if (!open.value) return;
-      updateMenuDirection();
-      await nextTick();
-      scrollSelectedIntoView();
+      if (open.value) {
+        open.value = false;
+        return;
+      }
+      await openMenu();
+    }
+
+    function handleInput(event) {
+      if (props.disabled) return;
+      filterText.value = String(event.target.value ?? '').trim();
+      if (options.value.length === 0) return;
+      const wasOpen = open.value;
+      open.value = true;
+      updateMenuPosition();
+      if (!wasOpen) nextTick(() => scrollSelectedIntoView());
     }
 
     function choose(option) {
       if (props.disabled) return;
       emit('update:modelValue', option.value);
       emit('commit', option.value);
+      filterText.value = '';
       open.value = false;
     }
 
@@ -217,20 +275,24 @@ export default {
       const key = sourceKey.value;
       const result = await requestOptions(true, true);
       if (!result || key !== sourceKey.value || options.value.length === 0) return;
-      open.value = true;
-      updateMenuDirection();
-      await nextTick();
-      scrollSelectedIntoView();
+      await openMenu();
     }
 
     function handleOutsideClick(event) {
       if (!open.value) return;
       if (root.value && root.value.contains(event.target)) return;
+      if (menu.value && menu.value.contains(event.target)) return;
       open.value = false;
+    }
+
+    function handleViewportChange() {
+      if (open.value) updateMenuPosition();
     }
 
     onMounted(() => {
       document.addEventListener('click', handleOutsideClick);
+      document.addEventListener('scroll', handleViewportChange, true);
+      window.addEventListener('resize', handleViewportChange);
       subscribeToSource();
       if (typeof IntersectionObserver === 'function' && root.value) {
         observer = new IntersectionObserver(entries => {
@@ -245,6 +307,8 @@ export default {
 
     onBeforeUnmount(() => {
       document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
       observer?.disconnect();
       if (sourceListener) sourceListener();
       if (refreshTimer) clearTimeout(refreshTimer);
@@ -271,12 +335,15 @@ export default {
       root,
       menu,
       options,
+      filteredOptions,
       loading,
       open,
       dropUp,
+      menuStyle,
       value,
       refreshTitle,
       toggle,
+      handleInput,
       choose,
       commit,
       refresh
@@ -287,7 +354,7 @@ export default {
       <div class="editable-picker-row">
         <div class="editable-picker-combo">
           <div class="editable-picker-input">
-            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :disabled="disabled" @change="commit">
+            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :disabled="disabled" @input="handleInput" @change="commit">
             <button
               type="button"
               class="editable-picker-refresh"
@@ -303,21 +370,25 @@ export default {
               <span class="icon icon-chevron" aria-hidden="true"></span>
             </button>
           </div>
-          <div v-if="!disabled && options.length && open" ref="menu" class="editable-picker-menu" :class="{ 'drop-up': dropUp }">
-            <button
-              v-for="option in options"
-              :key="option.value"
-              type="button"
-              class="editable-picker-option"
-              :class="{ active: option.value === value }"
-              @click="choose(option)"
-            >
-              <span>{{ option.label }}</span>
-              <span v-if="option.description" class="editable-picker-description">{{ option.description }}</span>
-            </button>
-          </div>
         </div>
       </div>
+      <teleport to="body">
+        <div v-if="!disabled && options.length && open" ref="menu" class="editable-picker-menu" :class="{ 'drop-up': dropUp }" :style="menuStyle">
+          <span v-if="!filteredOptions.length" class="editable-picker-empty">No matching options</span>
+          <button
+            v-for="option in filteredOptions"
+            :key="option.value"
+            type="button"
+            class="editable-picker-option"
+            :class="{ active: option.value === value }"
+            @mousedown.prevent
+            @click="choose(option)"
+          >
+            <span>{{ option.label }}</span>
+            <span v-if="option.description" class="editable-picker-description">{{ option.description }}</span>
+          </button>
+        </div>
+      </teleport>
     </div>
   `
 };

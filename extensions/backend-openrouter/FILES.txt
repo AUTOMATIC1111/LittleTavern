@@ -1,0 +1,3 @@
+backend.js: OpenRouter backend type, catalog metadata with context length, prices, modalities and capabilities, model listing through /models or /models/user, provider routing, privacy options, reasoning handling with signed reasoning_details stream translation and conversion of surviving core reasoning blocks, middle-out transform, and per-conversation session ids
+manifest.json: OpenRouter backend extension manifest
+tests/backend.test.js: catalog metadata, public listing without a key, routing and reasoning request preparation with core-gated signed block conversion, reasoning_details signed block translation and round-trip, plain reasoning fallback, session id stability, transform handling, and attribution header tests

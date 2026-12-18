@@ -2,6 +2,7 @@
   "name": "Ask tool",
   "version": "1.2.0",
   "description": "Lets the model ask the user a question and wait for one of several clickable answers, with an optional timeout.",
+  "public": ["styles.css"],
   "fonts": [
     {
       "family": "Caveat",

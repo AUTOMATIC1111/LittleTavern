@@ -201,8 +201,10 @@
   white-space: pre-line;
 }
 
-.settings-field .segmented {
+.settings-field .segmented,
+.parameter-field .segmented {
   justify-content: flex-start;
+  max-width: 100%;
 }
 
 .archive-cleanup-row {

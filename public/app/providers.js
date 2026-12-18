@@ -98,6 +98,12 @@ export const providersMethods = {
     const backend = this.backends.find(item => item.id === (provider.type || 'generic'));
     const defaults = {};
     for (const option of backend?.connectionOptions || []) defaults[option.name] = option.default;
+    const options = { ...defaults, ...(provider.options || {}) };
+    for (const option of backend?.connectionOptions || []) {
+      if (option.type === 'enum' && !(option.options || []).some(item => item.value === options[option.name])) {
+        options[option.name] = option.default;
+      }
+    }
     const known = new Set((backend?.requestParameters || []).map(field => field.name));
     const defaultParams = {};
     const extraParams = {};
@@ -113,7 +119,7 @@ export const providersMethods = {
       defaultModel: provider.defaultModel || '',
       defaultParams,
       extraParams,
-      options: { ...defaults, ...(provider.options || {}) },
+      options,
       merge: normalizeMergeSettings(provider.merge),
       template: provider.template || 'alpaca',
       timeoutSeconds: timeoutSecondsFromMs(provider.timeoutMs),
@@ -213,6 +219,21 @@ export const providersMethods = {
     controller.dispose();
     this.connectionParameterInvalid = {};
   },
+  connectionOptionChoices(option) {
+    return (option.options || []).map(item => ({ id: item.value, label: item.label }));
+  },
+  connectionOptionDefaults(backend, existing = {}) {
+    const options = {};
+    for (const option of backend?.connectionOptions || []) {
+      if (option.type === 'enum') {
+        const value = existing[option.name];
+        options[option.name] = (option.options || []).some(item => item.value === value) ? value : option.default;
+      } else {
+        options[option.name] = existing[option.name] === true;
+      }
+    }
+    return options;
+  },
   async startNewProvider() {
     const current = this.connectionFormController;
     if (current && current !== this.connectionNewController) {
@@ -223,7 +244,10 @@ export const providersMethods = {
       }
     }
     this.discardNewProvider();
-    const controller = this.createConnectionController('new', emptyProviderForm(), { isNew: true });
+    const form = emptyProviderForm();
+    const backend = this.backends.find(item => item.id === form.type);
+    form.options = this.connectionOptionDefaults(backend, form.options);
+    const controller = this.createConnectionController('new', form, { isNew: true });
     this.connectionNewController = controller;
     this.connectionFormController = controller;
     this.providerOriginalId = null;
@@ -271,7 +295,7 @@ export const providersMethods = {
     this.providerTestResult = null;
     this.providerTestError = '';
     this.connectionParameterInvalid = {};
-    this.providerForm.options = {};
+    this.providerForm.options = this.connectionOptionDefaults(backend);
     this.splitProviderParams(this.providerForm);
     if (!backend) return;
     if (backend.kind === 'text') {
@@ -355,7 +379,12 @@ export const providersMethods = {
     if (backend?.kind === 'text') payload.template = form.template || 'alpaca';
     const options = {};
     for (const option of backend?.connectionOptions || []) {
-      options[option.name] = form.options?.[option.name] === true;
+      if (option.type === 'enum') {
+        const value = form.options?.[option.name];
+        options[option.name] = (option.options || []).some(item => item.value === value) ? value : option.default;
+      } else {
+        options[option.name] = form.options?.[option.name] === true;
+      }
     }
     if ((backend?.connectionOptions || []).length > 0) payload.options = options;
     const apiKey = String(form.apiKey ?? '').trim();
@@ -642,8 +671,16 @@ export const providersComputed = {
     const formOptions = {};
     const storedOptions = {};
     for (const option of this.providerConnectionOptions) {
-      formOptions[option.name] = form.options?.[option.name] === true;
-      storedOptions[option.name] = stored.options?.[option.name] === true;
+      if (option.type === 'enum') {
+        const valid = value => (option.options || []).some(item => item.value === value);
+        const formValue = form.options?.[option.name];
+        const storedValue = stored.options?.[option.name];
+        formOptions[option.name] = valid(formValue) ? formValue : option.default;
+        storedOptions[option.name] = valid(storedValue) ? storedValue : option.default;
+      } else {
+        formOptions[option.name] = form.options?.[option.name] === true;
+        storedOptions[option.name] = stored.options?.[option.name] === true;
+      }
     }
     changes.options = JSON.stringify(formOptions) !== JSON.stringify(storedOptions);
     return changes;

@@ -1,0 +1,5 @@
+{
+  "name": "OpenRouter image generation",
+  "version": "1.0.0",
+  "description": "Image generation provider for OpenRouter's unified image models."
+}

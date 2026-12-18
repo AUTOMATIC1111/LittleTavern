@@ -8,6 +8,7 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-providers-')
 process.env.TAVERN_STORAGE = root;
 const settings = await import('../lib/settings.js');
 const providers = await import('../lib/providers.js');
+const uiSettings = await import('../lib/ui-settings.js');
 
 after(async () => {
   await fs.rm(root, { recursive: true, force: true });
@@ -505,6 +506,80 @@ test('shows remote stream error messages verbatim', async () => {
   );
 });
 
+test('shows OpenRouter provider metadata on response and choice errors', async () => {
+  const user = { handle: 'openrouter-error-detail-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+
+  const httpFetch = async () => new Response(JSON.stringify({
+    error: {
+      message: 'Provider returned error',
+      code: 429,
+      metadata: {
+        raw: 'Model is temporarily rate-limited upstream.',
+        provider_name: 'Decart',
+        provider_error_code: 'overloaded',
+        retry_after_seconds: 5
+      }
+    }
+  }), {
+    status: 429,
+    headers: { 'content-type': 'application/json' }
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: httpFetch })),
+    {
+      name: 'ProviderResponseError',
+      message: 'Provider returned error (Decart, overloaded, HTTP 429, retry after 5s): Model is temporarily rate-limited upstream.'
+    }
+  );
+
+  const streamChoiceFetch = async () => sseResponse([
+    'data: {"choices":[{"index":0,"error":{"message":"Provider returned error","code":502,"metadata":{"provider_name":"DeepInfra","raw":"Upstream is unavailable"}}}]}\n\n'
+  ]);
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: streamChoiceFetch })),
+    {
+      name: 'ProviderResponseError',
+      message: 'Provider returned error (DeepInfra, HTTP 502): Upstream is unavailable'
+    }
+  );
+
+  const jsonChoiceFetch = async () => new Response(JSON.stringify({
+    choices: [{
+      error: {
+        message: 'Provider returned error',
+        code: 503,
+        metadata: {
+          provider_name: 'Together',
+          raw: JSON.stringify({ error: { message: 'No healthy upstream' } })
+        }
+      }
+    }]
+  }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' }
+  });
+
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hi' }]
+    }, { fetch: jsonChoiceFetch })),
+    {
+      name: 'ProviderResponseError',
+      message: 'Provider returned error (Together, HTTP 503): No healthy upstream'
+    }
+  );
+});
+
 test('validates provider configuration and requests', async () => {
   const user = { handle: 'validation-user' };
 
@@ -582,6 +657,7 @@ test('maps reasoning into the backend field', async () => {
     baseUrl: 'http://provider.test/v1',
     defaultModel: 'm'
   });
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: true });
 
   let captured;
   const fakeFetch = async (url, options) => {
@@ -618,6 +694,7 @@ test('uses the reasoning field defined by each backend', async () => {
     baseUrl: 'http://provider.test/v1',
     defaultModel: 'm'
   });
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: true });
 
   const captured = {};
   const fakeFetch = async (url, options) => {
@@ -640,6 +717,79 @@ test('uses the reasoning field defined by each backend', async () => {
 
   await collect(providers.streamGenerate(user, { provider: 'llama', messages }, { fetch: fakeFetch }));
   assert.equal(captured.body.messages[0].reasoning_content, 'thought');
+});
+
+test('gates reasoning replay with the global setting, connection field, and tool continuations', async () => {
+  const user = { handle: 'reasoning-replay-user' };
+  await providers.saveProvider(user, 'plain', {
+    type: 'generic',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm',
+    options: { reasoningField: 'reasoning_content' }
+  });
+  await providers.saveProvider(user, 'llama', {
+    type: 'llamacpp',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+  await assert.rejects(
+    () => providers.saveProvider(user, 'plain', { options: { reasoningField: 'invalid' } }),
+    /options\.reasoningField is not a valid option/
+  );
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const history = [
+    { role: 'user', content: 'hi' },
+    { role: 'assistant', content: 'hello', reasoning_content: 'earlier thought' },
+    { role: 'user', content: 'again' }
+  ];
+
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: false });
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages: history }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, undefined);
+  await collect(providers.streamGenerate(user, { provider: 'llama', messages: history }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, undefined);
+
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: true });
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages: history }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, 'earlier thought');
+  await collect(providers.streamGenerate(user, { provider: 'llama', messages: history }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, 'earlier thought');
+
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: false });
+  const toolHistory = [
+    { role: 'user', content: 'hi' },
+    {
+      role: 'assistant',
+      content: null,
+      reasoning_content: 'tool thought',
+      tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{}' } }]
+    },
+    { role: 'tool', tool_call_id: 'call_1', content: 'ok' }
+  ];
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages: toolHistory }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, 'tool thought');
+  await collect(providers.streamGenerate(user, { provider: 'llama', messages: toolHistory }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, 'tool thought');
+
+  await providers.saveProvider(user, 'plain', { options: { reasoningField: 'none' } });
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages: toolHistory }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning_content, undefined);
+
+  await providers.saveProvider(user, 'plain', { options: { reasoningField: 'reasoning' } });
+  await uiSettings.saveUiSettings(user, { sendReasoningBack: true });
+  await collect(providers.streamGenerate(user, { provider: 'plain', messages: history }, { fetch: fakeFetch }));
+  assert.equal(captured.messages[1].reasoning, 'earlier thought');
+  assert.equal(captured.messages[1].reasoning_content, undefined);
 });
 
 test('deletes providers and picks a new default', async () => {

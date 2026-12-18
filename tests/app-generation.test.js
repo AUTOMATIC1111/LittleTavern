@@ -452,7 +452,7 @@ test('shows an in-chat error when the generation request fails with no response'
 
     assert.equal(app.messages.length, 1);
     assert.equal(app.chatRequestError.title, 'Backend error');
-    assert.match(app.chatRequestError.message, /backend down/);
+    assert.equal(app.chatRequestError.message, 'backend down');
     assert.equal(app.activeToasts.some(item => item.type === 'error'), false);
 
     app.dismissChatRequestError();

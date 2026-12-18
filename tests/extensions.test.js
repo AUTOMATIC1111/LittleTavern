@@ -162,6 +162,13 @@ test('normalizes public extension paths and rejects private names', () => {
   assert.equal(extensions.isExtensionPublicPath(manifest, ''), false);
 });
 
+test('declares the lazy ask theme stylesheet as a public asset', async () => {
+  const manifests = await extensions.listExtensionManifests();
+  const manifest = manifests.find(item => item.id === 'tool-ask');
+  assert.ok(manifest);
+  assert.equal(extensions.isExtensionPublicPath(manifest, 'styles.css'), true);
+});
+
 test('declares every browser module reachable from a client entry', async () => {
   const manifests = await extensions.listExtensionManifests();
   const importPattern = /\b(?:import|export)\b[^;]*?\bfrom\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)/gs;

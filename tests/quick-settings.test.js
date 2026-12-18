@@ -334,13 +334,25 @@ test('CONN and QUICK share a model source for the unmodified active provider', a
 });
 
 test('model options normalize raw provider records for the picker', async () => {
-  const { normalizeOptions } = await import('../public/components/editable-picker.js');
+  const { normalizeOptions, filterPickerOptions } = await import('../public/components/editable-picker.js');
   assert.deepEqual(normalizeOptions([{ id: 'model-one', name: 'Model One', contextWindow: 8192 }]), [
     { value: 'model-one', label: 'Model One', description: 'model-one' }
   ]);
   assert.deepEqual(normalizeOptions([{ id: 'same', name: 'same' }]), [
     { value: 'same', label: 'same', description: '' }
   ]);
+  const options = [
+    { value: 'claude-sonnet', label: 'Claude Sonnet', description: '' },
+    { value: 'gpt-4o', label: 'GPT-4o', description: '' },
+    { value: 'local-llama', label: 'Local Llama', description: 'local' }
+  ];
+  assert.equal(filterPickerOptions(options, ''), options);
+  assert.deepEqual(filterPickerOptions(options, 'son').map(option => option.value), ['claude-sonnet']);
+  assert.deepEqual(filterPickerOptions(options, 'GPT').map(option => option.value), ['gpt-4o']);
+  assert.deepEqual(filterPickerOptions(options, 'local-ll').map(option => option.value), ['local-llama']);
+  assert.equal(filterPickerOptions(options, 'GPT-4o'), options);
+  assert.equal(filterPickerOptions(options, 'claude sonnet'), options);
+  assert.deepEqual(filterPickerOptions(options, 'missing'), []);
 });
 
 test('model option sources keep raw model records for the public API', async () => {

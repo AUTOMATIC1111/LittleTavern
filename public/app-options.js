@@ -321,7 +321,7 @@ export const appOptions = {
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
         { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
-        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion' },
+        { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion reasoning send back tokens' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary' },
         { id: 'toast', group: 'main', label: 'Toast', keywords: 'toast toasts notification notifications error info animation duration speed' },

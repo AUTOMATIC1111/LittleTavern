@@ -1,0 +1,3 @@
+imagegen.js: OpenRouter image generation provider, connection fields, model and output parameters, aspect ratio and resolution tier mapping, base64 and signed URL response handling, and timeouts
+manifest.json: OpenRouter image generation extension manifest
+tests/imagegen.test.js: image request parameters, optional field omission, signed URL download, API errors, missing key and model, and unsupported image type tests

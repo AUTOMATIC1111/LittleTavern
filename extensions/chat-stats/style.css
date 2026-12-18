@@ -308,6 +308,10 @@
   font-size: 0.72rem;
 }
 
+.chat-stats-row-cost {
+  grid-template-columns: 2rem minmax(0, 1fr) 4.2rem 3.6rem 3.8rem 5.2rem;
+}
+
 .chat-stats-row-head {
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border);
@@ -315,6 +319,10 @@
   font-size: 0.6rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.chat-stats-last-cost {
+  margin-top: 0.35rem;
 }
 
 .chat-stats-num {
@@ -348,8 +356,17 @@
     grid-template-columns: 1.6rem minmax(0, 1fr) 3.4rem 3.4rem;
   }
 
+  .chat-stats-row-cost {
+    grid-template-columns: 1.6rem minmax(0, 1fr) 3.4rem 4.6rem;
+  }
+
   .chat-stats-row-head span:nth-child(4),
   .chat-stats-row > span:nth-child(4) {
+    display: none;
+  }
+
+  .chat-stats-row-cost.chat-stats-row-head span:nth-child(5),
+  .chat-stats-row-cost > span:nth-child(5) {
     display: none;
   }
 }

@@ -1,10 +1,12 @@
 import { computed, ref, watch } from 'vue';
+import SegmentedControl from './segmented-control.js';
 import SliderInput from './slider-input.js';
 import { isSliderParameter, isWideParameter, parameterEditorToValue, parameterPlaceholder, parameterRows, parameterStep, parameterValueToEditor } from '../request-parameters.js';
 
 export default {
   name: 'RequestParameterControl',
   components: {
+    SegmentedControl,
     SliderInput
   },
   props: {
@@ -76,6 +78,17 @@ export default {
       commit();
     }
 
+    const choices = computed(() => {
+      const next = [{ id: '', label: 'Not set' }];
+      if (props.field.type === 'boolean') {
+        next.push({ id: 'true', label: 'Enabled' }, { id: 'false', label: 'Disabled' });
+      } else {
+        for (const option of props.field.options || []) {
+          next.push({ id: String(option.value), label: option.label });
+        }
+      }
+      return next;
+    });
     const wide = computed(() => isWideParameter(props.field));
     const slider = computed(() => isSliderParameter(props.field));
     const rows = computed(() => parameterRows(props.field));
@@ -85,27 +98,19 @@ export default {
     return {
       text,
       localInvalid,
-      update,
-      commit,
-      choose,
       wide,
       slider,
       rows,
       placeholder,
-      step
+      step,
+      choices,
+      update,
+      commit,
+      choose
     };
   },
   template: `
-    <select v-if="field.type === 'enum' || field.type === 'boolean'" :value="text" :class="{ invalid: localInvalid }" :disabled="disabled" :aria-label="field.label" :aria-invalid="localInvalid" @change="choose($event.target.value)">
-      <option value="">Not set</option>
-      <template v-if="field.type === 'boolean'">
-        <option value="true">Enabled</option>
-        <option value="false">Disabled</option>
-      </template>
-      <template v-else>
-        <option v-for="option in field.options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option>
-      </template>
-    </select>
+    <segmented-control v-if="field.type === 'enum' || field.type === 'boolean'" :model-value="text" :options="choices" :label="field.label" small class="parameter-segmented" @update:model-value="choose"></segmented-control>
     <textarea v-else-if="wide" :value="text" :class="[textareaClass, { invalid: localInvalid }]" :rows="rows" :placeholder="placeholder" :disabled="disabled" spellcheck="false" :aria-label="field.label" :aria-invalid="localInvalid" @input="update($event.target.value)" @change="commit"></textarea>
     <slider-input v-else-if="slider" :model-value="text" :min="field.min" :max="field.max" :step="step" :input-label="field.label" @update:model-value="update" @change="commit"></slider-input>
     <input v-else :value="text" :type="field.type === 'number' || field.type === 'integer' ? 'number' : 'text'" :class="{ invalid: localInvalid }" :step="step" placeholder="unset" :disabled="disabled" :aria-label="field.label" :aria-invalid="localInvalid" @input="update($event.target.value)" @change="commit">

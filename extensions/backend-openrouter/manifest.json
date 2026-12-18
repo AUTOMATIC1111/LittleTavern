@@ -1,0 +1,5 @@
+{
+  "name": "OpenRouter backend",
+  "version": "1.0.0",
+  "description": "Backend type for OpenRouter with model catalog metadata, provider routing, privacy controls, and session stickiness."
+}

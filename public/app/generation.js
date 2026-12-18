@@ -596,8 +596,9 @@ export const generationMethods = {
         }
       }
       if (!aborted) {
-        if (added) this.showError(error.message, errorTitle);
-        else this.chatRequestFailed(error.message, errorTitle);
+        const message = error?.serverMessage || error?.message || '';
+        if (added) this.showError(message, errorTitle);
+        else this.chatRequestFailed(message, errorTitle);
       }
       if (this.selectedCharacter) {
         try {

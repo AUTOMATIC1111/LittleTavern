@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { compile } from 'vue';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
@@ -9,6 +10,7 @@ import {
   categoryShares,
   collectMessageUsage,
   currentUsage,
+  formatCost,
   formatTokens,
   gaugeState,
   normalizeSettings
@@ -26,12 +28,13 @@ test('normalizes settings and reads provider usage shapes', () => {
     completion: null,
     reasoning: null,
     cacheRead: null,
-    cacheWrite: null
+    cacheWrite: null,
+    cost: null
   });
 
   assert.deepEqual(
     currentUsage({ usage: { prompt_tokens: 10, completion_tokens: 4, completion_tokens_details: { reasoning_tokens: 2 } } }),
-    { prompt: 10, completion: 4, reasoning: 2, cacheRead: null, cacheWrite: null }
+    { prompt: 10, completion: 4, reasoning: 2, cacheRead: null, cacheWrite: null, cost: null }
   );
 
   assert.equal(currentUsage({ timings: { prompt_n: 7, predicted_n: 3, cache_n: 5 } }).prompt, 7);
@@ -42,7 +45,12 @@ test('normalizes settings and reads provider usage shapes', () => {
 test('totals recorded usage and ignores messages without it', () => {
   const chat = { userName: 'Reader', characterName: 'Iris' };
   const messages = [
-    { name: 'Iris', is_user: false, mes: 'One.', extra: { usage: { prompt_tokens: 1200, completion_tokens: 80 } } },
+    {
+      name: 'Iris',
+      is_user: false,
+      mes: 'One.',
+      extra: { usage: { prompt_tokens: 1200, completion_tokens: 80, cost: 0.001 } }
+    },
     { name: 'Reader', is_user: true, mes: 'Two.', extra: {} },
     {
       name: 'Iris',
@@ -50,8 +58,18 @@ test('totals recorded usage and ignores messages without it', () => {
       mes: 'Three.',
       swipe_info: [{}, {}, {}],
       extra: {
-        usage: { prompt_tokens: 40000, completion_tokens: 612, prompt_tokens_details: { cached_tokens: 21000 } },
-        usageTotal: { prompt_tokens: 45000, completion_tokens: 700, prompt_tokens_details: { cached_tokens: 22000 } }
+        usage: {
+          prompt_tokens: 40000,
+          completion_tokens: 612,
+          prompt_tokens_details: { cached_tokens: 21000 },
+          cost: 0.02
+        },
+        usageTotal: {
+          prompt_tokens: 45000,
+          completion_tokens: 700,
+          prompt_tokens_details: { cached_tokens: 22000 },
+          cost: 0.05
+        }
       }
     }
   ];
@@ -61,10 +79,15 @@ test('totals recorded usage and ignores messages without it', () => {
   assert.equal(result.totals.prompt, 46200);
   assert.equal(result.totals.completion, 780);
   assert.equal(result.totals.cacheRead, 22000);
+  assert.equal(result.totals.costed, 2);
+  assert.ok(Math.abs(result.totals.cost - 0.051) < 1e-12);
   assert.equal(result.totals.swipes, 2);
   assert.deepEqual(result.rows.map(row => row.index), [0, 2]);
+  assert.equal(result.rows[0].cost, 0.001);
+  assert.equal(result.rows[1].cost, 0.05);
   assert.equal(result.last.prompt, 40000);
   assert.equal(result.last.cacheRead, 21000);
+  assert.equal(result.last.cost, 0.05);
 });
 
 test('groups prompt segments by category and formats token counts', () => {
@@ -83,6 +106,13 @@ test('groups prompt segments by category and formats token counts', () => {
   assert.equal(formatTokens(45000), '45k');
   assert.equal(formatTokens(1200000), '1.2m');
   assert.equal(formatTokens(null), 'n/a');
+
+  assert.equal(formatCost(0), '$0.00');
+  assert.equal(formatCost(0.0123), '$0.012');
+  assert.equal(formatCost(0.00042), '$0.0004');
+  assert.equal(formatCost(0.00000042), '$0.00000042');
+  assert.equal(formatCost(1.5), '$1.50');
+  assert.equal(formatCost(null), 'n/a');
 });
 
 test('colors the gauge by the configured thresholds', () => {
@@ -109,7 +139,8 @@ test('registers a chat header gauge and opens the stats tab with the chat report
         usage: {
           prompt_tokens: 45000,
           completion_tokens: 612,
-          prompt_tokens_details: { cached_tokens: 21000 }
+          prompt_tokens_details: { cached_tokens: 21000 },
+          cost: 0.02
         }
       }
     }
@@ -142,11 +173,18 @@ test('registers a chat header gauge and opens the stats tab with the chat report
     const report = app.temporaryTab.props.report;
     assert.equal(report.usage.totals.prompt, 46200);
     assert.equal(report.usage.totals.completion, 692);
+    assert.equal(report.usage.totals.cost, 0.02);
+    assert.equal(report.usage.totals.costed, 1);
     assert.equal(report.usage.last.prompt, 45000);
+    assert.equal(report.usage.last.cost, 0.02);
     assert.equal(report.window.value, 60000);
     assert.equal(report.window.source, 'override');
     assert.equal(report.messageCount, 3);
     assert.deepEqual(report.usage.rows.map(row => row.index), [0, 2]);
+    assert.equal(report.usage.rows[1].cost, 0.02);
+
+    assert.doesNotThrow(() => compile(anchor.component.template));
+    assert.doesNotThrow(() => compile(app.temporaryTab.component.template));
   } finally {
     await handle.close();
   }

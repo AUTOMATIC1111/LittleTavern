@@ -55,6 +55,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.portraitTabs, 'chat');
   assert.equal(result.settings.tokenCounting, 'backend');
   assert.equal(result.settings.maxContextDepth, 4);
+  assert.equal(result.settings.sendReasoningBack, true);
   assert.equal(result.settings.maxToolRounds, 100);
   assert.equal(result.settings.toolCalling, 'enabled');
   assert.equal(result.settings.inlineMacros, 'with-fallbacks');
@@ -137,6 +138,7 @@ test('saves, merges, and reloads UI settings', async () => {
     lorebooksEnabled: false,
     allowDisruptiveContext: true,
     maxContextDepth: 8,
+    sendReasoningBack: true,
     maxToolRounds: 12,
     toolCalling: 'disabled',
     inlineMacros: 'without-fallbacks',
@@ -179,6 +181,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.lorebooksEnabled, false);
   assert.equal(saved.allowDisruptiveContext, true);
   assert.equal(saved.maxContextDepth, 8);
+  assert.equal(saved.sendReasoningBack, true);
   assert.equal(saved.maxToolRounds, 12);
   assert.equal(saved.toolCalling, 'disabled');
   assert.equal(saved.inlineMacros, 'without-fallbacks');
@@ -225,6 +228,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.minMountedMessages, 150);
   assert.equal(partial.allowDisruptiveContext, true);
   assert.equal(partial.maxContextDepth, 8);
+  assert.equal(partial.sendReasoningBack, true);
   assert.equal(partial.maxToolRounds, 12);
   assert.equal(partial.toolCalling, 'disabled');
   assert.equal(partial.inlineMacros, 'without-fallbacks');

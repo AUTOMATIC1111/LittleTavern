@@ -268,6 +268,15 @@ const definitions = [
     description: 'Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.'
   },
   {
+    pinId: 'context:sendReasoningBack',
+    category: 'context',
+    path: 'sendReasoningBack',
+    type: 'boolean',
+    label: 'Send reasoning back',
+    default: true,
+    description: 'Send stored reasoning on earlier assistant messages. Backends that cannot replay reasoning ignore this. Tool call continuations still send reasoning when the provider supports it. Costs extra input tokens.'
+  },
+  {
     pinId: 'tools:toolCalling',
     category: 'tools',
     path: 'toolCalling',

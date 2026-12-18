@@ -325,6 +325,47 @@ test('includes the idle timeout in connection payloads and detects changes', asy
   }
 });
 
+test('keeps enum connection option values in provider payloads', async () => {
+  const environment = createBrowserEnvironment();
+  environment.route('GET', '/api/providers', () => ({ providers: [], defaultProvider: null }));
+  environment.route('GET', '/api/backends', () => ({
+    backends: [{
+      id: 'generic',
+      kind: 'chat',
+      name: 'Generic',
+      requestParameters: [],
+      connectionOptions: [{
+        name: 'reasoningField',
+        label: 'Send reasoning in field',
+        type: 'enum',
+        default: 'none',
+        options: [
+          { value: 'none', label: "Don't send" },
+          { value: 'reasoning_content', label: 'reasoning_content' },
+          { value: 'reasoning', label: 'reasoning' }
+        ]
+      }],
+      supportsModelListing: false
+    }]
+  }));
+  const harness = createAppHarness({ environment, mount: false });
+  try {
+    const app = harness.app;
+    await app.loadBackends();
+    app.startNewProvider();
+    app.providerForm.id = 'enum-test';
+    app.providerForm.baseUrl = 'http://enum.test/v1';
+    assert.deepEqual(app.providerForm.options, { reasoningField: 'none' });
+    assert.deepEqual(app.connectionOptionChoices(app.providerConnectionOptions[0]).map(item => item.id), ['none', 'reasoning_content', 'reasoning']);
+
+    app.providerForm.options.reasoningField = 'reasoning_content';
+    const built = app.buildProviderPayload();
+    assert.deepEqual(built.payload.options, { reasoningField: 'reasoning_content' });
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('includes the selected template in text backend payloads', async () => {
   const environment = createBrowserEnvironment();
   environment.route('GET', '/api/backends', () => ({

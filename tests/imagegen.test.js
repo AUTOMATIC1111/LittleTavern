@@ -57,15 +57,22 @@ function profileInput(connection = 'Local A1111', overrides = {}) {
 
 test('lists the image generation provider extension', async () => {
   const providers = await imagegen.listImagegenProviders(user);
-  assert.deepEqual(providers.map(provider => provider.id), ['a1111']);
+  assert.deepEqual(providers.map(provider => provider.id), ['a1111', 'openrouter']);
 
-  const provider = providers[0];
+  const provider = providers.find(item => item.id === 'a1111');
   assert.equal(provider.extensionId, 'imagegen-a1111');
   assert.ok(provider.configFields.some(field => field.name === 'baseUrl'));
   assert.ok(provider.configFields.some(field => field.name === 'password' && field.secret));
   assert.ok(provider.parameters.some(field => field.name === 'steps' && field.type === 'integer'));
   assert.ok(provider.parameters.some(field => field.name === 'negativePrompt' && field.type === 'textarea'));
   assert.deepEqual(provider.resolution, { width: 'width', height: 'height' });
+
+  const openrouter = providers.find(item => item.id === 'openrouter');
+  assert.equal(openrouter.extensionId, 'imagegen-openrouter');
+  assert.ok(openrouter.configFields.some(field => field.name === 'apiKey' && field.secret));
+  assert.ok(openrouter.parameters.some(field => field.name === 'model' && field.type === 'text'));
+  assert.ok(openrouter.parameters.some(field => field.name === 'width' && field.type === 'integer'));
+  assert.deepEqual(openrouter.resolution, { width: 'width', height: 'height' });
 });
 
 test('creates, masks, renames, and deletes connections', async () => {
@@ -370,6 +377,56 @@ test('locked profiles ignore aspect ratio overrides', async () => {
   await imagegen.deleteImagegenConnection(user, 'Local A1111');
 });
 
+test('generates OpenRouter images through the provider contract', async () => {
+  await imagegen.createImagegenConnection(user, {
+    name: 'OpenRouter',
+    provider: 'openrouter',
+    config: {
+      apiKey: 'or-key',
+      baseUrl: 'https://openrouter.test/api/v1',
+      timeoutSeconds: 30
+    }
+  });
+  await imagegen.createImagegenProfile(user, {
+    name: 'OpenRouter image',
+    connection: 'OpenRouter',
+    params: { model: 'test/model' }
+  });
+
+  let captured;
+  const fakeFetch = async (url, options) => {
+    captured = { url, headers: options.headers, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      data: [{ b64_json: png.toString('base64'), media_type: 'image/png' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await imagegen.generateImage(user, {
+    profile: 'OpenRouter image',
+    prompt: 'a cat',
+    aspectRatio: '16:9',
+    seed: 7,
+    batchSize: 2
+  }, { fetch: fakeFetch });
+
+  assert.equal(captured.url, 'https://openrouter.test/api/v1/images');
+  assert.equal(captured.headers.Authorization, 'Bearer or-key');
+  assert.equal(captured.body.aspect_ratio, '16:9');
+  assert.equal(captured.body.resolution, '2K');
+  assert.equal(captured.body.seed, 7);
+  assert.equal(captured.body.n, 2);
+  assert.equal(result.images.length, 1);
+  assert.equal(result.images[0].base64, png.toString('base64'));
+  assert.equal(result.images[0].mime, 'image/png');
+  assert.equal(result.images[0].seed, 7);
+
+  await imagegen.deleteImagegenProfile(user, 'OpenRouter image');
+  await imagegen.deleteImagegenConnection(user, 'OpenRouter');
+});
+
 test('migrates legacy self-contained profiles into connections', async () => {
   await settings.saveSettings(user, {
     imagegen: {
@@ -441,7 +498,7 @@ test('hides disabled providers and keeps connections and profiles visible as una
   await imagegen.createImagegenConnection(user, connectionInput());
   await imagegen.createImagegenProfile(user, profileInput());
   const disabled = await settings.loadSettings(user);
-  disabled.extensions = { 'imagegen-a1111': false };
+  disabled.extensions = { 'imagegen-a1111': false, 'imagegen-openrouter': false };
   await settings.saveSettings(user, disabled);
 
   assert.deepEqual(await imagegen.listImagegenProviders(user), []);

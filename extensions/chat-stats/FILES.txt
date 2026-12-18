@@ -1,2 +1,2 @@
-client.js: chat header usage gauge, context window resolution from the chat route model catalog, per-chat usage totals and last request context, prompt composition by source, recent reply table, and a declared settings panel
-tests/client.test.js: usage extraction, totals, category shares, gauge thresholds, anchor registration, and stats tab opening
+client.js: chat header usage gauge, context window resolution from the chat route model catalog, per-chat usage totals and last request context, recorded cost totals and per-reply cost, prompt composition by source, recent reply table, and a declared settings panel
+tests/client.test.js: usage extraction, cost totals and formatting, category shares, gauge thresholds, anchor registration, compiled gauge and stats templates, and stats tab opening

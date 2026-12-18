@@ -7,11 +7,11 @@ chat-search.test.js: chat message text matching with terms, snippets, first matc
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
 group-storage.test.js: group participant storage through the derived index, no pointer chats, verified participant rows, rename updates and failed-rename rollback, revision checks, archiving and restore, image pruning, legacy pointer hiding, rebuild seeding and owner-listing repair, roster stripping, character purge cleanup, and synthetic name limits tests
 group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly with the merged characters and preamble block and the current speaker block, group add flow, participant row opening by owner reference, stable owner-keyed group drafts, last-chat group restore, self removal, swipe speaker metadata, and group generation tests
-providers.test.js: provider settings, backend reasoning, SSE normalization, prompt progress forwarding, and validation tests
-net.test.js: resettable timeout signals and per-chunk SSE read activity tests
+providers.test.js: provider settings, backend reasoning, SSE normalization, prompt progress forwarding, OpenRouter metadata and choice error details, and validation tests
+net.test.js: resettable timeout signals, upstream error metadata extraction, and per-chunk SSE read activity tests
 providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
 reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
-backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, and llama.cpp token counting tests
+backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, OpenRouter routing and signed reasoning replay, and llama.cpp token counting tests
 library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, and avatar tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
@@ -36,7 +36,7 @@ asset-cache.test.js: extension asset download, cache reuse, concurrency, size, a
 fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tokenize.test.js: approximate pretoken counting, uncertainty bands, wide character pieces, unknown category fallback, single token measurement, and category validation tests
 fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests
-imagegen.test.js: image generation provider discovery, connection and profile storage, masking, migration, validation, per-request seed and batch size overrides with provider limits, aspect ratio fitting and profile locks, and generation tests
+imagegen.test.js: image generation provider discovery, OpenRouter image requests, connection and profile storage, masking, migration, validation, per-request seed and batch size overrides with provider limits, aspect ratio fitting and profile locks, and generation tests
 imagegen-status.test.js: client image generation status freshness and forced refresh tests
 imagegen-profile-editor.test.js: shared image generation profile editor field registration, quick path commits, value clamping, selection, and new profile drafts
 character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests

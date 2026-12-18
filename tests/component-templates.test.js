@@ -45,6 +45,8 @@ globalThis.document = decoderDocument();
 const { compile } = await import('vue');
 const { readFile } = await import('node:fs/promises');
 const AsyncSelect = (await import('../public/components/async-select.js')).default;
+const RequestParameterControl = (await import('../public/components/request-parameter-control.js')).default;
+const RequestParameterField = (await import('../public/components/request-parameter-field.js')).default;
 const SettingsControl = (await import('../public/components/settings-control.js')).default;
 const SettingsFields = (await import('../public/components/settings-fields.js')).default;
 const SettingHelp = (await import('../public/components/setting-help.js')).default;
@@ -68,9 +70,10 @@ const settingsPanelViews = await Promise.all(
     name => readFile(new URL(`../public/views/settings/${name}.html`, import.meta.url), 'utf8')
   )
 );
+const connectionsFormView = await readFile(new URL('../public/views/connections/form.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
+  for (const component of [AsyncSelect, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });
@@ -102,6 +105,10 @@ test('compiles the character greeting preview', () => {
 test('compiles the template and context builder views', () => {
   assert.doesNotThrow(() => compile(templatesView));
   assert.doesNotThrow(() => compile(contextBuilderView));
+});
+
+test('compiles the connection form view', () => {
+  assert.doesNotThrow(() => compile(connectionsFormView));
 });
 
 test('compiles the settings views', () => {

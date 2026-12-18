@@ -69,14 +69,28 @@
       ></editable-picker>
     </settings-field>
 
-    <settings-toggle
-      v-for="option in providerConnectionOptions"
-      :key="option.name"
-      v-model="providerForm.options[option.name]"
-      :label="option.label"
-      :description="option.description || ''"
-      :changed="providerFieldChanges.options"
-    ></settings-toggle>
+    <template v-for="option in providerConnectionOptions" :key="option.name">
+      <settings-toggle
+        v-if="option.type !== 'enum'"
+        v-model="providerForm.options[option.name]"
+        :label="option.label"
+        :description="option.description || ''"
+        :changed="providerFieldChanges.options"
+      ></settings-toggle>
+      <settings-field
+        v-else
+        :label="option.label"
+        :description="option.description || ''"
+        :changed="providerFieldChanges.options"
+      >
+        <segmented-control
+          :model-value="providerForm.options[option.name]"
+          :options="connectionOptionChoices(option)"
+          :label="option.label"
+          @update:model-value="providerForm.options[option.name] = $event"
+        ></segmented-control>
+      </settings-field>
+    </template>
   </div>
 
   <div v-if="!selectedBackend || selectedBackend.kind !== 'text'" class="settings-options">
@@ -118,6 +132,7 @@
           :key="field.name"
           tag="label"
           :label="field.label"
+          :description="field.description || ''"
           :setting-id="providerParameterPinId(field)"
           :pin-label="field.label"
           pin
@@ -129,11 +144,17 @@
             @update:model-value="setProviderParameterValue(field, $event)"
             @invalid="setConnectionParameterInvalid(field.name, $event)"
           ></request-parameter-control>
-          <small v-if="field.description">{{ field.description }}</small>
         </settings-field>
       </template>
 
-      <settings-field tag="label" label="Extra parameters" setting-id="conn:extras" pin :changed="providerExtraChanged">
+      <settings-field
+        tag="label"
+        label="Extra parameters"
+        :description="providerExtraDroppedKeys.length ? 'Declared parameters use their own fields: ' + providerExtraDroppedKeys.join(', ') + '.' : 'Parameters not declared by the backend, as a JSON object.'"
+        setting-id="conn:extras"
+        pin
+        :changed="providerExtraChanged"
+      >
         <request-parameter-control
           :field="extraParametersField"
           :model-value="providerForm.extraParams"
@@ -141,8 +162,6 @@
           @update:model-value="setProviderExtraValue"
           @invalid="setConnectionParameterInvalid('__extra', $event)"
         ></request-parameter-control>
-        <small v-if="providerExtraDroppedKeys.length">Declared parameters use their own fields: {{ providerExtraDroppedKeys.join(', ') }}.</small>
-        <small v-else>Parameters not declared by the backend, as a JSON object.</small>
       </settings-field>
     </template>
   </div>
