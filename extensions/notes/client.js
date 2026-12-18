@@ -632,7 +632,7 @@ export async function setup(api, extension) {
       label: 'Add note',
       description: 'Adds a paper note to the chat.',
       icon: 'icon-notes',
-      order: 45
+      order: 160
     }),
     api.ui.registerMessageBody({
       id: BODY_ID,

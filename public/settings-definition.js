@@ -1,7 +1,7 @@
 import { reactive } from 'vue';
 import { readExtensionData, writeExtensionData } from './extension-core/storage.js';
 import { deleteOptionSource, setOptionSource } from './prompt-options.js';
-import { normalizeFieldDescriptors, registerSettingFields, valueAtPath } from './setting-fields.js';
+import { normalizeFieldDescriptors, registerSettingFields, setValueAtPath, valueAtPath } from './setting-fields.js';
 import { createSettingsController, valuesEqual } from './settings-controller.js';
 
 export { valueAtPath, valuesEqual };
@@ -10,7 +10,7 @@ const editors = reactive([]);
 
 export async function defineSettings({
   id,
-  defaults,
+  defaults = {},
   normalize = value => value,
   save,
   onApply,
@@ -29,6 +29,14 @@ export async function defineSettings({
   }
 
   const descriptors = normalizeFieldDescriptors(fields);
+  const effectiveDefaults = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    effectiveDefaults[key] = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  }
+  for (const field of descriptors) {
+    if (field.default === undefined) continue;
+    setValueAtPath(effectiveDefaults, field.path, JSON.parse(JSON.stringify(field.default)));
+  }
 
   let stored = {};
   try {
@@ -38,10 +46,10 @@ export async function defineSettings({
   }
 
   const initial = {};
-  for (const key of Object.keys(defaults)) {
+  for (const key of Object.keys(effectiveDefaults)) {
     initial[key] = Object.prototype.hasOwnProperty.call(stored, key)
       ? stored[key]
-      : (defaults[key] === undefined ? undefined : JSON.parse(JSON.stringify(defaults[key])));
+      : (effectiveDefaults[key] === undefined ? undefined : JSON.parse(JSON.stringify(effectiveDefaults[key])));
   }
 
   const controller = createSettingsController({

@@ -370,7 +370,7 @@ export async function setup(api) {
       label: 'Lorebook',
       description: 'Shows which lorebook entries were activated for this message.',
       icon: 'icon-char-lorebook',
-      order: 22,
+      order: 50,
       when: ({ message }) => Array.isArray(message?.extra?.lorebookKeywords) && message.extra.lorebookKeywords.length > 0
     })
   ];

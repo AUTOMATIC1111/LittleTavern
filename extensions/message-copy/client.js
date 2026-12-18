@@ -94,7 +94,7 @@ export async function setup(api, extension) {
       label: 'Copy',
       description: 'Copies the message text to the clipboard.',
       icon: 'icon-copy',
-      order: 12
+      order: 20
     }),
     api.ui.registerSettingsPanel({
       extension,

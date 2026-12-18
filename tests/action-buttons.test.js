@@ -23,7 +23,7 @@ test('builds default placements from scope', () => {
   const catalog = buildActionButtonCatalog(allButtons, { order: [], placements: {} });
   const placements = Object.fromEntries(catalog.map(item => [item.id, item.placement]));
   assert.equal(placements['core.attach-image'], 'chatbox');
-  assert.equal(placements['core.regenerate'], 'chatbox');
+  assert.equal(placements['core.regenerate'], 'message');
   assert.equal(placements['message-continue.button'], 'chatbox');
   assert.equal(placements['imagegen-chat.button'], 'chatbox');
   assert.equal(placements['message-editing.edit'], 'message');
@@ -67,7 +67,7 @@ test('keeps stored order and applies allowed placements', () => {
   assert.equal(placements['imagegen-chat.button'], 'message');
   assert.equal(placements['message-editing.edit'], 'message');
   assert.equal(placements['message-continue.button'], 'hidden');
-  assert.equal(placements['core.regenerate'], 'chatbox');
+  assert.equal(placements['core.regenerate'], 'message');
 });
 
 test('returns the placement options allowed by scope', () => {
@@ -93,22 +93,23 @@ test('moves buttons above the limit into the dropdown', () => {
   const visible = () => true;
 
   const unlimited = actionButtonEntries(catalog, 'chatbox', 'chatboxMenu', visible);
-  assert.deepEqual(unlimited.map(item => item.id), ['core.attach-image', 'core.regenerate', 'message-continue.button', 'imagegen-chat.button']);
+  assert.deepEqual(unlimited.map(item => item.id), ['message-continue.button', 'imagegen-chat.button', 'core.attach-image']);
 
   const chatboxEntries = actionButtonEntries(catalog, 'chatbox', 'chatboxMenu', visible, 2);
-  assert.deepEqual(chatboxEntries.map(item => item.id), ['core.attach-image', CHATBOX_DROPDOWN_ID]);
+  assert.deepEqual(chatboxEntries.map(item => item.id), ['message-continue.button', CHATBOX_DROPDOWN_ID]);
   const chatboxMenu = chatboxEntries.find(item => item.id === CHATBOX_DROPDOWN_ID);
-  assert.deepEqual(chatboxMenu.items.map(item => item.id), ['core.regenerate', 'message-continue.button', 'imagegen-chat.button']);
+  assert.deepEqual(chatboxMenu.items.map(item => item.id), ['imagegen-chat.button', 'core.attach-image']);
 
   const onlyMenu = actionButtonEntries(catalog, 'chatbox', 'chatboxMenu', visible, 1);
   assert.deepEqual(onlyMenu.map(item => item.id), [CHATBOX_DROPDOWN_ID]);
-  assert.deepEqual(onlyMenu[0].items.map(item => item.id), ['core.attach-image', 'core.regenerate', 'message-continue.button', 'imagegen-chat.button']);
+  assert.deepEqual(onlyMenu[0].items.map(item => item.id), ['message-continue.button', 'imagegen-chat.button', 'core.attach-image']);
 
   const messageEntries = actionButtonEntries(catalog, 'message', 'messageMenu', visible, 2);
-  assert.deepEqual(messageEntries.map(item => item.id), ['message-editing.edit', 'message-copy.button']);
+  assert.deepEqual(messageEntries.map(item => item.id), ['core.regenerate', MESSAGE_DROPDOWN_ID]);
+  assert.deepEqual(messageEntries[1].items.map(item => item.id), ['message-editing.edit', 'message-copy.button']);
   const messageMenu = actionButtonEntries(catalog, 'message', 'messageMenu', visible, 1);
   assert.deepEqual(messageMenu.map(item => item.id), [MESSAGE_DROPDOWN_ID]);
-  assert.deepEqual(messageMenu[0].items.map(item => item.id), ['message-editing.edit', 'message-copy.button']);
+  assert.deepEqual(messageMenu[0].items.map(item => item.id), ['core.regenerate', 'message-editing.edit', 'message-copy.button']);
 });
 
 test('keeps the dropdown row position when it overflows', () => {
@@ -118,12 +119,16 @@ test('keeps the dropdown row position when it overflows', () => {
   });
   const visible = () => true;
   const entries = actionButtonEntries(catalog, 'chatbox', 'chatboxMenu', visible, 2);
-  assert.deepEqual(entries.map(item => item.id), [CHATBOX_DROPDOWN_ID, 'core.regenerate']);
-  assert.deepEqual(entries[0].items.map(item => item.id), ['message-continue.button', 'imagegen-chat.button', 'core.attach-image']);
+  assert.deepEqual(entries.map(item => item.id), [CHATBOX_DROPDOWN_ID, 'message-continue.button']);
+  assert.deepEqual(entries[0].items.map(item => item.id), ['imagegen-chat.button', 'core.attach-image']);
 
   const hiddenMenuCatalog = buildActionButtonCatalog(allButtons, {
     order: [],
-    placements: { 'message-copy.button': 'hidden', 'message-editing.edit': 'hidden' }
+    placements: {
+      'core.regenerate': 'hidden',
+      'message-copy.button': 'hidden',
+      'message-editing.edit': 'hidden'
+    }
   });
   const hiddenMenuEntries = actionButtonEntries(hiddenMenuCatalog, 'message', 'messageMenu', visible, 1);
   assert.equal(hiddenMenuEntries.length, 0);

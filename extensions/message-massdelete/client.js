@@ -251,7 +251,7 @@ export function setup(api) {
       label: 'Mass delete',
       description: 'Selects a range of messages to delete in one action.',
       icon: 'icon-massdelete',
-      order: 40
+      order: 120
     }),
     api.events.on('chatOpened', () => stop()),
     api.events.on('chatClosed', () => stop()),

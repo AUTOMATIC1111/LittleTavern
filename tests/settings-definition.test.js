@@ -54,6 +54,63 @@ test('loads stored settings over defaults, saves merged data, and reverts edits'
   }
 });
 
+test('uses field defaults when they override definition defaults', async () => {
+  const { env } = storageEnvironment({});
+  try {
+    const settings = await defineSettings({
+      id: 'test',
+      defaults: { format: 'markdown', count: 12 },
+      normalize: value => ({ format: value.format, count: value.count }),
+      fields: [
+        { path: 'count', label: 'Count', type: 'integer', default: 6 }
+      ]
+    });
+    assert.equal(settings.applied.format, 'markdown');
+    assert.equal(settings.applied.count, 6);
+    assert.equal(settings.draft.count, 6);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('derives defaults from fields when the defaults object is omitted', async () => {
+  const { env } = storageEnvironment({});
+  try {
+    const settings = await defineSettings({
+      id: 'test',
+      normalize: value => ({ format: value.format, count: value.count }),
+      fields: [
+        { path: 'format', label: 'Format', type: 'text', default: 'markdown' },
+        { path: 'count', label: 'Count', type: 'integer', default: 6 }
+      ]
+    });
+    assert.equal(settings.applied.format, 'markdown');
+    assert.equal(settings.applied.count, 6);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
+test('keeps stored values over field and definition defaults', async () => {
+  const { env } = storageEnvironment({ count: 9 });
+  try {
+    const settings = await defineSettings({
+      id: 'test',
+      defaults: { count: 12 },
+      normalize: value => ({ count: value.count }),
+      fields: [
+        { path: 'count', label: 'Count', type: 'integer', default: 6 }
+      ]
+    });
+    assert.equal(settings.applied.count, 9);
+  } finally {
+    clearSettingsDrafts();
+    env.restore();
+  }
+});
+
 test('dirty state stays reactive after applying', async () => {
   const { env } = storageEnvironment({ format: 'plaintext' });
   try {

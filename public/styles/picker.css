@@ -6,8 +6,6 @@ body:has(.tavern-dialog) {
   align-items: safe center;
   padding: 24px 16px;
   overflow-x: hidden;
-  color: #e6eaf2;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 body.tavern-dragging,
@@ -135,6 +133,37 @@ body:has(.modal-backdrop) [class*="tavern-anim-"] {
   gap: 10px;
 }
 
+.tavern-profile-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3b4458 transparent;
+}
+
+.tavern-profile-list.is-scrollable {
+  padding-right: 0.45rem;
+}
+
+.tavern-profile-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.tavern-profile-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tavern-profile-list::-webkit-scrollbar-thumb {
+  background: #3b4458;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.tavern-profile-list .tavern-row {
+  flex: 0 0 auto;
+}
+
 .tavern-row {
   display: flex;
   align-items: center;
@@ -200,71 +229,6 @@ body:has(.modal-backdrop) [class*="tavern-anim-"] {
   color: #cbd5e1;
 }
 
-.tavern-more {
-  position: relative;
-}
-
-.tavern-more-toggle {
-  padding: 10px 16px;
-  list-style: none;
-}
-
-.tavern-more-toggle::-webkit-details-marker {
-  display: none;
-}
-
-.tavern-more-label {
-  font-size: 14px;
-  font-weight: 400;
-  color: #d8dee9;
-  transition: color 180ms ease;
-}
-
-.tavern-more-toggle:hover .tavern-more-label,
-.tavern-more-toggle:focus-visible .tavern-more-label {
-  color: #ffffff;
-}
-
-.tavern-more-chevron {
-  width: 16px;
-  height: 16px;
-  color: #7b8494;
-  transition: color 180ms ease, transform 180ms ease;
-}
-
-.tavern-more-toggle:hover .tavern-more-chevron,
-.tavern-more-toggle:focus-visible .tavern-more-chevron {
-  color: #e2e8f0;
-  transform: translateX(2px);
-}
-
-.tavern-more[open] .tavern-more-chevron {
-  transform: rotate(90deg);
-}
-
-.tavern-more-list {
-  position: absolute;
-  bottom: calc(100% + 0.35rem);
-  left: 0;
-  right: 0;
-  z-index: 30;
-  display: grid;
-  gap: 0.4rem;
-  max-height: min(16rem, 45vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 0.4rem;
-  background: #181b22;
-  border: 1px solid #2c3342;
-  border-radius: 8px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-}
-
-.tavern-more-list .tavern-row {
-  padding: 10px 12px;
-}
-
 .tavern-actions {
   display: grid;
   gap: 8px;
@@ -306,6 +270,82 @@ body:has(.modal-backdrop) [class*="tavern-anim-"] {
 .tavern-error {
   margin-top: 12px;
   text-align: center;
+}
+
+.picker-dialog {
+  gap: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #000;
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+}
+
+.picker-dialog-row {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0;
+}
+
+.picker-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.picker-dialog-header h2 {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.picker-dialog-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.picker-dialog-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.picker-dialog-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.picker-dialog-footer .error {
+  margin: 0;
+}
+
+.picker-dialog-footer .modal-footer {
+  margin-top: 0;
+}
+
+.picker-dialog input:-webkit-autofill,
+.picker-dialog input:-webkit-autofill:hover,
+.picker-dialog input:-webkit-autofill:focus,
+.picker-dialog input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--panel) inset;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-out 0s;
+}
+
+.picker-dialog input:autofill {
+  background: var(--panel);
+  color: var(--text);
 }
 
 .tavern-dialog .empty-state {

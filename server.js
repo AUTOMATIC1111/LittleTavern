@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, ensureDefaultUser, findUserRecordForLogin, getAllowNewProfiles, getUserRecord, listAdminData, listUsers, recordUserLogin, toPublicUser, updateAllowNewProfiles, updateUserLoginVisibility, updateUserPassword, updateUserRole, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
+import { loadSeraphinaCard } from './lib/starter-character.js';
+import { createUser, deleteUser, ensureDefaultUser, findUserRecordForLogin, getAllowNewProfiles, getUserRecord, listAdminData, listUsers, recordUserLogin, toPublicUser, updateAllowNewProfiles, updateUserLoginVisibility, updateUserPassword, updateUserRole, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
 import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
@@ -1547,7 +1548,9 @@ async function handleApi(request, response, pathname) {
     if (!parsed.ok) return;
     const body = parsed.body;
     try {
+      const seraphina = body?.addSeraphina === true ? await loadSeraphinaCard() : null;
       const user = await createUser(body?.name, { password: body?.password });
+      if (seraphina) await importCharacterCard(user, seraphina);
       await setUserCookie(response, user, SECURE_COOKIES);
       sendJson(response, 201, { user });
     } catch (error) {
@@ -1622,6 +1625,25 @@ async function handleApi(request, response, pathname) {
       return;
     }
     sendJson(response, 200, await listAdminData());
+    return;
+  }
+
+  const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
+  if (adminUserMatch) {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+    if (request.method !== 'DELETE') {
+      methodNotAllowed(response);
+      return;
+    }
+    const profileId = decodePathPart(adminUserMatch[1], response, 'Invalid profile');
+    if (profileId === null) return;
+    try {
+      const deleted = await deleteUser(admin.id, profileId);
+      sendJson(response, 200, { user: toPublicUser(deleted) });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
     return;
   }
 

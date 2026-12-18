@@ -980,7 +980,7 @@ export async function setup(api, extension) {
       label: 'Compact context',
       description: 'Compacts the chat history into a summary to free context space.',
       icon: 'icon-compaction',
-      order: 35,
+      order: 150,
       when: () => Boolean(api.chat.get())
     }),
     api.ui.registerMessageBody({

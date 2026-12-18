@@ -1026,6 +1026,14 @@ input[type="color"]::-webkit-color-swatch {
   font-size: 0.72rem;
 }
 
+.profile-admin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
 .profile-admin-row .btn {
   flex: 0 0 auto;
 }

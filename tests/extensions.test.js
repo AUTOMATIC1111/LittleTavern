@@ -54,6 +54,15 @@ test('collects manifest-declared extension defaults for new users', async () => 
     autosuggest: false,
     'cache-alert': false
   });
+  const seraphina = manifests.find(item => item.id === 'onboarding');
+  assert.equal(seraphina.hidden, true);
+  assert.deepEqual(seraphina.assets['seraphina.zip'], {
+    url: 'https://github.com/user-attachments/files/36544948/Seraphina.zip',
+    sha256: '94769c76ca98414cd6b5a4b1b4477f7584dace09bfa1affc7673cf50546c54b4',
+    bytes: 675326,
+    prefetch: true
+  });
+  assert.equal((await extensions.listExtensions(user)).some(item => item.id === 'onboarding'), false);
 });
 
 test('normalizes declared extension tabs', () => {

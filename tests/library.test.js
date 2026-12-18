@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { makeZip } from './support/zip.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-library-'));
 process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const characters = await import('../lib/characters.js');
+const starterCard = await import('../lib/starter-character.js');
 
 const user = { handle: 'reader' };
 
@@ -657,6 +659,36 @@ test('deletes a character with its chats and avatar', async () => {
   await assert.rejects(fs.stat(avatarPath));
   assert.equal((await characters.listCharacters(user)).some(character => character.id === 'Doomed'), false);
   await assert.rejects(characters.deleteCharacter(user, 'Doomed'));
+});
+
+test('adds the Seraphina card from its asset archive', async () => {
+  const archive = path.join(root, 'seraphina-fixture.zip');
+  const png = pngCard({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: { name: 'Seraphina', description: 'Starter card.' }
+  });
+  await fs.writeFile(archive, makeZip([{ name: 'Seraphina.png', data: png }]));
+
+  const starterUser = { handle: 'seraphina-reader' };
+  const imported = await starterCard.addSeraphinaCard(starterUser, { archive });
+  assert.equal(imported.name, 'Seraphina');
+  assert.equal(imported.hasCard, true);
+  assert.equal(imported.hasAvatar, true);
+  const stored = await characters.getCharacterCard(starterUser, imported.id);
+  assert.equal(stored.name, 'Seraphina');
+  assert.equal(stored.description, 'Starter card.');
+
+  await assert.rejects(
+    starterCard.loadSeraphinaCard({ archive: path.join(root, 'missing-seraphina.zip') }),
+    error => error.code === 'ENOENT'
+  );
+  const badArchive = path.join(root, 'bad-seraphina.zip');
+  await fs.writeFile(badArchive, makeZip([{ name: 'notes.txt', data: 'not a card' }]));
+  await assert.rejects(
+    starterCard.loadSeraphinaCard({ archive: badArchive }),
+    /Seraphina card was not found/
+  );
 });
 
 test('imports a PNG card with an avatar and lorebook', async () => {

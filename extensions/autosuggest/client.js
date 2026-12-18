@@ -554,7 +554,7 @@ export async function setup(api, extension) {
       label: 'Suggest replies',
       description: 'Requests suggested replies without sending a message.',
       icon: 'icon-autosuggest',
-      order: 30,
+      order: 140,
       when: ({ message, index }) => isCharacterMessage(message) && index === state.lastCharacterMessageIndex
     }),
     api.ui.registerAnchor({

@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 50;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 1rem;
   background: rgba(var(--backdrop-rgb), 0.72);
@@ -10,7 +11,8 @@
 }
 
 .modal {
-  width: min(560px, 100%);
+  width: min(560px, calc(100vw - 2rem));
+  min-width: 0;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -22,12 +24,12 @@
 }
 
 .modal.wide {
-  width: min(900px, 100%);
+  width: min(900px, calc(100vw - 2rem));
   max-height: 88vh;
 }
 
 .modal.compact {
-  width: min(420px, 100%);
+  width: min(420px, calc(100vw - 2rem));
 }
 
 .modal-header {

@@ -1,0 +1,13 @@
+{
+  "name": "Onboarding",
+  "version": "1.0.0",
+  "description": "Bundled Seraphina character card asset for new profiles.",
+  "hidden": true,
+  "assets": {
+    "seraphina.zip": {
+      "url": "https://github.com/user-attachments/files/36544948/Seraphina.zip",
+      "sha256": "94769c76ca98414cd6b5a4b1b4477f7584dace09bfa1affc7673cf50546c54b4",
+      "bytes": 675326
+    }
+  }
+}

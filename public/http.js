@@ -64,8 +64,13 @@ export const api = {
   users: () => request('/api/users'),
   adminUsers: () => request('/api/admin/users'),
   setUserRole: (userId, role) => jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}/role`, 'PUT', { role }),
+  deleteUser: userId => jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}`, 'DELETE'),
   setAllowNewProfiles: allowNewProfiles => jsonRequest('/api/admin/settings', 'PUT', { allowNewProfiles }),
-  createUser: (name, password) => jsonRequest('/api/users', 'POST', password ? { name, password } : { name }),
+  createUser: (name, password, options = {}) => jsonRequest('/api/users', 'POST', {
+    name,
+    ...(password ? { password } : {}),
+    addSeraphina: options.addSeraphina === true
+  }),
   selectUser: (userId, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { userId } : { userId, password }),
   selectUserByName: (username, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { username } : { username, password }),
   setLoginVisibility: hiddenFromLogin => jsonRequest('/api/me/login-visibility', 'PUT', { hiddenFromLogin }),

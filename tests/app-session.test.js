@@ -48,6 +48,43 @@ test('loads a full session without a browser', async () => {
   await harness.dispose();
 });
 
+test('defaults the character list to Updated newest and preselects the first character when no last chat exists', async () => {
+  const env = sessionEnvironment();
+  env.route('GET', '/api/ui-settings', () => ({
+    settings: { autoLoadLastChat: true, characterPageSize: 20 },
+    stored: true
+  }));
+  env.route('GET', '/api/characters', () => ({
+    characters: [
+      { id: 'first', name: 'First', hasCard: true, hasAvatar: false, avatarUrl: null },
+      { id: 'second', name: 'Second', hasCard: true, hasAvatar: false, avatarUrl: null }
+    ],
+    personas: [],
+    total: 2,
+    allTotal: 2,
+    page: 1,
+    pageCount: 1,
+    deletedCount: 0
+  }));
+  env.route('GET', '/api/characters/first/chats', () => ({ chats: [], archivedCount: 0 }));
+  env.route('GET', '/api/characters/first', () => ({
+    character: { id: 'first', name: 'First', first_mes: '', alternate_greetings: [] }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    await app.refreshSession();
+    await harness.settle();
+    assert.equal(app.characterSort, 'updated-desc');
+    assert.equal(harness.request('GET', '/api/characters').search.get('sort'), 'updated-desc');
+    assert.equal(app.selectedCharacter?.id, 'first');
+    assert.equal(app.selectedChat?.draft, true);
+    assert.equal(app.selectedChat?.characterId, 'first');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('sends a message and stores a streamed reply', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/tools', () => ({ tools: {} }));
@@ -413,22 +450,31 @@ test('prompts for passwords on protected profiles and creates protected profiles
   try {
     const profile = { id: 'u1', name: 'Locked', hasPassword: true };
     await app.selectUser(profile);
-    assert.equal(app.pendingProfileId, 'u1');
+    assert.equal(app.profileLoginOpen, true);
+    assert.equal(app.profileLoginProfileId, 'u1');
+    assert.equal(app.profileLoginName, 'Locked');
+    assert.equal(app.profileLoginPassword, '');
     assert.equal(harness.requests('POST', '/api/users/select').length, 0);
 
-    app.profilePassword = 'wrong';
-    await app.submitProfilePassword(profile);
+    app.profileLoginPassword = 'wrong';
+    await app.submitProfileLogin();
     assert.equal(app.profileLoginError, 'Incorrect password');
-    assert.equal(app.profilePassword, '');
+    assert.equal(app.profileLoginPassword, '');
     assert.equal(env.reloads(), 0);
 
-    app.profilePassword = 'secret';
-    await app.submitProfilePassword(profile);
-    assert.equal(harness.requests('POST', '/api/users/select').at(-1).json.password, 'secret');
+    app.profileLoginPassword = 'secret';
+    await app.submitProfileLogin();
+    assert.deepEqual(harness.requests('POST', '/api/users/select').at(-1).json, {
+      userId: 'u1',
+      password: 'secret'
+    });
     assert.equal(env.reloads(), 1);
 
-    app.cancelProfilePassword();
-    assert.equal(app.pendingProfileId, null);
+    app.closeProfileLogin();
+    assert.equal(app.profileLoginOpen, false);
+    assert.equal(app.profileLoginProfileId, '');
+    assert.equal(app.profileLoginName, '');
+    assert.equal(app.profileLoginPassword, '');
 
     app.newUserName = 'New profile';
     app.newUserPassword = 'first';
@@ -440,7 +486,35 @@ test('prompts for passwords on protected profiles and creates protected profiles
     app.newUserPasswordConfirm = 'first';
     await app.createUser();
     assert.equal(harness.request('POST', '/api/users').json.password, 'first');
+    assert.equal(harness.request('POST', '/api/users').json.addSeraphina, true);
     assert.equal(env.reloads(), 2);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('sends the Seraphina checkbox choice when creating a profile', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/users', request => ({
+    user: { id: 'u2', name: request.json.name, hasPassword: false }
+  }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    app.allowNewProfiles = true;
+    app.openCreateProfile();
+    assert.equal(app.newUserAddSeraphina, true);
+    app.newUserName = 'Default card';
+    await app.createUser();
+    assert.equal(harness.requests('POST', '/api/users')[0].json.addSeraphina, true);
+
+    app.openCreateProfile();
+    app.newUserName = 'No card';
+    app.newUserAddSeraphina = false;
+    await app.createUser();
+    assert.equal(harness.requests('POST', '/api/users')[1].json.addSeraphina, false);
+    app.closeCreateProfile();
+    assert.equal(app.newUserAddSeraphina, true);
   } finally {
     await harness.dispose();
   }
@@ -464,18 +538,20 @@ test('groups recent profiles, opens login dialogs, and hides profiles from the l
       { id: 'd', name: 'Delta', hasPassword: false, createdAt: '2026-01-04T00:00:00Z', lastLoginAt: '2026-01-04T00:00:00Z' },
       { id: 'hidden', name: 'Hidden', hasPassword: true, hiddenFromLogin: true, createdAt: '2026-01-05T00:00:00Z', lastLoginAt: '2026-01-05T00:00:00Z' }
     ];
-    assert.deepEqual(app.recentProfileUsers.map(profile => profile.name), ['Delta', 'Gamma', 'Beta']);
-    assert.deepEqual(app.moreProfileUsers.map(profile => profile.name), ['Alpha']);
+    assert.deepEqual(app.profileUsersSorted.map(profile => profile.name), ['Delta', 'Gamma', 'Beta', 'Alpha']);
     assert.equal(app.hasHiddenProfiles, true);
 
-    await app.selectUser(app.recentProfileUsers[0]);
+    await app.selectUser(app.profileUsersSorted[0]);
     assert.equal(env.reloads(), 1);
 
-    await app.selectUser(app.recentProfileUsers[2]);
-    assert.equal(app.pendingProfileId, 'b');
-    assert.equal(app.profilePassword, '');
+    await app.selectUser(app.profileUsersSorted[2]);
+    assert.equal(app.profileLoginOpen, true);
+    assert.equal(app.profileLoginProfileId, 'b');
+    assert.equal(app.profileLoginName, 'Beta');
+    assert.equal(app.profileLoginPassword, '');
     assert.equal(harness.requests('POST', '/api/users/select').length, 1);
-    app.cancelProfilePassword();
+    app.closeProfileLogin();
+    assert.equal(app.profileLoginOpen, false);
 
     app.newUserName = 'stale';
     app.newUserPassword = 'first';
@@ -484,13 +560,16 @@ test('groups recent profiles, opens login dialogs, and hides profiles from the l
     assert.equal(app.createProfileOpen, true);
     assert.equal(app.newUserName, '');
     assert.equal(app.newUserPassword, '');
+    assert.equal(app.newUserAddSeraphina, true);
     app.closeCreateProfile();
 
     app.openOtherProfile();
-    assert.equal(app.otherProfileOpen, true);
-    app.otherProfileName = 'Hidden';
-    app.otherProfilePassword = 'secret';
-    await app.submitOtherProfile();
+    assert.equal(app.profileLoginOpen, true);
+    assert.equal(app.profileLoginProfileId, '');
+    assert.equal(app.profileLoginName, '');
+    app.profileLoginName = 'Hidden';
+    app.profileLoginPassword = 'secret';
+    await app.submitProfileLogin();
     assert.deepEqual(harness.requests('POST', '/api/users/select').at(-1).json, {
       username: 'Hidden',
       password: 'secret'
@@ -534,6 +613,7 @@ test('stages admin role changes and profile creation in profile settings', async
     user: { ...users.find(user => request.path.includes(`/${user.id}/`)), role: request.json.role }
   }));
   env.route('PUT', '/api/admin/settings', request => ({ allowNewProfiles: request.json.allowNewProfiles }));
+  env.route('DELETE', '/api/admin/users/u2', () => ({ user: { id: 'u2', name: 'Beta' } }));
   const harness = createAppHarness({ environment: env });
   await harness.ready;
   await harness.settle();
@@ -570,6 +650,10 @@ test('stages admin role changes and profile creation in profile settings', async
     assert.equal(app.adminUsers.find(profile => profile.id === 'u2').role, 'admin');
     assert.equal(app.allowNewProfiles, false);
     assert.equal(app.settingsHasChanges, false);
+
+    await app.deleteAdminProfile(app.adminUsers.find(profile => profile.id === 'u2'));
+    assert.ok(harness.request('DELETE', '/api/admin/users/u2'));
+    assert.equal(app.adminUsers.some(profile => profile.id === 'u2'), false);
   } finally {
     await harness.dispose();
   }

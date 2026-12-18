@@ -79,16 +79,16 @@ export const appOptions = {
       newUserName: '',
       newUserPassword: '',
       newUserPasswordConfirm: '',
+      newUserAddSeraphina: true,
       createProfileOpen: false,
-      pendingProfileId: null,
-      profilePassword: '',
+      profileLoginOpen: false,
+      profileLoginProfileId: '',
+      profileLoginOriginalName: '',
+      profileLoginOriginalHandle: '',
+      profileLoginName: '',
+      profileLoginPassword: '',
       profileLoginError: '',
       profileLoginBusy: false,
-      otherProfileOpen: false,
-      otherProfileName: '',
-      otherProfilePassword: '',
-      otherProfileError: '',
-      otherProfileBusy: false,
       profilePasswordDialog: '',
       profileHiddenDraft: null,
       profilePasswordDraft: null,
@@ -102,7 +102,7 @@ export const appOptions = {
       characterSource: 'active',
       deletedCharacterCount: 0,
       characterSearch: '',
-      characterSort: 'name-asc',
+      characterSort: 'updated-desc',
       characterOrderSeed: 1,
       characterPage: 1,
       characterPageCount: 1,
@@ -493,8 +493,10 @@ export const appOptions = {
     settingsBaselineActionButtonCatalog() {
       return actionCatalog(this.settingsBaseline?.actionButtons || this.uiSettings.actionButtons);
     },
-    pendingProfile() {
-      return this.users.find(profile => profile.id === this.pendingProfileId) || null;
+    profileLoginTitle() {
+      const name = this.profileLoginName.trim();
+      if (name) return `Log in as ${name}`;
+      return this.profileLoginProfileId ? 'Log in' : 'Other profile';
     },
     profileUsersSorted() {
       const loginTime = profile => {
@@ -504,12 +506,6 @@ export const appOptions = {
       return this.users
         .filter(profile => !profile.hiddenFromLogin)
         .sort((left, right) => loginTime(right) - loginTime(left));
-    },
-    recentProfileUsers() {
-      return this.profileUsersSorted.slice(0, 3);
-    },
-    moreProfileUsers() {
-      return this.profileUsersSorted.slice(3);
     },
     hasHiddenProfiles() {
       return this.hiddenProfilesPresent === true || this.users.some(profile => profile.hiddenFromLogin === true);
@@ -715,16 +711,12 @@ export const appOptions = {
           this.closeProfilePasswordDialog();
           return;
         }
+        if (this.profileLoginOpen) {
+          this.closeProfileLogin();
+          return;
+        }
         if (this.createProfileOpen) {
           this.closeCreateProfile();
-          return;
-        }
-        if (this.pendingProfileId) {
-          this.cancelProfilePassword();
-          return;
-        }
-        if (this.otherProfileOpen) {
-          this.closeOtherProfile();
           return;
         }
         if (this.groupAddMode) {
@@ -1220,9 +1212,11 @@ export const appOptions = {
           this.restoreCharacterListPrefs();
           const charactersLoaded = this.loadCharacters();
           charactersLoaded.catch(() => {});
-          const savedChat = this.uiSettings.autoLoadLastChat ? this.readLastChat() : null;
+          const autoLoadLastChat = this.uiSettings.autoLoadLastChat === true;
+          const savedChat = autoLoadLastChat ? this.readLastChat() : null;
           const restoreChat = Boolean(savedChat);
-          this.chatLoading = restoreChat;
+          const preselectFirst = autoLoadLastChat && !restoreChat;
+          this.chatLoading = restoreChat || preselectFirst;
           if (savedChat) {
             prefetchStartup(savedChat.characterId, savedChat.group ? '' : savedChat.name, {
               chat: () => httpApi.chat(savedChat.characterId, savedChat.name),
@@ -1231,7 +1225,7 @@ export const appOptions = {
             });
           }
           await declaredTabsReady();
-          if (!restoreChat) this.settlePanelState();
+          if (!restoreChat && !preselectFirst) this.settlePanelState();
           this.loading = false;
           try {
             if (restoreChat) {
@@ -1239,10 +1233,16 @@ export const appOptions = {
               await extensionsReady();
               await this.restoreLastChat();
             }
+            if (autoLoadLastChat && !this.selectedCharacter) {
+              await charactersLoaded;
+              await extensionsReady();
+              const first = this.characters[0];
+              if (first) await this.selectCharacter(first, true);
+            }
             await startupLoads;
             await charactersLoaded;
           } finally {
-            if (restoreChat) {
+            if (restoreChat || preselectFirst) {
               this.chatLoading = false;
               try {
                 await extensionsReady();
@@ -1264,6 +1264,7 @@ export const appOptions = {
       this.newUserName = '';
       this.newUserPassword = '';
       this.newUserPasswordConfirm = '';
+      this.newUserAddSeraphina = true;
       this.createProfileOpen = true;
     },
     closeCreateProfile() {
@@ -1271,6 +1272,7 @@ export const appOptions = {
       this.newUserName = '';
       this.newUserPassword = '';
       this.newUserPasswordConfirm = '';
+      this.newUserAddSeraphina = true;
       this.error = '';
     },
     async createUser() {
@@ -1281,7 +1283,9 @@ export const appOptions = {
         return;
       }
       try {
-        await httpApi.createUser(this.newUserName, this.newUserPassword || undefined);
+        await httpApi.createUser(this.newUserName, this.newUserPassword || undefined, {
+          addSeraphina: this.newUserAddSeraphina === true
+        });
         window.location.reload();
       } catch (error) {
         this.error = error.serverMessage || error.message;
@@ -1290,14 +1294,10 @@ export const appOptions = {
     async selectUser(profile) {
       this.error = '';
       if (profile?.hasPassword) {
-        if (this.pendingProfileId !== profile.id) {
-          this.profilePassword = '';
-          this.profileLoginError = '';
-        }
-        this.pendingProfileId = profile.id;
+        this.openProfileLogin(profile);
         return;
       }
-      this.pendingProfileId = null;
+      this.closeProfileLogin();
       try {
         await httpApi.selectUser(profile.id);
         window.location.reload();
@@ -1305,58 +1305,54 @@ export const appOptions = {
         this.error = error.serverMessage || error.message;
       }
     },
-    cancelProfilePassword() {
-      this.pendingProfileId = null;
-      this.profilePassword = '';
+    openProfileLogin(profile = null) {
+      this.profileLoginOpen = true;
+      this.profileLoginProfileId = profile?.id || '';
+      this.profileLoginOriginalName = profile?.name || '';
+      this.profileLoginOriginalHandle = profile?.handle || '';
+      this.profileLoginName = profile?.name || '';
+      this.profileLoginPassword = '';
       this.profileLoginError = '';
     },
-    async submitProfilePassword(profile) {
-      if (this.profileLoginBusy || !profile) return;
+    closeProfileLogin() {
+      this.profileLoginOpen = false;
+      this.profileLoginProfileId = '';
+      this.profileLoginOriginalName = '';
+      this.profileLoginOriginalHandle = '';
+      this.profileLoginName = '';
+      this.profileLoginPassword = '';
       this.profileLoginError = '';
-      if (!this.profilePassword) {
+    },
+    openOtherProfile() {
+      this.openProfileLogin();
+    },
+    async submitProfileLogin() {
+      if (this.profileLoginBusy) return;
+      this.profileLoginError = '';
+      const username = this.profileLoginName.trim();
+      if (!username) {
+        this.profileLoginError = 'Profile name is required';
+        return;
+      }
+      const normalized = username.toLowerCase();
+      const selectedMatch = Boolean(this.profileLoginProfileId) && (
+        normalized === this.profileLoginOriginalName.toLowerCase()
+        || (Boolean(this.profileLoginOriginalHandle) && normalized === this.profileLoginOriginalHandle.toLowerCase())
+      );
+      if (selectedMatch && !this.profileLoginPassword) {
         this.profileLoginError = 'Password is required';
         return;
       }
       this.profileLoginBusy = true;
       try {
-        await httpApi.selectUser(profile.id, this.profilePassword);
+        if (selectedMatch) await httpApi.selectUser(this.profileLoginProfileId, this.profileLoginPassword);
+        else await httpApi.selectUserByName(username, this.profileLoginPassword);
         window.location.reload();
       } catch (error) {
         this.profileLoginError = error.serverMessage || error.message;
-        this.profilePassword = '';
+        this.profileLoginPassword = '';
       } finally {
         this.profileLoginBusy = false;
-      }
-    },
-    openOtherProfile() {
-      this.otherProfileName = '';
-      this.otherProfilePassword = '';
-      this.otherProfileError = '';
-      this.otherProfileOpen = true;
-    },
-    closeOtherProfile() {
-      this.otherProfileOpen = false;
-      this.otherProfileName = '';
-      this.otherProfilePassword = '';
-      this.otherProfileError = '';
-    },
-    async submitOtherProfile() {
-      if (this.otherProfileBusy) return;
-      this.otherProfileError = '';
-      const username = this.otherProfileName.trim();
-      if (!username) {
-        this.otherProfileError = 'Username is required';
-        return;
-      }
-      this.otherProfileBusy = true;
-      try {
-        await httpApi.selectUserByName(username, this.otherProfilePassword);
-        window.location.reload();
-      } catch (error) {
-        this.otherProfileError = error.serverMessage || error.message;
-        this.otherProfilePassword = '';
-      } finally {
-        this.otherProfileBusy = false;
       }
     },
     async switchProfile() {

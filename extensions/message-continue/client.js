@@ -540,7 +540,7 @@ export function setup(api) {
       label: 'Continue',
       description: 'Continues the last generated message from where it stopped.',
       icon: 'icon-continue',
-      order: 15,
+      order: 100,
       when: context => state.available && context.index === state.lastIndex
     }),
     api.events.on('chatOpened', payload => {

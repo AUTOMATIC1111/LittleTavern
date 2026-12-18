@@ -193,6 +193,22 @@ export const settingsMethods = {
     else drafts[profile.id] = next;
     this.adminRoleDrafts = drafts;
   },
+  async deleteAdminProfile(profile) {
+    if (!profile || profile.id === this.user?.id) return;
+    if (!window.confirm(`Delete user "${profile.name}"? Its files stay on disk.`)) return;
+    this.adminUsersError = '';
+    try {
+      await httpApi.deleteUser(profile.id);
+      this.adminUsers = this.adminUsers.filter(item => item.id !== profile.id);
+      if (this.adminRoleDrafts[profile.id] !== undefined) {
+        const drafts = { ...this.adminRoleDrafts };
+        delete drafts[profile.id];
+        this.adminRoleDrafts = drafts;
+      }
+    } catch (error) {
+      this.adminUsersError = error.serverMessage || error.message;
+    }
+  },
   setAllowNewProfiles(allowed) {
     const next = allowed === true;
     this.allowNewProfilesDraft = next === this.allowNewProfiles ? null : next;

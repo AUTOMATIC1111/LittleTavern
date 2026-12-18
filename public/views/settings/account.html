@@ -12,7 +12,7 @@
   <settings-field v-if="isAdmin" label="New profiles" description="Allow creating new profiles from the login screen." :changed="allowNewProfilesChanged">
     <segmented-control :model-value="allowNewProfilesValue" :options="allowNewProfilesOptions" label="New profiles" @update:model-value="setAllowNewProfiles"></segmented-control>
   </settings-field>
-  <settings-field v-if="isAdmin" label="Administrators" description="Make other profiles admins or remove admin access. Admins can change roles and control profile creation. You cannot change your own admin access.">
+  <settings-field v-if="isAdmin" label="Users" description="Make other profiles admins or remove admin access. Admins can change roles and control profile creation. You cannot change your own admin access. Deleting a user removes its entry and keeps its files on disk.">
     <p v-if="adminUsersError" class="error">{{ adminUsersError }}</p>
     <div v-else-if="managedAdminProfiles.length" class="profile-admin-list">
       <div v-for="profile in managedAdminProfiles" :key="profile.id" class="profile-admin-row" :class="{ 'is-changed': adminProfileChanged(profile.id) }">
@@ -20,7 +20,10 @@
           <span class="profile-admin-name">{{ profile.name }}</span>
           <span class="profile-admin-handle">{{ profile.handle }}</span>
         </span>
-        <button type="button" class="btn btn-secondary btn-sm" @click="toggleAdminProfile(profile)">{{ adminProfileRole(profile) === 'admin' ? 'Unmark admin' : 'Make admin' }}</button>
+        <span class="profile-admin-actions">
+          <button type="button" class="btn btn-secondary btn-sm" @click="toggleAdminProfile(profile)">{{ adminProfileRole(profile) === 'admin' ? 'Unmark admin' : 'Make admin' }}</button>
+          <button type="button" class="btn btn-danger btn-sm" @click="deleteAdminProfile(profile)">Delete</button>
+        </span>
       </div>
     </div>
     <small v-else-if="adminUsersLoaded">No other profiles.</small>

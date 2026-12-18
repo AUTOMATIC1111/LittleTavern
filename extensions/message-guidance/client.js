@@ -281,7 +281,7 @@ export async function setup(api, extension) {
       label: 'OOC guidance',
       description: 'Shows or hides the out-of-character guidance field for the last message.',
       icon: 'icon-guidance',
-      order: 25,
+      order: 60,
       when: ({ index }) => state.targetIndex >= 0 && index === state.actionIndex
     }),
     api.ui.registerAnchor({

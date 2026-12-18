@@ -590,6 +590,67 @@ test('lets admins manage profile roles and profile creation', async () => {
   });
 });
 
+test('deletes user entries while keeping files and reuses the directory when the name is created again', async () => {
+  await withServer(async server => {
+    const listing = await api(server, '/api/users');
+    const initialAdmin = listing.json.users.find(user => user.role === 'admin');
+    const admin = await api(server, '/api/users/select', { method: 'POST', body: { userId: initialAdmin.id } });
+    assert.equal(admin.status, 200);
+
+    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable' } });
+    assert.equal(member.status, 201);
+    const memberHandle = member.json.user.handle;
+    const character = await api(server, '/api/characters', {
+      method: 'POST',
+      cookie: member.cookie,
+      body: { name: 'Keeper' }
+    });
+    assert.equal(character.status, 201);
+    const settingsFile = path.join(server.storage, memberHandle, 'settings.json');
+    const cardFile = path.join(server.storage, memberHandle, 'characters', character.json.character.id, 'card.json');
+    const settingsBefore = await fs.readFile(settingsFile, 'utf8');
+
+    const nonAdminDelete = await api(server, `/api/admin/users/${encodeURIComponent(initialAdmin.id)}`, {
+      method: 'DELETE',
+      cookie: member.cookie
+    });
+    assert.equal(nonAdminDelete.status, 403);
+    const selfDelete = await api(server, `/api/admin/users/${encodeURIComponent(initialAdmin.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(selfDelete.status, 400);
+    assert.equal(selfDelete.json.error, 'You cannot delete your own user');
+    const missingDelete = await api(server, '/api/admin/users/missing', {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(missingDelete.status, 404);
+
+    const deleted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.json.user.id, member.json.user.id);
+
+    const listed = await api(server, '/api/users');
+    assert.equal(listed.json.users.some(user => user.id === member.json.user.id), false);
+    assert.equal((await api(server, '/api/me', { cookie: member.cookie })).json.user, null);
+    assert.equal(await fs.readFile(settingsFile, 'utf8'), settingsBefore);
+    assert.ok((await fs.stat(cardFile)).isFile());
+
+    const recreated = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable' } });
+    assert.equal(recreated.status, 201);
+    assert.notEqual(recreated.json.user.id, member.json.user.id);
+    assert.equal(recreated.json.user.handle, memberHandle);
+    assert.equal(await fs.readFile(settingsFile, 'utf8'), settingsBefore);
+    const characters = await api(server, '/api/characters', { cookie: recreated.cookie });
+    assert.equal(characters.status, 200);
+    assert.deepEqual(characters.json.characters.map(item => item.id), ['Keeper']);
+  });
+});
+
 test('gives new profiles the forest treehouse background by default', async () => {
   await withServer(async server => {
     const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Fresh' } });

@@ -1054,7 +1054,7 @@ ${text}`;
       label: 'Context',
       description: 'Shows the context that was sent for this message.',
       icon: 'icon-context',
-      order: 20
+      order: 40
     }),
     api.ui.registerAnchor({
       id: 'message-context.impersonation',

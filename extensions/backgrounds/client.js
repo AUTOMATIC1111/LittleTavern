@@ -102,7 +102,7 @@ export async function setup(api, extension) {
   });
   const blurState = reactive({
     enabled: true,
-    strength: 12
+    strength: 0
   });
   const root = document.documentElement;
   const extensionBase = `/api/extensions/${encodeURIComponent(extension.id)}`;
@@ -187,9 +187,20 @@ export async function setup(api, extension) {
     backgroundFadeTimer = 0;
   }
 
+  const blurStrengthField = {
+    path: 'blurStrength',
+    label: 'Blur Strength',
+    type: 'integer',
+    default: 6,
+    min: 0,
+    max: 30,
+    step: 1,
+    unit: 'px'
+  };
+
   function clampBlurStrength(value) {
     const number = Number(value);
-    if (!Number.isFinite(number)) return 12;
+    if (!Number.isFinite(number)) return blurStrengthField.default;
     return Math.min(30, Math.max(0, number));
   }
 
@@ -665,7 +676,7 @@ export async function setup(api, extension) {
     description: 'Generates a background image from the recent chat.',
     icon: 'icon-backgrounds-generate',
     defaultPlacement: 'hidden',
-    order: 11,
+    order: 170,
     when: () => api.imagegen.available.value
   });
   const disposePrompt = api.context.registerPrompt({
@@ -681,19 +692,8 @@ export async function setup(api, extension) {
   });
   window.addEventListener('resize', onWindowResize);
 
-  await loadImages();
-  try {
-    const data = await api.storage.get(extension.id);
-    if (typeof data.profile === 'string') state.profile = data.profile;
-    if (typeof data.blur === 'boolean') blurState.enabled = data.blur;
-    blurState.strength = clampBlurStrength(data.blurStrength);
-    apply(findSelection(data.background));
-  } catch (error) {
-    console.error('Failed to load selected background', error);
-  }
   settingsDraft = await api.settings.define({
     id: extension.id,
-    defaults: { blur: true, blurStrength: 12, profile: '' },
     normalize: value => ({
       blur: value.blur !== false,
       blurStrength: clampBlurStrength(value.blurStrength),
@@ -704,21 +704,15 @@ export async function setup(api, extension) {
         path: 'blur',
         label: 'Enable Blur',
         type: 'boolean',
+        default: true,
         description: 'Apply a blurred background behind the chat and sidebars.'
       },
-      {
-        path: 'blurStrength',
-        label: 'Blur Strength',
-        type: 'integer',
-        min: 0,
-        max: 30,
-        step: 1,
-        unit: 'px'
-      },
+      blurStrengthField,
       {
         path: 'profile',
         label: 'Image generation profile',
         type: 'text',
+        default: '',
         emptyLabel: 'Select a profile',
         emptyText: 'No image generation profiles. Create one in Settings > Image generation > Profiles.',
         hint: 'Used by the Generate background button in the chat composer.',
@@ -739,6 +733,14 @@ export async function setup(api, extension) {
   blurState.enabled = settingsDraft.applied.blur;
   blurState.strength = settingsDraft.applied.blurStrength;
   state.profile = settingsDraft.applied.profile;
+
+  await loadImages();
+  try {
+    const data = await api.storage.get(extension.id);
+    apply(findSelection(data.background));
+  } catch (error) {
+    console.error('Failed to load selected background', error);
+  }
   const disposeSettings = api.ui.registerSettingsPanel({
     extension,
     settings: settingsDraft,

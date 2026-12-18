@@ -217,7 +217,7 @@ export function setup(api) {
           && !api.chat.blocker();
       }
     }),
-    api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', description: 'Generates an impersonated message into the composer.', icon: 'icon-impersonate', order: 20 }),
+    api.ui.registerActionButton({ id: 'message-impersonate.button', component: ImpersonateButton, scope: 'last', menu: false, label: 'Impersonate', description: 'Generates an impersonated message into the composer.', icon: 'icon-impersonate', order: 110 }),
     api.events.on('chatOpened', payload => {
       if (state.running) cancelForChatChange();
       else cancelPanel();

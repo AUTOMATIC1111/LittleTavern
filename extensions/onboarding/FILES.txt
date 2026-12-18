@@ -1,0 +1,1 @@
+manifest.json: hidden bundled asset declaration for the Seraphina character card archive shipped by the onboarding extension for new profiles

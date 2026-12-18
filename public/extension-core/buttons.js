@@ -29,7 +29,7 @@ export const CORE_ACTION_BUTTONS = [
     always: true,
     placements: ['chatbox', 'hidden'],
     defaultPlacement: 'chatbox',
-    order: -2
+    order: 180
   },
   {
     id: 'core.regenerate',
@@ -39,7 +39,8 @@ export const CORE_ACTION_BUTTONS = [
     scope: 'last',
     menu: false,
     core: true,
-    order: -1
+    defaultPlacement: 'message',
+    order: 10
   }
 ];
 
