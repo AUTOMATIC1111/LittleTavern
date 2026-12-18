@@ -9,6 +9,23 @@
     </div>
   </settings-field>
   <settings-toggle :model-value="profileHiddenFromLogin" label="Hide from login screen" description="Remove this profile from the login list. Log in through Other with your profile name and password. Without a password, anyone who knows the name can still open it." :changed="profileHiddenChanged" @update:model-value="setHiddenFromLogin"></settings-toggle>
+  <settings-field v-if="isAdmin" label="New profiles" description="Allow creating new profiles from the login screen." :changed="allowNewProfilesChanged">
+    <segmented-control :model-value="allowNewProfilesValue" :options="allowNewProfilesOptions" label="New profiles" @update:model-value="setAllowNewProfiles"></segmented-control>
+  </settings-field>
+  <settings-field v-if="isAdmin" label="Administrators" description="Make other profiles admins or remove admin access. Admins can change roles and control profile creation. You cannot change your own admin access.">
+    <p v-if="adminUsersError" class="error">{{ adminUsersError }}</p>
+    <div v-else-if="managedAdminProfiles.length" class="profile-admin-list">
+      <div v-for="profile in managedAdminProfiles" :key="profile.id" class="profile-admin-row" :class="{ 'is-changed': adminProfileChanged(profile.id) }">
+        <span class="profile-admin-info">
+          <span class="profile-admin-name">{{ profile.name }}</span>
+          <span class="profile-admin-handle">{{ profile.handle }}</span>
+        </span>
+        <button type="button" class="btn btn-secondary btn-sm" @click="toggleAdminProfile(profile)">{{ adminProfileRole(profile) === 'admin' ? 'Unmark admin' : 'Make admin' }}</button>
+      </div>
+    </div>
+    <small v-else-if="adminUsersLoaded">No other profiles.</small>
+    <small v-else>Loading profiles...</small>
+  </settings-field>
 
   <div v-if="profilePasswordDialog" class="modal-backdrop" @click.self="closeProfilePasswordDialog">
     <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="profile-password-title">

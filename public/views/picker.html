@@ -396,10 +396,10 @@
         </div>
       </details>
     </div>
-    <empty-state v-else icon="icon-empty" compact>No profiles yet.<template #hint>Create one below.</template></empty-state>
+    <empty-state v-else icon="icon-empty" compact>No profiles yet.<template #hint>{{ profileCreationAllowed ? 'Create one below.' : 'Profile creation is disabled.' }}</template></empty-state>
 
     <div class="tavern-actions">
-      <button type="button" class="tavern-btn" @click="openCreateProfile">New profile</button>
+      <button v-if="profileCreationAllowed" type="button" class="tavern-btn" @click="openCreateProfile">New profile</button>
       <button v-if="hasHiddenProfiles" type="button" class="tavern-btn" @click="openOtherProfile">Other</button>
     </div>
     <p v-if="error && !createProfileOpen && !otherProfileOpen && !pendingProfileId" class="error tavern-error">{{ error }}</p>

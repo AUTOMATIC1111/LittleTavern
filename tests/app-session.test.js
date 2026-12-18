@@ -479,6 +479,7 @@ test('groups recent profiles, opens login dialogs, and hides profiles from the l
 
     app.newUserName = 'stale';
     app.newUserPassword = 'first';
+    app.allowNewProfiles = true;
     app.openCreateProfile();
     assert.equal(app.createProfileOpen, true);
     assert.equal(app.newUserName, '');
@@ -514,6 +515,77 @@ test('uses the server hidden profile flag without receiving hidden profile recor
     assert.deepEqual(app.users.map(profile => profile.id), ['visible']);
     assert.equal(app.hiddenProfilesPresent, true);
     assert.equal(app.hasHiddenProfiles, true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('stages admin role changes and profile creation in profile settings', async () => {
+  const env = sessionEnvironment();
+  const users = [
+    { id: 'u1', name: 'Master', handle: 'master', role: 'admin' },
+    { id: 'u2', name: 'Beta', handle: 'beta', role: 'user' },
+    { id: 'u3', name: 'Gamma', handle: 'gamma', role: 'user' }
+  ];
+  env.route('GET', '/api/me', () => ({ user: users[0] }));
+  env.route('GET', '/api/users', () => ({ users, hasHiddenProfiles: false, allowNewProfiles: true }));
+  env.route('GET', '/api/admin/users', () => ({ users, allowNewProfiles: true }));
+  env.route('PUT', /^\/api\/admin\/users\/[^/]+\/role$/, request => ({
+    user: { ...users.find(user => request.path.includes(`/${user.id}/`)), role: request.json.role }
+  }));
+  env.route('PUT', '/api/admin/settings', request => ({ allowNewProfiles: request.json.allowNewProfiles }));
+  const harness = createAppHarness({ environment: env });
+  await harness.ready;
+  await harness.settle();
+
+  const app = harness.app;
+  try {
+    assert.equal(app.isAdmin, true);
+    assert.deepEqual(app.managedAdminProfiles.map(profile => profile.id), ['u2', 'u3']);
+    const beta = app.managedAdminProfiles[0];
+
+    app.toggleAdminProfile(beta);
+    assert.equal(app.adminProfileRole(beta), 'admin');
+    assert.equal(app.adminProfileChanged(beta.id), true);
+    assert.equal(app.settingsHasChanges, true);
+    app.toggleAdminProfile(beta);
+    assert.equal(app.adminProfileRole(beta), 'user');
+    assert.equal(app.adminProfileChanged(beta.id), false);
+    assert.equal(app.settingsHasChanges, false);
+
+    app.toggleAdminProfile(beta);
+    app.setAllowNewProfiles(false);
+    assert.equal(app.allowNewProfilesValue, false);
+    assert.equal(app.allowNewProfilesChanged, true);
+    app.revertSettings();
+    assert.equal(app.adminProfileRole(beta), 'user');
+    assert.equal(app.allowNewProfilesValue, true);
+    assert.equal(app.settingsHasChanges, false);
+
+    app.toggleAdminProfile(beta);
+    app.setAllowNewProfiles(false);
+    assert.equal(await app.applySettings(), true);
+    assert.deepEqual(harness.request('PUT', '/api/admin/users/u2/role').json, { role: 'admin' });
+    assert.deepEqual(harness.request('PUT', '/api/admin/settings').json, { allowNewProfiles: false });
+    assert.equal(app.adminUsers.find(profile => profile.id === 'u2').role, 'admin');
+    assert.equal(app.allowNewProfiles, false);
+    assert.equal(app.settingsHasChanges, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('hides profile creation from the picker when disabled', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/me', () => ({ user: null }));
+  env.route('GET', '/api/users', () => ({ users: [], hasHiddenProfiles: false, allowNewProfiles: false }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    await app.refreshSession();
+    assert.equal(app.profileCreationAllowed, false);
+    app.openCreateProfile();
+    assert.equal(app.createProfileOpen, false);
   } finally {
     await harness.dispose();
   }

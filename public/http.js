@@ -62,6 +62,9 @@ function encodedHeader(value) {
 export const api = {
   me: () => request('/api/me'),
   users: () => request('/api/users'),
+  adminUsers: () => request('/api/admin/users'),
+  setUserRole: (userId, role) => jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}/role`, 'PUT', { role }),
+  setAllowNewProfiles: allowNewProfiles => jsonRequest('/api/admin/settings', 'PUT', { allowNewProfiles }),
   createUser: (name, password) => jsonRequest('/api/users', 'POST', password ? { name, password } : { name }),
   selectUser: (userId, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { userId } : { userId, password }),
   selectUserByName: (username, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { username } : { username, password }),

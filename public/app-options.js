@@ -70,6 +70,12 @@ export const appOptions = {
       user: null,
       users: [],
       hiddenProfilesPresent: false,
+      allowNewProfiles: false,
+      allowNewProfilesDraft: null,
+      adminUsers: [],
+      adminUsersLoaded: false,
+      adminUsersError: '',
+      adminRoleDrafts: {},
       newUserName: '',
       newUserPassword: '',
       newUserPasswordConfirm: '',
@@ -308,7 +314,7 @@ export const appOptions = {
       ],
       settingsCategories: [
         { id: 'interface', group: 'main', label: 'User interface', keywords: 'appearance ui font scale custom css window color quote italic portrait full-size image character tabs chat token tokens count counting approximate backend use backend char character editor' },
-        { id: 'profile', group: 'main', label: 'Profile', keywords: 'profile account password lock login security session user hide hidden exclude list other username' },
+        { id: 'profile', group: 'main', label: 'Profile', keywords: 'profile account password lock login security session user hide hidden exclude list other username admin role roles create creation allow new profiles' },
         { id: 'fonts', group: 'main', label: 'Fonts', keywords: 'fonts font subsets subsets replacement override typeface writing systems latin cyrillic runic' },
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
@@ -1197,12 +1203,15 @@ export const appOptions = {
         this.user = me.user;
         this.users = users.users;
         this.hiddenProfilesPresent = users.hasHiddenProfiles === true;
+        this.allowNewProfiles = users.allowNewProfiles === true;
         if (this.user) {
+          const adminLoad = this.isAdmin ? this.loadAdminUsers() : Promise.resolve();
           const startupLoads = Promise.all([
             this.loadContext(),
             this.loadTools(),
             this.loadInstructTemplates(),
-            this.ensureBackendInfo()
+            this.ensureBackendInfo(),
+            adminLoad
           ]);
           startupLoads.catch(() => {});
           await this.loadUiSettings();
@@ -1250,6 +1259,7 @@ export const appOptions = {
       }
     },
     openCreateProfile() {
+      if (!this.profileCreationAllowed) return;
       this.error = '';
       this.newUserName = '';
       this.newUserPassword = '';

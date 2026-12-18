@@ -10,6 +10,10 @@ import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearc
 
 const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const ALLOW_NEW_PROFILES_OPTIONS = [
+  { id: true, label: 'Allowed' },
+  { id: false, label: 'Not allowed' }
+];
 
 function textStyleVariables(key, style, plain) {
   const plainWeight = plain.bold ? '700' : '500';
@@ -135,6 +139,7 @@ export const settingsMethods = {
     if (this.settingsCategory === 'profile') this.closeProfilePasswordDialog();
     this.settingsCategory = id;
     this.savePanelState();
+    if (id === 'profile' && this.isAdmin && !this.adminUsersLoaded) this.loadAdminUsers();
     if (id === 'interface') this.refreshArchivedCleanupCount();
     this.scrollToSettingsSearchMatch();
   },
@@ -159,6 +164,38 @@ export const settingsMethods = {
   closeProfilePasswordDialog() {
     this.clearProfilePasswordFields();
     this.profilePasswordDialog = '';
+  },
+  async loadAdminUsers() {
+    if (!this.isAdmin) return;
+    this.adminUsersError = '';
+    try {
+      const data = await httpApi.adminUsers();
+      this.adminUsers = Array.isArray(data?.users) ? data.users : [];
+      if (typeof data?.allowNewProfiles === 'boolean') this.allowNewProfiles = data.allowNewProfiles;
+      this.adminUsersLoaded = true;
+    } catch (error) {
+      this.adminUsersError = error.serverMessage || error.message;
+    }
+  },
+  adminProfileRole(profile) {
+    if (!profile) return 'user';
+    return this.adminRoleDrafts[profile.id] || profile.role || 'user';
+  },
+  adminProfileChanged(profileId) {
+    return this.adminRoleDrafts[profileId] !== undefined;
+  },
+  toggleAdminProfile(profile) {
+    if (!profile || profile.id === this.user?.id) return;
+    const next = this.adminProfileRole(profile) === 'admin' ? 'user' : 'admin';
+    const original = profile.role === 'admin' ? 'admin' : 'user';
+    const drafts = { ...this.adminRoleDrafts };
+    if (next === original) delete drafts[profile.id];
+    else drafts[profile.id] = next;
+    this.adminRoleDrafts = drafts;
+  },
+  setAllowNewProfiles(allowed) {
+    const next = allowed === true;
+    this.allowNewProfilesDraft = next === this.allowNewProfiles ? null : next;
   },
   clearProfilePasswordError() {
     this.profilePasswordError = '';
@@ -205,11 +242,16 @@ export const settingsMethods = {
     this.profileHiddenDraft = next === (this.user?.hiddenFromLogin === true) ? null : next;
   },
   profileSettingsHasChanges() {
-    return this.profileHiddenDraft !== null || this.profilePasswordDraft !== null;
+    return this.profileHiddenDraft !== null
+      || this.profilePasswordDraft !== null
+      || Object.keys(this.adminRoleDrafts).length > 0
+      || this.allowNewProfilesDraft !== null;
   },
   revertProfileSettings() {
     this.profileHiddenDraft = null;
     this.profilePasswordDraft = null;
+    this.adminRoleDrafts = {};
+    this.allowNewProfilesDraft = null;
   },
   async applyProfileSettings() {
     let firstError = null;
@@ -234,6 +276,31 @@ export const settingsMethods = {
             : await httpApi.setPassword(passwordDraft.password);
         if (data?.user) this.user = { ...this.user, ...data.user };
         this.profilePasswordDraft = null;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    }
+    for (const [profileId, role] of Object.entries(this.adminRoleDrafts)) {
+      try {
+        const data = await httpApi.setUserRole(profileId, role);
+        const updated = data?.user || {};
+        this.adminUsers = this.adminUsers.map(profile => (
+          profile.id === profileId ? { ...profile, ...updated, role: updated.role || role } : profile
+        ));
+        const drafts = { ...this.adminRoleDrafts };
+        delete drafts[profileId];
+        this.adminRoleDrafts = drafts;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    }
+    if (this.allowNewProfilesDraft !== null) {
+      try {
+        const data = await httpApi.setAllowNewProfiles(this.allowNewProfilesDraft);
+        this.allowNewProfiles = typeof data?.allowNewProfiles === 'boolean'
+          ? data.allowNewProfiles
+          : this.allowNewProfilesDraft;
+        this.allowNewProfilesDraft = null;
       } catch (error) {
         if (!firstError) firstError = error;
       }
@@ -931,6 +998,27 @@ export const settingsComputed = {
   },
   profilePasswordChanged() {
     return this.profilePasswordDraft !== null;
+  },
+  isAdmin() {
+    return this.user?.role === 'admin';
+  },
+  profileCreationAllowed() {
+    return this.allowNewProfiles === true;
+  },
+  managedAdminProfiles() {
+    const currentId = this.user?.id;
+    return (this.adminUsers || [])
+      .filter(profile => profile.id !== currentId)
+      .sort((left, right) => String(left.name || '').localeCompare(String(right.name || '')));
+  },
+  allowNewProfilesValue() {
+    return this.allowNewProfilesDraft === null ? this.allowNewProfiles : this.allowNewProfilesDraft;
+  },
+  allowNewProfilesChanged() {
+    return this.allowNewProfilesDraft !== null;
+  },
+  allowNewProfilesOptions() {
+    return ALLOW_NEW_PROFILES_OPTIONS;
   },
   profilePasswordStatus() {
     const draft = this.profilePasswordDraft;

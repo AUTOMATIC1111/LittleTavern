@@ -27,6 +27,8 @@ test('rejects malformed user records', () => {
   assert.throws(() => validateUserRegistry({ users: [{ ...user, id: '' }] }), /users\[0\] is missing an id/);
   assert.throws(() => validateUserRegistry({ users: [{ ...user, handle: 'Bad Handle' }] }), /users\[0\] has an invalid handle/);
   assert.throws(() => validateUserRegistry({ users: [{ ...user, name: ' ' }] }), /users\[0\] is missing a name/);
+  assert.throws(() => validateUserRegistry({ users: [{ ...user, role: 'owner' }] }), /users\[0\] has an invalid role/);
+  assert.throws(() => validateUserRegistry({ users: [user], allowNewProfiles: 'no' }), /allowNewProfiles must be a boolean/);
 });
 
 test('rejects duplicate ids and handles', () => {
@@ -85,4 +87,10 @@ test('hashes passwords with scrypt and compares them safely', async () => {
   assert.equal('salt' in visible, false);
   assert.equal('hash' in visible, false);
   assert.equal(toPublicUser(user).hasPassword, false);
+  assert.equal(toPublicUser({ ...user, role: undefined }).role, 'user');
+});
+
+test('accepts the profile creation flag in the user registry', () => {
+  assert.equal(validateUserRegistry({ users: [user], allowNewProfiles: false }).allowNewProfiles, false);
+  assert.equal(validateUserRegistry({ users: [user], allowNewProfiles: true }).allowNewProfiles, true);
 });

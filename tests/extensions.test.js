@@ -45,6 +45,17 @@ test('honors a manifest disabled by default until the user enables it', async ()
   assert.equal((await settings.loadSettings(user)).extensions.autosuggest, false);
 });
 
+test('collects manifest-declared extension defaults for new users', async () => {
+  const manifests = await extensions.listExtensionManifests();
+  assert.equal(manifests.find(item => item.id === 'autosuggest').enabledForNewUsers, false);
+  assert.equal(manifests.find(item => item.id === 'cache-alert').enabledForNewUsers, false);
+  assert.equal(manifests.find(item => item.id === 'backgrounds').enabledForNewUsers, null);
+  assert.deepEqual(await extensions.newUserExtensionDefaults(), {
+    autosuggest: false,
+    'cache-alert': false
+  });
+});
+
 test('normalizes declared extension tabs', () => {
   assert.deepEqual(extensions.normalizeTabDeclarations(null), []);
   assert.deepEqual(extensions.normalizeTabDeclarations([

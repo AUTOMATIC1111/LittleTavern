@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, ensureDefaultUser, findUserRecordForLogin, getUserRecord, listUsers, recordUserLogin, toPublicUser, updateUserLoginVisibility, updateUserPassword, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
+import { createUser, ensureDefaultUser, findUserRecordForLogin, getAllowNewProfiles, getUserRecord, listAdminData, listUsers, recordUserLogin, toPublicUser, updateAllowNewProfiles, updateUserLoginVisibility, updateUserPassword, updateUserRole, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
 import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
@@ -242,6 +242,16 @@ async function requireUser(request, response) {
   if (!user) {
     if (request.headers.cookie) clearUserCookie(response);
     sendJson(response, 401, { error: 'Select a user first' });
+    return null;
+  }
+  return user;
+}
+
+async function requireAdmin(request, response) {
+  const user = await requireUser(request, response);
+  if (!user) return null;
+  if (user.role !== 'admin') {
+    sendJson(response, 403, { error: 'Admin access required' });
     return null;
   }
   return user;
@@ -1523,10 +1533,11 @@ async function handleApi(request, response, pathname) {
   }
 
   if (request.method === 'GET' && pathname === '/api/users') {
-    const users = await listUsers();
+    const [users, allowNewProfiles] = await Promise.all([listUsers(), getAllowNewProfiles()]);
     sendJson(response, 200, {
       users: users.filter(user => !user.hiddenFromLogin),
-      hasHiddenProfiles: users.some(user => user.hiddenFromLogin)
+      hasHiddenProfiles: users.some(user => user.hiddenFromLogin),
+      allowNewProfiles
     });
     return;
   }
@@ -1540,7 +1551,7 @@ async function handleApi(request, response, pathname) {
       await setUserCookie(response, user, SECURE_COOKIES);
       sendJson(response, 201, { user });
     } catch (error) {
-      sendJson(response, 400, { error: error.message });
+      sendError(response, error, 400);
     }
     return;
   }
@@ -1600,6 +1611,56 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'DELETE' && pathname === '/api/users/select') {
     clearUserCookie(response);
     sendJson(response, 200, { ok: true });
+    return;
+  }
+
+  if (pathname === '/api/admin/users') {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+    if (request.method !== 'GET') {
+      methodNotAllowed(response);
+      return;
+    }
+    sendJson(response, 200, await listAdminData());
+    return;
+  }
+
+  const adminRoleMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/role$/);
+  if (adminRoleMatch) {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+    if (request.method !== 'PUT') {
+      methodNotAllowed(response);
+      return;
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    const profileId = decodePathPart(adminRoleMatch[1], response, 'Invalid profile');
+    if (profileId === null) return;
+    try {
+      const updated = await updateUserRole(admin.id, profileId, parsed.body?.role);
+      sendJson(response, 200, { user: toPublicUser(updated) });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/settings') {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+    if (request.method !== 'PUT') {
+      methodNotAllowed(response);
+      return;
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    try {
+      const allowNewProfiles = await updateAllowNewProfiles(admin.id, parsed.body?.allowNewProfiles);
+      sendJson(response, 200, { allowNewProfiles });
+    } catch (error) {
+      sendError(response, error, 400);
+    }
     return;
   }
 

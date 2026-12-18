@@ -978,3 +978,54 @@ input[type="color"]::-webkit-color-swatch {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+.profile-admin-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.profile-admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-admin-row:last-child {
+  border-bottom: 0;
+}
+
+.profile-admin-row.is-changed {
+  background: var(--warning-soft);
+}
+
+.profile-admin-row.is-changed .profile-admin-name {
+  color: var(--warning);
+}
+
+.profile-admin-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-admin-name {
+  color: var(--text);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-admin-handle {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.profile-admin-row .btn {
+  flex: 0 0 auto;
+}

@@ -3,6 +3,7 @@
   "version": "1.1.3",
   "description": "Offer optional direction pills under character replies, inline or with a separate call.",
   "enabledByDefault": false,
+  "enabledForNewUsers": false,
   "llmRequestTypes": {
     "suggest": { "description": "Writes optional next-step suggestions under a reply." },
     "direction": { "description": "Writes a reply from a suggestion the user picks." }

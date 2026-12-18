@@ -7,9 +7,25 @@ import path from 'node:path';
 import { spawnServerProcess, startServer } from './support/server-process.js';
 import { makeZip } from './support/zip.js';
 
-async function withServer(run) {
+async function allowProfileCreation(server) {
+  const listing = await api(server, '/api/users');
+  assert.equal(listing.status, 200);
+  const admin = listing.json.users.find(user => user.role === 'admin');
+  assert.ok(admin);
+  const session = await api(server, '/api/users/select', { method: 'POST', body: { userId: admin.id } });
+  assert.equal(session.status, 200);
+  const enabled = await api(server, '/api/admin/settings', {
+    method: 'PUT',
+    cookie: session.cookie,
+    body: { allowNewProfiles: true }
+  });
+  assert.equal(enabled.status, 200);
+}
+
+async function withServer(run, options = {}) {
   const server = await startServer();
   try {
+    if (options.allowProfileCreation !== false) await allowProfileCreation(server);
     await run(server);
   } finally {
     await server.stop();
@@ -409,6 +425,186 @@ test('serializes concurrent user creation', async () => {
     assert.equal(new Set(users.json.users.map(user => user.id)).size, users.json.users.length);
     assert.equal(new Set(users.json.users.map(user => user.handle)).size, users.json.users.length);
     assert.equal(users.json.users.filter(user => user.role === 'admin').length, 1);
+  });
+});
+
+test('disallows new profiles by default once a profile exists', async () => {
+  await withServer(async server => {
+    const listing = await api(server, '/api/users');
+    assert.equal(listing.status, 200);
+    assert.equal(listing.json.allowNewProfiles, false);
+    assert.equal(listing.json.users.length, 1);
+    assert.equal(listing.json.users[0].role, 'admin');
+
+    const rejected = await api(server, '/api/users', { method: 'POST', body: { name: 'Blocked' } });
+    assert.equal(rejected.status, 403);
+    assert.equal(rejected.json.error, 'Creating new profiles is disabled');
+    const after = await api(server, '/api/users');
+    assert.equal(after.json.users.length, 1);
+  }, { allowProfileCreation: false });
+});
+
+test('ignores the profile creation setting while no profiles exist', async () => {
+  const storage = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-empty-'));
+  await fs.writeFile(path.join(storage, 'users.json'), '{"users":[],"allowNewProfiles":false}\n');
+  const server = await startServer({ storage });
+  try {
+    const listing = await api(server, '/api/users');
+    assert.equal(listing.status, 200);
+    assert.equal(listing.json.users.length, 1);
+    assert.equal(listing.json.users[0].role, 'admin');
+    assert.equal(listing.json.allowNewProfiles, false);
+    const rejected = await api(server, '/api/users', { method: 'POST', body: { name: 'Second' } });
+    assert.equal(rejected.status, 403);
+  } finally {
+    await server.stop();
+    await fs.rm(storage, { recursive: true, force: true });
+  }
+});
+
+test('lets admins manage profile roles and profile creation', async () => {
+  await withServer(async server => {
+    const initialListing = await api(server, '/api/users');
+    const initialAdmin = initialListing.json.users.find(user => user.role === 'admin');
+    assert.ok(initialAdmin);
+    const admin = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { userId: initialAdmin.id }
+    });
+    assert.equal(admin.status, 200);
+    assert.equal(admin.json.user.role, 'admin');
+    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Member' } });
+    assert.equal(member.status, 201);
+    assert.equal(member.json.user.role, 'user');
+    const third = await api(server, '/api/users', { method: 'POST', body: { name: 'Third' } });
+    assert.equal(third.status, 201);
+
+    const publicListing = await api(server, '/api/users');
+    assert.equal(publicListing.json.allowNewProfiles, true);
+    assert.equal(publicListing.json.users.length, 3);
+
+    const anonymousAdmin = await api(server, '/api/admin/users');
+    assert.equal(anonymousAdmin.status, 401);
+    const memberAdmin = await api(server, '/api/admin/users', { cookie: member.cookie });
+    assert.equal(memberAdmin.status, 403);
+    assert.equal(memberAdmin.json.error, 'Admin access required');
+    const memberRole = await api(server, `/api/admin/users/${encodeURIComponent(third.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: member.cookie,
+      body: { role: 'admin' }
+    });
+    assert.equal(memberRole.status, 403);
+    const memberSetting = await api(server, '/api/admin/settings', {
+      method: 'PUT',
+      cookie: member.cookie,
+      body: { allowNewProfiles: false }
+    });
+    assert.equal(memberSetting.status, 403);
+
+    const hidden = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      cookie: third.cookie,
+      body: { hiddenFromLogin: true }
+    });
+    assert.equal(hidden.status, 200);
+    const listing = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(listing.status, 200);
+    assert.equal(listing.json.users.length, 3);
+    assert.equal(listing.json.users.find(user => user.id === third.json.user.id).hiddenFromLogin, true);
+    assert.equal(listing.json.allowNewProfiles, true);
+
+    const selfDemote = await api(server, `/api/admin/users/${encodeURIComponent(admin.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'user' }
+    });
+    assert.equal(selfDemote.status, 400);
+    assert.equal(selfDemote.json.error, 'You cannot change your own role');
+
+    const invalidRole = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'owner' }
+    });
+    assert.equal(invalidRole.status, 400);
+    const missingUser = await api(server, '/api/admin/users/missing/role', {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'admin' }
+    });
+    assert.equal(missingUser.status, 404);
+
+    const promoted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'admin' }
+    });
+    assert.equal(promoted.status, 200);
+    assert.equal(promoted.json.user.role, 'admin');
+    const promotedAdmin = await api(server, '/api/admin/users', { cookie: member.cookie });
+    assert.equal(promotedAdmin.status, 200);
+    assert.equal(promotedAdmin.json.users.find(user => user.id === member.json.user.id).role, 'admin');
+
+    const demoted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'user' }
+    });
+    assert.equal(demoted.status, 200);
+    assert.equal(demoted.json.user.role, 'user');
+    const demotedAdmin = await api(server, '/api/admin/users', { cookie: member.cookie });
+    assert.equal(demotedAdmin.status, 403);
+
+    const blocked = await api(server, '/api/admin/settings', {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { allowNewProfiles: false }
+    });
+    assert.equal(blocked.status, 200);
+    assert.deepEqual(blocked.json, { allowNewProfiles: false });
+    const blockedListing = await api(server, '/api/users');
+    assert.equal(blockedListing.json.allowNewProfiles, false);
+    const rejectedCreate = await api(server, '/api/users', { method: 'POST', body: { name: 'Blocked' } });
+    assert.equal(rejectedCreate.status, 403);
+    assert.equal(rejectedCreate.json.error, 'Creating new profiles is disabled');
+    const afterReject = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(afterReject.json.users.length, 3);
+
+    const invalidSetting = await api(server, '/api/admin/settings', {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { allowNewProfiles: 'yes' }
+    });
+    assert.equal(invalidSetting.status, 400);
+
+    const allowed = await api(server, '/api/admin/settings', {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { allowNewProfiles: true }
+    });
+    assert.equal(allowed.status, 200);
+    assert.deepEqual(allowed.json, { allowNewProfiles: true });
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Allowed' } });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.user.role, 'user');
+  });
+});
+
+test('gives new profiles the forest treehouse background by default', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Fresh' } });
+    assert.equal(created.status, 201);
+    const extensions = await api(server, '/api/extensions', { cookie: created.cookie });
+    assert.equal(extensions.status, 200);
+    const backgrounds = extensions.json.extensions.find(item => item.id === 'backgrounds');
+    assert.equal(backgrounds.enabled, true);
+    assert.deepEqual(backgrounds.data.background, { source: 'bundled', file: 'forest treehouse.jpg' });
+    assert.equal(extensions.json.extensions.find(item => item.id === 'autosuggest').enabled, false);
+    assert.equal(extensions.json.extensions.find(item => item.id === 'cache-alert').enabled, false);
+    assert.equal(extensions.json.extensions.find(item => item.id === 'strudel').enabled, true);
+    const stored = JSON.parse(await fs.readFile(path.join(server.storage, created.json.user.handle, 'settings.json'), 'utf8'));
+    assert.deepEqual(stored.extensionData.backgrounds.background, { source: 'bundled', file: 'forest treehouse.jpg' });
+    assert.deepEqual(stored.extensions, { autosuggest: false, 'cache-alert': false });
   });
 });
 
@@ -1086,6 +1282,7 @@ test('serves the bookquotes author, passage, and refresh routes', async () => {
   const booksRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-'));
   const server = await startServer({ env: { TAVERN_BOOKQUOTES_BOOKS: booksRoot } });
   try {
+    await allowProfileCreation(server);
     const authorRoot = path.join(booksRoot, 'Ursula K. Le Guin');
     await fs.mkdir(authorRoot);
     const lines = Array.from({ length: 20 }, (_, index) => (
