@@ -233,32 +233,29 @@ export async function setup(api, extension) {
       {
         path: 'contextWindow',
         label: 'Context window override',
-        type: 'number',
+        type: 'integer',
         min: 0,
         max: 1000000,
         step: 1000,
-        integer: true,
         hint: 'Used when the backend reports no context length for the chat model. 0 uses the reported length.'
       },
       {
         path: 'warnPercent',
         label: 'Warning at',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 100,
         step: 1,
-        integer: true,
         unit: '%',
         hint: 'Color the gauge when the last request used this share of the context window.'
       },
       {
         path: 'dangerPercent',
         label: 'Danger at',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 100,
         step: 1,
-        integer: true,
         unit: '%',
         hint: 'Color the gauge red when the last request used this share of the context window.'
       }

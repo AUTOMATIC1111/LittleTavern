@@ -77,7 +77,7 @@ test('registers the selected profile fields as quick pins', async () => {
     const width = findSettingField('imagegen-profiles', 'params.width');
     assert.ok(width);
     assert.equal(width.field.label, 'Width');
-    assert.equal(width.field.type, 'number');
+    assert.equal(width.field.type, 'integer');
     assert.equal(width.field.min, 64);
     assert.equal(width.field.max, 4096);
     assert.match(width.field.description, /"SDXL" profile/);

@@ -1,4 +1,4 @@
-import { quickPinLabel } from '../quick-settings.js';
+import { quickPinLabel } from '../settings-client.js';
 
 export default {
   name: 'QuickPin',

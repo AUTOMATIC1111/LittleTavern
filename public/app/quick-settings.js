@@ -2,7 +2,8 @@ import { api as httpApi } from '../http.js';
 import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS, normalizeMergeSettings } from '../merge-settings.js';
 import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
-import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, parseExtensionPin, quickCoreSetting } from '../quick-settings.js';
+import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, coreSettingByPinId, parseExtensionPin } from '../settings.js';
+import { settingFieldExplanation, splitSettingLabel } from '../setting-help.js';
 import { findSettingField } from '../setting-fields.js';
 import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField } from '../provider-timeout.js';
 
@@ -17,9 +18,6 @@ function scheduleConnectionPath(controller, path, value) {
 }
 
 export const quickSettingsMethods = {
-  coreSettingOptions(id) {
-    return quickCoreSetting(id)?.options || [];
-  },
   isQuickPinned(id) {
     return quickPinsOf(this.settingsDraft).includes(id);
   },
@@ -61,12 +59,12 @@ export const quickSettingsMethods = {
   },
   setQuickCore(entry, raw) {
     const setting = entry.setting;
-    return this.coreSettingsController.commitValue(setting.key, raw)
+    return this.coreSettingsController.commitValue(setting.path, raw)
       .catch(error => this.showError(error.message, 'Quick settings not saved'));
   },
   commitQuickCore(entry, event) {
     const saved = this.setQuickCore(entry, event.target.value);
-    event.target.value = this.coreSettingsController.value(entry.setting.key) ?? '';
+    event.target.value = this.coreSettingsController.value(entry.setting.path) ?? '';
     return saved;
   },
   async loadQuickProviderModelOptions() {
@@ -205,15 +203,15 @@ export const quickSettingsComputed = {
     const entries = [];
 
     for (const id of pins) {
-      const core = quickCoreSetting(id);
+      const core = coreSettingByPinId(id);
       if (core) {
         entries.push({
           id,
           kind: 'core',
           setting: core,
           label: core.label,
-          description: core.description || '',
-          value: this.coreSettingsController.value(core.key)
+          description: settingFieldExplanation(core),
+          value: this.coreSettingsController.value(core.path)
         });
         continue;
       }
@@ -229,7 +227,7 @@ export const quickSettingsComputed = {
             active = true;
           }
         }
-        const description = found.field.description || found.field.hint || '';
+        const description = settingFieldExplanation(found.field);
         entries.push({
           id,
           kind: 'extension',
@@ -359,6 +357,6 @@ export const quickSettingsComputed = {
       });
     }
 
-    return entries;
+    return entries.map(entry => ({ ...entry, ...splitSettingLabel(entry.label) }));
   }
 };

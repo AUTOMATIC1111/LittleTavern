@@ -185,12 +185,20 @@
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.4;
+  white-space: pre-line;
 }
 
 .settings-field {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+
+.settings-field-explanation {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  white-space: pre-line;
 }
 
 .settings-field .segmented {
@@ -244,6 +252,100 @@
   gap: 1rem;
   color: var(--text);
   font-size: 0.9rem;
+}
+
+.settings-field-title {
+  display: block;
+  min-width: 0;
+}
+
+.setting-help-tail {
+  white-space: nowrap;
+}
+
+.setting-help {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  margin-left: 0.35rem;
+}
+
+.setting-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.setting-help-button:hover,
+.setting-help-button[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.setting-help-button .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.setting-help-popover {
+  position: fixed;
+  z-index: 110;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 1rem));
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel-raised);
+  box-shadow: 1px 1px 6px var(--shadow-card);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+.setting-help-popover::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: var(--setting-help-arrow-offset, 1.25rem);
+  width: 8px;
+  height: 8px;
+  background: var(--panel-raised);
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  transform: rotate(45deg);
+}
+
+.setting-help-popover.is-above::before {
+  top: auto;
+  bottom: -5px;
+  transform: rotate(225deg);
+}
+
+.setting-help-popover.is-right::before {
+  top: var(--setting-help-arrow-offset, 1.25rem);
+  left: -5px;
+  transform: rotate(-45deg);
+}
+
+.setting-help-popover.is-left::before {
+  top: var(--setting-help-arrow-offset, 1.25rem);
+  left: auto;
+  right: -5px;
+  transform: rotate(135deg);
+}
+
+.setting-help-popover:not(.is-placed) {
+  visibility: hidden;
 }
 
 .settings-field-tail {
@@ -360,12 +462,24 @@
   min-width: 0;
 }
 
-.quick-entry-label {
+.quick-entry-title {
   flex: 1;
   min-width: 0;
+  display: block;
+}
+
+.quick-entry-label {
+  display: inline;
   color: var(--text);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
+}
+
+.quick-entry-description {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: pre-line;
 }
 
 .quick-entry-value {
@@ -450,14 +564,6 @@
   color: var(--danger);
   background: var(--danger-soft);
   border-color: var(--danger-border);
-}
-
-.reasoning-mode-group {
-  margin-top: 0.65rem;
-}
-
-.animations-mode-group {
-  margin-top: 0.5rem;
 }
 
 .font-subset-grid {

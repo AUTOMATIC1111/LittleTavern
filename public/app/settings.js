@@ -1,6 +1,9 @@
 import { api as httpApi } from '../http.js';
 import { CHARACTER_SORTS } from '../forms.js';
-import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, isValidAnimations, isValidPortraitTabs, isValidPrefillProgress, isValidTokenCounting, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
+import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
+import { coreDefault, isValidCoreSettingValue } from '../settings.js';
+import { setSettingExplanation, settingHelpState } from '../setting-help.js';
+import { setSystemReduceMotion } from '../motion-preference.js';
 import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
@@ -26,8 +29,8 @@ export function uiSettingsPayload(settings) {
     minMountedMessages: settings.minMountedMessages,
     autoLoadLastChat: settings.autoLoadLastChat,
     allowImages: settings.allowImages,
-    chatSearchMode: settings.chatSearchMode === 'full' ? 'full' : 'latest',
-    portraitTabs: isValidPortraitTabs(settings.portraitTabs) ? settings.portraitTabs : 'chat',
+    chatSearchMode: isValidCoreSettingValue('chatSearchMode', settings.chatSearchMode) ? settings.chatSearchMode : coreDefault('chatSearchMode'),
+    portraitTabs: isValidCoreSettingValue('portraitTabs', settings.portraitTabs) ? settings.portraitTabs : coreDefault('portraitTabs'),
     renderChatHtml: settings.renderChatHtml,
     renderNotesHtml: settings.renderNotesHtml,
     hideMessageButtons: settings.hideMessageButtons,
@@ -35,13 +38,13 @@ export function uiSettingsPayload(settings) {
     allowDisruptiveContext: settings.allowDisruptiveContext === true,
     maxContextDepth: settings.maxContextDepth,
     maxToolRounds: settings.maxToolRounds,
-    toolCalling: settings.toolCalling === 'disabled' ? 'disabled' : 'enabled',
-    inlineMacros: ['with-fallbacks', 'without-fallbacks', 'disabled'].includes(settings.inlineMacros) ? settings.inlineMacros : 'with-fallbacks',
+    toolCalling: isValidCoreSettingValue('toolCalling', settings.toolCalling) ? settings.toolCalling : coreDefault('toolCalling'),
+    inlineMacros: isValidCoreSettingValue('inlineMacros', settings.inlineMacros) ? settings.inlineMacros : coreDefault('inlineMacros'),
     chatboxMaxButtons: settings.chatboxMaxButtons,
     messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
-    prefillProgress: isValidPrefillProgress(settings.prefillProgress) ? settings.prefillProgress : 'full',
-    tokenCounting: isValidTokenCounting(settings.tokenCounting) ? settings.tokenCounting : 'backend',
+    prefillProgress: isValidCoreSettingValue('prefillProgress', settings.prefillProgress) ? settings.prefillProgress : coreDefault('prefillProgress'),
+    tokenCounting: isValidCoreSettingValue('tokenCounting', settings.tokenCounting) ? settings.tokenCounting : coreDefault('tokenCounting'),
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
@@ -53,6 +56,7 @@ export function uiSettingsPayload(settings) {
     actionButtons: settings.actionButtons || { order: [], placements: {} },
     toastDuration: settings.toastDuration,
     toastAnimation: settings.toastAnimation,
+    settingExplanation: isValidCoreSettingValue('settingExplanation', settings.settingExplanation) ? settings.settingExplanation : coreDefault('settingExplanation'),
     animations: settings.animations,
     quickSettings: settings.quickSettings || [],
     shortcuts: settings.shortcuts || {}
@@ -375,10 +379,12 @@ export const settingsMethods = {
     }
     this.applyCustomCss();
     this.applyMotionPreference?.();
+    setSettingExplanation(this.uiSettings.settingExplanation);
   },
   applyMotionPreference() {
     const system = Boolean(this.motionQuery?.matches);
     this.systemReduceMotion = system;
+    setSystemReduceMotion(system);
     const freeze = resolveFreeze(this.uiSettings?.animations || 'system', system);
     if (this.freezeActive === freeze) return;
     this.freezeActive = freeze;
@@ -386,18 +392,6 @@ export const settingsMethods = {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
       window.dispatchEvent(new CustomEvent('tavern:freeze', { detail: { freeze } }));
     }
-  },
-  setAnimations(mode) {
-    if (!isValidAnimations(mode) || !this.settingsDraft || this.settingsDraft.animations === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, animations: mode };
-  },
-  setPortraitTabs(mode) {
-    if (!isValidPortraitTabs(mode) || !this.settingsDraft || this.settingsDraft.portraitTabs === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, portraitTabs: mode };
-  },
-  setTokenCounting(mode) {
-    if (!isValidTokenCounting(mode) || !this.settingsDraft || this.settingsDraft.tokenCounting === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, tokenCounting: mode };
   },
   textStylePreviewStyle(key) {
     const styles = this.settingsDraft?.textStyles || {};
@@ -500,31 +494,6 @@ export const settingsMethods = {
     revertSettingsDrafts();
     this.revertProfileSettings();
     this.uiSettingsError = '';
-  },
-  setReasoningMode(mode) {
-    if (!['hidden', 'streaming', 'always'].includes(mode)) return;
-    if (!this.settingsDraft || this.settingsDraft.reasoningMode === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, reasoningMode: mode };
-  },
-  setPrefillProgress(mode) {
-    if (!isValidPrefillProgress(mode)) return;
-    if (!this.settingsDraft || this.settingsDraft.prefillProgress === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, prefillProgress: mode };
-  },
-  setToolCalling(mode) {
-    if (!['enabled', 'disabled'].includes(mode)) return;
-    if (!this.settingsDraft || this.settingsDraft.toolCalling === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, toolCalling: mode };
-  },
-  setInlineMacros(mode) {
-    if (!['with-fallbacks', 'without-fallbacks', 'disabled'].includes(mode)) return;
-    if (!this.settingsDraft || this.settingsDraft.inlineMacros === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, inlineMacros: mode };
-  },
-  setChatSearchMode(mode) {
-    if (!['latest', 'full'].includes(mode)) return;
-    if (!this.settingsDraft || this.settingsDraft.chatSearchMode === mode) return;
-    this.settingsDraft = { ...this.settingsDraft, chatSearchMode: mode };
   },
   fontSubsetRequiredFamilies(id) {
     const entry = this.requiredFontSubsets.find(item => item.id === id);
@@ -647,45 +616,6 @@ export const settingsMethods = {
     const style = this.settingsDraft?.textStyles?.[key];
     if (!style) return;
     this.setTextStyleField(key, field, !style[field]);
-  },
-  setNumericUiSetting(key, value) {
-    if (!this.settingsDraft) return;
-    if (value === '' || value === null || value === undefined) return;
-    const clamped = clampNumericUiSetting(key, Number(value));
-    if (clamped === undefined) return;
-    this.settingsDraft = { ...this.settingsDraft, [key]: clamped };
-  },
-  setFontScale(value) {
-    this.setNumericUiSetting('fontScale', value);
-  },
-  setChatWidth(value) {
-    this.setNumericUiSetting('chatWidth', Math.round(Number(value)));
-  },
-  setMinMountedMessages(value) {
-    if (value === '' || value === null || value === undefined) return;
-    this.setNumericUiSetting('minMountedMessages', Math.round(Number(value) / 5) * 5);
-  },
-  setToastDuration(value) {
-    this.setNumericUiSetting('toastDuration', value);
-  },
-  setToastAnimation(value) {
-    this.setNumericUiSetting('toastAnimation', value);
-  },
-  setMaxToolRounds(value) {
-    if (value === '' || value === null || value === undefined) return;
-    this.setNumericUiSetting('maxToolRounds', Math.round(Number(value)));
-  },
-  setMaxContextDepth(value) {
-    if (value === '' || value === null || value === undefined) return;
-    this.setNumericUiSetting('maxContextDepth', Math.round(Number(value)));
-  },
-  setChatboxMaxButtons(value) {
-    if (value === '' || value === null || value === undefined) return;
-    this.setNumericUiSetting('chatboxMaxButtons', Math.round(Number(value)));
-  },
-  setMessageMaxButtons(value) {
-    if (value === '' || value === null || value === undefined) return;
-    this.setNumericUiSetting('messageMaxButtons', Math.round(Number(value)));
   },
   togglePanelMenu() {
     this.panelMenuOpen = !this.panelMenuOpen;
@@ -929,6 +859,9 @@ export const settingsComputed = {
       settingsSearchState.query = typeof value === 'string' ? value : '';
     }
   },
+  settingExplanationMode() {
+    return settingHelpState.mode;
+  },
   allSettingsCategories() {
     const panels = this.extensionSettingsPanels || [];
     const requestTypes = (this.requestTypes || [])
@@ -1005,16 +938,6 @@ export const settingsComputed = {
     if (draft?.action === 'change') return 'Password will be changed';
     if (draft?.action === 'set') return 'Password will be set';
     return this.user && this.user.hasPassword ? 'Password set' : 'No password set';
-  },
-  animationModeTitle() {
-    const system = this.systemReduceMotion ? 'Reduce Motion is on' : 'Reduce Motion is off';
-    return `Use system setting follows your operating system's Reduce Motion preference. The system currently reports: ${system}.`;
-  },
-  animationOptions() {
-    const title = this.animationModeTitle;
-    return this.coreSettingOptions('ui:animations').map(option => (
-      option.id === 'system' ? { ...option, title } : option
-    ));
   },
   fontOverrideCount() {
     const overrides = this.settingsDraft?.fontOverrides;

@@ -1,6 +1,5 @@
 <div v-if="settingsPanelRendered('fonts')" v-show="settingsPanelShown('fonts')" data-settings-category="fonts" class="settings-options">
-  <settings-field label="Font subsets" :changed="settingsFieldChanged('fontSubsets')">
-    <small>Choose which writing systems extension fonts download. Extensions can require additional subsets, which are always included when the font provides them.</small>
+  <settings-field label="Font subsets" description="Choose which writing systems extension fonts download. Extensions can require additional subsets, which are always included when the font provides them." :changed="settingsFieldChanged('fontSubsets')">
     <div class="font-subset-grid">
       <label v-for="subset in fontSubsetOptions" :key="subset.id" class="font-subset-option" :title="fontSubsetRequiredFamilies(subset.id).length ? `Required for ${fontSubsetRequiredFamilies(subset.id).join(', ')}` : ''">
         <input type="checkbox" :checked="settingsDraft.fontSubsets.includes(subset.id)" @change="toggleFontSubset(subset.id)">
@@ -16,11 +15,10 @@
       <button type="button" class="btn btn-secondary btn-sm" :disabled="fontCacheBusy" @click="clearFontCache">Clear font cache</button>
     </div>
   </settings-field>
-  <settings-field label="Font overrides" :changed="settingsFieldChanged('fontOverrides')">
+  <settings-field label="Font overrides" description="Each font name below is shown in its own face. Type another font name to use it wherever extensions reference that font." :changed="settingsFieldChanged('fontOverrides')">
     <template #head>
       <span class="muted">{{ fontOverrideCount }} set</span>
     </template>
-    <small>Each font name below is shown in its own face. Type another font name to use it wherever extensions reference that font.</small>
     <table v-if="fontFamilies.length" class="font-override-table">
       <thead>
         <tr>

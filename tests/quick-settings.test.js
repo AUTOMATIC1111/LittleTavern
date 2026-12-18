@@ -10,7 +10,11 @@ process.env.TAVERN_STORAGE = root;
 
 const uiSettings = await import('../lib/ui-settings.js');
 const requestParameters = await import('../public/request-parameters.js');
-const quickSettings = await import('../public/quick-settings.js');
+const quickSettings = await import('../public/settings.js');
+const settingsClient = await import('../public/settings-client.js');
+const settingHelp = await import('../public/setting-help.js');
+const motionPreference = await import('../public/motion-preference.js');
+const SegmentedControl = (await import('../public/components/segmented-control.js')).default;
 const { createBrowserEnvironment } = await import('./support/browser-environment.js');
 const { createAppHarness } = await import('./support/app-harness.js');
 
@@ -95,18 +99,85 @@ test('stores the selected image generation profile in UI settings', async () => 
 });
 
 test('resolves quick pin labels from the registry', () => {
-  assert.equal(quickSettings.quickPinLabel('ui:fontScale'), 'Font scale');
-  assert.equal(quickSettings.quickPinLabel('chat:chatWidth'), 'Chat width');
-  assert.equal(quickSettings.quickPinLabel('conn:model'), 'Model');
-  assert.equal(quickSettings.quickPinLabel('conn:active'), 'Connection');
-  assert.equal(quickSettings.quickPinLabel('context:active'), 'Context');
-  assert.equal(quickSettings.quickPinLabel('tmpl:active'), 'Template');
-  assert.equal(quickSettings.quickPinLabel('conn:timeout'), 'Timeout');
-  assert.equal(quickSettings.quickPinLabel('conn:merge:adjacent'), 'Adjacent messages from same role');
-  assert.equal(quickSettings.quickPinLabel('conn:merge:system'), 'System message in the middle of chat');
-  assert.equal(quickSettings.quickPinLabel('conn:extras'), 'Extra parameters');
-  assert.equal(quickSettings.quickPinLabel('conn:param:temperature'), 'temperature');
-  assert.equal(quickSettings.quickPinLabel('unknown:thing', 'Fallback'), 'Fallback');
+  assert.equal(quickSettings.CORE_SETTINGS.every(field => field.category && field.pinId), true);
+  assert.equal(new Set(quickSettings.CORE_SETTINGS.map(field => field.pinId)).size, quickSettings.CORE_SETTINGS.length);
+  assert.equal(quickSettings.coreSettingByPinId('ui:fontScale').category, 'interface');
+  assert.equal(quickSettings.coreSettingByPinId('chats:chatSearchMode').category, 'chats');
+  assert.equal(quickSettings.coreSettingByPath('fontScale').min, 0.8);
+  assert.equal(quickSettings.coreSettingByPath('fontScale').max, 1.4);
+  assert.equal(quickSettings.coreSettingByPath('settingExplanation').default, 'tooltip');
+  assert.equal(quickSettings.coreSettingByPath('archivedChatRetentionDays').panel, false);
+  assert.equal(settingsClient.quickPinLabel('ui:fontScale'), 'Font scale');
+  assert.equal(settingsClient.quickPinLabel('ui:portraitTabs'), 'Full-size character display');
+  assert.equal(settingsClient.quickPinLabel('ui:tokenCounting'), 'Token counting');
+  assert.equal(settingsClient.quickPinLabel('ui:settingExplanation'), 'Setting entry explanation');
+  assert.equal(settingsClient.quickPinLabel('chat:chatWidth'), 'Chat width');
+  assert.equal(settingsClient.quickPinLabel('conn:model'), 'Model');
+  assert.equal(settingsClient.quickPinLabel('conn:active'), 'Connection');
+  assert.equal(settingsClient.quickPinLabel('context:active'), 'Context');
+  assert.equal(settingsClient.quickPinLabel('tmpl:active'), 'Template');
+  assert.equal(settingsClient.quickPinLabel('conn:timeout'), 'Timeout');
+  assert.equal(settingsClient.quickPinLabel('conn:merge:adjacent'), 'Adjacent messages from same role');
+  assert.equal(settingsClient.quickPinLabel('conn:merge:system'), 'System message in the middle of chat');
+  assert.equal(settingsClient.quickPinLabel('conn:extras'), 'Extra parameters');
+  assert.equal(settingsClient.quickPinLabel('conn:param:temperature'), 'temperature');
+  assert.equal(settingsClient.quickPinLabel('unknown:thing', 'Fallback'), 'Fallback');
+});
+
+test('joins setting explanation text and stores the selected display mode', () => {
+  assert.equal(
+    settingHelp.joinSettingExplanation('Shared by passages.', 'Shared by passages.', 'At least 12 words each.'),
+    'Shared by passages.\nAt least 12 words each.'
+  );
+  assert.equal(settingHelp.joinSettingExplanation('', null, '  '), '');
+  assert.deepEqual(settingHelp.splitSettingLabel('Allow disruptive context positioning'), {
+    head: 'Allow disruptive context ',
+    tail: 'positioning'
+  });
+  assert.deepEqual(settingHelp.splitSettingLabel('Animations'), { head: '', tail: 'Animations' });
+  settingHelp.setSettingExplanation('question');
+  assert.equal(settingHelp.settingHelpState.mode, 'question');
+  settingHelp.setSettingExplanation('unknown');
+  assert.equal(settingHelp.settingHelpState.mode, 'tooltip');
+  assert.equal(
+    settingHelp.settingFieldExplanation({ description: 'Base', hint: 'Detailed', tooltip: 'Extra' }),
+    'Detailed\nExtra'
+  );
+  assert.equal(settingHelp.settingFieldExplanation({ description: 'Base' }), 'Base');
+  assert.equal(settingHelp.resolveSettingText(() => 'Live'), 'Live');
+  assert.equal(settingHelp.resolveSettingText(() => { throw new Error('failed'); }), '');
+});
+
+test('resolves dynamic option text reactively for animations and quick entries', async () => {
+  const animations = quickSettings.coreSettingByPinId('ui:animations');
+  const systemOption = animations.options.find(option => option.id === 'system');
+  assert.equal(typeof systemOption.description, 'function');
+  motionPreference.setSystemReduceMotion(true);
+  assert.match(settingHelp.resolveSettingText(systemOption.description), /Reduce Motion is on/);
+  assert.match(SegmentedControl.methods.optionTitle.call({ title: '', iconOnly: false }, systemOption), /Reduce Motion is on/);
+  motionPreference.setSystemReduceMotion(false);
+  assert.match(settingHelp.resolveSettingText(systemOption.description), /Reduce Motion is off/);
+
+  const harness = createAppHarness({ environment: quickEnvironment(), mount: false });
+  try {
+    const app = harness.app;
+    app.motionQuery = { matches: true };
+    app.applyMotionPreference();
+    assert.equal(motionPreference.motionPreferenceState.systemReduceMotion, true);
+    app.motionQuery = { matches: false };
+    app.applyMotionPreference();
+    assert.equal(motionPreference.motionPreferenceState.systemReduceMotion, false);
+
+    const chats = quickSettings.coreSettingByPinId('chats:chatSearchMode');
+    const token = quickSettings.coreSettingByPinId('ui:tokenCounting');
+    app.uiSettings = { ...app.uiSettings, quickSettings: ['chats:chatSearchMode', 'ui:tokenCounting'] };
+    const entries = app.quickSettingEntries;
+    assert.equal(entries[0].description, chats.hint);
+    assert.equal(entries[1].description, token.hint);
+    assert.equal(entries[0].description, settingHelp.settingFieldExplanation(chats));
+  } finally {
+    await harness.dispose();
+  }
 });
 
 test('converts request parameter values for shared editors', () => {
@@ -173,7 +244,7 @@ test('settings page apply after a quick edit does not undo it', async () => {
     app.bindCoreSettingsController();
     app.uiSettings = { ...app.uiSettings, quickSettings: ['ui:fontScale'] };
     await app.setQuickCore(app.quickSettingEntries[0], '1.2');
-    app.setNumericUiSetting('toastDuration', 5);
+    app.coreSettingsController.setValue('toastDuration', 5);
     assert.equal(app.settingsHasCoreChanges, true);
 
     await app.applySettings();

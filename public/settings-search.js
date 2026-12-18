@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { resolveSettingText } from './setting-help.js';
 
 export const settingsSearchState = reactive({
   query: ''
@@ -49,7 +50,7 @@ export function settingsPanelSearchText(panel) {
   for (const field of panel.fields || []) {
     parts.push(field.label, field.description, field.hint, field.keywords);
     for (const option of field.options || []) {
-      parts.push(option.label, option.description, option.title);
+      parts.push(option.label, resolveSettingText(option.description), resolveSettingText(option.title));
     }
   }
   return normalizeSettingsSearch(parts.filter(value => typeof value === 'string' && value).join(' '));

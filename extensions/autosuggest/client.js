@@ -159,11 +159,10 @@ export async function setup(api, extension) {
       {
         path: 'count',
         label: 'Suggestions per reply',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 10,
         step: 1,
-        integer: true
       },
       {
         path: 'clickAction',

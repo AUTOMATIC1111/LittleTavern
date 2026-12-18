@@ -40,7 +40,8 @@ export const settingsSearchCard = {
     },
     refreshSettingsSearchText() {
       if (!this.settingsSearchEntry) return;
-      updateSettingsSearchItem(this.settingsSearchEntry, settingsCardSearchText(this.$el, this.keywords));
+      const extra = [this.keywords, this.explanationText].filter(Boolean).join(' ');
+      updateSettingsSearchItem(this.settingsSearchEntry, settingsCardSearchText(this.$el, extra));
     }
   }
 };

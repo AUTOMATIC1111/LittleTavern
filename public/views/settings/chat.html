@@ -1,20 +1,5 @@
 <div v-if="settingsPanelRendered('chat')" v-show="settingsPanelShown('chat')" data-settings-category="chat" class="settings-options">
-  <settings-toggle v-model="settingsDraft.autoLoadLastChat" label="Restore last chat" description="Open your last chat when the app starts, and the most recent chat when you select a character." setting-id="chat:autoLoadLastChat" pin :changed="settingsFieldChanged('autoLoadLastChat')"></settings-toggle>
-  <settings-toggle v-model="settingsDraft.allowImages" label="Show images" description="Render image links in messages and previews." setting-id="chat:allowImages" pin :changed="settingsFieldChanged('allowImages')"></settings-toggle>
-  <settings-toggle v-model="settingsDraft.renderChatHtml" label="Render HTML in chat" description="Render sanitized HTML from cards and model output in messages and greetings." setting-id="chat:renderChatHtml" pin :changed="settingsFieldChanged('renderChatHtml')"></settings-toggle>
-  <settings-field tag="label" label="Chat width" setting-id="chat:chatWidth" pin :changed="settingsFieldChanged('chatWidth')">
-    <slider-input :model-value="settingsDraft.chatWidth" :min="30" :max="80" :step="1" unit="%" input-label="Chat width" @update:model-value="setChatWidth"></slider-input>
-  </settings-field>
-  <settings-field tag="label" label="Mounted messages" setting-id="chat:minMountedMessages" pin :changed="settingsFieldChanged('minMountedMessages')">
-    <slider-input :model-value="settingsDraft.minMountedMessages" :min="5" :max="300" :step="5" input-label="Mounted messages" @update:model-value="setMinMountedMessages"></slider-input>
-    <small>Messages kept in the page at once. Very tall messages keep fewer so scrolling stays fast. Higher values let browser find reach further back.</small>
-  </settings-field>
-  <settings-field label="Show reasoning" setting-id="chat:reasoningMode" pin :changed="settingsFieldChanged('reasoningMode')">
-    <segmented-control :model-value="settingsDraft.reasoningMode" :options="coreSettingOptions('chat:reasoningMode')" label="Show reasoning" class="reasoning-mode-group" @update:model-value="setReasoningMode"></segmented-control>
-  </settings-field>
-  <settings-field label="Show prefill progress" setting-id="chat:prefillProgress" pin :changed="settingsFieldChanged('prefillProgress')">
-    <segmented-control :model-value="settingsDraft.prefillProgress" :options="coreSettingOptions('chat:prefillProgress')" label="Show prefill progress" @update:model-value="setPrefillProgress"></segmented-control>
-  </settings-field>
+  <settings-fields :settings="coreSettingsController" category="chat"></settings-fields>
   <settings-field label="Text styles">
     <table class="text-style-table">
       <thead>

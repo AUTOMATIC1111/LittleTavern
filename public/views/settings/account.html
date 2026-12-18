@@ -1,9 +1,8 @@
 <div v-if="settingsPanelRendered('profile')" v-show="settingsPanelShown('profile')" data-settings-category="profile" class="settings-options">
-  <settings-field label="Password" :changed="profilePasswordChanged">
+  <settings-field label="Password" description="Profiles without a password open with one click. Setting a password asks for it when selected and signs out other browsers." :changed="profilePasswordChanged">
     <template #head>
       <span class="muted">{{ profilePasswordStatus }}</span>
     </template>
-    <small>Profiles without a password open with one click. Setting a password asks for it when selected and signs out other browsers.</small>
     <div class="profile-password-actions">
       <button type="button" class="btn btn-secondary" @click="openProfilePasswordDialog">{{ user && user.hasPassword ? 'Change password' : 'Set password' }}</button>
       <button v-if="user && user.hasPassword" type="button" class="btn btn-ghost" @click="openRemoveProfilePasswordDialog">Remove password</button>

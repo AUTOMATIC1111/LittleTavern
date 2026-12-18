@@ -254,21 +254,19 @@ export async function setup(api, extension) {
       {
         path: 'count',
         label: 'Passage count',
-        type: 'number',
+        type: 'integer',
         min: MIN_COUNT,
         max: MAX_COUNT,
         step: 1,
-        integer: true,
         order: 30
       },
       {
         path: 'wordsTotal',
         label: 'Words total',
-        type: 'number',
+        type: 'integer',
         min: MIN_TOTAL_WORDS,
         max: MAX_TOTAL_WORDS,
         step: 20,
-        integer: true,
         description: 'Shared by every passage in the reply.',
         tooltip: 'Each passage gets at least 12 words, so a higher passage count can exceed this total.',
         order: 31
@@ -276,22 +274,20 @@ export async function setup(api, extension) {
       {
         path: 'booksPerAuthor',
         label: 'Unique books per author',
-        type: 'number',
+        type: 'integer',
         min: 0,
         max: MAX_BOOKS_PER_AUTHOR,
         step: 1,
-        integer: true,
         description: '0 uses every book. A higher value limits each author to that many random books per selection.',
         order: 32
       },
       {
         path: 'skipPercent',
         label: 'Skip start and end',
-        type: 'number',
+        type: 'integer',
         min: MIN_SKIP_PERCENT,
         max: MAX_SKIP_PERCENT,
         step: 1,
-        integer: true,
         unit: '%',
         description: 'Excludes this share of the book at the start and end, in bytes.',
         order: 33

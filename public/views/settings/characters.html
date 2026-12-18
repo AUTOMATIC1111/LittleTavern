@@ -1,7 +1,3 @@
 <div v-if="settingsPanelRendered('characters')" v-show="settingsPanelShown('characters')" data-settings-category="characters" class="settings-options">
-  <settings-field tag="label" label="Characters per page" setting-id="characters:characterPageSize" pin :changed="settingsFieldChanged('characterPageSize')">
-    <slider-input :model-value="settingsDraft.characterPageSize" :min="5" :max="25" :step="1" input-label="Characters per page" @update:model-value="setCharacterPageSize"></slider-input>
-    <small>How many characters the character list shows on each page.</small>
-  </settings-field>
-  <settings-toggle v-model="settingsDraft.renderNotesHtml" label="Render HTML in Creator's notes" description="Show the rendered Creator's notes preview with markdown, HTML, and CSS." setting-id="characters:renderNotesHtml" pin :changed="settingsFieldChanged('renderNotesHtml')"></settings-toggle>
+  <settings-fields :settings="coreSettingsController" category="characters"></settings-fields>
 </div>

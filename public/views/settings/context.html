@@ -1,10 +1,5 @@
 <div v-if="settingsPanelRendered('context')" v-show="settingsPanelShown('context')" data-settings-category="context" class="settings-options">
-  <settings-toggle v-model="settingsDraft.lorebooksEnabled" label="Enable lorebooks" description="Insert activated lorebook entries into generated prompts. Individual lorebooks can still be turned off in the character editor." setting-id="context:lorebooksEnabled" pin :changed="settingsFieldChanged('lorebooksEnabled')"></settings-toggle>
-  <settings-toggle v-model="settingsDraft.allowDisruptiveContext" label="Allow disruptive context positioning" description="When off, dynamic content such as keyword-activated lorebook entries is moved after the chat history to preserve the prompt cache. Constant entries and static sections stay in place." setting-id="context:allowDisruptiveContext" pin :changed="settingsFieldChanged('allowDisruptiveContext')"></settings-toggle>
-  <settings-field tag="label" label="Max insertion depth" setting-id="context:maxContextDepth" pin :changed="settingsFieldChanged('maxContextDepth')">
-    <slider-input :model-value="settingsDraft.maxContextDepth" :min="1" :max="10" :step="1" input-label="Max insertion depth" @update:model-value="setMaxContextDepth"></slider-input>
-    <small>Author notes and depth lorebook entries deeper than this are treated as this depth. Larger values stay in the editor.</small>
-  </settings-field>
+  <settings-fields :settings="coreSettingsController" category="context"></settings-fields>
   <p v-if="contextError" class="error">{{ contextError }}</p>
   <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" :panel="panel"></extension-settings-panel>
 </div>

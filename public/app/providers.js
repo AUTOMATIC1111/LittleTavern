@@ -3,7 +3,7 @@ import { api as httpApi } from '../http.js';
 import { emptyProviderForm, providerParamsChanged as paramsChanged } from '../forms.js';
 import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
-import { quickParamPinId } from '../quick-settings.js';
+import { quickParamPinId } from '../settings.js';
 import { cloneParameters, extractExtraParameters, parametersObject } from '../request-parameters.js';
 import { createSettingsController, valuesEqual } from '../settings-controller.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';

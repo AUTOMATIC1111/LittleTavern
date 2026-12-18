@@ -20,7 +20,8 @@ import { isPlainObjectValue } from './chat-messages.js';
 import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
 import { messageCharacterSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 import { DEFAULT_UI_SETTINGS, FONT_SUBSETS, normalizeUiSettingValues } from './ui-settings-schema.js';
-import { QUICK_CORE_SETTINGS } from './quick-settings.js';
+import { CORE_SETTINGS } from './settings.js';
+import { setSystemReduceMotion } from './motion-preference.js';
 import { createSettingsController, replaceObjectContents } from './settings-controller.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
@@ -49,27 +50,13 @@ function actionCatalog(layout) {
   return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
 }
 
-function coreSettingFields() {
-  return QUICK_CORE_SETTINGS.map(setting => ({
-    path: setting.key,
-    label: setting.label,
-    description: setting.description,
-    type: setting.kind === 'number' ? 'number' : setting.kind,
-    options: setting.options,
-    min: setting.min,
-    max: setting.max,
-    step: setting.step,
-    integer: setting.integer
-  }));
-}
-
 export const appOptions = {
   data() {
     const wide = window.innerWidth > 900;
     const coreSettingsController = markRaw(createSettingsController({
       id: 'core-settings',
       initial: DEFAULT_UI_SETTINGS,
-      fields: coreSettingFields(),
+      fields: CORE_SETTINGS,
       normalize: normalizeUiSettingValues,
       save: async value => {
         const data = await httpApi.saveUiSettings(uiSettingsPayload(value));
@@ -338,14 +325,6 @@ export const appOptions = {
       fontSubsetOptions: FONT_SUBSETS,
       requiredFontSubsets: [],
       fontFamilies: [],
-      portraitTabOptions: [
-        { id: 'chat', label: 'Only when in CHAT tab' },
-        { id: 'all', label: 'In all tabs' }
-      ],
-      tokenCountingOptions: [
-        { id: 'backend', label: 'Use backend' },
-        { id: 'approximate', label: 'Approximate' }
-      ],
       textStyleRows: [
         { key: 'plain', label: 'Plain' },
         { key: 'quoted', label: 'Quoted' },
@@ -583,6 +562,7 @@ export const appOptions = {
     this.motionQueryListener = () => this.applyMotionPreference();
     this.motionQuery?.addEventListener?.('change', this.motionQueryListener);
     this.systemReduceMotion = Boolean(this.motionQuery?.matches);
+    setSystemReduceMotion(this.systemReduceMotion);
     refreshImagegenStatus().catch(() => {});
     await this.refreshSession();
     this.scheduleTabsScrollState();

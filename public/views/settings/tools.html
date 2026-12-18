@@ -1,12 +1,3 @@
 <div v-if="settingsPanelRendered('tools')" v-show="settingsPanelShown('tools')" data-settings-category="tools" class="settings-options">
-  <settings-field label="Tool calling" setting-id="tools:toolCalling" pin :changed="settingsFieldChanged('toolCalling')">
-    <segmented-control :model-value="settingsDraft.toolCalling" :options="coreSettingOptions('tools:toolCalling')" label="Tool calling" @update:model-value="setToolCalling"></segmented-control>
-  </settings-field>
-  <settings-field label="Inline macros" setting-id="tools:inlineMacros" pin :changed="settingsFieldChanged('inlineMacros')">
-    <segmented-control :model-value="settingsDraft.inlineMacros" :options="coreSettingOptions('tools:inlineMacros')" label="Inline macros" @update:model-value="setInlineMacros"></segmented-control>
-  </settings-field>
-  <settings-field tag="label" label="Max tool call rounds" setting-id="tools:maxToolRounds" pin :changed="settingsFieldChanged('maxToolRounds')">
-    <slider-input :model-value="settingsDraft.maxToolRounds" :min="0" :max="100" :step="1" input-label="Max tool call rounds" @update:model-value="setMaxToolRounds"></slider-input>
-    <small>How many tool call rounds a generation may run before it stops. Each round can contain one or more calls. 0 disables tool calls during generation.</small>
-  </settings-field>
+  <settings-fields :settings="coreSettingsController" category="tools"></settings-fields>
 </div>

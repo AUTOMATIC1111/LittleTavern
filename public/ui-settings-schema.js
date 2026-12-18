@@ -1,49 +1,5 @@
+import { CORE_SETTINGS, coreSettingByPath } from './settings.js';
 import { DEFAULT_SHORTCUT_BINDINGS } from './shortcuts.js';
-
-export const DEFAULT_MAX_CONTEXT_DEPTH = 4;
-export const DEFAULT_MAX_TOOL_ROUNDS = 100;
-
-export const TOOL_CALLING_MODES = Object.freeze(['enabled', 'disabled']);
-export const DEFAULT_TOOL_CALLING = 'enabled';
-
-export function isValidToolCalling(value) {
-  return TOOL_CALLING_MODES.includes(value);
-}
-
-export const INLINE_MACRO_MODES = Object.freeze(['with-fallbacks', 'without-fallbacks', 'disabled']);
-export const DEFAULT_INLINE_MACROS = 'with-fallbacks';
-
-export function isValidInlineMacros(value) {
-  return INLINE_MACRO_MODES.includes(value);
-}
-
-export const ANIMATION_MODES = Object.freeze(['allow', 'suppress', 'system']);
-export const DEFAULT_ANIMATIONS = 'system';
-
-export function isValidAnimations(value) {
-  return ANIMATION_MODES.includes(value);
-}
-
-export const PREFILL_PROGRESS_MODES = Object.freeze(['off', 'percent', 'full']);
-export const DEFAULT_PREFILL_PROGRESS = 'full';
-
-export function isValidPrefillProgress(value) {
-  return PREFILL_PROGRESS_MODES.includes(value);
-}
-
-export const PORTRAIT_TAB_MODES = Object.freeze(['chat', 'all']);
-export const DEFAULT_PORTRAIT_TABS = 'chat';
-
-export function isValidPortraitTabs(value) {
-  return PORTRAIT_TAB_MODES.includes(value);
-}
-
-export const TOKEN_COUNTING_MODES = Object.freeze(['backend', 'approximate']);
-export const DEFAULT_TOKEN_COUNTING = 'backend';
-
-export function isValidTokenCounting(value) {
-  return TOKEN_COUNTING_MODES.includes(value);
-}
 
 export function resolveFreeze(animations, systemReduceMotion) {
   return animations === 'suppress' || (animations !== 'allow' && systemReduceMotion);
@@ -125,21 +81,6 @@ export function normalizeFontOverrides(value) {
   return result;
 }
 
-export const NUMERIC_UI_SETTINGS = Object.freeze({
-  fontScale: { min: 0.8, max: 1.4 },
-  chatWidth: { min: 30, max: 80, integer: true },
-  minMountedMessages: { min: 5, max: 300, integer: true },
-  toastDuration: { min: 1, max: 30 },
-  toastAnimation: { min: 40, max: 1000 },
-  characterPageSize: { min: 5, max: 25, integer: true },
-  maxContextDepth: { min: 1, max: 10, integer: true },
-  maxToolRounds: { min: 0, max: 100, integer: true },
-  chatboxMaxButtons: { min: 1, max: 10, integer: true },
-  messageMaxButtons: { min: 1, max: 10, integer: true },
-  archivedChatRetentionDays: { min: 0, max: 30, integer: true }
-});
-
-
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 export const TEXT_STYLE_KEYS = Object.freeze(['plain', 'quoted', 'italic', 'bold', 'code', 'strikethrough']);
@@ -216,64 +157,37 @@ export function normalizeTextStyles(value) {
   return result;
 }
 
-export function isValidNumericUiSetting(key, value) {
-  const bounds = NUMERIC_UI_SETTINGS[key];
-  if (!bounds) return false;
-  if (!Number.isFinite(value)) return false;
-  if (bounds.integer && !Number.isInteger(value)) return false;
-  return value >= bounds.min && value <= bounds.max;
-}
-
 export function clampNumericUiSetting(key, value) {
-  const bounds = NUMERIC_UI_SETTINGS[key];
-  if (!bounds || !Number.isFinite(value)) return undefined;
-  return Math.min(bounds.max, Math.max(bounds.min, value));
+  const field = coreSettingByPath(key);
+  if (!field || (field.type !== 'number' && field.type !== 'integer') || !Number.isFinite(value)) return undefined;
+  return Math.min(field.max, Math.max(field.min, value));
 }
 
 export function normalizeUiSettingValues(value) {
   const source = isRecord(value) ? { ...value } : {};
-  for (const key of Object.keys(NUMERIC_UI_SETTINGS)) {
-    if (source[key] === '' || source[key] === null) continue;
-    const clamped = clampNumericUiSetting(key, Number(source[key]));
-    if (clamped !== undefined) source[key] = clamped;
+  for (const field of CORE_SETTINGS) {
+    if (field.type !== 'number' && field.type !== 'integer') continue;
+    if (source[field.path] === '' || source[field.path] === null) continue;
+    const clamped = clampNumericUiSetting(field.path, Number(source[field.path]));
+    if (clamped !== undefined) source[field.path] = clamped;
   }
   return source;
 }
 
+const coreDefaults = {};
+for (const field of CORE_SETTINGS) {
+  coreDefaults[field.path] = field.default;
+}
+
 export const DEFAULT_UI_SETTINGS = Object.freeze({
-  fontScale: 1,
-  chatWidth: 56,
-  minMountedMessages: 120,
-  autoLoadLastChat: true,
-  allowImages: true,
-  chatSearchMode: 'latest',
-  portraitTabs: DEFAULT_PORTRAIT_TABS,
-  renderChatHtml: true,
-  renderNotesHtml: true,
-  hideMessageButtons: true,
-  lorebooksEnabled: true,
-  allowDisruptiveContext: false,
-  maxContextDepth: DEFAULT_MAX_CONTEXT_DEPTH,
-  maxToolRounds: DEFAULT_MAX_TOOL_ROUNDS,
-  toolCalling: DEFAULT_TOOL_CALLING,
-  inlineMacros: DEFAULT_INLINE_MACROS,
-  tokenCounting: DEFAULT_TOKEN_COUNTING,
-  chatboxMaxButtons: 4,
-  messageMaxButtons: 10,
-  reasoningMode: 'streaming',
-  prefillProgress: DEFAULT_PREFILL_PROGRESS,
+  ...coreDefaults,
   textStyles: normalizeTextStyles(null),
   fontSubsets: [...DEFAULT_FONT_SUBSETS],
   fontOverrides: {},
-  characterPageSize: 20,
-  archivedChatRetentionDays: 7,
   customCss: '',
   personaId: '',
   imagegenProfile: '',
   actionButtons: { order: [], placements: {} },
-  toastDuration: 3.5,
-  toastAnimation: 120,
-  animations: DEFAULT_ANIMATIONS,
   quickSettings: [],
   shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS }
 });

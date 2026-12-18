@@ -1,5 +1,6 @@
 import SettingsControl from './settings-control.js';
-import { extensionPinId } from '../quick-settings.js';
+import { extensionPinId } from '../settings.js';
+import { settingFieldExplanation } from '../setting-help.js';
 
 export default {
   name: 'SettingsFields',
@@ -8,11 +9,13 @@ export default {
   },
   props: {
     settings: { type: Object, required: true },
-    fields: { type: Array, default: null }
+    fields: { type: Array, default: null },
+    category: { type: String, default: '' }
   },
   computed: {
     items() {
-      const fields = this.fields || this.settings.fields || [];
+      const all = this.fields || this.settings.fields || [];
+      const fields = all.filter(field => field.panel !== false && (!this.category || field.category === this.category));
       return fields
         .map((field, index) => ({ field, index }))
         .filter(({ field }) => this.visible(field))
@@ -30,6 +33,7 @@ export default {
       }
     },
     pinId(field) {
+      if (typeof field.pinId === 'string' && field.pinId) return field.pinId;
       return extensionPinId(this.settings.id, field.path);
     },
     changed(field) {
@@ -38,8 +42,8 @@ export default {
     value(field) {
       return this.settings.value(field.path);
     },
-    hint(field) {
-      return field.hint || field.description || '';
+    explanation(field) {
+      return settingFieldExplanation(field);
     },
     fieldTag(field) {
       if (field.head || field.panelControl || field.loadOptions || field.type === 'custom') return 'div';
@@ -61,8 +65,7 @@ export default {
         v-if="field.type === 'boolean'"
         :model-value="value(field) === true"
         :label="field.label"
-        :description="field.description || ''"
-        :title="field.tooltip || null"
+        :description="explanation(field)"
         :setting-id="pinId(field)"
         :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
@@ -73,7 +76,7 @@ export default {
         v-else
         :tag="fieldTag(field)"
         :label="field.label"
-        :title="field.tooltip || null"
+        :description="explanation(field)"
         :setting-id="pinId(field)"
         :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
@@ -82,7 +85,6 @@ export default {
         <template #head>
           <component v-if="field.head" :is="field.head"></component>
         </template>
-        <small v-if="hint(field)">{{ hint(field) }}</small>
         <settings-control :field="field" :value="value(field)" :settings="settings" surface="panel" @update:model-value="set(field, $event)"></settings-control>
       </settings-field>
     </template>

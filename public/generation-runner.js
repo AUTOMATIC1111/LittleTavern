@@ -2,9 +2,7 @@ import { mergeNumericObjects, mergeTimings, normalizeToolOutput } from './chat-m
 import { InlineToolRunner } from './inline-tools.js';
 import { applyPromptProgress, resetPromptProgress } from './prompt-progress.js';
 
-import { DEFAULT_MAX_TOOL_ROUNDS } from './ui-settings-schema.js';
-
-const DEFAULT_MAX_ROUNDS = DEFAULT_MAX_TOOL_ROUNDS;
+import { coreDefault } from './settings.js';
 
 export function createGenerationState() {
   return {
@@ -33,7 +31,7 @@ export async function runGenerationRounds(options) {
     chat,
     state,
     inlineTools,
-    maxRounds = DEFAULT_MAX_ROUNDS,
+    maxRounds = coreDefault('maxToolRounds'),
     onText,
     onReasoning,
     onToolPending,

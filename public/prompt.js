@@ -20,7 +20,7 @@ import { MacroRun } from './macros.js';
 import { normalizeMergeSettings } from './merge-settings.js';
 import { activateLorebook } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
-import { DEFAULT_MAX_CONTEXT_DEPTH } from './ui-settings-schema.js';
+import { coreSettingByPath } from './settings.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
 import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, speakerValue, splitTextOnSpeaker } from './group-chat.js';
 
@@ -67,9 +67,10 @@ function imageMessage(message, imageUrls) {
 }
 
 function normalizeMaxContextDepth(value) {
+  const field = coreSettingByPath('maxContextDepth');
   const number = Number(value);
-  if (!Number.isFinite(number)) return DEFAULT_MAX_CONTEXT_DEPTH;
-  return Math.min(10, Math.max(1, Math.round(number)));
+  if (!Number.isFinite(number)) return field.default;
+  return Math.min(field.max, Math.max(field.min, Math.round(number)));
 }
 
 function groupContext(options) {

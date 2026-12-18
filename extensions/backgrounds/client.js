@@ -709,11 +709,10 @@ export async function setup(api, extension) {
       {
         path: 'blurStrength',
         label: 'Blur Strength',
-        type: 'number',
+        type: 'integer',
         min: 0,
         max: 30,
         step: 1,
-        integer: true,
         unit: 'px'
       },
       {

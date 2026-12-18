@@ -3,7 +3,7 @@ import { api as httpApi } from './http.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { clone, defaultFor, fieldDefaults, hasOwn, uniqueName } from './imagegen-helpers.js';
 import { deepEqual } from './primitives.js';
-import { extensionPinId } from './quick-settings.js';
+import { extensionPinId } from './settings.js';
 import { coerceFieldValue, registerSettingFields, setValueAtPath, valueAtPath } from './setting-fields.js';
 
 export const IMAGEGEN_PROFILE_PIN_OWNER = 'imagegen-profiles';
@@ -142,9 +142,8 @@ function parameterFieldDescriptor(parameter) {
     path: `params.${parameter.name}`,
     label: parameter.label,
     description: parameter.description || '',
-    type: parameter.type === 'integer' ? 'number' : parameter.type
+    type: parameter.type
   };
-  if (parameter.type === 'integer') field.integer = true;
   if (Number.isFinite(parameter.min)) field.min = parameter.min;
   if (Number.isFinite(parameter.max)) field.max = parameter.max;
   if (Number.isFinite(parameter.step)) field.step = parameter.step;

@@ -2,26 +2,33 @@
   <div class="panel-body">
     <reorderable-list v-if="quickSettingEntries.length" :items="quickSettingEntries" item-selector=".quick-entry" class="quick-list" @reorder="reorderQuickSettings">
       <template #default="{ draggingIndex, wouldMove, start, end }">
-        <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }" :title="entry.description || null">
+        <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }" :title="settingExplanationMode === 'tooltip' ? entry.description || null : null">
           <span class="drag-handle quick-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
           <div class="quick-entry-body">
             <div class="quick-entry-head">
-              <label v-if="entry.kind === 'core' && entry.setting.kind === 'boolean'" class="quick-check">
+              <label v-if="entry.kind === 'core' && entry.setting.type === 'boolean'" class="quick-check">
                 <input type="checkbox" :checked="entry.value === true" :aria-label="entry.label" @change="setQuickCore(entry, $event.target.checked)">
-                <span class="quick-entry-label">{{ entry.label }}</span>
+                <span class="quick-entry-title">
+                  <span class="quick-entry-label"><template v-if="entry.description && settingExplanationMode === 'question'">{{ entry.head }}<span class="setting-help-tail">{{ entry.tail }}<setting-help :text="entry.description" :label="entry.label"></setting-help></span></template><template v-else>{{ entry.label }}</template></span>
+                </span>
               </label>
               <label v-else-if="entry.kind === 'extension' && entry.field.type === 'boolean'" class="quick-check">
                 <input type="checkbox" :checked="entry.value === true" :aria-label="entry.label" @change="setQuickExtension(entry, $event.target.checked)">
-                <span class="quick-entry-label">{{ entry.label }}</span>
+                <span class="quick-entry-title">
+                  <span class="quick-entry-label"><template v-if="entry.description && settingExplanationMode === 'question'">{{ entry.head }}<span class="setting-help-tail">{{ entry.tail }}<setting-help :text="entry.description" :label="entry.label"></setting-help></span></template><template v-else>{{ entry.label }}</template></span>
+                </span>
               </label>
-              <span v-else class="quick-entry-label">{{ entry.label }}</span>
+              <span v-else class="quick-entry-title">
+                <span class="quick-entry-label"><template v-if="entry.description && settingExplanationMode === 'question'">{{ entry.head }}<span class="setting-help-tail">{{ entry.tail }}<setting-help :text="entry.description" :label="entry.label"></setting-help></span></template><template v-else>{{ entry.label }}</template></span>
+              </span>
               <span v-if="entry.kind === 'core' && entry.setting.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.setting.unit }}</span>
               <span v-if="entry.kind === 'extension' && entry.unit" class="muted quick-entry-value">{{ entry.value }}{{ entry.unit }}</span>
               <span v-if="entry.kind === 'timeout'" class="muted quick-entry-value">{{ entry.value === '' ? 'none' : entry.value + 's' }}</span>
               <quick-pin :setting-id="entry.id" :label="entry.label"></quick-pin>
             </div>
-            <template v-if="entry.kind === 'core' && entry.setting.kind !== 'boolean'">
-              <segmented-control v-if="entry.setting.kind === 'enum'" :model-value="entry.value" :options="entry.setting.options" :label="entry.label" class="quick-segmented" @update:model-value="setQuickCore(entry, $event)"></segmented-control>
+            <small v-if="entry.description && settingExplanationMode === 'below'" class="quick-entry-description">{{ entry.description }}</small>
+            <template v-if="entry.kind === 'core' && entry.setting.type !== 'boolean'">
+              <segmented-control v-if="entry.setting.type === 'enum'" :model-value="entry.value" :options="entry.setting.options" :label="entry.label" class="quick-segmented" @update:model-value="setQuickCore(entry, $event)"></segmented-control>
               <slider-input v-else-if="entry.setting.slider" :model-value="entry.value" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :input-label="entry.label" @update:model-value="setQuickCore(entry, $event)"></slider-input>
               <input v-else type="number" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :value="entry.value" :aria-label="entry.label" @change="commitQuickCore(entry, $event)">
             </template>

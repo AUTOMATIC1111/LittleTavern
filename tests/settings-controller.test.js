@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createSettingsController } from '../public/settings-controller.js';
 
 const fields = [
-  { path: 'first', label: 'First', type: 'number', min: 0, max: 100, integer: true },
-  { path: 'second', label: 'Second', type: 'number', min: 0, max: 100, integer: true }
+  { path: 'first', label: 'First', type: 'integer', min: 0, max: 100 },
+  { path: 'second', label: 'Second', type: 'integer', min: 0, max: 100 }
 ];
 
 function wait(ms) {

@@ -5,8 +5,5 @@
       <button v-if="archivedCleanupCount > 0" type="button" class="btn btn-danger archive-cleanup-delete" @click="deleteArchivedChatsOlderThan">Delete {{ archivedCleanupCount }} {{ archivedCleanupCount === 1 ? 'chat' : 'chats' }}</button>
     </div>
   </settings-field>
-  <settings-field label="Chat search" setting-id="chats:chatSearchMode" pin :changed="settingsFieldChanged('chatSearchMode')">
-    <segmented-control :model-value="settingsDraft.chatSearchMode" :options="coreSettingOptions('chats:chatSearchMode')" label="Chat search" @update:model-value="setChatSearchMode"></segmented-control>
-    <small>Last message searches names and the latest message excerpt already loaded in the sidebar. Whole chat reads the chat files on the server and matches every message, once per change.</small>
-  </settings-field>
+  <settings-fields :settings="coreSettingsController" category="chats"></settings-fields>
 </div>

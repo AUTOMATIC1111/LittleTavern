@@ -47,6 +47,7 @@ const { readFile } = await import('node:fs/promises');
 const AsyncSelect = (await import('../public/components/async-select.js')).default;
 const SettingsControl = (await import('../public/components/settings-control.js')).default;
 const SettingsFields = (await import('../public/components/settings-fields.js')).default;
+const SettingHelp = (await import('../public/components/setting-help.js')).default;
 const ExtensionSettingsPanel = (await import('../public/components/extension-settings-panel.js')).default;
 const SecretField = (await import('../public/components/secret-field.js')).default;
 const LlmRoutingTable = (await import('../public/components/llm-routing.js')).default;
@@ -69,7 +70,7 @@ const settingsPanelViews = await Promise.all(
 );
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, SettingsControl, SettingsFields, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
+  for (const component of [AsyncSelect, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });

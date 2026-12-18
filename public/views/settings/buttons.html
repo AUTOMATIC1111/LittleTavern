@@ -1,5 +1,5 @@
 <div v-if="settingsPanelRendered('buttons')" v-show="settingsPanelShown('buttons')" data-settings-category="buttons" class="settings-options">
-  <settings-toggle v-model="settingsDraft.hideMessageButtons" label="Hide message buttons until hover" description="Show edit, regenerate, and other message buttons only when hovering over a message. Touch screens keep them visible." setting-id="buttons:hideMessageButtons" pin :changed="settingsFieldChanged('hideMessageButtons')"></settings-toggle>
+  <settings-fields :settings="coreSettingsController" category="buttons"></settings-fields>
   <settings-field label="Message buttons">
     <small class="placement-legend">
       Choose where to place them:
@@ -30,13 +30,5 @@
       </div>
       </template>
     </reorderable-list>
-  </settings-field>
-  <settings-field tag="label" label="Max buttons in chatbox" setting-id="buttons:chatboxMaxButtons" pin :changed="settingsFieldChanged('chatboxMaxButtons')">
-    <slider-input :model-value="settingsDraft.chatboxMaxButtons" :min="1" :max="10" :step="1" input-label="Max buttons in chatbox" @update:model-value="setChatboxMaxButtons"></slider-input>
-    <small>Buttons beyond this limit move into the (...) menu. The menu button counts toward the limit.</small>
-  </settings-field>
-  <settings-field tag="label" label="Max buttons in message" setting-id="buttons:messageMaxButtons" pin :changed="settingsFieldChanged('messageMaxButtons')">
-    <slider-input :model-value="settingsDraft.messageMaxButtons" :min="1" :max="10" :step="1" input-label="Max buttons in message" @update:model-value="setMessageMaxButtons"></slider-input>
-    <small>Buttons beyond this limit move into the (...) menu. The menu button counts toward the limit.</small>
   </settings-field>
 </div>

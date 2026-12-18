@@ -1,3 +1,5 @@
+import { resolveSettingText } from '../setting-help.js';
+
 export default {
   name: 'SegmentedControl',
   props: {
@@ -12,11 +14,11 @@ export default {
   emits: ['update:modelValue'],
   methods: {
     optionTitle(option) {
-      return option.title || option.description || this.title || (this.iconOnly ? option.label : null);
+      return resolveSettingText(option.title) || resolveSettingText(option.description) || this.title || (this.iconOnly ? option.label : null);
     },
     optionLabel(option) {
       if (option.ariaLabel) return option.ariaLabel;
-      return this.iconOnly ? (option.title || option.label) : null;
+      return this.iconOnly ? (resolveSettingText(option.title) || option.label) : null;
     },
     select(option) {
       if (option.id !== this.modelValue) this.$emit('update:modelValue', option.id);

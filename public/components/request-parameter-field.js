@@ -1,6 +1,6 @@
 import RequestParameterControl from './request-parameter-control.js';
 import QuickPin from './quick-pin.js';
-import { quickParamPinId } from '../quick-settings.js';
+import { quickParamPinId } from '../settings.js';
 
 export default {
   name: 'RequestParameterField',

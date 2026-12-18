@@ -9,6 +9,7 @@ process.env.TAVERN_STORAGE = root;
 const uiSettings = await import('../lib/ui-settings.js');
 const settings = await import('../lib/settings.js');
 const schema = await import('../public/ui-settings-schema.js');
+const catalog = await import('../public/settings.js');
 
 const user = { handle: 'reader' };
 
@@ -60,20 +61,21 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.chatboxMaxButtons, 4);
   assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
+  assert.equal(result.settings.settingExplanation, 'tooltip');
   assert.equal(result.settings.prefillProgress, 'full');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
 });
 
 test('resolves the animations setting against the system preference', () => {
-  assert.equal(schema.isValidAnimations('allow'), true);
-  assert.equal(schema.isValidAnimations('suppress'), true);
-  assert.equal(schema.isValidAnimations('system'), true);
-  assert.equal(schema.isValidAnimations('sometimes'), false);
-  assert.equal(schema.isValidPrefillProgress('off'), true);
-  assert.equal(schema.isValidPrefillProgress('percent'), true);
-  assert.equal(schema.isValidPrefillProgress('full'), true);
-  assert.equal(schema.isValidPrefillProgress('sometimes'), false);
+  assert.equal(catalog.isValidCoreSettingValue('animations', 'allow'), true);
+  assert.equal(catalog.isValidCoreSettingValue('animations', 'suppress'), true);
+  assert.equal(catalog.isValidCoreSettingValue('animations', 'system'), true);
+  assert.equal(catalog.isValidCoreSettingValue('animations', 'sometimes'), false);
+  assert.equal(catalog.isValidCoreSettingValue('prefillProgress', 'off'), true);
+  assert.equal(catalog.isValidCoreSettingValue('prefillProgress', 'percent'), true);
+  assert.equal(catalog.isValidCoreSettingValue('prefillProgress', 'full'), true);
+  assert.equal(catalog.isValidCoreSettingValue('prefillProgress', 'sometimes'), false);
   assert.equal(schema.resolveFreeze('allow', true), false);
   assert.equal(schema.resolveFreeze('suppress', false), true);
   assert.equal(schema.resolveFreeze('suppress', true), true);
@@ -82,27 +84,46 @@ test('resolves the animations setting against the system preference', () => {
 });
 
 test('validates the portrait tab scope', () => {
-  assert.equal(schema.isValidPortraitTabs('chat'), true);
-  assert.equal(schema.isValidPortraitTabs('all'), true);
-  assert.equal(schema.isValidPortraitTabs('speaker'), false);
-  assert.equal(schema.isValidPortraitTabs(true), false);
+  assert.equal(catalog.isValidCoreSettingValue('portraitTabs', 'chat'), true);
+  assert.equal(catalog.isValidCoreSettingValue('portraitTabs', 'all'), true);
+  assert.equal(catalog.isValidCoreSettingValue('portraitTabs', 'speaker'), false);
+  assert.equal(catalog.isValidCoreSettingValue('portraitTabs', true), false);
+});
+
+test('distinguishes integer and fractional numeric core settings', () => {
+  assert.equal(catalog.coreSettingByPath('chatWidth').type, 'integer');
+  assert.equal(catalog.coreSettingByPath('fontScale').type, 'number');
+  assert.equal(catalog.isValidCoreSettingValue('chatWidth', 56), true);
+  assert.equal(catalog.isValidCoreSettingValue('chatWidth', 56.5), false);
+  assert.equal(catalog.isValidCoreSettingValue('fontScale', 1.25), true);
 });
 
 test('validates the token counting mode', () => {
-  assert.equal(schema.isValidTokenCounting('backend'), true);
-  assert.equal(schema.isValidTokenCounting('approximate'), true);
-  assert.equal(schema.isValidTokenCounting('off'), false);
-  assert.equal(schema.isValidTokenCounting(true), false);
+  assert.equal(catalog.isValidCoreSettingValue('tokenCounting', 'backend'), true);
+  assert.equal(catalog.isValidCoreSettingValue('tokenCounting', 'approximate'), true);
+  assert.equal(catalog.isValidCoreSettingValue('tokenCounting', 'off'), false);
+  assert.equal(catalog.isValidCoreSettingValue('tokenCounting', true), false);
+});
+
+test('validates the setting entry explanation mode', () => {
+  const field = catalog.coreSettingByPath('settingExplanation');
+  for (const option of field.options) assert.equal(catalog.isValidCoreSettingValue('settingExplanation', option.id), true);
+  assert.equal(schema.DEFAULT_UI_SETTINGS.settingExplanation, field.default);
+  assert.equal(catalog.isValidCoreSettingValue('settingExplanation', 'tooltip'), true);
+  assert.equal(catalog.isValidCoreSettingValue('settingExplanation', 'question'), true);
+  assert.equal(catalog.isValidCoreSettingValue('settingExplanation', 'below'), true);
+  assert.equal(catalog.isValidCoreSettingValue('settingExplanation', 'hover'), false);
+  assert.equal(catalog.isValidCoreSettingValue('settingExplanation', true), false);
 });
 
 test('validates tool calling and inline macro modes', () => {
-  assert.equal(schema.isValidToolCalling('enabled'), true);
-  assert.equal(schema.isValidToolCalling('disabled'), true);
-  assert.equal(schema.isValidToolCalling('off'), false);
-  assert.equal(schema.isValidInlineMacros('with-fallbacks'), true);
-  assert.equal(schema.isValidInlineMacros('without-fallbacks'), true);
-  assert.equal(schema.isValidInlineMacros('disabled'), true);
-  assert.equal(schema.isValidInlineMacros('sometimes'), false);
+  assert.equal(catalog.isValidCoreSettingValue('toolCalling', 'enabled'), true);
+  assert.equal(catalog.isValidCoreSettingValue('toolCalling', 'disabled'), true);
+  assert.equal(catalog.isValidCoreSettingValue('toolCalling', 'off'), false);
+  assert.equal(catalog.isValidCoreSettingValue('inlineMacros', 'with-fallbacks'), true);
+  assert.equal(catalog.isValidCoreSettingValue('inlineMacros', 'without-fallbacks'), true);
+  assert.equal(catalog.isValidCoreSettingValue('inlineMacros', 'disabled'), true);
+  assert.equal(catalog.isValidCoreSettingValue('inlineMacros', 'sometimes'), false);
 });
 
 test('saves, merges, and reloads UI settings', async () => {
@@ -145,6 +166,7 @@ test('saves, merges, and reloads UI settings', async () => {
     },
     toastDuration: 6,
     toastAnimation: 240,
+    settingExplanation: 'below',
     animations: 'suppress'
   });
 
@@ -189,6 +211,7 @@ test('saves, merges, and reloads UI settings', async () => {
   });
   assert.equal(saved.toastDuration, 6);
   assert.equal(saved.toastAnimation, 240);
+  assert.equal(saved.settingExplanation, 'below');
   assert.equal(saved.animations, 'suppress');
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -218,7 +241,7 @@ test('clamps stored values while reading', async () => {
   const extensions = await import('../lib/extensions.js');
   const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, minMountedMessages: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
+    ui: { fontScale: 3, chatWidth: 500, minMountedMessages: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', settingExplanation: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -237,6 +260,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
+  assert.equal(loaded.settings.settingExplanation, 'tooltip');
   assert.equal(loaded.settings.prefillProgress, 'full');
   assert.equal(loaded.settings.portraitTabs, 'chat');
   assert.equal(loaded.settings.tokenCounting, 'backend');
@@ -362,6 +386,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { prefillProgress: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { settingExplanation: 'hover' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { settingExplanation: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: 'speaker' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { tokenCounting: 'off' }));

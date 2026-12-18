@@ -93,11 +93,10 @@ export async function setup(api, extension) {
       {
         path: 'count',
         label: 'Alternatives per token',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 20,
         step: 1,
-        integer: true,
         hint: 'How many alternative tokens to request for each generated token.'
       }
     ]

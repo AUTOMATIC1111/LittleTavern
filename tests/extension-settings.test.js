@@ -5,7 +5,7 @@ import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { clearSettingsDrafts, defineSettings } from '../public/settings-definition.js';
 import { coerceFieldValue, findSettingField, normalizeFieldDescriptors, registerSettingFields, valueAtPath } from '../public/setting-fields.js';
-import { quickPinLabel } from '../public/quick-settings.js';
+import { quickPinLabel } from '../public/settings-client.js';
 import { settingsPanels } from '../public/extension-core/registry.js';
 import { api as extensionApi } from '../public/api.js';
 
@@ -33,12 +33,15 @@ test('validates field descriptors and coerces values by type', () => {
     { path: 'a', label: 'Again' }
   ]));
   assert.throws(() => normalizeFieldDescriptors([{ path: '__proto__.x', label: 'A' }]));
+  assert.throws(() => normalizeFieldDescriptors([{ path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 'a', label: 'A', description: 5 }] }]));
 
-  const [number, mode, text] = normalizeFieldDescriptors([
-    { path: 'count', label: 'Count', type: 'number', min: 0, max: 10, integer: true, emptyAs: 0 },
+  const [number, mode, text, live] = normalizeFieldDescriptors([
+    { path: 'count', label: 'Count', type: 'integer', min: 0, max: 10, emptyAs: 0 },
     { path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 1, label: 'One' }, { id: 2, label: 'Two' }] },
-    { path: 'name', label: 'Name' }
+    { path: 'name', label: 'Name' },
+    { path: 'live', label: 'Live', type: 'enum', options: [{ id: 'a', label: 'A', description: () => 'Current state' }] }
   ]);
+  assert.equal(live.options[0].description(), 'Current state');
 
   assert.equal(coerceFieldValue(number, '7.6'), 8);
   assert.equal(coerceFieldValue(number, '99'), 10);
@@ -85,7 +88,7 @@ test('commits one field without committing other staged edits', async () => {
       defaults: { count: 1, mode: 'a' },
       normalize: value => ({ count: value.count, mode: value.mode }),
       fields: [
-        { path: 'count', label: 'Count', type: 'number', min: 0, max: 10, integer: true, emptyAs: 0 },
+        { path: 'count', label: 'Count', type: 'integer', min: 0, max: 10, emptyAs: 0 },
         { path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }
       ]
     });
@@ -133,7 +136,7 @@ test('builds quick entries from extension fields and saves after edits', async (
     defaults: { count: 1, mode: 'a' },
     normalize: value => ({ count: value.count, mode: value.mode }),
     fields: [
-      { path: 'count', label: 'Count', type: 'number', min: 0, max: 10, integer: true },
+      { path: 'count', label: 'Count', type: 'integer', min: 0, max: 10 },
       { path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] },
       { path: 'extra', label: 'Extra', type: 'number', show: values => values.mode === 'b' }
     ]

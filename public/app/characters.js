@@ -901,11 +901,6 @@ export const charactersMethods = {
       this.showError(error.message);
     }
   },
-  setCharacterPageSize(value) {
-    if (!this.settingsDraft) return;
-    const size = Math.min(25, Math.max(5, Math.round(Number(value) || 20)));
-    this.settingsDraft = { ...this.settingsDraft, characterPageSize: size };
-  },
   async selectCharacter(character, openFirst = false, options = {}) {
     if (this.extensionBusy) return;
     if (this.selectedCharacter && character && this.selectedCharacter.id !== character.id && !this.confirmDiscardCharacterEdit()) return;

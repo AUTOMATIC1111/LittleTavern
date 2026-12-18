@@ -111,12 +111,12 @@ test('applies and reverts UI settings as a draft', async () => {
   const app = harness.app;
   assert.equal(app.settingsHasChanges, false);
 
-  app.setReasoningMode('always');
-  app.setNumericUiSetting('fontScale', 1.2);
-  app.setPortraitTabs('all');
-  app.setTokenCounting('approximate');
-  app.setMinMountedMessages(147);
-  app.setMinMountedMessages('');
+  app.coreSettingsController.setValue('reasoningMode', 'always');
+  app.coreSettingsController.setValue('fontScale', 1.2);
+  app.coreSettingsController.setValue('portraitTabs', 'all');
+  app.coreSettingsController.setValue('tokenCounting', 'approximate');
+  app.coreSettingsController.setValue('minMountedMessages', 147);
+  app.coreSettingsController.setValue('minMountedMessages', '');
   assert.equal(app.settingsDraft.reasoningMode, 'always');
   assert.equal(app.settingsDraft.fontScale, 1.2);
   assert.equal(app.settingsDraft.portraitTabs, 'all');
@@ -146,7 +146,7 @@ test('applies and reverts UI settings as a draft', async () => {
   assert.equal(save.json.tokenCounting, 'approximate');
   assert.equal(save.json.minMountedMessages, 145);
 
-  app.setNumericUiSetting('fontScale', 1.4);
+  app.coreSettingsController.setValue('fontScale', 1.4);
   assert.equal(app.settingsHasChanges, true);
   app.revertSettings();
   assert.equal(app.settingsDraft.fontScale, 1.2);
@@ -159,8 +159,9 @@ test('every chat settings view handler exists on the app', async () => {
   const harness = createAppHarness({ environment: sessionEnvironment(), mount: false });
   try {
     const view = await readFile(new URL('../public/views/settings/chat.html', import.meta.url), 'utf8');
-    const handlers = [...new Set([...view.matchAll(/@[a-zA-Z:.-]+="([A-Za-z_$][\w$]*)"/g)].map(match => match[1]))];
-    assert.ok(handlers.includes('setMinMountedMessages'));
+    assert.match(view, /<settings-fields :settings="coreSettingsController" category="chat">/);
+    const handlers = [...new Set([...view.matchAll(/@[a-zA-Z:.-]+="([A-Za-z_$][\w$]*)/g)].map(match => match[1]))];
+    assert.ok(handlers.includes('setTextStyleColor'));
     for (const handler of handlers) {
       assert.equal(typeof harness.app[handler], 'function', `${handler} is missing`);
     }

@@ -175,53 +175,48 @@ export async function setup(api, extension) {
       {
         path: 'maxRequests',
         label: 'Requests kept',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 100,
         step: 1,
-        integer: true,
         hint: 'How many recent requests to keep in memory for comparison.'
       },
       {
         path: 'minChars',
         label: 'Minimum context characters',
-        type: 'number',
+        type: 'integer',
         min: 0,
         max: 500000,
         step: 1000,
-        integer: true,
         hint: 'Ignore requests shorter than this. Applies to both the new request and stored baselines.'
       },
       {
         path: 'breakPercent',
         label: 'Minimum cache loss',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 100,
         step: 1,
-        integer: true,
         unit: '%',
         hint: 'Alert when at least this percentage of the cached prefix is lost, measured against the smaller request.'
       },
       {
         path: 'similarityPercent',
         label: 'Minimum similarity',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 100,
         step: 1,
-        integer: true,
         unit: '%',
         hint: 'Only compare two requests if they are at least this similar. Prevents alerts when switching to an unrelated chat.'
       },
       {
         path: 'ttlMinutes',
         label: 'Request lifetime',
-        type: 'number',
+        type: 'integer',
         min: 1,
         max: 120,
         step: 1,
-        integer: true,
         unit: 'min',
         hint: 'Minutes before a stored request is treated as too old to compare.'
       }

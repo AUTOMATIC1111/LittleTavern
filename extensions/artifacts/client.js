@@ -615,11 +615,10 @@ export async function setup(api, extension) {
         {
           path: 'styleChoices',
           label: 'Style alternatives',
-          type: 'number',
+          type: 'integer',
           min: 0,
           max: 10,
           step: 1,
-          integer: true,
           hint: 'How many alternate skins to offer when hovering an artifact. 0 hides the style button.'
         }
       ]
