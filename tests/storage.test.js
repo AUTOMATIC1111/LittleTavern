@@ -123,7 +123,7 @@ test('appends messages in place and only replaces the header revision', async ()
   assert.deepEqual(loaded.messages.map(message => message.mes), ['One.', 'Two.', 'Three.']);
   assert.equal(loaded.revision, second.revision);
 
-  const backupDir = path.join(root, 'alice', 'backups');
+  const backupDir = path.join(root, 'users', 'alice', 'backups');
   const backups = await Promise.all(
     (await fs.readdir(backupDir))
       .filter(name => name.startsWith('chat_'))
@@ -337,7 +337,7 @@ test('writes throttled backups and prunes them', async () => {
     revision = result.revision;
   }
 
-  const directory = path.join(root, 'backup-user', 'backups');
+  const directory = path.join(root, 'users', 'backup-user', 'backups');
   const files = (await fs.readdir(directory)).filter(name => name.startsWith('chat_')).sort();
   assert.equal(files.length, 3);
 
@@ -355,7 +355,7 @@ test('skips backups inside the throttle window', async () => {
     expectedRevision: first.revision
   });
 
-  const files = await fs.readdir(path.join(root, 'throttle-user', 'backups'));
+  const files = await fs.readdir(path.join(root, 'users', 'throttle-user', 'backups'));
   assert.equal(files.filter(name => name.startsWith('chat_')).length, 1);
 });
 
@@ -371,7 +371,7 @@ test('leaves no temporary files after saving', async () => {
 
 test('sanitizes path segments and keeps chats inside the user directory', () => {
   const target = storage.chatFilePath(alice, '../Mira', '../../escape');
-  const chatsRoot = path.join(root, 'alice', 'characters', 'Mira', 'chats');
+  const chatsRoot = path.join(root, 'users', 'alice', 'characters', 'Mira', 'chats');
   assert.ok(target.startsWith(`${chatsRoot}${path.sep}`));
   assert.equal(target.includes('..'), false);
   assert.ok(target.includes('Mira'));

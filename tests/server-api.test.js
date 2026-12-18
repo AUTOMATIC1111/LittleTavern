@@ -615,8 +615,8 @@ test('deletes user entries while keeping files and reuses the directory when the
       body: { name: 'Keeper' }
     });
     assert.equal(character.status, 201);
-    const settingsFile = path.join(server.storage, memberHandle, 'settings.json');
-    const cardFile = path.join(server.storage, memberHandle, 'characters', character.json.character.id, 'card.json');
+    const settingsFile = path.join(server.storage, 'users', memberHandle, 'settings.json');
+    const cardFile = path.join(server.storage, 'users', memberHandle, 'characters', character.json.character.id, 'card.json');
     const settingsBefore = await fs.readFile(settingsFile, 'utf8');
 
     const nonAdminDelete = await api(server, `/api/admin/users/${encodeURIComponent(initialAdmin.id)}`, {
@@ -672,7 +672,7 @@ test('gives new profiles the forest treehouse background by default', async () =
     assert.equal(extensions.json.extensions.find(item => item.id === 'autosuggest').enabled, false);
     assert.equal(extensions.json.extensions.find(item => item.id === 'cache-alert').enabled, false);
     assert.equal(extensions.json.extensions.find(item => item.id === 'strudel').enabled, true);
-    const stored = JSON.parse(await fs.readFile(path.join(server.storage, created.json.user.handle, 'settings.json'), 'utf8'));
+    const stored = JSON.parse(await fs.readFile(path.join(server.storage, 'users', created.json.user.handle, 'settings.json'), 'utf8'));
     assert.deepEqual(stored.extensionData.backgrounds.background, { source: 'bundled', file: 'forest treehouse.jpg' });
     assert.deepEqual(stored.extensions, { autosuggest: false, 'cache-alert': false });
   });
@@ -1052,6 +1052,7 @@ test('hides a stale index entry when the host roster no longer includes the view
 
     const primaryPath = path.join(
       server.storage,
+      'users',
       user.json.user.handle,
       'characters',
       aliceId,

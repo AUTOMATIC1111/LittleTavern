@@ -18,7 +18,7 @@ after(async () => {
 });
 
 async function writeFile(relative, content) {
-  const target = path.join(root, 'reader', relative);
+  const target = path.join(root, 'users', 'reader', relative);
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, content, 'utf8');
   return target;
@@ -44,7 +44,7 @@ test('lists character cards and chats-only directories', async () => {
     spec_version: '2.0',
     data: { name: 'Seraphina' }
   }));
-  await fs.mkdir(path.join(root, 'reader', 'characters', 'Mira Chat', 'chats'), { recursive: true });
+  await fs.mkdir(path.join(root, 'users', 'reader', 'characters', 'Mira Chat', 'chats'), { recursive: true });
 
   const result = await characters.listCharacters(user);
   assert.deepEqual(result.map(character => character.id), ['Mira Chat', 'Seraphina']);
@@ -197,7 +197,7 @@ test('creates a character card and keeps ids unique', async () => {
   assert.equal(created.name, 'Mira');
   assert.equal(created.hasCard, true);
 
-  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Mira', 'card.json'), 'utf8'));
+  const card = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Mira', 'card.json'), 'utf8'));
   assert.equal(card.spec, 'chara_card_v2');
   assert.equal(card.data.name, 'Mira');
   assert.equal(card.data.first_mes, 'Hello there.');
@@ -389,7 +389,7 @@ test('updates a character card and preserves unknown fields', async () => {
   assert.equal(updated.persona, true);
   assert.deepEqual(updated.personaFields, ['description', 'personality']);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Ines', 'card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Ines', 'card.json'), 'utf8'));
   assert.equal(raw.extra_top, 'keep');
   assert.deepEqual(raw.data.extensions, {
     foo: 'bar',
@@ -455,7 +455,7 @@ test('stores creator notes as plain text for character subtitles', async () => {
     name: 'Markdown Notes',
     creator_notes: '# Title\n\nA **bold** [link](https://example.test).'
   });
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
   assert.equal(raw.data.creator_notes, '# Title\n\nA **bold** [link](https://example.test).');
   assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Title\n\nA bold link.');
 
@@ -471,7 +471,7 @@ test('stores creator notes as plain text for character subtitles', async () => {
   listed = (await characters.listCharacters(user)).find(character => character.id === created.id);
   assert.equal(listed.creatorNotes, 'New plain note');
 
-  const updatedRaw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
+  const updatedRaw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Markdown Notes', 'card.json'), 'utf8'));
   assert.equal(updatedRaw.data.extensions.little_tavern.creator_notes_plain, 'New plain note');
 });
 
@@ -599,7 +599,7 @@ test('stores an avatar crop on the character card and exports it as an extension
   assert.deepEqual(clamped.avatarCrop, { zoom: 8, x: 1, y: 0 });
 
   await characters.updateCharacter(user, created.id, { name: 'Crop Holder', avatar_crop: null });
-  const cleared = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Crop Holder', 'card.json'), 'utf8'));
+  const cleared = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Crop Holder', 'card.json'), 'utf8'));
   assert.equal(cleared.data.extensions?.little_tavern?.avatar_crop, undefined);
 });
 
@@ -647,9 +647,9 @@ test('deletes a character with its chats and avatar', async () => {
   await characters.importCharacterCard(user, { data: png, filename: 'doomed.png' });
   await characters.createChat(user, 'Doomed');
 
-  const characterPath = path.join(root, 'reader', 'characters', 'Doomed', 'card.json');
-  const chatsPath = path.join(root, 'reader', 'characters', 'Doomed', 'chats');
-  const avatarPath = path.join(root, 'reader', 'characters', 'Doomed', 'avatar.png');
+  const characterPath = path.join(root, 'users', 'reader', 'characters', 'Doomed', 'card.json');
+  const chatsPath = path.join(root, 'users', 'reader', 'characters', 'Doomed', 'chats');
+  const avatarPath = path.join(root, 'users', 'reader', 'characters', 'Doomed', 'avatar.png');
   assert.ok((await fs.stat(chatsPath)).isDirectory());
 
   const deleted = await characters.deleteCharacter(user, 'Doomed');
@@ -716,12 +716,12 @@ test('imports a PNG card with an avatar and lorebook', async () => {
   assert.equal(imported.lorebookEntries, 2);
   assert.match(imported.avatarUrl, /^\/api\/characters\/Imported%20Ivy\/avatar\?v=/);
 
-  const card = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy', 'card.json'), 'utf8'));
+  const card = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Imported Ivy', 'card.json'), 'utf8'));
   assert.equal(card.data.name, 'Imported Ivy');
   assert.equal(card.data.character_book.entries.length, 2);
   assert.deepEqual(card.data.tags, ['fae']);
 
-  const avatar = await fs.readFile(path.join(root, 'reader', 'characters', 'Imported Ivy', 'avatar.png'));
+  const avatar = await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Imported Ivy', 'avatar.png'));
   assert.deepEqual(avatar, png);
 
   const listed = (await characters.listCharacters(user)).find(character => character.id === 'Imported Ivy');
@@ -754,7 +754,7 @@ test('keeps imported lorebooks when editing and can remove avatars', async () =>
   });
   assert.equal(updated.lorebookEntries, 1);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Bookkeeper', 'card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Bookkeeper', 'card.json'), 'utf8'));
   assert.equal(raw.data.character_book.name, 'Archive');
   assert.equal(raw.data.character_book.entries[0].id, 7);
 
@@ -932,7 +932,7 @@ test('edits lorebook entries and preserves extension data', async () => {
     caseSensitive: true
   });
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
   const book = raw.data.character_book;
   assert.equal(book.name, 'New book');
   assert.equal(book.description, 'New description');
@@ -968,7 +968,7 @@ test('edits lorebook entries and preserves extension data', async () => {
 
   const removed = await characters.updateCharacter(user, 'Editor', { name: 'Editor', lorebook: null });
   assert.equal(removed.lorebook, null);
-  const rawRemoved = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
+  const rawRemoved = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Editor', 'card.json'), 'utf8'));
   assert.equal(rawRemoved.data.character_book, null);
 });
 
@@ -992,7 +992,7 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
 
   assert.equal(imported.hasAvatar, false);
 
-  const raw = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Json Card', 'card.json'), 'utf8'));
+  const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Json Card', 'card.json'), 'utf8'));
   assert.deepEqual(raw.data.alternate_greetings, ['One', 'Two']);
   assert.equal(raw.data.creator_notes, '<p>Stored <strong>as</strong> JSON</p>');
   assert.equal(raw.data.extensions.little_tavern.creator_notes_plain, 'Stored as JSON');
@@ -1019,7 +1019,7 @@ test('reads and writes a default author note from the depth prompt extension', a
   });
   assert.deepEqual(updated.authorNote, { enabled: true, text: 'New guidance.', depth: 2, role: 'user' });
 
-  const stored = JSON.parse(await fs.readFile(path.join(root, 'reader', 'characters', 'Note Keeper', 'card.json'), 'utf8'));
+  const stored = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Note Keeper', 'card.json'), 'utf8'));
   assert.deepEqual(stored.data.extensions.depth_prompt, { prompt: 'New guidance.', depth: 2, role: 'user' });
 
   const cleared = await characters.updateCharacter(user, 'Note Keeper', {

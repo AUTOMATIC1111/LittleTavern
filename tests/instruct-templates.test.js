@@ -105,7 +105,7 @@ test('overrides a built-in id with a user template', async () => {
 });
 
 test('reads SillyTavern files with spaces and uppercase names', async () => {
-  const directory = path.join(root, 'template-user', 'instruct');
+  const directory = path.join(root, 'users', 'template-user', 'instruct');
   await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(
     path.join(directory, 'Llama 3 Instruct.json'),

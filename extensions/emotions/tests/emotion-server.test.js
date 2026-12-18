@@ -31,7 +31,7 @@ after(async () => {
 });
 
 test('stores emotion state and images for a character', async () => {
-  const characterDir = path.join(root, 'reader', 'characters', 'alice');
+  const characterDir = path.join(root, 'users', 'reader', 'characters', 'alice');
   await fs.mkdir(characterDir, { recursive: true });
 
   const empty = await handle(context('/state', 'GET', new URLSearchParams({ character: 'alice' })));
@@ -106,7 +106,7 @@ test('stores emotion state and images for a character', async () => {
 });
 
 test('does not create emotion state for delete requests on an untouched character', async () => {
-  const characterDir = path.join(root, 'reader', 'characters', 'clean');
+  const characterDir = path.join(root, 'users', 'reader', 'characters', 'clean');
   await fs.mkdir(characterDir, { recursive: true });
   await handle(context('/image', 'DELETE', new URLSearchParams({ character: 'clean', label: 'joy' })));
   await assert.rejects(fs.stat(path.join(characterDir, 'emotions')));

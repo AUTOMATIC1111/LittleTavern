@@ -23,7 +23,7 @@ after(async () => {
 });
 
 async function writeCard(id, name) {
-  const target = path.join(root, 'alice', 'characters', id, 'card.json');
+  const target = path.join(root, 'users', 'alice', 'characters', id, 'card.json');
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, JSON.stringify({ data: { name } }), 'utf8');
 }
@@ -227,7 +227,7 @@ test('rebuilds the index from existing group chat headers', async () => {
     })
   });
 
-  await fs.rm(path.join(root, user.handle, 'groups.json'), { force: true });
+  await fs.rm(path.join(root, 'users', user.handle, 'groups.json'), { force: true });
   const owenChats = await participantChats('Owen');
   assert.equal(owenChats.length, 1);
   assert.equal(owenChats[0].name, 'haunted');
@@ -281,7 +281,7 @@ test('filters participants whose character no longer exists', async () => {
       }
     })
   });
-  await fs.rm(path.join(root, user.handle, 'groups.json'), { force: true });
+  await fs.rm(path.join(root, 'users', user.handle, 'groups.json'), { force: true });
 
   const chats = await participantChats('Olga');
   assert.equal(chats.length, 1);
@@ -351,13 +351,13 @@ test('rejects adding a missing character without creating a directory', async ()
     group.addGroupCharacter(user, 'Helen', 'empty room', 'Ghost', { expectedRevision: created.revision }),
     /Character not found/
   );
-  await assert.rejects(fs.access(path.join(root, 'alice', 'characters', 'Ghost')), { code: 'ENOENT' });
+  await assert.rejects(fs.access(path.join(root, 'users', 'alice', 'characters', 'Ghost')), { code: 'ENOENT' });
 });
 
 test('editing a participant card leaves the host chat untouched', async () => {
   await writeCard('Ivan', 'Ivan');
   await writeCard('June', 'June');
-  const cardFile = path.join(root, 'alice', 'characters', 'June', 'card.json');
+  const cardFile = path.join(root, 'users', 'alice', 'characters', 'June', 'card.json');
   await fs.writeFile(cardFile, JSON.stringify({ data: { name: 'June', first_mes: 'Old hello.' } }), 'utf8');
   const created = await createChat('Ivan', 'workbench');
   await group.addGroupCharacter(user, 'Ivan', 'workbench', 'June', {
@@ -411,7 +411,7 @@ test('keeps the group indexed when a rename cannot move its data sidecar', async
     expectedRevision: created.revision
   });
   await storage.saveChatData(user, 'Tyra', 'old room', { probe: true });
-  const blocker = path.join(root, 'alice', 'characters', 'Tyra', 'chat-data', 'new room.json');
+  const blocker = path.join(root, 'users', 'alice', 'characters', 'Tyra', 'chat-data', 'new room.json');
   await fs.mkdir(blocker, { recursive: true });
   await fs.writeFile(path.join(blocker, 'keep.txt'), 'x', 'utf8');
   try {

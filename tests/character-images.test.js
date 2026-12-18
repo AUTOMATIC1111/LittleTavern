@@ -31,7 +31,7 @@ test('stores, serves, restores, and deletes images under the character directory
   assert.deepEqual(stored.data, png);
   assert.equal(stored.contentType, 'image/png');
 
-  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
+  const directory = path.join(root, 'users', user.handle, 'characters', character.id, 'images');
   const files = await fs.readdir(directory);
   assert.deepEqual(files, [fileName]);
 
@@ -78,8 +78,8 @@ test('prunes deleted chat images that no remaining chat references', async () =>
   const removed = await images.saveCharacterImage(user, character.id, png);
   const mentioned = await images.saveCharacterImage(user, character.id, png);
   const orphan = await images.saveCharacterImage(user, character.id, png);
-  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
-  const chats = path.join(root, user.handle, 'characters', character.id, 'chats');
+  const directory = path.join(root, 'users', user.handle, 'characters', character.id, 'images');
+  const chats = path.join(root, 'users', user.handle, 'characters', character.id, 'chats');
   await fs.mkdir(chats, { recursive: true });
   await fs.writeFile(path.join(chats, 'kept chat.jsonl'), `${JSON.stringify({
     name: 'Iris',
@@ -103,8 +103,8 @@ test('prunes deleted chat images that no remaining chat references', async () =>
 test('keeps images referenced by another chat in the same character directory', async () => {
   const character = await characters.createCharacter(user, { name: 'Branch card' });
   const saved = await images.saveCharacterImage(user, character.id, png);
-  const directory = path.join(root, user.handle, 'characters', character.id, 'images');
-  const chats = path.join(root, user.handle, 'characters', character.id, 'chats');
+  const directory = path.join(root, 'users', user.handle, 'characters', character.id, 'images');
+  const chats = path.join(root, 'users', user.handle, 'characters', character.id, 'chats');
   const branch = path.join(chats, 'branch.jsonl');
   await fs.mkdir(chats, { recursive: true });
   await fs.writeFile(branch, `${JSON.stringify({

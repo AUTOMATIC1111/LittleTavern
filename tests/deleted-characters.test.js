@@ -23,7 +23,7 @@ test('moves characters to trash and restores them with their chats', async () =>
   await characters.createCharacter(user, { name: 'Hana', description: 'A keeper.' });
   await characters.saveAvatar(user, 'Hana', png);
   const chat = await characters.createChat(user, 'Hana');
-  const imageDirectory = path.join(root, user.handle, 'characters', 'Hana', 'images');
+  const imageDirectory = path.join(root, 'users', user.handle, 'characters', 'Hana', 'images');
   await fs.mkdir(imageDirectory, { recursive: true });
   await fs.writeFile(path.join(imageDirectory, 'kept.png'), png);
 
@@ -53,7 +53,7 @@ test('moves characters to trash and restores them with their chats', async () =>
   assert.equal(restored.previousId, 'Hana');
   assert.equal(restored.character.id, 'Hana');
   assert.equal((await storage.listChats(user, 'Hana')).length, 1);
-  assert.deepEqual(await fs.readFile(path.join(root, user.handle, 'characters', 'Hana', 'images', 'kept.png')), png);
+  assert.deepEqual(await fs.readFile(path.join(root, 'users', user.handle, 'characters', 'Hana', 'images', 'kept.png')), png);
   assert.equal((await characters.listDeletedCharacters(user)).length, 0);
   assert.equal(chat.name, (await storage.listChats(user, 'Hana'))[0].name);
 });
@@ -88,7 +88,7 @@ test('allocates a new id when restoring onto an existing character and purges re
 });
 
 test('handles chats-only characters in trash', async () => {
-  const directory = path.join(root, user.handle, 'characters', 'Orphan');
+  const directory = path.join(root, 'users', user.handle, 'characters', 'Orphan');
   await fs.mkdir(path.join(directory, 'chats'), { recursive: true });
   await fs.writeFile(path.join(directory, 'chats', 'only.jsonl'), '{}\n');
 

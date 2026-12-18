@@ -17,7 +17,7 @@ after(async () => {
 });
 
 async function ageArchivedChat(character, chatName, days) {
-  const target = path.join(root, 'alice', 'characters', character, 'archived-chats', `${chatName}.jsonl`);
+  const target = path.join(root, 'users', 'alice', 'characters', character, 'archived-chats', `${chatName}.jsonl`);
   const time = new Date(Date.now() - days * day);
   await fs.utimes(target, time, time);
 }
