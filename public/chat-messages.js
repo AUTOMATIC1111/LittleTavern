@@ -92,9 +92,18 @@ export function cleanParts(parts) {
   const result = [];
   for (const part of Array.isArray(parts) ? parts : []) {
     if (!part || typeof part !== 'object') continue;
-    if (part.type === 'reasoning' || part.type === 'text') {
+    if (part.type === 'reasoning') {
       const text = typeof part.text === 'string' ? part.text : '';
-      if (text) result.push({ type: part.type, text });
+      const signature = typeof part.signature === 'string' ? part.signature : '';
+      if (!text && !signature) continue;
+      const item = { type: 'reasoning', text };
+      if (signature) item.signature = signature;
+      result.push(item);
+      continue;
+    }
+    if (part.type === 'text') {
+      const text = typeof part.text === 'string' ? part.text : '';
+      if (text) result.push({ type: 'text', text });
       continue;
     }
     if (part.type === 'tool') {
@@ -130,6 +139,7 @@ export function needsStoredParts(parts) {
     }
     if (part.type === 'reasoning') {
       reasoningCount += 1;
+      if (typeof part.signature === 'string' && part.signature) return true;
       if (seenText) return true;
     }
   }

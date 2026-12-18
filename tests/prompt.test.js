@@ -104,6 +104,32 @@ test('includes prior assistant reasoning as reasoning_content', () => {
   assert.equal(prompt[2].reasoning_content, undefined);
 });
 
+test('replays signed reasoning parts as reasoning blocks with original text', () => {
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    {
+      is_user: false,
+      mes: 'Visible.',
+      extra: {
+        reasoning: 'Hidden thought {{user}}.',
+        parts: [
+          { type: 'reasoning', text: 'Hidden thought {{user}}.', signature: 'sig-a' },
+          { type: 'reasoning', text: '', signature: 'sig-empty' },
+          { type: 'text', text: 'Visible.' }
+        ]
+      }
+    },
+    { is_user: true, mes: 'Next.' }
+  ], null, { layout: DEFAULT_LAYOUT });
+
+  const assistant = prompt.find(message => message.role === 'assistant');
+  assert.equal(assistant.content, 'Visible.');
+  assert.equal(assistant.reasoning_content, 'Hidden thought Master.');
+  assert.deepEqual(assistant.reasoning_blocks, [
+    { text: 'Hidden thought {{user}}.', signature: 'sig-a' },
+    { text: '', signature: 'sig-empty' }
+  ]);
+});
+
 test('expands tool call parts into assistant and tool messages', () => {
   const messages = [
     {

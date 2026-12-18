@@ -94,6 +94,100 @@ test('runs a tool call and feeds the result back into the model', async () => {
   }
 });
 
+test('stores reasoning signatures and keeps them across tool rounds', async () => {
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+      additionalProperties: false
+    },
+    execute(args) {
+      return { content: `ok:${args.query}` };
+    }
+  });
+
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'start', model: 'test-model' },
+        { type: 'reasoning', text: 'First thought.', block: 0 },
+        { type: 'reasoning_signature', signature: 'sig-1', block: 0 },
+        { type: 'delta', text: 'Looking. ' },
+        { type: 'tool_call', index: 0, id: 'call_1', name: 'lookup', argumentsDelta: '{"query":"ivy"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'reasoning_signature', signature: 'sig-2', block: 0 },
+      { type: 'delta', text: 'Found it.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { lookup: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Find Ivy.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    const generations = harness.requests('POST', '/api/generate');
+    assert.equal(generations.length, 2);
+    const assistantCall = generations[1].json.messages.find(message => (
+      message.role === 'assistant' && Array.isArray(message.tool_calls)
+    ));
+    assert.deepEqual(assistantCall.reasoning_blocks, [
+      { text: 'First thought.', signature: 'sig-1' }
+    ]);
+
+    const parts = app.messages[1].extra.parts;
+    assert.deepEqual(parts.map(part => part.type), ['reasoning', 'text', 'tool', 'reasoning', 'text']);
+    assert.equal(parts[0].signature, 'sig-1');
+    assert.equal('block' in parts[0], false);
+    assert.equal(parts[3].text, '');
+    assert.equal(parts[3].signature, 'sig-2');
+  } finally {
+    await harness.dispose();
+    unregister();
+  }
+});
+
+test('reports an error when a reply has no visible content', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'start', model: 'claude-haiku-5-5' },
+    { type: 'reasoning_signature', signature: 'sig-thinking-only', block: 0 },
+    { type: 'done', finishReason: 'length' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Who are you?', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.chatRequestError?.title, 'Token limit');
+    assert.match(app.chatRequestError?.message, /token limit before producing a visible reply/);
+    assert.equal(app.isGenerating, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('runs inline tools during generation and keeps the call in history', async () => {
   const executions = [];
   const unregister = registerTool({

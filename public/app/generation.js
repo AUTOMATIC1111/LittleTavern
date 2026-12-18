@@ -89,20 +89,25 @@ export const generationMethods = {
       if (!this.draftReasoningOverride && this.uiSettings.reasoningMode !== 'always') this.draftReasoningOpen = false;
     }
   },
-  appendStreamingReasoning(text) {
+  startStreamingReasoningPart(block = null) {
+    const part = { type: 'reasoning', text: '', blocks: [], draft: '', block };
+    this.streamingParts.push(part);
+    reasoningParser = new MarkdownStreamParser({
+      images: this.uiSettings.allowImages,
+      html: this.uiSettings.renderChatHtml,
+      imageMetadata: this.remoteImageMetadata
+    });
+    reasoningDisplayRaw = '';
+    reasoningDisplayVisible = '';
+    reasoningDisplayEmitted = 0;
+    if (!this.draftReasoningOverride) this.draftReasoningOpen = this.uiSettings.reasoningMode !== 'hidden';
+    return part;
+  },
+  appendStreamingReasoning(text, block = null) {
     let part = this.streamingParts[this.streamingParts.length - 1];
-    if (!part || part.type !== 'reasoning') {
-      part = { type: 'reasoning', text: '', blocks: [], draft: '' };
-      this.streamingParts.push(part);
-      reasoningParser = new MarkdownStreamParser({
-        images: this.uiSettings.allowImages,
-        html: this.uiSettings.renderChatHtml,
-        imageMetadata: this.remoteImageMetadata
-      });
-      reasoningDisplayRaw = '';
-      reasoningDisplayVisible = '';
-      reasoningDisplayEmitted = 0;
-      if (!this.draftReasoningOverride) this.draftReasoningOpen = this.uiSettings.reasoningMode !== 'hidden';
+    const nextBlock = Number.isInteger(block) ? block : null;
+    if (!part || part.type !== 'reasoning' || (nextBlock !== null && part.block !== nextBlock)) {
+      part = this.startStreamingReasoningPart(nextBlock);
     }
     part.text += text;
     reasoningDisplayRaw += text;
@@ -124,6 +129,16 @@ export const generationMethods = {
     reasoningDisplayVisible = visible;
     reasoningDisplayEmitted = visible.length;
     this.streamingReasoning += text;
+  },
+  appendStreamingReasoningSignature(signature, block = null) {
+    const text = typeof signature === 'string' ? signature : '';
+    if (!text) return;
+    const nextBlock = Number.isInteger(block) ? block : null;
+    const last = this.streamingParts[this.streamingParts.length - 1];
+    const part = last && last.type === 'reasoning' && (nextBlock === null || last.block === nextBlock)
+      ? last
+      : this.startStreamingReasoningPart(nextBlock);
+    part.signature = (typeof part.signature === 'string' ? part.signature : '') + text;
   },
   streamingToolPart(part) {
     const item = {
@@ -529,9 +544,12 @@ export const generationMethods = {
           emitExtensionEvent('streamDelta', { text });
           this.scrollMessagesToBottom();
         },
-        onReasoning: text => {
-          this.appendStreamingReasoning(text);
+        onReasoning: (text, block) => {
+          this.appendStreamingReasoning(text, block);
           this.scrollMessagesToBottom();
+        },
+        onReasoningSignature: (signature, block) => {
+          this.appendStreamingReasoningSignature(signature, block);
         },
         onToolPending: part => {
           this.pushStreamingTool(part);
@@ -546,7 +564,16 @@ export const generationMethods = {
       });
 
       await inlineRunner.drain();
-      const added = await finalize(this.generationSnapshot(), generationMeta());
+      const snapshot = this.generationSnapshot();
+      if (!snapshot) {
+        const finishReason = generationState.finishReason;
+        const empty = new Error(finishReason === 'length'
+          ? 'The model used its token limit before producing a visible reply.'
+          : 'The model returned an empty reply.');
+        empty.title = finishReason === 'length' ? 'Token limit' : 'Empty reply';
+        throw empty;
+      }
+      const added = await finalize(snapshot, generationMeta());
       try {
         await this.persistChat();
       } catch (persistError) {
@@ -557,6 +584,7 @@ export const generationMethods = {
       await this.loadChats(this.selectedCharacter);
     } catch (error) {
       aborted = error?.name === 'AbortError';
+      const errorTitle = error?.title || 'Backend error';
       await inlineRunner.drain();
       const added = await finalize(finalized ? null : this.generationSnapshot(), generationMeta());
       if (added) {
@@ -568,8 +596,8 @@ export const generationMethods = {
         }
       }
       if (!aborted) {
-        if (added) this.showError(error.message, 'Backend error');
-        else this.chatRequestFailed(error.message, 'Backend error');
+        if (added) this.showError(error.message, errorTitle);
+        else this.chatRequestFailed(error.message, errorTitle);
       }
       if (this.selectedCharacter) {
         try {

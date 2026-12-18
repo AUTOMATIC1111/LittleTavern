@@ -53,7 +53,7 @@ test('editing reasoning updates the reasoning parts used by prompts', async () =
     extra: {
       reasoning: 'Old thought.',
       parts: [
-        { type: 'reasoning', text: 'Old thought.' },
+        { type: 'reasoning', text: 'Old thought.', signature: 'sig-old' },
         { type: 'text', text: 'Done.' },
         { type: 'tool', callId: 'call_1', name: 'lookup', arguments: '{"query":"x"}', result: 'ok', display: '', error: '' }
       ]
@@ -76,6 +76,7 @@ test('editing reasoning updates the reasoning parts used by prompts', async () =
       message.extra.parts.filter(part => part.type === 'reasoning').map(part => part.text),
       ['Edited thought.']
     );
+    assert.equal(message.extra.parts[0].signature, undefined);
 
     const built = await app.assemblePrompt({ mode: 'inspect' });
     const reasoningContent = built.messages

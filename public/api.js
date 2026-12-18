@@ -106,7 +106,8 @@ import {
  * @property {string} [gen_started]
  * @property {string} [gen_finished]
  * @property {{messages: Object[], segments?: Object[], tools?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
- * @property {Object[]} [extra.parts] Ordered reasoning, text, and tool result blocks for this message.
+ * @property {Object[]} [extra.parts] Ordered reasoning, text, and tool result blocks for this message. A reasoning part may carry a signature for signed thinking replay.
+ * @property {Object[]} [reasoning_blocks] Optional signed reasoning blocks sent with a message, each with text and signature.
  */
 
 /**
@@ -1145,7 +1146,8 @@ export const api = Object.freeze({
      *   textContinuation?: boolean,
      *   maxRounds?: number,
      *   onText?: (text: string) => void,
-     *   onReasoning?: (text: string) => void,
+     *   onReasoning?: (text: string, block?: number|null) => void,
+     *   onReasoningSignature?: (signature: string, block?: number|null) => void,
      *   onToolPending?: (part: Object) => void,
      *   onToolPart?: (part: Object) => void,
      *   onToolLimit?: () => void,
@@ -1175,7 +1177,7 @@ export const api = Object.freeze({
         throw new Error('options must be an object');
       }
       const llmRequestType = requireLlmRequestType(options.llmRequestType);
-      for (const key of ['onText', 'onReasoning', 'onToolPending', 'onToolPart', 'onToolLimit', 'onAbort']) {
+      for (const key of ['onText', 'onReasoning', 'onReasoningSignature', 'onToolPending', 'onToolPart', 'onToolLimit', 'onAbort']) {
         if (options[key] !== undefined && typeof options[key] !== 'function') {
           throw new Error(`options.${key} must be a function`);
         }
@@ -1237,6 +1239,7 @@ export const api = Object.freeze({
           maxRounds: options.maxRounds ?? readUiSettings().maxToolRounds,
           onText: options.onText,
           onReasoning: options.onReasoning,
+          onReasoningSignature: options.onReasoningSignature,
           onToolPending: options.onToolPending,
           onToolPart: options.onToolPart,
           onToolLimit: options.onToolLimit,

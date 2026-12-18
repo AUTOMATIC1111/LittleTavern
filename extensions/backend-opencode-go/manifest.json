@@ -1,5 +1,5 @@
 {
   "name": "OpenCode Go backend",
-  "version": "1.0.0",
-  "description": "Backend type for OpenCode Go with model catalog metadata."
+  "version": "1.1.0",
+  "description": "Backend type for OpenCode Go with model catalog metadata and native Anthropic Messages routing for messages models."
 }

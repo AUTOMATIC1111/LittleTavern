@@ -320,6 +320,55 @@ test('stops after the tool round limit', async () => {
   assert.equal(limited, 1);
 });
 
+test('carries signed reasoning blocks into tool rounds', async () => {
+  const conversation = [{ role: 'user', content: 'Go.' }];
+  const state = generationState();
+  const reasoningEvents = [];
+  const signatureEvents = [];
+  let secondRequestConversation = null;
+
+  const rounds = await runGenerationRounds({
+    conversation,
+    requestOptions: {},
+    stream: streaming((call, currentConversation) => {
+      if (call === 1) {
+        return [
+          { type: 'reasoning', text: 'Plan ', block: 0 },
+          { type: 'reasoning', text: 'one.', block: 0 },
+          { type: 'reasoning_signature', signature: 'sig-a', block: 0 },
+          { type: 'reasoning', text: 'Plan two.', block: 2 },
+          { type: 'reasoning_signature', signature: 'sig-b', block: 2 },
+          { type: 'reasoning_signature', signature: 'sig-empty', block: 4 },
+          { type: 'delta', text: 'Calling.' },
+          { type: 'tool_call', index: 0, id: 'call_1', name: 'lookup', argumentsDelta: '{}' },
+          { type: 'done', finishReason: 'tool_calls' }
+        ];
+      }
+      secondRequestConversation = JSON.parse(JSON.stringify(currentConversation));
+      return [
+        { type: 'delta', text: 'Done.' },
+        { type: 'done', finishReason: 'stop' }
+      ];
+    }),
+    getTool: () => ({ async execute() { return 'ok'; } }),
+    chat: null,
+    state,
+    onReasoning: (text, block) => reasoningEvents.push([text, block]),
+    onReasoningSignature: (signature, block) => signatureEvents.push([signature, block])
+  });
+
+  assert.equal(rounds, 1);
+  assert.deepEqual(signatureEvents, [['sig-a', 0], ['sig-b', 2], ['sig-empty', 4]]);
+  assert.deepEqual(reasoningEvents, [['Plan ', 0], ['one.', 0], ['Plan two.', 2]]);
+  assert.equal(conversation[1].reasoning_content, 'Plan one.Plan two.');
+  assert.deepEqual(conversation[1].reasoning_blocks, [
+    { text: 'Plan one.', signature: 'sig-a' },
+    { text: 'Plan two.', signature: 'sig-b' },
+    { text: '', signature: 'sig-empty' }
+  ]);
+  assert.deepEqual(secondRequestConversation[1].reasoning_blocks, conversation[1].reasoning_blocks);
+});
+
 test('aborts and throws when the stream reports an error', async () => {
   const conversation = [{ role: 'user', content: 'Hi.' }];
   const state = generationState();

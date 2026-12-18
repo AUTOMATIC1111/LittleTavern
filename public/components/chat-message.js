@@ -144,7 +144,7 @@ export default {
           <template v-if="streaming">
             <template v-if="segment.parts.length">
               <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
-                <div v-if="part.type === 'reasoning' && app.draftReasoningOpen" class="reasoning-block">
+                <div v-if="part.type === 'reasoning' && app.draftReasoningOpen && String(part.text ?? '').trim()" class="reasoning-block">
                   <div class="markdown-content reasoning-body" v-html="app.renderPartText(part, true)"></div>
                 </div>
                 <div v-else-if="part.type === 'text'" class="markdown-content message-body">
@@ -214,7 +214,7 @@ export default {
             </template>
             <template v-else-if="app.messageParts(segment.message)">
               <template v-for="(part, partIndex) in (segment.parts && segment.parts.length ? segment.parts : app.messageDisplayParts(segment.message))" :key="partIndex">
-                <div v-if="part.type === 'reasoning' && app.isReasoningOpen(index)" class="reasoning-block">
+                <div v-if="part.type === 'reasoning' && app.isReasoningOpen(index) && String(part.text ?? '').trim()" class="reasoning-block">
                   <div class="markdown-content reasoning-body" v-html="app.renderPartText(part)"></div>
                 </div>
                 <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="app.renderPartText(part)"></div>

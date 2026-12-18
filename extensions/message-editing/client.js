@@ -20,7 +20,9 @@ export function withReasoningParts(parts, reasoning) {
   for (const part of parts) {
     if (part?.type === 'reasoning') {
       if (!placed && value.trim()) {
-        next.push({ ...part, text: value });
+        const edited = { ...part, text: value };
+        delete edited.signature;
+        next.push(edited);
         placed = true;
       }
       continue;

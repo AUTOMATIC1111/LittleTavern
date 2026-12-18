@@ -901,6 +901,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
   let role = 'assistant';
   let text = '';
   let reasoning = '';
+  let reasoningBlocks = [];
   let reasoningSegments = [];
   let imagesPending = messageImageUrls(message, imageUrls).length > 0;
 
@@ -913,6 +914,9 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
       mapped.name = messageRole === 'user' ? userName : (lastCharacter?.name || currentSpeaker.name);
     }
     if (reasoning && messageRole === 'assistant') mapped.reasoning_content = reasoning;
+    if (reasoningBlocks.length > 0 && messageRole === 'assistant') {
+      mapped.reasoning_blocks = reasoningBlocks.map(block => ({ text: block.text, signature: block.signature }));
+    }
     if (toolCalls) {
       mapped.tool_calls = toolCalls;
       for (const segment of reasoningSegments) segment.sent = true;
@@ -921,6 +925,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     text = '';
     if (messageRole === 'assistant') {
       reasoning = '';
+      reasoningBlocks = [];
       reasoningSegments = [];
     }
   };
@@ -943,9 +948,14 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
 
     if (part.type === 'reasoning') {
       const value = String(part.text ?? '');
-      if (!value.trim()) continue;
+      const signature = typeof part.signature === 'string' && part.signature ? part.signature : '';
+      if (!value.trim()) {
+        if (signature) reasoningBlocks.push({ text: value, signature });
+        continue;
+      }
       const replaced = substituteAs(value, lastCharacter.name || name, userName, run);
       reasoning = reasoning ? `${reasoning}\n\n${replaced}` : replaced;
+      if (signature) reasoningBlocks.push({ text: value, signature });
       const segment = { category: 'reasoning', text: replaced };
       reasoningSegments.push(segment);
       segments.push(segment);

@@ -34,6 +34,7 @@ export async function runGenerationRounds(options) {
     maxRounds = coreDefault('maxToolRounds'),
     onText,
     onReasoning,
+    onReasoningSignature,
     onToolPending,
     onToolPart,
     onToolLimit,
@@ -106,6 +107,7 @@ export async function runGenerationRounds(options) {
 
   while (true) {
     const pendingCalls = new Map();
+    const reasoningBlocks = new Map();
     let roundText = '';
     let roundReasoning = '';
     let roundUsage = null;
@@ -123,8 +125,28 @@ export async function runGenerationRounds(options) {
         }
         if (event.type === 'reasoning') {
           resetPromptProgress();
+          const blockIndex = Number.isInteger(event.block) ? event.block : null;
+          const blockKey = blockIndex ?? 0;
+          let block = reasoningBlocks.get(blockKey);
+          if (!block) {
+            block = { text: '', signature: '' };
+            reasoningBlocks.set(blockKey, block);
+          }
+          block.text += event.text;
           roundReasoning += event.text;
-          onReasoning?.(event.text);
+          onReasoning?.(event.text, blockIndex);
+          return;
+        }
+        if (event.type === 'reasoning_signature') {
+          const blockIndex = Number.isInteger(event.block) ? event.block : null;
+          const blockKey = blockIndex ?? 0;
+          let block = reasoningBlocks.get(blockKey);
+          if (!block) {
+            block = { text: '', signature: '' };
+            reasoningBlocks.set(blockKey, block);
+          }
+          block.signature += event.signature;
+          onReasoningSignature?.(event.signature, blockIndex);
           return;
         }
         if (event.type === 'progress') {
@@ -250,6 +272,11 @@ export async function runGenerationRounds(options) {
       }))
     };
     if (roundReasoning.trim()) assistantMessage.reasoning_content = roundReasoning;
+    const signedBlocks = [...reasoningBlocks.entries()]
+      .filter(([, block]) => block.signature)
+      .sort(([left], [right]) => left - right)
+      .map(([, block]) => ({ text: block.text, signature: block.signature }));
+    if (signedBlocks.length > 0) assistantMessage.reasoning_blocks = signedBlocks;
     conversation.push(assistantMessage);
 
     for (const call of calls) {

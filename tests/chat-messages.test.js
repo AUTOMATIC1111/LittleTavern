@@ -44,7 +44,8 @@ test('collects, adds, and removes message images', () => {
 test('cleans streaming parts and keeps only storable data', () => {
   const data = { query: 'ivy' };
   const parts = cleanParts([
-    { type: 'reasoning', text: 'Think.', pending: true, blocks: ['ignored'] },
+    { type: 'reasoning', text: 'Think.', signature: 'sig-1', pending: true, blocks: ['ignored'] },
+    { type: 'reasoning', text: '', signature: 'sig-empty' },
     { type: 'text', text: '' },
     { type: 'unknown', text: 'Ignored.' },
     {
@@ -63,7 +64,8 @@ test('cleans streaming parts and keeps only storable data', () => {
   ]);
 
   assert.deepEqual(parts, [
-    { type: 'reasoning', text: 'Think.' },
+    { type: 'reasoning', text: 'Think.', signature: 'sig-1' },
+    { type: 'reasoning', text: '', signature: 'sig-empty' },
     {
       type: 'tool',
       callId: 'call_1',
@@ -94,6 +96,14 @@ test('decides when parts must be stored separately', () => {
     { type: 'reasoning', text: 'One.' },
     { type: 'text', text: 'Two.' }
   ]), false);
+  assert.equal(needsStoredParts([
+    { type: 'reasoning', text: 'One.', signature: 'sig-1' },
+    { type: 'text', text: 'Two.' }
+  ]), true);
+  assert.equal(needsStoredParts([
+    { type: 'reasoning', text: '', signature: 'sig-empty' },
+    { type: 'text', text: 'Two.' }
+  ]), true);
   assert.equal(needsStoredParts([
     { type: 'text', text: 'One.', pending: true }
   ]), false);

@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { fetchJson, fetchOpenAiModels } from '../../lib/model-catalog.js';
+import {
+  anthropicEndpoint,
+  applyAnthropicHeaders,
+  buildAnthropicBody,
+  translateAnthropicResponse
+} from '../../lib/anthropic.js';
 
 const DEFAULT_BASE_URL = 'https://opencode.ai/inference/go/openai/v1';
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+const catalogCache = new Map();
 
 const requestParameters = [
   { name: 'temperature', label: 'Temperature', type: 'number', group: 'Sampling', min: 0, max: 2, step: 0.01, description: 'Controls randomness. Higher values are more random.' },
@@ -64,6 +72,58 @@ function normalizeModel(item) {
   };
 }
 
+function catalogKey(config) {
+  return `${config.baseUrl || DEFAULT_BASE_URL}|${config.apiKey ?? ''}`;
+}
+
+function rememberCatalog(config, items) {
+  const byId = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    if (typeof item.id === 'string' && item.id) byId.set(item.id, item);
+  }
+  catalogCache.set(catalogKey(config), { at: Date.now(), byId });
+  return byId;
+}
+
+function cachedCatalog(config) {
+  const entry = catalogCache.get(catalogKey(config));
+  if (!entry) return null;
+  if (Date.now() - entry.at > CATALOG_TTL_MS) return null;
+  return entry.byId;
+}
+
+async function catalogForRequest(config, fetchImpl, signal) {
+  const cached = cachedCatalog(config);
+  if (cached) return cached;
+  const items = await fetchOpenAiModels({
+    baseUrl: config.baseUrl || DEFAULT_BASE_URL,
+    apiKey: config.apiKey || undefined,
+    fetchImpl,
+    signal
+  });
+  return rememberCatalog(config, items);
+}
+
+function usesMessagesApi(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  if (item.recommended_api === 'messages') return true;
+  const api = item.api && typeof item.api === 'object' && !Array.isArray(item.api) ? item.api : null;
+  return Boolean(api?.messages) && !api?.['chat-completions'];
+}
+
+function messagesBaseUrl(config, item) {
+  const declared = typeof item?.api?.messages?.base_url === 'string' ? item.api.messages.base_url.trim() : '';
+  if (declared) return declared;
+  const url = new URL(config.baseUrl || DEFAULT_BASE_URL);
+  url.pathname = url.pathname.replace(/\/+$/, '');
+  if (/\/openai\/v1$/.test(url.pathname)) url.pathname = url.pathname.replace(/\/openai\/v1$/, '/anthropic/v1');
+  else if (!/\/anthropic\/v1$/.test(url.pathname)) url.pathname = `${url.pathname}/anthropic/v1`;
+  url.search = '';
+  url.hash = '';
+  return url.toString().replace(/\/+$/, '');
+}
+
 async function listModels({ config, fetchImpl, signal }) {
   const items = await fetchOpenAiModels({
     baseUrl: config.baseUrl || DEFAULT_BASE_URL,
@@ -71,6 +131,7 @@ async function listModels({ config, fetchImpl, signal }) {
     fetchImpl,
     signal
   });
+  rememberCatalog(config, items);
   return items.map(normalizeModel).filter(Boolean);
 }
 
@@ -193,6 +254,20 @@ function sessionId(messages) {
   return `tavern-${createHash('sha256').update(source).digest('hex').slice(0, 32)}`;
 }
 
+function openAiBody(body) {
+  const messages = Array.isArray(body.messages) ? body.messages : null;
+  if (!messages || !messages.some(message => message && typeof message === 'object' && 'reasoning_blocks' in message)) return body;
+  return {
+    ...body,
+    messages: messages.map(message => {
+      if (!message || typeof message !== 'object' || !('reasoning_blocks' in message)) return message;
+      const next = { ...message };
+      delete next.reasoning_blocks;
+      return next;
+    })
+  };
+}
+
 function requestHeaders({ messages }) {
   return {
     'User-Agent': 'LittleTavern/0.1.0',
@@ -200,10 +275,45 @@ function requestHeaders({ messages }) {
   };
 }
 
+async function request({ config, model, url, headers, body, fetchImpl, signal }) {
+  let catalogItem = null;
+  try {
+    const catalog = await catalogForRequest(config, fetchImpl, signal);
+    catalogItem = catalog.get(model) || null;
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+  }
+
+  if (usesMessagesApi(catalogItem)) {
+    const defaultMaxTokens = Number.isFinite(catalogItem?.limit?.output) && catalogItem.limit.output > 0
+      ? catalogItem.limit.output
+      : undefined;
+    const converted = buildAnthropicBody(body, { defaultMaxTokens });
+    const targetUrl = anthropicEndpoint(messagesBaseUrl(config, catalogItem), 'messages');
+    applyAnthropicHeaders(headers, config);
+    const upstream = await fetchImpl(targetUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(converted),
+      signal,
+      redirect: 'error'
+    });
+    return translateAnthropicResponse(upstream, config.defaultModel || model);
+  }
+
+  return fetchImpl(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(openAiBody(body)),
+    signal,
+    redirect: 'error'
+  });
+}
+
 export default {
   id: 'opencode-go',
   name: 'OpenCode Go',
-  description: 'OpenCode Go subscription over its OpenAI-compatible API.',
+  description: 'OpenCode Go subscription over its OpenAI-compatible and Anthropic Messages APIs.',
   reasoningField: 'reasoning_content',
   reasoningPlacement: 'trailing',
   defaultBaseUrl: DEFAULT_BASE_URL,
@@ -212,8 +322,10 @@ export default {
   supportsModelListing: true,
   supportsLogprobs: false,
   requiresApiKey: true,
+  reasoningSignatures: true,
   requestParameters,
   listModels,
   countTokens,
-  requestHeaders
+  requestHeaders,
+  request
 };

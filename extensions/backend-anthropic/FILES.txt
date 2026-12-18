@@ -1,0 +1,4 @@
+backend.js: Anthropic backend type over shared lib/anthropic.js helpers, request parameters, OpenCode session header option, and signed thinking replay
+manifest.json: extension manifest
+FILES.txt: local file index for this extension
+backend.test.js: Anthropic request conversion and signed reasoning replay, signature-only stream translation, OpenCode session headers, token counting, and model listing tests

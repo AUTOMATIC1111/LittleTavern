@@ -518,6 +518,149 @@ test('sends OpenCode Go session headers with stable conversation ids', async () 
   assert.notEqual(other['x-opencode-session'], first['x-opencode-session']);
 });
 
+test('routes OpenCode Go messages models through the Anthropic endpoint', async () => {
+  const goUser = { handle: 'opencode-messages-user' };
+  await providers.saveProvider(goUser, 'go-native', {
+    type: 'opencode-go',
+    baseUrl: 'https://opencode.test/inference/go/openai/v1',
+    apiKey: 'go-secret',
+    defaultModel: 'claude-haiku-5-5',
+    makeDefault: true
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url, headers: options.headers, body });
+    if (url.endsWith('/models')) {
+      return jsonResponse({
+        data: [
+          {
+            id: 'claude-haiku-5-5',
+            name: 'Claude Haiku 5.5',
+            recommended_api: 'messages',
+            limit: { context: 1000000, output: 128000 },
+            api: {
+              messages: { base_url: 'https://opencode.test/inference/go/anthropic/v1' }
+            }
+          },
+          {
+            id: 'deepseek-v4.1-flash',
+            name: 'DeepSeek V4.1 Flash',
+            recommended_api: 'chat-completions',
+            api: {
+              'chat-completions': { base_url: 'https://opencode.test/inference/go/openai/v1' }
+            }
+          }
+        ]
+      });
+    }
+    if (url.endsWith('/anthropic/v1/messages')) {
+      const events = [
+        {
+          type: 'message_start',
+          message: {
+            id: 'msg_go_native',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-haiku-5-5',
+            content: [],
+            usage: { input_tokens: 10, output_tokens: 0 }
+          }
+        },
+        { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig-go' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Hi there' } },
+        { type: 'content_block_stop', index: 1 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } },
+        { type: 'message_stop' }
+      ];
+      return new Response(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' }
+      });
+    }
+    if (url.endsWith('/chat/completions')) {
+      return jsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'Deep reply' }, finish_reason: 'stop' }]
+      });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const listed = await providers.listProviderModels(goUser, 'go-native', {}, { fetch: fakeFetch });
+  assert.deepEqual(listed.models.map(model => model.id), ['claude-haiku-5-5', 'deepseek-v4.1-flash']);
+
+  const claudeMessages = [
+    { role: 'user', content: 'Earlier question.' },
+    {
+      role: 'assistant',
+      content: 'Earlier answer.',
+      reasoning_content: 'Earlier thought.',
+      reasoning_blocks: [{ text: '', signature: 'sig-history' }]
+    },
+    { role: 'user', content: 'Hi.' }
+  ];
+  const claudeEvents = [];
+  for await (const event of providers.streamGenerate(goUser, {
+    provider: 'go-native',
+    model: 'claude-haiku-5-5',
+    params: { reasoning_effort: 'high' },
+    messages: claudeMessages
+  }, { fetch: fakeFetch })) {
+    claudeEvents.push(event);
+  }
+
+  const anthropicCall = calls.find(call => call.url.endsWith('/anthropic/v1/messages'));
+  assert.ok(anthropicCall);
+  assert.equal(anthropicCall.url, 'https://opencode.test/inference/go/anthropic/v1/messages');
+  assert.equal(anthropicCall.headers['x-api-key'], 'go-secret');
+  assert.equal(anthropicCall.headers['anthropic-version'], '2023-06-01');
+  assert.equal(anthropicCall.headers.Authorization, undefined);
+  assert.match(anthropicCall.headers['x-opencode-session'], /^tavern-[0-9a-f]{32}$/);
+  assert.equal(anthropicCall.body.model, 'claude-haiku-5-5');
+  assert.equal(anthropicCall.body.max_tokens, 128000);
+  assert.deepEqual(anthropicCall.body.output_config, { effort: 'high' });
+  assert.deepEqual(anthropicCall.body.messages[1], {
+    role: 'assistant',
+    content: [
+      { type: 'thinking', thinking: '', signature: 'sig-history' },
+      { type: 'text', text: 'Earlier answer.' }
+    ]
+  });
+  assert.deepEqual(anthropicCall.body.messages[2], {
+    role: 'user',
+    content: [{ type: 'text', text: 'Hi.' }]
+  });
+  assert.deepEqual(
+    claudeEvents.filter(event => event.type === 'reasoning_signature'),
+    [{ type: 'reasoning_signature', signature: 'sig-go', block: 0 }]
+  );
+  assert.equal(claudeEvents.filter(event => event.type === 'delta').map(event => event.text).join(''), 'Hi there');
+
+  const deepEvents = [];
+  for await (const event of providers.streamGenerate(goUser, {
+    provider: 'go-native',
+    model: 'deepseek-v4.1-flash',
+    messages: claudeMessages
+  }, { fetch: fakeFetch })) {
+    deepEvents.push(event);
+  }
+
+  const openAiCall = calls.find(call => call.url.endsWith('/chat/completions'));
+  assert.ok(openAiCall);
+  assert.equal(openAiCall.url, 'https://opencode.test/inference/go/openai/v1/chat/completions');
+  assert.equal(openAiCall.headers.Authorization, 'Bearer go-secret');
+  assert.equal(openAiCall.headers['x-api-key'], undefined);
+  assert.equal(openAiCall.body.model, 'deepseek-v4.1-flash');
+  assert.equal(openAiCall.body.messages[1].reasoning_content, 'Earlier thought.');
+  assert.equal(openAiCall.body.messages[1].reasoning_blocks, undefined);
+  assert.equal(deepEvents.filter(event => event.type === 'delta').map(event => event.text).join(''), 'Deep reply');
+  assert.equal(calls.filter(call => call.url.endsWith('/models')).length, 1);
+});
+
 test('makes the OpenCode Go connection test request without a saved API key', async () => {
   const keylessUser = { handle: 'opencode-keyless-user' };
   await providers.saveProvider(keylessUser, 'go', {

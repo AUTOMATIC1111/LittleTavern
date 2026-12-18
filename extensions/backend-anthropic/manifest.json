@@ -1,0 +1,5 @@
+{
+  "name": "Anthropic backend",
+  "version": "1.0.0",
+  "description": "Backend type for Anthropic Messages API endpoints."
+}
