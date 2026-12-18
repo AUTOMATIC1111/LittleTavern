@@ -2,6 +2,13 @@
   "name": "Tarot",
   "version": "1.0.0",
   "description": "A 78-card tarot deck for the model to draw from and shuffle, with selectable card art styles.",
+  "assets": {
+    "default.zip": {
+      "url": "https://github.com/user-attachments/files/36526842/tarot.zip",
+      "sha256": "c1eff72b3443512d508a1ec5dfe154b4b62acbc647fc9928d99e6c06be1f3821",
+      "bytes": 4445056
+    }
+  },
   "fonts": [
     {
       "family": "Cinzel",
