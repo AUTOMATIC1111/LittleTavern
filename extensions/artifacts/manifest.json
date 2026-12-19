@@ -2,6 +2,13 @@
   "name": "Artifacts",
   "version": "1.2.9",
   "description": "In-world objects such as receipts, notes, signs, screens, tags, and tickets, with a catalog of themed CSS skins.",
+  "assets": {
+    "artifacts.zip": {
+      "url": "https://github.com/user-attachments/files/36594715/artifacts.zip",
+      "sha256": "6f5c873464dace0df404676f45a12659b5ca93adf8dfd7068900527b07589d9d",
+      "bytes": 1719795
+    }
+  },
   "fonts": [
     {
       "family": "Caveat",

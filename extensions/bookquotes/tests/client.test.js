@@ -19,6 +19,7 @@ import {
   MAX_TOTAL_WORDS,
   MIN_COUNT,
   MIN_TOTAL_WORDS,
+  PANEL_TEMPLATE,
   buildPassageBlock,
   cleanPassageText,
   guardMacroText,
@@ -58,6 +59,14 @@ test('normalizes authors and the shared word budget', () => {
   assert.equal(normalizeBookquotesSettings({ wordsTotal: MAX_TOTAL_WORDS + 50 }).wordsTotal, MAX_TOTAL_WORDS);
   assert.equal(normalizeBookquotesSettings({ count: MIN_COUNT - 5 }).count, MIN_COUNT);
   assert.equal(normalizeBookquotesSettings({ words: 120, count: 2 }).wordsTotal, 240);
+});
+
+test('guides users to add their own book files or archives', () => {
+  assert.match(PANEL_TEMPLATE, /To add your own books, use <code class="bookquotes-path">\{\{ state\.root \|\| 'extensions\/bookquotes\/books' \}\}<\/code>/);
+  assert.match(PANEL_TEMPLATE, /<code>\.txt<\/code> files in one folder per author/);
+  assert.match(PANEL_TEMPLATE, /<code>\.zip<\/code> archive with <code>Author\/Book\.txt<\/code> entries/);
+  assert.match(PANEL_TEMPLATE, /class="btn btn-ghost btn-sm" @click="clearAuthors">Clear</);
+  assert.match(PANEL_TEMPLATE, /class="btn btn-ghost btn-sm" :disabled="state\.loading" @click="reload">/);
 });
 
 test('wraps every passage with the configured text and strips stray tags', () => {

@@ -720,6 +720,20 @@ test('deletes user entries while keeping files and reuses the directory when the
   });
 });
 
+test('creates only the profile directories that are used', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Profile Layout' } });
+    assert.equal(created.status, 201);
+    const root = path.join(server.storage, 'users', created.json.user.handle);
+    const entries = await fs.readdir(root, { withFileTypes: true });
+    assert.deepEqual(
+      entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort(),
+      ['backups', 'characters', 'instruct']
+    );
+    assert.equal(entries.some(entry => entry.name === 'group chats'), false);
+  });
+});
+
 test('gives new profiles the forest treehouse background by default', async () => {
   await withServer(async server => {
     const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Fresh' } });

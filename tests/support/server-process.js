@@ -8,6 +8,8 @@ const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export async function spawnServerProcess(options = {}) {
   const storage = options.storage || await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-server-'));
+  const createdCache = !options.cache && !options.env?.TAVERN_CACHE;
+  const cache = options.cache || options.env?.TAVERN_CACHE || await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-cache-'));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: projectRoot,
     env: {
@@ -15,6 +17,7 @@ export async function spawnServerProcess(options = {}) {
       HOST: '127.0.0.1',
       PORT: '0',
       TAVERN_STORAGE: storage,
+      TAVERN_CACHE: cache,
       TAVERN_NO_ASSET_DOWNLOADS: '1',
       ...(options.env || {})
     },
@@ -77,6 +80,7 @@ export async function spawnServerProcess(options = {}) {
       child.stderr.destroy();
       child.unref();
       if (server.createdStorage) await fs.rm(storage, { recursive: true, force: true });
+      if (createdCache) await fs.rm(cache, { recursive: true, force: true });
     }
   };
   return server;

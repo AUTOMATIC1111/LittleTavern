@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetDownloadsDisabled } from '../../lib/asset-cache.js';
 import { readZipEntry } from '../../lib/zip.js';
 import {
   createBookPicker,
@@ -18,6 +19,7 @@ import {
 const BOOKS_ROOT = process.env.TAVERN_BOOKQUOTES_BOOKS
   ? path.resolve(process.env.TAVERN_BOOKQUOTES_BOOKS)
   : fileURLToPath(new URL('./books/', import.meta.url));
+const ASSET_NAME = 'books.zip';
 const SCAN_TTL_MS = 10000;
 const BOOK_CACHE_LIMIT = 24;
 const BOOK_CACHE_BYTES = 64 * 1024 * 1024;
@@ -35,23 +37,39 @@ function httpError(status, message) {
   return error;
 }
 
-async function authorsFor(root, refresh) {
-  const cached = scanCache.get(root);
+function scanKey(root, options) {
+  return `${root}\u0000${typeof options?.archive === 'string' ? options.archive : ''}`;
+}
+
+async function booksOptions(context) {
+  const options = { ...(context.booksOptions || {}) };
+  if (typeof context.asset !== 'function' || options.archive) return options;
+  try {
+    options.archive = await context.asset(ASSET_NAME);
+  } catch (error) {
+    if (!assetDownloadsDisabled()) console.error(`Failed to prepare books: ${error.message}`);
+  }
+  return options;
+}
+
+async function authorsFor(root, refresh, options) {
+  const key = scanKey(root, options);
+  const cached = scanCache.get(key);
   if (!refresh && cached && Date.now() - cached.at < SCAN_TTL_MS) return cached.authors;
-  if (!refresh && scanRequests.has(root)) return scanRequests.get(root);
-  const generation = (scanGeneration.get(root) || 0) + 1;
-  scanGeneration.set(root, generation);
-  const request = scanBooks(root).then(authors => {
-    if (scanGeneration.get(root) === generation) {
-      scanCache.set(root, { at: Date.now(), authors });
+  if (!refresh && scanRequests.has(key)) return scanRequests.get(key);
+  const generation = (scanGeneration.get(key) || 0) + 1;
+  scanGeneration.set(key, generation);
+  const request = scanBooks(root, options).then(authors => {
+    if (scanGeneration.get(key) === generation) {
+      scanCache.set(key, { at: Date.now(), authors });
     }
     return authors;
   });
-  scanRequests.set(root, request);
+  scanRequests.set(key, request);
   try {
     return await request;
   } finally {
-    if (scanRequests.get(root) === request) scanRequests.delete(root);
+    if (scanRequests.get(key) === request) scanRequests.delete(key);
   }
 }
 
@@ -153,7 +171,8 @@ async function handle(context) {
   const root = BOOKS_ROOT;
 
   if (method === 'GET' && routePath === '/authors') {
-    const authors = await authorsFor(root, query.get('refresh') === '1');
+    const options = await booksOptions(context);
+    const authors = await authorsFor(root, query.get('refresh') === '1', options);
     return {
       json: {
         root,
@@ -167,7 +186,8 @@ async function handle(context) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw httpError(400, 'Expected a JSON object');
     }
-    const authors = await authorsFor(root, false);
+    const options = await booksOptions(context);
+    const authors = await authorsFor(root, false, options);
     const selected = normalizeAuthors(body.authors, authors);
     if (selected.length === 0) throw httpError(400, 'Select at least one author');
     const count = normalizePassageCount(body.count);

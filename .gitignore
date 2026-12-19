@@ -8,6 +8,7 @@ storage/
 !/extensions/thirdparty/.gitkeep
 /extensions/backgrounds/backgrounds/
 /extensions/artifacts/objects/
+/extensions/bookquotes/books/
 **/desktop/*.exe
 /dist/
 /env

@@ -105,7 +105,7 @@ support/browser-environment.js: fake browser globals, fetch route registry, and 
 support/chat-fixture.js: shared chat harness state and save route fixtures
 support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper
 support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
-support/server-process.js: child server startup, health wait, output capture, shutdown helper, and per-file shared server pool with fresh-server flag support
+support/server-process.js: child server startup, health wait, output capture, isolated cache directory, shutdown helper, and per-file shared server pool with fresh-server flag support
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
 support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests

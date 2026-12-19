@@ -105,23 +105,44 @@ function zipBookEntry(entry, archive) {
   };
 }
 
-export async function scanBooks(root) {
+async function scanArchive(archive, addBook) {
+  let zipEntries;
+  try {
+    zipEntries = await readZipEntries(archive);
+  } catch (error) {
+    console.warn(`Skipping books archive ${path.basename(archive)}: ${error.message}`);
+    return;
+  }
+  for (const zipEntry of zipEntries) {
+    const parsed = zipBookEntry(zipEntry, archive);
+    if (parsed) addBook(parsed.author, parsed.book);
+  }
+}
+
+export async function scanBooks(root, options = {}) {
+  const archive = typeof options?.archive === 'string' && options.archive
+    ? path.resolve(options.archive)
+    : '';
   let entries;
   try {
     entries = await fs.readdir(root, { withFileTypes: true });
   } catch (error) {
-    if (error.code === 'ENOENT') {
+    if (error.code === 'ENOENT' && archive) {
+      entries = [];
+    } else if (error.code === 'ENOENT') {
       const missing = new Error(`Books directory not found: ${root}`);
       missing.status = 404;
       throw missing;
+    } else {
+      throw error;
     }
-    throw error;
   }
   const authors = new Map();
   const addBook = (author, book) => {
     if (!authors.has(author)) authors.set(author, []);
     authors.get(author).push(book);
   };
+  const localArchives = new Set();
   await Promise.all(entries.map(async entry => {
     if (entry.name.startsWith('.')) return;
     if (entry.isDirectory()) {
@@ -142,19 +163,12 @@ export async function scanBooks(root) {
       return;
     }
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) return;
-    const archive = path.join(root, entry.name);
-    let zipEntries;
-    try {
-      zipEntries = await readZipEntries(archive);
-    } catch (error) {
-      console.warn(`Skipping books archive ${entry.name}: ${error.message}`);
-      return;
-    }
-    for (const zipEntry of zipEntries) {
-      const parsed = zipBookEntry(zipEntry, archive);
-      if (parsed) addBook(parsed.author, parsed.book);
-    }
+    localArchives.add(entry.name.toLowerCase());
+    await scanArchive(path.join(root, entry.name), addBook);
   }));
+  if (archive && !localArchives.has(path.basename(archive).toLowerCase())) {
+    await scanArchive(archive, addBook);
+  }
   const sourceKey = book => (book.archive ? `${book.archive}\u0000${book.entry.name}` : book.path);
   return [...authors.entries()]
     .map(([name, books]) => ({

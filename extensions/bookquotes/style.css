@@ -141,6 +141,26 @@
   overflow-wrap: anywhere;
 }
 
+.bookquotes-guide {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.bookquotes-guide code {
+  padding: 0.04rem 0.24rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .bookquotes-actions {
   display: flex;
   align-items: center;

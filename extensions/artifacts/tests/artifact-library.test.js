@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeZip } from '../../../tests/support/zip.js';
 import { getArtifactCatalog, readArtifactLibrary } from '../library.js';
-import { matchesEtag } from '../server.js';
+import handle, { matchesEtag } from '../server.js';
 
 async function write(root, name, text) {
   const target = path.join(root, name);
@@ -196,6 +196,94 @@ test('loads artifact sources from zip archives', async () => {
     assert.equal(library.warnings.length, 0);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('reads the downloaded archive asset with the local source folder', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'artifact-asset-'));
+  const root = path.join(base, 'objects');
+  const archive = path.join(base, 'artifacts.zip');
+  try {
+    await write(root, 'default/receipt.txt', [
+      '/* .receipt-a: receipt; thermal */',
+      '.artifact.receipt-a { color: blue; }'
+    ].join('\n'));
+    await fs.writeFile(archive, makeZip([
+      {
+        name: 'default/receipt.txt',
+        data: [
+          '/* Object: receipt; family=Print & paper ephemera; desc=Purchase slip; alias=thermal receipt */',
+          '/* .receipt-a: receipt; thermal */',
+          '.artifact.receipt-a { color: red; }'
+        ].join('\n'),
+        deflate: true
+      },
+      {
+        name: 'default/note.txt',
+        data: [
+          '/* Object: note; family=Print & paper ephemera; fallback=1 */',
+          '/* .note-a: note; white */',
+          '.artifact.note-a { color: black; }'
+        ].join('\n')
+      }
+    ]));
+
+    const library = await readArtifactLibrary({ root, archive });
+    assert.deepEqual(library.objects.map(object => object.id), ['note', 'receipt']);
+    assert.deepEqual(library.objects.find(object => object.id === 'receipt').aliases, ['thermal receipt']);
+    assert.equal(library.objects.find(object => object.id === 'note').fallback, true);
+    assert.deepEqual(library.skins.map(skin => skin.className), ['note-a', 'receipt-a']);
+    assert.match(library.skins.find(skin => skin.className === 'receipt-a').css, /blue/);
+    assert.equal(library.warnings.length, 0);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('serves the catalog and skins from the downloaded archive asset', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'artifact-server-asset-'));
+  const root = path.join(base, 'objects');
+  const archive = path.join(base, 'artifacts.zip');
+  try {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(archive, makeZip([
+      {
+        name: 'default/receipt.txt',
+        data: [
+          '/* Object: receipt; family=Print & paper ephemera; desc=Purchase slip */',
+          '/* .receipt-a: receipt; thermal */',
+          '.artifact.receipt-a { color: red; }'
+        ].join('\n')
+      }
+    ]));
+
+    const asset = async name => {
+      assert.equal(name, 'artifacts.zip');
+      return archive;
+    };
+    const request = { headers: {} };
+    const listed = await handle({
+      method: 'GET',
+      path: '/catalog',
+      request,
+      asset,
+      catalogOptions: { root }
+    });
+    const summary = JSON.parse(listed.body.toString('utf8'));
+    assert.deepEqual(summary.objects.map(object => object.id), ['receipt']);
+    assert.deepEqual(summary.tags, ['thermal']);
+
+    const skins = await handle({
+      method: 'GET',
+      path: '/skins',
+      request,
+      asset,
+      catalogOptions: { root }
+    });
+    const payload = JSON.parse(skins.body.toString('utf8'));
+    assert.deepEqual(payload.skins.map(skin => skin.className), ['receipt-a']);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
   }
 });
 

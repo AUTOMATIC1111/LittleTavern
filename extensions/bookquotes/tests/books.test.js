@@ -128,6 +128,92 @@ test('scans author folders for text books', async () => {
   }
 });
 
+test('scans the downloaded archive when the books directory is missing', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-asset-'));
+  const root = path.join(base, 'books');
+  const archive = path.join(base, 'books.zip');
+  try {
+    await fs.writeFile(archive, makeZip([
+      { name: 'Jane Austen/Pride and Prejudice.txt', data: 'prose', deflate: true },
+      { name: 'Charles Dickens/A Tale of Two Cities.txt', data: 'prose' }
+    ]));
+    const authors = await scanBooks(root, { archive });
+    assert.deepEqual(authors.map(author => author.name), ['Charles Dickens', 'Jane Austen']);
+    assert.deepEqual(authors[1].books.map(book => book.title), ['Pride and Prejudice']);
+    assert.equal(authors[1].books[0].archive, archive);
+    assert.equal(authors[1].books[0].entry.name, 'Jane Austen/Pride and Prejudice.txt');
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('lets a local archive with the asset name take precedence', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-local-'));
+  const root = path.join(base, 'books');
+  const archive = path.join(base, 'cache', 'books.zip');
+  try {
+    await fs.mkdir(root, { recursive: true });
+    await fs.mkdir(path.dirname(archive), { recursive: true });
+    await fs.writeFile(path.join(root, 'books.zip'), makeZip([
+      { name: 'Local Author/Own Book.txt', data: 'prose' }
+    ]));
+    await fs.writeFile(archive, makeZip([
+      { name: 'Downloaded Author/Bundled Book.txt', data: 'prose' }
+    ]));
+    const authors = await scanBooks(root, { archive });
+    assert.deepEqual(authors.map(author => author.name), ['Local Author']);
+    assert.equal(authors[0].books[0].archive, path.join(root, 'books.zip'));
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('serves authors and passages from the injected asset archive', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-server-'));
+  const root = path.join(base, 'books');
+  const archive = path.join(base, 'books.zip');
+  const lines = Array.from({ length: 20 }, (_, index) => (
+    `line${index} ${Array.from({ length: 20 }, (_, word) => `word${index}_${word}`).join(' ')}`
+  ));
+  const previous = process.env.TAVERN_BOOKQUOTES_BOOKS;
+  process.env.TAVERN_BOOKQUOTES_BOOKS = root;
+  try {
+    await fs.writeFile(archive, makeZip([
+      { name: 'Archive Author/Downloaded Book.txt', data: lines.join('\n') }
+    ]));
+    const moduleUrl = new URL('../server.js', import.meta.url);
+    moduleUrl.search = `?asset=${Date.now()}`;
+    const { default: handle } = await import(moduleUrl.href);
+    const authors = await handle({
+      method: 'GET',
+      path: '/authors',
+      query: new URLSearchParams(),
+      booksOptions: { archive }
+    });
+    assert.equal(authors.json.root, root);
+    assert.deepEqual(authors.json.authors, [{ name: 'Archive Author', books: 1 }]);
+    const passages = await handle({
+      method: 'POST',
+      path: '/passages',
+      booksOptions: { archive },
+      readJson: async () => ({
+        authors: ['Archive Author'],
+        count: 1,
+        words: 40,
+        booksPerAuthor: 0,
+        skipPercent: 0
+      })
+    });
+    assert.equal(passages.json.passages.length, 1);
+    assert.equal(passages.json.passages[0].title, 'Downloaded Book');
+    assert.equal(passages.json.passages[0].author, 'Archive Author');
+  } finally {
+    if (previous === undefined) delete process.env.TAVERN_BOOKQUOTES_BOOKS;
+    else process.env.TAVERN_BOOKQUOTES_BOOKS = previous;
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
 test('scans zip archives for author book sources', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bookquotes-'));
   try {

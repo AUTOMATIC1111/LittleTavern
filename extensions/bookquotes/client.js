@@ -57,8 +57,8 @@ export const PANEL_TEMPLATE = `
           <header class="bookquotes-authors-head">
             <span class="bookquotes-title">Authors</span>
             <span class="spacer"></span>
-            <button v-if="selectedAuthors.length" type="button" class="btn-ghost btn-sm" @click="clearAuthors">Clear</button>
-            <button type="button" class="btn-ghost btn-sm" :disabled="state.loading" @click="reload">{{ state.loading ? 'Refreshing...' : 'Refresh' }}</button>
+            <button v-if="selectedAuthors.length" type="button" class="btn btn-ghost btn-sm" @click="clearAuthors">Clear</button>
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="state.loading" @click="reload">{{ state.loading ? 'Refreshing...' : 'Refresh' }}</button>
           </header>
           <div class="bookquotes-selected">
             <span class="bookquotes-selected-count">{{ selectedAuthors.length }} selected</span>
@@ -77,7 +77,7 @@ export const PANEL_TEMPLATE = `
           <input v-model="state.filter" type="search" class="bookquotes-filter" placeholder="Filter authors" aria-label="Filter authors">
           <p v-if="state.error" class="bookquotes-error">{{ state.error }}</p>
           <p v-if="state.loading && state.authors.length === 0" class="bookquotes-note">Reading books...</p>
-          <p v-else-if="!state.loading && !state.error && state.authors.length === 0" class="bookquotes-note">No author folders found{{ state.root ? ' in ' + state.root : '' }}.</p>
+          <p v-else-if="!state.loading && !state.error && state.authors.length === 0" class="bookquotes-note">No books found{{ state.root ? ' in ' + state.root : '' }}.</p>
           <p v-else-if="state.authors.length > 0 && filteredAuthors.length === 0" class="bookquotes-note">No authors match the filter.</p>
           <div v-if="filteredAuthors.length > 0" class="bookquotes-author-list" role="group" aria-label="Authors">
             <label
@@ -91,6 +91,11 @@ export const PANEL_TEMPLATE = `
               <span class="bookquotes-author-books">{{ author.books }}</span>
             </label>
           </div>
+          <p class="bookquotes-guide">
+            To add your own books, use <code class="bookquotes-path">{{ state.root || 'extensions/bookquotes/books' }}</code>.
+            Put <code>.txt</code> files in one folder per author (<code>Author/Book.txt</code>), or place a
+            <code>.zip</code> archive with <code>Author/Book.txt</code> entries in the books folder, then press Refresh.
+          </p>
         </section>
         <settings-fields :settings="settings" :fields="settingFields"></settings-fields>
         <div class="bookquotes-preview-section">

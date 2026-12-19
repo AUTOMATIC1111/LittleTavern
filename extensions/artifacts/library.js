@@ -31,15 +31,50 @@ const ANIMATION_KEYWORDS = new Set([
   'step-end'
 ]);
 
-async function listSourceFiles(root, warnings = null) {
+function readSourceOptions(value) {
+  if (typeof value === 'string') return { root: value, archive: null };
+  if (!value || typeof value !== 'object') return { root: ARTIFACT_SOURCE_ROOT, archive: null };
+  return {
+    root: typeof value.root === 'string' && value.root ? value.root : ARTIFACT_SOURCE_ROOT,
+    archive: typeof value.archive === 'string' && value.archive ? value.archive : null
+  };
+}
+
+async function listArchiveFiles(archive, label, warnings) {
+  let archiveEntries;
+  try {
+    archiveEntries = await readZipEntries(archive);
+  } catch (error) {
+    warnings?.push(`${label}: ${error.message}`);
+    return [];
+  }
+  const files = [];
+  for (const entry of archiveEntries) {
+    const entryPath = entry.name.replace(/\\/g, '/');
+    if (!entryPath.endsWith('.txt')) continue;
+    files.push({
+      kind: 'zip',
+      archive,
+      entry,
+      label: `${label}/${entryPath}`
+    });
+  }
+  return files;
+}
+
+async function listSourceFiles(root, warnings = null, archive = null) {
   let entries;
   try {
     entries = await fs.readdir(root, { withFileTypes: true });
   } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
+    if (error.code !== 'ENOENT') throw error;
+    entries = [];
   }
 
+  const archiveFiles = archive
+    ? await listArchiveFiles(archive, path.basename(archive), warnings)
+    : [];
+  archiveFiles.sort((left, right) => left.label.localeCompare(right.label));
   const files = [];
   const scan = async (directory, prefix, directoryEntries) => {
     for (const entry of directoryEntries) {
@@ -56,28 +91,13 @@ async function listSourceFiles(root, warnings = null) {
       } else if (entry.isFile() && entry.name.endsWith('.txt')) {
         files.push({ kind: 'file', path: target, label: relative });
       } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.zip')) {
-        let zipEntries;
-        try {
-          zipEntries = await readZipEntries(target);
-        } catch (error) {
-          warnings?.push(`${relative}: ${error.message}`);
-          continue;
-        }
-        for (const zipEntry of zipEntries) {
-          const entryPath = zipEntry.name.replace(/\\/g, '/');
-          if (!entryPath.endsWith('.txt')) continue;
-          files.push({
-            kind: 'zip',
-            archive: target,
-            entry: zipEntry,
-            label: `${relative}/${entryPath}`
-          });
-        }
+        files.push(...await listArchiveFiles(target, relative, warnings));
       }
     }
   };
   await scan(root, '', entries);
-  return files.sort((left, right) => left.label.localeCompare(right.label));
+  files.sort((left, right) => left.label.localeCompare(right.label));
+  return [...archiveFiles, ...files];
 }
 
 function tagList(value) {
@@ -384,9 +404,10 @@ function buildObjects(definitions, skins) {
   return objects;
 }
 
-export async function readArtifactLibrary(root = ARTIFACT_SOURCE_ROOT) {
+export async function readArtifactLibrary(options = {}) {
+  const { root, archive } = readSourceOptions(options);
   const warnings = [];
-  const files = await listSourceFiles(root, warnings);
+  const files = await listSourceFiles(root, warnings, archive);
   if (files.length === 0) {
     return { objects: [], skins: [], tagSynonyms: {}, warnings: [`no artifact sources under ${root}`] };
   }
@@ -448,8 +469,11 @@ function viewEtag(json) {
   return `"${createHash('sha1').update(json).digest('hex').slice(0, 16)}"`;
 }
 
-export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
-  const files = await listSourceFiles(root);
+export async function getArtifactCatalog(options = {}) {
+  const source = readSourceOptions(options);
+  const root = path.resolve(source.root);
+  const archive = source.archive ? path.resolve(source.archive) : null;
+  const files = await listSourceFiles(root, null, archive);
   const statsCache = new Map();
   const statsFor = target => {
     if (!statsCache.has(target)) {
@@ -468,9 +492,9 @@ export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
   }
   const signature = parts.join('|');
 
-  if (cache && cache.root === root && cache.signature === signature) return cache;
+  if (cache && cache.root === root && cache.archive === archive && cache.signature === signature) return cache;
 
-  const library = await readArtifactLibrary(root);
+  const library = await readArtifactLibrary({ root, archive });
   const json = JSON.stringify({ objects: library.objects, skins: library.skins, tagSynonyms: library.tagSynonyms });
   const summaryJson = JSON.stringify({
     objects: library.objects,
@@ -482,6 +506,7 @@ export async function getArtifactCatalog(root = ARTIFACT_SOURCE_ROOT) {
 
   cache = {
     root,
+    archive,
     signature,
     json,
     body: Buffer.from(json),

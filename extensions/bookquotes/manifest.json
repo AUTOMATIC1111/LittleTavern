@@ -1,5 +1,12 @@
 {
   "name": "Bookquotes",
   "version": "1.1.0",
-  "description": "Pick authors and insert random passages from their books as prose style inspiration before your message."
+  "description": "Pick authors and insert random passages from their books as prose style inspiration before your message.",
+  "assets": {
+    "books.zip": {
+      "url": "https://github.com/user-attachments/files/36595368/books.zip",
+      "sha256": "91ae76a1142c203e62c1586250a8bc020c905ef748a259e637439e457223d54b",
+      "bytes": 22782017
+    }
+  }
 }
