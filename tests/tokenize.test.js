@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approximateTokenCount, approximateTokens, approximateTokenWeight, NOT_DISPLAYABLE } from '../public/tokenize.js';
+import {
+  MODEL_MULTIPLIERS,
+  approximateTokenCount,
+  approximateTokens,
+  approximateTokenWeight,
+  matchModelProfile,
+  modelMultiplier,
+  NOT_DISPLAYABLE
+} from '../public/tokenize.js';
 
 test('splits ASCII prose into one piece per pretoken', () => {
   assert.deepEqual(approximateTokens('Hello world.'), ['Hello', ' world', '.']);
@@ -37,4 +45,18 @@ test('measures one pretoken on request', () => {
 
 test('rejects a non-string category', () => {
   assert.throws(() => approximateTokenCount('abc', 5), TypeError);
+});
+
+test('matches model profiles and applies their multipliers when a model is known', () => {
+  const text = 'The quick brown fox jumps over the lazy dog. '.repeat(20).trim();
+  assert.deepEqual(matchModelProfile('openai/gpt-oss-120b'), {
+    keyword: 'gpt-oss',
+    multiplier: MODEL_MULTIPLIERS['gpt-oss']
+  });
+  assert.equal(matchModelProfile('unknown-model'), null);
+  assert.equal(modelMultiplier('Qwen4-35B-A3B'), MODEL_MULTIPLIERS.qwen);
+  assert.equal(modelMultiplier('unknown-model'), 1);
+  assert.equal(approximateTokenCount(text).count, 200);
+  assert.equal(approximateTokenCount(text, 'en', undefined, 'gpt-oss-120b').count, 190);
+  assert.equal(approximateTokenCount(text, 'en', undefined, 'gemma-4-31b-it').count, 203);
 });

@@ -1,18 +1,20 @@
 /*
 Full pattern:
 
-'(?:[sdmt]|ll|ve|re)| ?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)|\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+
+'(?:[sdmt]|ll|ve|re)| ?@?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)|\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+
 
 Sections, in order:
 
 '(?:[sdmt]|ll|ve|re)
   English contractions: 's, 't, 're, 've, 'm, 'll, 'd. Keeps the apostrophe form together.
 
- ?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)
+ ?@?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)
   One optional leading space, then a letter chunk with the combining marks that belong to its letters.
   Taking marks along keeps scripts such as Devanagari and Tamil whole, instead of splitting every vowel sign
   into a punctuation chunk. The optional space lets a token carry the space before a word, which BPE
-  vocabularies often do. Its inner alternatives are:
+  vocabularies often do. The optional @ keeps a leading marker with the word that follows, so Objective-C
+  directives such as @end and @implementation count as one piece instead of a symbol plus a word.
+  Its inner alternatives are:
 
   (?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})
     An uppercase acronym before the last capital of that acronym. For example HTTPServer splits as HTTP + Server.
@@ -43,7 +45,7 @@ Sections, in order:
  \s+
   Any remaining whitespace, including single spaces not consumed above and newlines.
 */
-const tokenPattern = /'(?:[sdmt]|ll|ve|re)| ?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)|\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+const tokenPattern = /'(?:[sdmt]|ll|ve|re)| ?@?(?:(?:\p{Lu}\p{M}*)+(?=\p{Lu}\p{M}*\p{Ll})|\p{Lu}?\p{M}*(?:\p{Ll}\p{M}*)+|(?:\p{Lu}\p{M}*)+|[\p{L}\p{M}]+)|\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
 
 // Fraction of a token that one character costs, indexed by its UTF-8 byte width. The values come from the
 // local tokenizer runs: ASCII text packs about 7 characters into a token, 2-byte scripts about 3, 3-byte
@@ -71,67 +73,92 @@ const cjkPattern = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
 // the 90th percentile of |actual - count| / count across the category's sampled lines and distinct local
 // tokenizer runs; total is the default.
 export const TOKEN_UNCERTAINTY = {
-	total: 0.4,
-	code: 0.25,
-	lang: 0.571,
-	ar: 0.367,
-	bn: 1.158,
-	de: 0.4,
-	emoji: 0.625,
-	en: 0.118,
-	es: 0.296,
-	fa: 0.176,
-	fr: 0.273,
-	he: 1.083,
-	hi: 1.114,
-	id: 0.692,
-	it: 0.526,
-	ja: 0.214,
-	ko: 0.222,
-	nl: 0.556,
-	noise: 0.282,
-	pl: 0.72,
-	pt: 0.167,
-	ru: 0.325,
-	ta: 2.15,
-	th: 1.614,
-	tr: 0.471,
-	uk: 0.294,
-	vi: 0.452,
-	zh: 0.351,
-	batch: 0.214,
-	c: 0.275,
-	cmake: 0.194,
-	config: 0.364,
-	cpp: 0.235,
-	csharp: 0.25,
-	css: 0.2,
-	cuda: 0.152,
-	gbnf: 0.25,
-	glsl: 0.357,
-	html: 0.2,
-	javascript: 0.19,
-	jinja: 0.25,
-	json: 0.214,
-	kotlin: 0.5,
-	makefile: 0.16,
-	markdown: 0.214,
-	metal: 0.136,
-	nix: 0.133,
-	objectivec: 0.4,
-	opencl: 0.263,
-	powershell: 0.4,
-	python: 0.154,
-	shell: 0.136,
-	svelte: 0.182,
-	svg: 0.277,
-	swift: 0.216,
-	toml: 0.2,
-	typescript: 0.2,
-	wgsl: 0.273,
-	xml: 0.167,
+	total: 0.323,
+	code: 0.323,
+	lang: 0.333,
+	ar: 0.205,
+	bn: 0.495,
+	de: 0.231,
+	emoji: 0.298,
+	en: 0.101,
+	es: 0.207,
+	fa: 0.212,
+	fr: 0.176,
+	he: 0.524,
+	hi: 0.512,
+	id: 0.333,
+	it: 0.153,
+	ja: 0.286,
+	ko: 0.204,
+	nl: 0.269,
+	noise: 0.432,
+	pl: 0.364,
+	pt: 0.171,
+	roleplay: 0.101,
+	ru: 0.5,
+	ta: 0.684,
+	th: 0.613,
+	tr: 0.308,
+	uk: 0.182,
+	vi: 0.194,
+	zh: 0.265,
+	batch: 0.192,
+	c: 0.525,
+	cmake: 0.215,
+	config: 0.216,
+	cpp: 0.586,
+	csharp: 0.455,
+	css: 0.344,
+	cuda: 0.365,
+	gbnf: 0.3,
+	glsl: 0.415,
+	html: 0.392,
+	javascript: 0.294,
+	jinja: 0.256,
+	json: 0.227,
+	kotlin: 0.474,
+	makefile: 0.196,
+	markdown: 0.129,
+	metal: 0.195,
+	nix: 0.333,
+	objectivec: 0.285,
+	opencl: 0.588,
+	powershell: 0.161,
+	python: 0.333,
+	shell: 0.165,
+	svelte: 0.192,
+	svg: 0.314,
+	swift: 0.192,
+	toml: 0.144,
+	typescript: 0.19,
+	wgsl: 0.321,
+	xml: 0.151,
 };
 export const NOT_DISPLAYABLE = "";
+
+export const MODEL_MULTIPLIERS = {
+	deepseek: 0.9929,
+	devstral: 1.0069,
+	glm: 0.9925,
+	llama: 0.9862,
+	qwen: 1.01,
+	gemma: 1.0174,
+	"gpt-oss": 0.9511,
+};
+
+export function matchModelProfile(model) {
+	if (!model) return null;
+	const normalized = String(model).toLowerCase();
+	const entries = Object.entries(MODEL_MULTIPLIERS).sort((left, right) => right[0].length - left[0].length);
+	for (const [keyword, multiplier] of entries) {
+		if (normalized.includes(keyword)) return { keyword, multiplier };
+	}
+	return null;
+}
+
+export function modelMultiplier(model) {
+	return matchModelProfile(model)?.multiplier ?? 1;
+}
 
 export { cjkPattern, tokenPattern };
 
@@ -232,11 +259,12 @@ export function approximateTokens(text, pattern = tokenPattern) {
 	return pieces;
 }
 
-export function approximateTokenCount(text, category = "en", pattern = tokenPattern) {
-	if (typeof category !== "string") throw new TypeError("category must be a string; pass a custom pattern as the third argument");
+export function approximateTokenCount(text, category = "en", pattern = tokenPattern, model = "") {
+	if (typeof category !== "string") throw new TypeError("category must be a string; pass a custom pattern as the third parameter");
 	const factor = TOKEN_UNCERTAINTY[category] ?? TOKEN_UNCERTAINTY.total;
-	let count = 0;
-	for (const token of matchedTokens(text, pattern)) count += measureToken(token);
+	let rawCount = 0;
+	for (const token of matchedTokens(text, pattern)) rawCount += measureToken(token);
+	const count = Math.round(rawCount * modelMultiplier(model));
 	const uncertainty = Math.round(count * factor);
 	return { count, uncertainty, minimum: Math.max(0, count - uncertainty), maximum: count + uncertainty };
 }

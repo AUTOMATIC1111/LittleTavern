@@ -13,9 +13,9 @@ export const LOREBOOK_POSITION_LABELS = {
   '7': 'Outlet'
 };
 
-export function countLorebookTokens(text) {
+export function countLorebookTokens(text, model = '') {
   const trimmed = String(text ?? '').trim();
-  return trimmed ? approximateTokenCount(trimmed).count : 0;
+  return trimmed ? approximateTokenCount(trimmed, 'en', undefined, model).count : 0;
 }
 
 function entriesOf(book) {
@@ -216,9 +216,10 @@ export function activateLorebook(book, messages, options = {}) {
     }
   }
 
+  const model = typeof options.model === 'string' ? options.model : '';
   const budget = tokenBudgetOf(book);
   const ordered = active
-    .map(item => ({ ...item, tokens: countLorebookTokens(item.entry?.content) }))
+    .map(item => ({ ...item, tokens: countLorebookTokens(item.entry?.content, model) }))
     .sort((left, right) => left.index - right.index);
   const activated = [];
   let totalTokens = 0;
@@ -708,10 +709,10 @@ export function exportSillyTavernLorebook(book, fallbackName = '') {
   };
 }
 
-export function activateLorebooks(books, messages) {
+export function activateLorebooks(books, messages, options = {}) {
   const list = Array.isArray(books) ? books.filter(plainObject) : [];
-  if (list.length <= 1) return activateLorebook(list[0] || null, messages);
-  const results = list.map(book => ({ book, result: activateLorebook(book, messages) }));
+  if (list.length <= 1) return activateLorebook(list[0] || null, messages, options);
+  const results = list.map(book => ({ book, result: activateLorebook(book, messages, options) }));
   const summaries = [];
   const entries = [];
   let totalTokens = 0;

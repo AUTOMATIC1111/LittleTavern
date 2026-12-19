@@ -74,9 +74,9 @@ function categoryInfo(category) {
   return CATEGORIES[category] || FALLBACK_CATEGORY;
 }
 
-function countTokenWeight(text) {
+function countTokenWeight(text, model = '') {
   const trimmed = String(text ?? '').trim();
-  return trimmed ? approximateTokenCount(trimmed).count : 0;
+  return trimmed ? approximateTokenCount(trimmed, 'en', undefined, model).count : 0;
 }
 
 function formatCount(value) {
@@ -409,8 +409,9 @@ function buildMap(counted, knownTokens, cachedCount) {
   };
 }
 
-export function buildContextMap(context, exactCounts = {}, countReasoning = false) {
+export function buildContextMap(context, exactCounts = {}, countReasoning = false, fallbackModel = '') {
   const base = contextSegments(context);
+  const model = typeof context?.extra?.model === 'string' && context.extra.model ? context.extra.model : fallbackModel;
   const startUsage = context?.extra?.startUsage;
   const usage = startUsage || context?.extra?.usage;
   const timings = context?.extra?.startTimings || context?.extra?.timings;
@@ -429,7 +430,7 @@ export function buildContextMap(context, exactCounts = {}, countReasoning = fals
     const segment = base[index];
     if (!shouldCountSegment(segment, countReasoning)) continue;
     const text = String(segment.text ?? '');
-    const weight = countTokenWeight(text);
+    const weight = countTokenWeight(text, model);
     const exact = Number.isFinite(exactCounts[index])
       ? exactCounts[index]
       : (Number.isFinite(segment.exact) ? segment.exact : null);
@@ -447,7 +448,7 @@ export function buildContextMap(context, exactCounts = {}, countReasoning = fals
   return buildMap(promptCounted, knownPromptTokens, cachedTokens);
 }
 
-export function buildResponseMap(parts, exactCounts = {}) {
+export function buildResponseMap(parts, exactCounts = {}, model = '') {
   const counted = [];
   const list = Array.isArray(parts) ? parts : [];
 
@@ -457,7 +458,7 @@ export function buildResponseMap(parts, exactCounts = {}) {
 
     if (part.type === 'reasoning' || part.type === 'text') {
       const text = String(part.text ?? '');
-      const weight = countTokenWeight(text);
+      const weight = countTokenWeight(text, model);
       const exact = Number.isFinite(exactCounts[`${index}:text`]) ? exactCounts[`${index}:text`] : null;
       if (weight === 0 && exact === null) continue;
       counted.push({
@@ -474,7 +475,7 @@ export function buildResponseMap(parts, exactCounts = {}) {
     if (part.type === 'tool') {
       if (part.inline === true) continue;
       const callText = `${part.name || ''}(${part.arguments || ''})`;
-      const callWeight = countTokenWeight(callText);
+      const callWeight = countTokenWeight(callText, model);
       const callExact = Number.isFinite(exactCounts[`${index}:call`]) ? exactCounts[`${index}:call`] : null;
       if (callWeight > 0 || callExact !== null) {
         counted.push({
@@ -488,7 +489,7 @@ export function buildResponseMap(parts, exactCounts = {}) {
       }
 
       const resultText = String(part.result || part.display || part.error || '');
-      const resultWeight = countTokenWeight(resultText);
+      const resultWeight = countTokenWeight(resultText, model);
       const resultExact = Number.isFinite(exactCounts[`${index}:result`]) ? exactCounts[`${index}:result`] : null;
       if (resultWeight > 0 || resultExact !== null) {
         counted.push({
@@ -727,11 +728,21 @@ export async function setup(api, extension) {
       countReasoning() {
         return settings.applied.countReasoning;
       },
+      approximateModel() {
+        try {
+          return api.providers.activeModel('chat') || '';
+        } catch {
+          return '';
+        }
+      },
       contextMap() {
-        return buildContextMap(this.context, this.exactCounts, this.countReasoning);
+        return buildContextMap(this.context, this.exactCounts, this.countReasoning, this.approximateModel);
       },
       responseMap() {
-        return buildResponseMap(this.outputParts, this.outputCounts);
+        const model = typeof this.context?.extra?.model === 'string' && this.context.extra.model
+          ? this.context.extra.model
+          : this.approximateModel;
+        return buildResponseMap(this.outputParts, this.outputCounts, model);
       },
       outputParts() {
         const parts = this.context?.extra?.parts;

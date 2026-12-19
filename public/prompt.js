@@ -483,7 +483,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const activeLorebooks = options.lorebookEnabled === false
     ? []
     : [characterLorebook, ...extraLorebooks].filter(book => book && typeof book === 'object');
-  const lorebook = activateLorebooks(activeLorebooks, list);
+  const lorebook = activateLorebooks(activeLorebooks, list, { model: options.model });
   const groups = lorebookGroups(lorebook, layout.lorebookMessage, maxDepth);
   const placed = new Set();
   const anchors = lorebookAnchors(layout.blocks);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activateLorebook, lorebookPositionLabel } from '../public/lorebook.js';
+import { activateLorebook, countLorebookTokens, lorebookPositionLabel } from '../public/lorebook.js';
 import { buildPromptWithSegments } from '../public/prompt.js';
 import { createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
@@ -110,6 +110,17 @@ test('applies the token budget only to keyword-activated entries', () => {
   assert.deepEqual(names(result), ['Constant large', 'Keyed two', 'Keyed one']);
   assert.equal(result.totalTokens, 8);
   assert.equal(result.tokenBudget, 3);
+});
+
+test('passes a known model name into lorebook token counting', () => {
+  const content = 'The quick brown fox jumps over the lazy dog. '.repeat(20).trim();
+  const plain = countLorebookTokens(content);
+  const gptOss = countLorebookTokens(content, 'gpt-oss-120b');
+  assert.equal(plain, 200);
+  assert.equal(gptOss, 190);
+  const result = activateLorebook(book([entry({ constant: true, content })]), [], { model: 'gpt-oss-120b' });
+  assert.equal(result.entries[0].tokens, 190);
+  assert.equal(result.totalTokens, 190);
 });
 
 test('labels positions and depths', () => {

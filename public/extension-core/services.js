@@ -181,4 +181,8 @@ export function getUiSettings() {
   return { ...requireApp().uiSettings };
 }
 
+export function getRequestTypeModel(llmRequestType) {
+  return requireApp().requestTypeModel(llmRequestType);
+}
+
 

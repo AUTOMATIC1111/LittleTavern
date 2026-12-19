@@ -43,7 +43,8 @@ import {
   anchorMessage,
   getComposerDraft,
   setComposerDraft,
-  getUiSettings as readUiSettings
+  getUiSettings as readUiSettings,
+  getRequestTypeModel as readRequestTypeModel
 } from './extension-core/services.js';
 import { readCharacterSettings, readExtensionData, writeCharacterSettings, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
@@ -1487,6 +1488,16 @@ export const api = Object.freeze({
      */
     list() {
       return httpApi.providers();
+    },
+
+    /**
+     * Return the active model name for a request type, or an empty string
+     * when no model is configured yet.
+     * @param {string} [llmRequestType]
+     * @returns {string}
+     */
+    activeModel(llmRequestType = 'chat') {
+      return readRequestTypeModel(requireLlmRequestType(llmRequestType || 'chat'));
     },
 
     /**

@@ -28,10 +28,10 @@ const REFERENCE_PICK_STATE = {
   characterPage: 1
 };
 
-function estimatedTokenCount(text) {
+function estimatedTokenCount(text, model = '') {
   const trimmed = String(text ?? '').trim();
   if (!trimmed) return 0;
-  return approximateTokenCount(trimmed).count;
+  return approximateTokenCount(trimmed, 'en', undefined, model).count;
 }
 
 function preloadImage(url) {
@@ -505,7 +505,7 @@ export const charactersMethods = {
           this.clearCharacterTokenPending(field);
           continue;
         }
-        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text), approximate: true, failed: false });
+        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text, target.model), approximate: true, failed: false });
       }
       return;
     }
@@ -525,13 +525,13 @@ export const charactersMethods = {
         const valid = Number.isFinite(data.count);
         this.setCharacterTokenCount(field, {
           text,
-          count: valid ? data.count : estimatedTokenCount(text),
+          count: valid ? data.count : estimatedTokenCount(text, target.model),
           approximate: !valid,
           failed: !valid
         });
       } catch {
         if (run !== this.characterTokenRun) return;
-        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text), approximate: true, failed: true });
+        this.setCharacterTokenCount(field, { text, count: estimatedTokenCount(text, target.model), approximate: true, failed: true });
       }
     }));
   },

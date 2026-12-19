@@ -829,18 +829,27 @@ export const LorebookTempEditor = {
     entryCount() {
       return Array.isArray(this.draft?.entries) ? this.draft.entries.length : 0;
     },
+    tokenModel() {
+      try {
+        return runtimeState?.api?.providers?.activeModel?.('chat') || '';
+      } catch {
+        return '';
+      }
+    },
     constantTokens() {
       const entries = Array.isArray(this.draft?.entries) ? this.draft.entries : [];
+      const model = this.tokenModel;
       return entries.reduce((total, entry) => {
         if (entry?.enabled === false || entry?.constant !== true) return total;
-        return total + countLorebookTokens(entry?.content);
+        return total + countLorebookTokens(entry?.content, model);
       }, 0);
     },
     variableTokens() {
       const entries = Array.isArray(this.draft?.entries) ? this.draft.entries : [];
+      const model = this.tokenModel;
       return entries.reduce((total, entry) => {
         if (entry?.enabled === false || entry?.constant === true) return total;
-        return total + countLorebookTokens(entry?.content);
+        return total + countLorebookTokens(entry?.content, model);
       }, 0);
     },
     summaryEntries() {

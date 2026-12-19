@@ -151,7 +151,7 @@ public/setting-fields.js: Vue-reactive extension field registry with registratio
 public/prompt-options.js: extension option source registry, own-property primitive lookup for the getopt macro, and secret path filtering
 public/primitives.js: shared plain object guard, JSON deep equality, message reasoning lookup, list move helper, and the declared order comparator that breaks equal orders by id
 public/fuzzy.js: shared Damerau-Levenshtein edit distance and closest-candidate fuzzy matching used by speakers, artifacts, ask styles, and sound names
-public/tokenize.js: approximate token counting from regex pretokens with per-script character costs, long lowercase word penalties, calibrated per-language and per-code uncertainty, and display pieces for token boundaries
+public/tokenize.js: upstream jstokens approximate token counting from regex pretokens with leading Objective-C marker handling, per-script character costs, long lowercase word penalties, calibrated per-language, roleplay and per-code uncertainty, model profile substring matching with per-model count multipliers, and display pieces for token boundaries
 public/merge-settings.js: per-connection prompt merge defaults, adjacent and system position option catalogs, and normalization
 public/scroll-intent.js: chat scroll-up intent detection from wheel, touch, pointer, keys, programmatic scrolls, and unexplained upward jumps with a stable scroll height
 public/virtual-window.js: message height estimation from text and images, offset building, and binary-search window lookup with pixel overscan, a minimum mounted message floor, and a mounted height cap for the virtualized message list

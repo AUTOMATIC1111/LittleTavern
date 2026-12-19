@@ -256,9 +256,19 @@ function countWords(text) {
   return matches ? matches.length : 0;
 }
 
-function estimateTokens(text) {
+function estimateTokens(text, model = '') {
   const trimmed = String(text ?? '').trim();
-  return trimmed ? approximateTokenCount(trimmed).count : 0;
+  return trimmed ? approximateTokenCount(trimmed, 'en', undefined, model).count : 0;
+}
+
+function activeRouteModel(api, llmRequestType) {
+  try {
+    return typeof api?.providers?.activeModel === 'function'
+      ? api.providers.activeModel(llmRequestType) || ''
+      : '';
+  } catch {
+    return '';
+  }
 }
 
 async function modelVisibleText(api, messages) {
@@ -277,13 +287,17 @@ async function modelVisibleText(api, messages) {
   return parts.join('\n\n');
 }
 
-async function countContextTokens(api, text, llmRequestType) {
+async function countContextTokens(api, text, llmRequestType, model = '') {
   if (!text.trim()) return 0;
   try {
-    const result = await api.tokens.count(text, { addSpecial: false, llmRequestType });
+    const result = await api.tokens.count(text, {
+      addSpecial: false,
+      llmRequestType,
+      ...(model ? { model } : {})
+    });
     if (Number.isFinite(result?.count)) return result.count;
   } catch {}
-  return estimateTokens(text);
+  return estimateTokens(text, model);
 }
 
 async function providerCatalog(api) {
@@ -347,12 +361,13 @@ function usageInfo(messages) {
 
 async function measureContext(api, messages, limit) {
   const usage = usageInfo(messages);
+  const limitType = limit?.llmRequestType || 'chat';
+  const model = limit?.model || activeRouteModel(api, limitType) || usage.model || '';
   if (settings.triggerMode === 'words') {
     const text = await modelVisibleText(api, messages);
     const words = countWords(text);
-    return { words, tokens: usage.tokens ?? estimateTokens(text) };
+    return { words, tokens: usage.tokens ?? estimateTokens(text, model) };
   }
-  const limitType = limit?.llmRequestType || 'chat';
   const usageMatchesLimit = limitType === 'chat'
     || (Boolean(limit?.model) && usage.model === limit?.model);
   if (usage.tokens !== null && usageMatchesLimit) {
@@ -360,7 +375,7 @@ async function measureContext(api, messages, limit) {
   }
   const text = await modelVisibleText(api, messages);
   const words = countWords(text);
-  return { words, tokens: await countContextTokens(api, text, limitType) };
+  return { words, tokens: await countContextTokens(api, text, limitType, model) };
 }
 
 async function contextWindowLimit(api, force = false) {

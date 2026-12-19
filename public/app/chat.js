@@ -1506,6 +1506,7 @@ export const chatMethods = {
       authorNotes: authorNotePlan.notes,
       suppressCharacterAuthorNote: authorNotePlan.suppressCharacter,
       group,
+      model: this.requestTypeModel('chat'),
       extensionLorebooks: lorebookPlan.books,
       characterBookEnabled: lorebookPlan.characterBookEnabled,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
