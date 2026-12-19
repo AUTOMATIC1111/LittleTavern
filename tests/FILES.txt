@@ -2,6 +2,7 @@ activity.test.js: busy reason nesting, slow-flag body dim class, reset, and canc
 author-note.test.js: author note normalization and character card default tests
 tab-label.test.js: declared short label normalization, fallback abbreviation, and core tab button declaration tests
 avatar-crop.test.js: avatar crop normalization, comparison, object-position transform, cover size, cursor-anchored zoom, crop mapping across image shapes, and extension portrait tests
+image-resample.test.js: desktop extension RGBA resampler identity, area averaging, Lanczos detail retention, target upscaling, transparency handling, and unsupported browser fallback tests
 storage.test.js: storage format, revision, backup, path, archived chat move, restore, and permanent removal tests
 chat-search.test.js: chat message text matching with terms, snippets, first matching message index, name matches, archived chats, indexed group content, and cache invalidation tests
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
@@ -30,6 +31,7 @@ instruct-templates.test.js: instruct template storage, built-in listing, import,
 app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
 app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, managed block default stripping, at-depth chain visibility, extension block adoption, group block insertion and group-only muting, and extension wrapper prompt editing and revert tests
 extensions.test.js: extension manifest, enablement, data, declared tabs, and style tests
+extension-dirs.test.js: extra extension roots from TAVERN_EXTENSION_DIRS, nested discovery, root paths, duplicate id precedence, extension root listing, and style reads tests
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks, declared short label, and unsaved discard confirmation tests
 app-character-tokens.test.js: character editor token counting through the chat route, approximate mode, on-demand precise counts, and failed count fallback tests
 app-greeting-preview.test.js: greeting preview speaker segments with persona avatars, macro tag stripping in snippets, caret raw offsets, and empty greetings tests
@@ -80,8 +82,8 @@ app-prompt-instructions.test.js: extension context prompt append, mode include, 
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
 app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
-app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, and cropped avatar override tests
-server-api.test.js: shared per-file server pool with fresh-server opt-out, health, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
+app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, cropped avatar override, and original resampled dimension tracking tests
+server-api.test.js: shared per-file server pool with fresh-server opt-out, health, loopback address recognition, local-only server directory-match check, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
 users-integrity.test.js: user registry validation tests
 llm-request-types.test.js: manifest request type normalization, merged catalog visibility, configurable routes for disabled extension types, routed generation and token counting, validation errors, and provider deletion cleanup tests
 ui-errors.test.js: UI error reporting and teardown tests

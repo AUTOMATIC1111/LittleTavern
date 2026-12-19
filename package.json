@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "dist": "npm --prefix desktop run dist",
     "test": "node tests/support/run-tests.js",
     "test:coverage": "c8 npm test",
     "lint": "oxlint public lib extensions server.js tests",

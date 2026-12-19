@@ -1,0 +1,7 @@
+{
+  "name": "Desktop",
+  "version": "0.1.0",
+  "description": "Desktop-only shell interface additions.",
+  "hidden": true,
+  "public": ["image-resample.js"]
+}

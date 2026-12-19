@@ -8,3 +8,6 @@ storage/
 !/extensions/thirdparty/.gitkeep
 /extensions/backgrounds/backgrounds/
 /extensions/artifacts/objects/
+**/desktop/*.exe
+/dist/
+/env

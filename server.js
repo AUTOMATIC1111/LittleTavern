@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSeraphinaCard } from './lib/starter-character.js';
-import { createUser, deleteUser, ensureDefaultUser, findUserRecordForLogin, getAllowNewProfiles, getUserRecord, listAdminData, listUsers, recordUserLogin, toPublicUser, updateAllowNewProfiles, updateUserLoginVisibility, updateUserPassword, updateUserRole, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
-import { clearUserCookie, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
+import { createUser, deleteUser, ensureExistingUsers, findUserRecordForLogin, getAllowNewProfiles, getUserRecord, listAdminData, listUsers, recordUserLogin, toPublicUser, updateAllowNewProfiles, updateUserLoginVisibility, updateUserPassword, updateUserRole, validatePassword, verifyDummyPassword, verifyUserPassword } from './lib/users.js';
+import { clearUserCookie, isLoopbackAddress, isLoopbackHostname, resolveUser, setUserCookie } from './lib/identity.js';
 import { CardImportError } from './lib/card-import.js';
 import { isPlainObject } from './lib/objects.js';
 import {
@@ -29,7 +29,7 @@ import {
   updateCharacterLorebook,
   warmCharacterIndexes
 } from './lib/characters.js';
-import { EXTENSIONS_ROOT, isExtensionId, isExtensionPublicPath, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
+import { isExtensionId, isExtensionPublicPath, listExtensionManifests, listExtensionRoots, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
 import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
@@ -1513,7 +1513,7 @@ async function serveExtensionAsset(request, response, pathname) {
     return;
   }
 
-  await serveStaticFile(request, response, path.join(EXTENSIONS_ROOT, manifest.directory), relative);
+  await serveStaticFile(request, response, path.join(manifest.root, manifest.directory), relative);
 }
 
 async function serveStatic(request, response, pathname) {
@@ -1527,6 +1527,11 @@ async function serveStatic(request, response, pathname) {
 
   const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
   await serveStaticFile(request, response, PUBLIC_ROOT, relative);
+}
+
+function comparablePath(value) {
+  const resolved = path.resolve(String(value));
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 async function handleApi(request, response, pathname) {
@@ -1543,6 +1548,39 @@ async function handleApi(request, response, pathname) {
       console.error('Health check failed', error);
       sendJson(response, 503, { ok: false, error: 'Storage unavailable' });
     }
+    return;
+  }
+
+  if (request.method === 'POST' && pathname === '/api/server/check-dirs') {
+    if (!isLoopbackAddress(request.socket?.remoteAddress)) {
+      sendJson(response, 403, { error: 'Loopback requests only' });
+      return;
+    }
+    const originHeader = request.headers.origin;
+    if (originHeader) {
+      let originHost = '';
+      try {
+        originHost = new URL(originHeader).hostname;
+      } catch {
+      }
+      if (!isLoopbackHostname(originHost)) {
+        sendJson(response, 403, { error: 'Loopback requests only' });
+        return;
+      }
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return;
+    const dirs = parsed.body?.dirs;
+    if (!Array.isArray(dirs) || dirs.length === 0 || dirs.some(dir => typeof dir !== 'string' || !dir.trim())) {
+      sendJson(response, 400, { error: 'dirs must be a non-empty array of directory paths' });
+      return;
+    }
+    const served = new Set([PUBLIC_ROOT, ...listExtensionRoots()].map(comparablePath));
+    sendJson(response, 200, {
+      ok: true,
+      app: 'little-tavern',
+      match: dirs.every(dir => served.has(comparablePath(dir)))
+    });
     return;
   }
 
@@ -2193,7 +2231,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 try {
-  await ensureDefaultUser();
+  await ensureExistingUsers();
 } catch (error) {
   console.error('Failed to initialize storage', error);
   process.exit(1);
@@ -2225,6 +2263,16 @@ function shutdown(signal) {
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+if (process.env.TAVERN_SHUTDOWN_STDIN === '1' && process.stdin) {
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', chunk => {
+    if (String(chunk).includes('shutdown')) shutdown('stdin');
+  });
+  process.stdin.on('end', () => shutdown('stdin'));
+  process.stdin.on('error', () => shutdown('stdin'));
+  process.stdin.resume();
+}
 
 server.listen(PORT, HOST, async () => {
   const address = server.address();

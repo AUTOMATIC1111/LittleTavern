@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { readBundledImage } from '../bundled.js';
 import handle from '../server.js';
 import { encodeModel } from '../vendor/mini-semantic-search/format.js';
 
@@ -125,6 +126,7 @@ test('lists and serves bundled backgrounds from cached archives', async () => {
   const archive = makeZip([
     { name: '_black.jpg', data: png },
     { name: 'one.jpg', data: 'first', deflate: true },
+    { name: 'nested/ignored.jpg', data: png },
     { name: 'notes.txt', data: 'ignored' }
   ]);
   const declaration = {
@@ -150,6 +152,7 @@ test('lists and serves bundled backgrounds from cached archives', async () => {
     assert.equal(black?.source, 'bundled');
     assert.match(black?.url, /^\/api\/extensions\/backgrounds\/bundled\/_black\.jpg\?v=/);
     assert.equal(result.images.some(image => image.name === 'notes.txt'), false);
+    assert.equal(result.images.some(image => image.name === 'nested/ignored.jpg'), false);
 
     const served = await handle(context(dataDir, '/bundled/_black.jpg', 'GET', new URLSearchParams(), null, options));
     assert.equal(served.status, 200);
@@ -251,5 +254,95 @@ test('matches a scene to a user background with the cached model', async () => {
     assert.equal(missing.image, null);
   } finally {
     await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('lists and serves a bundled source-folder background when archives are unavailable', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'lt-backgrounds-local-'));
+  const dataDir = path.join(base, 'data');
+  const bundledRoot = path.join(base, 'local');
+  const cacheRoot = path.join(base, 'cache');
+  await fs.mkdir(bundledRoot, { recursive: true });
+  await fs.writeFile(path.join(bundledRoot, 'forest treehouse.jpg'), png);
+  const options = {
+    bundledRoot,
+    cacheRoot,
+    archives: ['missing-archive.zip'],
+    assets: {
+      'missing-archive.zip': {
+        url: 'https://example.com/missing.zip',
+        sha256: '0'.repeat(64),
+        bytes: 1,
+        prefetch: false
+      }
+    }
+  };
+  try {
+    const result = await handle(context(dataDir, '/images', 'GET', new URLSearchParams(), null, options));
+    const forest = result.images.find(image => image.name === 'forest treehouse.jpg');
+    assert.equal(forest?.source, 'bundled');
+    assert.match(forest?.url, /^\/api\/extensions\/backgrounds\/bundled\/forest%20treehouse\.jpg\?v=/);
+    const served = await handle(context(dataDir, '/bundled/forest%20treehouse.jpg', 'GET', new URLSearchParams(), null, options));
+    assert.equal(served.status, 200);
+    assert.deepEqual(served.body, png);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('rejects path traversal in bundled source-folder image names', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'lt-backgrounds-safe-'));
+  const bundledRoot = path.join(base, 'local');
+  const cacheRoot = path.join(base, 'cache');
+  await fs.mkdir(bundledRoot, { recursive: true });
+  await fs.writeFile(path.join(base, 'secret.png'), png);
+  await fs.writeFile(path.join(bundledRoot, 'safe.png'), png);
+  const options = { bundledRoot, cacheRoot, archives: [] };
+  try {
+    assert.equal(await readBundledImage('../secret.png', options), null);
+    assert.equal(await readBundledImage('..\\secret.png', options), null);
+    assert.equal(await readBundledImage(path.join(base, 'secret.png'), options), null);
+    assert.deepEqual(await readBundledImage('safe.png', options), png);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('keeps healthy archive images when another archive fails', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'lt-backgrounds-partial-'));
+  const dataDir = path.join(base, 'data');
+  const cacheRoot = path.join(base, 'cache');
+  const archive = makeZip([{ name: 'healthy.jpg', data: png }]);
+  const declaration = {
+    url: 'https://example.com/healthy.zip',
+    sha256: createHash('sha256').update(archive).digest('hex'),
+    bytes: archive.length,
+    prefetch: false
+  };
+  const options = {
+    cacheRoot,
+    archives: ['broken.zip', 'healthy.zip'],
+    assets: {
+      'broken.zip': {
+        url: 'https://example.com/broken.zip',
+        sha256: '1'.repeat(64),
+        bytes: 1,
+        prefetch: false
+      },
+      'healthy.zip': declaration
+    },
+    fetch: async url => {
+      if (url === declaration.url) return { ok: true, status: 200, url, body: new Response(archive).body };
+      return { ok: false, status: 404, url, body: new Response('').body };
+    }
+  };
+  try {
+    const result = await handle(context(dataDir, '/images', 'GET', new URLSearchParams(), null, options));
+    assert.ok(result.images.some(image => image.name === 'healthy.jpg'));
+    const served = await handle(context(dataDir, '/bundled/healthy.jpg', 'GET', new URLSearchParams(), null, options));
+    assert.equal(served.status, 200);
+    assert.deepEqual(served.body, png);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
   }
 });

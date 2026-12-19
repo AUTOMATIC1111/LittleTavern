@@ -4,14 +4,21 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServerPool, spawnServerProcess, startServer } from './support/server-process.js';
+import { isLoopbackAddress } from '../lib/identity.js';
 import { makeZip } from './support/zip.js';
 
 async function allowProfileCreation(server) {
   const listing = await api(server, '/api/users');
   assert.equal(listing.status, 200);
-  const admin = listing.json.users.find(user => user.role === 'admin');
-  assert.ok(admin);
+  let admin = listing.json.users.find(user => user.role === 'admin');
+  if (!admin) {
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Initial Admin' } });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.user.role, 'admin');
+    admin = created.json.user;
+  }
   const session = await api(server, '/api/users/select', { method: 'POST', body: { userId: admin.id } });
   assert.equal(session.status, 200);
   const enabled = await api(server, '/api/admin/settings', {
@@ -85,6 +92,50 @@ test('serves an unauthenticated health check', async () => {
     assert.equal(response.status, 200);
     assert.equal(response.json.ok, true);
     assert.equal(typeof response.json.uptime, 'number');
+  });
+});
+
+test('recognizes loopback source addresses', () => {
+  assert.equal(isLoopbackAddress('127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('127.0.0.2'), true);
+  assert.equal(isLoopbackAddress('::1'), true);
+  assert.equal(isLoopbackAddress('::ffff:127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('192.168.1.20'), false);
+  assert.equal(isLoopbackAddress('::ffff:192.168.1.20'), false);
+  assert.equal(isLoopbackAddress(''), false);
+});
+
+test('checks whether requested directories are served', async () => {
+  await withServer(async server => {
+    const publicDir = path.resolve(fileURLToPath(new URL('../public/', import.meta.url)));
+    const extensionsDir = path.resolve(fileURLToPath(new URL('../extensions/', import.meta.url)));
+    const matched = await api(server, '/api/server/check-dirs', {
+      method: 'POST',
+      body: { dirs: [publicDir, extensionsDir] }
+    });
+    assert.equal(matched.status, 200);
+    assert.equal(matched.json.app, 'little-tavern');
+    assert.equal(matched.json.match, true);
+
+    const mismatched = await api(server, '/api/server/check-dirs', {
+      method: 'POST',
+      body: { dirs: [publicDir, path.join(publicDir, 'missing')] }
+    });
+    assert.equal(mismatched.status, 200);
+    assert.equal(mismatched.json.match, false);
+
+    const invalid = await api(server, '/api/server/check-dirs', {
+      method: 'POST',
+      body: { dirs: [] }
+    });
+    assert.equal(invalid.status, 400);
+
+    const badOrigin = await api(server, '/api/server/check-dirs', {
+      method: 'POST',
+      headers: { origin: 'http://evil.example' },
+      body: { dirs: [publicDir, extensionsDir] }
+    });
+    assert.equal(badOrigin.status, 403);
   });
 });
 
@@ -434,10 +485,17 @@ test('serializes concurrent user creation', async () => {
   });
 });
 
-test('disallows new profiles by default once a profile exists', async () => {
+test('starts empty then disallows new profiles by default once a profile exists', async () => {
   await withServer(async server => {
+    const empty = await api(server, '/api/users');
+    assert.equal(empty.status, 200);
+    assert.deepEqual(empty.json, { users: [], hasHiddenProfiles: false, allowNewProfiles: true });
+
+    const first = await api(server, '/api/users', { method: 'POST', body: { name: 'First' } });
+    assert.equal(first.status, 201);
+    assert.equal(first.json.user.role, 'admin');
+
     const listing = await api(server, '/api/users');
-    assert.equal(listing.status, 200);
     assert.equal(listing.json.allowNewProfiles, false);
     assert.equal(listing.json.users.length, 1);
     assert.equal(listing.json.users[0].role, 'admin');
@@ -457,9 +515,11 @@ test('ignores the profile creation setting while no profiles exist', async () =>
   try {
     const listing = await api(server, '/api/users');
     assert.equal(listing.status, 200);
-    assert.equal(listing.json.users.length, 1);
-    assert.equal(listing.json.users[0].role, 'admin');
-    assert.equal(listing.json.allowNewProfiles, false);
+    assert.equal(listing.json.users.length, 0);
+    assert.equal(listing.json.allowNewProfiles, true);
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'First' } });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.user.role, 'admin');
     const rejected = await api(server, '/api/users', { method: 'POST', body: { name: 'Second' } });
     assert.equal(rejected.status, 403);
   } finally {

@@ -381,10 +381,9 @@
         </button>
       </div>
     </div>
-    <empty-state v-else icon="icon-empty" compact>No profiles yet.<template #hint>{{ profileCreationAllowed ? 'Create one below.' : 'Profile creation is disabled.' }}</template></empty-state>
 
     <div class="tavern-actions">
-      <button v-if="profileCreationAllowed" type="button" class="tavern-btn" @click="openCreateProfile">New profile</button>
+      <button v-if="profileCreationAllowed" type="button" class="tavern-btn" @click="openCreateProfile">New user</button>
       <button v-if="hasHiddenProfiles" type="button" class="tavern-btn" @click="openOtherProfile">Other</button>
     </div>
     <p v-if="error && !createProfileOpen && !profileLoginOpen" class="error tavern-error">{{ error }}</p>
@@ -394,13 +393,13 @@
 <div v-if="createProfileOpen" class="modal-backdrop" @click.self="closeCreateProfile">
   <section class="modal compact picker-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-create-title">
     <header class="ui-card picker-dialog-row picker-dialog-header">
-      <h2 id="profile-create-title">New profile</h2>
+      <h2 id="profile-create-title">New user</h2>
       <icon-button icon="icon-close" label="Close" @click="closeCreateProfile"></icon-button>
     </header>
     <form class="picker-dialog-form" @submit.prevent="createUser">
       <label class="ui-card settings-field picker-dialog-row">
         <span class="settings-field-head"><span>Name</span></span>
-        <input v-model.trim="newUserName" type="text" maxlength="64" autocomplete="off" required autofocus aria-label="Profile name" @input="error = ''">
+        <input v-model.trim="newUserName" type="text" maxlength="64" autocomplete="off" required autofocus aria-label="User name" @input="error = ''">
       </label>
       <label class="ui-card settings-field picker-dialog-row">
         <span class="settings-field-head"><span>Password</span></span>
@@ -420,7 +419,7 @@
         <p v-if="error" class="error">{{ error }}</p>
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost btn-sm" @click="closeCreateProfile">Cancel</button>
-          <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create profile</button>
+          <button type="submit" class="btn btn-primary" :disabled="!newUserName">Create user</button>
         </div>
       </div>
     </form>
@@ -434,7 +433,7 @@
       <icon-button icon="icon-close" label="Close" @click="closeProfileLogin"></icon-button>
     </header>
     <form id="profile-login-form" name="login" class="picker-dialog-form" method="post" action="/api/users/select" autocomplete="on" @submit.prevent="submitProfileLogin">
-      <small v-if="!profileLoginProfileId" class="ui-card picker-dialog-row picker-dialog-note">Use a profile name or handle and its password.</small>
+      <small v-if="!profileLoginProfileId" class="ui-card picker-dialog-row picker-dialog-note">Use a username or handle and its password.</small>
       <label class="ui-card settings-field picker-dialog-row">
         <span class="settings-field-head"><span>Login</span></span>
         <input id="profile-login-username" v-model="profileLoginName" name="username" type="text" maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Login" :disabled="profileLoginBusy" :autofocus="!profileLoginProfileId" @input="profileLoginError = ''">

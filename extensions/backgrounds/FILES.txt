@@ -1,10 +1,10 @@
 client.js: backgrounds tab, upload and image drag and drop, deletion, selection, baked blurred background rendering, declared blur and profile settings fields with defaults only in the field definitions and async profile options, background generation button with fixed 16:9 images through a registered background prompt context mode, inline background scene tool with local and server semantic matching, and Context Builder prompt registration
 server.js: backgrounds image listing from cached archives, bundled image serving, upload, per-user image serving, model-backed synonym-expanded scene matching, and startup archive warm hook
-bundled.js: declared manifest archive warm through the shared asset cache, bundled image listing from cached zip central directories through the shared zip reader, and image entry reads
+bundled.js: declared manifest archive warm through the shared asset cache, bundled source-folder image listing and serving from gitignored extensions/backgrounds/backgrounds that remains available when archive downloads are unavailable, plain-basename validation that rejects separators and resolved paths outside the bundled root for both archived and local names, bundled image listing from cached zip central directories through the shared zip reader keeping healthy archive results when another fails, and sequential per-archive image reads that tolerate a failed archive and stop at the first match
 metadata.js: background filename labels, text normalization, and non-scene background set
 synonyms.js: plural-aware synonym index construction from generated groups and word lists, and longest-phrase text expansion
 synonyms.json: generated synonym groups keyed by meaning plus inflection word lists used by background matching
 vendor/mini-semantic-search/: vendored Model2Vec static embedding inference from mini-semantic-search 0.3.0
-tests/backgrounds.test.js: bundled background listing and direct archive serving, and user image upload, serve, and delete tests
+tests/backgrounds.test.js: bundled background listing and direct archive serving, bundled source-folder fallback when archives are unavailable, source-folder path traversal rejection, partial archive failure retention, nested archive path filtering, and user image upload, serve, and delete tests
 tests/background-tool.test.js: inline background scene matching and selector request tests
 tests/synonyms.test.js: synonym index construction, whole-word matching, longest phrases, and normalization tests

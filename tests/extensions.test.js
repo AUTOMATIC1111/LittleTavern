@@ -174,7 +174,7 @@ test('declares every browser module reachable from a client entry', async () => 
   const importPattern = /\b(?:import|export)\b[^;]*?\bfrom\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)/gs;
   for (const manifest of manifests) {
     if (!manifest.hasClient) continue;
-    const root = path.join(extensions.EXTENSIONS_ROOT, manifest.directory);
+    const root = path.join(manifest.root, manifest.directory);
     const seen = new Set();
     const pending = ['client.js'];
     while (pending.length) {

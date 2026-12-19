@@ -626,6 +626,23 @@ test('maps an avatar crop onto a differently shaped avatar override', async () =
 
     app.rememberImageSize({ currentTarget: { getAttribute: () => '/sprite.png', naturalWidth: 256, naturalHeight: 512 } });
     assert.deepEqual(app.imageSizes['/sprite.png'], { width: 256, height: 512 });
+
+    const resampledAttributes = {
+      src: 'blob:resampled',
+      'data-image-source': '/sprite.png',
+      'data-image-source-width': '1024',
+      'data-image-source-height': '2048'
+    };
+    app.imageSizes = {};
+    app.rememberImageSize({
+      currentTarget: {
+        getAttribute: name => resampledAttributes[name] ?? null,
+        naturalWidth: 256,
+        naturalHeight: 512
+      }
+    });
+    assert.equal(app.imageSizes['blob:resampled'], undefined);
+    assert.deepEqual(app.imageSizes['/sprite.png'], { width: 1024, height: 2048 });
   } finally {
     await harness.dispose();
   }

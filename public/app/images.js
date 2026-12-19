@@ -577,9 +577,20 @@ export const imagesMethods = {
     const width = image?.naturalWidth;
     const height = image?.naturalHeight;
     if (!src || !width || !height) return;
-    const current = this.imageSizes[src];
-    if (current && current.width === width && current.height === height) return;
-    this.imageSizes = { ...this.imageSizes, [src]: { width, height } };
+    const size = { width, height };
+    const source = image?.getAttribute?.('data-image-source') || src;
+    if (source === src) {
+      const current = this.imageSizes[src];
+      if (current && current.width === width && current.height === height) return;
+      this.imageSizes = { ...this.imageSizes, [src]: size };
+      return;
+    }
+    const sourceWidth = Number(image?.getAttribute?.('data-image-source-width')) || width;
+    const sourceHeight = Number(image?.getAttribute?.('data-image-source-height')) || height;
+    const sourceSize = { width: sourceWidth, height: sourceHeight };
+    const currentSource = this.imageSizes[source];
+    if (currentSource && currentSource.width === sourceWidth && currentSource.height === sourceHeight) return;
+    this.imageSizes = { ...this.imageSizes, [source]: sourceSize };
   },
   avatarImageStyle(entity, url) {
     const src = url || entity?.avatarUrl;

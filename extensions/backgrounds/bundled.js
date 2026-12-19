@@ -1,9 +1,11 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureExtensionAsset, normalizeAssetDeclarations } from '../../lib/asset-cache.js';
 import { readZipEntries, readZipEntry } from '../../lib/zip.js';
 
 const MANIFEST_FILE = fileURLToPath(new URL('./manifest.json', import.meta.url));
+const LOCAL_ROOT = fileURLToPath(new URL('./backgrounds/', import.meta.url));
 const IMAGE_FILE = /\.(?:jpe?g|png|webp|gif|avif)$/i;
 const BUNDLED_ASSETS = ['backgrounds-1.zip', 'backgrounds-2.zip'];
 
@@ -40,28 +42,88 @@ async function readArchive(asset, options) {
   return { file, entries, modifiedMs: stats.mtimeMs };
 }
 
+function bundledRoot(options) {
+  return options.bundledRoot ?? LOCAL_ROOT;
+}
+
+function localImageName(name) {
+  if (typeof name !== 'string' || !name || !IMAGE_FILE.test(name)) return false;
+  return name === path.basename(name) && !/[/\\\0]/.test(name);
+}
+
+function localImagePath(name, options) {
+  if (!localImageName(name)) return null;
+  const root = path.resolve(bundledRoot(options));
+  const file = path.resolve(root, name);
+  return file === path.join(root, name) ? file : null;
+}
+
+async function listLocalImages(options) {
+  let entries;
+  try {
+    entries = await fs.readdir(bundledRoot(options), { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  const images = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !IMAGE_FILE.test(entry.name)) continue;
+    try {
+      const stats = await fs.stat(path.join(bundledRoot(options), entry.name));
+      if (!stats.isFile()) continue;
+      images.push({ name: entry.name, size: stats.size, modifiedMs: stats.mtimeMs });
+    } catch {}
+  }
+  return images.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+async function readLocalImage(name, options) {
+  const file = localImagePath(name, options);
+  if (!file) return null;
+  try {
+    return await fs.readFile(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 export async function ensureBundledArchives(options = {}) {
   await Promise.all(archiveAssets(options).map(asset => archiveFile(asset, options)));
 }
 
 export async function listBundledImages(options = {}) {
-  const archives = await Promise.all(archiveAssets(options).map(asset => readArchive(asset, options)));
-  const images = [];
-  for (const archive of archives) {
-    for (const entry of archive.entries) {
-      if (!IMAGE_FILE.test(entry.name)) continue;
-      images.push({ name: entry.name, size: entry.size, modifiedMs: archive.modifiedMs });
+  const images = await listLocalImages(options);
+  const seen = new Set(images.map(image => image.name));
+  let failure = null;
+  const results = await Promise.allSettled(archiveAssets(options).map(asset => readArchive(asset, options)));
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      failure ??= result.reason;
+      continue;
+    }
+    for (const entry of result.value.entries) {
+      if (!localImageName(entry.name) || seen.has(entry.name)) continue;
+      seen.add(entry.name);
+      images.push({ name: entry.name, size: entry.size, modifiedMs: result.value.modifiedMs });
     }
   }
+  if (failure && images.length === 0) throw failure;
   return images;
 }
 
 export async function readBundledImage(name, options = {}) {
-  if (typeof name !== 'string' || !name || !IMAGE_FILE.test(name)) return null;
+  const local = await readLocalImage(name, options);
+  if (local) return local;
+  if (!localImageName(name)) return null;
   for (const asset of archiveAssets(options)) {
-    const archive = await readArchive(asset, options);
-    const entry = archive.entries.find(candidate => candidate.name === name);
-    if (entry) return readZipEntry(archive.file, entry);
+    try {
+      const archive = await readArchive(asset, options);
+      const entry = archive.entries.find(candidate => candidate.name === name);
+      if (entry) return await readZipEntry(archive.file, entry);
+    } catch {
+    }
   }
   return null;
 }

@@ -496,7 +496,7 @@ export const appOptions = {
     profileLoginTitle() {
       const name = this.profileLoginName.trim();
       if (name) return `Log in as ${name}`;
-      return this.profileLoginProfileId ? 'Log in' : 'Other profile';
+      return this.profileLoginProfileId ? 'Log in' : 'Other user';
     },
     profileUsersSorted() {
       const loginTime = profile => {
@@ -1331,7 +1331,7 @@ export const appOptions = {
       this.profileLoginError = '';
       const username = this.profileLoginName.trim();
       if (!username) {
-        this.profileLoginError = 'Profile name is required';
+        this.profileLoginError = 'User name is required';
         return;
       }
       const normalized = username.toLowerCase();

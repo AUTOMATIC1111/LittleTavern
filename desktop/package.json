@@ -1,0 +1,20 @@
+{
+  "name": "little-tavern-desktop",
+  "productName": "Little Tavern",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "launcher": "node build-launcher.js",
+    "dist": "node build-distribution.js"
+  },
+  "devDependencies": {
+    "electron": "^40.10.2",
+    "resedit": "^3.1.1"
+  },
+  "allowScripts": {
+    "electron": true
+  }
+}
