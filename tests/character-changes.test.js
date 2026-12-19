@@ -186,7 +186,7 @@ test('reverts a lorebook entry section without touching its settings', () => {
     logic: 'and-any',
     caseSensitive: null
   };
-  const originalBook = { name: 'Book', description: '', scanDepth: null, wordBudget: null, recursiveScanning: false, enabled: true, entries: [structuredClone(entry)] };
+  const originalBook = { name: 'Book', description: '', scanDepth: null, tokenBudget: null, recursiveScanning: false, enabled: true, entries: [structuredClone(entry)] };
   const lorebook = structuredClone(originalBook);
   const card = { name: 'Iris' };
   const original = characterFormFromCard(card);
@@ -215,7 +215,7 @@ test('reverts an added lorebook and a removed entry', () => {
   const card = { name: 'Iris' };
   const original = characterFormFromCard(card);
   const form = characterFormFromCard(card);
-  const book = { name: 'Book', description: '', scanDepth: null, wordBudget: null, recursiveScanning: false, enabled: true, entries: [{ id: 1, name: 'One', content: 'Text' }] };
+  const book = { name: 'Book', description: '', scanDepth: null, tokenBudget: null, recursiveScanning: false, enabled: true, entries: [{ id: 1, name: 'One', content: 'Text' }] };
 
   let context = changeContext(form, original, { lorebook: book, lorebookOriginal: null });
   let groups = collectCharacterChanges(context);
@@ -335,7 +335,7 @@ test('restores removed lorebook entries at their original positions', () => {
     name: 'Book',
     description: '',
     scanDepth: null,
-    wordBudget: null,
+    tokenBudget: null,
     recursiveScanning: false,
     enabled: true,
     entries

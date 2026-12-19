@@ -196,7 +196,7 @@ export function systemPrompt(state, options = {}) {
   });
   fileLines.push(`- ${TARGET_ROOT}/tags.txt: one tag per line${readOnly(`${TARGET_ROOT}/tags.txt`)}`);
   fileLines.push(`- ${TARGET_ROOT}/greetings/N.txt: greeting N in the editor, starting at 1.txt${readOnly(greetingPath(1))}`);
-  fileLines.push(`- ${TARGET_ROOT}/lorebook.json: optional lorebook object with name, description, scanDepth, wordBudget, recursiveScanning, enabled, and entries. Each entry has id, name, comment, keysText, secondaryKeysText, content, enabled, constant, position, depth, logic, caseSensitive.${readOnly(`${TARGET_ROOT}/lorebook.json`)}`);
+  fileLines.push(`- ${TARGET_ROOT}/lorebook.json: optional lorebook object with name, description, scanDepth, tokenBudget, recursiveScanning, enabled, and entries. Each entry has id, name, comment, keysText, secondaryKeysText, content, enabled, constant, position, depth, logic, caseSensitive.${readOnly(`${TARGET_ROOT}/lorebook.json`)}`);
   const extra = String(options.extraInstructions ?? '').trim();
   return [
     'You edit a character card. The card is a set of files under character/.',

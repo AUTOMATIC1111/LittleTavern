@@ -1,4 +1,5 @@
 import { api as httpApi } from '../http.js';
+import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { CHARACTER_SORTS } from '../forms.js';
 import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, normalizeFontSubsets, parseTextColor, resolveFreeze, textColorWithAlpha } from '../ui-settings-schema.js';
 import { coreDefault, isValidCoreSettingValue } from '../settings.js';
@@ -925,11 +926,23 @@ export const settingsMethods = {
     }
   },
   closeTemporaryTab() {
-    const hadTemporary = Boolean(this.temporaryTab);
+    const current = this.temporaryTab;
+    if (current && typeof current.dirty === 'function') {
+      let dirty = false;
+      try {
+        dirty = Boolean(current.dirty());
+      } catch (error) {
+        console.error('Temporary tab dirty check failed', error);
+      }
+      if (dirty && !window.confirm(current.discardMessage || 'Discard unsaved changes?')) return false;
+    }
+    const hadTemporary = Boolean(current);
     const previous = this.temporaryTabPrevious || 'chat';
     this.temporaryTab = null;
     this.temporaryTabPrevious = 'chat';
     if (hadTemporary && this.activeTab === 'temporary') this.activeTab = previous;
+    if (hadTemporary) emitExtensionEvent('temporaryTabClosed', { id: current.id ?? null });
+    return true;
   },
 };
 

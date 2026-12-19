@@ -3,6 +3,11 @@
   gap: 0.8rem;
 }
 
+.lorebook-character-editor {
+  display: grid;
+  gap: 0.7rem;
+}
+
 .lorebook-book-row {
   display: flex;
   align-items: center;
@@ -42,6 +47,20 @@
 
 .lorebook-book-meta > .lorebook-field {
   flex: 0 1 130px;
+}
+
+.lorebook-book-meta > .lorebook-recursive-field {
+  flex: 0 0 auto;
+}
+
+.lorebook-recursive-field > span {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.lorebook-recursive-field .segmented.small .segmented-btn {
+  height: 32px;
+  padding: 0 0.65rem;
 }
 
 .lorebook-checkbox {
@@ -174,6 +193,225 @@
 
 .lorebook-empty .muted {
   margin: 0;
+}
+
+.lorebook-add-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.lorebook-add-option {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  font-size: 0.78rem;
+}
+
+.lorebook-library-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.lorebook-library-import-row .lorebook-add-option {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}
+
+.lorebook-library-picker {
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+  font-size: 0.78rem;
+}
+
+.lorebook-send-library {
+  width: 32px;
+  height: 32px;
+}
+
+.lorebook-temp-editor {
+  gap: 0.75rem;
+}
+
+.lorebook-temp-title {
+  min-width: 0;
+}
+
+.lorebook-temp-title h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lorebook-temp-title p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lorebook-temp-summary span[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.lorebook-chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.lorebook-chat-panel .panel-header {
+  flex: 0 0 auto;
+}
+
+.lorebook-panel-header {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lorebook-enabled-count {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lorebook-panel-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.lorebook-panel-actions .btn-sm {
+  height: 30px;
+  padding: 0.35rem 0.6rem;
+}
+
+.lorebook-chat-body {
+  gap: 0.4rem;
+}
+
+.lorebook-loading {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.lorebook-list {
+  gap: 0.35rem;
+}
+
+.lorebook-row {
+  position: relative;
+  min-width: 0;
+}
+
+.lorebook-row .lorebook-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.lorebook-row .item-title {
+  padding-right: 0;
+}
+
+.lorebook-item-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding-right: 5.1rem;
+}
+
+.new-chat-row .lorebook-new-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.lorebook-new-item .lorebook-item-text {
+  padding-right: 0;
+}
+
+.lorebook-character-row .lorebook-item-text {
+  padding-right: 0;
+}
+
+.lorebook-checkbox-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 23px;
+  height: 23px;
+  margin: 0 3px;
+  padding: 0;
+  background: var(--panel-raised);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: 3px 3px 0 rgba(var(--accent-rgb), 0.25);
+  cursor: pointer;
+  transform: rotate(45deg);
+  transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.lorebook-checkbox-input:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+}
+
+.lorebook-checkbox-input:active:not(:disabled) {
+  transform: rotate(45deg) scale(0.92);
+}
+
+.lorebook-checkbox-input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 4px 4px 0 rgba(var(--accent-rgb), 0.55);
+}
+
+.lorebook-checkbox-input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 9px;
+  border-right: 3px solid var(--bg);
+  border-bottom: 3px solid var(--bg);
+  transform: rotate(2deg) scale(0);
+  transition: transform 140ms ease;
+}
+
+.lorebook-checkbox-input:checked::after {
+  transform: rotate(2deg) scale(1);
+}
+
+.lorebook-checkbox-input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.lorebook-checkbox-input:disabled {
+  opacity: var(--dim-control);
+  cursor: default;
+  transition: var(--fade) var(--disabled-dim-delay);
+}
+
+.lorebook-checkbox-placeholder {
+  visibility: hidden;
+  cursor: default;
 }
 
 .lorebook-tab-head h2 {

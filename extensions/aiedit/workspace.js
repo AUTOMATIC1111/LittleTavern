@@ -141,7 +141,7 @@ export function normalizeLorebookDraft(value) {
     name: String(value.name ?? ''),
     description: String(value.description ?? ''),
     scanDepth: numberOrNull(value.scanDepth),
-    wordBudget: numberOrNull(value.wordBudget),
+    tokenBudget: numberOrNull(value.tokenBudget),
     recursiveScanning: Boolean(value.recursiveScanning),
     enabled: value.enabled !== false,
     entries

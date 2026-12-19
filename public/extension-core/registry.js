@@ -1,5 +1,6 @@
 import { h, reactive } from 'vue';
 import { extensionShortcutCommands } from '../shortcuts.js';
+import { byDeclaredOrder } from '../primitives.js';
 import { normalizeShortLabel } from '../tab-label.js';
 
 export const anchorItems = reactive([]);
@@ -13,6 +14,7 @@ export const promptTransforms = reactive([]);
 export const swipeExtraKeys = new Set();
 export const messageFinalizers = reactive([]);
 export const authorNoteSources = reactive([]);
+export const lorebookSources = reactive([]);
 export const uiTabs = reactive([]);
 export const characterEditTabs = reactive([]);
 export const sidebarTabs = reactive([]);
@@ -392,6 +394,56 @@ export function registerAuthorNoteSource(provider) {
     const index = authorNoteSources.indexOf(provider);
     if (index !== -1) authorNoteSources.splice(index, 1);
   };
+}
+
+export function registerLorebookSource(source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new Error('Lorebook source must be an object');
+  }
+  if (typeof source.id !== 'string' || !source.id) {
+    throw new Error('Lorebook source id is required');
+  }
+  if (typeof source.provide !== 'function') {
+    throw new Error('Lorebook source provide must be a function');
+  }
+  if (source.order !== undefined && !Number.isFinite(source.order)) {
+    throw new Error('Lorebook source order must be a number');
+  }
+  if (lorebookSources.some(existing => existing.id === source.id)) {
+    throw new Error(`Duplicate lorebook source id: ${source.id}`);
+  }
+  lorebookSources.push(source);
+  return () => {
+    const index = lorebookSources.indexOf(source);
+    if (index !== -1) lorebookSources.splice(index, 1);
+  };
+}
+
+export async function collectLorebookSources(context) {
+  const books = [];
+  let characterBookEnabled = true;
+  const sources = [...lorebookSources].sort(byDeclaredOrder);
+  for (const source of sources) {
+    try {
+      const result = await source.provide(context);
+      if (Array.isArray(result)) {
+        for (const book of result) {
+          if (book && typeof book === 'object' && !Array.isArray(book)) books.push(book);
+        }
+        continue;
+      }
+      if (!result || typeof result !== 'object' || Array.isArray(result)) continue;
+      if (result.characterBookEnabled === false) characterBookEnabled = false;
+      if (Array.isArray(result.books)) {
+        for (const book of result.books) {
+          if (book && typeof book === 'object' && !Array.isArray(book)) books.push(book);
+        }
+      }
+    } catch (error) {
+      console.error(`Lorebook source ${source.id} failed`, error);
+    }
+  }
+  return { books, characterBookEnabled };
 }
 
 export function collectAuthorNoteNotes(context) {

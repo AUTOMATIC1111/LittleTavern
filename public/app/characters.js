@@ -146,7 +146,7 @@ function lorebookDraft(value) {
     name: String(value.name ?? ''),
     description: String(value.description ?? ''),
     scanDepth: value.scanDepth ?? null,
-    wordBudget: value.wordBudget ?? null,
+    tokenBudget: value.tokenBudget ?? null,
     recursiveScanning: Boolean(value.recursiveScanning),
     enabled: value.enabled !== false,
     entries: entries.map(lorebookEntryDraft)
@@ -168,7 +168,7 @@ function lorebookPayload(value) {
     name: value.name ?? '',
     description: value.description ?? '',
     scanDepth: value.scanDepth ?? null,
-    wordBudget: value.wordBudget ?? null,
+    tokenBudget: value.tokenBudget ?? null,
     recursiveScanning: Boolean(value.recursiveScanning),
     enabled: value.enabled !== false,
     entries: Array.isArray(value.entries) ? value.entries.map(lorebookEntryPayload) : []
@@ -180,6 +180,13 @@ function lorebookSignature(value) {
 }
 
 export const charactersMethods = {
+  async extensionOpenCharacterTab(tabId) {
+    if (typeof tabId !== 'string' || !tabId.trim()) throw new Error('Character edit tab id is required');
+    if (!this.selectedCharacter) return false;
+    await this.selectTab('character');
+    this.selectCharacterEditTab(tabId.trim());
+    return true;
+  },
   selectCharacterEditTab(tab) {
     if (this.characterEditTab === tab) return;
     if (this.referencePickMode) this.cancelReferencePick();
@@ -226,6 +233,20 @@ export const charactersMethods = {
   },
   setCharacterLorebook(value) {
     this.characterLorebook = value;
+  },
+  async extensionSetCharacterLorebook(characterId, lorebook) {
+    const data = await httpApi.setCharacterLorebook(characterId, lorebook);
+    const card = data.character;
+    if (this.selectedCharacter?.id === characterId) {
+      this.selectedCharacter = { ...this.selectedCharacter, lorebookEntries: card.lorebookEntries };
+      if (this.characterCard?.id === characterId) this.characterCard = card;
+      if (this.characterEditId === characterId && !this.characterEditDirty) {
+        const draft = lorebookDraft(card.lorebook);
+        this.characterLorebook = draft;
+        this.characterLorebookOriginal = cloneLorebook(draft);
+      }
+    }
+    return card;
   },
   extensionPickCharacterChat(options = {}) {
     if (this.extensionBusy) return Promise.resolve(null);

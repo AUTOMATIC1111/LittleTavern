@@ -18,7 +18,7 @@ import {
 } from './context.js';
 import { MacroRun } from './macros.js';
 import { normalizeMergeSettings } from './merge-settings.js';
-import { activateLorebook } from './lorebook.js';
+import { activateLorebooks } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { coreSettingByPath } from './settings.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
@@ -475,7 +475,15 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
   const segments = [];
   const maxDepth = normalizeMaxContextDepth(options.maxContextDepth);
   const allowDisruptive = options.allowDisruptiveContext === true;
-  const lorebook = activateLorebook(options.lorebookEnabled === false ? null : character?.lorebook, list);
+  const extraLorebooks = Array.isArray(options.extensionLorebooks) ? options.extensionLorebooks : [];
+  let characterLorebook = options.characterBookEnabled === false ? null : character?.lorebook;
+  if (options.characterBookEnabled === true && characterLorebook && characterLorebook.enabled === false) {
+    characterLorebook = { ...characterLorebook, enabled: true };
+  }
+  const activeLorebooks = options.lorebookEnabled === false
+    ? []
+    : [characterLorebook, ...extraLorebooks].filter(book => book && typeof book === 'object');
+  const lorebook = activateLorebooks(activeLorebooks, list);
   const groups = lorebookGroups(lorebook, layout.lorebookMessage, maxDepth);
   const placed = new Set();
   const anchors = lorebookAnchors(layout.blocks);

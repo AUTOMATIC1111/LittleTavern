@@ -19,7 +19,7 @@ const TEXT_FIELDS = [
   { field: 'persona_override', label: 'Persona override', section: 'Persona', structural: true, format: value => String(value ?? '') || 'None' }
 ];
 
-const LOREBOOK_SETTINGS = ['name', 'description', 'scanDepth', 'wordBudget', 'recursiveScanning', 'enabled'];
+const LOREBOOK_SETTINGS = ['name', 'description', 'scanDepth', 'tokenBudget', 'recursiveScanning', 'enabled'];
 const LOREBOOK_META = ['name', 'comment', 'keysText', 'secondaryKeysText', 'enabled', 'constant', 'position', 'depth', 'logic', 'caseSensitive'];
 
 function normalizedText(value) {

@@ -23,11 +23,14 @@ import {
   sendMessage,
   setCharacterAvatar,
   stageCharacterAvatar,
+  setCharacterLorebook,
   openTemporaryTab as openTemporaryTabService,
   openSettingsPanel as openSettingsPanelService,
   attachMessageImage,
   removeMessageImage,
   closeTemporaryTab as closeTemporaryTabService,
+  focusTemporaryTab as focusTemporaryTabService,
+  openCharacterTab as openCharacterTabService,
   buildMessageContext,
   getLifecyclePrompt,
   getActiveInstructTemplate,
@@ -59,6 +62,7 @@ import {
   registerAnchor,
   registerAvatarProvider,
   registerAuthorNoteSource,
+  registerLorebookSource,
   registerChatBlocker,
   registerComposerPlaceholder,
   registerCharacterEditTab,
@@ -238,6 +242,8 @@ import {
  * @property {string} [icon] Icon CSS class shown before the label.
  * @property {Object|Function} component Vue component shown in the middle pane.
  * @property {Object} [props] Props passed to the component.
+ * @property {() => boolean} [dirty] Reports unsaved changes when the temporary tab is replaced or closed.
+ * @property {string} [discardMessage] Confirmation text used when closing a dirty temporary tab.
  */
 
 /**
@@ -834,6 +840,18 @@ export const api = Object.freeze({
     },
 
     /**
+     * Replace a character card's embedded lorebook and refresh the open
+     * character editor when it is clean.
+     * @param {string} id
+     * @param {Object|null} lorebook
+     * @returns {Promise<Object>} The updated character card.
+     */
+    setLorebook(id, lorebook) {
+      if (typeof id !== 'string' || !id) throw new Error('Character id is required');
+      return setCharacterLorebook(id, lorebook);
+    },
+
+    /**
      * List the chats of a character, newest first.
      * @param {string} id
      * @returns {Promise<Object>}
@@ -1036,6 +1054,19 @@ export const api = Object.freeze({
     registerAuthorNote(provider) {
       if (typeof provider !== 'function') throw new Error('Author note provider must be a function');
       return registerAuthorNoteSource(provider);
+    },
+
+    /**
+     * Register a source of extra lorebooks that is activated alongside the
+     * character's embedded lorebook. The provider receives the prompt context
+     * (chat, character, characterName, userName, mode, targetIndex) and returns
+     * an array of lorebook objects, or an object with books and an optional
+     * characterBookEnabled boolean. The provider may return a promise.
+     * @param {{id: string, order?: number, provide: (context: Object) => (Object[]|{books?: Object[], characterBookEnabled?: boolean}|Promise<Object[]|{books?: Object[], characterBookEnabled?: boolean}>|null|undefined)}} source
+     * @returns {() => void} Unregister function.
+     */
+    registerLorebookSource(source) {
+      return registerLorebookSource(source);
     },
 
     /**
@@ -1687,11 +1718,12 @@ export const api = Object.freeze({
     },
 
     /**
-     * Open a temporary tab at the top right. Replaces any existing temporary tab.
+     * Open a temporary tab at the top right. Replaces any existing temporary tab,
+     * asking its dirty callback first when present; returns null if discarding was canceled.
      * It stays available when another tab is selected and closes only through its
      * close button or closeTemporaryTab.
      * @param {TemporaryTab} tab
-     * @returns {{close: () => void}}
+     * @returns {{close: () => void}|null}
      */
     openTemporaryTab(tab) {
       return openTemporaryTabService(tab);
@@ -1706,6 +1738,16 @@ export const api = Object.freeze({
         throw new Error('Extension id is required');
       }
       openSettingsPanelService(extensionId.trim());
+    },
+
+    /**
+     * Switch to the Character tab and select one of its edit tabs.
+     * @param {string} tabId Character edit tab id, such as 'lorebook' or 'main'.
+     * @returns {Promise<boolean>}
+     */
+    openCharacterTab(tabId) {
+      if (typeof tabId !== 'string' || !tabId.trim()) throw new Error('Character edit tab id is required');
+      return openCharacterTabService(tabId.trim());
     },
 
     /**
@@ -1730,6 +1772,14 @@ export const api = Object.freeze({
      */
     closeTemporaryTab() {
       closeTemporaryTabService();
+    },
+
+    /**
+     * Switch back to the open temporary tab when it exists.
+     * @returns {boolean} Whether a temporary tab was focused.
+     */
+    focusTemporaryTab() {
+      return focusTemporaryTabService();
     },
 
     /**

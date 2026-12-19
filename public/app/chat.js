@@ -16,7 +16,7 @@ import {
 import { downloadUrl } from '../download.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { extensionsReady } from '../extension-core/loader.js';
-import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes } from '../extension-core/registry.js';
+import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes, collectLorebookSources } from '../extension-core/registry.js';
 import { byDeclaredOrder } from '../primitives.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
 import { parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
@@ -1485,6 +1485,15 @@ export const chatMethods = {
     };
     const inlineTools = this.enabledInlineTools(toolContext);
     const functionTools = this.enabledToolDefinitions(toolContext).length > 0;
+    const lorebookPlan = await collectLorebookSources({
+      chat: this.chatInfo(),
+      character: promptCharacter,
+      characterName: promptName,
+      userName: this.activeUserName,
+      mode,
+      targetIndex: options.targetIndex ?? null,
+      targetMessage
+    });
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
       layout: this.promptLayout(options),
       merge: this.activeProviderMerge,
@@ -1497,6 +1506,8 @@ export const chatMethods = {
       authorNotes: authorNotePlan.notes,
       suppressCharacterAuthorNote: authorNotePlan.suppressCharacter,
       group,
+      extensionLorebooks: lorebookPlan.books,
+      characterBookEnabled: lorebookPlan.characterBookEnabled,
       lorebookEnabled: this.uiSettings.lorebooksEnabled !== false,
       allowDisruptiveContext: this.uiSettings.allowDisruptiveContext === true,
       maxContextDepth: this.uiSettings.maxContextDepth,

@@ -778,7 +778,7 @@ test('exposes lorebook entries with content and metadata', async () => {
         name: 'Tome',
         description: 'Old notes',
         scan_depth: 4,
-        word_budget: 512,
+        token_budget: 512,
         recursive_scanning: true,
         entries: [{
           id: 7,
@@ -803,7 +803,7 @@ test('exposes lorebook entries with content and metadata', async () => {
     name: 'Tome',
     description: 'Old notes',
     scanDepth: 4,
-    wordBudget: 512,
+    tokenBudget: 512,
     recursiveScanning: true,
     enabled: true,
     entries: [{
@@ -835,7 +835,7 @@ test('edits lorebook entries and preserves extension data', async () => {
         name: 'Old book',
         description: 'Old description',
         scan_depth: 2,
-        word_budget: 100,
+        token_budget: 100,
         recursive_scanning: true,
         extensions: { custom: 'book' },
         entries: [
@@ -872,7 +872,7 @@ test('edits lorebook entries and preserves extension data', async () => {
       name: 'New book',
       description: 'New description',
       scanDepth: 6,
-      wordBudget: 256,
+      tokenBudget: 256,
       recursiveScanning: false,
       entries: [
         {
@@ -937,7 +937,7 @@ test('edits lorebook entries and preserves extension data', async () => {
   assert.equal(book.name, 'New book');
   assert.equal(book.description, 'New description');
   assert.equal(book.scan_depth, 6);
-  assert.equal(book.word_budget, 256);
+  assert.equal(book.token_budget, 256);
   assert.equal(book.recursive_scanning, undefined);
   assert.equal(book.extensions.custom, 'book');
   assert.equal(book.entries.length, 3);

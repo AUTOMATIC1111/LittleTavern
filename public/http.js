@@ -98,6 +98,7 @@ export const api = {
     body: file
   }),
   updateCharacter: (characterId, character) => jsonRequest(characterPath(characterId), 'PUT', character),
+  setCharacterLorebook: (characterId, lorebook) => jsonRequest(characterPath(characterId, '/lorebook'), 'PUT', { lorebook }),
   deleteCharacter: characterId => jsonRequest(characterPath(characterId), 'DELETE'),
   uploadCharacterImage: (characterId, blob, options = {}) => request(characterPath(characterId, '/images'), {
     method: 'POST',

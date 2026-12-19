@@ -1,5 +1,16 @@
 {
   "name": "Lorebooks",
-  "version": "1.1.4",
-  "description": "Edit lorebooks embedded in character cards and inspect entries added to a message prompt."
+  "version": "2.1.0",
+  "description": "Manage a global lorebook library, share books with characters, and choose which lorebooks apply to each chat.",
+  "tabs": [
+    {
+      "id": "lorebooks.chat",
+      "place": "right",
+      "label": "Lorebooks",
+      "shortLabel": "LORE",
+      "icon": "icon-char-lorebook",
+      "order": 20,
+      "exportName": "lorebooksChatTab"
+    }
+  ]
 }

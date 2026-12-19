@@ -29,6 +29,7 @@ function toolFunctionDefinition(tool, fallback) {
 let toolSaveVersion = 0;
 let toolSaveQueue = Promise.resolve();
 let messagePreviewSeq = 0;
+let temporaryTabSeq = 0;
 
 function queueToolSave(tools, options) {
   const run = toolSaveQueue.then(() => httpApi.saveTools(tools, options));
@@ -185,16 +186,30 @@ export const extensionsMethods = {
     if (!tab.component) {
       throw new Error('Temporary tab component is required');
     }
+    if (this.temporaryTab && !this.closeTemporaryTab()) return null;
     if (this.activeTab !== 'temporary') this.temporaryTabPrevious = this.activeTab;
     this.temporaryTab = {
+      id: ++temporaryTabSeq,
       label: tab.label.trim(),
       icon: typeof tab.icon === 'string' && tab.icon.trim() ? tab.icon.trim() : '',
       component: tab.component,
-      props: isPlainObjectValue(tab.props) ? { ...tab.props } : {}
+      props: isPlainObjectValue(tab.props) ? { ...tab.props } : {},
+      dirty: typeof tab.dirty === 'function' ? tab.dirty : null,
+      discardMessage: typeof tab.discardMessage === 'string' && tab.discardMessage.trim()
+        ? tab.discardMessage.trim()
+        : ''
     };
     this.activeTab = 'temporary';
     this.$nextTick(() => this.resizeAutosizeTextareas());
     return { close: () => this.closeTemporaryTab() };
+  },
+  extensionFocusTemporaryTab() {
+    if (!this.temporaryTab) return false;
+    if (this.activeTab === 'temporary') return true;
+    this.temporaryTabPrevious = this.activeTab;
+    this.activeTab = 'temporary';
+    this.$nextTick(() => this.resizeAutosizeTextareas());
+    return true;
   },
   extensionCloseTemporaryTab() {
     this.closeTemporaryTab();

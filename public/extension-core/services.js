@@ -89,6 +89,10 @@ export function stageCharacterAvatar(blob) {
   return requireApp().extensionStageCharacterAvatar(blob);
 }
 
+export function setCharacterLorebook(characterId, lorebook) {
+  return requireApp().extensionSetCharacterLorebook(characterId, lorebook);
+}
+
 export function notify(message) {
   requireApp().extensionNotify(message);
 }
@@ -107,6 +111,14 @@ export function openSettingsPanel(extensionId) {
 
 export function closeTemporaryTab() {
   requireApp().extensionCloseTemporaryTab();
+}
+
+export function focusTemporaryTab() {
+  return requireApp().extensionFocusTemporaryTab();
+}
+
+export function openCharacterTab(tabId) {
+  return requireApp().extensionOpenCharacterTab(tabId);
 }
 
 export function buildMessageContext(index, options) {

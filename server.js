@@ -26,6 +26,7 @@ import {
   restoreDeletedCharacter,
   saveAvatar,
   updateCharacter,
+  updateCharacterLorebook,
   warmCharacterIndexes
 } from './lib/characters.js';
 import { EXTENSIONS_ROOT, isExtensionId, isExtensionPublicPath, listExtensionManifests, listExtensions, listFontDeclarations, loadExtensionData, readExtensionStyles, saveExtensionData, setExtensionsEnabled, setExtensionEnabled } from './lib/extensions.js';
@@ -584,6 +585,7 @@ async function handleCharacterRoutes(request, response, pathname) {
   const metaMatch = pathname.match(/^\/api\/characters\/([^/]+)\/meta$/);
   const settingsMatch = pathname.match(/^\/api\/characters\/([^/]+)\/settings$/);
   const exportMatch = pathname.match(/^\/api\/characters\/([^/]+)\/export$/);
+  const lorebookMatch = pathname.match(/^\/api\/characters\/([^/]+)\/lorebook$/);
   const imagesMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images$/);
   const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
@@ -596,7 +598,7 @@ async function handleCharacterRoutes(request, response, pathname) {
   const archivedRestoreMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)\/restore$/);
   const archivedChatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)$/);
   const archivedListMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats$/);
-  const characterMatch = avatarMatch || metaMatch || settingsMatch || exportMatch || imagesMatch || imageMatch
+  const characterMatch = avatarMatch || metaMatch || settingsMatch || exportMatch || lorebookMatch || imagesMatch || imageMatch
     || cardMatch || downloadMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch
     || archivedRestoreMatch || archivedChatMatch || archivedListMatch;
   if (!characterMatch) return false;
@@ -655,6 +657,17 @@ async function handleCharacterRoutes(request, response, pathname) {
       return methodNotAllowed(response);
     }
     return respondJson(response, async () => ({ card: await exportCharacterCard(user, characterId) }));
+  }
+
+  if (lorebookMatch) {
+    if (request.method !== 'PUT') {
+      return methodNotAllowed(response);
+    }
+    const parsed = await readJsonOrSend(request, response);
+    if (!parsed.ok) return true;
+    return respondJson(response, async () => ({
+      character: await updateCharacterLorebook(user, characterId, parsed.body?.lorebook)
+    }));
   }
 
   if (metaMatch) {

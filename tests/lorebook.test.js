@@ -11,7 +11,7 @@ function book(entries, overrides = {}) {
     name: 'Tome',
     description: '',
     scanDepth: null,
-    wordBudget: null,
+    tokenBudget: null,
     recursiveScanning: false,
     enabled: true,
     entries,
@@ -99,17 +99,17 @@ test('recursively activates entries through content only when enabled', () => {
   assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: true }), messages)), ['First', 'Second']);
 });
 
-test('applies the word budget only to keyword-activated entries', () => {
+test('applies the token budget only to keyword-activated entries', () => {
   const entries = [
     entry({ id: 1, name: 'Constant large', content: 'one two three four five', constant: true, insertionOrder: 0 }),
     entry({ id: 2, name: 'Keyed two', content: 'one two', keys: ['gate'], insertionOrder: 10 }),
     entry({ id: 3, name: 'Keyed one', content: 'one', keys: ['gate'], insertionOrder: 20 }),
     entry({ id: 4, name: 'Keyed later', content: 'one', keys: ['gate'], insertionOrder: 30 })
   ];
-  const result = activateLorebook(book(entries, { wordBudget: 3 }), [{ is_user: false, mes: 'gate' }]);
+  const result = activateLorebook(book(entries, { tokenBudget: 3 }), [{ is_user: false, mes: 'gate' }]);
   assert.deepEqual(names(result), ['Constant large', 'Keyed two', 'Keyed one']);
-  assert.equal(result.totalWords, 8);
-  assert.equal(result.wordBudget, 3);
+  assert.equal(result.totalTokens, 8);
+  assert.equal(result.tokenBudget, 3);
 });
 
 test('labels positions and depths', () => {

@@ -12,6 +12,7 @@
         "vue": "/vendor/vue.esm-browser.prod.js",
         "@tavern/fuzzy": "/fuzzy.js",
         "@tavern/group-chat": "/group-chat.js",
+        "@tavern/lorebook": "/lorebook.js",
         "@tavern/tabs": "/extension-core/tab-slot.js",
         "@tavern/tokenize": "/tokenize.js"
       }
@@ -69,7 +70,7 @@
           </section>
 
           <section v-if="temporaryTab" v-show="activeTab === 'temporary'" class="tab-panel temporary-tab">
-            <component :is="temporaryTab.component" v-bind="temporaryTab.props"></component>
+            <component :is="temporaryTab.component" :key="temporaryTab.id || temporaryTab.label" v-bind="temporaryTab.props"></component>
           </section>
 
           <!-- @include /views/settings.html -->

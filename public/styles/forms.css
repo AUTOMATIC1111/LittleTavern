@@ -187,6 +187,9 @@ button.field-count.field-count-refine {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.1rem;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
   padding: 0.4rem 0.5rem;
   border: 0;
   background: transparent;
@@ -195,6 +198,13 @@ button.field-count.field-count-refine {
   font-size: 0.78rem;
   text-align: left;
   cursor: pointer;
+}
+
+.editable-picker-option > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .editable-picker-option:hover {
@@ -208,7 +218,7 @@ button.field-count.field-count-refine {
 .editable-picker-description {
   color: var(--muted);
   font-size: 0.68rem;
-  word-break: break-all;
+  word-break: normal;
 }
 
 .connection-test-actions {
