@@ -470,6 +470,10 @@
   --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20x%3D%224.5%22%20y%3D%224.5%22%20width%3D%2215%22%20height%3D%2215%22%20rx%3D%223%22%2F%3E%3C%2Fsvg%3E");
 }
 
+.strudel-icon-pause {
+  --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%221%22%2F%3E%3C%2Fsvg%3E");
+}
+
 .strudel-icon-loop {
   --strudel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M15.5%203.2l4.8%203.6-4.8%203.6V8H7.2a1.7%201.7%200%200%200-1.7%201.7v2.8H3V9.7A4.2%204.2%200%200%201%207.2%205.5h8.3V3.2Z%22%2F%3E%3Cpath%20opacity%3D%220.42%22%20d%3D%22M8.5%2020.8l-4.8-3.6%204.8-3.6V16h8.3a1.7%201.7%200%200%200%201.7-1.7v-2.8H21v2.8a4.2%204.2%200%200%201-4.2%204.2H8.5v2.3Z%22%2F%3E%3C%2Fsvg%3E");
 }
@@ -503,11 +507,23 @@
   cursor: default;
 }
 
+.strudel-transport-play {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.strudel-transport-play:hover:not(:disabled) {
+  color: var(--accent-strong);
+  background: var(--primary-bg-hover);
+  border-color: var(--accent-border-strong);
+}
+
 .strudel-editor {
   display: grid;
   flex: 1;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-height: 0;
   padding: 0.6rem;
@@ -570,17 +586,153 @@
   -webkit-box-decoration-break: clone;
 }
 
-.strudel-editor-actions {
+.strudel-editor-transport {
   display: flex;
-  grid-row: 1;
-  grid-column: 2;
-  flex-direction: column;
+  grid-row: 2;
+  grid-column: 1;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.strudel-editor-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   gap: 0.35rem;
 }
 
+.strudel-progress {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 1.75rem;
+}
+
+.strudel-progress-track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 0.375rem;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--panel-raised);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 2px var(--surface-shade);
+  transform: translateY(-50%);
+}
+
+.strudel-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  border-radius: inherit;
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.45);
+}
+
+.strudel-progress-seek {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.strudel-progress-seek:focus-visible {
+  outline: none;
+}
+
+.strudel-progress-seek:disabled {
+  cursor: default;
+}
+
+.strudel-progress-seek::-webkit-slider-runnable-track {
+  height: 1.75rem;
+  background: transparent;
+}
+
+.strudel-progress-seek::-webkit-slider-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.4375rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 4px var(--shadow-soft);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.strudel-progress-seek:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.strudel-progress-seek:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+.strudel-progress-seek:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 1px 4px var(--shadow-soft);
+}
+
+.strudel-progress-seek:disabled::-webkit-slider-thumb {
+  opacity: var(--dim-control);
+}
+
+.strudel-progress-seek::-moz-range-track {
+  height: 1.75rem;
+  background: transparent;
+  border: 0;
+}
+
+.strudel-progress-seek::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 4px var(--shadow-soft);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.strudel-progress-seek:hover:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.15);
+}
+
+.strudel-progress-seek:active:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.25);
+}
+
+.strudel-progress-seek:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 1px 4px var(--shadow-soft);
+}
+
+.strudel-progress-seek:disabled::-moz-range-thumb {
+  opacity: var(--dim-control);
+}
+
+.strudel-progress-time {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .strudel-editor .strudel-error {
-  grid-row: 2;
-  grid-column: 1 / -1;
+  grid-row: 3;
+  grid-column: 1;
 }
 
 .strudel-hidden {

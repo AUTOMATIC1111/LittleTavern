@@ -144,7 +144,7 @@ function composePartId(part, code) {
 }
 
 export async function setup(api, extension) {
-  const player = createStrudelPlayer(`${BASE}/library`, `${BASE}/soundfonts`);
+  const player = createStrudelPlayer(`${BASE}/soundfonts`);
   let warmRequested = false;
   let warmTimer = 0;
   let warmIdle = 0;
@@ -165,7 +165,6 @@ export async function setup(api, extension) {
   window.addEventListener('pointerdown', requestWarm, { once: true, capture: true });
   let stored = {};
   let toolDispose = null;
-  let loadTimer = 0;
   const slotTokens = { music: 0, effects: 0 };
   const codeBlocks = new Map();
   const enhancedFrames = new WeakSet();
@@ -310,7 +309,6 @@ export async function setup(api, extension) {
     excluded,
     loading: true,
     error: '',
-    library: { status: 'idle', version: '', files: 0, error: '' },
     slots: { music: null, effects: null },
     playerError: '',
     soundTab: 'shipped',
@@ -570,22 +568,11 @@ export async function setup(api, extension) {
 
   function applyPayload(payload) {
     state.sounds = Array.isArray(payload?.sounds) ? payload.sounds : [];
-    if (payload?.library && typeof payload.library === 'object') state.library = payload.library;
     const known = new Set(state.sounds.map(sound => sound.id));
     const kept = state.excluded.filter(id => known.has(id));
     if (kept.length !== state.excluded.length) state.excluded = kept;
     refreshChatSounds();
     refreshCardSounds();
-    scheduleLibraryPoll();
-  }
-
-  function scheduleLibraryPoll() {
-    if (loadTimer) return;
-    if (state.library.status !== 'building') return;
-    loadTimer = setTimeout(() => {
-      loadTimer = 0;
-      loadSounds();
-    }, 1200);
   }
 
   async function loadSounds() {
@@ -871,7 +858,6 @@ export async function setup(api, extension) {
     });
     const previous = userSounds();
     state.sounds = Array.isArray(payload?.sounds) ? payload.sounds : state.sounds;
-    if (payload?.library) state.library = payload.library;
     const nextUser = userSounds();
     remapExclusions(entries, previous, nextUser);
     refreshCardSounds();
@@ -1600,7 +1586,11 @@ export async function setup(api, extension) {
         highlightFrame: 0,
         highlightTick: 0,
         highlightSignature: '',
-        overlayHidden: true
+        overlayHidden: true,
+        progressPosition: 0,
+        progressDuration: 0,
+        progressPaused: false,
+        progressScrubbing: false
       };
     },
     created() {
@@ -1618,6 +1608,19 @@ export async function setup(api, extension) {
       },
       canSave() {
         return !state.saving && state.scratch.trim().length > 0;
+      },
+      progressMax() {
+        return Math.max(0, Number(this.progressDuration) || 0);
+      },
+      progressPercent() {
+        const max = this.progressMax;
+        const position = Math.max(0, Math.min(max, Number(this.progressPosition) || 0));
+        return max > 0 ? (position / max) * 100 : 0;
+      },
+      progressTime() {
+        const max = this.progressMax;
+        const position = Math.max(0, Math.min(max, Number(this.progressPosition) || 0));
+        return `${position.toFixed(2)}s / ${max.toFixed(2)}s`;
       },
       segments() {
         const text = state.scratch;
@@ -1646,6 +1649,7 @@ export async function setup(api, extension) {
     },
     beforeUnmount() {
       this.stopHighlighting();
+      this.clearProgress();
       if (this.resizeObserver) {
         this.resizeObserver.disconnect();
         this.resizeObserver = null;
@@ -1653,17 +1657,70 @@ export async function setup(api, extension) {
       window.removeEventListener('resize', this.measureOverlay);
     },
     methods: {
-      toggleScratch() {
-        const slot = toggleScratchPlayback();
-        if (slot) this.startHighlighting(slot);
-        else this.stopHighlighting();
+      playPauseScratch() {
+        const slot = scratchSlot();
+        if (state.slots[slot]?.id === 'scratch') {
+          const paused = player.togglePlayback(slot);
+          if (typeof paused === 'boolean') this.progressPaused = paused;
+          return;
+        }
+        const started = toggleScratchPlayback();
+        if (started) {
+          this.clearProgress();
+          this.startHighlighting(started);
+        }
+      },
+      stopScratch() {
+        const slot = scratchSlot();
+        if (state.slots[slot]?.id !== 'scratch') return;
+        stopSlot(slot);
+        this.stopHighlighting();
+        this.rewindProgress();
       },
       saveScratch() {
         saveScratch();
       },
       onEditorInput() {
         this.stopHighlighting();
+        this.clearProgress();
         this.$nextTick(() => this.measureOverlay());
+      },
+      clearProgress() {
+        this.progressScrubbing = false;
+        this.progressPaused = false;
+        this.progressPosition = 0;
+        this.progressDuration = 0;
+      },
+      rewindProgress() {
+        this.progressScrubbing = false;
+        this.progressPaused = false;
+        this.progressPosition = 0;
+      },
+      updateProgress() {
+        if (!this.highlightSlot) return;
+        const playback = player.getPlayback(this.highlightSlot);
+        if (!playback) return;
+        this.progressDuration = playback.duration;
+        this.progressPaused = playback.paused;
+        if (!this.progressScrubbing) this.progressPosition = playback.position;
+      },
+      onProgressInput(event) {
+        const max = this.progressMax;
+        const value = Math.max(0, Math.min(max, Number(event?.target?.value) || 0));
+        this.progressScrubbing = true;
+        this.progressPosition = value;
+      },
+      onProgressChange(event) {
+        const max = this.progressMax;
+        const value = Math.max(0, Math.min(max, Number(event?.target?.value) || 0));
+        this.progressScrubbing = false;
+        this.progressPosition = value;
+        if (!this.highlightSlot) return;
+        const target = player.seekPlayback(this.highlightSlot, value);
+        if (typeof target === 'number') this.progressPosition = Math.min(max, Math.max(0, target));
+      },
+      cancelProgressScrub() {
+        this.progressScrubbing = false;
       },
       measureOverlay() {
         const code = this.$refs.code;
@@ -1707,8 +1764,10 @@ export async function setup(api, extension) {
         }
         if (state.slots[this.highlightSlot]?.id !== 'scratch') {
           this.stopHighlighting();
+          this.rewindProgress();
           return;
         }
+        this.updateProgress();
         if (!this.$el || this.$el.offsetParent === null) {
           this.overlayHidden = true;
           return;
@@ -1737,10 +1796,41 @@ export async function setup(api, extension) {
             </div>
           </div>
         </div>
-        <div class="strudel-editor-actions">
-          <button type="button" class="strudel-icon-button" :title="scratchPlaying ? 'Stop' : 'Play'" :aria-label="scratchPlaying ? 'Stop' : 'Play'" :disabled="!scratchPlaying && !canPlay" @click="toggleScratch">
-            <span class="strudel-icon" :class="scratchPlaying ? 'strudel-icon-stop' : 'strudel-icon-play'" aria-hidden="true"></span>
-          </button>
+        <div class="strudel-editor-transport">
+          <div class="strudel-editor-buttons">
+            <button
+              type="button"
+              class="strudel-icon-button strudel-transport-play"
+              :title="scratchPlaying ? (progressPaused ? 'Resume' : 'Pause') : 'Play'"
+              :aria-label="scratchPlaying ? (progressPaused ? 'Resume' : 'Pause') : 'Play'"
+              :disabled="!scratchPlaying && !canPlay"
+              @click="playPauseScratch"
+            >
+              <span class="strudel-icon" :class="scratchPlaying && !progressPaused ? 'strudel-icon-pause' : 'strudel-icon-play'" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="strudel-icon-button" title="Stop" aria-label="Stop" :disabled="!scratchPlaying" @click="stopScratch">
+              <span class="strudel-icon strudel-icon-stop" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="strudel-progress">
+            <div class="strudel-progress-track">
+              <div class="strudel-progress-fill" :style="{ width: progressPercent + '%' }"></div>
+            </div>
+            <input
+              class="strudel-progress-seek"
+              type="range"
+              min="0"
+              :max="progressMax"
+              step="0.01"
+              :value="progressPosition"
+              :disabled="!scratchPlaying"
+              aria-label="Seek position"
+              @input="onProgressInput"
+              @change="onProgressChange"
+              @pointercancel="cancelProgressScrub"
+            >
+          </div>
+          <span class="strudel-progress-time">{{ progressTime }}</span>
           <button type="button" class="strudel-icon-button" title="Save" aria-label="Save" :disabled="!canSave" @click="saveScratch">
             <span class="icon icon-strudel-save" aria-hidden="true"></span>
           </button>
@@ -1803,7 +1893,6 @@ export async function setup(api, extension) {
 
   return () => {
     disposeCodeBlockActions();
-    if (loadTimer) clearTimeout(loadTimer);
     if (warmTimer) clearTimeout(warmTimer);
     if (warmIdle) window.cancelIdleCallback?.(warmIdle);
     window.removeEventListener('pointerdown', requestWarm, { capture: true });

@@ -182,6 +182,7 @@ async function build() {
   }
   copyPath('env', { optional: true });
 
+  copyPath('extensions/strudel/sounds/effects.txt');
   copyPath('desktop/node_modules/electron/dist');
   const electronDist = path.join(stagingDir, 'desktop', 'node_modules', 'electron', 'dist');
   rmSync(path.join(electronDist, 'debug.log'), { force: true });

@@ -6,5 +6,5 @@
   "tabs": [
     { "id": "strudel.sounds", "place": "right", "label": "SOUND", "icon": "icon-strudel-tab", "order": 20, "exportName": "strudelSoundsTab", "when": { "option": "showSoundTab", "default": false } }
   ],
-  "public": ["card-config.js", "card.js", "categories.js", "player.js", "title.js"]
+  "public": ["card-config.js", "card.js", "categories.js", "player.js", "roulade.js", "title.js"]
 }

@@ -12,13 +12,6 @@ import {
   normalizeUserSounds,
   saveUserSounds
 } from './sounds.js';
-import {
-  STRUDEL_VERSION,
-  readStrudelLibraryFile,
-  strudelLibraryStatus,
-  warmStrudelLibrary
-} from './library.js';
-
 const SOUNDS_ROOT = path.join(fileURLToPath(new URL('./sounds/', import.meta.url)));
 const CARD_SOUNDS_FILE = 'card-sounds.json';
 const SOUNDFONT_ROOT = path.join(CACHE_ROOT, 'extensions', 'strudel', 'soundfonts');
@@ -36,9 +29,7 @@ function httpError(status, message) {
 async function soundsPayload(dataDir) {
   const [builtIn, user] = await Promise.all([listBuiltInSounds(SOUNDS_ROOT), listUserSounds(dataDir)]);
   return {
-    sounds: mergeSoundLists(user, builtIn),
-    version: STRUDEL_VERSION,
-    library: await strudelLibraryStatus()
+    sounds: mergeSoundLists(user, builtIn)
   };
 }
 
@@ -89,10 +80,6 @@ async function readSoundfont(name) {
   });
 }
 
-export function startup() {
-  warmStrudelLibrary().catch(() => {});
-}
-
 export default async function handle({ method, path: routePath, dataDir, readJson }) {
   if (routePath === '/setup' || routePath === '/setup/') {
     if (method !== 'GET') throw httpError(405, 'Method not allowed');
@@ -132,23 +119,6 @@ export default async function handle({ method, path: routePath, dataDir, readJso
       headers: {
         'Content-Type': 'text/javascript; charset=utf-8',
         'Cache-Control': 'public, max-age=31536000, immutable'
-      }
-    };
-  }
-
-  if (routePath === '/library/status' || routePath === '/library/status/') {
-    if (method !== 'GET') throw httpError(405, 'Method not allowed');
-    return { json: await strudelLibraryStatus() };
-  }
-
-  if (routePath.startsWith('/library/')) {
-    if (method !== 'GET') throw httpError(405, 'Method not allowed');
-    const file = await readStrudelLibraryFile(routePath.slice('/library/'.length));
-    return {
-      body: file.data,
-      headers: {
-        'Content-Type': file.contentType,
-        'Cache-Control': 'no-cache'
       }
     };
   }
