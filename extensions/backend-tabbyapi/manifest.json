@@ -1,0 +1,5 @@
+{
+  "name": "TabbyAPI backend",
+  "version": "1.0.0",
+  "description": "Backend type for a TabbyAPI OpenAI-compatible server with token counting."
+}

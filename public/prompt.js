@@ -22,7 +22,7 @@ import { activateLorebooks } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { coreSettingByPath } from './settings.js';
 import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
-import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, speakerValue, splitTextOnSpeaker } from './group-chat.js';
+import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, sameSpeaker, speakerSegmentText, speakerSegments, speakerTag, speakerToolSchema, speakerValue, splitTextOnSpeaker } from './group-chat.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
@@ -233,6 +233,7 @@ function roleMessageEntries(message, initialSpeaker, userName, options, run) {
     { userSpeaker: options.userSpeaker, userName, characterSpeaker: messageCharacter }
   );
   const reasoning = typeof message.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
+  const preserveSpeakerTags = Boolean(group && options.includeNames !== true);
   const entries = [];
   let lastCharacter = characterSpeaker.name || '';
   let reasoningAttached = false;
@@ -242,8 +243,11 @@ function roleMessageEntries(message, initialSpeaker, userName, options, run) {
     const user = segment.speaker?.user === true;
     if (!user && segment.speaker?.name) lastCharacter = segment.speaker.name;
     const speakerName = segment.speaker?.name || lastCharacter || '';
-    const content = substituteAs(text, lastCharacter || speakerName, userName, run);
-    if (!content.trim()) continue;
+    const substituted = substituteAs(text, lastCharacter || speakerName, userName, run);
+    if (!substituted.trim()) continue;
+    const content = preserveSpeakerTags && !user && segment.tagged && speakerName
+      ? `${speakerTag(speakerName)}\n${substituted}`
+      : substituted;
     const mapped = { role: user ? 'user' : 'assistant', content };
     if (options.includeNames === true) mapped.name = user ? userName : speakerName;
     const reasoningText = !user && !reasoningAttached && reasoning
@@ -900,7 +904,9 @@ function toolResultText(part) {
 }
 
 function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls, run, options = {}, initialSpeaker = name) {
-  const participants = groupContext(options)?.participants || [];
+  const group = groupContext(options);
+  const participants = group?.participants || [];
+  const preserveSpeakerTags = Boolean(group && options.includeNames !== true);
   let currentSpeaker = speakerObject(initialSpeaker, name);
   const messageCharacter = messageCharacterSpeaker(message, participants, currentSpeaker);
   let lastCharacter = messageCharacter && messageCharacter.user !== true
@@ -941,7 +947,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
   const switchSpeaker = resolved => {
     if (!resolved || !resolved.name) return false;
     const nextRole = resolved.user === true ? 'user' : 'assistant';
-    if (nextRole !== role) {
+    if (nextRole !== role || !sameSpeaker(currentSpeaker, resolved)) {
       flush();
       role = nextRole;
     }
@@ -983,8 +989,12 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
         const segmentText = speakerSegmentText(segment).trim();
         if (!segmentText) continue;
         if (segment.speaker) switchSpeaker(segment.speaker);
-        const chunk = substituteAs(segmentText, lastCharacter.name || name, userName, run);
-        if (!chunk.trim()) continue;
+        const substituted = substituteAs(segmentText, lastCharacter.name || name, userName, run);
+        if (!substituted.trim()) continue;
+        const speakerName = segment.speaker?.name || lastCharacter.name || name;
+        const chunk = preserveSpeakerTags && role === 'assistant' && segment.tagged && speakerName
+          ? `${speakerTag(speakerName)}\n${substituted}`
+          : substituted;
         text = text ? `${text}\n\n${chunk}` : chunk;
         segments.push({ category: role === 'user' ? 'user' : 'character', text: chunk });
       }

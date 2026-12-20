@@ -1,2 +1,2 @@
-client.js: logprobs request options, sidebar token view, alternative replacement, redo and continuation, and declared reasoning and alternatives settings fields
+client.js: logprobs request options, sidebar token view, placeholder token display without alternatives, alternative replacement, redo and continuation, and declared reasoning and alternatives settings fields
 tests/client.test.js: alternative continuation, redo from a prefix swipe, and chosen-logprob continuation tests

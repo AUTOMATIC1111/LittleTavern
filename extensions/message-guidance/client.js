@@ -233,11 +233,10 @@ export async function setup(api, extension) {
 
   const GuidanceField = {
     template: `
-      <div class="message-guidance-field" :class="{ 'is-hidden': !expanded, 'is-inline': inline }" :aria-hidden="!expanded">
+      <div v-if="expanded" class="message-guidance-field" :class="{ 'is-inline': inline }">
         <textarea
           v-autosize
           :value="text"
-          :tabindex="expanded ? 0 : -1"
           :disabled="busy || !active"
           rows="1"
           class="message-guidance-input"

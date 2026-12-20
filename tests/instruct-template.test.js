@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveInstructStops,
+  findInstructTemplateForModel,
+  matchInstructActivationRegex,
   normalizeInstructTemplate,
   renderInstructPrompt,
   renderInstructPromptSections
@@ -307,6 +309,27 @@ test('keeps the last turn open for continuation', () => {
     { role: 'user', content: 'Hi' }
   ], template, { continuation: true });
   assert.equal(userPrompt, 'A<Hello>AU<Hi');
+});
+
+test('matches activation regexes case-insensitively and ignores invalid patterns', () => {
+  assert.ok(matchInstructActivationRegex('qwen4', 'Qwen4-35B-A3B'));
+  assert.equal(matchInstructActivationRegex('[broken', 'Qwen4-35B-A3B'), null);
+  assert.equal(matchInstructActivationRegex('', 'Qwen4-35B-A3B'), null);
+  assert.equal(matchInstructActivationRegex('Qwen4', ''), null);
+});
+
+test('selects the best matching template unless the active template already matches', () => {
+  const entries = [
+    { id: 'active', template: { activation_regex: 'Qwen4' } },
+    { id: 'short', template: { activation_regex: 'Qwen' } },
+    { id: 'long', template: { activation_regex: 'Qwen4-35B' } },
+    { id: 'gemma', template: { activation_regex: 'Gemma' } },
+    { id: 'broken', template: { activation_regex: '[broken' } }
+  ];
+  assert.equal(findInstructTemplateForModel(entries, 'Qwen4-35B-A3B', 'active'), null);
+  assert.equal(findInstructTemplateForModel(entries, 'Qwen4-35B-A3B', 'gemma').id, 'long');
+  assert.equal(findInstructTemplateForModel(entries, 'Gemma-2-27B', 'active').id, 'gemma');
+  assert.equal(findInstructTemplateForModel(entries, 'Llama-3', 'active'), null);
 });
 
 test('renders empty user messages as empty turns instead of dropping them', () => {

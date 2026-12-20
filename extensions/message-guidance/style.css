@@ -11,11 +11,6 @@
   padding: 0 0 0.85rem;
 }
 
-.message-guidance-field.is-hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .message-guidance-field.is-inline {
   padding-bottom: 0;
 }

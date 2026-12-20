@@ -10,6 +10,8 @@ const backendIds = [
   'opencode-zen',
   'llamacpp',
   'llamacpp-text',
+  'tabbyapi',
+  'tabbyapi-text',
   'vllm',
   'vllm-text',
   'openai-text'

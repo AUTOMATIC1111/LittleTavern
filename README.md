@@ -44,9 +44,23 @@ npm start
 
 Open <http://127.0.0.1:9123> in your browser.
 
+## Supported backends
+
+Backends are configured under Connections. Each backend is a bundled extension enabled by default, and the base URL preset can be changed for local or remote servers.
+
+| Backend       | Type      | Notes                                                                                                                                              |
+|---------------|-----------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| Generic       | Chat/Text     | Any OpenAI-compatible `/v1/chat/completions`/`/v1/completions` endpoint.                                                                           |
+| Anthropic     | Chat      | Anthropic Messages API and compatible endpoints.                                                                                                   |
+| OpenRouter    | Chat      | OpenRouter catalog metadata, provider routing, privacy controls, session stickiness, and signed reasoning replay.                                  |
+| OpenCode Go   | Chat      | OpenCode Go model catalog with automatic Anthropic Messages routing for messages models.                                                           |
+| llama.cpp     | Chat/Text | llama.cpp server with token counting, server capabilities, template probing, and prompt progress.                                                                  |
+| vLLM          | Chat/Text | vLLM OpenAI-compatible server with exact token counting and template probing.                                                                      |
+| TabbyAPI      | Chat/Text | TabbyAPI server with vision-aware model listing, TabbyAPI sampling options, prompt progress, logprobs, template probing, and exact token counting. |
+
 ## Differences from SillyTavern
 
-Main differences are that LT:
+Main differences are that Little Tavern:
 
 - is built for active tool use that modern models are so good at
 - is natively multi-user

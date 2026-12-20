@@ -93,6 +93,8 @@ export const PROVIDER_BASE_URL_PRESETS = {
   'opencode-zen': [preset('https://opencode.ai/inference/openai/v1', 'OpenCode Zen')],
   llamacpp: [preset('http://localhost:8080/v1', 'llama.cpp')],
   'llamacpp-text': [preset('http://localhost:8080/v1', 'llama.cpp text')],
+  tabbyapi: [preset('http://localhost:5000/v1', 'TabbyAPI')],
+  'tabbyapi-text': [preset('http://localhost:5000/v1', 'TabbyAPI text')],
   vllm: [preset('http://localhost:8000/v1', 'vLLM')],
   'vllm-text': [preset('http://localhost:8000/v1', 'vLLM text')],
   'openai-text': [...openAiTextPresets, ...localTextPresets]

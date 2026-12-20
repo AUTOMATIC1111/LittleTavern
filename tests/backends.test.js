@@ -27,7 +27,7 @@ function jsonResponse(payload) {
 test('lists the built-in backend and extension backends', async () => {
   const list = await backends.listBackends(user);
   const ids = list.map(backend => backend.id).sort();
-  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'openrouter', 'vllm', 'vllm-text']) {
+  for (const id of ['generic', 'llamacpp', 'llamacpp-text', 'openai-text', 'opencode-go', 'openrouter', 'tabbyapi', 'tabbyapi-text', 'vllm', 'vllm-text']) {
     assert.ok(ids.includes(id), `missing backend ${id}`);
   }
 

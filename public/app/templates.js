@@ -1,6 +1,6 @@
 import { api as httpApi } from '../http.js';
 import { downloadBlob } from '../download.js';
-import { deriveInstructStops, emptyInstructTemplate, instructPromptNames, normalizeInstructTemplate, renderInstructPromptSections } from '../instruct-template.js';
+import { deriveInstructStops, emptyInstructTemplate, findInstructTemplateForModel, instructPromptNames, normalizeInstructTemplate, renderInstructPromptSections } from '../instruct-template.js';
 
 function cloneTemplate(value) {
   return JSON.parse(JSON.stringify(value));
@@ -38,6 +38,7 @@ export const templatesMethods = {
         this.editInstructTemplate(entry.id);
         if (!active) this.setActiveInstructTemplate(entry.id);
       }
+      this.maybeAutoSelectInstructTemplate();
     } catch (error) {
       this.instructTemplateError = error.message;
       this.instructTemplatesLoaded = true;
@@ -173,6 +174,58 @@ export const templatesMethods = {
     httpApi.setActiveInstructTemplate(id).catch(error => {
       this.instructTemplateError = error.message;
     });
+  },
+  async resolveTextProviderModel(provider) {
+    const backend = this.backends.find(item => item.id === (provider?.type || 'generic'));
+    if (!backend?.supportsModelListing) return '';
+    try {
+      const data = await httpApi.providerModels(provider.id, {});
+      const models = Array.isArray(data?.models) ? data.models : [];
+      const first = models[0];
+      return String(first?.id || first?.name || '').trim();
+    } catch {
+      return '';
+    }
+  },
+  activateAutoInstructTemplate(id) {
+    if (!id || id === this.instructTemplateActiveId) return false;
+    this.setActiveInstructTemplate(id);
+    const entry = this.instructTemplateEntry(id);
+    if (entry && !this.instructTemplateHasChanges) this.editInstructTemplate(id);
+    return true;
+  },
+  async maybeAutoSelectInstructTemplate() {
+    const provider = this.requestTypeProvider('chat');
+    if (!provider || !this.activeProviderIsText) {
+      this.instructTemplateAutoProviderKey = '';
+      this.instructTemplateAutoModel = '';
+      return;
+    }
+    if (!this.instructTemplatesLoaded) {
+      this.ensureInstructTemplates()
+        .then(() => this.maybeAutoSelectInstructTemplate())
+        .catch(() => {});
+      return;
+    }
+    const route = this.requestTypeRoute('chat');
+    const routeModel = route?.provider === provider.id ? String(route.model || '').trim() : '';
+    const providerKey = [
+      provider.id,
+      provider.type || 'generic',
+      provider.baseUrl || '',
+      provider.defaultModel || '',
+      routeModel
+    ].join('|');
+    if (this.instructTemplateAutoProviderKey === providerKey) return;
+    this.instructTemplateAutoProviderKey = providerKey;
+    const configuredModel = routeModel || String(provider.defaultModel || '').trim();
+    const model = configuredModel || await this.resolveTextProviderModel(provider);
+    if (this.instructTemplateAutoProviderKey !== providerKey) return;
+    const name = String(model || '').trim();
+    if (!name || name === this.instructTemplateAutoModel) return;
+    this.instructTemplateAutoModel = name;
+    const selected = findInstructTemplateForModel(this.instructTemplates, name, this.instructTemplateActiveId);
+    if (selected) this.activateAutoInstructTemplate(selected.id);
   },
   async renderTextPromptData(messages, options = {}) {
     if (!this.activeProviderIsText) return null;
@@ -389,6 +442,25 @@ export const templatesComputed = {
   },
   instructTemplateProbeMismatch() {
     return Boolean(this.instructTemplateProbeInfo && !this.instructTemplateProbeInfo.match);
+  },
+  instructTemplateAutoKey() {
+    const provider = this.requestTypeProvider('chat');
+    if (!provider || !this.activeProviderIsText) return '';
+    const route = this.requestTypeRoute('chat');
+    const routeModel = route?.provider === provider.id ? String(route.model || '').trim() : '';
+    return [
+      provider.id,
+      provider.type || 'generic',
+      provider.baseUrl || '',
+      provider.defaultModel || '',
+      routeModel
+    ].join('|');
+  }
+};
+
+export const templatesWatch = {
+  instructTemplateAutoKey() {
+    this.maybeAutoSelectInstructTemplate();
   }
 };
 

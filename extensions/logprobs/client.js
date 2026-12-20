@@ -55,7 +55,9 @@ function withAlternative(message, tokens, position, alternative) {
   delete extra.reasoning;
   delete extra.reasoning_content;
   if (typeof extra.rawResponse === 'string') extra.rawResponse = newText;
-  if (Array.isArray(extra.parts) && !extra.parts.some(part => part.type === 'tool')) delete extra.parts;
+  if (Array.isArray(extra.parts) && !extra.parts.some(part => part.type === 'tool' && part.inline !== true)) {
+    delete extra.parts;
+  }
 
   const swipes = Array.isArray(message.swipes) && message.swipes.length
     ? [...message.swipes]
@@ -166,7 +168,8 @@ export async function setup(api, extension) {
       },
       canApply() {
         const token = this.selectedToken;
-        return Boolean(token) && !token.prefix && !token.reasoning && !state.working && !api.activity.isBusy();
+        if (!token || token.prefix || token.reasoning || state.working || api.activity.isBusy()) return false;
+        return Array.isArray(token.alternatives) && token.alternatives.length > 0;
       },
       hasPrefix() {
         return state.tokens.some(token => token.prefix);
@@ -189,6 +192,9 @@ export async function setup(api, extension) {
         }));
         if (!cells.some(cell => cell.chosen)) {
           cells.push({ token: token.token, logprob: token.logprob, probability: token.probability, chosen: true });
+        }
+        if (!cells.some(cell => Number.isFinite(cell.probability))) {
+          return cells.map(cell => ({ ...cell, label: displayToken(cell.token) }));
         }
         cells.sort((left, right) => {
           const leftValue = Number.isFinite(left.probability) ? left.probability : -1;
@@ -248,15 +254,29 @@ export async function setup(api, extension) {
         const prefix = tokens.filter(token => token.prefix).map(token => token.token).join('');
         const current = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
         const swipes = Array.isArray(message?.swipes) ? message.swipes : [];
-        if (!prefix || current < 1 || swipes[current - 1] !== prefix) {
+        let baseIndex = -1;
+        for (let cursor = current - 1; cursor >= 0; cursor -= 1) {
+          if (swipes[cursor] === prefix) {
+            baseIndex = cursor;
+            break;
+          }
+        }
+        const prefixOfCurrent = Boolean(prefix)
+          && typeof message?.mes === 'string'
+          && message.mes.startsWith(prefix);
+        if (!prefix || (baseIndex === -1 && !prefixOfCurrent)) {
           api.ui.notify('Cannot find the generation start point');
           return;
         }
         state.working = true;
         try {
-          await api.messages.selectSwipe(index, current - 1);
           state.selected = -1;
-          await api.continuation.run({ source: 'logprobs-redo' });
+          if (baseIndex !== -1) {
+            await api.messages.selectSwipe(index, baseIndex);
+            await api.continuation.run({ source: 'logprobs-redo' });
+          } else {
+            await api.continuation.run({ source: 'logprobs-redo', baseText: prefix });
+          }
         } catch (error) {
           api.ui.notify(error.message);
         } finally {

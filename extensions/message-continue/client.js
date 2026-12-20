@@ -125,6 +125,7 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts, baseO
   const baseText = typeof baseOverride === 'string'
     ? baseOverride
     : (typeof message.mes === 'string' ? message.mes : (swipes[current] ?? ''));
+  const replacingPrefix = typeof baseOverride === 'string' && baseOverride !== message.mes;
 
   while (swipeInfo.length < swipes.length) swipeInfo.push({ extra: {} });
   if (!isPlainObject(message.swipe_info?.[current]) && swipeInfo[current]) {
@@ -137,9 +138,11 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts, baseO
   }
 
   const extra = isPlainObject(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
-  const previousReasoning = typeof extra.reasoning === 'string'
-    ? extra.reasoning.trim()
-    : (typeof extra.reasoning_content === 'string' ? extra.reasoning_content.trim() : '');
+  const previousReasoning = replacingPrefix
+    ? ''
+    : (typeof extra.reasoning === 'string'
+      ? extra.reasoning.trim()
+      : (typeof extra.reasoning_content === 'string' ? extra.reasoning_content.trim() : ''));
   delete extra.reasoning;
   delete extra.reasoning_content;
   delete extra.model;
@@ -185,7 +188,19 @@ function createContinuationSwipe(message, text, reasoning, meta, newParts, baseO
       else extra[key] = clonePlain(value);
     }
   }
-  const builtParts = continuationParts(message, newParts);
+  const partsSource = replacingPrefix
+    ? {
+      ...message,
+      mes: baseText,
+      extra: {
+        ...(isPlainObject(message.extra) ? message.extra : {}),
+        parts: [],
+        reasoning: undefined,
+        reasoning_content: undefined
+      }
+    }
+    : message;
+  const builtParts = continuationParts(partsSource, newParts);
   if (builtParts.keepParts) extra.parts = builtParts.parts;
   else delete extra.parts;
 

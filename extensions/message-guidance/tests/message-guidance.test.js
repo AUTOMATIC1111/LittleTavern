@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { compile } from 'vue';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
@@ -90,6 +91,9 @@ test('registers the field, context block, flush, and settings', async () => {
     assert.deepEqual(anchorItems.map(item => item.id), ['message-guidance.field', 'message-guidance.field.inline']);
     assert.equal(anchorItems[0].anchor, 'chat.messages.after');
     assert.equal(anchorItems[1].anchor, 'message.body.after');
+    assert.doesNotThrow(() => compile(anchorItems[0].component.template));
+    assert.match(anchorItems[0].component.template, /v-if="expanded"/);
+    assert.doesNotMatch(anchorItems[0].component.template, /is-hidden/);
     assert.deepEqual(actionButtons.map(item => item.id), ['message-guidance.toggle']);
     assert.equal(actionButtons[0].scope, 'last');
     assert.equal(actionButtons[0].defaultPlacement, 'message');

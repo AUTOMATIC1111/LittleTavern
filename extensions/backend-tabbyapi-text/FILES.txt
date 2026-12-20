@@ -1,0 +1,1 @@
+backend.js: TabbyAPI text backend type with /v1/completions streaming, prompt template probing through /v1/apply-template and /props, and exact token counting through /v1/token/encode

@@ -199,6 +199,64 @@ test('requests and normalizes logprobs', async () => {
   assert.equal(logprobs.tokens[0].alternatives[1].token, 'Hello');
 });
 
+test('fills missing logprobs tokens when later chunks carry logprobs', async () => {
+  const user = { handle: 'logprobs-gap-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"delta":{"reasoning_content":"Think"},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"Hello"},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":","},"logprobs":{"content":[{"token":",","logprob":-1.2,"top_logprobs":[{"token":",","logprob":-1.2},{"token":"!","logprob":-0.7}]}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":" Auto."},"logprobs":{"content":[{"token":" Auto","logprob":-0.1},{"token":".","logprob":-0.03}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+    'data: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    logprobs: 2
+  }, { fetch: fakeFetch }));
+
+  const tokens = events
+    .filter(event => event.type === 'logprobs')
+    .flatMap(event => event.tokens);
+  assert.deepEqual(tokens.map(token => [token.token, token.reasoning]), [
+    ['Think', true],
+    ['Hello', false],
+    [',', false],
+    [' Auto', false],
+    ['.', false]
+  ]);
+  assert.equal(tokens[1].logprob, null);
+  assert.equal(tokens[1].probability, null);
+  assert.deepEqual(tokens[1].alternatives, []);
+  assert.equal(tokens.filter(token => !token.reasoning).map(token => token.token).join(''), 'Hello, Auto.');
+});
+
+test('does not invent placeholder logprobs when a provider never returns logprobs', async () => {
+  const user = { handle: 'no-logprobs-provider-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":" there"},"finish_reason":"stop"}]}\n\n',
+    'data: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }],
+    logprobs: 2
+  }, { fetch: fakeFetch }));
+
+  assert.equal(events.some(event => event.type === 'logprobs'), false);
+});
+
 test('rejects invalid logprobs counts', async () => {
   const user = { handle: 'bad-logprobs-user' };
   await providers.saveProvider(user, 'mock', {

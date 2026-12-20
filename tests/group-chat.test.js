@@ -2131,10 +2131,52 @@ test('resolves macro speaker roles in group prompts', () => {
     })
   };
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, merge: KEEP_MERGE });
-  const assistantIndex = built.messages.findIndex(message => message.role === 'assistant' && message.content === 'Hello.');
+  const assistantIndex = built.messages.findIndex(message => (
+    message.role === 'assistant' && message.content === '<speaker>Alice</speaker>\nHello.'
+  ));
   const userIndex = built.messages.findIndex(message => message.role === 'user' && message.content === 'Hi.');
   assert.ok(assistantIndex >= 0);
   assert.equal(userIndex, assistantIndex + 1);
+});
+
+test('preserves explicit character speaker tags in group chat prompts', () => {
+  const messages = [{
+    name: 'Alice',
+    is_user: false,
+    mes: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.'
+  }];
+  const group = {
+    participants,
+    primaryId: 'alice',
+    cards: {
+      alice: { id: 'alice', name: 'Alice', description: 'The host.' },
+      bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
+    },
+    chain: speakerChain(messages, { participants, initialSpeaker: participants[0] })
+  };
+  const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, merge: KEEP_MERGE });
+  const assistant = built.messages.filter(message => message.role === 'assistant').map(message => message.content);
+  assert.deepEqual(assistant, [
+    '<speaker>Alice</speaker>\nFirst line.',
+    '<speaker>Bob</speaker>\nSecond line.'
+  ]);
+
+  const stored = buildPromptWithSegments({ name: 'Alice' }, 'Master', [{
+    name: 'Alice',
+    is_user: false,
+    mes: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.',
+    extra: {
+      parts: [
+        { type: 'text', text: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.' },
+        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Bob"}' }
+      ]
+    }
+  }], null, { group, merge: KEEP_MERGE });
+  const storedAssistant = stored.messages.filter(message => message.role === 'assistant').map(message => message.content);
+  assert.deepEqual(storedAssistant, [
+    '<speaker>Alice</speaker>\nFirst line.',
+    '<speaker>Bob</speaker>\nSecond line.'
+  ]);
 });
 
 test('renders macro user turns in a greeting and prompts them as user roles', async () => {

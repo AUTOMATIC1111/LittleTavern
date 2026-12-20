@@ -108,3 +108,44 @@ test('starting a new template uses the entered name', async () => {
     await harness.dispose();
   }
 });
+
+test('auto-selects the best template when the text model changes', async () => {
+  const env = createBrowserEnvironment();
+  activeRoute(env);
+  env.route('POST', '/api/instruct-templates/preview', () => ({ prompt: '', stops: [] }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    app.backends = [{ id: 'text', kind: 'text', name: 'Text', requestParameters: [], connectionOptions: [], supportsModelListing: false }];
+    app.backendsLoaded = true;
+    app.providers = [{ id: 'txt', type: 'text', baseUrl: 'http://text.test/v1', defaultModel: 'Qwen4-35B-A3B' }];
+    app.providersLoaded = true;
+    app.activeProviderId = 'txt';
+    app.instructTemplates = [
+      { id: 'plain', name: 'Plain', builtin: false, template: template({ name: 'Plain' }) },
+      { id: 'qwen', name: 'Qwen', builtin: false, template: template({ name: 'Qwen', activation_regex: 'Qwen4' }) },
+      { id: 'qwen-specific', name: 'Qwen specific', builtin: false, template: template({ name: 'Qwen specific', activation_regex: 'Qwen4-35B' }) },
+      { id: 'gemma', name: 'Gemma', builtin: false, template: template({ name: 'Gemma', activation_regex: 'Gemma' }) }
+    ];
+    app.instructTemplateActiveId = 'plain';
+    app.instructTemplatesLoaded = true;
+
+    await app.maybeAutoSelectInstructTemplate();
+    assert.equal(app.instructTemplateActiveId, 'qwen-specific');
+    assert.equal(harness.request('PUT', '/api/instruct-templates').json.active, 'qwen-specific');
+
+    app.instructTemplateActiveId = 'qwen';
+    app.instructTemplateAutoProviderKey = '';
+    app.instructTemplateAutoModel = '';
+    await app.maybeAutoSelectInstructTemplate();
+    assert.equal(app.instructTemplateActiveId, 'qwen');
+
+    app.instructTemplateAutoModel = 'Qwen4-35B-A3B';
+    app.providers[0].defaultModel = 'Gemma-2-27B';
+    await harness.settle();
+    await app.maybeAutoSelectInstructTemplate();
+    assert.equal(app.instructTemplateActiveId, 'gemma');
+  } finally {
+    await harness.dispose();
+  }
+});

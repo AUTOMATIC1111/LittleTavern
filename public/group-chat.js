@@ -340,12 +340,12 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
     characterSpeaker: speakerValue(options.characterSpeaker)
       || (current && current.user !== true ? current : null)
   });
-  let segment = { speaker: current, parts: [] };
+  let segment = { speaker: current, parts: [], tagged: false };
   let skipLeadingWhitespace = false;
   const finishSegment = () => {
     trimTrailingWhitespace(segment.parts);
     if (hasSegmentContent(segment.parts)) segments.push(segment);
-    segment = { speaker: current, parts: [] };
+    segment = { speaker: current, parts: [], tagged: false };
   };
   for (const part of list) {
     if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') {
@@ -355,6 +355,7 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
       } catch {}
       const resolved = resolve(args?.name);
       const same = resolved && sameSpeaker(current, resolved);
+      const explicitTag = part.start !== undefined || part.end !== undefined;
       if (resolved) current = resolved;
       if (!same) {
         if (hasSpeakingContent(segment.parts)) {
@@ -363,6 +364,7 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
           trimTrailingWhitespace(segment.parts);
           segment.speaker = current;
         }
+        if (explicitTag) segment.tagged = true;
       } else {
         trimTrailingWhitespace(segment.parts);
         segment.speaker = current;
@@ -370,6 +372,8 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
           const last = segment.parts[segment.parts.length - 1];
           if (last?.type === 'text') last.text += '\n';
           else segment.parts.push({ type: 'text', text: '\n' });
+        } else if (explicitTag) {
+          segment.tagged = true;
         }
       }
       skipLeadingWhitespace = true;
@@ -390,7 +394,7 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
   }
   trimTrailingWhitespace(segment.parts);
   if (hasSegmentContent(segment.parts)) segments.push(segment);
-  if (segments.length === 0) segments.push({ speaker: current, parts: [] });
+  if (segments.length === 0) segments.push({ speaker: current, parts: [], tagged: false });
   return segments;
 }
 

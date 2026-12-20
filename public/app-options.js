@@ -35,7 +35,7 @@ import { generationMethods } from './app/generation.js';
 import { filesMethods } from './app/files.js';
 import { quickSettingsComputed, quickSettingsMethods } from './app/quick-settings.js';
 import { imagegenProfileMethods } from './app/imagegen-profiles.js';
-import { templatesMethods, templatesComputed } from './app/templates.js';
+import { templatesMethods, templatesComputed, templatesWatch } from './app/templates.js';
 import { shortcutsMethods, shortcutsWatch } from './app/shortcuts.js';
 import { prefetchStartup } from './chat-prefetch.js';
 import { promptProgress as promptProgressStore } from './prompt-progress.js';
@@ -281,6 +281,8 @@ export const appOptions = {
       instructTemplateSaving: false,
       instructTemplateProbing: false,
       instructTemplatePreviewTimer: null,
+      instructTemplateAutoProviderKey: '',
+      instructTemplateAutoModel: '',
       providerApiKeyDirty: false,
       providerApiKeyCommitted: false,
       providerApiKeyLastCommitted: '',
@@ -534,6 +536,7 @@ export const appOptions = {
     ...contextWatch,
     ...charactersWatch,
     ...chatWatch,
+    ...templatesWatch,
     ...shortcutsWatch,
     activeTab(value) {
       if (value === 'templates') this.loadInstructTemplates();

@@ -479,6 +479,45 @@ export function emptyInstructTemplate(name) {
   });
 }
 
+export function matchInstructActivationRegex(pattern, model) {
+  const source = String(pattern ?? '').trim();
+  const target = String(model ?? '').trim();
+  if (!source || !target) return null;
+  let regex;
+  try {
+    regex = new RegExp(source, 'i');
+  } catch {
+    return null;
+  }
+  return regex.exec(target);
+}
+
+export function findInstructTemplateForModel(entries, model, activeId = '') {
+  const target = String(model ?? '').trim();
+  if (!target || !Array.isArray(entries)) return null;
+  const active = entries.find(entry => entry?.id === activeId);
+  if (active && matchInstructActivationRegex(active.template?.activation_regex, target)) return null;
+
+  let best = null;
+  let bestMatchLength = -1;
+  let bestPatternLength = -1;
+  for (const entry of entries) {
+    if (!entry?.template) continue;
+    const pattern = String(entry.template.activation_regex ?? '').trim();
+    const match = matchInstructActivationRegex(pattern, target);
+    if (!match) continue;
+    const matchLength = match[0].length;
+    const patternLength = pattern.length;
+    if (matchLength > bestMatchLength
+      || (matchLength === bestMatchLength && patternLength > bestPatternLength)) {
+      best = entry;
+      bestMatchLength = matchLength;
+      bestPatternLength = patternLength;
+    }
+  }
+  return best;
+}
+
 function builtin(id, name, overrides) {
   return normalizeInstructTemplate({ name, ...overrides });
 }

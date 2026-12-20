@@ -1333,6 +1333,16 @@ export const chatMethods = {
       ...(this.isGroupChat ? { characters: this.groupParticipants.map(participant => ({ ...participant })) } : {})
     };
   },
+  messageWithTargetText(message, targetText) {
+    const updated = { ...message, mes: targetText };
+    if (Array.isArray(message.extra?.parts)
+      && !message.extra.parts.some(part => part?.type === 'tool' && part.inline !== true)) {
+      const extra = { ...message.extra };
+      delete extra.parts;
+      updated.extra = extra;
+    }
+    return updated;
+  },
   async assemblePrompt(options = {}) {
     await this.ensureContextLoaded();
     const end = Number.isInteger(options.end) ? options.end : this.messages.length;
@@ -1343,7 +1353,9 @@ export const chatMethods = {
     const targetText = typeof options.targetText === 'string' ? options.targetText : null;
     const targetIndex = Number.isInteger(options.targetIndex) ? options.targetIndex : -1;
     const history = targetText !== null && targetIndex >= 0 && targetIndex < end
-      ? this.messages.slice(0, end).map((message, index) => (index === targetIndex ? { ...message, mes: targetText } : message))
+      ? this.messages.slice(0, end).map((message, index) => (
+        index === targetIndex ? this.messageWithTargetText(message, targetText) : message
+      ))
       : this.messages.slice(0, end);
     if (this.isGroupChat) await this.ensureGroupCards();
     const card = await this.ensureCharacterCard();
@@ -1652,7 +1664,7 @@ export const chatMethods = {
       end,
       mode,
       targetIndex: index,
-      targetMessage: targetText === null ? message : { ...message, mes: targetText },
+      targetMessage: targetText === null ? message : this.messageWithTargetText(message, targetText),
       targetText: targetText === null ? undefined : targetText,
       continuation,
       generationExtra,

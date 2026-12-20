@@ -109,4 +109,5 @@ support/server-process.js: child server startup, health wait, output capture, is
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
 support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
+tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, and text completion and template probing tests
 fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture
