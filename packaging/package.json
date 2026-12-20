@@ -8,7 +8,9 @@
   "scripts": {
     "start": "electron .",
     "launcher": "node build-launcher.js",
-    "dist": "node build-distribution.js"
+    "dist": "node build-distribution.js all",
+    "dist:desktop": "node build-distribution.js desktop",
+    "dist:server": "node build-distribution.js server"
   },
   "devDependencies": {
     "electron": "^40.10.2",

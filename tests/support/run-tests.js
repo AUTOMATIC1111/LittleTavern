@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const loader = pathToFileURL(path.join(root, 'tests', 'support', 'vue-loader.mjs')).href;
-const skipDirectories = new Set(['.git', 'node_modules', 'storage', 'coverage', 'cache']);
+const skipDirectories = new Set(['.git', 'node_modules', 'storage', 'coverage', 'cache', 'dist']);
 const testFile = /\.test\.(?:js|mjs|cjs)$/;
 
 async function discover(directory) {

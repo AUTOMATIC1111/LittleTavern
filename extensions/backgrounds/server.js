@@ -183,24 +183,27 @@ async function deleteImage(context, name) {
 async function bundledImages(context) {
   const base = `/api/extensions/${context.extension.id}/bundled`;
   try {
-    const images = await listBundledImages(context.bundledOptions || {});
-    return images.map(image => ({
-      name: image.name,
-      source: 'bundled',
-      url: imageUrl(base, image.name, image.modifiedMs),
-      size: image.size,
-      modifiedAt: new Date(image.modifiedMs).toISOString()
-    }));
+    const catalog = await listBundledImages(context.bundledOptions || {});
+    return {
+      images: catalog.images.map(image => ({
+        name: image.name,
+        source: 'bundled',
+        url: imageUrl(base, image.name, image.modifiedMs),
+        size: image.size,
+        modifiedAt: new Date(image.modifiedMs).toISOString()
+      })),
+      pending: catalog.pending
+    };
   } catch (error) {
     if (!assetDownloadsDisabled()) console.error(`Failed to prepare bundled backgrounds: ${error.message}`);
-    return [];
+    return { images: [], pending: false };
   }
 }
 
 async function allImages(context) {
   const bundled = await bundledImages(context);
   const user = await listImages(userRoot(context), 'user', userBase(context));
-  return [...bundled, ...user];
+  return { images: [...bundled.images, ...user], pending: bundled.pending };
 }
 
 let synonymIndexPromise = null;
@@ -261,7 +264,7 @@ async function matchBackground(context) {
   if (!scene) throw httpError(400, 'Scene is required');
   if (scene.length > MAX_SCENE_LENGTH) throw httpError(400, 'Scene is too long');
 
-  const candidates = (await allImages(context)).filter(image => !NON_SCENE_BACKGROUNDS.has(image.name));
+  const candidates = (await allImages(context)).images.filter(image => !NON_SCENE_BACKGROUNDS.has(image.name));
   if (!candidates.length) return { image: null };
 
   const { model, vectors } = await matcher(context);
@@ -323,8 +326,10 @@ export default async function handle(context) {
 
   if (context.path === '/images' || context.path === '/images/') {
     if (context.method === 'GET') {
+      const catalog = await allImages(context);
       return {
-        images: (await allImages(context)).sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name))
+        images: catalog.images.sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)),
+        pending: catalog.pending
       };
     }
     if (context.method === 'POST') return uploadImage(context);

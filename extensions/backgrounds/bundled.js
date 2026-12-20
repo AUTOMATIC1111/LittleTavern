@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureExtensionAsset, normalizeAssetDeclarations } from '../../lib/asset-cache.js';
+import { cachedExtensionAsset, ensureExtensionAsset, normalizeAssetDeclarations } from '../../lib/asset-cache.js';
 import { readZipEntries, readZipEntry } from '../../lib/zip.js';
 
 const MANIFEST_FILE = fileURLToPath(new URL('./manifest.json', import.meta.url));
@@ -35,8 +35,12 @@ async function archiveFile(asset, options) {
   });
 }
 
-async function readArchive(asset, options) {
-  const file = await archiveFile(asset, options);
+async function readCachedArchive(asset, options) {
+  const declarations = options.assets ?? await assetDeclarations();
+  const declaration = declarations[asset];
+  if (!declaration) throw new Error(`Unknown asset: ${asset}`);
+  const file = await cachedExtensionAsset('backgrounds', asset, declaration, { cacheRoot: options.cacheRoot });
+  if (!file) return null;
   const entries = await readZipEntries(file);
   const stats = await fs.stat(file);
   return { file, entries, modifiedMs: stats.mtimeMs };
@@ -90,27 +94,31 @@ async function readLocalImage(name, options) {
 }
 
 export async function ensureBundledArchives(options = {}) {
-  await Promise.all(archiveAssets(options).map(asset => archiveFile(asset, options)));
+  const results = await Promise.allSettled(archiveAssets(options).map(asset => archiveFile(asset, options)));
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
 }
 
 export async function listBundledImages(options = {}) {
   const images = await listLocalImages(options);
   const seen = new Set(images.map(image => image.name));
-  let failure = null;
-  const results = await Promise.allSettled(archiveAssets(options).map(asset => readArchive(asset, options)));
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      failure ??= result.reason;
+  const archives = archiveAssets(options);
+  const results = await Promise.allSettled(archives.map(asset => readCachedArchive(asset, options)));
+  let pending = false;
+  for (let index = 0; index < archives.length; index += 1) {
+    const result = results[index];
+    if (result.status === 'fulfilled' && result.value) {
+      for (const entry of result.value.entries) {
+        if (!localImageName(entry.name) || seen.has(entry.name)) continue;
+        seen.add(entry.name);
+        images.push({ name: entry.name, size: entry.size, modifiedMs: result.value.modifiedMs });
+      }
       continue;
     }
-    for (const entry of result.value.entries) {
-      if (!localImageName(entry.name) || seen.has(entry.name)) continue;
-      seen.add(entry.name);
-      images.push({ name: entry.name, size: entry.size, modifiedMs: result.value.modifiedMs });
-    }
+    pending = true;
+    archiveFile(archives[index], options).catch(() => {});
   }
-  if (failure && images.length === 0) throw failure;
-  return images;
+  return { images, pending };
 }
 
 export async function readBundledImage(name, options = {}) {
@@ -119,7 +127,8 @@ export async function readBundledImage(name, options = {}) {
   if (!localImageName(name)) return null;
   for (const asset of archiveAssets(options)) {
     try {
-      const archive = await readArchive(asset, options);
+      const archive = await readCachedArchive(asset, options);
+      if (!archive) continue;
       const entry = archive.entries.find(candidate => candidate.name === name);
       if (entry) return await readZipEntry(archive.file, entry);
     } catch {

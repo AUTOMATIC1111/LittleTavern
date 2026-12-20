@@ -161,6 +161,70 @@ test('rejects downloads larger than the declared size', async () => {
   }
 });
 
+test('asset downloads use an idle timeout that resets on received data', async () => {
+  const cacheRoot = await temporaryCache();
+  const bytes = Buffer.from('slow but flowing asset');
+  const declaration = declarationFor(bytes);
+  const chunks = ['slow ', 'but ', 'flowing ', 'asset'];
+  const encoder = new TextEncoder();
+  const fetch = async (url, { signal }) => {
+    const body = new ReadableStream({
+      async start(controller) {
+        try {
+          for (const chunk of chunks) {
+            await new Promise(resolve => setTimeout(resolve, 40));
+            if (signal.aborted) throw new DOMException('This operation was aborted', 'AbortError');
+            controller.enqueue(encoder.encode(chunk));
+          }
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        }
+      }
+    });
+    return { ok: true, status: 200, url, body };
+  };
+  try {
+    const file = await ensureExtensionAsset('demo', 'slow.bin', declaration, {
+      cacheRoot,
+      idleTimeoutMs: 80,
+      fetch
+    });
+    assert.equal(await fs.readFile(file, 'utf8'), bytes.toString('utf8'));
+  } finally {
+    await fs.rm(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('asset downloads abort after an idle timeout with no progress', async () => {
+  const cacheRoot = await temporaryCache();
+  const bytes = Buffer.from('stalled asset');
+  const declaration = declarationFor(bytes);
+  const fetch = async (url, { signal }) => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('stall'));
+        signal.addEventListener('abort', () => {
+          controller.error(new DOMException('This operation was aborted', 'AbortError'));
+        });
+      }
+    });
+    return { ok: true, status: 200, url, body };
+  };
+  try {
+    await assert.rejects(
+      ensureExtensionAsset('demo', 'stalled.bin', declaration, {
+        cacheRoot,
+        idleTimeoutMs: 40,
+        fetch
+      }),
+      /download timed out/
+    );
+  } finally {
+    await fs.rm(cacheRoot, { recursive: true, force: true });
+  }
+});
+
 test('normalizes only safe HTTPS asset declarations', () => {
   const sha256 = 'a'.repeat(64);
   const assets = normalizeAssetDeclarations({

@@ -9,11 +9,11 @@ if (process.platform !== 'win32' || process.arch !== 'x64') {
   process.exit(1);
 }
 
-const desktopDir = path.dirname(fileURLToPath(import.meta.url));
-const sourcePath = path.join(desktopDir, 'launcher.c');
-const resourcePath = path.join(desktopDir, 'launcher.rc');
-const iconPath = path.join(desktopDir, 'icon.ico');
-const outputPath = path.join(desktopDir, 'LittleTavern.exe');
+const packagingDir = path.dirname(fileURLToPath(import.meta.url));
+const sourcePath = path.join(packagingDir, 'launcher.c');
+const resourcePath = path.join(packagingDir, 'launcher.rc');
+const iconPath = path.join(packagingDir, 'icon.ico');
+const outputPath = path.join(packagingDir, 'LittleTavern.exe');
 
 function findVisualStudio() {
   const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
@@ -71,7 +71,7 @@ const script = [
 let exitCode = 0;
 try {
   writeFileSync(scriptPath, `${script}\r\n`);
-  const result = spawnSync('cmd.exe', ['/d', '/c', scriptPath], { cwd: desktopDir, stdio: 'inherit', windowsHide: true });
+  const result = spawnSync('cmd.exe', ['/d', '/c', scriptPath], { cwd: packagingDir, stdio: 'inherit', windowsHide: true });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     exitCode = result.status ?? 1;

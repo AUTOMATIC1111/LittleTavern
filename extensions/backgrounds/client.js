@@ -117,6 +117,10 @@ export async function setup(api, extension) {
   let bakedSourceUrl = '';
   let backgroundTimer = 0;
   let backgroundFadeTimer = 0;
+  let imageRefreshTimer = 0;
+  let storedBackground = null;
+  let storageLoaded = false;
+  let disposed = false;
   let disposeTool = null;
 
   const disposeImageTabAction = api.ui.registerImageTabAction({
@@ -365,7 +369,8 @@ export async function setup(api, extension) {
   }
 
   async function saveSelection(image) {
-    await saveStorage({ background: storedSelection(image) });
+    storedBackground = storedSelection(image);
+    await saveStorage({ background: storedBackground });
   }
 
   async function loadProfiles() {
@@ -482,6 +487,20 @@ export async function setup(api, extension) {
     return null;
   }
 
+  function restoreStoredBackground() {
+    if (!storageLoaded || state.selectedKey) return;
+    const image = findSelection(storedBackground);
+    if (image) apply(image);
+  }
+
+  function scheduleImageRefresh() {
+    if (disposed || imageRefreshTimer) return;
+    imageRefreshTimer = setTimeout(() => {
+      imageRefreshTimer = 0;
+      if (!disposed) loadImages();
+    }, 5000);
+  }
+
   async function loadImages() {
     state.error = '';
     try {
@@ -492,7 +511,9 @@ export async function setup(api, extension) {
         ...image,
         label: labelFor(image.name)
       }));
+      restoreStoredBackground();
       syncBackgroundTool();
+      if (data?.pending === true) scheduleImageRefresh();
     } catch (error) {
       state.error = error.message;
     } finally {
@@ -737,7 +758,9 @@ export async function setup(api, extension) {
   await loadImages();
   try {
     const data = await api.storage.get(extension.id);
-    apply(findSelection(data.background));
+    storedBackground = data.background ?? null;
+    storageLoaded = true;
+    apply(findSelection(storedBackground));
   } catch (error) {
     console.error('Failed to load selected background', error);
   }
@@ -751,6 +774,9 @@ export async function setup(api, extension) {
   } catch {}
 
   return () => {
+    disposed = true;
+    clearTimeout(imageRefreshTimer);
+    imageRefreshTimer = 0;
     disposeGenerateButton();
     disposeImageTabAction();
     disposeDropZone();

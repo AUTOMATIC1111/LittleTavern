@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 app.disableHardwareAcceleration();
 app.setAppUserModelId('com.littletavern.desktop');
 
-const desktopDir = path.dirname(fileURLToPath(import.meta.url));
+const packagingDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultPort = 9123;
 const defaultHost = '127.0.0.1';
 const healthTimeoutMs = 30000;
@@ -28,9 +28,9 @@ function findRepoRoot(start) {
   }
 }
 
-const repoRoot = findRepoRoot(desktopDir);
+const repoRoot = findRepoRoot(packagingDir);
 const serverPath = path.join(repoRoot, 'server.js');
-const iconPath = path.join(desktopDir, 'icon.ico');
+const iconPath = path.join(packagingDir, 'icon.ico');
 const electronDataDir = path.join(repoRoot, 'cache', 'electron');
 mkdirSync(electronDataDir, { recursive: true });
 app.setPath('userData', electronDataDir);
@@ -187,7 +187,7 @@ function forwardOutput(stream, target) {
 
 function startServer(port, host) {
   serverExited = false;
-  const desktopExtensionsRoot = path.join(desktopDir, 'extensions');
+  const desktopExtensionsRoot = path.join(packagingDir, 'extensions');
   const extensionDirs = [process.env.TAVERN_EXTENSION_DIRS, desktopExtensionsRoot].filter(Boolean);
   const child = spawn(process.execPath, [serverPath], {
     cwd: repoRoot,

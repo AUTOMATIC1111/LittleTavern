@@ -1,20 +1,29 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as ResEdit from 'resedit';
 import { readZipEntries, readZipEntry } from '../lib/zip.js';
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {
   throw new Error('The Little Tavern distribution build only supports Windows x64.');
 }
 
-const desktopDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(desktopDir, '..');
+const packagingDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(packagingDir, '..');
 const outputDir = path.resolve(process.env.TAVERN_DIST_DIR || path.join(repoRoot, 'dist'));
-const appName = 'LittleTavern';
-const stagingDir = path.join(outputDir, appName);
-const zipPath = path.join(outputDir, `${appName}-win-x64.zip`);
+const targetNames = {
+  desktop: 'LittleTavern-desktop-win-x64',
+  server: 'LittleTavern-server-win-x64'
+};
+
+function selectedTargets() {
+  const requested = process.argv[2] || 'all';
+  if (requested === 'all') return ['desktop', 'server'];
+  if (!Object.hasOwn(targetNames, requested)) {
+    throw new Error(`Unknown distribution target: ${requested}`);
+  }
+  return [requested];
+}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: repoRoot, stdio: 'inherit', ...options });
@@ -35,7 +44,7 @@ function capture(command, args, options = {}) {
   return result.stdout;
 }
 
-function copyPath(relativePath, { optional = false } = {}) {
+function copyPath(stagingDir, relativePath, { optional = false } = {}) {
   const source = path.join(repoRoot, relativePath);
   if (!existsSync(source)) {
     if (optional) return false;
@@ -47,20 +56,33 @@ function copyPath(relativePath, { optional = false } = {}) {
   return true;
 }
 
-function overlayWorkingTree() {
+function overlayWorkingTree(stagingDir) {
   const listed = capture('git', ['ls-files', '-z', '--cached']);
+  const present = new Set();
   for (const relative of listed.split('\0')) {
     if (!relative) continue;
     const source = path.join(repoRoot, relative);
     if (!existsSync(source)) continue;
+    present.add(relative);
     const destination = path.join(stagingDir, relative);
     mkdirSync(path.dirname(destination), { recursive: true });
     cpSync(source, destination, { recursive: true, preserveTimestamps: true, force: true });
   }
-  const deleted = capture('git', ['ls-files', '-z', '--deleted']);
-  for (const relative of deleted.split('\0')) {
-    if (!relative) continue;
-    rmSync(path.join(stagingDir, relative), { force: true });
+  const cloned = capture('git', ['-C', stagingDir, 'ls-files', '-z']);
+  for (const relative of cloned.split('\0')) {
+    if (!relative || present.has(relative)) continue;
+    const target = path.join(stagingDir, relative);
+    rmSync(target, { force: true });
+    let directory = path.dirname(target);
+    while (directory !== stagingDir && directory.startsWith(stagingDir + path.sep)) {
+      try {
+        if (readdirSync(directory).length > 0) break;
+        rmdirSync(directory);
+      } catch {
+        break;
+      }
+      directory = path.dirname(directory);
+    }
   }
 }
 
@@ -81,7 +103,7 @@ function resolvePackage(packageName, fromDir) {
   }
 }
 
-function copySharpRuntime() {
+function copySharpRuntime(stagingDir) {
   const copied = new Set();
   const copyPackage = (packageName, fromDir) => {
     const sourceDir = resolvePackage(packageName, fromDir);
@@ -90,7 +112,7 @@ function copySharpRuntime() {
     if (copied.has(relative)) return sourceDir;
     copied.add(relative);
     const manifest = JSON.parse(readFileSync(path.join(sourceDir, 'package.json'), 'utf8'));
-    copyPath(relative);
+    copyPath(stagingDir, relative);
     for (const dependency of Object.keys(manifest.dependencies || {})) copyPackage(dependency, sourceDir);
     return sourceDir;
   };
@@ -103,7 +125,7 @@ function copySharpRuntime() {
   copyPackage(platformPackage, sharpDir);
 }
 
-async function copyBundledBackgrounds() {
+async function copyBundledBackgrounds(stagingDir) {
   const destinationRoot = path.join(stagingDir, 'extensions', 'backgrounds', 'backgrounds');
   mkdirSync(destinationRoot, { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(repoRoot, 'extensions', 'backgrounds', 'manifest.json'), 'utf8'));
@@ -121,6 +143,7 @@ async function copyBundledBackgrounds() {
 }
 
 async function setExecutableMetadata(executablePath, iconPath, version) {
+  const ResEdit = await import('resedit');
   const executable = ResEdit.NtExecutable.from(readFileSync(executablePath), { ignoreCert: true });
   const resources = ResEdit.NtExecutableResource.from(executable);
   const iconFile = ResEdit.Data.IconFile.from(readFileSync(iconPath));
@@ -166,13 +189,15 @@ function sourceOriginUrl() {
   return raw;
 }
 
-async function build() {
+async function createStaging(targetName) {
+  const stagingDir = path.join(outputDir, targetName);
+  const zipPath = path.join(outputDir, `${targetName}.zip`);
   rmSync(stagingDir, { recursive: true, force: true });
   rmSync(zipPath, { force: true });
   mkdirSync(outputDir, { recursive: true });
 
   run('git', ['clone', '--no-hardlinks', '--quiet', repoRoot, stagingDir]);
-  overlayWorkingTree();
+  overlayWorkingTree(stagingDir);
   const sourceOrigin = sourceOriginUrl();
   if (sourceOrigin) {
     run('git', ['-C', stagingDir, 'remote', 'set-url', 'origin', sourceOrigin]);
@@ -180,44 +205,18 @@ async function build() {
     const originCheck = spawnSync('git', ['-C', stagingDir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
     if (originCheck.status === 0) run('git', ['-C', stagingDir, 'remote', 'remove', 'origin']);
   }
-  copyPath('env', { optional: true });
+  copyPath(stagingDir, 'env', { optional: true });
+  copyPath(stagingDir, 'extensions/strudel/sounds/effects.txt');
+  copySharpRuntime(stagingDir);
+  copyPath(stagingDir, 'extensions/artifacts/objects', { optional: true });
+  await copyBundledBackgrounds(stagingDir);
+  return { stagingDir, zipPath };
+}
 
-  copyPath('extensions/strudel/sounds/effects.txt');
-  copyPath('desktop/node_modules/electron/dist');
-  const electronDist = path.join(stagingDir, 'desktop', 'node_modules', 'electron', 'dist');
-  rmSync(path.join(electronDist, 'debug.log'), { force: true });
-  const originalElectronExe = path.join(electronDist, 'electron.exe');
-  const renamedElectronExe = path.join(electronDist, 'LittleTavern.exe');
-  if (!existsSync(originalElectronExe)) throw new Error('Missing desktop/node_modules/electron/dist/electron.exe');
-  renameSync(originalElectronExe, renamedElectronExe);
-
-  copySharpRuntime();
-  for (const runtimePath of [
-    'extensions/backend-opencode-zen/node_modules',
-    'extensions/sherpa-voice/node_modules',
-    'extensions/artifacts/objects'
-  ]) {
-    copyPath(runtimePath, { optional: true });
-  }
-  await copyBundledBackgrounds();
-
-  const stagedDesktop = path.join(stagingDir, 'desktop');
-  const launcherScript = path.join(stagedDesktop, 'build-launcher.js');
-  run(process.execPath, [launcherScript], { cwd: stagedDesktop });
-  const builtLauncherExe = path.join(stagedDesktop, 'LittleTavern.exe');
-  if (!existsSync(builtLauncherExe)) throw new Error('Launcher build did not produce LittleTavern.exe');
-  const launcherExe = path.join(stagingDir, 'LittleTavern.exe');
-  renameSync(builtLauncherExe, launcherExe);
-
-  const desktopPackage = JSON.parse(readFileSync(path.join(stagedDesktop, 'package.json'), 'utf8'));
-  const version = typeof desktopPackage.version === 'string' ? desktopPackage.version : '0.1.0';
-  const iconPath = path.join(stagedDesktop, 'icon.ico');
-  await setExecutableMetadata(renamedElectronExe, iconPath, version);
-  await setExecutableMetadata(launcherExe, iconPath, version);
-
+function createArchive(stagingDir, zipPath, archiveName) {
   const tarExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
   if (existsSync(tarExe)) {
-    run(tarExe, ['-a', '-cf', zipPath, '-C', outputDir, appName], { cwd: outputDir });
+    run(tarExe, ['-a', '-cf', zipPath, '-C', outputDir, archiveName], { cwd: outputDir });
   } else {
     run('powershell.exe', [
       '-NoProfile',
@@ -225,9 +224,49 @@ async function build() {
       `Compress-Archive -Path ${powerShellLiteral(stagingDir)} -DestinationPath ${powerShellLiteral(zipPath)} -Force`
     ], { cwd: outputDir });
   }
-
   console.log(`Staged distribution: ${stagingDir}`);
   console.log(`Distribution archive: ${zipPath}`);
 }
 
-await build();
+async function buildDesktop(archiveName) {
+  const { stagingDir, zipPath } = await createStaging(archiveName);
+  copyPath(stagingDir, 'packaging/node_modules/electron/dist');
+  const electronDist = path.join(stagingDir, 'packaging', 'node_modules', 'electron', 'dist');
+  rmSync(path.join(electronDist, 'debug.log'), { force: true });
+  const originalElectronExe = path.join(electronDist, 'electron.exe');
+  const renamedElectronExe = path.join(electronDist, 'LittleTavern.exe');
+  if (!existsSync(originalElectronExe)) throw new Error('Missing packaging/node_modules/electron/dist/electron.exe');
+  renameSync(originalElectronExe, renamedElectronExe);
+
+  const stagedPackaging = path.join(stagingDir, 'packaging');
+  const launcherScript = path.join(stagedPackaging, 'build-launcher.js');
+  run(process.execPath, [launcherScript], { cwd: stagedPackaging });
+  const builtLauncherExe = path.join(stagedPackaging, 'LittleTavern.exe');
+  if (!existsSync(builtLauncherExe)) throw new Error('Launcher build did not produce LittleTavern.exe');
+  const launcherExe = path.join(stagingDir, 'LittleTavern.exe');
+  renameSync(builtLauncherExe, launcherExe);
+
+  const packagingPackage = JSON.parse(readFileSync(path.join(stagedPackaging, 'package.json'), 'utf8'));
+  const version = typeof packagingPackage.version === 'string' ? packagingPackage.version : '0.1.0';
+  const iconPath = path.join(stagedPackaging, 'icon.ico');
+  await setExecutableMetadata(renamedElectronExe, iconPath, version);
+  await setExecutableMetadata(launcherExe, iconPath, version);
+  createArchive(stagingDir, zipPath, archiveName);
+}
+
+async function buildServer(archiveName) {
+  const { stagingDir, zipPath } = await createStaging(archiveName);
+  const nodeSource = process.env.TAVERN_NODE_EXE
+    ? path.resolve(process.env.TAVERN_NODE_EXE)
+    : process.execPath;
+  if (!existsSync(nodeSource)) throw new Error(`Missing Node executable: ${nodeSource}`);
+  copyFileSync(nodeSource, path.join(stagingDir, 'node.exe'));
+  copyFileSync(path.join(packagingDir, 'server', 'LittleTavern.cmd'), path.join(stagingDir, 'LittleTavern.cmd'));
+  copyFileSync(path.join(packagingDir, 'server', 'launch.js'), path.join(stagingDir, 'launch.js'));
+  createArchive(stagingDir, zipPath, archiveName);
+}
+
+for (const target of selectedTargets()) {
+  if (target === 'desktop') await buildDesktop(targetNames[target]);
+  else await buildServer(targetNames[target]);
+}

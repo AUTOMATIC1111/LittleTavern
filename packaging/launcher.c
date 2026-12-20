@@ -71,51 +71,51 @@ void WINAPI LauncherEntry(void) {
 
   if (!copyText(electronPath, capacity, appDir)) fail(L"The launcher folder path is too long.");
   unsigned long long baseLength = textLength(electronPath);
-  if (!appendPath(electronPath, capacity, L"\\desktop\\node_modules\\electron\\dist\\LittleTavern.exe")) fail(L"The launcher folder path is too long.");
+  if (!appendPath(electronPath, capacity, L"\\packaging\\node_modules\\electron\\dist\\LittleTavern.exe")) fail(L"The launcher folder path is too long.");
   DWORD attributes = GetFileAttributesW(electronPath);
   int desktopLayout = 0;
   if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
     electronPath[baseLength] = 0;
-    if (!appendPath(electronPath, capacity, L"\\desktop\\node_modules\\electron\\dist\\electron.exe")) fail(L"The launcher folder path is too long.");
+    if (!appendPath(electronPath, capacity, L"\\packaging\\node_modules\\electron\\dist\\electron.exe")) fail(L"The launcher folder path is too long.");
     attributes = GetFileAttributesW(electronPath);
   }
   if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
     desktopLayout = 1;
   } else {
     electronPath[baseLength] = 0;
-    if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist\\LittleTavern.exe")) fail(L"The desktop folder path is too long.");
+    if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist\\LittleTavern.exe")) fail(L"The app folder path is too long.");
     attributes = GetFileAttributesW(electronPath);
     if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
       electronPath[baseLength] = 0;
-      if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist\\electron.exe")) fail(L"The desktop folder path is too long.");
+      if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist\\electron.exe")) fail(L"The app folder path is too long.");
       attributes = GetFileAttributesW(electronPath);
     }
     if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
       commandLine[0] = 0;
       appendText(commandLine, capacity * 2, L"Electron is not installed for the desktop app.\n\nExpected LittleTavern.exe or electron.exe in:\n");
       if (!copyText(electronPath, capacity, appDir)) fail(L"The launcher folder path is too long.");
-      if (!appendPath(electronPath, capacity, L"\\desktop\\node_modules\\electron\\dist")) fail(L"The launcher folder path is too long.");
+      if (!appendPath(electronPath, capacity, L"\\packaging\\node_modules\\electron\\dist")) fail(L"The launcher folder path is too long.");
       appendText(commandLine, capacity * 2, electronPath);
       appendText(commandLine, capacity * 2, L"\n");
       electronPath[baseLength] = 0;
-      if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist")) fail(L"The desktop folder path is too long.");
+      if (!appendPath(electronPath, capacity, L"\\node_modules\\electron\\dist")) fail(L"The app folder path is too long.");
       appendText(commandLine, capacity * 2, electronPath);
-      appendText(commandLine, capacity * 2, L"\n\nRun npm install in the desktop folder first.");
+      appendText(commandLine, capacity * 2, L"\n\nRun npm install in the packaging folder first.");
       fail(commandLine);
     }
   }
-  if (desktopLayout && !appendPath(appDir, capacity, L"\\desktop")) fail(L"The desktop folder path is too long.");
+  if (desktopLayout && !appendPath(appDir, capacity, L"\\packaging")) fail(L"The app folder path is too long.");
 
   commandLine[0] = 0;
-  if (!appendText(commandLine, capacity * 2, L"\"")) fail(L"The desktop folder path is too long.");
-  if (!appendText(commandLine, capacity * 2, electronPath)) fail(L"The desktop folder path is too long.");
-  if (!appendText(commandLine, capacity * 2, L"\" \"")) fail(L"The desktop folder path is too long.");
-  if (!appendText(commandLine, capacity * 2, appDir)) fail(L"The desktop folder path is too long.");
+  if (!appendText(commandLine, capacity * 2, L"\"")) fail(L"The app folder path is too long.");
+  if (!appendText(commandLine, capacity * 2, electronPath)) fail(L"The app folder path is too long.");
+  if (!appendText(commandLine, capacity * 2, L"\" \"")) fail(L"The app folder path is too long.");
+  if (!appendText(commandLine, capacity * 2, appDir)) fail(L"The app folder path is too long.");
   unsigned long long appDirLength = textLength(appDir);
   if (appDirLength > 0 && appDir[appDirLength - 1] == L'\\') {
-    if (!appendText(commandLine, capacity * 2, L"\\")) fail(L"The desktop folder path is too long.");
+    if (!appendText(commandLine, capacity * 2, L"\\")) fail(L"The app folder path is too long.");
   }
-  if (!appendText(commandLine, capacity * 2, L"\"")) fail(L"The desktop folder path is too long.");
+  if (!appendText(commandLine, capacity * 2, L"\"")) fail(L"The app folder path is too long.");
 
   STARTUPINFOW startupInfo;
   PROCESS_INFORMATION processInfo;

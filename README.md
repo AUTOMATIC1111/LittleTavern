@@ -9,23 +9,40 @@ content can be brought over.
 
 ## Quick start
 
-Download an archive with `.exe` from releases, extract, and just use that.
+### Windows desktop app
 
-### Running with your own `node`
+Download `LittleTavern-desktop-win-x64.zip` from releases, extract, run `LittleTavern.exe`.
 
-Under the hood LT is a single Node HTTP server plus a browser client written in plain ES modules and vendored Vue 3.
-There is no build step, no bundler, and no browser runtime dependencies.
+### Windows server-only
 
-Requires Node.js 18.17 or newer. `sharp` is an optional dependency used to downscale avatars.
+Download `LittleTavern-server-win-x64.zip` from releases, extract, run `LittleTavern.cmd`.
+
+Open <http://127.0.0.1:9123> in your browser.
+
+### Any OS server-only
+
+Requires Node.js 18.17 or newer and git already installed on your system.
+
+Clone the repo:
 
 ```sh
 git clone https://github.com/AUTOMATIC1111/LittleTavern.git
 cd LittleTavern
+```
+
+Install dependencies (if you skip this, images won't resize):
+
+```sh
 npm install
+```
+
+Run the server:
+
+```sh
 npm start
 ```
 
-Open <http://127.0.0.1:9123>.
+Open <http://127.0.0.1:9123> in your browser.
 
 ## Differences from SillyTavern
 
@@ -64,16 +81,21 @@ npm run check        # lint and tests
 npm run test:coverage
 ```
 
-### Desktop app
+### Distributions
 
-An Electron wrapper lives in `desktop/`:
+The Electron wrapper and Windows distribution tooling live in `packaging/`:
 
 ```sh
-npm --prefix desktop install
-npm --prefix desktop start
+npm --prefix packaging install
+npm --prefix packaging start
 ```
 
-It keeps its session data under `cache/electron`, remembers window bounds, and reuses an already-running Little Tavern server from the same checkout when it finds one. `npm run dist` builds a Windows x64 distribution zip.
+`npm run dist` builds both Windows x64 packages under `dist/`:
+
+- `LittleTavern-desktop-win-x64.zip`: Electron window with saved bounds, session data under `cache/electron`, and reuse of an already-running Little Tavern server from the same checkout.
+- `LittleTavern-server-win-x64.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. It reads the optional root `env` file and reuses a matching running server on the configured port.
+
+Use `npm run dist:desktop` or `npm run dist:server` to build one target.
 
 ## Repository layout
 
@@ -81,7 +103,7 @@ It keeps its session data under `cache/electron`, remembers window bounds, and r
 - `public/`: browser app, views, styles, parser, prompt assembly, settings, and shared client modules.
 - `extensions/`: bundled extensions, each with a `manifest.json`, client and server modules, and optional tests.
 - `extensions/thirdparty/`: place for user-installed third-party extensions.
-- `desktop/`: Electron wrapper and Windows distribution build.
+- `packaging/`: Electron wrapper and Windows desktop and server-only distribution build.
 - `tests/`: core and app tests with shared harnesses and fixtures. Extension-specific tests live under `extensions/<id>/tests/`.
 
 Start with `FILES.txt` for a file-by-file map of the root. Construction and UI rules are documented in `STYLE.md`, and testing instructions in `TESTING.md`.

@@ -9,6 +9,6 @@ storage/
 /extensions/backgrounds/backgrounds/
 /extensions/artifacts/objects/
 /extensions/bookquotes/books/
-**/desktop/*.exe
+**/packaging/*.exe
 /dist/
 /env

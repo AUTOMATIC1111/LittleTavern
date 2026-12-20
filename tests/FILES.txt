@@ -35,7 +35,7 @@ extension-dirs.test.js: extra extension roots from TAVERN_EXTENSION_DIRS, nested
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks, declared short label, and unsaved discard confirmation tests
 app-character-tokens.test.js: character editor token counting through the chat route, approximate mode, on-demand precise counts, and failed count fallback tests
 app-greeting-preview.test.js: greeting preview speaker segments with persona avatars, macro tag stripping in snippets, caret raw offsets, and empty greetings tests
-asset-cache.test.js: extension asset download, cache reuse, concurrency, size, and checksum tests
+asset-cache.test.js: extension asset download, cache reuse, concurrency, idle timeout progress reset, stalled download abort, size, and checksum tests
 fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tokenize.test.js: approximate pretoken counting, uncertainty bands, wide character pieces, unknown category fallback, single token measurement, and category validation tests
 fonts.test.js: shared font declaration normalization, Google CSS URL and parsing, deduplication, font face CSS, and cached download tests

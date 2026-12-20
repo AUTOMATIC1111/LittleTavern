@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createResampledImageUrl, resampleRgba } from '../desktop/extensions/desktop/image-resample.js';
+import { createResampledImageUrl, resampleRgba } from '../packaging/extensions/desktop/image-resample.js';
 
 test('returns a copy when no downscale is needed', () => {
   const source = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
