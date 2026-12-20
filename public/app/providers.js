@@ -9,6 +9,8 @@ import { cloneParameters, extractExtraParameters, parametersObject } from '../re
 import { createSettingsController, valuesEqual } from '../settings-controller.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
 
+const visionSupportRequests = new WeakMap();
+
 function resetProviderEditorState(vm) {
   vm.providerApiKeyDirty = false;
   vm.providerApiKeyCommitted = false;
@@ -76,20 +78,26 @@ export const providersMethods = {
     } catch {}
   },
   async ensureVisionSupport() {
-    if (this.visionSupportLoaded || this.visionSupportLoading) return this.visionSupported;
+    if (this.visionSupportLoaded) return this.visionSupported;
+    const pending = visionSupportRequests.get(this);
+    if (pending) return pending;
+    const request = httpApi.visionSupport('chat')
+      .then(data => data?.vision === true, () => false)
+      .then(vision => {
+        if (visionSupportRequests.get(this) === request) {
+          visionSupportRequests.delete(this);
+          this.visionSupported = vision;
+          this.visionSupportLoading = false;
+          this.visionSupportLoaded = true;
+        }
+        return vision;
+      });
+    visionSupportRequests.set(this, request);
     this.visionSupportLoading = true;
-    try {
-      const data = await httpApi.visionSupport('chat');
-      this.visionSupported = data?.vision === true;
-    } catch {
-      this.visionSupported = false;
-    } finally {
-      this.visionSupportLoading = false;
-      this.visionSupportLoaded = true;
-    }
-    return this.visionSupported;
+    return request;
   },
   resetVisionSupport() {
+    visionSupportRequests.delete(this);
     this.visionSupported = false;
     this.visionSupportLoaded = false;
     this.visionSupportLoading = false;

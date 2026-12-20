@@ -65,7 +65,7 @@ const definitions = [
     path: 'settingExplanation',
     type: 'enum',
     label: 'Setting entry explanation',
-    default: 'tooltip',
+    default: 'question',
     description: 'Controls how setting entry explanations are displayed.',
     options: [
       { id: 'tooltip', label: 'Mouseover tooltip' },
@@ -319,7 +319,7 @@ const definitions = [
       {
         id: 'disabled',
         label: 'Disable',
-        description: 'Do not advertise or run inline macros. Inline tools are offered as normal function tools with their full descriptions instead. Requires Tool calling.'
+        description: 'Do not advertise inline macros. Inline tools are offered as normal function tools with their full descriptions instead, but macros the model still writes are run. Requires Tool calling.'
       }
     ]
   },

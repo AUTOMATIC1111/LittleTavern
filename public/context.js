@@ -71,7 +71,7 @@ export const DEFAULT_GROUP_CHARACTERS_BEFORE = `<Group>\n${DEFAULT_GROUP_PREAMBL
 
 export const DEFAULT_GROUP_CHARACTERS_AFTER = '</Group>';
 
-export const DEFAULT_GROUP_CURRENT_SPEAKER_TEXT = 'Current speaker: {{speaker}}. Continue as {{speaker}} unless you switch with <speaker>.';
+export const DEFAULT_GROUP_CURRENT_SPEAKER_TEXT = 'Current speaker: {{speaker}}. Use <speaker> macro when it\'s time for another character to speak.';
 
 function groupChatMuted(context) {
   const characters = context?.chat?.characters;

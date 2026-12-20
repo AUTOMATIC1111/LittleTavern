@@ -1657,7 +1657,7 @@ test('appends the current speaker when its block is missing and skips group bloc
   });
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', messages, null, { group, layout, merge: KEEP_MERGE });
   const contents = built.messages.map(message => message.content);
-  assert.ok(String(contents[contents.length - 1]).includes('Current speaker: Bob. Continue as Bob unless you switch with <speaker>.'));
+  assert.ok(String(contents[contents.length - 1]).includes('Current speaker: Bob. Use <speaker> macro when it\'s time for another character to speak.'));
 
   const soloLayout = normalizeContextDocument({
     blocks: [

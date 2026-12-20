@@ -17,7 +17,7 @@ import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveA
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
-import { parseInlineToolCalls, visibleInlineToolText } from './inline-tools.js';
+import { parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from './inline-tools.js';
 import { messageCharacterSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 import { DEFAULT_UI_SETTINGS, FONT_SUBSETS, normalizeUiSettingValues } from './ui-settings-schema.js';
 import { CORE_SETTINGS } from './settings.js';
@@ -783,7 +783,11 @@ export const appOptions = {
     },
     messageParts(message) {
       const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-      return parts.length > 0 ? parts : null;
+      if (parts.length > 0) return parts;
+      if (!message || message.is_user || message.is_system || typeof message.mes !== 'string' || !message.mes.includes('<')) return null;
+      if (parseInlineToolCalls(message.mes, this.inlineTools).length === 0) return null;
+      const derived = syncInlineToolParts([{ type: 'text', text: message.mes }], this.inlineTools);
+      return derived.some(part => part.type === 'tool') ? derived : null;
     },
     toolPartHidden(part) {
       if (!part || part.type !== 'tool') return false;

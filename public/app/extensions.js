@@ -463,8 +463,7 @@ export const extensionsComputed = {
     return this.availableTools.filter(tool => tool.inline === true);
   },
   runtimeInlineTools() {
-    if (this.uiSettings.inlineMacros !== 'disabled') return this.inlineTools;
-    return this.inlineTools.filter(tool => tool.core === true);
+    return this.inlineTools;
   },
   inlineMacroTooltip() {
     return 'Inline macro. Model writes it directly in the reply text instead of making a full tool call. It keeps working even when the tool is disabled; disabling only stops the tool being advertised to the model.';

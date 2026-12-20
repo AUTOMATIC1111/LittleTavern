@@ -5,6 +5,7 @@ import {
   generateInlineToolDefinitions,
   inlineMacroPlaceholder,
   parseInlineToolCalls,
+  splitTrailingInlineTool,
   syncInlineToolParts,
   visibleInlineToolText
 } from '../public/inline-tools.js';
@@ -94,6 +95,25 @@ test('shows an unfinished inline macro once the reply is final', () => {
     visibleInlineToolText('One <note>{"text":"hi"}</note> two <note>{"text"', tools, { final: true }),
     'One  two <note>{"text"'
   );
+});
+
+test('splits a trailing unfinished inline macro from the text before it', () => {
+  const tools = [{
+    name: 'artifact',
+    inline: true,
+    blockBreak: true,
+    parameters: { type: 'object', properties: { content: { type: 'string' } } }
+  }];
+  assert.deepEqual(splitTrailingInlineTool('Lead <artifact>one</artifact>\n\n<artifact>\ntwo', tools), {
+    text: 'Lead <artifact>one</artifact>\n\n',
+    tail: '<artifact>\ntwo'
+  });
+  assert.deepEqual(splitTrailingInlineTool('Lead <', tools), { text: 'Lead ', tail: '<' });
+  assert.deepEqual(splitTrailingInlineTool('Lead <artifact>one</artifact>', tools), {
+    text: 'Lead <artifact>one</artifact>',
+    tail: ''
+  });
+  assert.deepEqual(splitTrailingInlineTool('Lead plain', tools), { text: 'Lead plain', tail: '' });
 });
 
 test('builds placeholder macro examples for fallback descriptions', () => {

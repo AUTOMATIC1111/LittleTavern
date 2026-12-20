@@ -203,7 +203,8 @@ function scanInlineToolText(text, tools, options = {}) {
   const source = String(text ?? '');
   const known = toolRegistry(tools);
   const calls = [];
-  if (known.size === 0) return { calls, visible: source };
+  let pendingStart = -1;
+  if (known.size === 0) return { calls, visible: source, pendingStart };
   let visible = '';
   let fence = '';
   let index = 0;
@@ -243,6 +244,11 @@ function scanInlineToolText(text, tools, options = {}) {
       const opening = readOpeningTag(source, index);
       if (opening && opening.incomplete) {
         if (final) appendVisible(source.slice(index));
+        else pendingStart = index;
+        break;
+      }
+      if (!opening && !final && index === source.length - 1) {
+        pendingStart = index;
         break;
       }
       if (opening && known.has(opening.name)) {
@@ -266,6 +272,7 @@ function scanInlineToolText(text, tools, options = {}) {
           : source.indexOf(closeTag, bodyStart);
         if (close === -1) {
           if (final) appendVisible(source.slice(index));
+          else pendingStart = index;
           break;
         }
         const body = source.slice(bodyStart, close);
@@ -298,7 +305,7 @@ function scanInlineToolText(text, tools, options = {}) {
     appendVisible(source[index]);
     index += 1;
   }
-  return { calls, visible };
+  return { calls, visible, pendingStart };
 }
 
 export function parseInlineToolCalls(text, tools) {
@@ -307,6 +314,13 @@ export function parseInlineToolCalls(text, tools) {
 
 export function visibleInlineToolText(text, tools, options = {}) {
   return scanInlineToolText(text, tools, options).visible;
+}
+
+export function splitTrailingInlineTool(text, tools) {
+  const source = String(text ?? '');
+  const { pendingStart } = scanInlineToolText(source, tools);
+  if (pendingStart < 0 || pendingStart >= source.length) return { text: source, tail: '' };
+  return { text: source.slice(0, pendingStart), tail: source.slice(pendingStart) };
 }
 
 function withToolHidden(tool, part) {

@@ -380,7 +380,7 @@ test('offers inline tools as full function tools when macros are disabled', asyn
     assert.deepEqual(definitions.map(tool => tool.function.name), ['inline_note', 'lookup']);
     assert.equal(definitions[0].function.description, 'Write a note.');
     assert.equal(app.enabledInlineTools({ mode: 'generation' }).length, 0);
-    assert.deepEqual(app.runtimeInlineTools, []);
+    assert.deepEqual(app.runtimeInlineTools.map(tool => tool.name), ['inline_note']);
     assert.equal(app.isToolInline(app.availableTools.find(tool => tool.id === 'inline_note')), false);
     assert.equal(app.enabledToolMap().has('inline_note'), true);
   } finally {

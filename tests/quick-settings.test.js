@@ -105,7 +105,7 @@ test('resolves quick pin labels from the registry', () => {
   assert.equal(quickSettings.coreSettingByPinId('chats:chatSearchMode').category, 'chats');
   assert.equal(quickSettings.coreSettingByPath('fontScale').min, 0.8);
   assert.equal(quickSettings.coreSettingByPath('fontScale').max, 1.4);
-  assert.equal(quickSettings.coreSettingByPath('settingExplanation').default, 'tooltip');
+  assert.equal(quickSettings.coreSettingByPath('settingExplanation').default, 'question');
   assert.equal(quickSettings.coreSettingByPath('archivedChatRetentionDays').panel, false);
   assert.equal(settingsClient.quickPinLabel('ui:fontScale'), 'Font scale');
   assert.equal(settingsClient.quickPinLabel('ui:portraitTabs'), 'Full-size character display');
@@ -138,7 +138,7 @@ test('joins setting explanation text and stores the selected display mode', () =
   settingHelp.setSettingExplanation('question');
   assert.equal(settingHelp.settingHelpState.mode, 'question');
   settingHelp.setSettingExplanation('unknown');
-  assert.equal(settingHelp.settingHelpState.mode, 'tooltip');
+  assert.equal(settingHelp.settingHelpState.mode, 'question');
   assert.equal(
     settingHelp.settingFieldExplanation({ description: 'Base', hint: 'Detailed', tooltip: 'Extra' }),
     'Detailed\nExtra'

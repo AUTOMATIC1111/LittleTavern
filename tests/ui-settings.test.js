@@ -62,7 +62,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.chatboxMaxButtons, 4);
   assert.equal(result.settings.messageMaxButtons, 10);
   assert.equal(result.settings.animations, 'system');
-  assert.equal(result.settings.settingExplanation, 'tooltip');
+  assert.equal(result.settings.settingExplanation, 'question');
   assert.equal(result.settings.prefillProgress, 'full');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
@@ -264,7 +264,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.toastDuration, 30);
   assert.equal(loaded.settings.toastAnimation, 40);
   assert.equal(loaded.settings.animations, 'system');
-  assert.equal(loaded.settings.settingExplanation, 'tooltip');
+  assert.equal(loaded.settings.settingExplanation, 'question');
   assert.equal(loaded.settings.prefillProgress, 'full');
   assert.equal(loaded.settings.portraitTabs, 'chat');
   assert.equal(loaded.settings.tokenCounting, 'backend');

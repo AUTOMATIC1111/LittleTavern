@@ -247,6 +247,60 @@ test('runs inline tools during generation and keeps the call in history', async 
   }
 });
 
+test('still runs and renders inline macros written while inline macros are disabled', async () => {
+  const executions = [];
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+      additionalProperties: false
+    },
+    execute(args) {
+      executions.push(args);
+      return { content: 'note sent', display: 'note shown' };
+    }
+  });
+
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Hello <inline_note>{"text":"wave"}</inline_note> world.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.uiSettings = { ...app.uiSettings, inlineMacros: 'disabled' };
+    app.toolsDraft = { inline_note: true };
+    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.deepEqual(executions, [{ text: 'wave' }]);
+    const message = app.messages[1];
+    assert.equal(message.mes, 'Hello <inline_note>{"text":"wave"}</inline_note> world.');
+    const parts = message.extra.parts;
+    assert.deepEqual(parts.map(part => part.type), ['text', 'tool']);
+    assert.equal(parts[1].inline, true);
+    assert.equal(parts[1].arguments, '{"text":"wave"}');
+    assert.equal(parts[1].result, 'note sent');
+    assert.equal(parts[1].display, 'note shown');
+
+    const generation = harness.requests('POST', '/api/generate')[0];
+    assert.equal(generation.json.tools.some(tool => tool.function.name === 'inline_note'), true);
+  } finally {
+    await harness.dispose();
+    unregister();
+  }
+});
+
 test('places a tool-generated image at the tool call position', async () => {
   const unregister = registerTool({
     id: 'paint',
@@ -731,6 +785,89 @@ test('places inline macro results at their positions in message text', async () 
   }
 });
 
+test('renders inline macro display parts for raw messages without editing history', async () => {
+  const unregister = registerTool({
+    id: 'inline_note',
+    name: 'inline_note',
+    inline: true,
+    description: 'Take an inline note.',
+    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    execute() {
+      return '';
+    }
+  });
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    const message = {
+      mes: 'One <inline_note>{"text":"a"}</inline_note> two',
+      extra: {}
+    };
+    app.messages = [message];
+
+    const parts = app.messageParts(message);
+    assert.deepEqual(parts.map(part => part.type), ['text', 'tool']);
+    assert.equal(parts[1].name, 'inline_note');
+    assert.equal(parts[1].arguments, '{"text":"a"}');
+    assert.equal(message.extra.parts, undefined);
+
+    const view = app.messageDisplayParts(message);
+    assert.deepEqual(view.map(part => part.type), ['text', 'tool', 'text']);
+    assert.equal(view[0].text, 'One ');
+    assert.equal(view[2].text, ' two');
+    assert.equal(message.extra.parts, undefined);
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});
+
+test('keeps an unfinished inline macro hidden across streaming text parts', async () => {
+  const unregister = registerTool({
+    id: 'artifact',
+    name: 'artifact',
+    inline: true,
+    blockBreak: true,
+    description: 'Place artifact.',
+    parameters: { type: 'object', properties: { content: { type: 'string' } }, required: ['content'] },
+    execute() {
+      return { content: '', display: '' };
+    },
+    component: { template: '<div></div>' }
+  });
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.toolsDraft = { artifact: true };
+    app.resetStreamState();
+    app.appendStreamingText('Lead <artifact>one\nAlpha</artifact>\n\n<artifact>\ntwo\n');
+    app.pushStreamingTool({
+      type: 'tool',
+      inline: true,
+      callId: 'inline-0-1',
+      name: 'artifact',
+      arguments: JSON.stringify({ content: 'one\nAlpha' }),
+      pending: true,
+      pendingLabel: 'Placing artifact'
+    });
+    app.appendStreamingText('Beta</artifact> tail');
+
+    const rendered = app.streamingSpeakerSegments
+      .flatMap(segment => segment.parts)
+      .filter(part => part.type === 'text')
+      .map(part => (part.blocks || []).join('') + (part.draft || ''))
+      .join('');
+    assert.match(rendered, /Lead/);
+    assert.match(rendered, /tail/);
+    assert.doesNotMatch(rendered, /artifact|Alpha|two|Beta/);
+    assert.equal(app.streamingParts[0].text, 'Lead <artifact>one\nAlpha</artifact>\n\n');
+    assert.equal(app.streamingParts[2].text, '<artifact>\ntwo\nBeta</artifact> tail');
+  } finally {
+    unregister();
+    await harness.dispose();
+  }
+});
+
 test('keeps text joined around hidden inline macros that render nothing', async () => {
   const unregister = registerTool({
     id: 'quiet_note',
@@ -919,6 +1056,50 @@ test('sends an image-only composer message as prompt image parts', async () => {
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,AQID' }
     }]);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('waits for an in-flight vision support check before sending an image', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/characters/iris/images', () => ({
+    image: { id: 'img-e2e', path: '/images/img-e2e', mime: 'image/png' }
+  }));
+  env.route('GET', '/api/characters/iris/images/img-e2e', () => new Response(
+    new Uint8Array([1, 2, 3]),
+    { headers: { 'content-type': 'image/png' } }
+  ));
+  let releaseVision;
+  const visionGate = new Promise(resolve => { releaseVision = resolve; });
+  env.route('GET', '/api/vision-support', async () => {
+    await visionGate;
+    return { vision: true };
+  });
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'I see it.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.addComposerImages([new File([new Uint8Array([1, 2, 3])], 'photo.png', { type: 'image/png' })]);
+
+    const sending = app.sendMessage();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    releaseVision();
+    await sending;
+    await harness.settle();
+
+    const generation = harness.requests('POST', '/api/generate')[0];
+    const user = generation.json.messages.find(message => message.role === 'user' && Array.isArray(message.content));
+    assert.deepEqual(user.content, [{
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,AQID' }
+    }]);
+    assert.equal(harness.requests('GET', '/api/vision-support').length, 1);
   } finally {
     await harness.dispose();
   }

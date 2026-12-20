@@ -1,6 +1,6 @@
 import { api as httpApi, streamGenerate } from '../http.js';
 import { MarkdownStreamParser } from '../parser.js';
-import { InlineToolRunner, visibleInlineToolText } from '../inline-tools.js';
+import { InlineToolRunner, splitTrailingInlineTool, visibleInlineToolText } from '../inline-tools.js';
 import { createGenerationState, runGenerationRounds } from '../generation-runner.js';
 import { buildGenerationExtra, cleanParts, cloneMessages, isPlainObjectValue, needsStoredParts, withSwipeMessage, applySnapshotExtra } from '../chat-messages.js';
 import { lorebookKeywords } from '../lorebook.js';
@@ -53,14 +53,25 @@ export const generationMethods = {
       }
     }
     if (!part || part.type !== 'text') {
-      part = { type: 'text', text: '', blocks: [], draft: '' };
+      let carried = '';
+      for (let index = this.streamingParts.length - 1; index >= 0; index -= 1) {
+        const candidate = this.streamingParts[index];
+        if (candidate?.type !== 'text') continue;
+        const split = splitTrailingInlineTool(candidate.text, this.inlineTools);
+        if (split.tail) {
+          candidate.text = split.text;
+          carried = split.tail;
+        }
+        break;
+      }
+      part = { type: 'text', text: carried, blocks: [], draft: '' };
       this.streamingParts.push(part);
       streamParser = new MarkdownStreamParser({
         images: this.uiSettings.allowImages,
         html: this.uiSettings.renderChatHtml,
         imageMetadata: this.remoteImageMetadata
       });
-      streamDisplayRaw = '';
+      streamDisplayRaw = carried;
       streamDisplayVisible = '';
       streamDisplayEmitted = 0;
     }
