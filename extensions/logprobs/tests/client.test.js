@@ -274,6 +274,164 @@ test('redoes a continuation whose prefix is not a stored swipe', async () => {
   }
 });
 
+function toolCallMessageFixture() {
+  const before = 'Sure — greetings! Rolling now:';
+  const after = 'And... a 15. What next?';
+  const tokens = [
+    {
+      token: 'Sure',
+      logprob: -0.1,
+      probability: 0.9,
+      alternatives: [
+        { token: 'Sure', logprob: -0.1, probability: 0.9 },
+        { token: 'Okay', logprob: -1.1, probability: 0.1 }
+      ]
+    },
+    { token: ' — greetings! Rolling now:', logprob: -0.2, probability: 0.8 },
+    {
+      token: 'And...',
+      logprob: -0.2,
+      probability: 0.8,
+      alternatives: [
+        { token: 'And...', logprob: -0.2, probability: 0.8 },
+        { token: 'Well...', logprob: -1.4, probability: 0.2 }
+      ]
+    },
+    { token: ' a 15.', logprob: -0.3, probability: 0.7 },
+    { token: ' What next?', logprob: -0.2, probability: 0.8 }
+  ];
+  const raw = `${before}${after}`;
+  const parts = [
+    { type: 'reasoning', text: 'Old reasoning.' },
+    { type: 'text', text: before },
+    {
+      type: 'tool',
+      callId: 'call_1',
+      name: 'roll',
+      arguments: '{"roll":"1d20"}',
+      result: '15',
+      display: 'Rolled 15',
+      error: ''
+    },
+    { type: 'reasoning', text: 'More reasoning.' },
+    { type: 'text', text: after }
+  ];
+  return {
+    before,
+    after,
+    tokens,
+    message: {
+      name: 'Iris',
+      is_user: false,
+      is_system: false,
+      send_date: 's0',
+      mes: raw,
+      extra: { logprobs: tokens, reasoning: 'Old reasoning.', parts },
+      swipes: [raw],
+      swipe_id: 0,
+      swipe_info: [{ extra: { logprobs: tokens, parts } }]
+    }
+  };
+}
+
+async function setupToolLogprobsHarness(harness, env) {
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' then.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const logprobs = await setupExtension(harness, 'logprobs', { name: 'Logprobs' });
+  declareExtensionShortcuts([{
+    id: 'message-continue',
+    name: 'Message Continue',
+    enabled: true,
+    shortcuts: [{ id: 'continue-last', label: 'Continue last message', description: '', defaultBinding: '' }]
+  }]);
+  const continueModule = await import('../../message-continue/client.js');
+  const disposeContinue = await continueModule.setup(logprobs.api, {
+    id: 'message-continue',
+    name: 'Message Continue',
+    description: '',
+    version: '1.0.0'
+  });
+  return { logprobs, disposeContinue };
+}
+
+async function chooseToolToken({ tokenIndex, replacementToken }) {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  chatRoutes(env);
+  const fixture = toolCallMessageFixture();
+  app.messages = [
+    { name: 'Auto', is_user: true, is_system: false, send_date: 's0', mes: 'Roll please.', extra: {} },
+    fixture.message
+  ];
+  const { logprobs, disposeContinue } = await setupToolLogprobsHarness(harness, env);
+  try {
+    logprobs.api.events.emit('chatOpened', { messages: app.messages });
+    const panel = sidebarTabs.find(tab => tab.id === 'logprobs').component;
+    const view = {
+      get tokens() {
+        return panel.computed.tokens.call(this);
+      },
+      get selectedToken() {
+        return panel.computed.selectedToken.call(this);
+      },
+      get canApply() {
+        return panel.computed.canApply.call(this);
+      },
+      choose: panel.methods.choose
+    };
+    panel.methods.select.call(view, tokenIndex);
+    const replacement = panel.computed.cells.call(view).find(cell => cell.token === replacementToken);
+    assert.ok(replacement);
+    await view.choose(replacement);
+    await harness.settle();
+    return {
+      app,
+      fixture,
+      request: harness.request('POST', '/api/generate')
+    };
+  } finally {
+    await disposeContinue?.();
+    await logprobs.close();
+    await harness.dispose();
+  }
+}
+
+test('replacing a logprobs token before a tool call drops the old tool round', async () => {
+  const { app, fixture, request } = await chooseToolToken({ tokenIndex: 0, replacementToken: 'Okay' });
+  assert.ok(request);
+  assert.ok(request.json.messages.some(message => message.role === 'assistant' && message.content === 'Okay'));
+  assert.equal(request.json.messages.some(message => message.role === 'tool'), false);
+  assert.equal(request.json.messages.some(message => Array.isArray(message.tool_calls)), false);
+  assert.equal(request.json.messages.some(message => typeof message.content === 'string' && message.content.includes('Rolling now')), false);
+  assert.equal(app.messages[1].mes, 'Okay then.');
+  assert.equal(app.messages[1].extra.parts, undefined);
+  assert.equal(app.messages[1].mes.includes(fixture.after), false);
+});
+
+test('replacing a logprobs token after a tool call keeps the tool round and cuts only the trailing text', async () => {
+  const { app, fixture, request } = await chooseToolToken({ tokenIndex: 2, replacementToken: 'Well...' });
+  assert.ok(request);
+  const messages = request.json.messages;
+  const assistantTool = messages.find(message => message.role === 'assistant' && Array.isArray(message.tool_calls));
+  assert.ok(assistantTool);
+  assert.equal(assistantTool.content, fixture.before);
+  assert.equal(assistantTool.tool_calls[0].function.name, 'roll');
+  assert.ok(messages.some(message => message.role === 'tool' && message.content === '15'));
+  assert.ok(messages.some(message => message.role === 'assistant' && message.content === 'Well...'));
+  assert.equal(messages.some(message => typeof message.content === 'string' && (
+    message.content.includes('And...') || message.content.includes('What next?')
+  )), false);
+  const message = app.messages[1];
+  assert.equal(message.mes, `${fixture.before}Well... then.`);
+  const textParts = (message.extra.parts || []).filter(part => part.type === 'text').map(part => part.text).join('');
+  assert.equal(textParts, message.mes);
+  assert.ok((message.extra.parts || []).some(part => part.type === 'tool' && part.name === 'roll'));
+  assert.equal(message.mes.includes(fixture.after), false);
+});
+
 test('cuts stored inline speaker parts and keeps speaker tags when continuing a group message', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });

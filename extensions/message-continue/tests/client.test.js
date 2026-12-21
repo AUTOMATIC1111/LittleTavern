@@ -533,6 +533,66 @@ test('splits at the last line start so tool continuations stay on the line', asy
   }
 });
 
+test('moves the base last line into the first continuation text before a tool call', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'reasoning', text: 'Next thought.' },
+        { type: 'delta', text: ', and rewards.' },
+        { type: 'tool_call', index: 0, id: 'call_roll', name: 'roll', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: 'A five.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.toolsDraft = { roll: true };
+  app.messages = [{
+    name: 'Iris',
+    is_user: false,
+    is_system: false,
+    send_date: 's0',
+    mes: "Sure thing.\n\nFate favors the curious",
+    extra: {}
+  }];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'roll',
+    name: 'roll',
+    description: 'Roll dice.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return '5';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+
+    const message = app.messages[0];
+    assert.equal(message.mes, "Sure thing.\n\nFate favors the curious, and rewards.A five.");
+    assert.deepEqual(message.extra.parts.map(part => part.type), ['text', 'reasoning', 'text', 'tool', 'text']);
+    assert.equal(message.extra.parts[0].text, 'Sure thing.\n\n');
+    assert.equal(message.extra.parts[1].text, 'Next thought.');
+    assert.equal(message.extra.parts[2].text, 'Fate favors the curious, and rewards.');
+    assert.equal(message.extra.parts[3].name, 'roll');
+    assert.equal(message.extra.parts[4].text, 'A five.');
+  } finally {
+    unregister();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('keeps the last line intact when the message ends with text after tools', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

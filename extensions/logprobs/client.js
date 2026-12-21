@@ -41,6 +41,60 @@ function messageTokens(tokens) {
   return tokens.filter(token => token.prefix || !token.reasoning);
 }
 
+function hasNonInlineTool(parts) {
+  return Array.isArray(parts) && parts.some(part => part?.type === 'tool' && part.inline !== true);
+}
+
+function replacePartsPrefix(message, cutLength, alternativeToken) {
+  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+  if (!hasNonInlineTool(parts)) return null;
+  const fullText = parts
+    .filter(part => part?.type === 'text')
+    .map(part => String(part.text ?? ''))
+    .join('');
+  const leading = fullText.length - fullText.trimStart().length;
+  const trimmedLength = fullText.trimEnd().length - leading;
+  const cut = Math.min(Math.max(cutLength, 0), Math.max(trimmedLength, 0));
+  const built = [];
+  let skipLeading = leading;
+  let position = 0;
+  let appended = false;
+  const appendAlternative = () => {
+    if (appended) return;
+    appended = true;
+    const last = built[built.length - 1];
+    if (last?.type === 'text') last.text += alternativeToken;
+    else built.push({ type: 'text', text: alternativeToken });
+  };
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue;
+    if (part.type === 'reasoning' || (part.type === 'tool' && part.inline === true)) continue;
+    if (part.type === 'text') {
+      if (position >= cut) break;
+      let text = String(part.text ?? '');
+      if (skipLeading > 0) {
+        const skipped = Math.min(skipLeading, text.length);
+        text = text.slice(skipped);
+        skipLeading -= skipped;
+      }
+      if (!text) continue;
+      const take = Math.min(cut - position, text.length);
+      if (take > 0) {
+        built.push({ ...part, text: text.slice(0, take) });
+        position += take;
+      }
+      if (take < text.length) break;
+      continue;
+    }
+    if (part.type === 'tool') {
+      if (position > cut) break;
+      built.push({ ...part });
+    }
+  }
+  appendAlternative();
+  return hasNonInlineTool(built) ? built : null;
+}
+
 function withAlternative(message, tokens, position, alternative) {
   if (!message || !Array.isArray(tokens) || !alternative) return null;
   const textTokens = messageTokens(tokens);
@@ -49,14 +103,17 @@ function withAlternative(message, tokens, position, alternative) {
   const joined = textTokens.map(item => item.token).join('');
   const offset = textTokens.slice(0, position).reduce((sum, item) => sum + item.token.length, 0);
   const leading = joined.length - joined.trimStart().length;
+  const cutLength = offset - leading;
   const prefix = joined.slice(0, offset).slice(leading);
   const newText = `${prefix}${alternative.token}`;
   const extra = cloneObject(message.extra);
   delete extra.reasoning;
   delete extra.reasoning_content;
   if (typeof extra.rawResponse === 'string') extra.rawResponse = newText;
-  if (Array.isArray(extra.parts) && !extra.parts.some(part => part.type === 'tool' && part.inline !== true)) {
-    delete extra.parts;
+  if (Array.isArray(extra.parts)) {
+    const rebuilt = replacePartsPrefix(message, cutLength, alternative.token);
+    if (rebuilt) extra.parts = rebuilt;
+    else delete extra.parts;
   }
 
   const swipes = Array.isArray(message.swipes) && message.swipes.length

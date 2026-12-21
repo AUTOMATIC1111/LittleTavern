@@ -43,23 +43,21 @@ function continuationParts(message, additions) {
   if (storedReasoning && !parts.some(part => part.type === 'reasoning' && String(part.text ?? '').trim())) {
     parts.unshift({ type: 'reasoning', text: storedReasoning });
   }
+  const baseIndexBefore = baseTextPart ? parts.indexOf(baseTextPart) : -1;
+  const baseWasLast = baseIndexBefore !== -1 && baseIndexBefore === parts.length - 1;
+  const absorbsFirstText = baseWasLast && addedParts[0]?.type === 'text';
+  const firstAddedTextPart = addedParts.find(part => part.type === 'text') || null;
   for (const part of addedParts) appendPart(parts, part);
-  if (baseTextPart) {
-    let lastTextPart = null;
-    for (let index = parts.length - 1; index >= 0; index -= 1) {
-      if (parts[index]?.type === 'text') {
-        lastTextPart = parts[index];
-        break;
-      }
-    }
-    if (!lastTextPart || lastTextPart === baseTextPart) {
+  if (baseTextPart && !absorbsFirstText) {
+    let target = firstAddedTextPart;
+    if (!target) {
       const baseIndex = parts.indexOf(baseTextPart);
       if (baseIndex !== -1 && parts.slice(baseIndex + 1).some(part => part.type !== 'text')) {
-        lastTextPart = { type: 'text', text: '' };
-        parts.push(lastTextPart);
+        target = { type: 'text', text: '' };
+        parts.push(target);
       }
     }
-    if (lastTextPart && lastTextPart !== baseTextPart) moveTailLine(baseTextPart, lastTextPart);
+    if (target && target !== baseTextPart && parts.includes(target)) moveTailLine(baseTextPart, target);
   }
   parts = parts.filter(part => !(part.type === 'text' && !part.text));
   return { parts, keepParts: parts.length > 0 };
