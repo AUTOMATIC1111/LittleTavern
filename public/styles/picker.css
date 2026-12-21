@@ -43,6 +43,7 @@ body:has(.modal-backdrop) [class*="tavern-anim-"] {
   height: auto;
   overflow: visible;
   user-select: none;
+  touch-action: none;
   position: relative;
   z-index: 1;
 }

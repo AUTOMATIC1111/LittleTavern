@@ -6,11 +6,14 @@ const ZENITH_Y = 26;
 const HORIZON_Y = 124;
 const LATITUDE = 45 * Math.PI / 180;
 const AXIAL_TILT = 23.44 * Math.PI / 180;
-const DRAG_HOURS_PER_SPAN = 12;
 const MS_PER_HOUR = 3600000;
 const SYNODIC_MS = 29.53058867 * 86400000;
 const NEW_MOON_EPOCH = Date.UTC(2024, 0, 11, 11, 57, 0);
 const MAX_SIN_ALT = Math.sin(Math.PI / 2 - LATITUDE + AXIAL_TILT);
+const SUN_HOUR_ANGLE_RATE = Math.PI / 12;
+const MOON_HOUR_ANGLE_RATE = Math.PI / 12 - (2 * Math.PI * MS_PER_HOUR) / SYNODIC_MS;
+const MOUSE_HIT_RADIUS = 34;
+const TOUCH_HIT_RADIUS = 46;
 
 const PALETTE = {
   skyTop: {
@@ -495,21 +498,46 @@ export function createTavernScene(svgEl) {
   };
 
   let activePointerId = null;
+  let dragBodyKind = null;
+  let dragStartClientX = 0;
+  let dragStartBodyX = 0;
   let lastClientX = 0;
+
+  const bodyAt = (kind, dateObj) => kind === 'moon' ? moonState(dateObj) : sunState(dateObj);
+
+  const hoursPerSvgFor = (kind, state) => {
+    const hourAngleRate = kind === 'moon' ? MOON_HOUR_ANGLE_RATE : SUN_HOUR_ANGLE_RATE;
+    return (2 * state.halfArc) / (X_SPAN * hourAngleRate);
+  };
 
   const moveDrag = clientX => {
     const rect = svgEl.getBoundingClientRect();
     if (!rect.width) return;
     const dxSvg = ((clientX - lastClientX) / rect.width) * SVG_VIEW_WIDTH;
     lastClientX = clientX;
-    manualOffsetMs += (dxSvg / X_SPAN) * DRAG_HOURS_PER_SPAN * MS_PER_HOUR;
+    const current = new Date(Date.now() + manualOffsetMs);
+    const state = bodyAt(dragBodyKind, current);
+    manualOffsetMs += dxSvg * hoursPerSvgFor(dragBodyKind, state) * MS_PER_HOUR;
     syncSceneToTime();
+
+    const pointerSvgX = dragStartBodyX + ((clientX - dragStartClientX) / rect.width) * SVG_VIEW_WIDTH;
+    if (pointerSvgX < X_MIN || pointerSvgX > X_MIN + X_SPAN) return;
+    for (let pass = 0; pass < 2; pass++) {
+      const updated = bodyAt(dragBodyKind, new Date(Date.now() + manualOffsetMs));
+      if (!updated.aboveHorizon) return;
+      const error = pointerSvgX - updated.x;
+      if (Math.abs(error) > X_SPAN * 0.25) return;
+      if (Math.abs(error) < 0.01) return;
+      manualOffsetMs += error * hoursPerSvgFor(dragBodyKind, updated) * MS_PER_HOUR;
+      syncSceneToTime();
+    }
   };
 
   const endDrag = () => {
     if (activePointerId === null) return;
     const pointerId = activePointerId;
     activePointerId = null;
+    dragBodyKind = null;
     try {
       svgEl.releasePointerCapture(pointerId);
     } catch {}
@@ -517,22 +545,34 @@ export function createTavernScene(svgEl) {
     svgEl.classList.remove('tavern-celestial-hover');
   };
 
-  const isNearCelestialBody = event => {
+  const findCelestialBody = event => {
     const rect = svgEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return false;
+    if (!rect.width || !rect.height) return null;
     const pointX = ((event.clientX - rect.left) / rect.width) * SVG_VIEW_WIDTH;
     const pointY = ((event.clientY - rect.top) / rect.height) * SVG_VIEW_HEIGHT;
-    return [latestMoon, latestSun].some(body => body &&
-      body.aboveHorizon &&
-      Math.hypot(pointX - body.x, pointY - body.y) <= 34);
+    let best = null;
+    let bestDistance = event.pointerType === 'touch' ? TOUCH_HIT_RADIUS : MOUSE_HIT_RADIUS;
+    for (const [kind, body] of [['sun', latestSun], ['moon', latestMoon]]) {
+      if (!body || !body.aboveHorizon) continue;
+      const distance = Math.hypot(pointX - body.x, pointY - body.y);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = { kind, body };
+      }
+    }
+    return best;
   };
 
   const onPointerStart = event => {
     if (activePointerId !== null || !event.isPrimary) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (!isNearCelestialBody(event)) return;
+    const hit = findCelestialBody(event);
+    if (!hit) return;
     event.preventDefault();
     activePointerId = event.pointerId;
+    dragBodyKind = hit.kind;
+    dragStartClientX = event.clientX;
+    dragStartBodyX = hit.body.x;
     lastClientX = event.clientX;
     document.body.classList.add('tavern-dragging');
     try {
@@ -542,7 +582,7 @@ export function createTavernScene(svgEl) {
 
   const updateHover = event => {
     if (activePointerId !== null) return;
-    svgEl.classList.toggle('tavern-celestial-hover', isNearCelestialBody(event));
+    svgEl.classList.toggle('tavern-celestial-hover', Boolean(findCelestialBody(event)));
   };
 
   const onHoverMove = event => {
