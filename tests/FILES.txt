@@ -6,26 +6,45 @@ image-resample.test.js: desktop extension RGBA resampler identity, area averagin
 storage.test.js: storage format, revision, backup, path, archived chat move, restore, and permanent removal tests
 chat-search.test.js: chat message text matching with terms, snippets, first matching message index, name matches, archived chats, indexed group content, and cache invalidation tests
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
-group-storage.test.js: group participant storage through the derived index, no pointer chats, verified participant rows, rename updates and failed-rename rollback, revision checks, archiving and restore, image pruning, legacy pointer hiding, rebuild seeding and owner-listing repair, roster stripping, character purge cleanup, and synthetic name limits tests
-group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly with the merged characters and preamble block and the current speaker block, group add flow, participant row opening by owner reference, stable owner-keyed group drafts, last-chat group restore, self removal, swipe speaker metadata, and group generation tests
+group-storage.test.js: group participant storage through the derived index, no pointer chats, verified participant rows, rename updates and failed-rename rollback, revision checks, archiving and restore, image pruning, normal handling of removed group_ref metadata, rebuild seeding and owner-listing repair, roster stripping, character purge cleanup, and synthetic name limits tests
+group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly with the merged characters and preamble block and the current speaker block, group add flow, participant row opening by owner reference, stable owner-keyed group drafts, last-chat group restore, self removal, swipe speaker metadata, streaming speaker whitespace and view render cache, and group generation tests
 providers.test.js: provider settings, backend reasoning, SSE normalization, prompt progress forwarding, OpenRouter metadata and choice error details, and validation tests
 provider-base-urls.test.js: base URL preset coverage for every backend type, unique endpoint roots, compatibility and regional provider entries, and fallback to backend defaults tests
 net.test.js: resettable timeout signals, upstream error metadata extraction, and per-chunk SSE read activity tests
 providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
 reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
 backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, OpenRouter routing and signed reasoning replay, and llama.cpp token counting tests
-library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, and avatar tests
+library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical last message timestamp tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
 parser.test.js: markdown escaping and rendering tests
 virtual-window.test.js: message height estimates, offset building, window lookup, overscan, the minimum mounted message floor, the mounted height cap and nearest-message trimming, clamping, and spacer balance tests
+storage-v2.test.js: canonical v2 storage writes with legacy disk files and writes rejected, explicit SillyTavern import conversion, in-place append and index operations, stale diagnostics cleanup, display-projected search hiding raw inline tags, extension state and inline artifact data round trips, and diagnostics rename and delete lifecycle tests
+canonical-generation.test.js: canonical generation accumulation for reasoning text tokens signatures native tools inline macro results across reasoning, continuation inline runner seeding, tool-first continuation, and token coverage omission tests
+continuation-tool-call-edit.test.js: continuation cuts before, after, and inside words around tool call rounds with simulated generation results, repeated prefix handling, joined display and editor block assertions tests
+continuation-inline-artifact-edit.test.js: continuation cuts before, inside, and after an inline artifact macro with simulated generation results, display, execution, and joined editor block assertions tests
+continuation-tough-spots.test.js: joined continuation edits preserving reasoning and anchors, chained tools, multiple inline macros, restarted and unclosed macros, tag rerolls, tool-first continuation, speaker tags, user message mid-word continuation, invariants and v2 round trips, and image and extension state ownership tests
+character-greetings-v2.test.js: canonical greeting message creation, swipe updates, speaker renaming, active swipe preservation, late greeting insertion, and history chat preservation tests
+chat-codec.test.js: v2 JSONL serialization and parsing plus server legacy adapter conversion of parts, inline tools, native tools, images, extension state, diagnostics, token alignment and unaligned rejection, and lossy legacy export round trips
+diagnostics.test.js: per-chat diagnostics sidecar write, read, inline payload reconstruction, per-chat snapshot retention and byte limits, stale-ref pruning, rename, delete, and active and archived scope separation tests
+image-references.test.js: canonical image reference scanning including malformed lines and pruning tests across active and archived chats
+message-operations.test.js: continuation and redo swipe materialization, token reroll prefix slicing with replacement token alternatives, shared truncation cleanup for executions images extensions and rounds, user continuation leaves, and immutable swipe append tests
+message-projections.test.js: display and placement projection, superseded spans, merged editor blocks across reasoning, block editing tag preservation, orphan cleanup, cross-reasoning re-anchoring and preservation, continueFrom updates, and token reroll rejection
+round-inline.test.js: cross-segment round inline parsing, anchor boundary normalization, literal and restart duplicate opening tags, unclosed tags, fences, speaker exclusion, continuation seeding, round boundaries, and canonical round application
+message-schema.test.js: canonical v2 schema constructors, empty optional field omission, token coverage and probability derivation, anchor normalization and validation, inline execution ordering with supersededSpan, per-swipe ID uniqueness, continueFrom boundary cases, image reference checks, legacy mirror rejection, and reference-sharing invariant tests
 chat-message-list.test.js: hidden scroller guards, anchor-preserving layout changes, bottom pinning, changed message remeasurement, anchor corrections skipped below the viewport and made from offsets when possible, cached viewport height, the mounted message floor, the height cap on very tall messages, one rendering path across 120 messages, smooth window sliding, window update helper, and overlapping-avatar glass marking tests
 app-character-switch.test.js: switching to a character without chats keeps the open chat until the draft is ready, and a failed new chat setup clears the previous chat tests
 html.test.js: HTML sanitization with tag allowlists that keep unknown tags as text, escaped comparisons and unfinished tags, HTML block parsing, and inline HTML tests
+canonical-runtime.test.js: canonical app generation with tokens, inline macros, diagnostics payloads and v2 saves, continuation swipes with continueFrom and run-only metrics, token reroll alternatives, and canonical display and group speaker rendering tests
+canonical-extensions.test.js: canonical bundled extension tests for structured block editing with an emotion dropdown, preserved autosuggest state, inline and native emotion state and avatars, autosuggest strip records, artifact partial previews and skin persistence, imagegen attachments, and diagnostics-backed message context tests
+canonical-extension-migration.test.js: canonical remaining bundled extension tests for stats derivation from inline and native records, endchat blocking, messagebox placeholders, message ghost toggles, notes create edit style and removal, guidance extension state and context rendering, background event and manual override ordering, strudel chat sound metadata, and shared canonical extension message api tests
+prompt-canonical.test.js: canonical prompt replay for stored reasoning and text segments, interleaved text chunk separation, history strip flags, macros, native tool rounds, input attachments, and group speaker tag resolution tests
+prompt-golden.test.js: golden prompt message and segment extraction snapshots for layout, lorebook placement, deferred context, depth, author notes, group blocks, inline definitions, macros, reasoning, tool rounds, continuation, and text completion tests
 prompt.test.js: prompt assembly through the context layout, default context composition, inline definitions, group block placement, image-only input, at-depth insertion, chain-hidden depth, and author note depth tests
+lorebook-canonical.test.js: canonical message display projection lorebook activation, hidden inline tag exclusion, and system message skipping tests
 macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
-context.test.js: context builder normalization, at-depth fields and chain states, legacy macro field dropping, legacy group field, group character wrapper, and group preamble migration, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
+context.test.js: context builder normalization, at-depth fields and chain states, macro field dropping, supported field filtering, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
 instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
 instruct-templates.test.js: instruct template storage, built-in listing, import, export, override, and deletion tests
 app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
@@ -60,8 +79,10 @@ app-shortcuts.test.js: headless shortcut dispatch, typing, dialog, and archived 
 tools.test.js: enabled tool state and per-character override tests
 background-name.test.js: background name suggestion from image prompt tests
 image-tab.test.js: image prompt request tool options, aspect ratio label parsing, and inline prompt cleanup tests
-inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering in streaming and final modes, extra field preservation when syncing matched parts, queued execution, and parallel and serial execution tests
+inline-tools.test.js: macro definition generation, named-tag JSON and bare one-value parsing, visible text filtering in streaming and final modes, queued execution, and parallel and serial execution tests
 app-session.test.js: headless app session, settings draft apply and revert including the mounted message floor, administrator role and deletion actions, settings view handler resolution, same-chat click reuse, and streamed generation tests
+app-session-lock.test.js: concurrent chat open rejection, extension mutation writability during generation, and swipe switching during extension activity tests
+session-lock.test.js: exclusive action locking, readiness reason mapping, serialized flushes, nested lock bypass rejection, and lock cleanup tests
 app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, failed context load gating, abort, stream error, and save conflict tests
@@ -89,25 +110,28 @@ llm-request-types.test.js: manifest request type normalization, merged catalog v
 ui-errors.test.js: UI error reporting and teardown tests
 forms.test.js: character and provider form defaults, author note mapping, and change detection tests
 greeting-caret.test.js: rendered greeting click offset to raw markdown mapping with markdown and macro tests
-session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, last chat with an optional group owner reference, and legacy UI settings tests
+session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and last chat with an optional group owner reference tests
 sillytavern-preset.test.js: SillyTavern preset detection, conversion, prompt order, and macro tests
 extension-tabs.test.js: manifest-declared tabs with short labels, in-place content resolution, late slot provision, ownership, disposers, missing export removal, and option, named and function visibility tests
 extension-shortcuts.test.js: manifest-declared shortcut declarations, re-declaration, handler registration validation, and disposer tests
 extension-message-shortcuts.test.js: newest-message shortcut declarations and handlers for the message action extensions, ghost toggling, and edit targeting tests
 file-drop.test.js: dropped file handler registry, drag listeners, hovered target, drop zones, and character card file detection tests
-chat-messages.test.js: message cloning, image record, part cleanup, timing, swipe, and greeting tests
+chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging, single-message cloning, and reference-aware change operation tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
 primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id
 generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
 styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
-support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers
+support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers accepting canonical message fixtures only
 support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 support/chat-fixture.js: shared chat harness state and save route fixtures
-support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper
+support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper with canonical message events
+support/message-fixtures.js: deterministic v2 fixture ID sequence, aligned token fixtures, segment, tool, inline execution, image, round, swipe, message, text message, user message, extension state, canonical validation, and continuation message builders
 support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 support/server-process.js: child server startup, health wait, output capture, isolated cache directory, shutdown helper, and per-file shared server pool with fresh-server flag support
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
-support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
+support/prompt-golden-scenarios.js: deterministic prompt assembly scenario builders feeding the golden prompt snapshot test and fixture regeneration
+support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
 tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, and text completion and template probing tests
+fixtures/prompt-golden.json: golden prompt message, segment extraction, lorebook activation, and text completion prompt snapshots for prompt assembly regression tests
 fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture

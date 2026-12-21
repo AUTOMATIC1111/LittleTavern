@@ -6,7 +6,6 @@ import {
   inlineMacroPlaceholder,
   parseInlineToolCalls,
   splitTrailingInlineTool,
-  syncInlineToolParts,
   visibleInlineToolText
 } from '../public/inline-tools.js';
 import { DEFAULT_MACRO_DEFINITIONS_MESSAGE, DEFAULT_MACRO_MESSAGE } from '../public/context.js';
@@ -81,6 +80,21 @@ test('keeps incomplete or unknown inline tags out of visible text only when know
 
   const partial = 'One <note>{"text"';
   assert.equal(visibleInlineToolText(partial, ['note']), 'One ');
+});
+
+test('applies duplicate open restart policy consistently in live parsing and previews', () => {
+  const tools = [{
+    name: 'artifact',
+    inline: true,
+    duplicateOpenPolicy: 'restart',
+    parameters: { type: 'object', properties: { content: { type: 'string' } } }
+  }];
+  const text = 'Lead <artifact>old <artifact>new</artifact> tail';
+  const calls = parseInlineToolCalls(text, tools);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].arguments, { content: 'new' });
+  assert.equal(calls[0].start, text.lastIndexOf('<artifact>'));
+  assert.equal(visibleInlineToolText(text, tools), 'Lead  tail');
 });
 
 test('shows an unfinished inline macro once the reply is final', () => {
@@ -356,163 +370,6 @@ test('serializes the same tool but runs different tools in parallel', async () =
   serial.push('<slow>{"n":1}</slow><slow>{"n":2}</slow>');
   await serial.drain();
   assert.deepEqual(same, ['start-1', 'end-1', 'start-2', 'end-2']);
-});
-
-test('rebuilds inline tool parts from edited macro text and previews changed arguments', () => {
-  const tools = [{
-    id: 'set_stat',
-    name: 'set_stat',
-    inline: true,
-    preview(args) {
-      return { content: `${args.emoji} ${args.value}`, display: '' };
-    }
-  }];
-  const parts = [
-    {
-      type: 'text',
-      text: 'Before <set_stat>{"emoji":"✨","value":"27/100"}</set_stat>\n\nasdasd\n\n<set_stat>{"emoji":"❤️","value":"4/5"}</set_stat> after'
-    },
-    {
-      type: 'tool',
-      inline: true,
-      callId: 'inline-7-1',
-      name: 'set_stat',
-      arguments: '{"emoji":"✨","value":"25/100"}',
-      result: '✨ 25/100',
-      display: '',
-      error: ''
-    },
-    {
-      type: 'tool',
-      inline: true,
-      callId: 'inline-60-2',
-      name: 'set_stat',
-      arguments: '{"emoji":"❤️","value":"4/5"}',
-      result: '❤️ 4/5',
-      display: '',
-      error: ''
-    }
-  ];
-
-  const next = syncInlineToolParts(parts, tools);
-  assert.equal(next[0].type, 'text');
-  const inline = next.filter(part => part.type === 'tool');
-  assert.equal(inline.length, 2);
-  assert.equal(inline[0].arguments, '{"emoji":"✨","value":"27/100"}');
-  assert.equal(inline[0].result, '✨ 27/100');
-  assert.equal(inline[0].callId, 'inline-7-1');
-  assert.equal(inline[1].arguments, '{"emoji":"❤️","value":"4/5"}');
-  assert.equal(inline[1].result, '❤️ 4/5');
-  assert.equal(inline[1].callId, 'inline-60-2');
-});
-
-test('syncs bare macro text to canonical JSON arguments', () => {
-  const tools = [{
-    id: 'speaker',
-    name: 'speaker',
-    inline: true,
-    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
-    preview(args) {
-      return `said ${args.name}`;
-    }
-  }];
-  const parts = [{ type: 'text', text: 'Hi <speaker>Aria</speaker>' }];
-
-  const next = syncInlineToolParts(parts, tools);
-  const inline = next.find(part => part.type === 'tool');
-  assert.equal(inline.arguments, '{"name":"Aria"}');
-  assert.equal(inline.result, 'said Aria');
-});
-
-test('keeps extra fields on inline tool parts matched back to text', () => {
-  const tools = [{
-    name: 'rename',
-    inline: true,
-    parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
-  }];
-  const parts = [
-    { type: 'text', text: '<rename>{"name":"Aria"}</rename>' },
-    {
-      type: 'tool',
-      inline: true,
-      name: 'rename',
-      callId: 'inline-0-1',
-      arguments: '{"name":"Aria"}',
-      artifactSkin: 'receipt-burnt',
-      result: '',
-      display: '',
-      error: ''
-    }
-  ];
-
-  const inline = syncInlineToolParts(parts, tools).find(part => part.type === 'tool');
-  assert.equal(inline.artifactSkin, 'receipt-burnt');
-  assert.equal(inline.callId, 'inline-0-1');
-});
-
-test('marks hidden inline tool parts from the tool definition', () => {
-  const tools = [{
-    name: 'emotion',
-    inline: true,
-    hidden: true,
-    parameters: {
-      type: 'object',
-      properties: { emotion: { type: 'string' } },
-      required: ['emotion']
-    }
-  }];
-
-  const added = syncInlineToolParts([
-    { type: 'text', text: '<emotion>joy</emotion>' }
-  ], tools).find(part => part.type === 'tool');
-  assert.equal(added.hidden, true);
-
-  const matched = syncInlineToolParts([
-    { type: 'text', text: '<emotion>joy</emotion>' },
-    {
-      type: 'tool',
-      inline: true,
-      name: 'emotion',
-      callId: 'inline-0-1',
-      arguments: '{"emotion":"joy"}',
-      result: '',
-      display: '',
-      error: ''
-    }
-  ], tools).find(part => part.type === 'tool');
-  assert.equal(matched.hidden, true);
-});
-
-
-test('drops removed inline macros and creates previews for added ones', () => {
-  const tools = [{
-    id: 'note',
-    name: 'note',
-    inline: true,
-    preview(args) {
-      return `note ${args.text}`;
-    }
-  }];
-  const parts = [
-    { type: 'text', text: 'One <note>{"text":"added"}</note>' },
-    {
-      type: 'tool',
-      inline: true,
-      callId: 'inline-old',
-      name: 'note',
-      arguments: '{"text":"removed"}',
-      result: 'note removed',
-      display: 'note removed',
-      error: ''
-    }
-  ];
-
-  const next = syncInlineToolParts(parts, tools);
-  const inline = next.filter(part => part.type === 'tool');
-  assert.equal(inline.length, 1);
-  assert.equal(inline[0].callId.startsWith('inline-'), true);
-  assert.equal(inline[0].arguments, '{"text":"added"}');
-  assert.equal(inline[0].result, 'note added');
 });
 
 test('resets fence state at tool boundaries', async () => {

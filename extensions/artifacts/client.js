@@ -1,4 +1,6 @@
 import { reactive } from 'vue';
+import { createSwipe } from '@tavern/message-schema';
+import { activeSwipeOf } from '@tavern/message-view';
 import { DEFAULT_MIN_FONT_SIZE, fitArtifactText, normalizeMinFontSize } from './fit.js';
 import {
   createArtifactResolver,
@@ -180,7 +182,10 @@ function createArtifactCard({ aliases, store, settings, api }) {
         const ready = store.ready;
         if (!ready) return { ...parsed, skin: '', ranked: [] };
         const ranked = store.resolver.rank(parsed, seed);
-        const pinned = typeof this.part?.artifactSkin === 'string' ? this.part.artifactSkin : '';
+        const pinnedStored = typeof this.part?.artifactSkin === 'string'
+          ? this.part.artifactSkin
+          : (typeof this.part?.data?.artifactSkin === 'string' ? this.part.data.artifactSkin : '');
+        const pinned = typeof pinnedStored === 'string' ? pinnedStored : '';
         const skin = pinned && store.styles.has(pinned) ? pinned : store.resolver.resolve(parsed, seed);
         return { ...parsed, skin, ranked: ranked.classes };
       },
@@ -188,7 +193,7 @@ function createArtifactCard({ aliases, store, settings, api }) {
         return store.ready;
       },
       visible() {
-        return Boolean(this.artifact.header || this.artifact.body || this.artifact.footer);
+        return Boolean(this.artifact.header || this.artifact.body || this.artifact.footer || this.part?.partial === true);
       },
       minFontSize() {
         const value = typeof settings?.minFontSize === 'string' ? settings.minFontSize : '';
@@ -384,27 +389,40 @@ function createArtifactCard({ aliases, store, settings, api }) {
       async chooseSkin(className) {
         this.closePicker();
         if (!className || className === this.artifact.skin) return;
-        if (typeof api?.messages?.replace !== 'function') return;
-        const messages = api.messages.get();
         const messageIndex = Number.isInteger(this.index) ? this.index : -1;
-        const message = messages[messageIndex];
+        const message = api.messages.get()[messageIndex];
         if (!message) return;
-        const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
-        let partIndex = Number.isInteger(this.partIndex) && parts[this.partIndex]?.callId === this.part?.callId
-          ? this.partIndex
-          : -1;
-        if (partIndex < 0) {
-          partIndex = parts.findIndex(item => item?.type === 'tool'
-            && item.name === TOOL_NAME
-            && item.callId === this.part?.callId);
-        }
-        if (partIndex < 0) return;
-        const nextParts = parts.slice();
-        nextParts[partIndex] = { ...nextParts[partIndex], artifactSkin: className };
-        const nextMessages = messages.slice();
-        nextMessages[messageIndex] = { ...message, extra: { ...(message.extra || {}), parts: nextParts } };
+        const active = activeSwipeOf(message);
+        if (!active) return;
+        let updatedExecution = false;
+        const rounds = active.rounds.map(round => ({
+          ...round,
+          ...(Array.isArray(round.inlineExecutions) ? {
+            inlineExecutions: round.inlineExecutions.map(execution => {
+              if (execution.id !== this.part?.callId && execution.name !== TOOL_NAME) return execution;
+              if (this.part?.callId && execution.id !== this.part.callId) return execution;
+              updatedExecution = true;
+              return {
+                ...execution,
+                data: { ...(execution.data && typeof execution.data === 'object' ? execution.data : {}), artifactSkin: className }
+              };
+            })
+          } : {})
+        }));
+        if (!updatedExecution) return;
+        let nextMessage;
         try {
-          await api.messages.replace(nextMessages, { source: 'artifact-style', scroll: false });
+          const nextSwipe = createSwipe({ ...active, rounds });
+          nextMessage = {
+            ...message,
+            swipes: message.swipes.map(item => (item.id === active.id ? nextSwipe : item))
+          };
+        } catch (error) {
+          api.ui?.notify?.(error.message);
+          return;
+        }
+        try {
+          await api.messages.update(messageIndex, nextMessage, { source: 'artifact-style', scroll: false });
         } catch (error) {
           api.ui?.notify?.(error.message);
         }
@@ -535,6 +553,7 @@ export function createArtifactTool(catalog, options = {}) {
     name: TOOL_NAME,
     inline: true,
     blockBreak: true,
+    partialPreview: true,
     description: description(describeArtifactObjects(objects), tagLine),
     summary: 'Place an in-world artifact rendered as a themed object in the chat.',
     pendingLabel: 'Placing artifact',

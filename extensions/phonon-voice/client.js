@@ -1,4 +1,5 @@
 import { markRaw, reactive } from 'vue';
+import { messageIsAssistant } from '@tavern/message-view';
 import {
   clearModelCache,
   currentEngine,
@@ -45,7 +46,7 @@ function clamp(value, min, max, fallback) {
 function lastAssistant(messages) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message && !message.is_user && !message.is_system) return { message, index };
+    if (message && messageIsAssistant(message)) return { message, index };
   }
   return null;
 }

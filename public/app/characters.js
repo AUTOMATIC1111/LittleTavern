@@ -3,7 +3,7 @@ import { characterCardName, characterCardPng, characterFileName } from '../card-
 import { downloadBlob } from '../download.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
-import { speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from '../group-chat.js';
+import { speakerSegmentText, speakerToolSchema, textSpeakerSegments } from '../group-chat.js';
 import { visibleInlineToolText } from '../inline-tools.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
@@ -14,6 +14,9 @@ import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
 import { approximateTokenCount } from '../tokenize.js';
+import { messageIsAssistant } from '../message-view.js';
+import { runExclusiveChatAction } from './session-lock.js';
+import { performSelectCharacter } from './navigation.js';
 
 const REFERENCE_PICK_STATE = {
   characterPanelOpen: true,
@@ -714,88 +717,95 @@ export const charactersMethods = {
     }
   },
   async deleteSelectedCharacter() {
-    const character = this.selectedCharacter;
-    if (!character || character.deleted || this.extensionBusy || this.characterEditSaving) return;
-    this.characterEditSaving = true;
-    this.error = '';
-    try {
-      await this.runExtensionFlushes();
-      await httpApi.deleteCharacter(character.id);
-      const saved = this.readLastChat();
-      if (saved?.characterId === character.id) clearLastChat(localStorage, this.user);
-      this.clearSelection();
-      await this.loadCharacters();
-      if (this.characters.length > 0) await this.selectCharacter(this.characters[0], true);
-    } catch (error) {
-      this.showError(error.message);
-    } finally {
-      this.characterEditSaving = false;
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      const character = this.selectedCharacter;
+      if (!character || character.deleted || this.characterEditSaving) return;
+      this.characterEditSaving = true;
+      this.error = '';
+      try {
+        await httpApi.deleteCharacter(character.id);
+        const saved = this.readLastChat();
+        if (saved?.characterId === character.id) clearLastChat(localStorage, this.user);
+        this.clearSelection();
+        await this.loadCharacters();
+        if (this.characters.length > 0) {
+          await performSelectCharacter(this, this.characters[0], true);
+        }
+      } catch (error) {
+        this.showError(error.message);
+      } finally {
+        this.characterEditSaving = false;
+      }
+    });
   },
   confirmDiscardCharacterEdit() {
     if (!this.characterEditRevertable) return true;
     return window.confirm('Discard unsaved character changes?');
   },
   async toggleCharacterSource() {
-    if (this.extensionBusy) return;
     const next = this.characterSource === 'deleted' ? 'active' : 'deleted';
     if (next === 'deleted' && this.deletedCharacterCount === 0) return;
     if (!this.confirmDiscardCharacterEdit()) return;
-    this.characterSource = next;
-    this.characterPage = 1;
-    this.error = '';
-    await this.runExtensionFlushes();
-    this.clearSelection();
-    try {
-      await this.loadCharacters();
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      this.characterSource = next;
+      this.characterPage = 1;
+      this.error = '';
+      this.clearSelection();
+      try {
+        await this.loadCharacters();
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   async restoreSelectedCharacter() {
     const character = this.selectedCharacter;
-    if (!character?.deleted || this.extensionBusy || this.characterEditSaving) return;
-    this.characterEditSaving = true;
-    this.error = '';
-    try {
-      await this.runExtensionFlushes();
-      const data = await httpApi.restoreCharacter(character.id);
-      this.characterSource = 'active';
-      this.clearSelection();
-      await this.loadCharacters();
-      const restored = this.characters.find(item => item.id === data.character.id) ?? data.character;
-      if (restored) await this.selectCharacter(restored, false, { keepEmpty: true });
-      if (data.renamed) {
-        this.showToast({ title: 'Restored', message: `Saved as "${data.character.id}".` });
+    if (!character?.deleted || this.characterEditSaving) return;
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      this.characterEditSaving = true;
+      this.error = '';
+      try {
+        const data = await httpApi.restoreCharacter(character.id);
+        this.characterSource = 'active';
+        this.clearSelection();
+        await this.loadCharacters();
+        const restored = this.characters.find(item => item.id === data.character.id) ?? data.character;
+        if (restored) {
+          await performSelectCharacter(this, restored, false, { keepEmpty: true });
+        }
+        if (data.renamed) {
+          this.showToast({ title: 'Restored', message: `Saved as "${data.character.id}".` });
+        }
+      } catch (error) {
+        this.showError(error.message);
+      } finally {
+        this.characterEditSaving = false;
       }
-    } catch (error) {
-      this.showError(error.message);
-    } finally {
-      this.characterEditSaving = false;
-    }
+    });
   },
   async purgeSelectedCharacter() {
     const character = this.selectedCharacter;
-    if (!character?.deleted || this.extensionBusy || this.characterEditSaving) return;
+    if (!character?.deleted || this.characterEditSaving) return;
     const label = character.name || character.originalId || character.id;
     if (!window.confirm(`Permanently delete "${label}" and all of its chats? This cannot be undone.`)) return;
-    this.characterEditSaving = true;
-    this.error = '';
-    try {
-      await this.runExtensionFlushes();
-      await httpApi.purgeCharacter(character.id);
-      clearCharacterChatDrafts(localStorage, this.user, character.originalId || character.id);
-      this.clearSelection();
-      await this.loadCharacters();
-      if (this.deletedCharacterCount === 0) {
-        this.characterSource = 'active';
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      this.characterEditSaving = true;
+      this.error = '';
+      try {
+        await httpApi.purgeCharacter(character.id);
+        clearCharacterChatDrafts(localStorage, this.user, character.originalId || character.id);
+        this.clearSelection();
         await this.loadCharacters();
+        if (this.deletedCharacterCount === 0) {
+          this.characterSource = 'active';
+          await this.loadCharacters();
+        }
+      } catch (error) {
+        this.showError(error.message);
+      } finally {
+        this.characterEditSaving = false;
       }
-    } catch (error) {
-      this.showError(error.message);
-    } finally {
-      this.characterEditSaving = false;
-    }
+    });
   },
   async saveCharacterEditor() {
     if (this.characterEditSaving || !this.selectedCharacter || this.selectedCharacter.deleted) return;
@@ -923,108 +933,8 @@ export const charactersMethods = {
     }
   },
   async selectCharacter(character, openFirst = false, options = {}) {
-    if (this.extensionBusy) return;
     if (this.selectedCharacter && character && this.selectedCharacter.id !== character.id && !this.confirmDiscardCharacterEdit()) return;
-    await this.runExtensionFlushes();
-    if (this.extensionBusy) return;
-    this.saveChatDraft();
-    if (character.deleted) {
-      this.clearSelection();
-      this.error = '';
-      this.selectedCharacter = character;
-      this.activeTab = 'character';
-      if (this.isSmallScreen()) this.characterPanelOpen = false;
-      await this.loadCharacterEditor();
-      return;
-    }
-    this.closeTemporaryTab();
-    this.closeChatArchive();
-    this.chatSearch = '';
-    this.error = '';
-    const preferredChatName = typeof options.chatName === 'string' ? options.chatName : '';
-    const preferredChatRef = options.chatRef?.characterId && options.chatRef?.chatName ? options.chatRef : null;
-    const keepEmpty = options.keepEmpty === true;
-    const hadChat = Boolean(this.selectedChat);
-    const keepChatVisible = this.activeTab === 'chat' && hadChat;
-    const shouldLoadEditor = this.activeTab === 'character' && this.characterEditId !== character.id;
-    this.selectedCharacter = character;
-    if (keepChatVisible) {
-      this.chatLoading = true;
-    } else {
-      this.resetChatState();
-    }
-    this.characterCard = null;
-    if (this.characterEditId !== character.id) {
-      this.characterLorebook = null;
-      this.characterLorebookOriginal = null;
-    }
-    if (shouldLoadEditor) this.characterEditLoading = true;
-    this.characterEditError = '';
-    if (this.characterEditId !== character.id) {
-      this.characterAvatarCrop = normalizeAvatarCrop(character.avatarCrop);
-      this.characterAvatarCropOriginal = this.characterAvatarCrop;
-      this.avatarDrag = null;
-      this.avatarPinch = null;
-    }
-    this.clearPendingAvatarUpload();
-    this.avatarRemovePending = false;
-    this.avatarError = '';
-    this.resetGenerationState();
-    if (hadChat) emitExtensionEvent('chatClosed', {});
-    if (this.isSmallScreen()) {
-      this.characterPanelOpen = false;
-      this.personaPanelOpen = false;
-      this.toastPanelOpen = false;
-      this.rightExtensionPanelId = '';
-      this.chatPanelOpen = true;
-    }
-    try {
-      await this.loadChats(character);
-      let opened = false;
-      if (preferredChatRef) {
-        const preferred = this.chats.find(chat => !chat.error
-          && chat.groupRef?.characterId === preferredChatRef.characterId
-          && chat.groupRef?.chatName === preferredChatRef.chatName);
-        if (preferred) {
-          await this.openChat(preferred);
-          opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);
-        }
-      }
-      if (!opened && preferredChatName) {
-        const preferred = this.chats.find(chat => chat.name === preferredChatName && !chat.error)
-          || this.chats.find(chat => chat.groupRef?.chatName === preferredChatName && !chat.error);
-        if (preferred) {
-          await this.openChat(preferred);
-          opened = Boolean(this.selectedChat && this.selectedChat.name === preferred.name);
-        }
-      }
-      if (!opened && openFirst && this.uiSettings.autoLoadLastChat) {
-        const latest = this.chats.find(chat => !chat.error);
-        if (latest) {
-          await this.openChat(latest);
-          opened = Boolean(this.selectedChat && this.selectedChat.name === latest.name);
-        }
-      }
-      if (!opened) {
-        if (keepEmpty) {
-          this.resetChatState(false);
-          this.draftMessage = '';
-        } else {
-          await this.startNewChat();
-          if (this.selectedCharacter?.id === character.id
-            && this.selectedChat?.characterId !== character.id) {
-            this.resetChatState(false);
-            this.draftMessage = '';
-          }
-        }
-      }
-    } catch (error) {
-      this.showError(error.message);
-      this.resetChatState();
-    } finally {
-      if (keepChatVisible) this.chatLoading = false;
-    }
-    if (this.activeTab === 'character') await this.loadCharacterEditor();
+    return runExclusiveChatAction(this, { scope: 'navigation', allowLoading: true }, () => performSelectCharacter(this, character, openFirst, options));
   },
   async ensureCharacterCard() {
     if (this.characterCard && this.characterCard.id === this.selectedCharacter.id) {
@@ -1251,7 +1161,7 @@ export const charactersComputed = {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
     const raw = String(this.selectedGreetingText ?? '');
     const characterSpeaker = { id: this.selectedCharacter?.id || '', name };
-    const segments = speakerSegments(splitTextOnSpeaker(raw), characterSpeaker, [], {
+    const segments = textSpeakerSegments(raw, characterSpeaker, [], {
       userName: this.activeUserName,
       characterSpeaker
     });
@@ -1294,7 +1204,7 @@ export const charactersComputed = {
   lastCharacterMessageIndex() {
     for (let index = this.messages.length - 1; index >= 0; index -= 1) {
       const message = this.messages[index];
-      if (message && !message.is_user && !message.is_system) return index;
+      if (message && messageIsAssistant(message)) return index;
     }
     return -1;
   },

@@ -25,7 +25,6 @@ import {
   settingsPanels,
   shortcutHandlers,
   sidebarTabs,
-  swipeExtraKeys,
   swipeHandlers,
   toolBodyRenderers,
   uiTabs
@@ -39,6 +38,7 @@ import { resetImagegenProfileEditor } from '../../public/imagegen-profile-editor
 import { cancelReasoning } from '../../public/extension-core/reasoning.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { clearSettingsDrafts } from '../../public/settings-definition.js';
+import { clearExtensionStateRegistry } from '../../public/message-state-keys.js';
 import { resetExtensionDataCache } from '../../public/extension-core/storage.js';
 
 const lists = [
@@ -54,7 +54,6 @@ const lists = [
   reasoningBodyRenderers,
   promptTransforms,
   flushHandlers,
-  swipeExtraKeys,
   swipeHandlers,
   uiTabs,
   extensionShortcuts,
@@ -92,4 +91,5 @@ export function resetExtensionState() {
   imagegenStatus.loaded = false;
   imagegenStatus.loading = false;
   resetImagegenProfileEditor();
+  clearExtensionStateRegistry();
 }

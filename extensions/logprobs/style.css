@@ -47,6 +47,22 @@
   vertical-align: middle;
 }
 
+.logprobs-tool {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0.2rem;
+  padding: 0.05rem 0.45rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: rgba(var(--panel-raised-rgb), 0.55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
 .logprobs-token {
   border-radius: var(--radius-xs);
   cursor: pointer;

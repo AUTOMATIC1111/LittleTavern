@@ -34,6 +34,8 @@ import { ensureFontAsset, prefetchExtensionAssets } from './lib/asset-cache.js';
 import { clearFontFiles, findFontFile, fontCssForFamilies, fontCssForUser, prefetchFontsForUser, refreshFonts, requiredFontSubsets, startFontCatalog } from './lib/font-catalog.js';
 import { handleExtensionPublicRequest, handleExtensionRequest, startExtensionServers } from './lib/extension-server.js';
 import { readBody, readJson, sendBuffer, sendJson } from './lib/http.js';
+import { decodeChatText } from './public/chat-codec.js';
+import { exportChatV2ToLegacy, prepareChatImport } from './lib/chat-legacy.js';
 import { serializeByKey } from './lib/serialize.js';
 import { createBaseStyleReader } from './lib/styles.js';
 import { createIndexReader } from './lib/views.js';
@@ -69,6 +71,7 @@ import {
 } from './lib/group-chats.js';
 import { deleteOldArchivedChats, listOldArchivedChats } from './lib/archived-chats.js';
 import { searchChats } from './lib/chat-search.js';
+import { readDiagnosticsSnapshot } from './lib/diagnostics.js';
 import {
   deleteProvider,
   countTokens,
@@ -590,6 +593,8 @@ async function handleCharacterRoutes(request, response, pathname) {
   const imageMatch = pathname.match(/^\/api\/characters\/([^/]+)\/images\/([^/]+)$/);
   const cardMatch = pathname.match(/^\/api\/characters\/([^/]+)$/);
   const downloadMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/download$/);
+  const chatDiagnosticsMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/diagnostics\/([^/]+)$/);
+  const archivedDiagnosticsMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)\/diagnostics\/([^/]+)$/);
   const chatDataMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/data$/);
   const groupMemberMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group\/([^/]+)\/remove$/);
   const groupMatch = pathname.match(/^\/api\/characters\/([^/]+)\/chats\/([^/]+)\/group$/);
@@ -599,7 +604,7 @@ async function handleCharacterRoutes(request, response, pathname) {
   const archivedChatMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats\/([^/]+)$/);
   const archivedListMatch = pathname.match(/^\/api\/characters\/([^/]+)\/archived-chats$/);
   const characterMatch = avatarMatch || metaMatch || settingsMatch || exportMatch || lorebookMatch || imagesMatch || imageMatch
-    || cardMatch || downloadMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch
+    || cardMatch || downloadMatch || chatDiagnosticsMatch || archivedDiagnosticsMatch || chatDataMatch || groupMemberMatch || groupMatch || chatMatch || listMatch
     || archivedRestoreMatch || archivedChatMatch || archivedListMatch;
   if (!characterMatch) return false;
 
@@ -608,6 +613,19 @@ async function handleCharacterRoutes(request, response, pathname) {
 
   const characterId = decodePathPart(characterMatch[1], response, 'Invalid character id');
   if (characterId === null) return true;
+
+  if (chatDiagnosticsMatch || archivedDiagnosticsMatch) {
+    if (request.method !== 'GET') {
+      return methodNotAllowed(response);
+    }
+    const match = chatDiagnosticsMatch || archivedDiagnosticsMatch;
+    const name = decodePathPart(match[2], response, 'Invalid chat name');
+    const ref = decodePathPart(match[3], response, 'Invalid diagnostics reference');
+    if (name === null || ref === null) return true;
+    return respondJson(response, async () => ({
+      snapshot: await readDiagnosticsSnapshot(user, characterId, name, ref, { archived: Boolean(archivedDiagnosticsMatch) })
+    }));
+  }
 
   if (archivedListMatch) {
     if (request.method !== 'GET') {
@@ -806,6 +824,15 @@ async function handleCharacterRoutes(request, response, pathname) {
       sendError(response, error);
       return true;
     }
+    try {
+      const decoded = decodeChatText(content);
+      if (decoded.format === 'v2') {
+        const legacy = exportChatV2ToLegacy({ header: decoded.header, messages: decoded.messages });
+        content = [JSON.stringify(legacy.header), ...legacy.messages.map(message => JSON.stringify(message))].join('\n');
+      }
+    } catch (error) {
+      console.error('Failed to export chat as legacy JSONL', error);
+    }
     let data = {};
     try {
       data = await loadChatData(user, characterId, chatName);
@@ -926,7 +953,7 @@ async function handleCharacterRoutes(request, response, pathname) {
       return true;
     }
     return respondJson(response, async () => {
-      const chat = await createChat(user, characterId, body);
+      const chat = await createChat(user, characterId, prepareChatImport(body));
       if (groupMetadata(chat.header)) {
         try {
           await registerGroupChat(user, characterId, chat.name, chat.header);
@@ -982,7 +1009,8 @@ async function handleCharacterRoutes(request, response, pathname) {
       }, {
         expectedRevision: body.expectedRevision,
         force: body.force === true,
-        ...(hasOps ? { ops: body.ops, baseCount: body.baseCount } : {})
+        ...(hasOps ? { ops: body.ops, baseCount: body.baseCount } : {}),
+        ...(Array.isArray(body.diagnostics) ? { diagnostics: body.diagnostics } : {})
       });
       return { revision: saved.revision, warnings: saved.warnings };
     });

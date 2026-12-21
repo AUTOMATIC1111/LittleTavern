@@ -1,4 +1,5 @@
 import { computed, reactive, watch } from 'vue';
+import { swipeExtensionValue } from '@tavern/message-view';
 
 export const STORAGE_KEY = 'bookquotes';
 export const QUEUE_SIZE = 2;
@@ -139,12 +140,10 @@ export function normalizeAuthors(value) {
 export function normalizeBookquotesSettings(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const count = clampInteger(source.count, MIN_COUNT, MAX_COUNT, DEFAULT_COUNT);
-  const legacyWords = clampInteger(source.words, 0, MAX_TOTAL_WORDS, 0);
-  const wordsFallback = legacyWords > 0 && count > 0 ? legacyWords * count : DEFAULT_TOTAL_WORDS;
   return {
     authors: normalizeAuthors(source.authors),
     count,
-    wordsTotal: clampInteger(source.wordsTotal, MIN_TOTAL_WORDS, MAX_TOTAL_WORDS, wordsFallback),
+    wordsTotal: clampInteger(source.wordsTotal, MIN_TOTAL_WORDS, MAX_TOTAL_WORDS, DEFAULT_TOTAL_WORDS),
     booksPerAuthor: clampInteger(source.booksPerAuthor, 0, MAX_BOOKS_PER_AUTHOR, DEFAULT_BOOKS_PER_AUTHOR),
     skipPercent: clampInteger(source.skipPercent, MIN_SKIP_PERCENT, MAX_SKIP_PERCENT, DEFAULT_SKIP_PERCENT)
   };
@@ -413,7 +412,7 @@ export async function setup(api, extension) {
   }
 
   function recordedPassageText(context) {
-    const text = context?.targetMessage?.extra?.bookquotes?.text;
+    const text = swipeExtensionValue(context?.targetMessage, 'bookquotes')?.text;
     return typeof text === 'string' && text.trim() ? text : '';
   }
 
@@ -564,6 +563,7 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.messages.registerExtensionState('bookquotes', { dropOnTruncate: true }),
     api.context.registerBlock({
       id: STYLE_BLOCK_ID,
       label: 'Bookquotes style instruction',
@@ -608,7 +608,6 @@ export async function setup(api, extension) {
       settings,
       order: 35
     }),
-    api.messages.registerSwipeExtraKey('bookquotes'),
     api.chat.registerFlush({ id: 'bookquotes.flush', flush: ensureQueueReady }),
     api.events.on('generationStarted', () => {
       pendingRender = null;

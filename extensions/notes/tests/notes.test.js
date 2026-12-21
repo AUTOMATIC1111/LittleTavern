@@ -13,9 +13,18 @@ import {
   settingsPanels
 } from '../../../public/extension-core/registry.js';
 import {
+  messageDisplayText,
+  messageExtensionValue
+} from '../../../public/message-view.js';
+import {
+  messageFixture,
+  textSegment,
+  userMessageFixture
+} from '../../../tests/support/message-fixtures.js';
+import {
   DEFAULT_STYLE_NAME,
   NOTE_STYLES,
-  createNoteMessage,
+  createCanonicalNoteMessage,
   displayStyleName,
   isNote,
   normalizeDefaultStyle,
@@ -23,6 +32,24 @@ import {
   styleByName,
   styleClassFor
 } from '../client.js';
+
+function assistantMessage(text = 'Hello.') {
+  return messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [textSegment(text)] }]
+    }]
+  });
+}
+
+function noteMessage(text = 'Note.', noteId = 'note-1') {
+  return messageFixture({
+    role: 'user',
+    name: 'Reader',
+    swipes: [{ rounds: [{ segments: [textSegment(text)] }] }],
+    extensions: { notes: { note: true, noteId } }
+  });
+}
 
 test('lists unique note styles with a default and safe fallbacks', () => {
   assert.equal(NOTE_STYLES.length, 36);
@@ -38,21 +65,31 @@ test('lists unique note styles with a default and safe fallbacks', () => {
   assert.equal(displayStyleName('Missing style', 'Thermal Paper Receipt'), 'Thermal Paper Receipt');
 });
 
-test('builds note messages with note, ghost, and identity flags', () => {
-  const note = createNoteMessage('Reader', 'note-1', '2026-01-02T03:04:05.000Z');
-  assert.deepEqual(note, {
-    name: 'Reader',
-    is_user: true,
-    is_system: false,
-    send_date: '2026-01-02T03:04:05.000Z',
-    mes: '',
-    extra: { note: true, ghosted: true, noteId: 'note-1' }
-  });
+test('builds note messages with note, ghost, and identity extensions', () => {
+  const note = createCanonicalNoteMessage('Reader', 'note-1', '2026-01-02T03:04:05.000Z');
+  assert.equal(note.role, 'user');
+  assert.equal(note.name, 'Reader');
+  assert.equal(note.createdAt, '2026-01-02T03:04:05.000Z');
+  assert.equal(messageDisplayText(note), '');
+  assert.deepEqual(messageExtensionValue(note, 'notes'), { note: true, noteId: 'note-1' });
+  assert.deepEqual(messageExtensionValue(note, 'message-ghost'), { ghosted: true });
   assert.equal(isNote(note), true);
-  assert.equal(isNote({ extra: {} }), false);
+  assert.equal(isNote(messageFixture({ role: 'user' })), false);
   assert.equal(noteKey(note, 0), 'note-1');
-  assert.equal(noteKey({ send_date: 's1', extra: { note: true } }, 3), 'date:s1');
-  assert.equal(noteKey({ extra: { note: true } }, 3), 'index:3');
+
+  const dated = messageFixture({
+    role: 'user',
+    createdAt: 's1',
+    swipes: [{ createdAt: 's1', rounds: [{ segments: [textSegment('')] }] }],
+    extensions: { notes: { note: true } }
+  });
+  assert.equal(noteKey(dated, 3), 'date:s1');
+  assert.equal(noteKey({
+    role: 'user',
+    activeSwipeId: 'missing',
+    swipes: [],
+    extensions: { notes: { note: true } }
+  }, 3), 'index:3');
 });
 
 test('registers note body, panel, action, flush, and prompt filtering', async () => {
@@ -60,8 +97,8 @@ test('registers note body, panel, action, flush, and prompt filtering', async ()
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} },
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }
+    userMessageFixture('Hi', { name: 'Reader' }),
+    assistantMessage('Hello.')
   ];
   const handle = await setupExtension(harness, 'notes', { name: 'Notes' });
 
@@ -72,8 +109,8 @@ test('registers note body, panel, action, flush, and prompt filtering', async ()
     assert.equal(actionButtons[0].defaultPlacement, 'chatboxMenu');
 
     assert.deepEqual(messageBodyRenderers.map(item => item.id), ['notes.body']);
-    assert.equal(messageBodyRenderers[0].when({ extra: { note: true } }), true);
-    assert.equal(messageBodyRenderers[0].when({ extra: {} }), false);
+    assert.equal(messageBodyRenderers[0].when(noteMessage()), true);
+    assert.equal(messageBodyRenderers[0].when(assistantMessage()), false);
 
     assert.deepEqual(rightSidebarTabs.map(item => item.id), ['notes.panel']);
     assert.equal(rightSidebarTabs[0].label, 'Notes');
@@ -87,11 +124,11 @@ test('registers note body, panel, action, flush, and prompt filtering', async ()
 
     const transform = promptTransforms.find(item => item.id === 'notes.prompt');
     const filtered = transform.apply([
-      { mes: 'One', extra: {} },
-      { mes: 'Note', extra: { note: true } },
-      { mes: 'Two', extra: {} }
+      userMessageFixture('One', { name: 'Reader' }),
+      noteMessage('Note.'),
+      userMessageFixture('Two', { name: 'Reader' })
     ]);
-    assert.deepEqual(filtered.map(message => message.mes), ['One', 'Two']);
+    assert.deepEqual(filtered.map(messageDisplayText), ['One', 'Two']);
   } finally {
     await handle.close();
   }
@@ -138,9 +175,7 @@ test('adds an empty note as the last user message', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   chatRoutes(env);
-  app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }
-  ];
+  app.messages = [assistantMessage('Hello.')];
   const handle = await setupExtension(harness, 'notes', { name: 'Notes' });
 
   try {
@@ -149,13 +184,14 @@ test('adds an empty note as the last user message', async () => {
 
     assert.equal(app.messages.length, 2);
     const note = app.messages[1];
-    assert.equal(note.is_user, true);
-    assert.equal(note.is_system, false);
-    assert.equal(note.mes, '');
-    assert.equal(note.extra.note, true);
-    assert.equal(note.extra.ghosted, true);
-    assert.equal(typeof note.extra.noteId, 'string');
-    assert.ok(note.extra.noteId.length > 0);
+    assert.equal(note.role, 'user');
+    assert.equal(messageDisplayText(note), '');
+    assert.equal(isNote(note), true);
+    const notesExtension = messageExtensionValue(note, 'notes');
+    assert.equal(notesExtension.note, true);
+    assert.equal(typeof notesExtension.noteId, 'string');
+    assert.ok(notesExtension.noteId.length > 0);
+    assert.deepEqual(messageExtensionValue(note, 'message-ghost'), { ghosted: true });
     assert.equal(note.name, 'User');
 
     const panel = rightSidebarTabs.find(item => item.id === 'notes.panel');
@@ -172,8 +208,8 @@ test('message replace and remove can skip chat scrolling', async () => {
   const app = prepareChat(harness);
   chatRoutes(env);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} },
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Note.', extra: { note: true, noteId: 'n1' } }
+    assistantMessage('Hello.'),
+    noteMessage('Note.', 'n1')
   ];
   let scrolls = 0;
   app.scrollMessagesToBottom = () => {
@@ -198,15 +234,9 @@ test('removing an edited note saves the chat only once', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   chatRoutes(env);
-  const note = {
-    name: 'Reader',
-    is_user: true,
-    is_system: false,
-    mes: 'Original.',
-    extra: { note: true, noteId: 'note-1' }
-  };
+  const note = noteMessage('Original.', 'note-1');
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} },
+    assistantMessage('Hello.'),
     note
   ];
   const handle = await setupExtension(harness, 'notes', { name: 'Notes' });
@@ -237,15 +267,9 @@ test('saves a focused note when its editor unmounts', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   chatRoutes(env);
-  const note = {
-    name: 'Reader',
-    is_user: true,
-    is_system: false,
-    mes: 'Original.',
-    extra: { note: true, noteId: 'note-1' }
-  };
+  const note = noteMessage('Original.', 'note-1');
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} },
+    assistantMessage('Hello.'),
     note
   ];
   const handle = await setupExtension(harness, 'notes', { name: 'Notes' });
@@ -267,7 +291,7 @@ test('saves a focused note when its editor unmounts', async () => {
     await harness.settle();
     await harness.settle();
 
-    assert.equal(app.messages[1].mes, 'Typed before close.');
+    assert.equal(messageDisplayText(app.messages[1]), 'Typed before close.');
     assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
   } finally {
     await handle.close();

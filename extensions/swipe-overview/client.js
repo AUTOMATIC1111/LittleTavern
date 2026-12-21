@@ -1,4 +1,6 @@
 import { resolveSpeaker, speakerSegments, splitTextOnSpeaker } from '@tavern/group-chat';
+import { messageIsUser, messageSpeakerOf, swipeReasoningText } from '@tavern/message-view';
+import { projectSwipeDisplay, projectSwipeRenderParts } from '@tavern/message-projections';
 
 function countWords(text) {
   const matches = String(text ?? '').match(/[\p{L}\p{N}]+/gu);
@@ -11,37 +13,32 @@ function objectValue(value) {
 
 export function swipeOverviewEntries(message) {
   const swipes = Array.isArray(message?.swipes) ? message.swipes : [];
-  const infos = Array.isArray(message?.swipe_info) ? message.swipe_info : [];
-  const current = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-  return swipes.map((text, index) => {
-    const info = objectValue(infos[index]) || {};
-    const extra = objectValue(info.extra) || {};
-    const speaker = objectValue(extra.speaker);
-    const messageParts = objectValue(message?.extra)?.parts;
-    const parts = Array.isArray(extra.parts) && extra.parts.length > 0
-      ? extra.parts
-      : (index === current && Array.isArray(messageParts) && messageParts.length > 0 ? messageParts : null);
+  return swipes.map((swipe, index) => {
+    const text = swipe ? projectSwipeDisplay(swipe).text : '';
+    const parts = swipe ? projectSwipeRenderParts(swipe) : [];
+    const reasoning = swipeReasoningText(swipe);
+    const speaker = objectValue(swipe?.speaker);
+    const generation = objectValue(swipe?.generation);
+    const date = swipe?.finishedAt || swipe?.createdAt || message?.createdAt || '';
     return {
       index,
       text: String(text ?? ''),
-      parts,
+      parts: parts.length > 0 ? parts : null,
       words: countWords(text),
-      date: typeof info.send_date === 'string' ? info.send_date : (typeof message?.send_date === 'string' ? message.send_date : ''),
+      date: typeof date === 'string' ? date : '',
       speaker: typeof speaker?.name === 'string' ? speaker.name : '',
       speakerId: typeof speaker?.id === 'string' ? speaker.id : '',
-      model: typeof extra.model === 'string' ? extra.model : '',
-      reasoning: typeof extra.reasoning === 'string'
-        ? extra.reasoning
-        : (typeof extra.reasoning_content === 'string' ? extra.reasoning_content : '')
+      model: typeof generation?.model === 'string' ? generation.model : '',
+      reasoning
     };
   });
 }
 
 export function currentSwipeIndex(message) {
-  const length = Array.isArray(message?.swipes) ? message.swipes.length : 0;
-  const value = message?.swipe_id;
-  if (!Number.isInteger(value) || value < 0 || value >= length) return 0;
-  return value;
+  const swipes = Array.isArray(message?.swipes) ? message.swipes : [];
+  if (swipes.length === 0) return 0;
+  const index = swipes.findIndex(swipe => swipe.id === message.activeSwipeId);
+  return index < 0 ? 0 : index;
 }
 
 export function swipeEntrySpeakerParts(entry) {
@@ -285,8 +282,9 @@ export async function setup(api) {
         });
       },
       initialSpeaker(entry) {
-        if (this.message?.is_user) return null;
-        const source = String(entry?.speaker || entry?.speakerId || this.message?.name || '').trim();
+        if (messageIsUser(this.message)) return null;
+        const stored = messageSpeakerOf(this.message);
+        const source = String(entry?.speaker || entry?.speakerId || stored?.name || this.message?.name || '').trim();
         if (!source) return null;
         return resolveSpeaker(source, this.participants);
       },
@@ -307,7 +305,8 @@ export async function setup(api) {
       entryName(entry) {
         const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
         if (speaker) return speaker;
-        const name = typeof this.message?.name === 'string' ? this.message.name.trim() : '';
+        const stored = messageSpeakerOf(this.message)?.name;
+        const name = typeof stored === 'string' && stored.trim() ? stored.trim() : (typeof this.message?.name === 'string' ? this.message.name.trim() : '');
         if (name) return name;
         return this.chat?.characterName || 'Character';
       },

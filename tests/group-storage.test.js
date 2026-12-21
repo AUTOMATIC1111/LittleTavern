@@ -7,10 +7,21 @@ import path from 'node:path';
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-group-'));
 process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
+const paths = await import('../lib/paths.js');
 const group = await import('../lib/group-chats.js');
 const index = await import('../lib/group-index.js');
 const characters = await import('../lib/characters.js');
 const images = await import('../lib/character-images.js');
+const { messageDisplayText } = await import('../public/message-view.js');
+const {
+  canonicalMessages,
+  imageFixture,
+  messageFixture,
+  roundFixture,
+  swipeFixture,
+  textSegment,
+  textMessageFixture
+} = await import('./support/message-fixtures.js');
 
 const user = { handle: 'alice' };
 const png = Buffer.from(
@@ -31,7 +42,7 @@ async function writeCard(id, name) {
 async function createChat(characterId, chatName, messages = [], options = {}) {
   return storage.saveChat(user, characterId, chatName, {
     header: options.header || storage.createChatHeader(),
-    messages
+    messages: canonicalMessages(messages)
   }, { expectedRevision: null });
 }
 
@@ -42,7 +53,7 @@ async function participantChats(characterId) {
 test('adds participants through the index and creates no pointer chats', async () => {
   await writeCard('Alice', 'Alice');
   await writeCard('Bob', 'Bob');
-  const created = await createChat('Alice', 'round table', [{ name: 'Alice', is_user: false, mes: 'Hello.' }]);
+  const created = await createChat('Alice', 'round table', [textMessageFixture('Hello.', { speaker: { name: 'Alice' } })]);
 
   const added = await group.addGroupCharacter(user, 'Alice', 'round table', 'Bob', {
     expectedRevision: created.revision
@@ -130,7 +141,7 @@ test('checks revisions when adding and removing participants', async () => {
 test('archiving hides the group from participants and restoring brings it back', async () => {
   await writeCard('Nina', 'Nina');
   await writeCard('Omar', 'Omar');
-  const created = await createChat('Nina', 'meadow', [{ name: 'Nina', is_user: false, mes: 'Welcome.' }]);
+  const created = await createChat('Nina', 'meadow', [textMessageFixture('Welcome.', { speaker: { name: 'Nina' } })]);
   await group.addGroupCharacter(user, 'Nina', 'meadow', 'Omar', {
     expectedRevision: created.revision
   });
@@ -147,19 +158,20 @@ test('archiving hides the group from participants and restoring brings it back',
   const omarChats = await participantChats('Omar');
   assert.equal(omarChats.length, 1);
   assert.equal(omarChats[0].groupRef.chatName, 'meadow');
-  assert.equal((await storage.loadChat(user, 'Nina', 'meadow')).messages[0].mes, 'Welcome.');
+  assert.equal(messageDisplayText((await storage.loadChat(user, 'Nina', 'meadow')).messages[0]), 'Welcome.');
 });
 
 test('permanently deleting an archived group removes its entry and images', async () => {
   await writeCard('Pia', 'Pia');
   await writeCard('Quinn', 'Quinn');
   const image = await images.saveCharacterImage(user, 'Pia', png);
-  const created = await createChat('Pia', 'harvest', [{
-    name: 'Pia',
-    is_user: false,
-    mes: 'Picture.',
-    extra: { images: [{ id: image.id, path: image.path }] }
-  }]);
+  const created = await createChat('Pia', 'harvest', [messageFixture({
+    swipes: [swipeFixture({
+      speaker: { name: 'Pia' },
+      rounds: [roundFixture({ segments: [textSegment('Picture.')] })],
+      images: [imageFixture({ id: image.id, path: image.path })]
+    })]
+  })]);
   await group.addGroupCharacter(user, 'Pia', 'harvest', 'Quinn', {
     expectedRevision: created.revision
   });
@@ -234,24 +246,24 @@ test('rebuilds the index from existing group chat headers', async () => {
   assert.equal(owenChats[0].groupRef.characterId, 'Nora');
 });
 
-test('hides legacy pointer chats from lists', async () => {
+test('lists chats carrying removed group_ref metadata normally', async () => {
   await writeCard('Legacy', 'Legacy');
-  await writeCard('Viewer', 'Viewer');
-  await storage.saveChat(user, 'Viewer', 'legacy pointer', {
+  await writeCard('Legacy Viewer', 'Legacy Viewer');
+  await storage.saveChat(user, 'Legacy Viewer', 'legacy pointer', {
     header: storage.createChatHeader({
       group_ref: { characterId: 'Legacy', chatName: 'original', characterName: 'Legacy' }
     }),
     messages: []
   }, { expectedRevision: null });
 
-  assert.deepEqual(await storage.listChats(user, 'Viewer'), []);
-  assert.deepEqual(await storage.listChatNames(user, 'Viewer'), ['legacy pointer']);
+  assert.deepEqual((await storage.listChats(user, 'Legacy Viewer')).map(chat => chat.name), ['legacy pointer']);
+  assert.deepEqual(await storage.listChatNames(user, 'Legacy Viewer'), ['legacy pointer']);
 });
 
 test('hides groups while the owner is in trash and reindexes on restore', async () => {
   await writeCard('Owner', 'Owner');
   await writeCard('Viewer', 'Viewer');
-  const created = await createChat('Owner', 'orphan room', [{ name: 'Owner', is_user: false, mes: 'Hello.' }]);
+  const created = await createChat('Owner', 'orphan room', [textMessageFixture('Hello.', { speaker: { name: 'Owner' } })]);
   await group.addGroupCharacter(user, 'Owner', 'orphan room', 'Viewer', {
     expectedRevision: created.revision
   });
@@ -302,7 +314,7 @@ test('keeps synthetic group names within the chat name limit', async () => {
   assert.equal(chats.length, 2);
   const groupChat = chats.find(chat => chat.groupRef);
   assert.ok(groupChat);
-  assert.ok(groupChat.name.length <= storage.MAX_CHAT_NAME_LENGTH);
+  assert.ok(groupChat.name.length <= paths.MAX_CHAT_NAME_LENGTH);
   assert.notEqual(groupChat.name, longName);
 });
 

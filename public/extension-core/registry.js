@@ -11,7 +11,6 @@ export const messageBodyRenderers = reactive([]);
 export const toolBodyRenderers = reactive([]);
 export const reasoningBodyRenderers = reactive([]);
 export const promptTransforms = reactive([]);
-export const swipeExtraKeys = new Set();
 export const messageFinalizers = reactive([]);
 export const authorNoteSources = reactive([]);
 export const lorebookSources = reactive([]);
@@ -344,12 +343,6 @@ export function registerPromptTransform(item) {
   };
 }
 
-export function registerSwipeExtraKey(key) {
-  if (typeof key !== 'string' || !key) throw new Error('Swipe extra key is required');
-  swipeExtraKeys.add(key);
-  return () => swipeExtraKeys.delete(key);
-}
-
 export function registerMessageFinalizer(handler) {
   if (typeof handler !== 'function') throw new Error('Message finalizer must be a function');
   messageFinalizers.push(handler);
@@ -360,31 +353,27 @@ export function registerMessageFinalizer(handler) {
 }
 
 export function applyMessageFinalizers(context) {
-  const result = {
-    text: typeof context?.text === 'string' ? context.text : '',
-    parts: Array.isArray(context?.parts) ? context.parts : [],
-    extra: {}
-  };
+  const extra = {};
   for (const handler of [...messageFinalizers]) {
     try {
       const output = handler({
-        text: result.text,
-        parts: result.parts,
+        text: typeof context?.text === 'string' ? context.text : '',
+        ...(typeof context?.generatedText === 'string' ? { generatedText: context.generatedText } : {}),
+        parts: Array.isArray(context?.parts) ? context.parts : [],
         chat: context?.chat ?? null,
         speaker: context?.speaker ?? null,
-        group: context?.group === true
+        group: context?.group === true,
+        ...(context?.generationExtra ? { generationExtra: context.generationExtra } : {})
       });
       if (!output || typeof output !== 'object' || Array.isArray(output)) continue;
-      if (typeof output.text === 'string') result.text = output.text;
-      if (Array.isArray(output.parts)) result.parts = output.parts;
       if (output.extra && typeof output.extra === 'object' && !Array.isArray(output.extra)) {
-        for (const [key, value] of Object.entries(output.extra)) result.extra[key] = value;
+        for (const [key, value] of Object.entries(output.extra)) extra[key] = value;
       }
     } catch (error) {
       console.error('Message finalizer failed', error);
     }
   }
-  return result;
+  return { extra };
 }
 
 export function registerAuthorNoteSource(provider) {
@@ -704,9 +693,6 @@ export function registerContextBlock(item) {
   if (item.after !== undefined && typeof item.after !== 'string') {
     throw new Error('Context block after must be a string');
   }
-  if (item.legacyTexts !== undefined && (!Array.isArray(item.legacyTexts) || item.legacyTexts.some(text => typeof text !== 'string'))) {
-    throw new Error('Context block legacyTexts must be an array of strings');
-  }
   if (item.order !== undefined && !Number.isFinite(item.order)) {
     throw new Error('Context block order must be a number');
   }
@@ -743,7 +729,6 @@ export function registerContextBlock(item) {
     include: typeof item.include === 'function' ? item.include : null,
     inactive: typeof item.inactive === 'function' ? item.inactive : null,
     render: typeof item.render === 'function' ? item.render : null,
-    legacyTexts: Array.isArray(item.legacyTexts) ? item.legacyTexts.slice() : [],
     order: Number.isFinite(item.order) ? item.order : 0
   };
   contextBlocks.push(block);

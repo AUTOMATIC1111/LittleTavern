@@ -114,6 +114,18 @@ export function registerTool(tool) {
   if (tool.hidden !== undefined && typeof tool.hidden !== 'boolean') throw new Error('Tool hidden must be a boolean');
   if (tool.inline !== undefined && typeof tool.inline !== 'boolean') throw new Error('Tool inline must be a boolean');
   if (tool.blockBreak !== undefined && typeof tool.blockBreak !== 'boolean') throw new Error('Tool blockBreak must be a boolean');
+  if (tool.stripFromDisplay !== undefined && typeof tool.stripFromDisplay !== 'boolean') {
+    throw new Error('Tool stripFromDisplay must be a boolean');
+  }
+  if (tool.stripFromHistory !== undefined && typeof tool.stripFromHistory !== 'boolean') {
+    throw new Error('Tool stripFromHistory must be a boolean');
+  }
+  if (tool.duplicateOpenPolicy !== undefined && !['literal', 'restart'].includes(tool.duplicateOpenPolicy)) {
+    throw new Error('Tool duplicateOpenPolicy must be literal or restart');
+  }
+  if (tool.partialPreview !== undefined && typeof tool.partialPreview !== 'boolean') {
+    throw new Error('Tool partialPreview must be a boolean');
+  }
   if (tool.core !== undefined && typeof tool.core !== 'boolean') throw new Error('Tool core must be a boolean');
   if (tool.enabledByDefault !== undefined && typeof tool.enabledByDefault !== 'boolean') {
     throw new Error('Tool enabledByDefault must be a boolean');
@@ -170,6 +182,10 @@ export function registerTool(tool) {
     hidden: tool.hidden === true,
     inline: tool.inline === true,
     blockBreak: tool.blockBreak === true,
+    ...(typeof tool.stripFromDisplay === 'boolean' ? { stripFromDisplay: tool.stripFromDisplay } : {}),
+    ...(typeof tool.stripFromHistory === 'boolean' ? { stripFromHistory: tool.stripFromHistory } : {}),
+    ...(typeof tool.duplicateOpenPolicy === 'string' ? { duplicateOpenPolicy: tool.duplicateOpenPolicy } : {}),
+    partialPreview: tool.partialPreview === true,
     core: tool.core === true,
     enabledByDefault: tool.enabledByDefault === true,
     include: tool.include

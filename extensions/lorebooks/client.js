@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { tabSlot } from '@tavern/tabs';
+import { activeSwipeOf } from '@tavern/message-view';
 import {
   countLorebookTokens,
   exportSillyTavernLorebook,
@@ -1428,10 +1429,15 @@ export async function setup(api) {
   };
 
   const disposers = [
+    api.messages.registerExtensionState('lorebooks', { dropOnTruncate: true }),
     api.prompt.registerLorebookSource({
       id: 'lorebooks.global',
       order: 10,
       provide: provideLorebooks
+    }),
+    api.messages.registerFinalizer(({ generationExtra }) => {
+      if (!Array.isArray(generationExtra?.lorebookKeywords)) return null;
+      return { extra: { lorebooks: { hasEntries: generationExtra.lorebookKeywords.length > 0 } } };
     }),
     api.chat.registerFlush({
       id: 'lorebooks.flush',
@@ -1453,7 +1459,7 @@ export async function setup(api) {
       description: 'Shows which lorebook entries were activated for this message.',
       icon: 'icon-char-lorebook',
       order: 50,
-      when: ({ message }) => Array.isArray(message?.extra?.lorebookKeywords) && message.extra.lorebookKeywords.length > 0
+      when: ({ message }) => activeSwipeOf(message)?.extensions?.lorebooks?.hasEntries === true
     }),
     api.events.on('chatOpened', () => {
       pendingDraftSelection = null;

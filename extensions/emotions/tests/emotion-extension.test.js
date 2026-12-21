@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from 'vue';
+import {
+  compile } from 'vue';
 import { createBrowserEnvironment, streamResponse } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
@@ -10,6 +11,38 @@ import { registeredTools } from '../../../public/extension-core/tools.js';
 import { parseInlineToolCalls, visibleInlineToolText } from '../../../public/inline-tools.js';
 import { getOptionValue } from '../../../public/prompt-options.js';
 import { createDefaultContext } from '../../../public/context.js';
+import { canonicalMessages, inlineExecutionFixture, messageFixture, roundFixture, textSegment,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
+
+function canonicalMessage(message) {
+  return canonicalMessages([message])[0];
+}
+
+function assistantWithEmotion(raw, label) {
+  const tag = `<emotion>${label}</emotion>`;
+  const start = raw.indexOf(tag);
+  const segment = textSegment(raw, { id: 'seg_display' });
+  return messageFixture({
+    swipes: [{
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [roundFixture({
+        segments: [segment],
+        inlineExecutions: start >= 0 ? [inlineExecutionFixture({
+          id: 'ie_emotion',
+          name: 'emotion',
+          arguments: { emotion: label },
+          anchor: {
+            start: { segmentId: segment.id, offset: start },
+            end: { segmentId: segment.id, offset: start + tag.length }
+          },
+          stripFromDisplay: true,
+          stripFromHistory: true
+        })] : []
+      })]
+    }]
+  });
+}
 
 const avatarUrl = '/api/characters/iris/avatar?v=1';
 const emotionUrl = '/api/extensions/emotions/image?character=iris&label=joy&v=1';
@@ -67,17 +100,7 @@ test('registers the emotion macro, reminder, character tab, and settings panel',
     assert.equal(tool.preview(calls[0].arguments).data.label, 'joy');
     assert.equal(visibleInlineToolText('Hello <emotion>joy</emotion>', registeredTools).trim(), 'Hello');
     assert.equal(visibleInlineToolText('<emotion>joy</emotion>\n\nHello.', registeredTools), 'Hello.');
-    const partsMessage = {
-      name: 'Iris',
-      is_user: false,
-      mes: '<emotion>joy</emotion>\n\nHello.',
-      extra: {
-        parts: [
-          { type: 'text', text: '<emotion>joy</emotion>\n\nHello.' },
-          { type: 'tool', inline: true, name: 'emotion', hidden: true, arguments: '{"emotion":"joy"}' }
-        ]
-      }
-    };
+    const partsMessage = assistantWithEmotion('<emotion>joy</emotion>\n\nHello.', 'joy');
     const firstDisplayText = app.messageDisplayParts(partsMessage).find(part => part.type === 'text');
     assert.equal(firstDisplayText.text, 'Hello.');
 
@@ -160,154 +183,12 @@ test('keeps meaningful leading whitespace when the tag is not at the start', asy
   const app = prepareChat(harness);
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
-    const parts = [
-      { type: 'text', text: '    indented line\n<emotion>joy</emotion> after' },
-      { type: 'tool', inline: true, name: 'emotion', hidden: true, arguments: '{"emotion":"joy"}' }
-    ];
-    const message = { name: 'Iris', is_user: false, mes: parts[0].text, extra: { parts } };
+    const message = assistantWithEmotion('    indented line\n<emotion>joy</emotion> after', 'joy');
     const text = app.messageDisplayParts(message).find(part => part.type === 'text');
     assert.equal(text.text, '    indented line\n after');
 
-    const tagged = {
-      name: 'Iris',
-      is_user: false,
-      mes: '\n<emotion>joy</emotion>\n\nHello.',
-      extra: { parts: [
-        { type: 'text', text: '\n<emotion>joy</emotion>\n\nHello.' },
-        { type: 'tool', inline: true, name: 'emotion', hidden: true, arguments: '{"emotion":"joy"}' }
-      ] }
-    };
-    assert.equal(app.messageDisplayParts(tagged).find(part => part.type === 'text').text, 'Hello.');
-  } finally {
-    await handle.close();
-    await harness.dispose();
-  }
-});
-
-test('moves the emotion tag into the message extra and merges the text', async () => {
-  const env = createBrowserEnvironment();
-  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
-    { label: 'joy', url: emotionUrl, mime: 'image/png' }
-  ]));
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = prepareChat(harness);
-  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl };
-  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
-  try {
-    handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [] });
-    await harness.settle();
-
-    app.streamingParts = [
-      { type: 'text', text: '<emotion>joy</emotion>\n\nHello.' },
-      { type: 'tool', inline: true, hidden: true, name: 'emotion', arguments: '{"emotion":"joy"}', data: { label: 'joy' } }
-    ];
-    const snapshot = app.generationSnapshot();
-    assert.equal(snapshot.text, 'Hello.');
-    assert.deepEqual(snapshot.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
-    assert.deepEqual(snapshot.parts, []);
-
-    app.finalizeAssistantMessage(snapshot);
-    const message = app.messages[0];
-    assert.equal(message.mes, 'Hello.');
-    assert.deepEqual(message.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
-    assert.equal(message.extra.parts, undefined);
-    assert.equal(app.messageAvatar(message), emotionUrl);
-
-    app.streamingParts = [
-      { type: 'text', text: 'One.\n<emotion>joy</emotion>\nTwo.' }
-    ];
-    assert.equal(app.generationSnapshot().text, 'One.\nTwo.');
-  } finally {
-    await handle.close();
-    await harness.dispose();
-  }
-});
-
-test('stores group emotion tags per speaker and keeps the speaker text', async () => {
-  const env = createBrowserEnvironment();
-  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
-    { label: 'anger', url: '/emotions/anger.png', mime: 'image/png' },
-    { label: 'joy', url: emotionUrl, mime: 'image/png' }
-  ]));
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = prepareChat(harness);
-  app.chatHeader = {
-    name: 'Group',
-    chat_metadata: {
-      group: {
-        characters: [
-          { id: 'iris', name: 'Iris' },
-          { id: 'bob', name: 'Bob' }
-        ]
-      }
-    }
-  };
-  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
-  try {
-    handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [] });
-    await harness.settle();
-    app.messages = [{ name: 'Bob', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
-    app.streamingParts = [{
-      type: 'text',
-      text: '<speaker>Bob</speaker>\n<emotion>anger</emotion> Bob speaks.\n<speaker>Iris</speaker>\n<emotion>joy</emotion> Iris speaks.'
-    }];
-    const snapshot = app.generationSnapshot();
-    assert.deepEqual(snapshot.extra.emotions, [
-      { id: 'bob', name: 'Bob', label: 'anger' },
-      { id: 'iris', name: 'Iris', label: 'joy' }
-    ]);
-    assert.equal(
-      snapshot.text,
-      '<speaker>Bob</speaker>\nBob speaks.\n<speaker>Iris</speaker>\nIris speaks.'
-    );
-    app.finalizeAssistantMessage(snapshot);
-    const message = app.messages[1];
-    assert.equal(message.mes, snapshot.text);
-    assert.deepEqual(message.extra.emotions, snapshot.extra.emotions);
-    const segments = app.messageSegments(message, 1);
-    const bob = segments.find(segment => segment.speaker?.id === 'bob');
-    const iris = segments.find(segment => segment.speaker?.id === 'iris');
-    assert.equal(app.segmentAvatarUrl(bob, 1), '/emotions/anger.png');
-    assert.equal(app.segmentAvatarUrl(iris, 1), emotionUrl);
-  } finally {
-    await handle.close();
-    await harness.dispose();
-  }
-});
-
-test('stores a swipe emotion in the swipe extra and clears an inherited one', async () => {
-  const env = createBrowserEnvironment();
-  env.route('GET', '/api/extensions/emotions/state', () => stateRoute([
-    { label: 'joy', url: emotionUrl, mime: 'image/png' }
-  ]));
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = prepareChat(harness);
-  const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
-  try {
-    const message = {
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: 'Old swipe.',
-      extra: { emotions: [{ id: 'iris', name: 'Iris', label: 'sadness' }] },
-      swipes: ['Old swipe.'],
-      swipe_id: 0,
-      swipe_info: [{ extra: { emotions: [{ id: 'iris', name: 'Iris', label: 'sadness' }] } }]
-    };
-    app.messages = [message];
-    app.streamingParts = [{ type: 'text', text: '<emotion>joy</emotion> New swipe.' }];
-    app.finalizeSwipeMessage(0, app.generationSnapshot());
-    const updated = app.messages[0];
-    assert.equal(updated.mes, 'New swipe.');
-    assert.deepEqual(updated.extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
-    assert.deepEqual(updated.swipe_info[1].extra.emotions, [{ id: 'iris', name: 'Iris', label: 'joy' }]);
-
-    app.streamingParts = [{ type: 'text', text: 'No emotion this time.' }];
-    app.finalizeSwipeMessage(0, app.generationSnapshot());
-    const cleared = app.messages[0];
-    assert.equal(cleared.mes, 'No emotion this time.');
-    assert.equal(cleared.extra.emotions, undefined);
-    assert.equal(cleared.swipe_info[2].extra.emotions, undefined);
+    const tagged = assistantWithEmotion('\n<emotion>joy</emotion>\n\nHello.', 'joy');
+    assert.equal(JSON.parse(JSON.stringify(app.messageDisplayParts(tagged))).find(part => part.type === 'text').text, 'Hello.');
   } finally {
     await handle.close();
     await harness.dispose();
@@ -408,7 +289,7 @@ test('reads the current emotion state on every chat and message change', async (
   try {
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: app.messages });
     await harness.settle();
-    const message = { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hello.', extra: {} };
+    const message = canonicalMessage(textMessageFixture('<emotion>joy</emotion> Hello.', { speaker: { name: 'Iris' } }));
     assert.equal(app.messageAvatar(message), emotionUrl);
 
     images = [];
@@ -433,8 +314,8 @@ test('keeps the last mentioned emotion for the portrait until the next one', asy
   app.portraitTarget = 'character';
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
-    const message = { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hello.', extra: {} };
-    const plain = { name: 'Iris', is_user: false, mes: 'Hello.', extra: {} };
+    const message = canonicalMessage(textMessageFixture('<emotion>joy</emotion> Hello.', { speaker: { name: 'Iris' } }));
+    const plain = canonicalMessage(textMessageFixture('Hello.', { speaker: { name: 'Iris' } }));
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [message] });
     await harness.settle();
     assert.equal(app.portraitAvatarUrl, emotionUrl);
@@ -468,13 +349,13 @@ test('updates the portrait from the current messages without a change event', as
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
     await harness.settle();
-    app.messages = [{ name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hello.', extra: {} }];
+    app.messages = [textMessageFixture('<emotion>joy</emotion> Hello.', { speaker: { name: 'Iris' } })];
     assert.equal(app.portraitAvatarUrl, emotionUrl);
 
-    app.messages = [{ name: 'Iris', is_user: false, mes: '<emotion>nervousness</emotion> Hello.', extra: {} }];
+    app.messages = [textMessageFixture('<emotion>nervousness</emotion> Hello.', { speaker: { name: 'Iris' } })];
     assert.equal(app.portraitAvatarUrl, nervousnessUrl);
 
-    app.messages = [{ name: 'Iris', is_user: false, mes: 'Hello.', extra: {} }];
+    app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
     assert.equal(app.portraitAvatarUrl, avatarUrl);
   } finally {
     await handle.close();
@@ -494,20 +375,23 @@ test('ignores ghosted messages in the portrait emotion', async () => {
   app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl };
   app.portraitTarget = 'character';
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
+  const { registerHiddenMessageCheck } = await import('../../../public/message-state-keys.js');
+  const disposeHidden = registerHiddenMessageCheck(message => message?.extensions?.['message-ghost']?.ghosted === true);
   try {
     await harness.settle();
     app.messages = [
-      { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hi', extra: {} },
-      { name: 'Iris', is_user: false, mes: '<emotion>nervousness</emotion> Ghost', extra: { ghosted: true } }
+      textMessageFixture('<emotion>joy</emotion> Hi', { speaker: { name: 'Iris' } }),
+      textMessageFixture('<emotion>nervousness</emotion> Ghost', { speaker: { name: 'Iris' }, extensions: { 'message-ghost': { ghosted: true } } })
     ];
     assert.equal(app.portraitAvatarUrl, emotionUrl);
 
     app.messages = [
-      { name: 'Iris', is_user: false, mes: '<emotion>nervousness</emotion> First', extra: {} },
-      { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Ghost', extra: { ghosted: true } }
+      textMessageFixture('<emotion>nervousness</emotion> First', { speaker: { name: 'Iris' } }),
+      textMessageFixture('<emotion>joy</emotion> Ghost', { speaker: { name: 'Iris' }, extensions: { 'message-ghost': { ghosted: true } } })
     ];
     assert.equal(app.portraitAvatarUrl, nervousnessUrl);
   } finally {
+    disposeHidden();
     await handle.close();
     await harness.dispose();
   }
@@ -530,8 +414,8 @@ test('leaves out the message being swiped and uses the new swipe text after savi
   try {
     await harness.settle();
     app.messages = [
-      { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hi', extra: {} },
-      { name: 'Iris', is_user: false, mes: '<emotion>nervousness</emotion> Old swipe', extra: {} }
+      textMessageFixture('<emotion>joy</emotion> Hi', { speaker: { name: 'Iris' } }),
+      textMessageFixture('<emotion>nervousness</emotion> Old swipe', { speaker: { name: 'Iris' } })
     ];
     app.isGenerating = true;
     app.swipeTargetIndex = 1;
@@ -544,13 +428,8 @@ test('leaves out the message being swiped and uses the new swipe text after savi
     app.swipeTargetIndex = null;
     app.streamingParts = [];
     app.messages = [
-      { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hi', extra: {} },
-      {
-        name: 'Iris',
-        is_user: false,
-        mes: '<emotion>anger</emotion> New swipe',
-        extra: { parts: [{ type: 'text', text: '<emotion>nervousness</emotion> New swipe' }] }
-      }
+      textMessageFixture('<emotion>joy</emotion> Hi', { speaker: { name: 'Iris' } }),
+      canonicalMessage(textMessageFixture('<emotion>anger</emotion> New swipe', { speaker: { name: 'Iris' } }))
     ];
     assert.equal(app.portraitAvatarUrl, angerUrl);
   } finally {
@@ -572,7 +451,7 @@ test('shows the streaming emotion on the portrait as soon as it arrives', async 
   app.portraitTarget = 'character';
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
-    const message = { name: 'Iris', is_user: false, mes: '<emotion>nervousness</emotion> Hello.', extra: {} };
+    const message = canonicalMessage(textMessageFixture('<emotion>nervousness</emotion> Hello.', { speaker: { name: 'Iris' } }));
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [message] });
     await harness.settle();
     assert.equal(app.portraitAvatarUrl, nervousnessUrl);
@@ -600,9 +479,9 @@ test('keeps the last mentioned emotion for untagged messages', async () => {
   app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl };
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
-    const before = { name: 'Iris', is_user: false, mes: 'Before any emotion.', extra: {} };
-    const tagged = { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hello.', extra: {} };
-    const after = { name: 'Iris', is_user: false, mes: 'After the emotion.', extra: {} };
+    const before = canonicalMessage(textMessageFixture('Before any emotion.', { speaker: { name: 'Iris' } }));
+    const tagged = canonicalMessage(textMessageFixture('<emotion>joy</emotion> Hello.', { speaker: { name: 'Iris' } }));
+    const after = canonicalMessage(textMessageFixture('After the emotion.', { speaker: { name: 'Iris' } }));
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: [before, tagged, after] });
     await harness.settle();
     assert.equal(app.messageAvatar(before, 0), avatarUrl);
@@ -626,9 +505,9 @@ test('uses the emotion portrait as the message avatar and falls back without one
   try {
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: app.messages });
     await harness.settle();
-    const message = { name: 'Iris', is_user: false, mes: '<emotion>joy</emotion> Hello.', extra: {} };
-    const plain = { name: 'Iris', is_user: false, mes: 'Hello.', extra: {} };
-    const missing = { name: 'Iris', is_user: false, mes: '<emotion>anger</emotion> Hello.', extra: {} };
+    const message = canonicalMessage(textMessageFixture('<emotion>joy</emotion> Hello.', { speaker: { name: 'Iris' } }));
+    const plain = canonicalMessage(textMessageFixture('Hello.', { speaker: { name: 'Iris' } }));
+    const missing = canonicalMessage(textMessageFixture('<emotion>anger</emotion> Hello.', { speaker: { name: 'Iris' } }));
 
     assert.equal(app.messageAvatar(message), emotionUrl);
     assert.equal(app.messageAvatar(plain), avatarUrl);
@@ -659,7 +538,7 @@ test('puts the emotion basics in the macro definition and a system reminder in t
   const app = prepareChat(harness);
   app.providers = [{ id: 'test', merge: { adjacent: 'keep' } }];
   app.activeProviderId = 'test';
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [textMessageFixture('Hi', { name: 'Reader', role: 'user' })];
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {
     const doc = createDefaultContext();
@@ -773,12 +652,7 @@ test('attributes a multi-speaker message emotion to each speaking character', as
     }
   };
   app.portraitTarget = 'character';
-  const message = {
-    name: 'Bob',
-    is_user: false,
-    mes: '<speaker>Bob</speaker>\n<emotion>anger</emotion> Bob speaks.\n<speaker>Iris</speaker>\n<emotion>joy</emotion> Iris speaks.',
-    extra: { speaker: { id: 'bob', name: 'Bob' } }
-  };
+  const message = canonicalMessage(textMessageFixture('<speaker>Bob</speaker>\n<emotion>anger</emotion> Bob speaks.\n<speaker>Iris</speaker>\n<emotion>joy</emotion> Iris speaks.', { speaker: { id: 'bob', name: 'Bob' } }));
   app.messages = [message];
   const handle = await setupExtension(harness, 'emotions', { name: 'Emotions' });
   try {

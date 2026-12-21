@@ -32,13 +32,15 @@ export async function runGenerationRounds(options) {
     state,
     inlineTools,
     maxRounds = coreDefault('maxToolRounds'),
+    onRoundStart,
     onText,
     onReasoning,
     onReasoningSignature,
     onToolPending,
     onToolPart,
     onToolLimit,
-    onAbort
+    onAbort,
+    consumeText
   } = options;
 
   let toolCallCounter = 0;
@@ -105,7 +107,10 @@ export async function runGenerationRounds(options) {
     return timings;
   }
 
+  let roundIndex = 0;
   while (true) {
+    onRoundStart?.(roundIndex);
+    roundIndex += 1;
     const pendingCalls = new Map();
     const reasoningBlocks = new Map();
     let roundText = '';
@@ -118,9 +123,11 @@ export async function runGenerationRounds(options) {
       await stream(conversation, signal, event => {
         if (event.type === 'delta') {
           resetPromptProgress();
-          roundText += event.text;
-          onText?.(event.text);
-          inlineRunner?.push(event.text);
+          const accepted = typeof consumeText === 'function' ? consumeText(event.text) : event.text;
+          if (typeof accepted !== 'string' || !accepted) return;
+          roundText += accepted;
+          onText?.(accepted);
+          inlineRunner?.push(accepted);
           return;
         }
         if (event.type === 'reasoning') {

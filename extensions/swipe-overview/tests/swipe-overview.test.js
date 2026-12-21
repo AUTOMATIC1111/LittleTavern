@@ -4,6 +4,7 @@ import { compile } from 'vue';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { actionButtons } from '../../../public/extension-core/registry.js';
+import { messageFixture, reasoningSegment, textSegment } from '../../../tests/support/message-fixtures.js';
 import {
   currentSwipeIndex,
   swipeCounterIndex,
@@ -15,43 +16,45 @@ import {
 } from '../client.js';
 
 test('builds swipe entries with speaker, time, and model metadata', () => {
-  const message = {
-    swipe_id: 1,
-    send_date: 'fallback date',
-    swipes: ['Hello there, traveler', ''],
-    swipe_info: [
+  const message = messageFixture({
+    createdAt: 'fallback date',
+    activeSwipeId: 'sw_2',
+    swipes: [
       {
-        send_date: '2026-01-01T10:00:00.000Z',
-        extra: {
-          speaker: { id: 'iris', name: 'Ada' },
-          model: 'test-model',
-          reasoning: 'quiet thought'
-        }
+        id: 'sw_1',
+        speaker: { id: 'iris', name: 'Ada' },
+        createdAt: '2026-01-01T10:00:00.000Z',
+        finishedAt: '2026-01-01T10:00:00.000Z',
+        rounds: [{
+          segments: [reasoningSegment('quiet thought'), textSegment('Hello there, traveler')]
+        }],
+        generation: { model: 'test-model' }
       },
-      { extra: { reasoning_content: 'second thought' } }
+      {
+        id: 'sw_2',
+        rounds: [{ segments: [reasoningSegment('second thought'), textSegment('')] }]
+      }
     ]
-  };
+  });
 
   const entries = swipeOverviewEntries(message);
   assert.equal(entries.length, 2);
-  assert.deepEqual(entries[0], {
-    index: 0,
-    text: 'Hello there, traveler',
-    parts: null,
-    words: 3,
-    date: '2026-01-01T10:00:00.000Z',
-    speaker: 'Ada',
-    speakerId: 'iris',
-    model: 'test-model',
-    reasoning: 'quiet thought'
-  });
+  assert.equal(entries[0].index, 0);
+  assert.equal(entries[0].text, 'Hello there, traveler');
+  assert.equal(entries[0].words, 3);
+  assert.equal(entries[0].date, '2026-01-01T10:00:00.000Z');
+  assert.equal(entries[0].speaker, 'Ada');
+  assert.equal(entries[0].speakerId, 'iris');
+  assert.equal(entries[0].model, 'test-model');
+  assert.equal(entries[0].reasoning, 'quiet thought');
+  assert.ok(Array.isArray(entries[0].parts));
   assert.equal(entries[1].words, 0);
   assert.equal(entries[1].speaker, '');
   assert.equal(entries[1].speakerId, '');
   assert.equal(entries[1].date, 'fallback date');
   assert.equal(entries[1].reasoning, 'second thought');
   assert.equal(currentSwipeIndex(message), 1);
-  assert.equal(currentSwipeIndex({ swipes: ['a'], swipe_id: 4 }), 0);
+  assert.equal(currentSwipeIndex({ swipes: [] }), 0);
   assert.equal(currentSwipeIndex({}), 0);
 });
 

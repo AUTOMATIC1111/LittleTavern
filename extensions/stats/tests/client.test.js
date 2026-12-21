@@ -7,6 +7,8 @@ import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { anchorItems, declareExtensionShortcuts, promptTransforms } from '../../../public/extension-core/registry.js';
 import { registeredTools } from '../../../public/extension-core/tools.js';
 import { deriveStats } from '../history.js';
+import { activeSwipeOf, messageRenderParts } from '../../../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 
 test('sets up stats tools and executes them against an active generation', async () => {
   const env = createBrowserEnvironment();
@@ -80,7 +82,7 @@ test('runs stats macros inline and keeps them in message parts', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.toolsDraft = { 'register-stat': true, 'set-stat': true, 'get-stats': true, 'unregister-stat': true };
-  app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Start.', extra: {} }];
+  app.messages = [userMessageFixture('Start.', { name: 'Master' })];
   const handle = await setupExtension(harness, 'stats', { name: 'Stats' });
 
   try {
@@ -88,8 +90,9 @@ test('runs stats macros inline and keeps them in message parts', async () => {
     await harness.settle();
 
     const message = app.messages[1];
-    const register = message.extra.parts.find(part => part.type === 'tool' && part.name === 'register_stat');
-    const set = message.extra.parts.find(part => part.type === 'tool' && part.name === 'set_stat');
+    const parts = messageRenderParts(message);
+    const register = parts.find(part => part.type === 'tool' && part.name === 'register_stat');
+    const set = parts.find(part => part.type === 'tool' && part.name === 'set_stat');
     assert.equal(register.inline, true);
     assert.equal(register.result, '❤️ 5/5 registered');
     assert.equal(set.inline, true);
@@ -126,25 +129,29 @@ test('keeps stats active during continuations', async () => {
   });
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.toolsDraft = { register_stat: true, set_stat: true, get_stats: true, unregister_stat: true };
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    send_date: 's0',
-    mes: 'Hello.',
-    extra: {
-      parts: [{
-        type: 'tool',
-        callId: 'call_reg',
-        name: 'register_stat',
-        arguments: '{"emoji":"❤️","value":"5/5","description":"HP"}',
-        result: '❤️ 5/5 registered',
-        display: '',
-        error: ''
-      }]
-    }
-  }];
+  app.toolsDraft = { 'register-stat': true, 'set-stat': true, 'get-stats': true, 'unregister-stat': true };
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      createdAt: 's0',
+      rounds: [
+        {
+          segments: [],
+          tools: [{
+            callId: 'call_reg',
+            name: 'register_stat',
+            arguments: '{"emoji":"❤️","value":"5/5","description":"HP"}',
+            result: '❤️ 5/5 registered',
+            display: '',
+            error: ''
+          }]
+        },
+        {
+          segments: [textSegment('Hello.')]
+        }
+      ]
+    }]
+  })];
   const stats = await setupExtension(harness, 'stats', { name: 'Stats' });
   declareExtensionShortcuts([{
     id: 'message-continue',
@@ -168,8 +175,8 @@ test('keeps stats active during continuations', async () => {
     assert.equal(requests.length, 2);
     const toolMessage = requests[1].json.messages.find(message => message.role === 'tool' && message.tool_call_id === 'call_set');
     assert.equal(toolMessage.content, '❤️ 4/5');
-    const toolPart = app.messages[0].extra.parts.find(part => part.type === 'tool' && part.callId === 'call_set');
-    assert.equal(toolPart.error, '');
+    const toolPart = activeSwipeOf(app.messages[0]).rounds.flatMap(round => round.tools || []).find(tool => tool.callId === 'call_set');
+    assert.equal(toolPart.error, undefined);
     assert.equal(toolPart.result, '❤️ 4/5');
   } finally {
     await disposeContinue?.();

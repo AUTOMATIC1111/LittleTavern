@@ -1,34 +1,36 @@
-import { messageCharacterSpeaker, speakerSegmentText, splitTextOnSpeaker, speakerSegments as splitSpeakerSegments } from '@tavern/group-chat';
+import { messageSpeakerSegments, speakerSegmentText } from '@tavern/group-chat';
+import { messageDisplayText, messageIsAssistant, messageIsSystem, messageIsUser, messageSpeakerOf } from '@tavern/message-view';
 import { CARD_FIELDS, normalizeText } from './workspace.js';
 
 export const SOURCE_LIMIT = 60000;
 
 export function messageText(message, strip = null) {
-  const value = String(message?.mes ?? '');
+  const value = messageDisplayText(message);
   return strip ? strip(value) : value;
 }
 
 export function messageSegments(message, participants, strip = null, options = {}) {
-  if (!message || message.is_user || message.is_system) {
-    const name = message?.is_user
+  if (!message) return [];
+  const roster = Array.isArray(participants) ? participants : [];
+  if (!messageIsAssistant(message)) {
+    const name = messageIsUser(message)
       ? String(message.name || 'User')
-      : message?.is_system
+      : messageIsSystem(message)
         ? 'Narrator'
-        : String(message?.name || participants[0]?.name || 'Character');
+        : String(message.name || roster[0]?.name || 'Character');
     const text = messageText(message, strip);
     return text.trim() ? [{ speaker: name, text }] : [];
   }
 
-  const roster = Array.isArray(participants) ? participants : [];
-  const fallbackName = String(message?.name || roster[0]?.name || 'Character');
-  const characterSpeaker = messageCharacterSpeaker(message, roster, { id: '', name: fallbackName });
-  const userName = String(options.userName || 'User');
-  const parts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0
-    ? message.extra.parts
-    : splitTextOnSpeaker(String(message.mes ?? ''));
-  const segments = splitSpeakerSegments(parts, characterSpeaker, roster, {
-    userName,
-    characterSpeaker
+  const fallbackName = String(messageSpeakerOf(message)?.name || message.name || roster[0]?.name || 'Character');
+  const speaker = messageSpeakerOf(message) || { id: '', name: fallbackName };
+  const characterSpeaker = speaker.name ? speaker : { id: '', name: fallbackName };
+  const segments = messageSpeakerSegments(message, {
+    participants: roster,
+    initialSpeaker: characterSpeaker,
+    characterSpeaker,
+    userName: String(options.userName || 'User'),
+    preserveWhitespace: false
   });
   const output = [];
   for (const segment of segments) {
@@ -48,7 +50,7 @@ export function formatChat(entries, options = {}) {
   for (const entry of entries) {
     const message = entry.message;
     if (!message) continue;
-    if (message.is_system && !includeSystem) continue;
+    if (messageIsSystem(message) && !includeSystem) continue;
     const segments = messageSegments(message, participants, strip, { userName: options.userName });
     for (const segment of segments) {
       const text = normalizeText(segment.text).trim();

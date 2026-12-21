@@ -1,5 +1,67 @@
-import { normalizeGreetings } from './greetings.js';
+import { createGreetingSwipe, nextGreetingSwipeId, normalizeGreetingSpeaker, normalizeGreetings } from './greetings.js';
+import { activeSwipeOf, swipeRawText } from './message-view.js';
 import { deepEqual, isPlainObject } from './primitives.js';
+import { createMessage, createSwipe, createTextSegment, isCanonicalMessage } from './message-schema.js';
+
+let localIdSequence = 0;
+
+export function nextLocalId(prefix = 'id') {
+  const cryptoApi = globalThis.crypto;
+  const suffix = cryptoApi && typeof cryptoApi.randomUUID === 'function'
+    ? cryptoApi.randomUUID().replace(/-/g, '').slice(0, 12)
+    : `${Date.now().toString(36)}${(++localIdSequence).toString(36)}`;
+  return `${prefix}_${suffix}`;
+}
+
+export function createCanonicalUserMessage(text, options = {}) {
+  const createdAt = typeof options.createdAt === 'string' && options.createdAt ? options.createdAt : new Date().toISOString();
+  const swipeId = typeof options.swipeId === 'string' && options.swipeId ? options.swipeId : nextLocalId('sw');
+  const images = Array.isArray(options.images) ? options.images.filter(Boolean) : [];
+  const input = {
+    id: typeof options.id === 'string' && options.id ? options.id : nextLocalId('msg'),
+    role: 'user',
+    ...(options.name ? { name: options.name } : {}),
+    createdAt,
+    activeSwipeId: swipeId,
+    swipes: [{
+      id: swipeId,
+      createdAt,
+      rounds: [{
+        segments: [createTextSegment(String(text ?? ''), { id: nextLocalId('seg') })]
+      }]
+    }]
+  };
+  if (images.length > 0) input.attachments = { images };
+  return createMessage(input);
+}
+
+export function createCanonicalAssistantMessage(swipe, options = {}) {
+  const swipeInput = swipe;
+  const createdAt = typeof swipeInput.createdAt === 'string' && swipeInput.createdAt ? swipeInput.createdAt : new Date().toISOString();
+  return createMessage({
+    id: typeof options.id === 'string' && options.id ? options.id : nextLocalId('msg'),
+    role: 'assistant',
+    createdAt,
+    activeSwipeId: swipeInput.id,
+    swipes: [swipeInput]
+  });
+}
+
+function canonicalImageRecords(message) {
+  const images = [];
+  const seen = new Set();
+  const add = records => {
+    for (const image of Array.isArray(records) ? records : []) {
+      if (!image || typeof image.id !== 'string' || typeof image.path !== 'string') continue;
+      if (seen.has(image.id)) continue;
+      seen.add(image.id);
+      images.push(image);
+    }
+  };
+  add(message?.attachments?.images);
+  add(activeSwipeOf(message)?.images);
+  return images;
+}
 
 export function base64ToBlob(base64, mime) {
   const binary = atob(String(base64 ?? ''));
@@ -8,8 +70,15 @@ export function base64ToBlob(base64, mime) {
   return new Blob([bytes], { type: mime || 'image/png' });
 }
 
-export function cloneMessages(messages) {
-  return JSON.parse(JSON.stringify(messages));
+export function cloneMessage(message) {
+  return message === undefined ? undefined : JSON.parse(JSON.stringify(message));
+}
+
+function sameMessage(left, right) {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  if (typeof left.id === 'string' && typeof right.id === 'string' && left.id !== right.id) return false;
+  return deepEqual(left, right);
 }
 
 export function messageChangeOps(baseline, current) {
@@ -20,7 +89,7 @@ export function messageChangeOps(baseline, current) {
     const ops = [];
     let start = -1;
     for (let index = 0; index < base.length; index += 1) {
-      const changed = !deepEqual(base[index], next[index]);
+      const changed = !sameMessage(base[index], next[index]);
       if (changed && start === -1) start = index;
       if (!changed && start !== -1) {
         ops.push({ index: start, delete: index - start, insert: next.slice(start, index) });
@@ -34,14 +103,14 @@ export function messageChangeOps(baseline, current) {
   }
 
   let prefix = 0;
-  while (prefix < base.length && prefix < next.length && deepEqual(base[prefix], next[prefix])) {
+  while (prefix < base.length && prefix < next.length && sameMessage(base[prefix], next[prefix])) {
     prefix += 1;
   }
   let suffix = 0;
   while (
     suffix < base.length - prefix
     && suffix < next.length - prefix
-    && deepEqual(base[base.length - 1 - suffix], next[next.length - 1 - suffix])
+    && sameMessage(base[base.length - 1 - suffix], next[next.length - 1 - suffix])
   ) {
     suffix += 1;
   }
@@ -52,99 +121,193 @@ export function messageChangeOps(baseline, current) {
   return [{ index: prefix, delete: removed, insert: inserted }];
 }
 
-function imageRecordsFromExtra(extra) {
-  if (!extra || !Array.isArray(extra.images)) return [];
-  return extra.images.filter(image => (
-    image && typeof image.id === 'string' && typeof image.path === 'string'
-  ));
-}
-
 export function messageImageRecords(message) {
-  return imageRecordsFromExtra(message?.extra);
+  if (!isCanonicalMessage(message)) return [];
+  return canonicalImageRecords(message);
 }
 
 export function collectMessageImages(messages) {
   const records = new Map();
   for (const message of Array.isArray(messages) ? messages : []) {
-    for (const image of imageRecordsFromExtra(message?.extra)) records.set(image.id, image);
+    if (!isCanonicalMessage(message)) continue;
+    for (const image of Array.isArray(message.attachments?.images) ? message.attachments.images : []) {
+      if (image && typeof image.id === 'string' && typeof image.path === 'string') records.set(image.id, image);
+    }
+    for (const swipe of message.swipes) {
+      for (const image of Array.isArray(swipe?.images) ? swipe.images : []) {
+        if (image && typeof image.id === 'string' && typeof image.path === 'string') records.set(image.id, image);
+      }
+    }
   }
   return records;
 }
 
+function imageRecordInput(image) {
+  const record = { ...image };
+  const callId = typeof record.callId === 'string' ? record.callId : '';
+  delete record.callId;
+  return { record, callId };
+}
+
+function withSwipeImageLinks(swipe, callId, imageId) {
+  if (!callId || !swipe) return swipe;
+  let changed = false;
+  const rounds = (Array.isArray(swipe.rounds) ? swipe.rounds : []).map(round => {
+    let roundChanged = false;
+    const tools = Array.isArray(round.tools) ? round.tools.map(tool => {
+      if (tool.callId !== callId) return tool;
+      const imageIds = [...new Set([...(tool.imageIds || []), imageId])];
+      if (imageIds.length === (tool.imageIds || []).length && (tool.imageIds || []).includes(imageId)) return tool;
+      roundChanged = true;
+      return { ...tool, imageIds };
+    }) : round.tools;
+    const inlineExecutions = Array.isArray(round.inlineExecutions) ? round.inlineExecutions.map(execution => {
+      if (execution.id !== callId) return execution;
+      const imageIds = [...new Set([...(execution.imageIds || []), imageId])];
+      if (imageIds.length === (execution.imageIds || []).length && (execution.imageIds || []).includes(imageId)) return execution;
+      roundChanged = true;
+      return { ...execution, imageIds };
+    }) : round.inlineExecutions;
+    if (!roundChanged) return round;
+    changed = true;
+    return {
+      ...round,
+      ...(tools !== undefined ? { tools } : {}),
+      ...(inlineExecutions !== undefined ? { inlineExecutions } : {})
+    };
+  });
+  return changed ? { ...swipe, rounds } : swipe;
+}
+
 export function addMessageImage(message, image) {
-  if (!message || !image) return;
-  message.extra = isPlainObjectValue(message.extra) ? message.extra : {};
-  message.extra.images = [...imageRecordsFromExtra(message.extra), image];
+  if (!isCanonicalMessage(message) || !image) return message;
+  const { record, callId } = imageRecordInput(image);
+  const active = activeSwipeOf(message);
+  if (message.role === 'user') {
+    const current = Array.isArray(message.attachments?.images) ? message.attachments.images : [];
+    const images = [...current.filter(item => item.id !== record.id), record];
+    return createMessage({
+      ...message,
+      attachments: { ...(message.attachments || {}), images }
+    });
+  }
+  if (!active) return message;
+  const linked = withSwipeImageLinks(active, callId, record.id);
+  const current = Array.isArray(linked.images) ? linked.images : [];
+  const nextSwipe = { ...linked, images: [...current.filter(item => item.id !== record.id), record] };
+  return createMessage({
+    ...message,
+    swipes: message.swipes.map(swipe => (swipe.id === active.id ? nextSwipe : swipe))
+  });
+}
+
+function stripImageId(ids, imageId) {
+  if (!Array.isArray(ids) || !ids.includes(imageId)) return ids;
+  const remaining = ids.filter(id => id !== imageId);
+  return remaining.length > 0 ? remaining : undefined;
+}
+
+function stripSwipeImageLinksInRound(round, imageId) {
+  if (!round || typeof round !== 'object') return round;
+  let changed = false;
+  const tools = Array.isArray(round.tools) ? round.tools.map(tool => {
+    const imageIds = stripImageId(tool?.imageIds, imageId);
+    if (imageIds === tool?.imageIds) return tool;
+    changed = true;
+    const next = { ...tool };
+    if (imageIds === undefined) delete next.imageIds;
+    else next.imageIds = imageIds;
+    return next;
+  }) : round.tools;
+  const inlineExecutions = Array.isArray(round.inlineExecutions) ? round.inlineExecutions.map(execution => {
+    const imageIds = stripImageId(execution?.imageIds, imageId);
+    if (imageIds === execution?.imageIds) return execution;
+    changed = true;
+    const next = { ...execution };
+    if (imageIds === undefined) delete next.imageIds;
+    else next.imageIds = imageIds;
+    return next;
+  }) : round.inlineExecutions;
+  if (!changed) return round;
+  return {
+    ...round,
+    ...(tools !== undefined ? { tools } : {}),
+    ...(inlineExecutions !== undefined ? { inlineExecutions } : {})
+  };
 }
 
 export function removeMessageImageRecord(message, imageId) {
-  if (!message) return;
-  const extra = message.extra;
-  if (!extra || !Array.isArray(extra.images)) return;
-  const images = extra.images.filter(image => !image || image.id !== imageId);
-  if (images.length > 0) extra.images = images;
-  else delete extra.images;
+  if (!isCanonicalMessage(message)) return message;
+  const attachments = message.attachments;
+  let nextAttachments = attachments;
+  if (Array.isArray(attachments?.images)) {
+    const images = attachments.images.filter(image => !image || image.id !== imageId);
+    if (images.length > 0) nextAttachments = { ...attachments, images };
+    else {
+      const rest = { ...attachments };
+      delete rest.images;
+      nextAttachments = Object.keys(rest).length > 0 ? rest : undefined;
+    }
+  }
+  const swipes = message.swipes.map(swipe => {
+    const images = Array.isArray(swipe.images)
+      ? swipe.images.filter(image => !image || image.id !== imageId)
+      : null;
+    const imagesChanged = Array.isArray(swipe.images) && images.length !== swipe.images.length;
+    const rounds = Array.isArray(swipe.rounds)
+      ? swipe.rounds.map(round => stripSwipeImageLinksInRound(round, imageId))
+      : swipe.rounds;
+    const roundsChanged = Array.isArray(rounds) && rounds.some((round, index) => round !== swipe.rounds[index]);
+    if (!imagesChanged && !roundsChanged) return swipe;
+    const next = { ...swipe };
+    if (imagesChanged) {
+      if (images.length > 0) next.images = images;
+      else delete next.images;
+    }
+    if (roundsChanged) next.rounds = rounds;
+    return next;
+  });
+  return createMessage({
+    ...message,
+    ...(nextAttachments !== undefined ? { attachments: nextAttachments } : { attachments: undefined }),
+    swipes
+  });
+}
+
+export function setMessageImageFlag(message, imageId, flag, value) {
+  if (!isCanonicalMessage(message)) return message;
+  const updateImage = image => {
+    if (image?.id !== imageId) return image;
+    const next = { ...image };
+    if (value) next[flag] = true;
+    else delete next[flag];
+    return next;
+  };
+  let changed = false;
+  let attachments = message.attachments;
+  if (Array.isArray(attachments?.images)) {
+    const images = attachments.images.map(updateImage);
+    if (images.some((image, index) => image !== attachments.images[index])) {
+      changed = true;
+      attachments = { ...attachments, images };
+    }
+  }
+  const swipes = message.swipes.map(swipe => {
+    if (!Array.isArray(swipe.images)) return swipe;
+    const images = swipe.images.map(updateImage);
+    if (!images.some((image, index) => image !== swipe.images[index])) return swipe;
+    changed = true;
+    return { ...swipe, images };
+  });
+  if (!changed) return message;
+  return createMessage({
+    ...message,
+    ...(attachments !== undefined ? { attachments } : {}),
+    swipes
+  });
 }
 
 export const isPlainObjectValue = isPlainObject;
-
-export function cleanParts(parts) {
-  const result = [];
-  for (const part of Array.isArray(parts) ? parts : []) {
-    if (!part || typeof part !== 'object') continue;
-    if (part.type === 'reasoning') {
-      const text = typeof part.text === 'string' ? part.text : '';
-      const signature = typeof part.signature === 'string' ? part.signature : '';
-      if (!text && !signature) continue;
-      const item = { type: 'reasoning', text };
-      if (signature) item.signature = signature;
-      result.push(item);
-      continue;
-    }
-    if (part.type === 'text') {
-      const text = typeof part.text === 'string' ? part.text : '';
-      if (text) result.push({ type: 'text', text });
-      continue;
-    }
-    if (part.type === 'tool') {
-      const item = {
-        type: 'tool',
-        callId: typeof part.callId === 'string' ? part.callId : '',
-        name: typeof part.name === 'string' ? part.name : '',
-        arguments: typeof part.arguments === 'string' ? part.arguments : '',
-        result: typeof part.result === 'string' ? part.result : '',
-        display: typeof part.display === 'string' ? part.display : '',
-        error: typeof part.error === 'string' ? part.error : ''
-      };
-      if (isPlainObjectValue(part.data)) item.data = JSON.parse(JSON.stringify(part.data));
-      if (part.hidden === true) item.hidden = true;
-      if (part.inline === true) item.inline = true;
-      if (Number.isInteger(part.round)) item.round = part.round;
-      result.push(item);
-    }
-  }
-  return result;
-}
-
-export function needsStoredParts(parts) {
-  let seenText = false;
-  let reasoningCount = 0;
-  let textCount = 0;
-  for (const part of parts) {
-    if (part.type === 'tool') return true;
-    if (part.type === 'text') {
-      seenText = true;
-      textCount += 1;
-      continue;
-    }
-    if (part.type === 'reasoning') {
-      reasoningCount += 1;
-      if (typeof part.signature === 'string' && part.signature) return true;
-      if (seenText) return true;
-    }
-  }
-  return reasoningCount > 1 || textCount > 1;
-}
 
 export function mergeNumericObjects(current, next) {
   if (!isPlainObjectValue(next)) return current;
@@ -227,247 +390,102 @@ export function normalizeToolOutput(output) {
   };
 }
 
-export const GENERATION_EXTRA_KEYS = ['model', 'finish_reason', 'usage', 'usageTotal', 'startUsage', 'timings', 'timingsTotal', 'startTimings', 'continuation', 'logprobs'];
-
-export function applyGenerationMetadata(extra, meta) {
-  for (const key of GENERATION_EXTRA_KEYS) delete extra[key];
-  if (!meta) return extra;
-  if (typeof meta.model === 'string' && meta.model) extra.model = meta.model;
-  if (typeof meta.finishReason === 'string' && meta.finishReason) extra.finish_reason = meta.finishReason;
-  if (isPlainObjectValue(meta.usage)) extra.usage = meta.usage;
-  if (isPlainObjectValue(meta.usageTotal)) extra.usageTotal = meta.usageTotal;
-  if (isPlainObjectValue(meta.startUsage)) extra.startUsage = meta.startUsage;
-  if (isPlainObjectValue(meta.timings)) extra.timings = meta.timings;
-  if (isPlainObjectValue(meta.timingsTotal)) extra.timingsTotal = meta.timingsTotal;
-  if (isPlainObjectValue(meta.startTimings)) extra.startTimings = meta.startTimings;
-  if (Array.isArray(meta.logprobs) && meta.logprobs.length > 0) extra.logprobs = meta.logprobs;
-  if (typeof meta.continuation === 'boolean') extra.continuation = meta.continuation;
-  return extra;
-}
-
-export function applyGenerationExtra(extra, generationExtra) {
-  if (!isPlainObjectValue(generationExtra)) return extra;
-  for (const [key, value] of Object.entries(generationExtra)) {
-    if (value === undefined) delete extra[key];
-    else extra[key] = value;
-  }
-  return extra;
-}
-
-export function applySnapshotExtra(extra, snapshotExtra) {
-  if (!isPlainObjectValue(snapshotExtra)) return extra;
-  for (const [key, value] of Object.entries(snapshotExtra)) {
-    if (value === undefined) delete extra[key];
-    else extra[key] = value;
-  }
-  return extra;
-}
-
-export function buildGenerationExtra(reasoning, meta, generationExtra) {
-  const extra = {};
-  if (reasoning) extra.reasoning = reasoning;
-  applyGenerationMetadata(extra, meta);
-  return applyGenerationExtra(extra, generationExtra);
-}
-
-export function withSwipeMessage(message, snapshot, meta, generationExtra) {
-  const { text, reasoning, startedAt, finishedAt, speaker } = snapshot;
-  const swipes = Array.isArray(message.swipes) && message.swipes.length
-    ? [...message.swipes]
-    : [typeof message.mes === 'string' ? message.mes : ''];
-  const swipeInfo = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
-  const index = swipes.length;
-  swipes.push(text);
-
-  const extra = { ...(message.extra || {}) };
-  if (reasoning) extra.reasoning = reasoning;
-  else delete extra.reasoning;
-  applyGenerationMetadata(extra, meta);
-  applyGenerationExtra(extra, generationExtra);
-  applySnapshotExtra(extra, snapshot.extra);
-  if (Array.isArray(snapshot.parts) && snapshot.parts.length > 0) extra.parts = JSON.parse(JSON.stringify(snapshot.parts));
-  else delete extra.parts;
-  const infoExtra = { ...extra };
-  delete infoExtra.images;
-  if (speaker && (speaker.id || speaker.name)) {
-    infoExtra.speaker = { id: speaker.id || '', name: speaker.name || '' };
-  }
-
-  swipeInfo.push({
-    send_date: finishedAt,
-    gen_started: startedAt,
-    gen_finished: finishedAt,
-    extra: infoExtra
+function canonicalGreetingSwipe(message, text, speaker, id, createdAt) {
+  const normalizedSpeaker = normalizeGreetingSpeaker(speaker, activeSwipeOf(message)?.speaker || (message.name ? { name: message.name } : null));
+  return createGreetingSwipe(text, {
+    id,
+    speaker: normalizedSpeaker,
+    createdAt: createdAt || message.createdAt,
+    segmentId: `${id}_seg_1`
   });
-
-  return {
-    ...message,
-    ...(speaker?.name ? { name: speaker.name } : {}),
-    send_date: finishedAt,
-    mes: text,
-    extra,
-    gen_started: startedAt,
-    gen_finished: finishedAt,
-    swipes,
-    swipe_id: index,
-    swipe_info: swipeInfo
-  };
 }
 
-export function withSwipeIndex(message, index, extraKeys = []) {
-  const swipes = Array.isArray(message.swipes) ? message.swipes : [];
-  if (!swipes.length) return message;
-  const next = Math.min(Math.max(index, 0), swipes.length - 1);
-  const updated = { ...message, mes: swipes[next], swipe_id: next };
-  const info = Array.isArray(message.swipe_info) ? message.swipe_info[next] : null;
-
-  if (info && typeof info === 'object') {
-    if (typeof info.send_date === 'string') updated.send_date = info.send_date;
-    else delete updated.send_date;
-    if (typeof info.gen_started === 'string') updated.gen_started = info.gen_started;
-    else delete updated.gen_started;
-    if (typeof info.gen_finished === 'string') updated.gen_finished = info.gen_finished;
-    else delete updated.gen_finished;
-  } else {
-    delete updated.send_date;
-    delete updated.gen_started;
-    delete updated.gen_finished;
-  }
-
-  const infoExtra = isPlainObjectValue(info?.extra) ? info.extra : null;
-  if (infoExtra?.speaker && typeof infoExtra.speaker === 'object') {
-    const speakerName = typeof infoExtra.speaker.name === 'string' ? infoExtra.speaker.name.trim() : '';
-    if (speakerName) updated.name = speakerName;
-  }
-  const extra = { ...(message.extra || {}) };
-  const reasoning = typeof infoExtra?.reasoning === 'string'
-    ? infoExtra.reasoning
-    : (typeof infoExtra?.reasoning_content === 'string' ? infoExtra.reasoning_content : '');
-  if (reasoning) extra.reasoning = reasoning;
-  else delete extra.reasoning;
-
-  for (const key of GENERATION_EXTRA_KEYS) {
-    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
-    else delete extra[key];
-  }
-  for (const key of extraKeys) {
-    if (infoExtra && infoExtra[key] !== undefined) extra[key] = infoExtra[key];
-    else delete extra[key];
-  }
-  if (infoExtra && Array.isArray(infoExtra.parts) && infoExtra.parts.length > 0) {
-    extra.parts = JSON.parse(JSON.stringify(infoExtra.parts));
-  } else {
-    delete extra.parts;
-  }
-  updated.extra = extra;
-
-  return updated;
+function isPlainGreetingMessage(message) {
+  if (!isCanonicalMessage(message) || message.role !== 'assistant') return false;
+  const active = activeSwipeOf(message);
+  if (Array.isArray(active?.rounds) && active.rounds.length > 1) return false;
+  if (active && Array.isArray(active.rounds) && active.rounds.some(round => (
+    (round.tools || []).length || (round.inlineExecutions || []).length
+  ))) return false;
+  return !active?.generation && !active?.continueFrom && !active?.parent;
 }
 
 export function withGreetingSwipes(messages, card) {
   if (messages.length !== 1) return null;
   const message = messages[0];
-  if (!message || message.is_user || message.is_system || message.gen_started) return null;
-
+  if (!isPlainGreetingMessage(message)) return null;
   const available = normalizeGreetings(card?.first_mes, card?.alternate_greetings);
   if (!available.length) return null;
-
-  const swipes = Array.isArray(message.swipes) && message.swipes.length
-    ? [...message.swipes]
-    : [String(message.mes ?? '')];
+  const existing = message.swipes.map(swipeRawText);
   let added = false;
+  const nextSwipes = [...message.swipes];
+  const usedIds = new Set(nextSwipes.map(swipe => swipe.id));
   for (const greeting of available) {
-    if (swipes.includes(greeting)) continue;
-    swipes.push(greeting);
+    if (existing.includes(greeting)) continue;
+    const id = nextGreetingSwipeId(usedIds, 'sw_greeting', nextSwipes.length + 1);
+    nextSwipes.push(canonicalGreetingSwipe(message, greeting, null, id, message.createdAt));
+    existing.push(greeting);
     added = true;
   }
   if (!added) return null;
+  return [{ ...message, swipes: nextSwipes }];
+}
 
-  const info = Array.isArray(message.swipe_info) ? [...message.swipe_info] : [];
-  while (info.length < swipes.length) info.push({ extra: {} });
-
-  const current = typeof message.swipe_id === 'number' && Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
-    ? message.swipe_id
-    : 0;
-
-  return [{
-    ...message,
-    mes: swipes[current],
-    swipes,
-    swipe_id: current,
-    swipe_info: info
-  }];
+function greetingSwipeWithSpeaker(swipe, speaker) {
+  const nextSpeaker = normalizeGreetingSpeaker(speaker, swipe.speaker);
+  if (!nextSpeaker) return swipe;
+  if (swipe.speaker?.id === nextSpeaker.id && swipe.speaker?.name === nextSpeaker.name) return swipe;
+  return createSwipe({ ...swipe, speaker: nextSpeaker });
 }
 
 export function withGroupGreetingSwipes(messages, groups) {
   if (messages.length !== 1) return null;
   const message = messages[0];
-  if (!message || message.is_user || message.is_system || message.gen_started) return null;
-  if (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0) return null;
-
+  if (!isPlainGreetingMessage(message)) return null;
   const sources = (Array.isArray(groups) ? groups : [])
     .map(group => ({
       speaker: group?.speaker && typeof group.speaker === 'object' ? group.speaker : null,
       greetings: Array.isArray(group?.greetings) ? group.greetings.map(text => String(text ?? '')) : []
     }))
     .filter(group => group.greetings.some(text => text.trim()));
-
   const swipes = [];
-  const info = [];
-  const seen = new Set();
-  const push = (text, speaker, previous) => {
+  const seen = new Map();
+  const sourceToNew = new Map();
+  const usedIds = new Set(message.swipes.map(swipe => swipe.id));
+  const push = (text, speaker, existingSwipe = null) => {
     const value = String(text ?? '');
-    if (!value.trim()) return;
+    if (!value.trim()) return null;
     const key = `${speaker?.id || speaker?.name || ''}\u0000${value}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    swipes.push(value);
-    const source = previous && typeof previous === 'object' ? { ...previous } : {};
-    const extra = source.extra && typeof source.extra === 'object' && !Array.isArray(source.extra) ? { ...source.extra } : {};
-    if (speaker && (speaker.id || speaker.name)) extra.speaker = { id: speaker.id || '', name: speaker.name || '' };
-    info.push({ ...source, extra });
+    if (seen.has(key)) return seen.get(key);
+    const index = swipes.length;
+    const swipe = existingSwipe
+      ? greetingSwipeWithSpeaker(existingSwipe, speaker)
+      : canonicalGreetingSwipe(message, value, speaker, nextGreetingSwipeId(usedIds, 'sw_group_greeting'), message.createdAt);
+    swipes.push(swipe);
+    seen.set(key, index);
+    return index;
   };
-
-  const existing = Array.isArray(message.swipes) && message.swipes.length
-    ? message.swipes
-    : [String(message.mes ?? '')];
-  const existingInfo = Array.isArray(message.swipe_info) ? message.swipe_info : [];
-  existing.forEach((text, index) => {
-    let speaker = null;
-    const previous = Array.isArray(message.swipe_info) ? message.swipe_info[index] : null;
-    if (previous?.extra?.speaker && typeof previous.extra.speaker === 'object') {
-      speaker = previous.extra.speaker;
-    } else {
+  for (let index = 0; index < message.swipes.length; index += 1) {
+    const swipe = message.swipes[index];
+    const text = swipeRawText(swipe);
+    let speaker = swipe.speaker || null;
+    if (!speaker) {
       const matched = sources.find(group => group.greetings.includes(text));
       if (matched) speaker = matched.speaker;
-      else if (message.name) speaker = { id: '', name: message.name };
+      else if (message.name) speaker = { name: message.name };
     }
-    push(text, speaker, previous);
-  });
-
+    const nextIndex = push(text, speaker, swipe);
+    if (nextIndex !== null) sourceToNew.set(index, nextIndex);
+  }
   for (const source of sources) {
-    for (const greeting of source.greetings) push(greeting, source.speaker, null);
+    for (const greeting of source.greetings) push(greeting, source.speaker);
   }
   if (swipes.length === 0) return null;
-
-  const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
-    ? message.swipe_id
-    : 0;
-  const currentInfo = info[current];
-  const speaker = currentInfo?.extra?.speaker;
-  const next = {
-    ...message,
-    ...(speaker?.name ? { name: speaker.name } : {}),
-    mes: swipes[current],
-    swipes,
-    swipe_id: current,
-    swipe_info: info
-  };
-  const unchanged = swipes.length === existing.length
-    && swipes.every((text, index) => text === existing[index])
-    && JSON.stringify(info) === JSON.stringify(existingInfo)
-    && next.mes === message.mes
-    && next.swipe_id === message.swipe_id
-    && next.name === message.name;
-  return unchanged ? null : [next];
+  const unchanged = swipes.length === message.swipes.length
+    && swipes.every((swipe, index) => swipe === message.swipes[index]);
+  if (unchanged) return null;
+  const activeIndex = Math.max(0, message.swipes.findIndex(swipe => swipe.id === message.activeSwipeId));
+  const mappedActive = sourceToNew.get(activeIndex);
+  const activeSwipeId = swipes[mappedActive]?.id || swipes[0].id;
+  return [{ ...message, activeSwipeId, swipes }];
 }

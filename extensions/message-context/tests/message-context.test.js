@@ -28,7 +28,7 @@ function makeContext(overrides = {}) {
       { category: 'character', text: 'Hi.' }
     ],
     tools: [tool],
-    extra: { usage: { prompt_tokens: 900 } },
+    ...(overrides.message ? {} : { message: { generation: { usage: { prompt_tokens: 900 } } } }),
     ...overrides
   };
 }
@@ -66,34 +66,33 @@ test('uses exact counts for tools, static fields, and messages', () => {
 });
 
 test('shows total cached reads separately from the context cache', () => {
-  const context = makeContext({
-    extra: {
-      startUsage: {
-        prompt_tokens: 9,
-        completion_tokens: 5,
-        total_tokens: 14,
-        prompt_tokens_details: { cached_tokens: 1 }
-      },
-      usage: {
-        prompt_tokens: 9,
-        completion_tokens: 5,
-        total_tokens: 14,
-        prompt_tokens_details: { cached_tokens: 1 }
-      },
-      usageTotal: {
-        prompt_tokens: 13,
-        completion_tokens: 5,
-        prompt_tokens_details: { cached_tokens: 5 }
-      }
+  const generation = {
+    startUsage: {
+      prompt_tokens: 9,
+      completion_tokens: 5,
+      total_tokens: 14,
+      prompt_tokens_details: { cached_tokens: 1 }
+    },
+    usage: {
+      prompt_tokens: 9,
+      completion_tokens: 5,
+      total_tokens: 14,
+      prompt_tokens_details: { cached_tokens: 1 }
+    },
+    usageTotal: {
+      prompt_tokens: 13,
+      completion_tokens: 5,
+      prompt_tokens_details: { cached_tokens: 5 }
     }
-  });
+  };
+  const context = makeContext({ message: { generation } });
 
   const map = buildContextMap(context);
   assert.equal(map.total, 9);
   assert.equal(map.cache.cached, 1);
   assert.equal(map.cache.uncached, 8);
 
-  const cached = statsFor(context.extra).find(item => item.key === 'cached-tokens');
+  const cached = statsFor(generation).find(item => item.key === 'cached-tokens');
   assert.equal(cached.label, 'cache reads');
   assert.equal(cached.value, '5 tok');
   assert.match(cached.title, /all requests/);
@@ -101,9 +100,11 @@ test('shows total cached reads separately from the context cache', () => {
 
 test('uses the first request for the context map', () => {
   const context = makeContext({
-    extra: {
-      startUsage: { prompt_tokens: 20, prompt_tokens_details: { cached_tokens: 5 } },
-      usage: { prompt_tokens: 30, prompt_tokens_details: { cached_tokens: 10 } }
+    message: {
+      generation: {
+        startUsage: { prompt_tokens: 20, prompt_tokens_details: { cached_tokens: 5 } },
+        usage: { prompt_tokens: 30, prompt_tokens_details: { cached_tokens: 10 } }
+      }
     }
   });
 
@@ -113,16 +114,18 @@ test('uses the first request for the context map', () => {
   assert.equal(map.cache.uncached, 15);
 });
 
-test('falls back to exact counts for old multi-request messages', () => {
+test('uses current usage when start usage is unavailable', () => {
   const context = makeContext({
-    extra: {
-      usage: { prompt_tokens: 30 },
-      usageTotal: { prompt_tokens: 40 }
+    message: {
+      generation: {
+        usage: { prompt_tokens: 30 },
+        usageTotal: { prompt_tokens: 40 }
+      }
     }
   });
 
   const map = buildContextMap(context, { 0: 2, 1: 3, 2: 1, 3: 1, 4: 2 });
-  assert.equal(map.total, 9);
+  assert.equal(map.total, 30);
 });
 
 test('builds a response map from all generated parts', () => {
@@ -184,18 +187,17 @@ test('always counts reasoning sent back during tool rounds', () => {
 });
 
 test('uses aggregate timing tokens when usage is unavailable', () => {
-  const context = makeContext({
-    extra: {
-      timings: { prompt_n: 9, cache_n: 1, predicted_n: 5 },
-      timingsTotal: { prompt_n: 13, cache_n: 5, predicted_n: 5 }
-    }
-  });
+  const generation = {
+    timings: { prompt_n: 9, cache_n: 1, predicted_n: 5 },
+    timingsTotal: { prompt_n: 13, cache_n: 5, predicted_n: 5 }
+  };
+  const context = makeContext({ message: { generation } });
 
   const map = buildContextMap(context);
   assert.equal(map.total, 9);
   assert.equal(map.cache.cached, 1);
 
-  const cached = statsFor(context.extra).find(item => item.key === 'cached-tokens');
+  const cached = statsFor(generation).find(item => item.key === 'cached-tokens');
   assert.equal(cached.label, 'cache reads');
   assert.equal(cached.value, '5 tok');
 });
@@ -207,7 +209,7 @@ test('keeps exact count indexes aligned when reasoning is filtered out', () => {
       { category: 'card', text: 'Character description.' },
       { category: 'user', text: 'Hello.' }
     ],
-    extra: { usage: { prompt_tokens: 100 } }
+    message: { generation: { usage: { prompt_tokens: 100 } } }
   }, { 1: 40 });
 
   assert.equal(legendValue(map, 'reasoning'), undefined);
@@ -235,7 +237,7 @@ test('labels author note segments as their own category', () => {
   const map = buildContextMap(makeContext({
     segments: [{ category: 'author-note', text: 'Stay tense.' }],
     tools: [],
-    extra: {}
+    message: { generation: {} }
   }));
   const note = legendValue(map, 'author-note');
   assert.equal(note.label, 'Author note');

@@ -7,6 +7,7 @@ import { enabledExtensionIds, registerContextBlock, registerContextPrompt } from
 import { registerTool } from '../public/extension-core/tools.js';
 import { deleteOptionSource, setOptionSource } from '../public/prompt-options.js';
 import { resetExtensionState } from './support/reset.js';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 
 function keepAdjacent(app) {
   app.providers = [{ id: 'test', merge: { adjacent: 'keep' } }];
@@ -17,7 +18,7 @@ test('appends included extension prompts only for generation', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   doc.prompts['test.instructions'] = { enabled: true, role: 'system', text: 'APPENDED INSTRUCTION' };
   app.contextDoc = doc;
@@ -47,7 +48,7 @@ test('renders inline definitions at their field and falls back to the start', as
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   keepAdjacent(app);
   doc.prompts['test.inline'] = { enabled: true, role: 'system', text: 'INLINE DEFINITION' };
@@ -89,7 +90,7 @@ test('places required extension blocks only in their modes and resolves getopt',
   enabledExtensionIds.add('autosuggest');
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   app.contextDoc = doc;
   setOptionSource('autosuggest', { count: 6 });
@@ -125,7 +126,7 @@ test('prompt context view includes generation-only appended prompts', async () =
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   doc.prompts['test.view'] = { enabled: true, role: 'system', text: 'VIEW INSTRUCTION' };
   app.contextDoc = doc;
@@ -156,7 +157,7 @@ test('renders a dynamic extension block during prompt assembly', async () => {
   enabledExtensionIds.add('test');
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   app.contextDoc = doc;
   const modes = [];
@@ -227,7 +228,7 @@ test('keeps inline tool definitions in impersonation prompts', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   app.contextDoc = createDefaultContext();
   app.toolsDraft = { inline_note: true };
   const unregister = registerTool({
@@ -260,7 +261,7 @@ test('uses the macro definitions and single macro wrappers with their role', asy
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   keepAdjacent(app);
   const macroBlock = doc.blocks.find(block => block.kind === 'macros');
@@ -306,7 +307,7 @@ test('uses the default macro wrappers from the macros block', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const doc = createDefaultContext();
   keepAdjacent(app);
   app.contextDoc = doc;
@@ -345,7 +346,7 @@ test('uses the character context builder override for prompts', async () => {
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
   app.selectedCharacter = { ...app.selectedCharacter, contextOverride: 'compact' };
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   const active = createDefaultContext();
   active.blocks[0].text = 'ACTIVE IDENTITY';
   const compact = createDefaultContext();
@@ -379,7 +380,7 @@ test('skips card post-history instructions when requested', async () => {
     description: 'A radio operator.',
     post_history_instructions: 'CARD POST HISTORY'
   };
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
   app.contextDoc = createDefaultContext();
 
   try {
@@ -399,8 +400,8 @@ test('includes the character author note in assembled prompts', async () => {
   const harness = createAppHarness({ mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} },
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Two.', extra: {} }
+    messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('One.')] }] }] }),
+    userMessageFixture('Two.', { name: 'Reader' })
   ];
   app.characterCard.authorNote = { enabled: true, text: 'Stay tense.', depth: 1, role: 'system' };
 

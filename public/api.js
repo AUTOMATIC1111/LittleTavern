@@ -18,6 +18,7 @@ import {
   removeMessage,
   selectSwipe,
   deleteSwipe as deleteSwipeService,
+  continueMessage,
   notify,
   showToast,
   sendMessage,
@@ -48,13 +49,14 @@ import {
 } from './extension-core/services.js';
 import { readCharacterSettings, readExtensionData, writeCharacterSettings, writeExtensionData } from './extension-core/storage.js';
 import { registerTool, registeredTools } from './extension-core/tools.js';
-import { syncInlineToolParts, visibleInlineToolText } from './inline-tools.js';
+import { visibleInlineToolText } from './inline-tools.js';
 import { importHandlers, registerImportHandler } from './extension-core/imports.js';
 import { imagegenAvailable, imagegenStatus, refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { cancelReasoning, dismissCurrentReasoning, isReasoningActive, reasoningState, startReasoning } from './extension-core/reasoning.js';
 import { ACTION_PLACEMENTS } from './extension-core/buttons.js';
 import { defineSettings } from './settings-definition.js';
 import { requireLlmRequestType } from './llm-request-types.js';
+import { registerExtensionState, registerHiddenMessageCheck } from './message-state-keys.js';
 import { openImageTab as openImageTabService } from './components/image-tab.js';
 import { api as httpApi, streamGenerate } from './http.js';
 import { createGenerationState, runGenerationRounds } from './generation-runner.js';
@@ -80,7 +82,6 @@ import {
   registerReasoningBody,
   registerSettingsPanel,
   registerShortcutHandler,
-  registerSwipeExtraKey,
   registerSwipeHandler,
   registerMessageFinalizer,
   registerToolBody,
@@ -99,20 +100,25 @@ import {
  */
 
 /**
- * @typedef {Object} MessageLike
- * @property {string} name
- * @property {boolean} is_user
- * @property {boolean} is_system
- * @property {string} send_date
- * @property {string} mes
- * @property {Object} [extra]
- * @property {string[]} [swipes]
- * @property {number} [swipe_id]
- * @property {string} [gen_started]
- * @property {string} [gen_finished]
- * @property {{messages: Object[], segments?: Object[], tools?: Object[], userName?: string, characterName?: string}} [extra.promptContext] Exact prompt saved for this message.
- * @property {Object[]} [extra.parts] Ordered reasoning, text, and tool result blocks for this message. A reasoning part may carry a signature for signed thinking replay.
- * @property {Object[]} [reasoning_blocks] Optional signed reasoning blocks sent with a message, each with text and signature.
+ * @typedef {Object} MessageRecord
+ * @property {string} id
+ * @property {'assistant'|'user'|'system'} role
+ * @property {string} createdAt
+ * @property {string} activeSwipeId
+ * @property {Object[]} swipes Canonical reasoning, text, tool, and image rounds.
+ * @property {Object} [extensions]
+ * @property {{images: Object[]}} [attachments]
+ * @property {string} [name]
+ */
+
+/**
+ * @typedef {Object} MessageProjection
+ * @property {'assistant'|'user'|'system'} role
+ * @property {string} text Visible text of the active swipe.
+ * @property {string} reasoning Reasoning text of the active swipe.
+ * @property {Object[]} parts Ordered reasoning, text, and tool parts.
+ * @property {Object|null} generation Canonical generation metadata for the active swipe.
+ * @property {Object[]} images Safe image records.
  */
 
 /**
@@ -120,7 +126,7 @@ import {
  * @property {string} anchor Anchor name, e.g. 'chat.header.actions'.
  * @property {string} id Stable id, e.g. 'message-editing.edit'.
  * @property {Object|Function} component Vue component rendered at the anchor.
- * @property {(context: {anchor: string, message?: MessageLike, index?: number}) => boolean} [when]
+ * @property {(context: {anchor: string, message?: MessageRecord, index?: number}) => boolean} [when]
  * @property {number} [order]
  */
 
@@ -134,7 +140,7 @@ import {
  * @property {string} icon CSS icon class shown in the action button configuration.
  * @property {boolean} [menu] Retained for compatibility. Overflow into the dropdown is automatic.
  * @property {'chatbox'|'chatboxMenu'|'message'|'messageMenu'|'hidden'} [defaultPlacement] Initial placement. Menu placements fall back to their inline area.
- * @property {(context: {message?: MessageLike, index?: number, area: 'message'|'chatbox'}) => boolean} [when]
+ * @property {(context: {message?: MessageRecord, index?: number, area: 'message'|'chatbox'}) => boolean} [when]
  * @property {number} [order]
  */
 
@@ -142,7 +148,7 @@ import {
  * @typedef {Object} BodyRenderer
  * @property {string} id Stable id, e.g. 'message-editing.body'.
  * @property {Object|Function} component Vue component rendered instead of the body.
- * @property {(message: MessageLike, index: number) => boolean} when
+ * @property {(message: MessageRecord, index: number) => boolean} when
  * @property {boolean} [parts] Render once per text part with part and partIndex props.
  * @property {number} [order]
  */
@@ -220,7 +226,7 @@ import {
 /**
  * @typedef {Object} ChatBlocker
  * @property {string} id Stable blocker id, e.g. 'tool-endchat.blocker'.
- * @property {(messages: MessageLike[], chat: ChatInfo|null) => boolean|string} when
+ * @property {(messages: MessageRecord[], chat: ChatInfo|null) => boolean|string} when
  *   Return true or a reason string to block sending and new swipes.
  * @property {string} [title] Toast title shown when an action is blocked.
  * @property {string} [message] Toast message used when when() returns true.
@@ -253,8 +259,8 @@ import {
  * @property {string} label
  * @property {string} [busyLabel]
  * @property {number} [order]
- * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageLike[]}) => boolean} [when]
- * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageLike[]}) => Promise<void>|void} run
+ * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageRecord[]}) => boolean} [when]
+ * @property {(context: {image: Object, prompt: string, suggestedName: string, chat: ChatInfo|null, messages: MessageRecord[]}) => Promise<void>|void} run
  */
 
 /**
@@ -274,16 +280,17 @@ import {
  * @property {Object[]} segments Ordered prompt text segments with category and text.
  * @property {Object|null} lorebook Lorebook activation details for the prompt.
  * @property {Object[]} tools Tool definitions sent with the request when tools are enabled.
- * @property {Object} extra Saved extra metadata from the target message.
+ * @property {MessageProjection} message Canonical projection of the target message.
+ * @property {string[]} [lorebookKeywords] Keywords recorded in the saved diagnostics snapshot.
  * @property {string} userName Active user or persona name.
  * @property {string} characterName Active character name.
  * @property {number} targetIndex Message index the context was built for.
  * @property {boolean} targetIsUser Whether the target message is a user message.
  * @property {number} totalMessages Total messages in the open chat.
- * @property {Object} [generationExtra] Mutable prompt transform output to merge into the saved message extra.
+ * @property {Object} [generationExtra] Mutable prompt transform output merged into generated swipe extensions.
  * @property {string|null} [promptText] Rendered text completion prompt when the active backend uses text completion.
  * @property {Object[]|null} [promptTextSections] Rendered prompt text sections with role and template flags.
- * @property {boolean} [stored] Whether the returned prompt came from saved extra.promptContext.
+ * @property {boolean} [stored] Whether the returned prompt came from a saved diagnostics snapshot.
  */
 
 function validateAction(action) {
@@ -516,9 +523,9 @@ export const api = Object.freeze({
 
   messages: Object.freeze({
     /**
-     * Return a snapshot of the current chat messages.
+     * Return a snapshot of the current canonical chat messages.
      * The array is safe to read but not to mutate. Use replace() for changes.
-     * @returns {MessageLike[]}
+     * @returns {MessageRecord[]}
      */
     get() {
       return getMessages();
@@ -530,7 +537,7 @@ export const api = Object.freeze({
      * save the final messages with replace() and drop the preview first.
      * Returns an id to pass to clearPreview.
      * @param {number} index Message index.
-     * @param {MessageLike} message Full message to display in place of the stored one.
+     * @param {MessageRecord} message Canonical message to display in place of the stored one.
      * @param {{openReasoning?: boolean}} [options] Set openReasoning to force the message reasoning panel open while previewing.
      * @returns {number} Preview id.
      */
@@ -555,7 +562,7 @@ export const api = Object.freeze({
     /**
      * Replace the whole message array and persist it.
      * The base handles revision checks, chat summaries, and change events.
-     * @param {MessageLike[]} messages
+     * @param {MessageRecord[]} messages
      * @param {{source?: string, resetReasoning?: boolean, scroll?: boolean}} [options]
      *   Set scroll to false to keep the current chat scroll position.
      * @returns {Promise<ChatInfo>}
@@ -572,7 +579,7 @@ export const api = Object.freeze({
      * Replace one message and persist the chat. Unchanged messages keep their
      * identity, so virtual heights and mounted windows stay stable.
      * @param {number} index
-     * @param {MessageLike} message
+     * @param {MessageRecord} message
      * @param {{source?: string, resetReasoning?: boolean, scroll?: boolean}} [options]
      * @returns {Promise<ChatInfo>}
      */
@@ -619,6 +626,23 @@ export const api = Object.freeze({
     },
 
     /**
+     * Run the core continuation operation on a message. Materializes a new
+     * swipe from the active swipe, streams the continuation into a draft, and
+     * commits the completed swipe atomically. On abort, error, or empty output
+     * the live message is left unchanged.
+     * @param {number} index Message index.
+     * @param {{source?: string, cut?: {round: number, segment: number}, tokenReroll?: {roundIndex: number, segmentIndex: number, tokenIndex: number, replacementToken: Object|string}, scroll?: boolean}} [options]
+     * @returns {Promise<Object|null>}
+     */
+    async continueAt(index, options = {}) {
+      if (!Number.isInteger(index) || index < 0) throw new Error('index must be a non-negative integer');
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      return continueMessage(index, options);
+    },
+
+    /**
      * Upload an image and attach it to a message.
      * @param {number} index Message index.
      * @param {{base64: string, mime?: string, width?: number, height?: number, callId?: string}} image
@@ -646,21 +670,12 @@ export const api = Object.freeze({
     },
 
     /**
-     * Mark an extra key as swipe-specific. When the user switches swipes,
-     * the top-level message extra is synchronized from that swipe's extra.
-     * @param {string} key
-     * @returns {() => void} Unregister function.
-     */
-    registerSwipeExtraKey(key) {
-      return registerSwipeExtraKey(key);
-    },
-
-    /**
-     * Register a handler that can rewrite an assistant message snapshot
-     * before it is stored. The snapshot contains text, parts, the chat, the
-     * first speaker, and whether the chat is a group. Return text, parts, or
-     * an extra object with keys to store; undefined extra values remove them.
-     * @param {(context: {text: string, parts: Object[], chat: Object|null, speaker: Object|null, group: boolean}) => ({text?: string, parts?: Object[], extra?: Object}|undefined)} handler
+     * Register a handler that can add extension state to an assistant message
+     * before it is stored. The handler receives text, generated text when known,
+     * parts, the chat, the first speaker, whether the chat is a group, and the
+     * mutable generationExtra object. Return an extra object keyed by extension
+     * id; undefined values remove keys.
+     * @param {(context: {text: string, generatedText?: string, parts: Object[], chat: Object|null, speaker: Object|null, group: boolean, generationExtra?: Object|null}) => ({extra?: Object}|undefined)} handler
      * @returns {() => void} Unregister function.
      */
     registerFinalizer(handler) {
@@ -668,10 +683,31 @@ export const api = Object.freeze({
     },
 
     /**
+     * Declare extension state stored in swipe.extensions so core edits and
+     * continuation can clear derived state when its source changes.
+     * @param {string} id State key in swipe.extensions.
+     * @param {{dropOnTruncate?: boolean, resetOnContinue?: boolean, executionNames?: string[]}} [options]
+     * @returns {() => void} Unregister function.
+     */
+    registerExtensionState(id, options) {
+      return registerExtensionState(id, options);
+    },
+
+    /**
+     * Register a predicate that hides a message from speaker flow, emotion
+     * history, and other core selection paths while the extension is active.
+     * @param {(message: MessageRecord) => boolean} check
+     * @returns {() => void} Unregister function.
+     */
+    registerHiddenMessageCheck(check) {
+      return registerHiddenMessageCheck(check);
+    },
+
+    /**
      * Register a handler that may take over generating a new swipe for a
      * message. Handlers run in reverse registration order, and the first one
      * that returns true stops the normal whole-message generation.
-     * @param {(context: {index: number, message: MessageLike}) => boolean|Promise<boolean>} handler
+     * @param {(context: {index: number, message: MessageRecord}) => boolean|Promise<boolean>} handler
      * @returns {() => void} Unregister function.
      */
     registerSwipeHandler(handler) {
@@ -742,7 +778,7 @@ export const api = Object.freeze({
 
     /**
      * Create a chat for the selected character and open it.
-     * @param {{name?: string, header?: Object, messages?: MessageLike[]}} [options]
+     * @param {{name?: string, header?: Object, messages?: MessageRecord[]}} [options]
      * @returns {Promise<ChatInfo>}
      */
     create(options = {}) {
@@ -926,7 +962,7 @@ export const api = Object.freeze({
   context: Object.freeze({
     /**
      * Build the prompt messages that would be sent for a message.
-     * Messages with saved extra.promptContext return the exact stored prompt.
+     * Messages with a saved diagnostics snapshot return the exact stored prompt.
      * @param {number} index
      * @param {{includeTarget?: boolean, targetText?: string, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
      * @returns {Promise<MessageContext>}
@@ -1007,13 +1043,11 @@ export const api = Object.freeze({
      * field. Pass item to show one more framed group for a repeated entry: its before
      * and after wrap every occurrence and its label names the group. A place of start
      * inserts a missing block at the top of the layout, afterFirst places it after the
-     * first block, and the default inserts it before the user input. legacyTexts lists
-     * old default texts that are replaced by text on load; never include the current
-     * default text.
+     * first block, and the default inserts it before the user input.
      * When inactive is set, it returns an empty string while active or a short
      * reason while inactive; the reason is shown after the block label and the
      * block is dimmed.
-     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, afterKind?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, legacyTexts?: string[], order?: number}} block
+     * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, afterKind?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, order?: number}} block
      * @returns {() => void} Unregister function.
      */
     registerBlock(block) {
@@ -1075,8 +1109,8 @@ export const api = Object.freeze({
      * The returned array is passed to the next transform and then to prompt assembly.
      * Context includes chat, characterName, userName, mode, targetIndex, targetMessage,
      * allMessages, end, and generationExtra. generationExtra is mutable: its fields are
-     * merged into the generated message extra, and undefined values delete fields.
-     * @param {{id: string, apply: (messages: MessageLike[], context: Object) => MessageLike[], order?: number}} transform
+     * merged into generated swipe extensions, and undefined values delete fields.
+     * @param {{id: string, apply: (messages: MessageRecord[], context: Object) => MessageRecord[], order?: number}} transform
      * @returns {() => void} Unregister function.
      */
     registerTransform(transform) {
@@ -1442,17 +1476,6 @@ export const api = Object.freeze({
     },
 
     /**
-     * Rebuild inline macro tool parts from the macro tags in message text
-     * parts, preserving stored results for calls that did not change.
-     * @param {Object[]} parts Message parts.
-     * @returns {Object[]} Parts with inline tool entries matched to the text.
-     */
-    syncInlineParts(parts) {
-      if (!Array.isArray(parts)) throw new Error('parts must be an array');
-      return syncInlineToolParts(parts, registeredTools);
-    },
-
-    /**
      * Remove inline macro tags from reply text, leaving fenced and unknown
      * tags untouched.
      * @param {string} text Reply text.
@@ -1591,7 +1614,7 @@ export const api = Object.freeze({
      * resolving the large character portrait, with the current chat messages
      * supplied, excludeIndex naming a message to leave out, and streaming parts
      * supplied while a reply is generated. Providers run in registration order.
-     * @param {(context: {message?: MessageLike, segment?: Object, speaker?: Object, characterId?: string, index?: number, portrait?: boolean, chat?: Object, messages?: MessageLike[], excludeIndex?: number|null, streamingParts?: Object[], streamingSpeakerId?: string|null}) => string|null} provider
+     * @param {(context: {message?: MessageRecord, segment?: Object, speaker?: Object, characterId?: string, index?: number, portrait?: boolean, chat?: Object, messages?: MessageRecord[], excludeIndex?: number|null, streamingParts?: Object[], streamingSpeakerId?: string|null}) => string|null} provider
      * @returns {() => void} Unregister function.
      */
     registerAvatarProvider(provider) {
@@ -1839,7 +1862,7 @@ export const api = Object.freeze({
      * the default "Message..." placeholder. Return anything else to keep the
      * default. Providers are reactive: reading messages makes the placeholder
      * update on edits and swipes.
-     * @param {(messages: MessageLike[], chat: ChatInfo|null) => string|null} provider
+     * @param {(messages: MessageRecord[], chat: ChatInfo|null) => string|null} provider
      * @returns {() => void} Unregister function.
      */
     registerComposerPlaceholder(provider) {
@@ -2000,9 +2023,9 @@ export const api = Object.freeze({
     /**
      * Subscribe to a base event.
      * Events:
-     * - chatOpened: { chat: ChatInfo, messages: MessageLike[] }
+     * - chatOpened: { chat: ChatInfo, messages: MessageRecord[] }
      * - chatClosed: {}
-     * - messagesChanged: { source: string, messages: MessageLike[], chat: ChatInfo }
+     * - messagesChanged: { source: string, messages: MessageRecord[], chat: ChatInfo }
      * - streamDelta: { text: string }
      * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }

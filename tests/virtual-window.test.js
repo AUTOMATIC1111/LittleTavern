@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildOffsets, estimateMessageHeight, findWindow, messageContentLength } from '../public/virtual-window.js';
+import { imageFixture, messageFixture, reasoningSegment, roundFixture, textSegment, toolFixture } from './support/message-fixtures.js';
 
 test('buildOffsets starts at zero and accumulates heights', () => {
   assert.deepEqual(buildOffsets([]), [0]);
@@ -121,27 +122,62 @@ test('window spacers plus rendered heights equal the total', () => {
 });
 
 test('messageContentLength includes parts and reasoning', () => {
-  const message = {
-    mes: 'text',
-    extra: {
-      reasoning: 'reasoning',
-      parts: [
-        { type: 'text', text: 'part' },
-        { type: 'reasoning', text: 'thought' },
-        { type: 'tool', result: 'result', display: 'display', error: 'error' }
-      ]
-    }
-  };
-  assert.equal(messageContentLength(message), 4 + 9 + 4 + 7 + 6 + 7 + 5);
+  const message = messageFixture({
+    swipes: [{
+      rounds: [roundFixture({
+        segments: [textSegment('text'), reasoningSegment('reasoning')],
+        tools: [toolFixture({ name: 'tool', arguments: 'args', result: 'result', display: 'display', error: 'error' })]
+      })]
+    }]
+  });
+  assert.equal(messageContentLength(message), 4 + 9 + 4 + 6 + 7 + 5);
   assert.equal(messageContentLength(null), 0);
 });
 
+test('messageContentLength excludes display-stripped tags and deduplicates referenced images', () => {
+  const raw = 'Hello <emotion>joy</emotion> world';
+  const message = messageFixture({
+    swipes: [{
+      rounds: [{
+        segments: [textSegment(raw, { id: 'seg_hidden' })],
+        inlineExecutions: [{
+          id: 'ie_em',
+          name: 'emotion',
+          anchor: { start: { segmentId: 'seg_hidden', offset: 6 }, end: { segmentId: 'seg_hidden', offset: 28 } },
+          stripFromDisplay: true
+        }]
+      }]
+    }]
+  });
+  assert.equal(messageContentLength(message), 'Hello  world'.length);
+
+  const image = imageFixture({ id: 'img_shared_window' });
+  const imagesOnly = messageFixture({
+    swipes: [{
+      rounds: [{ segments: [textSegment('x', { id: 'seg_img' })] }],
+      images: [image, imageFixture({ id: 'img_second_window' })]
+    }]
+  });
+  const withReference = messageFixture({
+    swipes: [{
+      rounds: [{
+        segments: [textSegment('x', { id: 'seg_img_ref' })],
+        tools: [toolFixture({ name: 'lookup', imageIds: ['img_shared_window'] })]
+      }],
+      images: [image, imageFixture({ id: 'img_second_window' })]
+    }]
+  });
+  assert.equal(estimateMessageHeight(withReference), estimateMessageHeight(imagesOnly));
+});
+
 test('estimateMessageHeight grows with text and images and stays bounded', () => {
-  const short = estimateMessageHeight({ mes: 'short' });
-  const long = estimateMessageHeight({ mes: 'x'.repeat(2000) });
-  const images = estimateMessageHeight({ mes: 'x', extra: { images: [{}, {}] } });
+  const short = estimateMessageHeight(messageFixture({ swipes: [{ rounds: [{ segments: [textSegment('short')] }] }] }));
+  const long = estimateMessageHeight(messageFixture({ swipes: [{ rounds: [{ segments: [textSegment('x'.repeat(2000))] }] }] }));
+  const images = estimateMessageHeight(messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('x')] }], images: [imageFixture(), imageFixture()] }]
+  }));
   assert.ok(long > short);
   assert.ok(images > short);
   assert.ok(short >= 90);
-  assert.ok(estimateMessageHeight({ mes: 'x'.repeat(500000) }) <= 6000);
+  assert.ok(estimateMessageHeight(messageFixture({ swipes: [{ rounds: [{ segments: [textSegment('x'.repeat(500000))] }] }] })) <= 6000);
 });

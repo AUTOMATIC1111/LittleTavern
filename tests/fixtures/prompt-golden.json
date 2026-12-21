@@ -1,0 +1,1283 @@
+{
+  "layout": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Rules for Iris and Master."
+      },
+      {
+        "role": "system",
+        "content": "<sysprompt>Follow Iris core.</sysprompt>"
+      },
+      {
+        "role": "system",
+        "content": "A radio operator."
+      },
+      {
+        "role": "user",
+        "content": "Dry."
+      },
+      {
+        "role": "user",
+        "content": "<persona>A cartographer.\n\nCareful.</persona>"
+      },
+      {
+        "role": "user",
+        "content": "<examples><START>\nMaster: Hello\nIris: Static.</examples>"
+      },
+      {
+        "role": "assistant",
+        "content": "The radio is warm.",
+        "reasoning_content": "Check the dial."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,VEVTVA=="
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "Anything on the wire?"
+      },
+      {
+        "role": "user",
+        "content": "<System>A tower at night.</System>"
+      },
+      {
+        "role": "user",
+        "content": "<System><post>Stay as Iris.</post></System>"
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "Rules for Iris and Master."
+      },
+      {
+        "category": "card",
+        "text": "<sysprompt>Follow Iris core.</sysprompt>"
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "card",
+        "text": "Dry."
+      },
+      {
+        "category": "persona",
+        "text": "<persona>A cartographer.\n\nCareful.</persona>"
+      },
+      {
+        "category": "card",
+        "text": "<examples><START>\nMaster: Hello\nIris: Static.</examples>"
+      },
+      {
+        "category": "reasoning",
+        "text": "Check the dial."
+      },
+      {
+        "category": "character",
+        "text": "The radio is warm."
+      },
+      {
+        "category": "user",
+        "text": "Anything on the wire?"
+      },
+      {
+        "category": "card",
+        "text": "A tower at night."
+      },
+      {
+        "category": "card",
+        "text": "<post>Stay as Iris.</post>"
+      }
+    ]
+  },
+  "lorebookPlacement": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Iris. Stay in character."
+      },
+      {
+        "role": "system",
+        "content": "<LB>Before first.\nBefore second.</LB>"
+      },
+      {
+        "role": "user",
+        "content": "A radio operator."
+      },
+      {
+        "role": "user",
+        "content": "Personality: Dry."
+      },
+      {
+        "role": "user",
+        "content": "Scenario: A tower."
+      },
+      {
+        "role": "system",
+        "content": "<LB>After char.</LB>"
+      },
+      {
+        "role": "system",
+        "content": "<LB>Before example.</LB>"
+      },
+      {
+        "role": "user",
+        "content": "Iris: Hello."
+      },
+      {
+        "role": "system",
+        "content": "<LB>After example.</LB>"
+      },
+      {
+        "role": "assistant",
+        "content": "One."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "<LB>Depth lore.</LB>"
+      },
+      {
+        "role": "assistant",
+        "content": "Three."
+      },
+      {
+        "role": "system",
+        "content": "<LB>Outlet text.</LB>"
+      },
+      {
+        "role": "system",
+        "content": "<LB>Before note.</LB>"
+      },
+      {
+        "role": "user",
+        "content": "<System>Stay in character.</System>"
+      },
+      {
+        "role": "system",
+        "content": "<LB>After note.</LB>"
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "You are Iris. Stay in character."
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>Before first.\nBefore second.</LB>"
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "card",
+        "text": "Personality: Dry."
+      },
+      {
+        "category": "card",
+        "text": "Scenario: A tower."
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>After char.</LB>"
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>Before example.</LB>"
+      },
+      {
+        "category": "card",
+        "text": "Iris: Hello."
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>After example.</LB>"
+      },
+      {
+        "category": "character",
+        "text": "One."
+      },
+      {
+        "category": "user",
+        "text": "Two."
+      },
+      {
+        "category": "character",
+        "text": "Three."
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>Outlet text.</LB>"
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>Before note.</LB>"
+      },
+      {
+        "category": "card",
+        "text": "Stay in character."
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>After note.</LB>"
+      },
+      {
+        "category": "lorebook",
+        "text": "<LB>Depth lore.</LB>"
+      }
+    ],
+    "lorebook": {
+      "enabled": true,
+      "name": "Tome",
+      "description": "",
+      "scanDepth": 4,
+      "tokenBudget": null,
+      "recursiveScanning": false,
+      "totalTokens": 27,
+      "entries": [
+        {
+          "id": 1,
+          "name": "Before one",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Before first.",
+          "constant": true,
+          "position": "before_char",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 2,
+          "name": "Before two",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Before second.",
+          "constant": true,
+          "position": "before_char",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 3,
+          "name": "After",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "After char.",
+          "constant": true,
+          "position": "after_char",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 4,
+          "name": "Note two",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Before note.",
+          "constant": true,
+          "position": "2",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 5,
+          "name": "Note three",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "After note.",
+          "constant": true,
+          "position": "3",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 6,
+          "name": "Before examples",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Before example.",
+          "constant": true,
+          "position": "5",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 7,
+          "name": "After examples",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "After example.",
+          "constant": true,
+          "position": "6",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 8,
+          "name": "Outlet",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Outlet text.",
+          "constant": true,
+          "position": "7",
+          "depth": null,
+          "role": "system",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        },
+        {
+          "id": 9,
+          "name": "Depth",
+          "comment": "",
+          "keys": [],
+          "secondaryKeys": [],
+          "content": "Depth lore.",
+          "constant": true,
+          "position": "depth:assistant",
+          "depth": 1,
+          "role": "assistant",
+          "logic": "and-any",
+          "caseSensitive": null,
+          "tokens": 3,
+          "reason": "constant",
+          "matchedKeys": [],
+          "matchedSecondaryKeys": []
+        }
+      ]
+    }
+  },
+  "explicitLorebook": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "<B>Before text.</B>"
+      },
+      {
+        "role": "system",
+        "content": "A radio operator."
+      },
+      {
+        "role": "assistant",
+        "content": "The radio is warm."
+      },
+      {
+        "role": "user",
+        "content": "<A>After text.</A>"
+      }
+    ],
+    "segments": [
+      {
+        "category": "lorebook",
+        "text": "<B>Before text.</B>"
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "character",
+        "text": "The radio is warm."
+      },
+      {
+        "category": "lorebook",
+        "text": "<A>After text.</A>"
+      }
+    ]
+  },
+  "deferredContextProtected": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "<B>Stable.</B>"
+      },
+      {
+        "role": "system",
+        "content": "A radio operator."
+      },
+      {
+        "role": "assistant",
+        "content": "The gate swings open."
+      },
+      {
+        "role": "system",
+        "content": "Dynamic."
+      }
+    ],
+    "segments": [
+      {
+        "category": "lorebook",
+        "text": "<B>Stable.</B>"
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "character",
+        "text": "The gate swings open."
+      },
+      {
+        "category": "lorebook",
+        "text": "Dynamic."
+      }
+    ]
+  },
+  "deferredContextDisruptive": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "<B>Stable.</B>"
+      },
+      {
+        "role": "system",
+        "content": "<B>Dynamic.</B>"
+      },
+      {
+        "role": "system",
+        "content": "A radio operator."
+      },
+      {
+        "role": "assistant",
+        "content": "The gate swings open."
+      }
+    ],
+    "segments": [
+      {
+        "category": "lorebook",
+        "text": "<B>Stable.</B>"
+      },
+      {
+        "category": "lorebook",
+        "text": "<B>Dynamic.</B>"
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "character",
+        "text": "The gate swings open."
+      }
+    ]
+  },
+  "depth": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "A radio operator."
+      },
+      {
+        "role": "assistant",
+        "content": "One."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "system",
+        "content": "Depth two."
+      },
+      {
+        "role": "assistant",
+        "content": "Deep lore."
+      },
+      {
+        "role": "assistant",
+        "content": "Three."
+      },
+      {
+        "role": "user",
+        "content": "<System>Hidden depth.</System>"
+      },
+      {
+        "role": "user",
+        "content": "<System>Depth nine.</System>"
+      },
+      {
+        "role": "user",
+        "content": "User lore."
+      },
+      {
+        "role": "user",
+        "content": "Four."
+      },
+      {
+        "role": "system",
+        "content": "System lore."
+      },
+      {
+        "role": "system",
+        "content": "Depth zero."
+      },
+      {
+        "role": "user",
+        "content": "Tail block."
+      }
+    ],
+    "segments": [
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "character",
+        "text": "One."
+      },
+      {
+        "category": "user",
+        "text": "Two."
+      },
+      {
+        "category": "character",
+        "text": "Three."
+      },
+      {
+        "category": "system",
+        "text": "Depth zero."
+      },
+      {
+        "category": "system",
+        "text": "Depth two."
+      },
+      {
+        "category": "system",
+        "text": "Hidden depth."
+      },
+      {
+        "category": "system",
+        "text": "Depth nine."
+      },
+      {
+        "category": "user",
+        "text": "Four."
+      },
+      {
+        "category": "user",
+        "text": "Tail block."
+      },
+      {
+        "category": "lorebook",
+        "text": "Deep lore."
+      },
+      {
+        "category": "lorebook",
+        "text": "User lore."
+      },
+      {
+        "category": "lorebook",
+        "text": "System lore."
+      }
+    ]
+  },
+  "authorNotes": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Iris. Stay in character."
+      },
+      {
+        "role": "assistant",
+        "content": "One."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "system",
+        "content": "Card note for Iris and Master."
+      },
+      {
+        "role": "assistant",
+        "content": "Three."
+      },
+      {
+        "role": "system",
+        "content": "Second extra at one."
+      },
+      {
+        "role": "user",
+        "content": "Four."
+      },
+      {
+        "role": "assistant",
+        "content": "Extra note at zero."
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "You are Iris. Stay in character."
+      },
+      {
+        "category": "character",
+        "text": "One."
+      },
+      {
+        "category": "user",
+        "text": "Two."
+      },
+      {
+        "category": "character",
+        "text": "Three."
+      },
+      {
+        "category": "user",
+        "text": "Four."
+      },
+      {
+        "category": "author-note",
+        "text": "Card note for Iris and Master."
+      },
+      {
+        "category": "author-note",
+        "text": "Extra note at zero."
+      },
+      {
+        "category": "author-note",
+        "text": "Second extra at one."
+      }
+    ]
+  },
+  "groupBlocks": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Alice in Alice, Bob, Cara."
+      },
+      {
+        "role": "system",
+        "content": "<Group>\nThis is a group chat with multiple characters: Alice, Bob, Cara. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character's speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for Master.\n<Character name=\"Alice\">\nSystem prompt: Alice rules.\nDescription: A cartographer.\nPersonality: Bright.\nScenario: A harbor.\n</Character>\n<Character name=\"Bob\">\nSystem prompt: Bob rules.\nScenario: A market.\nExample messages:\nBob: Trade?\n</Character>\n<Character name=\"Cara\">\nNo further details are available.\n</Character>\n</Group>"
+      },
+      {
+        "role": "user",
+        "content": "A traveler."
+      },
+      {
+        "role": "assistant",
+        "content": "Alice speaks first."
+      },
+      {
+        "role": "user",
+        "content": "Master answers."
+      },
+      {
+        "role": "assistant",
+        "content": "<speaker>Bob</speaker>\nBob takes over."
+      },
+      {
+        "role": "assistant",
+        "content": "Cara adds a line."
+      },
+      {
+        "role": "user",
+        "content": "<System>Current speaker: Cara. Alice, Bob, Cara.</System>"
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "You are Alice in Alice, Bob, Cara."
+      },
+      {
+        "category": "group",
+        "text": "<Group>\nThis is a group chat with multiple characters: Alice, Bob, Cara. Only one character speaks at a time. Whenever the speaker changes, write <speaker>Character Name</speaker> immediately before that character's speech. You do not need to repeat the tag when the same character continues speaking. Use only the character names listed here. Do not write dialogue or actions for Master.\n<Character name=\"Alice\">\nSystem prompt: Alice rules.\nDescription: A cartographer.\nPersonality: Bright.\nScenario: A harbor.\n</Character>\n<Character name=\"Bob\">\nSystem prompt: Bob rules.\nScenario: A market.\nExample messages:\nBob: Trade?\n</Character>\n<Character name=\"Cara\">\nNo further details are available.\n</Character>\n</Group>"
+      },
+      {
+        "category": "persona",
+        "text": "A traveler."
+      },
+      {
+        "category": "character",
+        "text": "Alice speaks first."
+      },
+      {
+        "category": "user",
+        "text": "Master answers."
+      },
+      {
+        "category": "character",
+        "text": "<speaker>Bob</speaker>\nBob takes over."
+      },
+      {
+        "category": "character",
+        "text": "Cara adds a line."
+      },
+      {
+        "category": "group",
+        "text": "Current speaker: Cara. Alice, Bob, Cara."
+      }
+    ]
+  },
+  "inlineDefinitions": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Identity."
+      },
+      {
+        "role": "system",
+        "content": "Definitions for Iris."
+      },
+      {
+        "role": "assistant",
+        "content": "Inline definition two."
+      },
+      {
+        "role": "user",
+        "content": "<System>You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.\nWrite exactly like this:\n<rename>example</rename>\nOnly the macros listed below are available. Write each macro directly in your reply text in the form its example shows. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.\nAll other tools cannot be used as macros because their results must be returned to you. Call them as tools.\n\nend_chat: End the scene.\nExample: <end_chat>reason</end_chat>\nrename: Rename the speaker.\nExample: <rename>example</rename></System>"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello."
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "Identity."
+      },
+      {
+        "category": "extension",
+        "text": "Definitions for Iris."
+      },
+      {
+        "category": "extension",
+        "text": "Inline definition two."
+      },
+      {
+        "category": "extension",
+        "text": "You can include scene macros in your reply. A macro is a plain text tag that changes the scene state.\nWrite exactly like this:\n<rename>example</rename>\nOnly the macros listed below are available. Write each macro directly in your reply text in the form its example shows. Do not use XML attributes. Prefer the inline macro form over the fallback function form. Use the fallback function form only if you cannot write the inline macro. Only the macros listed below can be written inline. Other function tools are not macros and must be used through the function API when needed. Do not write inline tags for tools that are not listed below. You can write multiple macros one after another. Do not wrap them in backticks or code blocks. Do not explain them.\nAll other tools cannot be used as macros because their results must be returned to you. Call them as tools.\n\nend_chat: End the scene.\nExample: <end_chat>reason</end_chat>\nrename: Rename the speaker.\nExample: <rename>example</rename>"
+      },
+      {
+        "category": "character",
+        "text": "Hello."
+      }
+    ]
+  },
+  "macros": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Macros for Iris and Master."
+      },
+      {
+        "role": "system",
+        "content": "<Macros for Iris>\n<note>example</note><Macro name=\"Iris\">\nnote: Write a note.\nExample: <note>example</note>\n</Macro>\n</Macros>"
+      },
+      {
+        "role": "system",
+        "content": "System core."
+      },
+      {
+        "role": "system",
+        "content": "Roll 4 pick red."
+      },
+      {
+        "role": "assistant",
+        "content": "Message Iris roll 6."
+      },
+      {
+        "role": "user",
+        "content": "<System>Stay as Iris for Master.</System>"
+      },
+      {
+        "role": "user",
+        "content": "User b."
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "Macros for Iris and Master."
+      },
+      {
+        "category": "extension",
+        "text": "<Macros for Iris>\n<note>example</note><Macro name=\"Iris\">\nnote: Write a note.\nExample: <note>example</note>\n</Macro>\n</Macros>"
+      },
+      {
+        "category": "card",
+        "text": "System core."
+      },
+      {
+        "category": "system",
+        "text": "Roll 4 pick red."
+      },
+      {
+        "category": "character",
+        "text": "Message Iris roll 6."
+      },
+      {
+        "category": "card",
+        "text": "Stay as Iris for Master."
+      },
+      {
+        "category": "user",
+        "text": "User b."
+      }
+    ]
+  },
+  "reasoning": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Rules."
+      },
+      {
+        "role": "assistant",
+        "content": "Visible preface.",
+        "reasoning_content": "Preface thought."
+      },
+      {
+        "role": "assistant",
+        "content": "Visible one.Visible two.",
+        "reasoning_content": "First thought Master.\n\nSecond thought.",
+        "reasoning_blocks": [
+          {
+            "text": "First thought {{user}}.",
+            "signature": "sig-a"
+          },
+          {
+            "text": "",
+            "signature": "sig-empty"
+          },
+          {
+            "text": "Second thought.",
+            "signature": "sig-b"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "Next."
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "Rules."
+      },
+      {
+        "category": "reasoning",
+        "text": "Preface thought."
+      },
+      {
+        "category": "character",
+        "text": "Visible preface."
+      },
+      {
+        "category": "reasoning",
+        "text": "First thought Master."
+      },
+      {
+        "category": "character",
+        "text": "Visible one."
+      },
+      {
+        "category": "reasoning",
+        "text": "Second thought."
+      },
+      {
+        "category": "character",
+        "text": "Visible two."
+      },
+      {
+        "category": "user",
+        "text": "Next."
+      }
+    ]
+  },
+  "toolRounds": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Iris. Stay in character."
+      },
+      {
+        "role": "assistant",
+        "content": "Checking the lock.",
+        "reasoning_content": "Plan the checks.",
+        "reasoning_blocks": [
+          {
+            "text": "Plan the checks.",
+            "signature": "sig-plan"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "arguments": "{\"query\":\"lock\"}"
+            }
+          },
+          {
+            "id": "call_2",
+            "type": "function",
+            "function": {
+              "name": "roll",
+              "arguments": "{\"roll\":\"1d6\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": "Found the key."
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_2",
+        "content": "4"
+      },
+      {
+        "role": "assistant",
+        "content": "The lock opens.",
+        "reasoning_content": "Second plan.",
+        "reasoning_blocks": [
+          {
+            "text": "Second plan.",
+            "signature": "sig-second"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "call_3",
+            "type": "function",
+            "function": {
+              "name": "fetch",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_3",
+        "content": "Use {{char}} literally."
+      },
+      {
+        "role": "assistant",
+        "content": "Done."
+      },
+      {
+        "role": "user",
+        "content": "Thanks."
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "You are Iris. Stay in character."
+      },
+      {
+        "category": "reasoning",
+        "text": "Plan the checks.",
+        "sent": true
+      },
+      {
+        "category": "character",
+        "text": "Checking the lock."
+      },
+      {
+        "category": "tool-call",
+        "text": "lookup({\"query\":\"lock\"})"
+      },
+      {
+        "category": "tool",
+        "text": "Found the key."
+      },
+      {
+        "category": "tool-call",
+        "text": "roll({\"roll\":\"1d6\"})"
+      },
+      {
+        "category": "tool",
+        "text": "4"
+      },
+      {
+        "category": "reasoning",
+        "text": "Second plan.",
+        "sent": true
+      },
+      {
+        "category": "character",
+        "text": "The lock opens."
+      },
+      {
+        "category": "tool-call",
+        "text": "fetch({})"
+      },
+      {
+        "category": "tool",
+        "text": "Use {{char}} literally."
+      },
+      {
+        "category": "character",
+        "text": "Done."
+      },
+      {
+        "category": "user",
+        "text": "Thanks."
+      }
+    ]
+  },
+  "continuation": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Rules."
+      },
+      {
+        "role": "assistant",
+        "content": "One."
+      },
+      {
+        "role": "user",
+        "content": "Continue the unsent draft.",
+        "mergeable": false
+      },
+      {
+        "role": "user",
+        "content": "Draft start"
+      },
+      {
+        "role": "user",
+        "content": "<System>After draft.</System>"
+      }
+    ],
+    "segments": [
+      {
+        "category": "system",
+        "text": "Rules."
+      },
+      {
+        "category": "character",
+        "text": "One."
+      },
+      {
+        "category": "user",
+        "text": "Draft start"
+      },
+      {
+        "category": "extension",
+        "text": "Continue the unsent draft."
+      },
+      {
+        "category": "continued",
+        "text": "After draft."
+      }
+    ]
+  },
+  "textCompletion": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Iris. Stay in character."
+      },
+      {
+        "role": "user",
+        "content": "A radio operator."
+      },
+      {
+        "role": "assistant",
+        "content": "The radio is warm.",
+        "name": "Iris",
+        "reasoning_content": "Check the dial."
+      },
+      {
+        "role": "user",
+        "content": "Anything on the wire?",
+        "name": "Master"
+      },
+      {
+        "role": "assistant",
+        "content": "Only static.",
+        "name": "Iris"
+      }
+    ],
+    "segments": [
+      {
+        "category": "card",
+        "text": "You are Iris. Stay in character."
+      },
+      {
+        "category": "card",
+        "text": "A radio operator."
+      },
+      {
+        "category": "reasoning",
+        "text": "Check the dial."
+      },
+      {
+        "category": "character",
+        "text": "The radio is warm."
+      },
+      {
+        "category": "user",
+        "text": "Anything on the wire?"
+      },
+      {
+        "category": "character",
+        "text": "Only static."
+      }
+    ],
+    "promptText": "<|im_start|>system\nYou are Iris. Stay in character.<|im_end|>\n<|im_start|>user\nA radio operator.<|im_end|>\n<|im_start|>assistant\nCheck the dial.\nThe radio is warm.<|im_end|>\n<|im_start|>user\nAnything on the wire?<|im_end|>\n<|im_start|>assistant\nOnly static.<|im_end|>\n<|im_start|>assistant\n",
+    "promptSections": [
+      {
+        "text": "<|im_start|>system\n",
+        "role": "system",
+        "template": true
+      },
+      {
+        "text": "You are Iris. Stay in character.",
+        "role": "system",
+        "template": false
+      },
+      {
+        "text": "<|im_end|>\n",
+        "role": "system",
+        "template": true
+      },
+      {
+        "text": "<|im_start|>user\n",
+        "role": "user",
+        "template": true
+      },
+      {
+        "text": "A radio operator.",
+        "role": "user",
+        "template": false
+      },
+      {
+        "text": "<|im_end|>\n",
+        "role": "user",
+        "template": true
+      },
+      {
+        "text": "<|im_start|>assistant\n",
+        "role": "assistant",
+        "template": true
+      },
+      {
+        "text": "Check the dial.\nThe radio is warm.",
+        "role": "assistant",
+        "template": false
+      },
+      {
+        "text": "<|im_end|>\n",
+        "role": "assistant",
+        "template": true
+      },
+      {
+        "text": "<|im_start|>user\n",
+        "role": "user",
+        "template": true
+      },
+      {
+        "text": "Anything on the wire?",
+        "role": "user",
+        "template": false
+      },
+      {
+        "text": "<|im_end|>\n",
+        "role": "user",
+        "template": true
+      },
+      {
+        "text": "<|im_start|>assistant\n",
+        "role": "assistant",
+        "template": true
+      },
+      {
+        "text": "Only static.",
+        "role": "assistant",
+        "template": false
+      },
+      {
+        "text": "<|im_end|>\n",
+        "role": "assistant",
+        "template": true
+      },
+      {
+        "text": "<|im_start|>assistant\n",
+        "role": "assistant",
+        "template": true
+      }
+    ],
+    "continuationText": "<|im_start|>system\nYou are Iris. Stay in character.<|im_end|>\n<|im_start|>user\nA radio operator.<|im_end|>\n<|im_start|>assistant\nCheck the dial.\nThe radio is warm.<|im_end|>\n<|im_start|>user\nAnything on the wire?<|im_end|>\n<|im_start|>assistant\nOnly static."
+  }
+}

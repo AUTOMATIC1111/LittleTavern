@@ -59,3 +59,19 @@ export function parseStandaloneSuggestions(text) {
 export function stripSuggestions(text) {
   return parseInlineSuggestions(text).cleaned;
 }
+
+export function parseGeneratedSuggestions(text, generatedText) {
+  const full = String(text ?? '');
+  const generated = String(generatedText ?? '');
+  const parsed = parseInlineSuggestions(generated);
+  if (parsed.found) return parsed;
+  const generatedStart = full.length - generated.length;
+  if (generatedStart <= 0) return { found: false, suggestions: [], cleaned: full };
+  const opens = [...full.slice(0, generatedStart).matchAll(OPEN_TAG)];
+  if (opens.length === 0) return { found: false, suggestions: [], cleaned: full };
+  const lastOpen = opens[opens.length - 1];
+  const openEnd = lastOpen.index + lastOpen[0].length;
+  if (CLOSE_TAG.test(full.slice(openEnd, generatedStart))) return { found: false, suggestions: [], cleaned: full };
+  if (!CLOSE_TAG.test(generated)) return { found: false, suggestions: [], cleaned: full };
+  return parseInlineSuggestions(full.slice(lastOpen.index));
+}

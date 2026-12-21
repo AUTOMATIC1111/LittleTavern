@@ -9,26 +9,22 @@ import {
   renderInstructPromptSections
 } from '../public/instruct-template.js';
 
-test('normalizes and migrates legacy instruct template fields', () => {
-  const migrated = normalizeInstructTemplate({
-    name: 'Old',
+test('normalizes instruct template fields', () => {
+  const normalized = normalizeInstructTemplate({
+    name: 'Plain',
     input_sequence: 'IN',
     output_sequence: 'OUT',
-    separator_sequence: '\n',
-    names: true,
-    system_sequence_prefix: 'x',
-    system_sequence_suffix: 'y'
+    wrap: false,
+    macro: false,
+    names_behavior: 'always'
   });
-  assert.equal(migrated.output_suffix, '\n');
-  assert.equal(migrated.names_behavior, 'always');
-  assert.equal(migrated.wrap, true);
-  assert.equal(migrated.macro, true);
-  assert.equal(migrated.sequences_as_stop_strings, true);
-  assert.equal(migrated.system_sequence_prefix, undefined);
-  assert.equal(migrated.system_sequence_suffix, undefined);
-
-  const forced = normalizeInstructTemplate({ names: false, names_force_groups: true });
-  assert.equal(forced.names_behavior, 'force');
+  assert.equal(normalized.name, 'Plain');
+  assert.equal(normalized.input_sequence, 'IN');
+  assert.equal(normalized.output_sequence, 'OUT');
+  assert.equal(normalized.wrap, false);
+  assert.equal(normalized.macro, false);
+  assert.equal(normalized.names_behavior, 'always');
+  assert.equal(normalized.sequences_as_stop_strings, true);
 });
 
 test('renders ChatML with a local template', () => {

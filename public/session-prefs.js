@@ -1,5 +1,3 @@
-import { clampNumericUiSetting } from './ui-settings-schema.js';
-
 export function panelStorageKey(user) {
   return user ? `little-tavern:panels:${user.id}` : '';
 }
@@ -12,9 +10,6 @@ export function lastChatStorageKey(user) {
   return user ? `little-tavern:last-chat:${user.id}` : '';
 }
 
-export function uiSettingsStorageKey(user) {
-  return user ? `little-tavern:ui:${user.id}` : '';
-}
 
 export function chatDraftsStorageKey(user) {
   return user ? `little-tavern:drafts:${user.id}` : '';
@@ -135,27 +130,4 @@ export function clearCharacterChatDrafts(storage, user, characterId) {
   const next = { ...drafts };
   delete next[characterId];
   writeValue(storage, key, next);
-}
-
-export function readLegacyUiSettings(storage, user) {
-  return readObject(storage, uiSettingsStorageKey(user));
-}
-
-export function clearLegacyUiSettings(storage, user) {
-  const key = uiSettingsStorageKey(user);
-  if (!key) return;
-  try {
-    storage.removeItem(key);
-  } catch {}
-}
-
-export function applyLegacyUiSettings(settings, legacy) {
-  const next = { ...settings };
-  const fontScale = clampNumericUiSetting('fontScale', legacy.fontScale);
-  if (fontScale !== undefined) next.fontScale = fontScale;
-  if (typeof legacy.autoLoadLastChat === 'boolean') next.autoLoadLastChat = legacy.autoLoadLastChat;
-  if (typeof legacy.allowImages === 'boolean') next.allowImages = legacy.allowImages;
-  if (typeof legacy.hideMessageButtons === 'boolean') next.hideMessageButtons = legacy.hideMessageButtons;
-  if (typeof legacy.customCss === 'string') next.customCss = legacy.customCss;
-  return next;
 }

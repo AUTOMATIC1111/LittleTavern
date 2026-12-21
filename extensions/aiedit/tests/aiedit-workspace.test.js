@@ -15,7 +15,10 @@ import {
 } from '../workspace.js';
 import { buildCharacterSource, buildSource, nextChatFile, normalizeSources, sourcePathForCharacter } from '../references.js';
 import { executeTool, systemPrompt } from '../prompts.js';
-import { AVATAR_NOTE, requestMessages, storedConversation, timelineFromConversation } from '../conversation.js';
+import { requestMessages, storedConversation, timelineFromConversation } from '../conversation.js';
+import { canonicalMessages,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
 
 function stateFor(options = {}) {
   const holder = { lorebook: options.lorebook ?? null };
@@ -131,10 +134,10 @@ test('builds one source directory per character id', () => {
   };
   const source = buildSource({
     chat: {
-      messages: [
-        { name: 'Hana', is_user: false, mes: 'Hana hums.' },
-        { name: 'User', is_user: true, mes: 'Hello.' }
-      ]
+      messages: canonicalMessages([
+        textMessageFixture('Hana hums.', { speaker: { name: 'Hana' } }),
+        textMessageFixture('Hello.', { name: 'User', role: 'user' })
+      ])
     },
     chatName: 'Campfire',
     chatCharacterId: 'hana',
@@ -164,9 +167,9 @@ test('builds one source directory per character id', () => {
 
   const chatOnly = buildSource({
     chat: {
-      messages: [
-        { name: 'Hana', is_user: false, mes: 'Hana hums.' }
-      ]
+      messages: canonicalMessages([
+        textMessageFixture('Hana hums.', { speaker: { name: 'Hana' } })
+      ])
     },
     chatName: 'Campfire',
     chatCharacterId: 'hana',
@@ -191,13 +194,9 @@ test('builds one source directory per character id', () => {
 test('formats macro speaker turns in chat sources', () => {
   const source = buildSource({
     chat: {
-      messages: [
-        {
-          name: 'Hana',
-          is_user: false,
-          mes: '<speaker>{{char}}</speaker> Hana hums. <speaker>{{user}}</speaker> Hi.'
-        }
-      ]
+      messages: canonicalMessages([
+        textMessageFixture('<speaker>{{char}}</speaker> Hana hums. <speaker>{{user}}</speaker> Hi.', { speaker: { name: 'Hana' } })
+      ])
     },
     chatName: 'Campfire',
     chatCharacterId: 'hana',
@@ -233,11 +232,7 @@ test('keeps one key for a group chat opened from any participant', () => {
 });
 
 test('keeps truncated chat sources within the size limit', () => {
-  const messages = Array.from({ length: 200 }, (value, index) => ({
-    name: 'Hana',
-    is_user: false,
-    mes: `Line ${index} ${'x'.repeat(40)}`
-  }));
+  const messages = canonicalMessages(Array.from({ length: 200 }, (value, index) => (textMessageFixture(`Line ${index} ${'x'.repeat(40)}`, { speaker: { name: 'Hana' } }))));
   const source = buildSource({
     chat: { messages },
     chatName: 'Long',
@@ -281,7 +276,7 @@ test('lists files with sizes', () => {
 
 test('stores text without avatar images and bounds oversized tool results', () => {
   const recent = [
-    { role: 'user', content: [{ type: 'text', text: `Hello.\n\n${AVATAR_NOTE}` }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] },
+    { role: 'user', content: [{ type: 'text', text: 'Hello.' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] },
     { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] },
     { role: 'tool', tool_call_id: 'call_1', content: 'x'.repeat(9000) },
     { role: 'user', content: 'Next' }
@@ -291,7 +286,7 @@ test('stores text without avatar images and bounds oversized tool results', () =
   assert.equal(requestMessages(recent)[0].content, 'Hello.');
   assert.match(stored[2].content, /truncated$/);
   assert.equal(stored[2].content.length < 9000, true);
-  const storedOnly = [{ role: 'user', content: `Hello.\n\n${AVATAR_NOTE}` }];
+  const storedOnly = [{ role: 'user', content: 'Hello.' }];
   assert.equal(requestMessages(storedOnly)[0].content, 'Hello.');
   assert.equal(storedConversation(storedOnly)[0].content, 'Hello.');
 

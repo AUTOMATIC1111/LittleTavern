@@ -5,5 +5,5 @@
   "llmRequestTypes": {
     "image-prompt": { "description": "Writes an image generation prompt from chat context or a reference image." }
   },
-  "public": ["config.js", "generation.js"]
+  "public": ["generation.js"]
 }

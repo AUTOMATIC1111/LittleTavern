@@ -122,6 +122,10 @@ export const api = {
   searchChats: (characterId, query) => request(collectionPath(characterPath(characterId, '/chats'), { search: query })),
   createChat: (characterId, payload = {}) => jsonRequest(characterPath(characterId, '/chats'), 'POST', payload),
   chat: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}`)),
+  chatDiagnostics: (characterId, chatName, ref, options = {}) => request(characterPath(
+    characterId,
+    `${options.archived ? '/archived-chats' : '/chats'}/${encodeURIComponent(chatName)}/diagnostics/${encodeURIComponent(ref)}`
+  )),
   chatData: (characterId, chatName) => request(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/data`)),
   saveChatData: (characterId, chatName, data) => jsonRequest(characterPath(characterId, `/chats/${encodeURIComponent(chatName)}/data`), 'PUT', { data }),
   saveImageMetadata: images => jsonRequest('/api/image-metadata', 'POST', { images }),

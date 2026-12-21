@@ -1,3 +1,7 @@
+import { activeSwipeOf, isCanonicalMessage } from './message-view.js';
+import { projectSwipeDisplay } from './message-projections.js';
+import { imageIdsInSwipe } from './image-references.js';
+
 const CHARS_PER_LINE = 92;
 const BASE_HEIGHT = 120;
 const LINE_HEIGHT = 23;
@@ -11,31 +15,34 @@ function textLength(value) {
 }
 
 export function messageContentLength(message) {
-  let length = textLength(message?.mes);
-  length += textLength(message?.extra?.reasoning);
-  length += textLength(message?.extra?.reasoning_content);
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-  for (const part of parts) {
-    if (!part || typeof part !== 'object') continue;
-    if (part.type === 'text' || part.type === 'reasoning') {
-      length += textLength(part.text);
-    } else if (part.type === 'tool') {
-      length += textLength(part.result);
-      length += textLength(part.display);
-      length += textLength(part.error);
+  if (!isCanonicalMessage(message)) return 0;
+  const swipe = message.swipes.find(item => item.id === message.activeSwipeId) || message.swipes[0];
+  let length = swipe ? projectSwipeDisplay(swipe).text.length : 0;
+  for (const round of Array.isArray(swipe?.rounds) ? swipe.rounds : []) {
+    for (const segment of Array.isArray(round.segments) ? round.segments : []) {
+      if (segment?.type === 'reasoning') length += textLength(segment.raw);
+    }
+    for (const tool of Array.isArray(round.tools) ? round.tools : []) {
+      length += textLength(tool.arguments);
+      length += textLength(tool.result);
+      length += textLength(tool.display);
+      length += textLength(tool.error);
+    }
+    for (const execution of Array.isArray(round.inlineExecutions) ? round.inlineExecutions : []) {
+      length += textLength(execution.display);
+      length += textLength(execution.error);
     }
   }
   return length;
 }
 
 function imageCount(message) {
-  const inline = Array.isArray(message?.extra?.images) ? message.extra.images.length : 0;
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-  let toolImages = 0;
-  for (const part of parts) {
-    if (Array.isArray(part?.images)) toolImages += part.images.length;
+  if (!isCanonicalMessage(message)) return 0;
+  const ids = imageIdsInSwipe(activeSwipeOf(message));
+  for (const image of Array.isArray(message.attachments?.images) ? message.attachments.images : []) {
+    if (typeof image?.id === 'string' && image.id) ids.add(image.id);
   }
-  return inline + toolImages;
+  return ids.size;
 }
 
 export function estimateMessageHeight(message) {

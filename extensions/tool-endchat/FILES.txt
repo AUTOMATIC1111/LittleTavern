@@ -1,2 +1,2 @@
-client.js: inline end chat tool definition, end state detection, send and swipe blocker, and end card renderer
+client.js: inline end chat tool definition, end state detection from canonical tool records, send and swipe blocker, and end card renderer
 tests/client.test.js: end state, send, and swipe blocking tests

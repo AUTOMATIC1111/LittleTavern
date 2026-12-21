@@ -1,20 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
+import { buildPrompt as buildPromptCore, buildPromptWithSegments as buildPromptWithSegmentsCore } from '../public/prompt.js';
+import { canonicalMessages,
+  messageFixture,
+  roundFixture,
+  swipeFixture,
+  swipeText,
+  textSegment,
+  textMessageFixture,
+  toolFixture,
+  userMessageFixture
+} from './support/message-fixtures.js';
+
+function buildPrompt(character, userName, messages, persona, options) {
+  return buildPromptCore(character, userName, canonicalMessages(messages), persona, options);
+}
+
+function buildPromptWithSegments(character, userName, messages, persona, options) {
+  return buildPromptWithSegmentsCore(character, userName, canonicalMessages(messages), persona, options);
+}
 import { createDefaultContext, EMPTY_CONTINUATION_PROMPT, GROUP_CHARACTERS_BLOCK_ID, GROUP_SPEAKER_BLOCK_ID, normalizeContextDocument } from '../public/context.js';
 import {
   registerSpeakerTool,
   resolveSpeaker,
   setSpeakerParticipants,
-  speakerChain,
+  speakerChain as speakerChainCore,
   speakerSegments,
   speakerToolSchema,
   splitTextOnSpeaker
 } from '../public/group-chat.js';
 import { visibleInlineToolText } from '../public/inline-tools.js';
 import { MarkdownStreamParser } from '../public/parser.js';
+import { activeSwipeOf, messageDisplayText } from '../public/message-view.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
+
+function speakerChain(messages, options) {
+  return speakerChainCore(canonicalMessages(messages), options);
+}
 import { registeredTools } from '../public/extension-core/tools.js';
 import { createAppHarness } from './support/app-harness.js';
 import { createBrowserEnvironment, jsonResponse, streamResponse } from './support/browser-environment.js';
@@ -86,9 +109,9 @@ test('registers the speaker tool with resolved participant data', async () => {
 
 test('keeps the last speaker across user messages', () => {
   const messages = [
-    { name: 'Bob', is_user: false, mes: '<speaker>Bob</speaker> Hello.' },
-    { name: 'User', is_user: true, mes: 'Hi.' },
-    { name: 'Bob', is_user: false, mes: 'Still me.' }
+    textMessageFixture('<speaker>Bob</speaker> Hello.', { speaker: { name: 'Bob' } }),
+    textMessageFixture('Hi.', { name: 'User', role: 'user' }),
+    textMessageFixture('Still me.', { speaker: { name: 'Bob' } })
   ];
   const chain = speakerChain(messages, { participants });
   assert.equal(chain[0].end.name, 'Bob');
@@ -98,12 +121,8 @@ test('keeps the last speaker across user messages', () => {
 });
 
 test('lets a speaker tag change the speaker inside a message', () => {
-  const message = {
-    name: 'Alice',
-    is_user: false,
-    mes: '<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.'
-  };
-  const parts = splitTextOnSpeaker(message.mes);
+  const message = textMessageFixture('<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.', { speaker: { name: 'Alice' } });
+  const parts = splitTextOnSpeaker(messageDisplayText(message));
   const segments = speakerSegments(parts, participants[0], participants);
   assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
   assert.deepEqual(segments.map(segment => segment.parts.map(part => part.text).join('')), ['One.', 'Two.']);
@@ -140,9 +159,9 @@ test('merges repeated speakers and drops whitespace-only lead segments', () => {
 
 test('builds group definitions and per-speaker character macros', () => {
   const messages = [
-    { name: 'Bob', is_user: false, mes: '<speaker>Bob</speaker> Hello.' },
-    { name: 'User', is_user: true, mes: 'Hi.' },
-    { name: 'Bob', is_user: false, mes: '{{char}} waves.' }
+    textMessageFixture('<speaker>Bob</speaker> Hello.', { speaker: { name: 'Bob' } }),
+    textMessageFixture('Hi.', { name: 'User', role: 'user' }),
+    textMessageFixture('{{char}} waves.', { speaker: { name: 'Bob' } })
   ];
   const group = {
     participants,
@@ -216,17 +235,7 @@ test('resolves the group macro in rendered group messages', async () => {
 });
 
 test('uses the active speaker for stored message parts', () => {
-  const messages = [{
-    name: 'Bob',
-    is_user: false,
-    mes: '{{char}} waves.',
-    extra: {
-      parts: [
-        { type: 'tool', inline: true, name: 'speaker', arguments: '{"name":"Bob"}' },
-        { type: 'text', text: '{{char}} waves.' }
-      ]
-    }
-  }];
+  const messages = [textMessageFixture('{{char}} waves.', { speaker: { name: 'Bob' } })];
   const group = {
     participants,
     primaryId: 'alice',
@@ -264,12 +273,7 @@ test('splits a group app message into speaker segments', async () => {
       bob: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null },
       cara: { id: 'cara', name: 'Cara', hasAvatar: false, avatarUrl: null }
     };
-    app.messages = [{
-      name: 'Alice',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.'
-    }];
+    app.messages = [textMessageFixture('<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.', { speaker: { name: 'Alice' } })];
     const segments = app.messageSegments(app.messages[0], 0);
     assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
     assert.equal(segments[0].isLast, false);
@@ -307,12 +311,7 @@ test('drops deleted group members so speaker names resolve to the live character
     await app.ensureGroupCards();
     assert.deepEqual(app.groupParticipants.map(participant => participant.id), ['sophie', 'Nina']);
 
-    app.messages = [{
-      name: 'Nina (orig)',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Nina</speaker> Hello.'
-    }];
+    app.messages = [textMessageFixture('<speaker>Nina</speaker> Hello.', { speaker: { name: 'Nina (orig)' } })];
     const [segment] = app.messageSegments(app.messages[0], 0);
     assert.equal(segment.speaker.id, 'Nina');
     assert.equal(app.segmentAvatarUrl(segment), '/api/characters/Nina/avatar');
@@ -336,18 +335,7 @@ test('splits stored text speaker tags without inline tool parts', async () => {
     app.groupCards = Object.fromEntries(
       participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
     );
-    app.messages = [{
-      name: 'Alice',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Bob</speaker> Bob speaks.',
-      extra: {
-        parts: [
-          { type: 'text', text: '<speaker>Bob</speaker> Bob speaks.' },
-          { type: 'tool', inline: false, hidden: true, name: 'note', arguments: '', result: '', display: '', error: '' }
-        ]
-      }
-    }];
+    app.messages = [textMessageFixture('<speaker>Bob</speaker> Bob speaks.', { speaker: { name: 'Bob' } })];
 
     const display = app.messageDisplayParts(app.messages[0]);
     assert.ok(display.some(part => part.type === 'tool' && part.name === 'speaker'));
@@ -376,20 +364,7 @@ test('keeps hidden stored speaker parts so portraits follow each speaker', async
       bob: { id: 'bob', name: 'Bob', hasAvatar: true, avatarUrl: '/bob.png' },
       cara: { id: 'cara', name: 'Cara', hasAvatar: false, avatarUrl: null }
     };
-    app.messages = [{
-      name: 'Alice',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.',
-      extra: {
-        parts: [
-          { type: 'text', text: '<speaker>Alice</speaker> One. ' },
-          { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Alice"}' },
-          { type: 'text', text: '<speaker>Bob</speaker> Two.' },
-          { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Bob"}' }
-        ]
-      }
-    }];
+    app.messages = [textMessageFixture('<speaker>Alice</speaker> One. <speaker>Bob</speaker> Two.', { speaker: { name: 'Alice' } })];
 
     const segments = app.messageSegments(app.messages[0], 0);
     assert.deepEqual(segments.map(segment => segment.speaker.name), ['Alice', 'Bob']);
@@ -415,24 +390,8 @@ test('does not let the stored speaker override text before the first speaker tag
       participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }])
     );
     app.messages = [
-      {
-        name: 'Alice',
-        is_user: false,
-        is_system: false,
-        mes: 'Alice was here.',
-        swipes: ['Alice was here.'],
-        swipe_id: 0,
-        swipe_info: [{ extra: { speaker: { id: 'alice', name: 'Alice' } } }]
-      },
-      {
-        name: 'Bob',
-        is_user: false,
-        is_system: false,
-        mes: 'Alice waves. <speaker>Bob</speaker> Hi.',
-        swipes: ['Alice waves. <speaker>Bob</speaker> Hi.'],
-        swipe_id: 0,
-        swipe_info: [{ extra: { speaker: { id: 'bob', name: 'Bob' } } }]
-      }
+      textMessageFixture('Alice was here.', { speaker: { id: 'alice', name: 'Alice' } }),
+      textMessageFixture('Alice waves. <speaker>Bob</speaker> Hi.', { speaker: { id: 'bob', name: 'Bob' } })
     ];
 
     const chain = app.messageSpeakerChain;
@@ -457,12 +416,7 @@ test('splits speaker tags into visual segments in single-character chats', async
     const app = prepareChat(harness);
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
     app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: 'Hello there. <speaker>Aaa</speaker> How are you?'
-    }];
+    app.messages = [textMessageFixture('Hello there. <speaker>Aaa</speaker> How are you?', { speaker: { name: 'Iris' } })];
     const segments = app.messageSegments(app.messages[0], 0);
     assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Aaa']);
     assert.equal(segments[0].speaker.id, 'iris');
@@ -470,7 +424,7 @@ test('splits speaker tags into visual segments in single-character chats', async
     assert.equal(segments[0].isLast, false);
     assert.equal(segments[1].isLast, true);
     assert.deepEqual(
-      segments.map(segment => segment.message.mes),
+      segments.map(segment => segment.parts.filter(part => part.type === 'text').map(part => part.text).join('').trim()),
       ['Hello there.', 'How are you?']
     );
     assert.equal(app.segmentIsPrimary(segments[1]), false);
@@ -484,12 +438,7 @@ test('keeps untagged single-character messages as one legacy segment', async () 
   const harness = createAppHarness({ mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: 'Just talking.'
-    }];
+    app.messages = [textMessageFixture('Just talking.', { speaker: { name: 'Iris' } })];
     const segments = app.messageSegments(app.messages[0], 0);
     assert.equal(segments.length, 1);
     assert.equal(segments[0].speaker, null);
@@ -507,12 +456,7 @@ test('resolves a tag matching the character name to the character in single-char
     const app = prepareChat(harness);
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: true, avatarUrl: '/iris.png' };
     app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.', hasAvatar: true, avatarUrl: '/iris.png' };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Iris</speaker> Speaking as myself.'
-    }];
+    app.messages = [textMessageFixture('<speaker>Iris</speaker> Speaking as myself.', { speaker: { name: 'Iris' } })];
     const segments = app.messageSegments(app.messages[0], 0);
     assert.equal(segments.length, 1);
     assert.equal(segments[0].speaker.id, 'iris');
@@ -536,9 +480,8 @@ test('pins the stored speaker to the character while live segments show the tag'
     app.appendStreamingText('<speaker>Aaa</speaker> Hello.');
     const live = app.streamingSpeakerSegments.find(segment => segment.parts.length > 0);
     assert.equal(live.speaker.name, 'Aaa');
-    const snapshot = app.generationSnapshot();
-    assert.equal(snapshot.speaker.id, 'iris');
-    assert.equal(snapshot.speaker.name, 'Iris');
+    assert.equal(app.draftSpeaker.id, 'iris');
+    assert.equal(app.draftSpeaker.name, 'Iris');
   } finally {
     await harness.dispose();
   }
@@ -563,18 +506,7 @@ test('reads speaker parts even when stored after their text tag', async () => {
       alice: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null },
       bob: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }
     };
-    app.messages = [{
-      name: 'Bob',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Bob</speaker>Hello.',
-      extra: {
-        parts: [
-          { type: 'text', text: '<speaker>Bob</speaker>Hello.' },
-          { type: 'tool', inline: true, name: 'speaker', arguments: '{"name":"Bob"}' }
-        ]
-      }
-    }];
+    app.messages = [textMessageFixture('<speaker>Bob</speaker>Hello.', { speaker: { name: 'Bob' } })];
     const segments = app.messageSegments(app.messages[0], 0);
     assert.equal(segments.length, 1);
     assert.equal(segments[0].speaker.name, 'Bob');
@@ -606,10 +538,13 @@ test('ignores ghosted messages for speaker flow in prompts and rendering', async
     bob: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }
   };
   app.messages = [
-    { name: 'Alice', is_user: false, is_system: false, mes: '<speaker>Alice</speaker> One.' },
-    { name: 'Bob', is_user: false, is_system: false, mes: '<speaker>Bob</speaker> Two.', extra: { ghosted: true } },
-    { name: 'Master', is_user: true, is_system: false, mes: 'Hi.' },
-    { name: 'Bob', is_user: false, is_system: false, mes: '{{char}} continues.' }
+    messageFixture({ swipes: [{ speaker: { id: 'alice', name: 'Alice' }, rounds: [{ segments: [textSegment('<speaker>Alice</speaker> One.')] }] }] }),
+    messageFixture({
+      swipes: [{ speaker: { id: 'bob', name: 'Bob' }, rounds: [{ segments: [textSegment('<speaker>Bob</speaker> Two.')] }] }],
+      extensions: { 'message-ghost': { ghosted: true } }
+    }),
+    userMessageFixture('Hi.', { name: 'Master' }),
+    messageFixture({ name: 'Bob', swipes: [{ rounds: [{ segments: [textSegment('{{char}} continues.')] }] }] })
   ];
   const handle = await setupExtension(harness, 'message-ghost', { name: 'Message Ghost' });
   try {
@@ -657,20 +592,12 @@ test('adds a character through the group endpoint and merges greetings', async (
     app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
     app.chatHeader = { chat_metadata: {} };
     app.groupAddMode = true;
-    app.messages = [{
-      name: 'Alice',
-      is_user: false,
-      is_system: false,
-      mes: 'Alice says hi.',
-      swipes: ['Alice says hi.'],
-      swipe_id: 0,
-      swipe_info: [{ extra: { speaker: { id: 'alice', name: 'Alice' } } }]
-    }];
+    app.messages = [textMessageFixture('Alice says hi.', { speaker: { id: 'alice', name: 'Alice' } })];
     await app.addGroupCharacter({ id: 'bob', name: 'Bob', hasCard: true, hasAvatar: false, avatarUrl: null });
     assert.equal(app.isGroupChat, true);
     assert.deepEqual(app.groupParticipants.map(item => item.id), ['alice', 'bob']);
     assert.equal(app.messages[0].swipes.length, 2);
-    assert.deepEqual(app.messages[0].swipe_info[1].extra.speaker, { id: 'bob', name: 'Bob' });
+    assert.deepEqual(app.messages[0].swipes[1].speaker, { id: 'bob', name: 'Bob' });
     assert.equal(saved.messages[0].swipes.length, 2);
     assert.equal(app.chatRevision, 'r3');
   } finally {
@@ -712,9 +639,9 @@ test('persists the first greeting when adding a participant to an empty group ch
     app.messages = [];
     await app.addGroupCharacter({ id: 'bob', name: 'Bob', hasCard: true, hasAvatar: false, avatarUrl: null });
     assert.equal(app.messages.length, 1);
-    assert.deepEqual([...app.messages[0].swipes], ['Bob says hi.', 'Bob again.']);
+    assert.deepEqual([0, 1].map(index => swipeText(app.messages[0], index)), ['Bob says hi.', 'Bob again.']);
     assert.ok(saved);
-    assert.deepEqual(saved.messages[0].swipes, ['Bob says hi.', 'Bob again.']);
+    assert.deepEqual([0, 1].map(index => swipeText(saved.messages[0], index)), ['Bob says hi.', 'Bob again.']);
   } finally {
     await harness.dispose();
   }
@@ -747,15 +674,15 @@ test('generates in a group with the current speaker and group definitions', asyn
     };
     app.groupCards = {};
     app.messages = [
-      { name: 'Bob', is_user: false, mes: '<speaker>Bob</speaker> Bob was here.' },
-      { name: 'Master', is_user: true, mes: 'Hello.' }
+      textMessageFixture('<speaker>Bob</speaker> Bob was here.', { speaker: { name: 'Bob' } }),
+      textMessageFixture('Hello.', { name: 'Master', role: 'user' })
     ];
     await app.generateReply();
     await harness.settle();
     assert.equal(app.error, '');
     assert.equal(app.messages.length, 3);
-    assert.equal(app.messages[2].name, 'Bob');
-    assert.equal(app.messages[2].mes, '<speaker>Bob</speaker> Bob answers.');
+    assert.equal(activeSwipeOf(app.messages[2]).speaker.name, 'Bob');
+    assert.equal(messageDisplayText(app.messages[2]), '<speaker>Bob</speaker> Bob answers.');
     const request = harness.request('POST', '/api/generate');
     const systemText = request.json.messages.map(message => typeof message.content === 'string' ? message.content : '').join('\n');
     assert.ok(systemText.includes('This is a group chat'));
@@ -793,15 +720,15 @@ test('records the first speaking character when the reply starts with a speaker 
     };
     app.groupCards = {};
     app.messages = [
-      { name: 'Alice', is_user: false, mes: 'Alice was here.' },
-      { name: 'Master', is_user: true, mes: 'Hello.' }
+      textMessageFixture('Alice was here.', { speaker: { name: 'Alice' } }),
+      textMessageFixture('Hello.', { name: 'Master', role: 'user' })
     ];
     await app.generateReply();
     await harness.settle();
     assert.equal(app.error, '');
     assert.equal(app.messages.length, 3);
-    assert.equal(app.messages[2].name, 'Bob');
-    assert.deepEqual(app.messages[2].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
+    assert.equal(activeSwipeOf(app.messages[2]).speaker.name, 'Bob');
+    assert.deepEqual(activeSwipeOf(app.messages[2]).speaker, { id: 'bob', name: 'Bob' });
   } finally {
     await harness.dispose();
   }
@@ -835,15 +762,15 @@ test('records the switched speaker when reasoning precedes the reply', async () 
     };
     app.groupCards = {};
     app.messages = [
-      { name: 'Alice', is_user: false, mes: 'Alice was here.' },
-      { name: 'Master', is_user: true, mes: 'Hello.' }
+      textMessageFixture('Alice was here.', { speaker: { name: 'Alice' } }),
+      textMessageFixture('Hello.', { name: 'Master', role: 'user' })
     ];
     await app.generateReply();
     await harness.settle();
     assert.equal(app.error, '');
     assert.equal(app.messages.length, 3);
-    assert.equal(app.messages[2].name, 'Bob');
-    assert.deepEqual(app.messages[2].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
+    assert.equal(activeSwipeOf(app.messages[2]).speaker.name, 'Bob');
+    assert.deepEqual(activeSwipeOf(app.messages[2]).speaker, { id: 'bob', name: 'Bob' });
   } finally {
     await harness.dispose();
   }
@@ -866,7 +793,7 @@ test('selecting a group participant auto-opens the group chat from the owner', a
       }
     },
     revision: 'r1',
-    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    messages: [textMessageFixture('Hello.', { speaker: { name: 'Alice' } })],
     imageMetadata: {},
     warnings: []
   }));
@@ -883,7 +810,7 @@ test('selecting a group participant auto-opens the group chat from the owner', a
     app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
     app.selectedChat = { characterId: 'alice', characterName: 'Alice', name: 'tavern' };
     app.chatHeader = { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } };
-    app.messages = [{ name: 'Alice', is_user: false, mes: 'Hello.' }];
+    app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Alice' } })];
     await app.selectCharacter({ id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }, true);
     assert.equal(app.selectedCharacter.id, 'bob');
     assert.equal(app.isGroupChat, true);
@@ -915,33 +842,24 @@ test('edits a group opening message without turning its text into stored parts',
     iris: { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null },
     bob: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null }
   };
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    mes: 'Opening.',
-    extra: {},
-    swipes: ['Opening.'],
-    swipe_id: 0,
-    swipe_info: [{ extra: { speaker: { id: 'iris', name: 'Iris' } } }]
-  }];
+  app.messages = [textMessageFixture('Opening.', { speaker: { id: 'iris', name: 'Iris' } })];
   const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
   try {
     const segment = app.messageSegments(app.messages[0], 0)[0];
-    assert.equal(segment.message.extra.parts, undefined);
-    assert.equal(segment.message.mes, 'Opening.');
+    assert.equal(activeSwipeOf(app.messages[0]).rounds[0].segments.length, 1);
+    assert.equal(messageDisplayText(segment.message), 'Opening.');
 
     const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
     edit.methods.edit.call({ index: 0 });
     const body = messageBodyRenderers.find(item => item.id === 'message-editing.body').component;
-    body.methods.onInput.call({ hasPart: false }, { target: { value: 'Edited opening.' } });
+    body.methods.onBlockInput.call({}, { key: '0' }, { target: { value: 'Edited opening.' } });
     edit.methods.save.call({ index: 0 });
     await harness.settle();
     await harness.settle();
 
-    assert.equal(app.messages[0].mes, 'Edited opening.');
-    assert.equal(app.messages[0].swipes[0], 'Edited opening.');
-    assert.deepEqual(app.messages[0].swipe_info[0].extra.speaker, { id: 'iris', name: 'Iris' });
+    assert.equal(messageDisplayText(app.messages[0]), 'Edited opening.');
+    assert.equal(swipeText(app.messages[0], 0), 'Edited opening.');
+    assert.deepEqual(activeSwipeOf(app.messages[0]).speaker, { id: 'iris', name: 'Iris' });
   } finally {
     await handle.close();
     await harness.dispose();
@@ -949,7 +867,7 @@ test('edits a group opening message without turning its text into stored parts',
 });
 
 
-test('streaming speaker cleanup keeps the rendered text stable', async () => {
+test('streaming speaker cleanup keeps rendered text stable in the view layer', async () => {
   const unregister = registerSpeakerTool();
   setSpeakerParticipants(participants);
   const harness = createAppHarness({ mount: false });
@@ -959,14 +877,23 @@ test('streaming speaker cleanup keeps the rendered text stable', async () => {
     app.appendStreamingText('Hello\n\n');
     app.appendStreamingText('<speaker>Bob</speaker>');
     app.appendStreamingText('\n\nWorld');
-    const part = app.streamingParts[0];
-    const expected = new MarkdownStreamParser({
+    assert.equal(app.streamingParts[0].blocks, undefined);
+    assert.equal(app.streamingParts[0].draft, undefined);
+    const rendered = app.streamingSpeakerSegments
+      .flatMap(segment => segment.parts)
+      .filter(part => part.type === 'text');
+    assert.deepEqual(rendered.map(part => part.text), ['Hello', 'World']);
+    const settings = {
       images: app.uiSettings.allowImages,
       html: app.uiSettings.renderChatHtml,
       imageMetadata: app.remoteImageMetadata
-    }).feed('Hello\nWorld');
-    assert.deepEqual(part.blocks, expected.newHtmlLines);
-    assert.equal(part.draft, expected.currentLineHtml);
+    };
+    const hello = new MarkdownStreamParser(settings).feed('Hello');
+    const world = new MarkdownStreamParser(settings).feed('World');
+    assert.deepEqual(rendered[0].blocks, hello.newHtmlLines);
+    assert.equal(rendered[0].draft, hello.currentLineHtml);
+    assert.deepEqual(rendered[1].blocks, world.newHtmlLines);
+    assert.equal(rendered[1].draft, world.currentLineHtml);
   } finally {
     await harness.dispose();
     unregister();
@@ -1212,7 +1139,7 @@ test('keeps leading reasoning with the first speaking character while streaming'
     assert.equal(segments[0].speaker.name, 'Bob');
     assert.ok(segments[0].parts.some(part => part.type === 'reasoning'));
     assert.ok(segments[0].parts.some(part => part.type === 'text'));
-    assert.equal(app.generationSnapshot().speaker.name, 'Bob');
+    assert.equal(app.draftSpeaker.name, 'Alice');
   } finally {
     await harness.dispose();
     unregister();
@@ -1376,15 +1303,21 @@ test('uses live speaker segments while a swipe streams', async () => {
       }
     };
     app.groupCards = Object.fromEntries(participants.map(participant => [participant.id, { ...participant, hasAvatar: false, avatarUrl: null }]));
-    app.messages = [{
-      name: 'Alice',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>Alice</speaker>One. <speaker>Bob</speaker>Two.',
-      swipes: ['<speaker>Alice</speaker>One. <speaker>Bob</speaker>Two.', 'Old swipe.'],
-      swipe_id: 0,
-      swipe_info: [{ extra: {} }, { extra: {} }]
-    }];
+    app.messages = [messageFixture({
+      activeSwipeId: 'sw_alice',
+      swipes: [
+        swipeFixture({
+          id: 'sw_alice',
+          speaker: { name: 'Alice' },
+          rounds: [roundFixture({ segments: [textSegment('<speaker>Alice</speaker>One. <speaker>Bob</speaker>Two.')] })]
+        }),
+        swipeFixture({
+          id: 'sw_bob',
+          speaker: { name: 'Alice' },
+          rounds: [roundFixture({ segments: [textSegment('Old swipe.')] })]
+        })
+      ]
+    })];
     app.swipeTargetIndex = 0;
     app.resetStreamState();
     app.swipeTargetIndex = 0;
@@ -1421,9 +1354,9 @@ test('uses renamed character names while resolving older speaker tags', async ()
       bob: { id: 'bob', name: 'Robert', hasAvatar: false, avatarUrl: null }
     };
     app.messages = [
-      { name: 'Robert', is_user: false, is_system: false, mes: '<speaker>Bob</speaker> One.' },
-      { name: 'Master', is_user: true, is_system: false, mes: 'Hi.' },
-      { name: 'Robert', is_user: false, is_system: false, mes: '{{char}} continues.' }
+      textMessageFixture('<speaker>Bob</speaker> One.', { speaker: { name: 'Robert' } }),
+      textMessageFixture('Hi.', { name: 'Master', role: 'user' }),
+      textMessageFixture('{{char}} continues.', { speaker: { name: 'Robert' } })
     ];
     assert.equal(app.messageSpeakerChain[0].end.name, 'Robert');
     const segments = app.messageSegments(app.messages[0], 0);
@@ -1439,7 +1372,7 @@ test('uses renamed character names while resolving older speaker tags', async ()
 });
 
 test('renders the group characters block with every character and its item wrapper', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const cards = {
     alice: { id: 'alice', name: 'Alice', description: 'The host.' },
     bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
@@ -1472,7 +1405,7 @@ test('renders the group characters block with every character and its item wrapp
 });
 
 test('merges adjacent group definitions into one system message', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const cards = {
     alice: { id: 'alice', name: 'Alice', description: 'The host.' },
     bob: { id: 'bob', name: 'Bob', description: 'The guest.' }
@@ -1488,7 +1421,7 @@ test('merges adjacent group definitions into one system message', () => {
     lorebookMessage: { before: '', after: '', role: 'system' },
     blocks: [
       { id: 'identity', kind: 'text', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: 'Identity.' },
-      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', after: '', text: '', itemBefore: '', itemAfter: '' },
+      { id: GROUP_CHARACTERS_BLOCK_ID, kind: GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', label: '', field: '', after: '', text: '' },
       { id: 'chat', kind: 'chat', enabled: true, role: 'system', field: '', before: '', after: '', label: '', text: '' },
       { id: 'input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', label: '', text: '' }
     ],
@@ -1504,7 +1437,7 @@ test('merges adjacent group definitions into one system message', () => {
 });
 
 test('honors enabled, disabled, and deleted character blocks in group definitions', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const cards = {
     alice: {
       id: 'alice',
@@ -1544,8 +1477,8 @@ test('honors enabled, disabled, and deleted character blocks in group definition
 
 test('renders group post-history instructions at their block instead of in definitions', () => {
   const messages = [
-    { name: 'Alice', is_user: false, mes: 'Hello.' },
-    { name: 'Master', is_user: true, mes: 'Hi.' }
+    textMessageFixture('Hello.', { speaker: { name: 'Alice' } }),
+    textMessageFixture('Hi.', { name: 'Master', role: 'user' })
   ];
   const cards = {
     alice: { id: 'alice', name: 'Alice', description: 'The host.', post_history_instructions: 'Stay as Alice.' },
@@ -1578,7 +1511,7 @@ test('renders group post-history instructions at their block instead of in defin
 });
 
 test('uses the default group preamble as the characters block before text and an empty text suppresses it', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const build = before => {
     const layout = {
       systemMessage: { before: '', after: '' },
@@ -1610,7 +1543,7 @@ test('uses the default group preamble as the characters block before text and an
 
 test('renders the group characters before text and current speaker at their block positions', () => {
   const messages = [
-    { name: 'Master', is_user: true, mes: 'Hi.' }
+    textMessageFixture('Hi.', { name: 'Master', role: 'user' })
   ];
   const group = {
     participants,
@@ -1639,7 +1572,7 @@ test('renders the group characters before text and current speaker at their bloc
 });
 
 test('appends the current speaker when its block is missing and skips group blocks outside group chats', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const group = {
     participants,
     primaryId: 'alice',
@@ -1674,7 +1607,7 @@ test('appends the current speaker when its block is missing and skips group bloc
 });
 
 test('falls back to the group characters right before chat history when they are missing', () => {
-  const messages = [{ name: 'Master', is_user: true, mes: 'Hi.' }];
+  const messages = [textMessageFixture('Hi.', { name: 'Master', role: 'user' })];
   const group = {
     participants,
     primaryId: 'alice',
@@ -1732,8 +1665,8 @@ test('uses editable group prompt overrides and wrapper settings', async () => {
     groupCharacters.role = 'user';
     app.contextDoc.blocks.find(block => block.kind === GROUP_SPEAKER_BLOCK_ID).text = 'Next speaker: {{speaker}}.';
     app.messages = [
-      { name: 'Bob', is_user: false, mes: '<speaker>Bob</speaker> Bob was here.' },
-      { name: 'Master', is_user: true, mes: 'Hi.' }
+      textMessageFixture('<speaker>Bob</speaker> Bob was here.', { speaker: { name: 'Bob' } }),
+      textMessageFixture('Hi.', { name: 'Master', role: 'user' })
     ];
     const built = await app.assemblePrompt({ mode: 'generation' });
     const text = built.messages.map(message => message.content).join('\n');
@@ -1773,11 +1706,12 @@ test('empty reply after ghosting continues from the last visible message', async
     { type: 'done', finishReason: 'stop' }
   ]));
   const harness = createAppHarness({ environment: env, mount: false });
+  const ghost = await setupExtension(harness, 'message-ghost', { name: 'Message Ghost' });
   try {
     const app = prepareChat(harness);
     app.messages = [
-      { name: 'Master', is_user: true, is_system: false, mes: 'Hi.' },
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Hidden.', extra: { ghosted: true } }
+      textMessageFixture('Hi.', { name: 'Master', role: 'user' }),
+      textMessageFixture('Hidden.', { speaker: { name: 'Iris' }, extensions: { 'message-ghost': { ghosted: true } } })
     ];
     app.draftMessage = '';
     await app.sendMessage();
@@ -1787,6 +1721,7 @@ test('empty reply after ghosting continues from the last visible message', async
     assert.ok(!request.json.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
     assert.ok(request.json.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.endsWith('Hi.')));
   } finally {
+    await ghost.close();
     await harness.dispose();
   }
 });
@@ -1794,17 +1729,19 @@ test('empty reply after ghosting continues from the last visible message', async
 
 test('context view ignores ghosted messages when deciding continuation', async () => {
   const harness = createAppHarness({ mount: false });
+  const ghost = await setupExtension(harness, 'message-ghost', { name: 'Message Ghost' });
   try {
     const app = prepareChat(harness);
     app.messages = [
-      { name: 'Master', is_user: true, is_system: false, mes: 'Hi.' },
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Hidden.', extra: { ghosted: true } },
-      { name: 'Iris', is_user: false, is_system: false, mes: 'New reply.' }
+      textMessageFixture('Hi.', { name: 'Master', role: 'user' }),
+      textMessageFixture('Hidden.', { speaker: { name: 'Iris' }, extensions: { 'message-ghost': { ghosted: true } } }),
+      textMessageFixture('New reply.', { speaker: { name: 'Iris' } })
     ];
     const context = await app.extensionBuildMessageContext(2);
     assert.ok(!context.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
     assert.ok(context.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.endsWith('Hi.')));
   } finally {
+    await ghost.close();
     await harness.dispose();
   }
 });
@@ -1814,13 +1751,15 @@ test('context view trusts an explicit continuation decision', async () => {
   try {
     const app = prepareChat(harness);
     app.messages = [
-      { name: 'Iris', is_user: false, is_system: false, mes: 'One.' },
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Two.', extra: { continuation: false } }
+      messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('One.')] }], generation: { continuation: false } }] }),
+      messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Two.')] }], generation: { continuation: false } }] })
     ];
     const context = await app.extensionBuildMessageContext(1);
     assert.ok(!context.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
 
-    app.messages[1].extra.continuation = true;
+    const continuedMessage = JSON.parse(JSON.stringify(app.messages[1]));
+    continuedMessage.swipes[0].generation.continuation = true;
+    app.messages = [app.messages[0], continuedMessage];
     const continued = await app.extensionBuildMessageContext(1);
     assert.ok(continued.messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT));
   } finally {
@@ -1837,7 +1776,7 @@ test('opens a participant group chat without switching away from the viewing par
       }
     },
     revision: 'r1',
-    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    messages: [textMessageFixture('Hello.', { speaker: { name: 'Alice' } })],
     imageMetadata: {},
     warnings: []
   }));
@@ -1894,21 +1833,21 @@ test('removing the viewing participant switches to the group owner', async () =>
     app.chatHeader = {
       chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } }
     };
-    let switched = null;
+    let loadedCharacter = '';
     app.characterById = async id => (id === 'alice'
       ? { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null }
       : null);
-    app.selectCharacter = async (character, openFirst, options) => {
-      switched = { characterId: character.id, openFirst, options };
+    app.loadChats = async character => {
+      loadedCharacter = character.id;
+      app.chats = [];
     };
+    app.loadCharacterEditor = async () => {};
 
     await app.removeGroupCharacter({ id: 'bob', name: 'Bob' });
 
-    assert.deepEqual(switched, {
-      characterId: 'alice',
-      openFirst: false,
-      options: { chatName: 'tavern', keepEmpty: true }
-    });
+    assert.equal(loadedCharacter, 'alice');
+    assert.equal(app.selectedCharacter.id, 'alice');
+    assert.equal(app.selectedChat, null);
   } finally {
     await harness.dispose();
   }
@@ -2046,26 +1985,6 @@ test('the group owner cannot remove itself through the participant action', asyn
   }
 });
 
-test('records the initial speaker in the first swipe info', async () => {
-  const harness = createAppHarness({ mount: false });
-  try {
-    const app = harness.app;
-    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
-    app.messages = [];
-    app.finalizeAssistantMessage({
-      text: 'Bob speaks.',
-      reasoning: '',
-      startedAt: '2026-01-01T00:00:00.000Z',
-      finishedAt: '2026-01-01T00:00:01.000Z',
-      parts: [],
-      speaker: { id: 'bob', name: 'Bob' }
-    });
-    assert.deepEqual(app.messages[0].swipe_info[0].extra.speaker, { id: 'bob', name: 'Bob' });
-  } finally {
-    await harness.dispose();
-  }
-});
-
 test('resolves character and user macro speaker tags in one message', () => {
   const parts = splitTextOnSpeaker('<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.');
   const segments = speakerSegments(parts, { id: 'iris', name: 'Iris' }, [], {
@@ -2083,8 +2002,8 @@ test('resolves character and user macro speaker tags in one message', () => {
 
 test('keeps user speaker tags out of the group speaker chain', () => {
   const messages = [
-    { name: 'Alice', is_user: false, mes: '<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.' },
-    { name: 'Alice', is_user: false, mes: '<speaker>{{user}}</speaker> Four.' }
+    textMessageFixture('<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.', { speaker: { name: 'Alice' } }),
+    textMessageFixture('<speaker>{{user}}</speaker> Four.', { speaker: { name: 'Alice' } })
   ];
   const chain = speakerChain(messages, {
     participants,
@@ -2097,12 +2016,33 @@ test('keeps user speaker tags out of the group speaker chain', () => {
   assert.equal(chain[1].end.name, 'Alice');
 });
 
+test('ignores speaker tags inside display-hidden inline tags in the group speaker chain', () => {
+  const raw = '<speaker>Alice</speaker>One. <artifact><speaker>Bob</speaker></artifact>';
+  const open = raw.indexOf('<artifact>');
+  const message = messageFixture({
+    id: 'msg_hidden_speaker',
+    swipes: [{
+      id: 'sw_hidden_speaker',
+      speaker: { id: 'alice', name: 'Alice' },
+      rounds: [{
+        segments: [textSegment(raw, { id: 'seg_hidden_speaker' })],
+        inlineExecutions: [{
+          id: 'ie_hidden_speaker',
+          name: 'artifact',
+          arguments: { content: 'x' },
+          anchor: { start: { segmentId: 'seg_hidden_speaker', offset: open }, end: { segmentId: 'seg_hidden_speaker', offset: raw.length } },
+          stripFromDisplay: true
+        }]
+      }]
+    }]
+  });
+  const chain = speakerChain([message], { participants, initialSpeaker: participants[0] });
+  assert.equal(chain[0].end.name, 'Alice');
+  assert.equal(chain[0].speakers.some(speaker => speaker.name === 'Bob'), false);
+});
+
 test('sends macro speaker blocks as alternating prompt roles', () => {
-  const messages = [{
-    name: 'Iris',
-    is_user: false,
-    mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> {{char}} again.'
-  }];
+  const messages = [textMessageFixture('<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> {{char}} again.', { speaker: { name: 'Iris' } })];
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages);
   assert.deepEqual(prompt.slice(1), [
     { role: 'assistant', content: 'Hello.' },
@@ -2112,11 +2052,7 @@ test('sends macro speaker blocks as alternating prompt roles', () => {
 });
 
 test('resolves macro speaker roles in group prompts', () => {
-  const messages = [{
-    name: 'Alice',
-    is_user: false,
-    mes: '<speaker>{{char}}</speaker> Hello. <speaker>{{user}}</speaker> Hi.'
-  }];
+  const messages = [textMessageFixture('<speaker>{{char}}</speaker> Hello. <speaker>{{user}}</speaker> Hi.', { speaker: { name: 'Alice' } })];
   const group = {
     participants,
     primaryId: 'alice',
@@ -2140,11 +2076,7 @@ test('resolves macro speaker roles in group prompts', () => {
 });
 
 test('preserves explicit character speaker tags in group chat prompts', () => {
-  const messages = [{
-    name: 'Alice',
-    is_user: false,
-    mes: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.'
-  }];
+  const messages = [textMessageFixture('<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.', { speaker: { name: 'Alice' } })];
   const group = {
     participants,
     primaryId: 'alice',
@@ -2161,17 +2093,9 @@ test('preserves explicit character speaker tags in group chat prompts', () => {
     '<speaker>Bob</speaker>\nSecond line.'
   ]);
 
-  const stored = buildPromptWithSegments({ name: 'Alice' }, 'Master', [{
-    name: 'Alice',
-    is_user: false,
-    mes: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.',
-    extra: {
-      parts: [
-        { type: 'text', text: '<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.' },
-        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"Bob"}' }
-      ]
-    }
-  }], null, { group, merge: KEEP_MERGE });
+  const stored = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
+    textMessageFixture('<speaker>Alice</speaker>\nFirst line.\n\n<speaker>Bob</speaker>\nSecond line.', { speaker: { name: 'Alice' } })
+  ], null, { group, merge: KEEP_MERGE });
   const storedAssistant = stored.messages.filter(message => message.role === 'assistant').map(message => message.content);
   assert.deepEqual(storedAssistant, [
     '<speaker>Alice</speaker>\nFirst line.',
@@ -2187,12 +2111,7 @@ test('renders macro user turns in a greeting and prompts them as user roles', as
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
     app.personas = [{ id: 'p1', name: 'Master', hasAvatar: true, avatarUrl: '/master.png' }];
     app.uiSettings = { ...app.uiSettings, personaId: 'p1' };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> Again.'
-    }];
+    app.messages = [textMessageFixture('<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.\n\n<speaker>{{char}}</speaker> Again.', { speaker: { name: 'Iris' } })];
 
     const segments = app.messageSegments(app.messages[0], 0);
     assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master', 'Iris']);
@@ -2216,12 +2135,7 @@ test('keeps a greeting that ends on a user turn as the last user role', async ()
     const app = prepareChat(harness);
     app.contextDoc = normalizeContextDocument({ blocks: [{ kind: 'chat', enabled: true }, { kind: 'input', enabled: true, role: 'user' }] });
     app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: '<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.'
-    }];
+    app.messages = [textMessageFixture('<speaker>{{char}}</speaker> Hello.\n\n<speaker>{{user}}</speaker> Hi.', { speaker: { name: 'Iris' } })];
 
     assert.equal(app.messageSpeakerChain[0].end.name, 'Iris');
     const built = await app.assemblePrompt({ mode: 'generation' });
@@ -2233,26 +2147,16 @@ test('keeps a greeting that ends on a user turn as the last user role', async ()
   }
 });
 
-test('splits macro user speaker parts in stored prompt parts', () => {
-  const messages = [{
-    name: 'Iris',
-    is_user: false,
-    mes: 'Hello. Hi.',
-    extra: {
-      parts: [
-        { type: 'text', text: '<speaker>{{char}}</speaker> Hello. ' },
-        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"{{user}}"}' },
-        { type: 'text', text: 'Hi.' }
-      ]
-    }
-  }];
+test('splits macro user speaker turns in prompt parts', () => {
+  const messages = [messageFixture({
+    swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('<speaker>{{char}}</speaker> Hello. <speaker>{{user}}</speaker> Hi.')] }] }]
+  })];
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages);
   assert.deepEqual(prompt.slice(1), [
     { role: 'assistant', content: 'Hello.' },
     { role: 'user', content: 'Hi.' }
   ]);
 });
-
 test('resolves speaker macro tags case-insensitively', () => {
   const parts = splitTextOnSpeaker('<speaker>{{Char}}</speaker> One. <speaker>{{USER}}</speaker> Two.');
   const segments = speakerSegments(parts, { id: 'iris', name: 'Iris' }, [], {
@@ -2265,7 +2169,7 @@ test('resolves speaker macro tags case-insensitively', () => {
 });
 
 test('resolves the character macro to the message character in a group greeting', () => {
-  const messages = [{ name: 'Bob', is_user: false, mes: '<speaker>{{char}}</speaker> Bob here.' }];
+  const messages = [textMessageFixture('<speaker>{{char}}</speaker> Bob here.', { speaker: { name: 'Bob' } })];
   const chain = speakerChain(messages, {
     participants,
     initialSpeaker: participants[0],
@@ -2294,19 +2198,15 @@ test('resolves the character macro to the message character in a group greeting'
 });
 
 test('names function tool calls after the character following a user turn', () => {
-  const messages = [{
-    name: 'Alice',
-    is_user: false,
-    mes: 'First. Question.',
-    extra: {
-      parts: [
-        { type: 'text', text: '<speaker>{{char}}</speaker> First.' },
-        { type: 'tool', inline: true, hidden: true, name: 'speaker', arguments: '{"name":"{{user}}"}' },
-        { type: 'text', text: 'Question.' },
-        { type: 'tool', name: 'lookup', arguments: '{"q":"x"}', result: 'found', round: 0 }
-      ]
-    }
-  }];
+  const messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Alice' },
+      rounds: [roundFixture({
+        segments: [textSegment('<speaker>{{char}}</speaker> First.<speaker>{{user}}</speaker>Question.')],
+        tools: [toolFixture({ name: 'lookup', arguments: '{"q":"x"}', result: 'found' })]
+      })]
+    }]
+  })];
   const chain = speakerChain(messages, {
     participants,
     initialSpeaker: participants[0],
@@ -2337,11 +2237,11 @@ test('keeps a group draft under its owner chat when display names shift', async 
   const groupSource = { characterId: 'alice', chatName: 'tavern', characterName: 'Alice' };
   try {
     app.selectedChat = { characterId: 'bob', characterName: 'Bob', name: 'tavern 3', groupSource };
-    writeChatDraft(env.storage, app.user, 'bob', 'tavern 3', 'Half-written');
+    writeChatDraft(env.storage, app.user, 'bob', 'tavern 3', 'Old viewer draft');
+    writeChatDraft(env.storage, app.user, 'alice', 'tavern', 'Half-written');
     app.restoreChatDraft();
     assert.equal(app.draftMessage, 'Half-written');
-    assert.equal(readChatDraft(env.storage, app.user, 'alice', 'tavern'), 'Half-written');
-    assert.equal(readChatDraft(env.storage, app.user, 'bob', 'tavern 3'), '');
+    assert.equal(readChatDraft(env.storage, app.user, 'bob', 'tavern 3'), 'Old viewer draft');
 
     app.draftMessage = 'Kept across the shift';
     app.saveChatDraft();
@@ -2419,7 +2319,7 @@ test('opens a participant group row by owner reference when its name changed', a
       }
     },
     revision: 'r1',
-    messages: [{ name: 'Alice', is_user: false, mes: 'Hello.' }],
+    messages: [textMessageFixture('Hello.', { speaker: { name: 'Alice' } })],
     imageMetadata: {},
     warnings: []
   }));

@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  messageFixture,
+  userMessageFixture,
+  textSegment
+} from '../../../tests/support/message-fixtures.js';
+import { inlineExecutionFixture } from '../../../tests/support/message-fixtures.js';
+import {
   cleanSpeech,
   groupParticipants,
   isSpeakable,
@@ -96,30 +102,62 @@ test('joins neighboring quotes and reads an unclosed quote to the end', () => {
   assert.deepEqual(quotePieces(''), []);
 });
 
-test('reads message text from parts and falls back to mes', () => {
-  assert.equal(messageText({ mes: 'Plain', extra: { parts: [{ type: 'text', text: 'Part one' }, { type: 'text', text: 'Part two' }] } }), 'Part one\nPart two');
-  assert.equal(messageText({ mes: 'Plain' }), 'Plain');
+test('reads canonical message display text', () => {
+  const plain = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Plain')] }] }]
+  });
+  assert.equal(messageText(plain), 'Plain');
+  const segmented = messageFixture({
+    swipes: [{
+      rounds: [{
+        segments: [textSegment('Part one'), textSegment('Part two')]
+      }]
+    }]
+  });
+  assert.equal(messageText(segmented), 'Part onePart two');
 });
 
 test('skips user, system, and note messages', () => {
-  assert.equal(isSpeakable({ is_user: true, mes: 'Hello.' }), false);
-  assert.equal(isSpeakable({ is_system: true, mes: 'Hello.' }), false);
-  assert.equal(isSpeakable({ mes: 'Hello.', extra: { note: true } }), false);
-  assert.equal(isSpeakable({ mes: 'Hello.' }), true);
-  assert.equal(isSpeakable({ mes: '*waves*' }), true);
+  assert.equal(isSpeakable(userMessageFixture('Hello.', { name: 'Reader' })), false);
+  assert.equal(isSpeakable(messageFixture({
+    role: 'system',
+    swipes: [{ rounds: [{ segments: [textSegment('Hello.')] }] }]
+  })), false);
+  assert.equal(isSpeakable(userMessageFixture('Hello.', {
+    name: 'Reader',
+    extensions: { notes: { note: true, noteId: 'n1' } }
+  })), false);
+  assert.equal(isSpeakable(messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Hello.')] }] }]
+  })), true);
+  assert.equal(isSpeakable(messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('*waves*')] }] }]
+  })), true);
 });
 
 test('splits group messages by speaker tool parts', () => {
-  const message = {
-    name: 'Iris',
-    extra: {
-      parts: [
-        { type: 'text', text: 'First line.' },
-        { type: 'tool', name: 'speaker', arguments: { name: 'Mara' } },
-        { type: 'text', text: 'Second line.' }
-      ]
-    }
-  };
+  const raw = 'First line.<speaker>Mara</speaker>Second line.';
+  const start = 'First line.'.length;
+  const end = start + '<speaker>Mara</speaker>'.length;
+  const message = messageFixture({
+    swipes: [{
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [{
+        segments: [textSegment(raw, { id: 'seg_speech' })],
+        inlineExecutions: [inlineExecutionFixture({
+          id: 'ie_speaker',
+          name: 'speaker',
+          arguments: { name: 'Mara' },
+          anchor: {
+            start: { segmentId: 'seg_speech', offset: start },
+            end: { segmentId: 'seg_speech', offset: end }
+          },
+          stripFromDisplay: true,
+          stripFromHistory: true
+        })]
+      }]
+    }]
+  });
   const participants = [
     { id: 'iris', name: 'Iris' },
     { id: 'mara', name: 'Mara' }
@@ -133,10 +171,15 @@ test('splits group messages by speaker tool parts', () => {
 });
 
 test('splits macro speaker tags into character and user turns', () => {
-  const message = {
+  const message = messageFixture({
     name: 'Iris',
-    mes: '<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.'
-  };
+    swipes: [{
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [{
+        segments: [textSegment('<speaker>{{char}}</speaker> One. <speaker>{{user}}</speaker> Two. <speaker>{{char}}</speaker> Three.')]
+      }]
+    }]
+  });
   const character = { id: 'iris', name: 'Iris' };
   const segments = speakerSegments(message, [character], character, { userName: 'Master' });
   assert.deepEqual(segments.map(segment => segment.speaker.name), ['Iris', 'Master', 'Iris']);
@@ -145,8 +188,14 @@ test('splits macro speaker tags into character and user turns', () => {
 });
 
 test('filters empty segments and caps text length', () => {
-  assert.deepEqual(speakableSegments({ mes: '' }, [], null), []);
-  const long = speakableSegments({ mes: 'a'.repeat(50) }, [], null, { maxChars: 10 });
+  const empty = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('')] }] }]
+  });
+  assert.deepEqual(speakableSegments(empty, [], null), []);
+  const longMessage = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('a'.repeat(50))] }] }]
+  });
+  const long = speakableSegments(longMessage, [], null, { maxChars: 10 });
   assert.equal(long[0].text.length, 10);
 });
 
@@ -156,8 +205,12 @@ test('finds group participants from a chat header', () => {
 });
 
 test('keys a message by index, swipe, and text', () => {
-  const one = messageKey({ mes: 'Hello.' }, 1);
-  const two = messageKey({ mes: 'Hello.', swipe_id: 1 }, 1);
-  assert.notEqual(one, two);
-  assert.equal(one, messageKey({ mes: 'Hello.' }, 1));
+  const one = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Hello.')] }] }]
+  });
+  const two = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Hello.')] }] }]
+  });
+  assert.notEqual(messageKey(one, 1), messageKey(two, 1));
+  assert.equal(messageKey(one, 1), messageKey(one, 1));
 });

@@ -5,7 +5,8 @@ import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { actionButtons, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, toolBodyRenderers } from '../../../public/extension-core/registry.js';
-import { deriveStats } from '../../stats/history.js';
+import { registerEmotionLabelSource } from '../../../public/emotion-config.js';
+import { messageFixture, reasoningSegment, roundFixture, textSegment, toolFixture, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 
 test('sets up and tears down message editing registrations', async () => {
   const env = createBrowserEnvironment();
@@ -39,188 +40,168 @@ test('sets up and tears down message editing registrations', async () => {
   await harness.dispose();
 });
 
-test('editing reasoning updates the reasoning parts used by prompts', async () => {
+test('renders each text block beside its inline tool call and hides irrelevant fields', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    send_date: 's1',
-    mes: 'Done.',
-    extra: {
-      reasoning: 'Old thought.',
-      parts: [
-        { type: 'reasoning', text: 'Old thought.', signature: 'sig-old' },
-        { type: 'text', text: 'Done.' },
-        { type: 'tool', callId: 'call_1', name: 'lookup', arguments: '{"query":"x"}', result: 'ok', display: '', error: '' }
-      ]
-    }
-  }];
-  const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
-
-  try {
-    const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
-    edit.methods.edit.call({ index: 0 });
-    const reasoning = reasoningBodyRenderers.find(item => item.id === 'message-editing.reasoning').component;
-    reasoning.methods.onInput.call({}, { target: { value: 'Edited thought.' } });
-    edit.methods.save.call({ index: 0 });
-    await harness.settle();
-    await harness.settle();
-
-    const message = app.messages[0];
-    assert.equal(message.extra.reasoning, 'Edited thought.');
-    assert.deepEqual(
-      message.extra.parts.filter(part => part.type === 'reasoning').map(part => part.text),
-      ['Edited thought.']
-    );
-    assert.equal(message.extra.parts[0].signature, undefined);
-
-    const built = await app.assemblePrompt({ mode: 'inspect' });
-    const reasoningContent = built.messages
-      .map(item => item.reasoning_content)
-      .filter(value => typeof value === 'string');
-    assert.deepEqual(reasoningContent, ['Edited thought.']);
-  } finally {
-    await handle.close();
-    await harness.dispose();
-  }
-});
-
-test('editing inline macro text updates tool parts and keeps text in order', async () => {
-  const env = createBrowserEnvironment();
-  chatRoutes(env);
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = prepareChat(harness);
-  const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
-  const statsModule = await import('../../stats/client.js');
-  const disposeStats = await statsModule.setup(handle.api, {
-    id: 'stats',
-    name: 'Stats',
-    description: '',
-    version: '1.0.0'
+  app.messages = [
+    messageFixture({
+      id: 'm1',
+      swipes: [{
+        id: 's1',
+        speaker: { id: 'iris', name: 'Iris' },
+        rounds: [
+          roundFixture({
+            segments: [textSegment('Before.', { id: 'seg_before' })],
+            tools: [toolFixture({ callId: 'call1', name: 'roll', arguments: '{}', result: '4' })]
+          }),
+          roundFixture({ segments: [textSegment('After.', { id: 'seg_after' })] })
+        ]
+      }]
+    }),
+    userMessageFixture('Question.', { name: 'Reader' })
+  ];
+  const handle = await setupExtension(harness, 'message-editing', {
+    name: 'Message Editing',
+    storage: { toolEditing: true }
   });
-  const original = 'Before <set_stat>{"emoji":"✨","value":"25/100"}</set_stat>\n\nasdasd\n\n<set_stat>{"emoji":"❤️","value":"4/5"}</set_stat> after';
-  const edited = 'Before <set_stat>{"emoji":"✨","value":"27/100"}</set_stat>\n\nasdasd\n\n<set_stat>{"emoji":"❤️","value":"4/5"}</set_stat> after';
-
+  const disposeEmotionLabels = registerEmotionLabelSource(async () => ['joy', 'melancholy', 'sad', 'unsure']);
   try {
-    app.messages = [
-      {
-        name: 'Iris',
-        is_user: false,
-        is_system: false,
-        mes: '',
-        extra: {
-          parts: [
-            { type: 'tool', callId: 'reg-xp', name: 'register_stat', arguments: '{"emoji":"✨","value":"25/100","description":"XP"}', result: '✨ 25/100 registered', display: '', error: '' },
-            { type: 'tool', callId: 'reg-hp', name: 'register_stat', arguments: '{"emoji":"❤️","value":"5/5","description":"HP"}', result: '❤️ 5/5 registered', display: '', error: '' }
-          ]
-        }
-      },
-      {
-        name: 'Iris',
-        is_user: false,
-        is_system: false,
-        mes: original,
-        extra: {
-          parts: [
-            { type: 'text', text: original },
-            { type: 'tool', inline: true, callId: 'inline-7-1', name: 'set_stat', arguments: '{"emoji":"✨","value":"25/100"}', result: '✨ 25/100', display: '', error: '' },
-            { type: 'tool', inline: true, callId: 'inline-60-2', name: 'set_stat', arguments: '{"emoji":"❤️","value":"4/5"}', result: '❤️ 4/5', display: '', error: '' }
-          ]
-        }
-      }
-    ];
-
+    assert.deepEqual(app.messageParts(app.messages[0]).map(part => part.type), ['text', 'tool', 'text']);
     const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
-    edit.methods.edit.call({ index: 1 });
+    await edit.methods.edit.call({ index: 0 });
     const body = messageBodyRenderers.find(item => item.id === 'message-editing.body').component;
-    const view = { hasPart: true, partIndex: 0, message: app.messages[1] };
-    view.group = body.computed.group.call(view);
-    body.methods.onInput.call(view, { target: { value: edited } });
-    edit.methods.save.call({ index: 1 });
-    await harness.settle();
-    await harness.settle();
+    const textBlocks = partIndex => body.computed.blocksForPart.call({ partIndex });
+    assert.deepEqual(textBlocks(0).map(block => [block.key, block.text]), [['0', 'Before.']]);
+    assert.deepEqual(textBlocks(1), []);
+    assert.deepEqual(textBlocks(2).map(block => [block.key, block.text]), [['1', 'After.']]);
+    assert.equal(body.computed.primary.call({ partIndex: 0 }), true);
+    assert.equal(body.computed.primary.call({ partIndex: 2 }), false);
+    assert.equal(body.computed.showEmotion.call({}), false);
+    assert.equal(body.computed.showSuggestions, undefined);
+    edit.methods.cancel.call({});
 
-    const message = app.messages[1];
-    assert.equal(message.mes, edited);
-    const inline = message.extra.parts.filter(part => part.type === 'tool');
-    assert.deepEqual(inline.map(part => part.callId), ['inline-7-1', 'inline-60-2']);
-    assert.equal(inline[0].arguments, '{"emoji":"✨","value":"27/100"}');
-    assert.equal(inline[0].result, '✨ 27/100');
-    assert.equal(inline[1].arguments, '{"emoji":"❤️","value":"4/5"}');
-    assert.equal(inline[1].result, '❤️ 4/5');
+    await edit.methods.edit.call({ index: 1 });
+    assert.equal(body.computed.showEmotion.call({}), false);
+    edit.methods.cancel.call({});
 
-    const viewParts = app.messageDisplayParts(message);
-    assert.deepEqual(viewParts.map(part => part.type), ['text', 'tool', 'text', 'tool', 'text']);
-    assert.equal(viewParts[2].text, '\n\nasdasd\n\n');
-    assert.deepEqual(deriveStats(app.messages).snapshot.map(stat => [stat.emoji, stat.value]), [
-      ['✨', '27/100'],
-      ['❤️', '4/5']
-    ]);
+    app.messages = [messageFixture({
+      id: 'm2',
+      swipes: [{
+        id: 's2',
+        speaker: { id: 'iris', name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Happy.', { id: 'seg_happy' })] })],
+        extensions: {
+          emotions: [{ id: 'iris', name: 'Iris', label: 'joy', source: 'generated' }]
+        }
+      }]
+    })];
+    await edit.methods.edit.call({ index: 0 });
+    await harness.settle();
+    assert.equal(body.computed.showEmotion.call({}), true);
+    assert.equal(body.computed.emotionDraft.call({}), 'joy');
+    assert.deepEqual([...body.computed.emotionOptions.call({})], ['joy', 'melancholy', 'sad', 'unsure']);
   } finally {
-    await disposeStats?.();
+    disposeEmotionLabels();
     await handle.close();
     await harness.dispose();
   }
 });
 
-test('saving an unchanged edited message repairs inline macro parts', async () => {
+test('reanchors continueFrom when reasoning edits change segment counts', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
+  app.messages = [messageFixture({
+    id: 'm_reason',
+    swipes: [{
+      id: 's_reason',
+      speaker: { id: 'iris', name: 'Iris' },
+      continueFrom: { round: 0, segment: 2 },
+      rounds: [roundFixture({
+        segments: [
+          reasoningSegment('Think.', { id: 'seg_r' }),
+          textSegment('Hello.', { id: 'seg_t' })
+        ]
+      })]
+    }]
+  })];
   const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
-  const statsModule = await import('../../stats/client.js');
-  const disposeStats = await statsModule.setup(handle.api, {
-    id: 'stats',
-    name: 'Stats',
-    description: '',
-    version: '1.0.0'
-  });
-  const text = '<set_stat>{"emoji":"✨","value":"27/100"}</set_stat>';
-
   try {
-    app.messages = [
-      {
-        name: 'Iris',
-        is_user: false,
-        is_system: false,
-        mes: '',
-        extra: {
-          parts: [
-            { type: 'tool', callId: 'reg-xp', name: 'register_stat', arguments: '{"emoji":"✨","value":"25/100","description":"XP"}', result: '✨ 25/100 registered', display: '', error: '' }
-          ]
-        }
-      },
-      {
-        name: 'Iris',
-        is_user: false,
-        is_system: false,
-        mes: text,
-        extra: {
-          parts: [
-            { type: 'text', text },
-            { type: 'tool', inline: true, callId: 'inline-7-1', name: 'set_stat', arguments: '{"emoji":"✨","value":"25/100"}', result: '✨ 25/100', display: '', error: '' }
-          ]
-        }
-      }
-    ];
-
     const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
-    edit.methods.edit.call({ index: 1 });
-    edit.methods.save.call({ index: 1 });
+    const reasoning = reasoningBodyRenderers.find(item => item.id === 'message-editing.reasoning').component;
+
+    await edit.methods.edit.call({ index: 0 });
+    reasoning.methods.onInput.call({}, { target: { value: '' } });
+    await edit.methods.save.call({ index: 0 });
     await harness.settle();
+    let swipe = app.messages[0].swipes[0];
+    assert.deepEqual(swipe.rounds[0].segments.map(segment => segment.type), ['text']);
+    assert.deepEqual(swipe.continueFrom, { round: 0, segment: 1 });
+
+    app.messages = [messageFixture({
+      id: 'm_reason_add',
+      swipes: [{
+        id: 's_reason_add',
+        speaker: { id: 'iris', name: 'Iris' },
+        continueFrom: { round: 0, segment: 1 },
+        rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_h' })] })]
+      }]
+    })];
+    await edit.methods.edit.call({ index: 0 });
+    reasoning.methods.onInput.call({}, { target: { value: 'New think.' } });
+    await edit.methods.save.call({ index: 0 });
+    await harness.settle();
+    swipe = app.messages[0].swipes[0];
+    assert.deepEqual(swipe.rounds[0].segments.map(segment => segment.type), ['reasoning', 'text']);
+    assert.deepEqual(swipe.continueFrom, { round: 0, segment: 2 });
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('edits text joined across continuation reasoning while preserving reasoning', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [messageFixture({
+    id: 'm_cont',
+    swipes: [{
+      id: 's_cont',
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [roundFixture({
+        segments: [
+          textSegment('Prefix', { id: 'seg_prefix' }),
+          reasoningSegment('Think again.', { id: 'seg_think' }),
+          textSegment(' continued', { id: 'seg_cont' })
+        ]
+      })]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
+  try {
+    const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
+    await edit.methods.edit.call({ index: 0 });
+    const body = messageBodyRenderers.find(item => item.id === 'message-editing.body').component;
+    const firstBlocks = body.computed.blocksForPart.call({ partIndex: 0 });
+    assert.deepEqual(firstBlocks.map(block => [block.key, block.text]), [['0', 'Prefix continued']]);
+    const secondBlocks = body.computed.blocksForPart.call({ partIndex: 2 });
+    assert.deepEqual(secondBlocks, []);
+    body.methods.onBlockInput.call({}, { key: '0' }, { target: { value: 'Edited prefix continued' } });
+    await edit.methods.save.call({ index: 0 });
     await harness.settle();
 
-    const part = app.messages[1].extra.parts.find(item => item.type === 'tool');
-    assert.equal(part.arguments, '{"emoji":"✨","value":"27/100"}');
-    assert.equal(part.result, '✨ 27/100');
-    assert.equal(deriveStats(app.messages).snapshot[0].value, '27/100');
+    const swipe = app.messages[0].swipes[0];
+    assert.deepEqual(swipe.rounds[0].segments.map(segment => segment.type), ['text', 'reasoning', 'text']);
+    assert.equal(swipe.rounds[0].segments[0].raw, 'Edited prefix');
+    assert.equal(swipe.rounds[0].segments[0].edited, true);
+    assert.equal(swipe.rounds[0].segments[1].raw, 'Think again.');
+    assert.equal(swipe.rounds[0].segments[2].raw, ' continued');
   } finally {
-    await disposeStats?.();
     await handle.close();
     await harness.dispose();
   }

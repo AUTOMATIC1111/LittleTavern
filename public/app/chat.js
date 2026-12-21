@@ -1,42 +1,79 @@
 import { markRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
-import { cloneMessages, collectMessageImages, isPlainObjectValue, messageChangeOps, withGreetingSwipes, withGroupGreetingSwipes, withSwipeIndex } from '../chat-messages.js';
-import { createGreetingMessage, normalizeGreetings } from '../greetings.js';
+import { createCanonicalUserMessage, isPlainObjectValue, messageChangeOps, messageImageRecords, withGroupGreetingSwipes } from '../chat-messages.js';
+import {
+  activeSwipeIndex,
+  messageDate,
+  messageDisplayText,
+  messageGenerationOf,
+  messageIsHidden,
+  messageIsSystem,
+  messageIsUser,
+  messageReasoningText,
+  messageRenderParts,
+  messageRoleOf
+} from '../message-view.js';
+import { deleteSwipeAtIndex, setActiveSwipeIndex, withTargetText } from '../message-operations.js';
+import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
   normalizeSpeakerName,
   resolveSpeaker,
-  sameSpeaker,
   setSpeakerParticipants,
   speakerChain,
-  speakerToolSchema
+  streamingSpeakerSegments as resolveStreamingSpeakerSegments
 } from '../group-chat.js';
 import { downloadUrl } from '../download.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { extensionsReady } from '../extension-core/loader.js';
-import { swipeExtraKeys, promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes, collectLorebookSources } from '../extension-core/registry.js';
-import { byDeclaredOrder } from '../primitives.js';
+import { promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes, collectLorebookSources } from '../extension-core/registry.js';
+import { byDeclaredOrder, cloneJson } from '../primitives.js';
 import { blockRequires, isExtensionBlockKind } from '../context.js';
-import { parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from '../inline-tools.js';
-import { registeredTools } from '../extension-core/tools.js';
+import { partialInlineToolPreview, visibleInlineToolText } from '../inline-tools.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
 import { clearLastChat, readChatDraft, renameChatDraft, writeChatDraft } from '../session-prefs.js';
-import { takePrefetchedCard, takePrefetchedChat, takePrefetchedChats } from '../chat-prefetch.js';
-import { assertChatOpen } from './guards.js';
+import { takePrefetchedChats } from '../chat-prefetch.js';
+import { runExclusiveChatAction } from './session-lock.js';
+import { performOpenArchivedChat, performOpenChat, performSelectCharacter, performStartNewChat } from './navigation.js';
 import { scrollIntent, SCROLL_TO_BOTTOM_DISTANCE } from '../scroll-intent.js';
 import { MarkdownStreamParser } from '../parser.js';
 
 let messagesContentObserver = null;
 let messagesObservedContent = null;
 let messagesContentFrame = 0;
-let streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
 let chatFontsPromise = null;
+const streamingRenderCaches = new WeakMap();
+
+function emptyStreamingRenderCache() {
+  return { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
+}
+
+function streamingRenderCacheFor(view) {
+  let cache = streamingRenderCaches.get(view);
+  if (!cache) {
+    cache = emptyStreamingRenderCache();
+    streamingRenderCaches.set(view, cache);
+  }
+  return cache;
+}
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function contextMessageProjection(message) {
+  const generation = messageGenerationOf(message);
+  return {
+    role: messageRoleOf(message),
+    text: messageDisplayText(message),
+    reasoning: messageReasoningText(message),
+    parts: cloneJson(messageRenderParts(message) || []),
+    generation: generation ? cloneJson(generation) : null,
+    images: cloneJson(messageImageRecords(message))
+  };
 }
 
 function nextContentFrame(callback) {
@@ -79,14 +116,6 @@ function streamRenderSettings(app) {
 
 function createStreamingParser(app) {
   return new MarkdownStreamParser(streamRenderSettings(app));
-}
-
-function withSyncedInlineParts(message) {
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
-  if (!parts) return message;
-  const synced = syncInlineToolParts(parts, registeredTools);
-  if (JSON.stringify(synced) === JSON.stringify(parts)) return message;
-  return { ...message, extra: { ...message.extra, parts: synced } };
 }
 
 function applyPromptTransforms(messages, context) {
@@ -182,6 +211,7 @@ export const chatMethods = {
     this.chatWarnings = [];
     this.messages = [];
     this.savedMessages = null;
+    this.pendingDiagnostics = [];
     this.toolResultExpanded = {};
     this.groupAddMode = false;
     this.groupAdding = false;
@@ -306,84 +336,93 @@ export const chatMethods = {
     if (this.messages.length === 0) {
       const source = this.groupGreetingSources().find(item => item.greetings.length > 0);
       if (!source) return false;
-      this.messages = [createGreetingMessage(source.speaker.name, source.greetings, source.speaker)];
+      this.messages = [createCanonicalGreetingMessage(source.speaker.name, source.greetings, source.speaker)];
       changed = true;
     }
     const message = this.messages[0];
-    if (!message || message.is_user || message.is_system || message.gen_started) return changed;
-    if (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0) return changed;
+    if (!message || messageIsUser(message) || messageIsSystem(message)) return changed;
+    const visited = message.swipes.some(swipe => (swipe.rounds || []).some(round => (
+      (round.tools || []).length > 0
+      || (round.inlineExecutions || []).length > 0
+      || (round.segments || []).some(segment => segment.type === 'reasoning')
+    )) || swipe.generation || swipe.continueFrom);
+    if (visited) return changed;
     const merged = withGroupGreetingSwipes(this.messages, this.groupGreetingSources());
     if (!merged) return changed;
     this.messages = merged;
     return true;
   },
   async addGroupCharacter(character) {
-    if (!this.canAddToGroup(character) || this.groupAdding) return;
-    this.groupAdding = true;
-    this.error = '';
-    try {
-      this.saveChatDraft();
-      if (this.selectedChat.draft) {
-        await this.persistChat();
-        if (this.selectedChat.draft) throw new Error('The chat could not be saved');
+    return runExclusiveChatAction(this, { scope: 'write' }, async () => {
+      if (!this.groupAddMode || !this.selectedChat || this.groupAdding) return;
+      if (!character || character.deleted || !character.hasCard || this.isGroupParticipant(character.id)) return;
+      this.groupAdding = true;
+      this.error = '';
+      try {
+        this.saveChatDraft();
+        if (this.selectedChat.draft) {
+          await this.persistChat();
+          if (this.selectedChat.draft) throw new Error('The chat could not be saved');
+        }
+        const target = this.chatRequestTarget();
+        const data = await httpApi.addGroupCharacter(
+          target.characterId,
+          target.chatName,
+          character.id,
+          this.chatRevision
+        );
+        this.chatHeader = data.header || this.chatHeader;
+        this.chatRevision = data.revision || this.chatRevision;
+        await this.loadChats(this.selectedCharacter);
+        await this.loadGroupChats(this.chatHeader);
+        if (await this.mergeGroupGreetings()) await this.persistChat();
+        this.refreshChatSummary();
+        this.scrollMessagesToBottom();
+      } catch (error) {
+        this.showError(error.message, 'Group chat update failed');
+      } finally {
+        this.groupAdding = false;
       }
-      const target = this.chatRequestTarget();
-      const data = await httpApi.addGroupCharacter(
-        target.characterId,
-        target.chatName,
-        character.id,
-        this.chatRevision
-      );
-      this.chatHeader = data.header || this.chatHeader;
-      this.chatRevision = data.revision || this.chatRevision;
-      await this.loadChats(this.selectedCharacter);
-      await this.loadGroupChats(this.chatHeader);
-      if (await this.mergeGroupGreetings()) await this.persistChat();
-      this.refreshChatSummary();
-      this.scrollMessagesToBottom();
-    } catch (error) {
-      this.showError(error.message, 'Group chat update failed');
-    } finally {
-      this.groupAdding = false;
-    }
+    });
   },
   async removeGroupCharacter(participant) {
-    if (!this.selectedChat || this.selectedChat.draft || this.isArchivedChat || this.groupAdding) return;
-    if (this.isGenerating || this.extensionBusy || this.chatLoading) return;
-    const id = typeof participant === 'string' ? participant : participant?.id;
-    if (!id) return;
-    const self = id === this.selectedCharacter?.id;
-    if (self && id === this.groupOwnerId) return;
-    const name = typeof participant === 'object' && participant?.name ? participant.name : id;
-    if (!window.confirm(`Remove ${name} from this group chat?`)) return;
-    this.groupAdding = true;
-    this.error = '';
-    try {
-      const target = this.chatRequestTarget();
-      const data = await httpApi.removeGroupCharacter(target.characterId, target.chatName, id, this.chatRevision);
-      if (self) {
-        const source = this.selectedChat?.groupSource;
-        const owner = source?.characterId ? await this.characterById(source.characterId) : null;
-        this.groupAddMode = false;
-        if (!owner || !source?.chatName) {
-          this.resetChatState(false);
-          this.showError('The group chat owner was not found.');
+    return runExclusiveChatAction(this, { scope: 'write' }, async () => {
+      if (!this.selectedChat || this.selectedChat.draft || this.groupAdding) return;
+      const id = typeof participant === 'string' ? participant : participant?.id;
+      if (!id) return;
+      const self = id === this.selectedCharacter?.id;
+      if (self && id === this.groupOwnerId) return;
+      const name = typeof participant === 'object' && participant?.name ? participant.name : id;
+      if (!window.confirm(`Remove ${name} from this group chat?`)) return;
+      this.groupAdding = true;
+      this.error = '';
+      try {
+        const target = this.chatRequestTarget();
+        const data = await httpApi.removeGroupCharacter(target.characterId, target.chatName, id, this.chatRevision);
+        if (self) {
+          const source = this.selectedChat?.groupSource;
+          const owner = source?.characterId ? await this.characterById(source.characterId) : null;
+          this.groupAddMode = false;
+          if (!owner || !source?.chatName) {
+            this.resetChatState(false);
+            this.showError('The group chat owner was not found.');
+            return;
+          }
+          await performSelectCharacter(this, owner, false, { chatName: source.chatName, keepEmpty: true });
           return;
         }
-        await this.selectCharacter(owner, false, { chatName: source.chatName, keepEmpty: true });
-        return;
+        this.chatHeader = data.header || this.chatHeader;
+        this.chatRevision = data.revision || this.chatRevision;
+        this.closeSpeakerPortrait(id);
+        await this.loadChats(this.selectedCharacter);
+        await this.loadGroupChats(this.chatHeader);
+        this.$nextTick(() => this.scrollMessagesToBottom());
+      } catch (error) {
+        this.showError(error.message, 'Group chat update failed');
+      } finally {
+        this.groupAdding = false;
       }
-      this.chatHeader = data.header || this.chatHeader;
-      this.chatRevision = data.revision || this.chatRevision;
-      this.closeSpeakerPortrait(id);
-      await this.loadChats(this.selectedCharacter);
-      await this.loadGroupChats(this.chatHeader);
-      this.$nextTick(() => this.scrollMessagesToBottom());
-    } catch (error) {
-      this.showError(error.message, 'Group chat update failed');
-    } finally {
-      this.groupAdding = false;
-    }
+    });
   },
   speakerInfo(speaker) {
     if (!speaker) return null;
@@ -417,7 +456,7 @@ export const chatMethods = {
     return resolveSpeaker(value, this.groupParticipants);
   },
   skippedFromSpeakerFlow(message) {
-    return message?.extra?.ghosted === true;
+    return messageIsHidden(message);
   },
   speakerForGeneration(swipeIndex = null, continuation = false) {
     const participants = this.groupParticipants;
@@ -433,13 +472,14 @@ export const chatMethods = {
     }), fallback);
   },
   resetStreamingRenderCache() {
-    streamingRenderCache = { parts: null, images: null, html: null, imageMetadata: null, entries: [] };
+    streamingRenderCaches.set(this, emptyStreamingRenderCache());
   },
   resetGenerationState() {
     this.openReasoning = [];
     this.resetStreamState();
     this.chatConflict = null;
     this.chatRequestError = null;
+    this.pendingDiagnostics = [];
     this.draftStartedAt = null;
     this.generationStartedAt = null;
   },
@@ -665,88 +705,92 @@ export const chatMethods = {
     this.chatsArchiveOpen = false;
   },
   async restoreChat(chat) {
-    if (!this.selectedCharacter || this.extensionBusy) return;
-    this.error = '';
-    try {
-      const data = await httpApi.restoreArchivedChat(this.selectedCharacter.id, chat.name);
-      await this.loadChats(this.selectedCharacter);
-      this.refreshChatSearch();
-      await this.openChat({ name: data?.chat?.name || chat.name });
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      if (!this.selectedCharacter) return;
+      this.error = '';
+      try {
+        const data = await httpApi.restoreArchivedChat(this.selectedCharacter.id, chat.name);
+        await this.loadChats(this.selectedCharacter);
+        this.refreshChatSearch();
+        await performOpenChat(this, { name: data?.chat?.name || chat.name });
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   async purgeArchivedChat(chat) {
-    if (!this.selectedCharacter || this.extensionBusy) return;
-    if (!window.confirm(`Permanently delete archived chat "${chat.name}"? This cannot be undone.`)) return;
-    this.error = '';
-    try {
-      await httpApi.deleteArchivedChat(this.selectedCharacter.id, chat.name);
-      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
-      await this.loadArchivedChats(this.selectedCharacter);
-      this.refreshChatSearch();
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation', flush: false }, async () => {
+      if (!this.selectedCharacter) return;
+      if (!window.confirm(`Permanently delete archived chat "${chat.name}"? This cannot be undone.`)) return;
+      this.error = '';
+      try {
+        await httpApi.deleteArchivedChat(this.selectedCharacter.id, chat.name);
+        writeChatDraft(localStorage, this.user, this.selectedCharacter.id, chat.name, '');
+        await this.loadArchivedChats(this.selectedCharacter);
+        this.refreshChatSearch();
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   async renameChat(chat) {
-    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    await this.runExtensionFlushes();
-    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    const input = window.prompt('Rename chat', chat.name);
-    if (input === null) return;
-    const name = input.trim();
-    if (!name || name === chat.name) return;
-    this.error = '';
-    try {
-      const target = this.chatRequestTarget(chat);
-      const data = await httpApi.renameChat(target.characterId, target.chatName, name);
-      renameChatDraft(localStorage, this.user, target.characterId, target.chatName, data.chat.name);
-      const openChat = Boolean(this.selectedChat && !this.selectedChat.draft && !this.selectedChat.archived
-        && this.selectedChat.name === chat.name);
-      const openSource = openChat ? this.selectedChat.groupSource : null;
-      if (openChat) {
-        this.selectedChat = {
-          ...this.selectedChat,
-          name: openSource ? this.selectedChat.name : data.chat.name,
-          ...(openSource ? { groupSource: { ...openSource, chatName: data.chat.name } } : {})
-        };
-        this.rememberLastChat();
-      }
-      await this.loadChats(this.selectedCharacter);
-      if (openSource) {
-        const row = this.chats.find(item => item.groupRef?.characterId === openSource.characterId
-          && item.groupRef?.chatName === data.chat.name);
-        if (row && this.selectedChat?.groupSource?.chatName === data.chat.name) {
-          this.selectedChat = { ...this.selectedChat, name: row.name };
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      if (!this.selectedCharacter) return;
+      const input = window.prompt('Rename chat', chat.name);
+      if (input === null) return;
+      const name = input.trim();
+      if (!name || name === chat.name) return;
+      this.error = '';
+      try {
+        const target = this.chatRequestTarget(chat);
+        const data = await httpApi.renameChat(target.characterId, target.chatName, name);
+        renameChatDraft(localStorage, this.user, target.characterId, target.chatName, data.chat.name);
+        const openChat = Boolean(this.selectedChat && !this.selectedChat.draft && !this.selectedChat.archived
+          && this.selectedChat.name === chat.name);
+        const openSource = openChat ? this.selectedChat.groupSource : null;
+        if (openChat) {
+          this.selectedChat = {
+            ...this.selectedChat,
+            name: openSource ? this.selectedChat.name : data.chat.name,
+            ...(openSource ? { groupSource: { ...openSource, chatName: data.chat.name } } : {})
+          };
           this.rememberLastChat();
         }
+        await this.loadChats(this.selectedCharacter);
+        if (openSource) {
+          const row = this.chats.find(item => item.groupRef?.characterId === openSource.characterId
+            && item.groupRef?.chatName === data.chat.name);
+          if (row && this.selectedChat?.groupSource?.chatName === data.chat.name) {
+            this.selectedChat = { ...this.selectedChat, name: row.name };
+            this.rememberLastChat();
+          }
+        }
+        this.refreshChatSearch();
+      } catch (error) {
+        this.showError(error.message);
       }
-      this.refreshChatSearch();
-    } catch (error) {
-      this.showError(error.message);
-    }
+    });
   },
   async archiveChat(chat) {
-    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    await this.runExtensionFlushes();
-    if (!this.selectedCharacter || this.isGenerating || this.extensionBusy) return;
-    this.error = '';
-    try {
-      const target = this.chatRequestTarget(chat);
-      await httpApi.deleteChat(target.characterId, target.chatName);
-      writeChatDraft(localStorage, this.user, target.characterId, target.chatName, '');
-      const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
-      await this.loadChats(this.selectedCharacter);
-      if (wasSelected) {
-        clearLastChat(localStorage, this.user);
-        this.resetChatState(false);
-        emitExtensionEvent('chatClosed', {});
-        await this.startNewChat();
+    return runExclusiveChatAction(this, { scope: 'navigation' }, async () => {
+      if (!this.selectedCharacter) return;
+      this.error = '';
+      try {
+        const target = this.chatRequestTarget(chat);
+        await httpApi.deleteChat(target.characterId, target.chatName);
+        writeChatDraft(localStorage, this.user, target.characterId, target.chatName, '');
+        const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
+        await this.loadChats(this.selectedCharacter);
+        if (wasSelected) {
+          clearLastChat(localStorage, this.user);
+          this.resetChatState(false);
+          emitExtensionEvent('chatClosed', {});
+          await performStartNewChat(this);
+        }
+      } catch (error) {
+        this.showError(error.message);
       }
-    } catch (error) {
-      this.showError(error.message);
-    }
+    });
   },
   downloadChat(chat) {
     if (!this.selectedCharacter) return;
@@ -769,75 +813,25 @@ export const chatMethods = {
     }
   },
   async importChatFromFile(file) {
-    if (!this.selectedCharacter) throw new Error('Select a character before importing a chat');
-    if (this.extensionBusy || this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    await this.runExtensionFlushes();
-    if (this.extensionBusy || this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    const parsed = parseChatJsonl(await file.text());
-    const data = await httpApi.createChat(this.selectedCharacter.id, {
-      name: chatNameFromFile(file.name),
-      header: parsed.header,
-      messages: parsed.messages,
-      data: parsed.data
+    return runExclusiveChatAction(this, { scope: 'navigation', writable: true, busy: 'throw' }, async () => {
+      if (!this.selectedCharacter) throw new Error('Select a character before importing a chat');
+      const parsed = parseChatJsonl(await file.text());
+      const data = await httpApi.createChat(this.selectedCharacter.id, {
+        name: chatNameFromFile(file.name),
+        header: parsed.header,
+        messages: parsed.messages,
+        data: parsed.data
+      });
+      await this.loadChats(this.selectedCharacter);
+      this.refreshChatSearch();
+      if (!(await performOpenChat(this, { name: data.chat.name }))) {
+        throw new Error(this.lastErrorMessage || 'Imported chat could not be opened');
+      }
+      return data.chat;
     });
-    await this.loadChats(this.selectedCharacter);
-    this.refreshChatSearch();
-    if (!(await this.openChat({ name: data.chat.name }))) {
-      throw new Error(this.lastErrorMessage || 'Imported chat could not be opened');
-    }
-    return data.chat;
   },
   async startNewChat() {
-    if (this.extensionBusy || !this.selectedCharacter) return;
-    await this.runExtensionFlushes();
-    if (this.extensionBusy || !this.selectedCharacter) return;
-    this.saveChatDraft();
-    this.dropDraftImages();
-    this.closeTemporaryTab();
-    this.error = '';
-    this.chatLoading = true;
-    const openSeq = ++this.chatOpenSeq;
-    const reveal = !this.selectedChat;
-    if (reveal) this.chatRevealPending = true;
-    try {
-      const card = await this.ensureCharacterCard();
-      if (openSeq !== this.chatOpenSeq) return;
-      this.clearGroupState();
-      this.toolResultExpanded = {};
-      this.closeSpeakerPortrait();
-      const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
-      this.draftSpeaker = null;
-      this.selectedChat = {
-        characterId: this.selectedCharacter.id,
-        characterName: card.name,
-        characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
-        name: 'New chat',
-        draft: true
-      };
-      this.draftMessage = '';
-      this.chatHeader = { chat_metadata: { macro_seed: this.newMacroSeed() } };
-      this.chatRevision = null;
-      this.chatWarnings = [];
-      this.savedMessages = null;
-      this.messages = available.length > 0
-        ? [createGreetingMessage(card.name, available, { id: this.selectedCharacter.id, name: card.name })]
-        : [];
-      this.persistedImages = new Map();
-      this.serverImages = new Set();
-      this.remoteImageMetadata = {};
-      this.resetGenerationState();
-      emitExtensionEvent('chatOpened', {
-        chat: this.chatInfo(),
-        messages: cloneMessages(this.messages)
-      });
-      this.finishChatLoad(openSeq);
-      this.$nextTick(() => this.$refs.composerInput?.focus());
-    } catch (error) {
-      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
-      this.showError(error.message);
-    } finally {
-      this.chatLoading = false;
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation' }, () => performStartNewChat(this));
   },
   async openChatItem(chat) {
     const current = this.selectedChat;
@@ -863,175 +857,30 @@ export const chatMethods = {
     };
   },
   async openChat(chat) {
-    if (this.extensionBusy) return false;
-    await extensionsReady();
-    await this.runExtensionFlushes();
-    if (this.extensionBusy) return false;
-    this.lastErrorMessage = '';
-    if (chat.error) {
-      this.lastErrorMessage = chat.error;
-      this.showError(chat.error);
-      return false;
-    }
-    if (!this.selectedCharacter) return false;
-    const listed = this.chats.find(item => item.name === chat.name && !item.error);
-    const row = chat.groupRef ? chat : (listed || chat);
-    const target = this.chatRequestTarget(row);
-    this.saveChatDraft();
-    this.dropDraftImages();
-    this.closeTemporaryTab();
-    this.chatLoading = true;
-    this.error = '';
-    const openSeq = ++this.chatOpenSeq;
-    const reveal = !this.selectedChat;
-    if (reveal) this.chatRevealPending = true;
-    const cardCharacterId = this.selectedCharacter.id;
-    const prefetchedCard = row.groupRef ? null : takePrefetchedCard(cardCharacterId);
-    const cardPromise = row.groupRef
-      ? null
-      : prefetchedCard
-        ? prefetchedCard.catch(() => null)
-        : httpApi.character(cardCharacterId).then(data => data?.character || null).catch(() => null);
-    const searchIndex = this.chatSearchMatchIndex(row);
-    try {
-      const prefetched = takePrefetchedChat(target.characterId, target.chatName);
-      const data = prefetched
-        ? await prefetched.catch(() => httpApi.chat(target.characterId, target.chatName))
-        : await httpApi.chat(target.characterId, target.chatName);
-      if (openSeq !== this.chatOpenSeq) return false;
-      const groupSource = row.groupRef
-        ? {
-          characterId: row.groupRef.characterId,
-          chatName: row.groupRef.chatName,
-          characterName: row.groupRef.characterName
-        }
-        : null;
-      this.selectedChat = {
-        characterId: this.selectedCharacter.id,
-        characterName: this.selectedCharacter.name,
-        characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
-        name: row.name,
-        ...(groupSource ? { groupSource } : {})
-      };
-      this.restoreChatDraft();
-      this.chatHeader = data.header;
-      this.chatRevision = data.revision;
-      this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
-      this.messages = data.messages.map(withSyncedInlineParts);
-      this.toolResultExpanded = {};
-      this.draftSpeaker = null;
-      await this.loadGroupChats(data.header);
-      this.persistedImages = collectMessageImages(this.messages);
-      this.serverImages = new Set(this.persistedImages.keys());
-      if (this.persistedImages.size > 0) this.ensureVisionSupport();
-      this.remoteImageMetadata = data.imageMetadata || {};
-      this.chatWarnings = data.warnings || [];
-      this.resetGenerationState();
-      try {
-        if (this.isGroupChat) {
-          const migrated = withGroupGreetingSwipes(this.messages, this.groupGreetingSources());
-          if (migrated) this.messages = migrated;
-        } else if (cardPromise) {
-          const card = await cardPromise;
-          if (card && card.id === cardCharacterId) {
-            this.characterCard = card;
-            const migrated = withGreetingSwipes(this.messages, card);
-            if (migrated) this.messages = migrated;
-          }
-        }
-      } catch {}
-      emitExtensionEvent('chatOpened', {
-        chat: this.chatInfo(),
-        messages: cloneMessages(this.messages)
-      });
-      if (this.isSmallScreen()) this.chatPanelOpen = false;
-      this.rememberLastChat();
-      this.finishChatLoad(openSeq, searchIndex);
-      this.$nextTick(() => this.$refs.composerInput?.focus());
-      return true;
-    } catch (error) {
-      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
-      this.lastErrorMessage = error.message;
-      this.showError(error.message);
-      return false;
-    } finally {
-      this.chatLoading = false;
-    }
+    return runExclusiveChatAction(this, { scope: 'open', beforeFlush: () => extensionsReady() }, () => performOpenChat(this, chat));
   },
   async openArchivedChat(chat) {
-    if (this.extensionBusy || !this.selectedCharacter) return false;
-    if (chat.error) {
-      this.lastErrorMessage = chat.error;
-      this.showError(chat.error);
-      return false;
-    }
-    const searchIndex = this.chatSearchMatchIndex(chat, true);
-    await extensionsReady();
-    await this.runExtensionFlushes();
-    if (this.extensionBusy) return false;
-    if (!this.selectedChat?.archived) this.saveChatDraft();
-    this.dropDraftImages();
-    this.closeTemporaryTab();
-    this.chatLoading = true;
-    this.error = '';
-    this.lastErrorMessage = '';
-    const openSeq = ++this.chatOpenSeq;
-    const reveal = !this.selectedChat;
-    if (reveal) this.chatRevealPending = true;
-    try {
-      const data = await httpApi.archivedChat(this.selectedCharacter.id, chat.name);
-      if (openSeq !== this.chatOpenSeq) return false;
-      this.selectedChat = {
-        characterId: this.selectedCharacter.id,
-        characterName: this.selectedCharacter.name,
-        characterAvatarUrl: this.selectedCharacter.avatarUrl || null,
-        name: chat.name,
-        archived: true
-      };
-      this.chatHeader = data.header;
-      this.chatRevision = null;
-      this.savedMessages = markRaw(cloneMessages(Array.isArray(data.messages) ? data.messages : []));
-      this.messages = data.messages.map(withSyncedInlineParts);
-      this.toolResultExpanded = {};
-      this.draftSpeaker = null;
-      this.draftMessage = '';
-      this.groupAddMode = false;
-      this.remoteImageMetadata = data.imageMetadata || {};
-      this.chatWarnings = data.warnings || [];
-      this.resetGenerationState();
-      await this.loadGroupChats(data.header);
-      this.persistedImages = collectMessageImages(this.messages);
-      this.serverImages = new Set(this.persistedImages.keys());
-      if (this.persistedImages.size > 0) this.ensureVisionSupport();
-      if (this.isSmallScreen()) this.chatPanelOpen = false;
-      this.finishChatLoad(openSeq, searchIndex);
-      return true;
-    } catch (error) {
-      if (openSeq === this.chatOpenSeq) this.chatRevealPending = false;
-      this.lastErrorMessage = error.message;
-      this.showError(error.message);
-      return false;
-    } finally {
-      this.chatLoading = false;
-    }
+    return runExclusiveChatAction(this, { scope: 'open', beforeFlush: () => extensionsReady() }, () => performOpenArchivedChat(this, chat));
   },
   async restoreOpenArchivedChat() {
     if (!this.selectedChat?.archived) return;
     await this.restoreChat({ name: this.selectedChat.name });
   },
   async purgeOpenArchivedChat() {
-    const name = this.selectedChat?.name;
-    if (!this.selectedCharacter || !this.selectedChat?.archived || this.extensionBusy || !name) return;
-    if (!window.confirm(`Permanently delete archived chat "${name}"? This cannot be undone.`)) return;
-    this.error = '';
-    try {
-      await httpApi.deleteArchivedChat(this.selectedCharacter.id, name);
-      writeChatDraft(localStorage, this.user, this.selectedCharacter.id, name, '');
-      await this.loadChats(this.selectedCharacter);
-      this.resetChatState(false);
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'navigation', flush: false }, async () => {
+      const name = this.selectedChat?.name;
+      if (!this.selectedCharacter || !this.selectedChat?.archived || !name) return;
+      if (!window.confirm(`Permanently delete archived chat "${name}"? This cannot be undone.`)) return;
+      this.error = '';
+      try {
+        await httpApi.deleteArchivedChat(this.selectedCharacter.id, name);
+        writeChatDraft(localStorage, this.user, this.selectedCharacter.id, name, '');
+        await this.loadChats(this.selectedCharacter);
+        this.resetChatState(false);
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   clearSelection() {
     this.saveChatDraft();
@@ -1168,22 +1017,25 @@ export const chatMethods = {
     if (!summary) return;
     const last = messages[messages.length - 1];
     summary.messageCount = messages.length;
-    summary.lastMessage = typeof last?.mes === 'string' ? last.mes.slice(0, 400) : '';
-    summary.lastDate = typeof last?.send_date === 'string' ? last.send_date : null;
+    summary.lastMessage = messageDisplayText(last).slice(0, 400);
+    summary.lastDate = messageDate(last) || null;
     summary.revision = this.chatRevision;
   },
   async persistChat(messages = this.messages, options = {}) {
     if (!this.selectedChat || !this.selectedCharacter || this.selectedChat.archived) return;
+    const snapshot = messages.slice();
     if (this.selectedChat.draft) {
-      const snapshot = cloneMessages(messages);
+      const diagnostics = Array.isArray(this.pendingDiagnostics) ? this.pendingDiagnostics.slice() : [];
       const data = await httpApi.createChat(this.selectedCharacter.id, {
         header: options.header ?? this.chatHeader,
-        messages: snapshot
+        messages: snapshot,
+        ...(diagnostics.length > 0 ? { diagnostics } : {})
       });
       const chat = data.chat;
       this.chatHeader = chat.header ?? this.chatHeader;
       this.chatRevision = chat.revision;
       this.savedMessages = markRaw(snapshot);
+      this.pendingDiagnostics = [];
       this.chatWarnings = Array.isArray(chat.warnings) ? chat.warnings : [];
       this.selectedChat = { ...this.selectedChat, name: chat.name, draft: false };
       this.rememberLastChat();
@@ -1201,7 +1053,7 @@ export const chatMethods = {
       && this.chatRevision !== null
       && this.chatRevision !== undefined;
     const header = options.header ?? this.chatHeader;
-    const snapshot = cloneMessages(messages);
+    const diagnostics = Array.isArray(this.pendingDiagnostics) ? this.pendingDiagnostics.slice() : [];
     const target = this.chatRequestTarget();
     try {
       const data = await httpApi.saveChat(target.characterId, target.chatName, canPatch
@@ -1209,16 +1061,19 @@ export const chatMethods = {
           header,
           ops: messageChangeOps(this.savedMessages, snapshot),
           baseCount: this.savedMessages.length,
-          expectedRevision: this.chatRevision
+          expectedRevision: this.chatRevision,
+          ...(diagnostics.length > 0 ? { diagnostics } : {})
         }
         : {
           header,
           messages: snapshot,
           expectedRevision: options.force ? undefined : this.chatRevision,
-          force: options.force === true
+          force: options.force === true,
+          ...(diagnostics.length > 0 ? { diagnostics } : {})
         });
       this.chatRevision = data.revision;
       this.savedMessages = markRaw(snapshot);
+      this.pendingDiagnostics = [];
       if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         this.chatWarnings = data.warnings;
       }
@@ -1228,8 +1083,8 @@ export const chatMethods = {
       if (error.status === 409 && !options.force) {
         this.chatConflict = {
           message: error.message,
-          messages: cloneMessages(messages),
-          header: this.chatHeader === null || this.chatHeader === undefined ? this.chatHeader : cloneMessages(this.chatHeader),
+          messages: snapshot,
+          header: this.chatHeader === null || this.chatHeader === undefined ? this.chatHeader : JSON.parse(JSON.stringify(this.chatHeader)),
           source: options.source || ''
         };
       }
@@ -1260,7 +1115,7 @@ export const chatMethods = {
     if (options.emit !== false) {
       emitExtensionEvent('messagesChanged', {
         source: options.source || 'extension',
-        messages: cloneMessages(this.messages),
+        messages: this.messages.slice(),
         chat
       });
     }
@@ -1287,20 +1142,7 @@ export const chatMethods = {
       this.draftMessage = '';
       return;
     }
-    let text = readChatDraft(localStorage, this.user, key.characterId, key.chatName);
-    if (!text && this.selectedChat?.groupSource) text = this.adoptLegacyGroupDraft(key);
-    this.draftMessage = text;
-  },
-  adoptLegacyGroupDraft(stable) {
-    const viewer = this.selectedChat?.characterId || this.selectedCharacter?.id;
-    const displayName = this.selectedChat?.name;
-    if (!viewer || !displayName) return '';
-    if (viewer === stable.characterId && displayName === stable.chatName) return '';
-    const text = readChatDraft(localStorage, this.user, viewer, displayName);
-    if (!text) return '';
-    writeChatDraft(localStorage, this.user, stable.characterId, stable.chatName, text);
-    writeChatDraft(localStorage, this.user, viewer, displayName, '');
-    return text;
+    this.draftMessage = readChatDraft(localStorage, this.user, key.characterId, key.chatName);
   },
   newMacroSeed() {
     const cryptoApi = globalThis.crypto;
@@ -1314,9 +1156,9 @@ export const chatMethods = {
   },
   replyContinuation() {
     const last = [...this.messages].reverse().find(message => (
-      message && !message.is_system && !this.skippedFromSpeakerFlow(message)
+      message && !messageIsSystem(message) && !this.skippedFromSpeakerFlow(message)
     ));
-    return !last || !last.is_user;
+    return !last || !messageIsUser(last);
   },
   chatInfo() {
     if (!this.selectedChat || !this.selectedCharacter) return null;
@@ -1334,14 +1176,7 @@ export const chatMethods = {
     };
   },
   messageWithTargetText(message, targetText) {
-    const updated = { ...message, mes: targetText };
-    if (Array.isArray(message.extra?.parts)
-      && !message.extra.parts.some(part => part?.type === 'tool' && part.inline !== true)) {
-      const extra = { ...message.extra };
-      delete extra.parts;
-      updated.extra = extra;
-    }
-    return updated;
+    return withTargetText(message, targetText);
   },
   async assemblePrompt(options = {}) {
     await this.ensureContextLoaded();
@@ -1352,11 +1187,14 @@ export const chatMethods = {
     const textContinuation = this.activeProviderIsText && options.textContinuation === true;
     const targetText = typeof options.targetText === 'string' ? options.targetText : null;
     const targetIndex = Number.isInteger(options.targetIndex) ? options.targetIndex : -1;
+    const sourceHistory = Array.isArray(options.historyMessages)
+      ? options.historyMessages.slice(0, end)
+      : this.messages.slice(0, end);
     const history = targetText !== null && targetIndex >= 0 && targetIndex < end
-      ? this.messages.slice(0, end).map((message, index) => (
+      ? sourceHistory.map((message, index) => (
         index === targetIndex ? this.messageWithTargetText(message, targetText) : message
       ))
-      : this.messages.slice(0, end);
+      : sourceHistory;
     if (this.isGroupChat) await this.ensureGroupCards();
     const card = await this.ensureCharacterCard();
     const promptCharacter = this.isGroupChat
@@ -1383,6 +1221,7 @@ export const chatMethods = {
         skip: message => this.skippedFromSpeakerFlow(message)
       })
       : null;
+    const targetIsUser = Boolean(targetMessage && messageIsUser(targetMessage));
     const speakerEntries = new Map();
     if (historyChain) history.forEach((message, index) => speakerEntries.set(message, historyChain[index]));
     const group = this.isGroupChat
@@ -1408,21 +1247,17 @@ export const chatMethods = {
         : await this.resolvePromptImages(promptMessages))
       : new Map();
     if (textContinuation && options.continuationUser === true) {
-      promptMessages.push({
-        name: this.activeUserName,
-        is_user: true,
-        is_system: false,
-        send_date: new Date().toISOString(),
-        mes: typeof options.continuationText === 'string' ? options.continuationText : '',
-        extra: {}
-      });
+      promptMessages.push(createCanonicalUserMessage(
+        typeof options.continuationText === 'string' ? options.continuationText : '',
+        { name: this.activeUserName }
+      ));
     }
     let inputIndex = -1;
     if (options.inputIndexMode === 'last-user') {
       const last = promptMessages[promptMessages.length - 1];
-      if (last?.is_user && !last.is_system) inputIndex = promptMessages.length - 1;
+      if (last && messageIsUser(last) && !messageIsSystem(last)) inputIndex = promptMessages.length - 1;
     } else if (options.inputIndexMode === 'target-user') {
-      if (targetMessage?.is_user && mode !== 'impersonate' && mode !== 'continue' && promptMessages.length > 0) {
+      if (targetIsUser && mode !== 'impersonate' && mode !== 'continue' && promptMessages.length > 0) {
         inputIndex = promptMessages.length - 1;
       }
     }
@@ -1526,6 +1361,7 @@ export const chatMethods = {
       maxContextDepth: this.uiSettings.maxContextDepth,
       includeNames: this.activeProviderIsText,
       imageUrls,
+      openPrefix: options.openPrefix === true,
       chatSeed: this.macroSeed()
     });
     return built;
@@ -1614,8 +1450,26 @@ export const chatMethods = {
       : (['generation', 'continue'].includes(mode) ? {} : undefined);
     const textContinuation = options.textContinuation === true;
 
-    const extra = isPlainObjectValue(message.extra) ? JSON.parse(JSON.stringify(message.extra)) : {};
-    const stored = isPlainObjectValue(message.extra?.promptContext) ? message.extra.promptContext : null;
+    const projectedMessage = contextMessageProjection(message);
+    let stored = null;
+    let lorebookKeywords;
+    if (options.skipStored !== true) {
+      const active = message.swipes.find(swipe => swipe.id === message.activeSwipeId) || message.swipes[0];
+      const ref = active?.diagnosticsRef;
+      if (typeof ref === 'string' && ref) {
+        try {
+          const target = this.chatRequestTarget(this.selectedChat);
+          const data = await httpApi.chatDiagnostics(target.characterId, target.chatName, ref, { archived: this.isArchivedChat });
+          const payload = data?.snapshot?.payload;
+          if (isPlainObjectValue(payload) && Array.isArray(payload.messages) && payload.messages.length > 0) {
+            stored = payload;
+            if (Array.isArray(payload.lorebookKeywords)) lorebookKeywords = payload.lorebookKeywords;
+          }
+        } catch (error) {
+          console.error('Failed to load diagnostics snapshot', error);
+        }
+      }
+    }
     if (options.skipStored !== true && stored && Array.isArray(stored.messages) && stored.messages.length > 0) {
       const storedMessages = JSON.parse(JSON.stringify(stored.messages));
       const storedContinuation = typeof stored.textContinuation === 'boolean'
@@ -1628,43 +1482,46 @@ export const chatMethods = {
         tools: Array.isArray(stored.tools) ? JSON.parse(JSON.stringify(stored.tools)) : [],
         inlineTools: this.inlineTools,
         lorebook: stored.lorebook && typeof stored.lorebook === 'object' ? JSON.parse(JSON.stringify(stored.lorebook)) : null,
-        extra,
+        message: projectedMessage,
+        ...(lorebookKeywords !== undefined ? { lorebookKeywords } : {}),
         userName: typeof stored.userName === 'string' ? stored.userName : this.activeUserName,
         characterName: typeof stored.characterName === 'string' ? stored.characterName : this.selectedCharacter.name,
         targetIndex: index,
-        targetIsUser: Boolean(message.is_user),
+        targetIsUser: messageIsUser(message),
         totalMessages: this.messages.length,
         generationExtra,
         promptText: promptData ? promptData.text : null,
         promptTextSections: promptData ? promptData.sections : null,
+        textContinuation: storedContinuation === true,
         stored: true
       };
     }
 
     const includeTarget = options.includeTarget === true;
-    const end = includeTarget ? index + 1 : (message.is_user ? index + 1 : index);
+    const end = includeTarget ? index + 1 : (messageIsUser(message) ? index + 1 : index);
     let previous = null;
     for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
       const candidate = this.messages[cursor];
-      if (!candidate || candidate.is_system || this.skippedFromSpeakerFlow(candidate)) continue;
+      if (!candidate || messageIsSystem(candidate) || this.skippedFromSpeakerFlow(candidate)) continue;
       previous = candidate;
       break;
     }
-    const storedContinuation = message.extra?.continuation;
+    const storedContinuation = projectedMessage.generation?.continuation;
     const continuation = typeof options.continuation === 'boolean'
       ? options.continuation
       : (includeTarget ? false : (storedContinuation === true || (
         storedContinuation === undefined &&
-        !message.is_user &&
+        !messageIsUser(message) &&
         previous &&
-        !previous.is_user &&
-        !previous.is_system
+        !messageIsUser(previous) &&
+        !messageIsSystem(previous)
       )));
+    const targetMessageForPrompt = isPlainObjectValue(options.targetMessage) ? options.targetMessage : message;
     const built = await this.assemblePrompt({
       end,
       mode,
       targetIndex: index,
-      targetMessage: targetText === null ? message : this.messageWithTargetText(message, targetText),
+      targetMessage: targetText === null ? targetMessageForPrompt : this.messageWithTargetText(targetMessageForPrompt, targetText),
       targetText: targetText === null ? undefined : targetText,
       continuation,
       generationExtra,
@@ -1676,7 +1533,9 @@ export const chatMethods = {
       skipPostHistory: options.skipPostHistory === true,
       textContinuation,
       continuationText: typeof options.continuationText === 'string' ? options.continuationText : '',
-      continuationUser: options.continuationUser === true
+      continuationUser: options.continuationUser === true,
+      openPrefix: options.openPrefix === true,
+      historyMessages: options.historyMessages
     });
     let tools = [];
     try {
@@ -1696,49 +1555,50 @@ export const chatMethods = {
       lorebook: built.lorebook || null,
       tools,
       inlineTools: this.inlineTools,
-      extra,
+      message: projectedMessage,
+      ...(lorebookKeywords !== undefined ? { lorebookKeywords } : {}),
       userName: this.activeUserName,
       characterName: this.promptCharacter?.name || this.selectedCharacter.name,
       targetIndex: index,
-      targetIsUser: Boolean(message.is_user),
+      targetIsUser: messageIsUser(message),
       totalMessages: this.messages.length,
       generationExtra,
       promptText: promptData ? promptData.text : null,
-      promptTextSections: promptData ? promptData.sections : null
+      promptTextSections: promptData ? promptData.sections : null,
+      textContinuation: Boolean(promptData) && textContinuation === true
     };
   },
   async extensionCreateChat(options = {}) {
-    assertChatOpen(this);
-    if (!isPlainObjectValue(options)) throw new Error('options must be an object');
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    const name = typeof options.name === 'string' ? options.name.trim() : '';
-    const header = isPlainObjectValue(options.header) ? cloneMessages(options.header) : null;
-    const messages = Array.isArray(options.messages) ? cloneMessages(options.messages) : null;
-    const data = await httpApi.createChat(this.selectedCharacter.id, {
-      ...(name ? { name } : {}),
-      ...(header ? { header } : {}),
-      ...(messages ? { messages } : {})
+    return runExclusiveChatAction(this, { busy: 'throw' }, async () => {
+      if (!isPlainObjectValue(options)) throw new Error('options must be an object');
+      const name = typeof options.name === 'string' ? options.name.trim() : '';
+      const header = isPlainObjectValue(options.header) ? JSON.parse(JSON.stringify(options.header)) : null;
+      const messages = Array.isArray(options.messages) ? options.messages.slice() : null;
+      const data = await httpApi.createChat(this.selectedCharacter.id, {
+        ...(name ? { name } : {}),
+        ...(header ? { header } : {}),
+        ...(messages ? { messages } : {})
+      });
+      try {
+        await this.loadChats(this.selectedCharacter);
+      } catch (error) {
+        this.showError(error.message);
+      }
+      if (!(await performOpenChat(this, { name: data.chat.name }))) {
+        throw new Error(this.lastErrorMessage || 'Failed to open the new chat');
+      }
+      return this.chatInfo();
     });
-    try {
-      await this.loadChats(this.selectedCharacter);
-    } catch (error) {
-      this.showError(error.message);
-    }
-    if (!(await this.openChat({ name: data.chat.name }))) {
-      throw new Error(this.lastErrorMessage || 'Failed to open the new chat');
-    }
-    return this.chatInfo();
   },
   async extensionOpenChat(name) {
     if (typeof name !== 'string' || !name.trim()) throw new Error('Chat name is required');
     if (!this.selectedCharacter) throw new Error('No character is selected');
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    if (!(await this.openChat({ name: name.trim() }))) {
-      throw new Error(this.lastErrorMessage || 'Failed to open the chat');
-    }
-    return this.chatInfo();
+    return runExclusiveChatAction(this, { scope: 'navigation', busy: 'throw' }, async () => {
+      if (!(await performOpenChat(this, { name: name.trim() }))) {
+        throw new Error(this.lastErrorMessage || 'Failed to open the chat');
+      }
+      return this.chatInfo();
+    });
   },
   async commitSwipeChange(messages, source) {
     if (this.isArchivedChat) {
@@ -1756,127 +1616,110 @@ export const chatMethods = {
     });
   },
   async switchSwipe(index, direction) {
-    if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
-    await this.runExtensionFlushes();
-    if (this.chatConflict || this.isGenerating || this.extensionBusy) return;
-    const message = this.messages[index];
-    if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
-    const current = typeof message.swipe_id === 'number' ? message.swipe_id : 0;
-    const next = (current + direction + message.swipes.length) % message.swipes.length;
-    const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? withSwipeIndex(item, next, swipeExtraKeys) : item));
-    this.error = '';
-    try {
-      await this.commitSwipeChange(messages, 'swipe');
-    } catch (error) {
-      if (error.status !== 409) this.showError(error.message, 'Save failed');
-    }
+    return runExclusiveChatAction(this, { scope: 'writeArchived' }, async () => {
+      const message = this.messages[index];
+      if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return;
+      const current = activeSwipeIndex(message);
+      const next = (current + direction + message.swipes.length) % message.swipes.length;
+      const messages = this.messages.map((item, itemIndex) => (itemIndex === index
+        ? setActiveSwipeIndex(item, next)
+        : item));
+      this.error = '';
+      try {
+        await this.commitSwipeChange(messages, 'swipe');
+      } catch (error) {
+        if (error.status !== 409) this.showError(error.message, 'Save failed');
+      }
+    });
   },
   async extensionSelectSwipe(index, swipeIndex) {
-    assertChatOpen(this);
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    await this.runExtensionFlushes();
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    const message = this.messages[index];
-    if (!message) throw new Error('Message not found');
-    if (!Array.isArray(message.swipes) || message.swipes.length === 0) throw new Error('Message has no swipes');
-    if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
-      throw new Error('Swipe not found');
-    }
-    const messages = this.messages.map((item, itemIndex) => (
-      itemIndex === index ? withSwipeIndex(item, swipeIndex, swipeExtraKeys) : item
-    ));
-    this.error = '';
-    return this.commitSwipeChange(messages, 'swipe');
+    return runExclusiveChatAction(this, { scope: 'extensionSwipe' }, async () => {
+      const message = this.messages[index];
+      if (!message) throw new Error('Message not found');
+      if (!Array.isArray(message.swipes) || message.swipes.length === 0) throw new Error('Message has no swipes');
+      if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
+        throw new Error('Swipe not found');
+      }
+      const messages = this.messages.map((item, itemIndex) => (itemIndex === index
+        ? setActiveSwipeIndex(item, swipeIndex)
+        : item));
+      this.error = '';
+      return this.commitSwipeChange(messages, 'swipe');
+    });
   },
   async commitSwipeDelete(index, swipeIndex = null) {
     const message = this.messages[index];
     if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return false;
-    const rawCurrent = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
-    const current = Math.min(Math.max(rawCurrent, 0), message.swipes.length - 1);
     const target = Number.isInteger(swipeIndex)
       ? Math.min(Math.max(swipeIndex, 0), message.swipes.length - 1)
-      : current;
-    const swipes = message.swipes.filter((item, itemIndex) => itemIndex !== target);
-    const info = Array.isArray(message.swipe_info)
-      ? message.swipe_info.filter((item, itemIndex) => itemIndex !== target)
-      : [];
-    while (info.length < swipes.length) info.push({ extra: {} });
-    const base = { ...message, swipes, swipe_info: info };
-    const next = target === current
-      ? Math.min(current, swipes.length - 1)
-      : (target < current ? current - 1 : current);
-    const updated = target === current
-      ? withSwipeIndex(base, next, swipeExtraKeys)
-      : { ...base, swipe_id: next };
+      : activeSwipeIndex(message);
+    const updated = deleteSwipeAtIndex(message, target);
     const messages = this.messages.map((item, itemIndex) => (itemIndex === index ? updated : item));
     this.error = '';
     await this.commitSwipeChange(messages, 'swipe-delete');
     return true;
   },
   async deleteSwipe(index, swipeIndex = null) {
-    if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
-    await this.runExtensionFlushes();
-    if (this.chatConflict || this.isGenerating || this.extensionBusy || this.chatLoading) return;
-    try {
-      await this.commitSwipeDelete(index, swipeIndex);
-    } catch (error) {
-      if (error.status !== 409) this.showError(error.message, 'Save failed');
-    }
+    return runExclusiveChatAction(this, { scope: 'writeArchived' }, async () => {
+      try {
+        await this.commitSwipeDelete(index, swipeIndex);
+      } catch (error) {
+        if (error.status !== 409) this.showError(error.message, 'Save failed');
+      }
+    });
   },
   async extensionDeleteSwipe(index, swipeIndex) {
-    assertChatOpen(this);
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    const message = this.messages[index];
-    if (!message) throw new Error('Message not found');
-    if (!Array.isArray(message.swipes) || message.swipes.length < 2) throw new Error('Message has no swipes to delete');
-    if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
-      throw new Error('Swipe not found');
-    }
-    await this.runExtensionFlushes();
-    if (this.isGenerating || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    await this.commitSwipeDelete(index, swipeIndex);
-    return this.chatInfo();
+    return runExclusiveChatAction(this, { scope: 'extensionSwipe' }, async () => {
+      const message = this.messages[index];
+      if (!message) throw new Error('Message not found');
+      if (!Array.isArray(message.swipes) || message.swipes.length < 2) throw new Error('Message has no swipes to delete');
+      if (!Number.isInteger(swipeIndex) || swipeIndex < 0 || swipeIndex >= message.swipes.length) {
+        throw new Error('Swipe not found');
+      }
+      await this.commitSwipeDelete(index, swipeIndex);
+      return this.chatInfo();
+    });
   },
   async reloadConflict() {
-    if (!this.selectedChat || this.conflictSaving) return;
-    const name = this.selectedChat.name;
-    this.conflictSaving = true;
-    this.chatConflict = null;
-    try {
-      await this.openChat({ name });
-      this.error = '';
-    } finally {
-      this.conflictSaving = false;
-    }
+    return runExclusiveChatAction(this, { scope: 'reloadConflict' }, async () => {
+      if (!this.selectedChat || this.conflictSaving) return;
+      const name = this.selectedChat.name;
+      this.conflictSaving = true;
+      this.chatConflict = null;
+      try {
+        await performOpenChat(this, { name });
+        this.error = '';
+      } finally {
+        this.conflictSaving = false;
+      }
+    });
   },
   async overwriteConflict() {
-    if (!this.chatConflict || this.conflictSaving) return;
-    const pending = this.chatConflict;
-    this.conflictSaving = true;
-    try {
-      await this.persistChat(pending.messages, { force: true, header: pending.header });
-      this.messages = cloneMessages(pending.messages);
-      if (pending.header !== null && pending.header !== undefined) this.chatHeader = pending.header;
-      this.chatConflict = null;
-      this.error = '';
-      emitExtensionEvent('messagesChanged', {
-        source: 'conflict-overwrite',
-        messages: cloneMessages(this.messages),
-        chat: this.chatInfo()
-      });
-      if (pending.source === 'user-message' && !this.isGenerating && this.selectedChat) {
-        await this.generateReply();
+    let shouldGenerate = false;
+    await runExclusiveChatAction(this, { scope: 'overwriteConflict' }, async () => {
+      if (!this.chatConflict || this.conflictSaving) return;
+      const pending = this.chatConflict;
+      this.conflictSaving = true;
+      try {
+        await this.persistChat(pending.messages, { force: true, header: pending.header });
+        this.messages = pending.messages.slice();
+        if (pending.header !== null && pending.header !== undefined) this.chatHeader = pending.header;
+        this.chatConflict = null;
+        this.error = '';
+        emitExtensionEvent('messagesChanged', {
+          source: 'conflict-overwrite',
+          messages: this.messages.slice(),
+          chat: this.chatInfo()
+        });
+        shouldGenerate = pending.source === 'user-message' && !this.isGenerating && Boolean(this.selectedChat);
+      } catch (error) {
+        this.showError(error.message, 'Save failed');
+        this.chatConflict = pending;
+      } finally {
+        this.conflictSaving = false;
       }
-    } catch (error) {
-      this.showError(error.message, 'Save failed');
-      this.chatConflict = pending;
-    } finally {
-      this.conflictSaving = false;
-    }
+    });
+    if (shouldGenerate) await this.generateReply();
   },
 };
 
@@ -1967,135 +1810,39 @@ export const chatComputed = {
     return lastSpeakerFromChain(this.messageSpeakerChain, this.groupParticipants[0] || null);
   },
   streamingSpeakerSegments() {
-    const initialSpeaker = this.speakerInfo(this.draftStartSpeaker || this.draftSpeaker || this.currentSpeaker);
-    let speaker = initialSpeaker;
-    const segments = [];
-    let segment = { speaker, parts: [] };
-    const hasContent = parts => parts.some(part => {
-      if (part?.type === 'text') {
-        return Boolean(part.blocks?.length)
-          || Boolean(String(part.draft ?? '').trim())
-          || Boolean(visibleInlineToolText(part.text, this.inlineTools).trim());
-      }
-      if (part?.type === 'reasoning') return Boolean(String(part.text ?? '').trim());
-      if (part?.type === 'tool') return part.hidden !== true || part.pending === true;
-      return true;
+    const initialSpeaker = this.draftStartSpeaker || this.draftSpeaker || this.currentSpeaker;
+    const resolved = resolveStreamingSpeakerSegments(this.streamingParts, initialSpeaker, this.groupParticipants, {
+      userSpeaker: this.userSpeaker,
+      userName: this.activeUserName,
+      characterSpeaker: this.selectedCharacter,
+      isInlineToolVisible: part => this.inlineToolPartShowsContent(part)
     });
-    const hasSpeakingContent = parts => parts.some(part => {
-      if (part?.type === 'text') {
-        return Boolean(part.blocks?.length)
-          || Boolean(String(part.draft ?? '').trim())
-          || Boolean(visibleInlineToolText(part.text, this.inlineTools).trim());
-      }
-      if (part?.type === 'reasoning') return false;
-      return part?.type === 'tool' ? part.hidden !== true : true;
-    });
-    const finish = () => {
-      if (hasContent(segment.parts)) segments.push(segment);
-      segment = { speaker, parts: [] };
-    };
-    const addText = text => {
-      if (!text) return;
-      const last = segment.parts[segment.parts.length - 1];
-      if (last?.type === 'text' && last.raw === true) {
-        last.text += text;
-        return;
-      }
-      segment.parts.push({ type: 'text', text, raw: true, blocks: [], draft: '' });
-    };
-    const switchSpeaker = resolved => {
-      const next = this.speakerInfo(resolved);
-      if (sameSpeaker(speaker, next)) {
-        speaker = next;
-        segment.speaker = next;
-        return false;
-      }
-      if (hasSpeakingContent(segment.parts)) {
-        finish();
-      } else {
-        segment = { speaker: next, parts: segment.parts };
-      }
-      speaker = next;
-      segment.speaker = next;
-      return true;
-    };
-    let sourceIndex = -1;
-    let skipLeadingWhitespace = false;
-    for (const part of this.streamingParts) {
-      sourceIndex += 1;
-      if (part?.type === 'tool' && part.inline === true) {
-        if (part.name === 'speaker') continue;
-        if (!this.inlineToolPartShowsContent(part)) continue;
-      }
-      if (part?.type !== 'text') {
-        skipLeadingWhitespace = false;
-        segment.parts.push({ ...part, streamingIndex: sourceIndex });
-        continue;
-      }
-      const calls = parseInlineToolCalls(part.text, new Map([['speaker', speakerToolSchema]]));
-      if (calls.length === 0) {
-        let text = String(part.text ?? '');
-        if (skipLeadingWhitespace) {
-          text = text.replace(/^\s+/, '');
-          if (text) skipLeadingWhitespace = false;
-        }
-        if (!text) continue;
-        segment.parts.push(text === part.text ? part : { ...part, text });
-        continue;
-      }
-      let cursor = 0;
-      let pendingBreak = false;
-      for (const call of calls) {
-        let before = part.text.slice(cursor, call.start);
-        if (skipLeadingWhitespace) {
-          before = before.replace(/^\s+/, '');
-          if (before) skipLeadingWhitespace = false;
-        }
-        before = before.replace(/\s+$/, '');
-        if (pendingBreak && before) {
-          before = `\n${before}`;
-          pendingBreak = false;
-        }
-        addText(before);
-        const changed = switchSpeaker(this.resolveMessageSpeaker(call.arguments?.name));
-        if (changed) pendingBreak = false;
-        else if (hasSpeakingContent(segment.parts)) pendingBreak = true;
-        skipLeadingWhitespace = true;
-        cursor = call.end;
-      }
-      let rest = part.text.slice(cursor);
-      if (skipLeadingWhitespace) {
-        rest = rest.replace(/^\s+/, '');
-        if (rest) skipLeadingWhitespace = false;
-      }
-      if (rest) {
-        if (pendingBreak) rest = `\n${rest}`;
-        addText(rest);
-      }
-    }
-    finish();
-    if (segments.length === 0) segments.push({ speaker, parts: [] });
+    const segments = resolved.map(segment => ({
+      ...segment,
+      speaker: this.speakerInfo(segment.speaker)
+    }));
     const renderSettings = streamRenderSettings(this);
+    let renderCache = streamingRenderCacheFor(this);
     if (
-      streamingRenderCache.parts !== this.streamingParts
-      || streamingRenderCache.images !== renderSettings.images
-      || streamingRenderCache.html !== renderSettings.html
-      || streamingRenderCache.imageMetadata !== renderSettings.imageMetadata
+      renderCache.parts !== this.streamingParts
+      || renderCache.images !== renderSettings.images
+      || renderCache.html !== renderSettings.html
+      || renderCache.imageMetadata !== renderSettings.imageMetadata
     ) {
-      streamingRenderCache = {
+      renderCache = {
         parts: this.streamingParts,
         images: renderSettings.images,
         html: renderSettings.html,
         imageMetadata: renderSettings.imageMetadata,
         entries: []
       };
+      streamingRenderCaches.set(this, renderCache);
     }
-    const renderTextRun = (segmentIndex, runKey, raw) => {
-      const visible = visibleInlineToolText(raw, this.inlineTools);
-      let entries = streamingRenderCache.entries[segmentIndex];
+    const renderRun = (segmentIndex, runKey, raw, visible) => {
+      let entries = renderCache.entries[segmentIndex];
       if (!Array.isArray(entries)) {
         entries = [];
-        streamingRenderCache.entries[segmentIndex] = entries;
+        renderCache.entries[segmentIndex] = entries;
       }
       let entry = entries[runKey];
       if (!entry || entry.raw !== raw || entry.visible !== visible) {
@@ -2119,35 +1866,33 @@ export const chatComputed = {
       const parts = [];
       let buffer = '';
       let runKey = -1;
-      let onlyPart = null;
       const flush = () => {
         if (runKey === -1) return;
         const key = runKey;
         const raw = buffer;
-        const only = onlyPart;
         buffer = '';
         runKey = -1;
-        onlyPart = null;
-        if (only && only.raw !== true) {
-          parts.push(only);
-          return;
-        }
         if (!raw) return;
-        const entry = renderTextRun(index, key, raw);
+        const preview = partialInlineToolPreview(raw, this.inlineTools);
+        const visible = visibleInlineToolText(raw, this.inlineTools, preview ? { final: false } : {});
+        const entry = renderRun(index, key, raw, visible);
         parts.push({ type: 'text', text: raw, blocks: entry.blocks, draft: entry.draft });
+        if (preview) parts.push({ ...preview.part, streamingIndex: key });
       };
       item.parts.forEach((part, partIndex) => {
         if (part?.type === 'text') {
-          if (runKey === -1) {
-            runKey = partIndex;
-            onlyPart = part;
-          } else {
-            onlyPart = null;
-          }
+          if (runKey === -1) runKey = partIndex;
           buffer += String(part.text ?? '');
           return;
         }
         flush();
+        if (part?.type === 'reasoning') {
+          const raw = String(part.text ?? '');
+          const visible = visibleInlineToolText(this.substituteNames(raw), this.inlineTools);
+          const entry = renderRun(index, partIndex, raw, visible);
+          parts.push({ ...part, blocks: entry.blocks, draft: entry.draft });
+          return;
+        }
         parts.push(part);
       });
       flush();

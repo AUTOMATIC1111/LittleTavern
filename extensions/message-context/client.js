@@ -106,13 +106,13 @@ function formatBytes(bytes) {
   return `${Math.round(bytes)} B`;
 }
 
-export function statsFor(extra) {
-  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return [];
+export function statsFor(generation) {
+  if (!generation || typeof generation !== 'object' || Array.isArray(generation)) return [];
 
-  const usage = extra.usage && typeof extra.usage === 'object' && !Array.isArray(extra.usage) ? extra.usage : null;
-  const usageTotal = extra.usageTotal && typeof extra.usageTotal === 'object' && !Array.isArray(extra.usageTotal) ? extra.usageTotal : null;
-  const timings = extra.timings && typeof extra.timings === 'object' && !Array.isArray(extra.timings) ? extra.timings : null;
-  const timingsTotal = extra.timingsTotal && typeof extra.timingsTotal === 'object' && !Array.isArray(extra.timingsTotal) ? extra.timingsTotal : null;
+  const usage = generation.usage && typeof generation.usage === 'object' && !Array.isArray(generation.usage) ? generation.usage : null;
+  const usageTotal = generation.usageTotal && typeof generation.usageTotal === 'object' && !Array.isArray(generation.usageTotal) ? generation.usageTotal : null;
+  const timings = generation.timings && typeof generation.timings === 'object' && !Array.isArray(generation.timings) ? generation.timings : null;
+  const timingsTotal = generation.timingsTotal && typeof generation.timingsTotal === 'object' && !Array.isArray(generation.timingsTotal) ? generation.timingsTotal : null;
   const promptTokens = Number.isFinite(usage?.prompt_tokens)
     ? usage.prompt_tokens
     : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
@@ -172,11 +172,11 @@ export function statsFor(extra) {
       title: predictedMs !== null ? `Generation: ${predictedMs} ms` : 'Generation speed'
     });
   }
-  if (typeof extra.model === 'string' && extra.model) {
-    stats.push({ key: 'model', kind: 'model', label: 'model', value: extra.model, title: extra.model });
+  if (typeof generation.model === 'string' && generation.model) {
+    stats.push({ key: 'model', kind: 'model', label: 'model', value: generation.model, title: generation.model });
   }
-  if (typeof extra.finish_reason === 'string' && extra.finish_reason) {
-    stats.push({ key: 'finish', kind: 'finish', label: 'finish', value: extra.finish_reason, title: 'Generation stop reason' });
+  if (typeof generation.finishReason === 'string' && generation.finishReason) {
+    stats.push({ key: 'finish', kind: 'finish', label: 'finish', value: generation.finishReason, title: 'Generation stop reason' });
   }
   return stats;
 }
@@ -411,16 +411,13 @@ function buildMap(counted, knownTokens, cachedCount) {
 
 export function buildContextMap(context, exactCounts = {}, countReasoning = false, fallbackModel = '') {
   const base = contextSegments(context);
-  const model = typeof context?.extra?.model === 'string' && context.extra.model ? context.extra.model : fallbackModel;
-  const startUsage = context?.extra?.startUsage;
-  const usage = startUsage || context?.extra?.usage;
-  const timings = context?.extra?.startTimings || context?.extra?.timings;
-  const legacyMultiRequest = !startUsage && Boolean(context?.extra?.usageTotal);
-  const knownPromptTokens = legacyMultiRequest
-    ? null
-    : (Number.isFinite(usage?.prompt_tokens)
-      ? usage.prompt_tokens
-      : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null));
+  const generation = context?.message?.generation;
+  const model = typeof generation?.model === 'string' && generation.model ? generation.model : fallbackModel;
+  const usage = generation?.startUsage || generation?.usage;
+  const timings = generation?.startTimings || generation?.timings;
+  const knownPromptTokens = Number.isFinite(usage?.prompt_tokens)
+    ? usage.prompt_tokens
+    : (Number.isFinite(timings?.prompt_n) ? timings.prompt_n : null);
   const cachedTokens = Number.isFinite(usage?.prompt_tokens_details?.cached_tokens)
     ? usage.prompt_tokens_details.cached_tokens
     : (Number.isFinite(timings?.cache_n) ? timings.cache_n : null);
@@ -723,7 +720,7 @@ export async function setup(api, extension) {
           : `Context before message #${number}`;
       },
       stats() {
-        return statsFor(this.context.extra);
+        return statsFor(this.context.message?.generation);
       },
       countReasoning() {
         return settings.applied.countReasoning;
@@ -739,13 +736,13 @@ export async function setup(api, extension) {
         return buildContextMap(this.context, this.exactCounts, this.countReasoning, this.approximateModel);
       },
       responseMap() {
-        const model = typeof this.context?.extra?.model === 'string' && this.context.extra.model
-          ? this.context.extra.model
+        const model = typeof this.context?.message?.generation?.model === 'string' && this.context.message.generation.model
+          ? this.context.message.generation.model
           : this.approximateModel;
         return buildResponseMap(this.outputParts, this.outputCounts, model);
       },
       outputParts() {
-        const parts = this.context?.extra?.parts;
+        const parts = this.context?.message?.parts;
         return Array.isArray(parts) ? parts : [];
       },
       outputView() {
@@ -776,23 +773,12 @@ export async function setup(api, extension) {
         return total;
       },
       rawResponse() {
-        const value = this.context?.extra?.rawResponse;
-        if (typeof value === 'string') return value;
-        if (this.context?.mode === 'impersonate' || this.context?.targetIsUser) return null;
-        let message = null;
-        try {
-          message = api.messages.get()[this.context?.targetIndex];
-        } catch {
-          return null;
-        }
-        if (!message || message.is_user || message.is_system) return null;
-        return typeof message.mes === 'string' ? message.mes : null;
+        const value = this.context?.message?.text;
+        return typeof value === 'string' ? value : null;
       },
       rawReasoning() {
-        const extra = this.context?.extra;
-        if (typeof extra?.reasoning === 'string') return extra.reasoning;
-        if (typeof extra?.reasoning_content === 'string') return extra.reasoning_content;
-        return '';
+        const value = this.context?.message?.reasoning;
+        return typeof value === 'string' ? value : '';
       },
       rawJson() {
         return JSON.stringify(this.context.messages, null, 2);
@@ -849,7 +835,7 @@ export async function setup(api, extension) {
         return size ? `Attached image, ${size}` : 'Attached image';
       },
       async countExact(text) {
-        const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';
+        const model = typeof this.context.message?.generation?.model === 'string' ? this.context.message.generation.model : '';
         const cacheKey = `${model}
 ${text}`;
         const cached = cachedTokenCount(cacheKey);
@@ -875,7 +861,7 @@ ${text}`;
         }));
       },
       async refineOutputCounts() {
-        const parts = Array.isArray(this.context?.extra?.parts) ? this.context.extra.parts : [];
+        const parts = Array.isArray(this.context?.message?.parts) ? this.context.message.parts : [];
         if (parts.length === 0) {
           this.outputStatus = 'unavailable';
           return;
@@ -921,8 +907,8 @@ ${text}`;
         this.outputStatus = success > 0 ? (failure > 0 ? 'partial' : 'done') : 'unavailable';
       },
       async refineCounts() {
-        const usage = this.context?.extra?.usage;
-        const timings = this.context?.extra?.timings;
+        const usage = this.context?.message?.generation?.usage;
+        const timings = this.context?.message?.generation?.timings;
         const known = Number.isFinite(usage?.prompt_tokens) || Number.isFinite(timings?.prompt_n);
         if (!known) {
           this.exactStatus = 'skipped';
@@ -941,7 +927,7 @@ ${text}`;
           return;
         }
 
-        const model = typeof this.context.extra?.model === 'string' ? this.context.extra.model : '';
+        const model = typeof this.context.message?.generation?.model === 'string' ? this.context.message.generation.model : '';
         let success = 0;
         let failure = 0;
 

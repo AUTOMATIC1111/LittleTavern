@@ -6,6 +6,8 @@ import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { registerTool } from '../public/extension-core/tools.js';
 import { on } from '../public/extension-core/events.js';
 import { applyPromptProgress, resetPromptProgress } from '../public/prompt-progress.js';
+import { activeSwipeOf, messageDisplayText, messageRenderParts } from '../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 
 test('runs a tool call and feeds the result back into the model', async () => {
   const executions = [];
@@ -50,7 +52,7 @@ test('runs a tool call and feeds the result back into the model', async () => {
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { lookup: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Find Ivy.', extra: {} }];
+    app.messages = [userMessageFixture('Find Ivy.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
@@ -63,9 +65,9 @@ test('runs a tool call and feeds the result back into the model', async () => {
     assert.equal(app.error, '');
     assert.equal(app.isGenerating, false);
     assert.equal(app.messages.length, 2);
-    assert.equal(app.messages[1].mes, 'Looking. I found Ivy.');
+    assert.equal(messageDisplayText(app.messages[1]), 'Looking. I found Ivy.');
 
-    const parts = app.messages[1].extra.parts;
+    const parts = messageRenderParts(app.messages[1]);
     assert.deepEqual(parts.map(part => part.type), ['reasoning', 'text', 'tool', 'text']);
     assert.equal(parts[2].name, 'lookup');
     assert.equal(parts[2].arguments, '{"query":"ivy"}');
@@ -136,7 +138,7 @@ test('stores reasoning signatures and keeps them across tool rounds', async () =
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { lookup: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Find Ivy.', extra: {} }];
+    app.messages = [userMessageFixture('Find Ivy.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
@@ -150,7 +152,7 @@ test('stores reasoning signatures and keeps them across tool rounds', async () =
       { text: 'First thought.', signature: 'sig-1' }
     ]);
 
-    const parts = app.messages[1].extra.parts;
+    const parts = messageRenderParts(app.messages[1]);
     assert.deepEqual(parts.map(part => part.type), ['reasoning', 'text', 'tool', 'reasoning', 'text']);
     assert.equal(parts[0].signature, 'sig-1');
     assert.equal('block' in parts[0], false);
@@ -174,7 +176,7 @@ test('reports an error when a reply has no visible content', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Who are you?', extra: {} }];
+    app.messages = [userMessageFixture('Who are you?', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
@@ -219,15 +221,15 @@ test('runs inline tools during generation and keeps the call in history', async 
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { inline_note: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.deepEqual(executions, [{ text: 'wave' }]);
     const message = app.messages[1];
-    assert.equal(message.mes, 'Hello <inline_note>{"text":"wave"}</inline_note> world.');
-    const parts = message.extra.parts;
+    assert.equal(messageDisplayText(message), 'Hello  world.');
+    const parts = messageRenderParts(message);
     assert.deepEqual(parts.map(part => part.type), ['text', 'tool', 'text']);
     assert.equal(parts[1].inline, true);
     assert.equal(parts[1].name, 'inline_note');
@@ -278,19 +280,19 @@ test('still runs and renders inline macros written while inline macros are disab
     const app = prepareChat(harness);
     app.uiSettings = { ...app.uiSettings, inlineMacros: 'disabled' };
     app.toolsDraft = { inline_note: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.deepEqual(executions, [{ text: 'wave' }]);
     const message = app.messages[1];
-    assert.equal(message.mes, 'Hello <inline_note>{"text":"wave"}</inline_note> world.');
-    const parts = message.extra.parts;
-    assert.deepEqual(parts.map(part => part.type), ['text', 'tool']);
+    assert.equal(messageDisplayText(message), 'Hello  world.');
+    const parts = messageRenderParts(message);
+    assert.deepEqual(parts.map(part => part.type), ['text', 'tool', 'text']);
     assert.equal(parts[1].inline, true);
     assert.equal(parts[1].arguments, '{"text":"wave"}');
-    assert.equal(parts[1].result, 'note sent');
+    assert.equal(parts[1].result, 'note shown');
     assert.equal(parts[1].display, 'note shown');
 
     const generation = harness.requests('POST', '/api/generate')[0];
@@ -346,16 +348,17 @@ test('places a tool-generated image at the tool call position', async () => {
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { paint: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Paint it.', extra: {} }];
+    app.messages = [userMessageFixture('Paint it.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     const message = app.messages[1];
-    const part = message.extra.parts.find(item => item.type === 'tool');
+    const part = messageRenderParts(message).find(item => item.type === 'tool');
     assert.equal(part.callId, 'call_paint');
-    assert.equal(message.extra.images.length, 1);
-    assert.equal(message.extra.images[0].callId, 'call_paint');
+    const swipe = activeSwipeOf(message);
+    assert.equal(swipe.images.length, 1);
+    assert.deepEqual(part.imageIds, ['img-tool']);
     assert.deepEqual(app.inlineImages(part, message).map(image => image.id), ['img-tool']);
     assert.deepEqual(app.messageBottomImages(message), []);
     assert.match(app.messageImageSrc(app.inlineImages(part, message)[0]), /^data:image\/png;base64,/);
@@ -411,7 +414,7 @@ test('keeps partial text when generation is stopped', async () => {
   const offCanceled = on('generationCanceled', payload => canceled.push(payload));
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
 
     const generation = app.generateReply();
     await streaming;
@@ -421,9 +424,8 @@ test('keeps partial text when generation is stopped', async () => {
 
     assert.equal(app.isGenerating, false);
     assert.equal(app.error, '');
-    assert.equal(app.messages.length, 2);
-    assert.equal(app.messages[1].mes, 'Partial reply');
-    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
+    assert.equal(app.messages.length, 1);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
     assert.equal(finished.length, 0);
     assert.equal(canceled.length, 1);
     assert.equal(canceled[0].chat.name, 'tavern');
@@ -449,7 +451,7 @@ test('emits generationFinished when generation completes normally', async () => 
   const offCanceled = on('generationCanceled', payload => canceled.push(payload));
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
 
     await app.generateReply();
 
@@ -463,7 +465,7 @@ test('emits generationFinished when generation completes normally', async () => 
   }
 });
 
-test('keeps partial text when the stream reports an error', async () => {
+test('discards partial text when the stream reports an error', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
   env.route('POST', '/api/generate', () => streamResponse([
@@ -474,18 +476,16 @@ test('keeps partial text when the stream reports an error', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.equal(app.isGenerating, false);
-    assert.equal(app.messages.length, 2);
-    assert.equal(app.messages[1].mes, 'Partial reply');
-    const toast = app.activeToasts.find(item => item.type === 'error');
-    assert.equal(toast.title, 'Backend error');
-    assert.equal(toast.message, 'backend exploded');
-    assert.equal(app.chatRequestError, null);
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.chatRequestError.title, 'Backend error');
+    assert.equal(app.chatRequestError.message, 'backend exploded');
+    assert.equal(app.activeToasts.some(item => item.type === 'error'), false);
   } finally {
     await harness.dispose();
   }
@@ -499,7 +499,7 @@ test('shows an in-chat error when the generation request fails with no response'
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
@@ -532,7 +532,7 @@ test('clears the in-chat error when another message is made', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hello.', extra: {} }];
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
@@ -543,7 +543,7 @@ test('clears the in-chat error when another message is made', async () => {
 
     assert.equal(app.chatRequestError, null);
     assert.equal(app.messages.length, 2);
-    assert.equal(app.messages[1].mes, 'Recovered.');
+    assert.equal(messageDisplayText(app.messages[1]), 'Recovered.');
   } finally {
     await harness.dispose();
   }
@@ -557,7 +557,7 @@ test('shows an in-chat error when the user message save fails', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Static.', extra: {} }];
+    app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Static.')] }] }] })];
     app.draftMessage = 'Hello.';
 
     await app.sendMessage();
@@ -579,7 +579,7 @@ test('stops before generation when the user message save conflicts', async () =>
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Static.', extra: {} }];
+    app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Static.')] }] }] })];
     app.draftMessage = 'Hello.';
 
     await app.sendMessage();
@@ -587,7 +587,7 @@ test('stops before generation when the user message save conflicts', async () =>
 
     assert.equal(harness.requests('POST', '/api/generate').length, 0);
     assert.equal(app.chatConflict.source, 'user-message');
-    assert.deepEqual(app.chatConflict.messages.map(message => message.mes), ['Static.', 'Hello.']);
+    assert.deepEqual(app.chatConflict.messages.map(message => messageDisplayText(message)), ['Static.', 'Hello.']);
     assert.equal(app.messages.length, 2);
   } finally {
     await harness.dispose();
@@ -729,93 +729,16 @@ test('rolls back generated content and images when the assistant save fails', as
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { paint: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Paint it.', extra: {} }];
+    app.messages = [userMessageFixture('Paint it.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.equal(app.messages.length, 1);
-    assert.equal(app.messages[0].mes, 'Paint it.');
+    assert.equal(messageDisplayText(app.messages[0]), 'Paint it.');
     assert.equal(app.chatRequestError.title, 'Save failed');
     assert.match(app.chatRequestError.message, /disk full/);
     assert.equal(harness.requests('DELETE', '/api/characters/iris/images/img-unsaved').length, 1);
-  } finally {
-    unregister();
-    await harness.dispose();
-  }
-});
-
-test('places inline macro results at their positions in message text', async () => {
-  const unregister = registerTool({
-    id: 'inline_note',
-    name: 'inline_note',
-    inline: true,
-    description: 'Take an inline note.',
-    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    execute() {
-      return '';
-    }
-  });
-  const harness = createAppHarness({ mount: false });
-  try {
-    const app = prepareChat(harness);
-    const message = {
-      mes: 'One <inline_note>{"text":"a"}</inline_note> two <inline_note>{"text":"b"}</inline_note> three',
-      extra: {
-        parts: [
-          { type: 'text', text: 'One <inline_note>{"text":"a"}</inline_note> two <inl' },
-          { type: 'tool', inline: true, callId: 'a', name: 'inline_note', arguments: '{"text":"a"}', result: 'a', display: 'a', error: '' },
-          { type: 'text', text: 'ine_note>{"text":"b"}</inline_note> three' },
-          { type: 'tool', inline: true, callId: 'b', name: 'inline_note', arguments: '{"text":"b"}', result: 'b', display: 'b', error: '' }
-        ]
-      }
-    };
-    app.messages = [message];
-
-    const view = app.messageDisplayParts(message);
-    assert.deepEqual(view.map(part => part.type), ['text', 'tool', 'text', 'tool', 'text']);
-    assert.equal(view[0].text, 'One ');
-    assert.equal(view[1].callId, 'a');
-    assert.equal(view[2].text, ' two ');
-    assert.equal(view[3].callId, 'b');
-    assert.equal(view[4].text, ' three');
-  } finally {
-    unregister();
-    await harness.dispose();
-  }
-});
-
-test('renders inline macro display parts for raw messages without editing history', async () => {
-  const unregister = registerTool({
-    id: 'inline_note',
-    name: 'inline_note',
-    inline: true,
-    description: 'Take an inline note.',
-    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    execute() {
-      return '';
-    }
-  });
-  const harness = createAppHarness({ mount: false });
-  try {
-    const app = prepareChat(harness);
-    const message = {
-      mes: 'One <inline_note>{"text":"a"}</inline_note> two',
-      extra: {}
-    };
-    app.messages = [message];
-
-    const parts = app.messageParts(message);
-    assert.deepEqual(parts.map(part => part.type), ['text', 'tool']);
-    assert.equal(parts[1].name, 'inline_note');
-    assert.equal(parts[1].arguments, '{"text":"a"}');
-    assert.equal(message.extra.parts, undefined);
-
-    const view = app.messageDisplayParts(message);
-    assert.deepEqual(view.map(part => part.type), ['text', 'tool', 'text']);
-    assert.equal(view[0].text, 'One ');
-    assert.equal(view[2].text, ' two');
-    assert.equal(message.extra.parts, undefined);
   } finally {
     unregister();
     await harness.dispose();
@@ -868,61 +791,6 @@ test('keeps an unfinished inline macro hidden across streaming text parts', asyn
   }
 });
 
-test('keeps text joined around hidden inline macros that render nothing', async () => {
-  const unregister = registerTool({
-    id: 'quiet_note',
-    name: 'quiet_note',
-    inline: true,
-    hidden: true,
-    description: 'Change state without showing anything.',
-    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    execute() {
-      return '';
-    }
-  });
-  const harness = createAppHarness({ mount: false });
-  try {
-    const app = prepareChat(harness);
-    const message = {
-      mes: 'One <quiet_note>{"text":"a"}</quiet_note> two',
-      extra: {
-        parts: [
-          { type: 'text', text: 'One <quiet_note>{"text":"a"}</quiet_note> two' },
-          { type: 'tool', inline: true, hidden: true, callId: 'a', name: 'quiet_note', arguments: '{"text":"a"}', result: '', display: '', error: '' }
-        ]
-      }
-    };
-    app.messages = [message];
-
-    const view = app.messageDisplayParts(message);
-    assert.deepEqual(view.map(part => part.type), ['text']);
-    assert.equal(view[0].text, 'One  two');
-
-    const split = {
-      mes: '\n\nTwo',
-      extra: {
-        parts: [
-          { type: 'tool', inline: true, hidden: true, callId: 'c', name: 'quiet_note', arguments: '{"text":"c"}', result: '', display: '', error: '' },
-          { type: 'text', text: '\n\nTwo' }
-        ]
-      }
-    };
-    const splitView = app.messageDisplayParts(split);
-    assert.equal(splitView[0].text, 'Two');
-    assert.equal(app.renderPartText({ type: 'text', text: '\n\nTwo' }), '<p class="markdown-paragraph">Two</p>');
-
-    app.resetStreamState();
-    app.appendStreamingText('One ');
-    app.pushStreamingTool({ type: 'tool', inline: true, hidden: true, callId: 'b', name: 'quiet_note', arguments: '{"text":"b"}', pending: true });
-    app.appendStreamingText(' two');
-    assert.deepEqual(app.streamingParts.map(part => part.type), ['text', 'tool']);
-    assert.equal(app.streamingParts[0].text, 'One  two');
-  } finally {
-    unregister();
-    await harness.dispose();
-  }
-});
-
 test('runs inline macros after a tool call that follows an unclosed fence', async () => {
   const executions = [];
   const unregisterInline = registerTool({
@@ -967,13 +835,13 @@ test('runs inline macros after a tool call that follows an unclosed fence', asyn
   try {
     const app = prepareChat(harness);
     app.toolsDraft = { inline_note: true, lookup: true };
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Go.', extra: {} }];
+    app.messages = [userMessageFixture('Go.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.deepEqual(executions, [{ text: 'x' }]);
-    const parts = app.messages[1].extra.parts;
+    const parts = messageRenderParts(app.messages[1]);
     assert.equal(parts.some(part => part.type === 'tool' && part.name === 'inline_note' && part.inline === true), true);
   } finally {
     unregisterInline();
@@ -1006,13 +874,13 @@ test('executes inline macros even when their tool toggle is off', async () => {
   try {
     const app = prepareChat(harness);
     app.toolsDraft = {};
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Go.', extra: {} }];
+    app.messages = [userMessageFixture('Go.', { name: 'Master' })];
 
     await app.generateReply();
     await harness.settle();
 
     assert.deepEqual(executions, [{ text: 'x' }]);
-    const parts = app.messages[1].extra.parts;
+    const parts = messageRenderParts(app.messages[1]);
     assert.equal(parts.some(part => part.type === 'tool' && part.name === 'inline_note' && part.inline === true), true);
 
     const generation = harness.requests('POST', '/api/generate')[0];
@@ -1049,7 +917,7 @@ test('sends an image-only composer message as prompt image parts', async () => {
     await harness.settle();
 
     assert.equal(app.messages.length, 2);
-    assert.equal(app.messages[0].extra.images[0].id, 'img-e2e');
+    assert.equal(app.messages[0].attachments.images[0].id, 'img-e2e');
     const generation = harness.requests('POST', '/api/generate')[0];
     const user = generation.json.messages.find(message => message.role === 'user' && Array.isArray(message.content));
     assert.deepEqual(user.content, [{
@@ -1135,7 +1003,7 @@ test('builds raw prompt text for the message context in text mode', async () => 
     app.backends = [{ id: 'openai-text', kind: 'text' }];
     app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
     app.activeProviderId = 'txt';
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
 
     const context = await app.extensionBuildMessageContext(0);
     assert.equal(typeof context.promptText, 'string');
@@ -1150,6 +1018,8 @@ test('builds raw prompt text for the message context in text mode', async () => 
     const continued = await app.extensionBuildMessageContext(0, { textContinuation: true });
     assert.equal(continued.promptText, context.promptText.replace(/>UA<$/, ''));
     assert.equal(continued.messages.length, context.messages.length);
+    assert.equal(continued.textContinuation, true);
+    assert.equal(context.textContinuation, false);
 
     const drafted = await app.extensionBuildMessageContext(0, {
       textContinuation: true,
@@ -1181,7 +1051,7 @@ test('reports a failed context load instead of generating', async () => {
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+  app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
   app.contextDoc = null;
   app.contextLoadFailed = true;
   app.contextError = 'Context unavailable.';

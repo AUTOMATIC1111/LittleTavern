@@ -1,6 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt, buildPromptWithSegments } from '../public/prompt.js';
+import { buildPrompt as buildPromptCore, buildPromptWithSegments as buildPromptWithSegmentsCore } from '../public/prompt.js';
+import {
+  canonicalMessages,
+  imageFixture,
+  messageFixture,
+  reasoningSegment,
+  roundFixture,
+  textSegment,
+  textMessageFixture,
+  toolFixture,
+  userMessageFixture
+} from './support/message-fixtures.js';
+
+function buildPrompt(character, userName, messages, persona, options) {
+  return buildPromptCore(character, userName, canonicalMessages(messages), persona, options);
+}
+
+function buildPromptWithSegments(character, userName, messages, persona, options) {
+  return buildPromptWithSegmentsCore(character, userName, canonicalMessages(messages), persona, options);
+}
 import { GROUP_CHARACTERS_BLOCK_ID, INLINE_DEFINITIONS_FIELD_ID, createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
@@ -16,8 +35,8 @@ test('builds the default context prompt with role history', () => {
     system_prompt: '',
     post_history_instructions: ''
   }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(prompt, [
@@ -40,8 +59,8 @@ test('places the card system prompt in its layout block', () => {
     name: 'Iris',
     system_prompt: 'System card.'
   }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
@@ -68,8 +87,8 @@ test('substitutes character and user macros', () => {
     system_prompt: 'You are {{char}}. The user is {{user}}.',
     post_history_instructions: ''
   }, 'Master', [
-    { is_user: false, mes: '{{char}} looks up.' },
-    { is_user: true, mes: '{{user}} waits.' }
+    textMessageFixture('{{char}} looks up.', {}),
+    textMessageFixture('{{user}} waits.', { role: 'user' })
   ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
@@ -82,8 +101,8 @@ test('substitutes character and user macros', () => {
 
 test('skips system messages and empty history', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, is_system: true, mes: 'hidden' },
-    { is_user: true, mes: 'Hello.' }
+    textMessageFixture('hidden', { role: 'system' }),
+    textMessageFixture('Hello.', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(prompt, [
@@ -94,8 +113,8 @@ test('skips system messages and empty history', () => {
 
 test('includes prior assistant reasoning as reasoning_content', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Visible.', extra: { reasoning: 'Hidden {{char}} thought.' } },
-    { is_user: true, mes: 'Next.' }
+    textMessageFixture('Visible.', { reasoning: 'Hidden {{char}} thought.' }),
+    textMessageFixture('Next.', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
 
   assert.equal(prompt[1].role, 'assistant');
@@ -106,19 +125,21 @@ test('includes prior assistant reasoning as reasoning_content', () => {
 
 test('replays signed reasoning parts as reasoning blocks with original text', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    {
-      is_user: false,
-      mes: 'Visible.',
-      extra: {
-        reasoning: 'Hidden thought {{user}}.',
-        parts: [
-          { type: 'reasoning', text: 'Hidden thought {{user}}.', signature: 'sig-a' },
-          { type: 'reasoning', text: '', signature: 'sig-empty' },
-          { type: 'text', text: 'Visible.' }
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [
+          roundFixture({
+            segments: [
+              reasoningSegment('Hidden thought {{user}}.', { signature: 'sig-a' }),
+              reasoningSegment('', { signature: 'sig-empty' }),
+              textSegment('Visible.')
+            ]
+          })
         ]
-      }
-    },
-    { is_user: true, mes: 'Next.' }
+      }]
+    }),
+    textMessageFixture('Next.', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
 
   const assistant = prompt.find(message => message.role === 'assistant');
@@ -132,27 +153,32 @@ test('replays signed reasoning parts as reasoning blocks with original text', ()
 
 test('expands tool call parts into assistant and tool messages', () => {
   const messages = [
-    {
-      is_user: false,
-      mes: 'I check the lock.',
-      extra: {
-        reasoning: 'First thought.',
-        parts: [
-          { type: 'reasoning', text: 'First thought.' },
-          { type: 'text', text: 'I check the lock.' },
-          {
-            type: 'tool',
-            callId: 'call_1',
-            name: 'roll',
-            arguments: '{"roll":"2d6+2","reason":"picking the lock"}',
-            result: 'picking the lock: 2d6+2 = 9',
-            display: '9'
-          },
-          { type: 'reasoning', text: 'Second thought.' },
-          { type: 'text', text: 'The lock gives way.' }
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [
+          roundFixture({
+            segments: [
+              reasoningSegment('First thought.'),
+              textSegment('I check the lock.')
+            ],
+            tools: [toolFixture({
+              callId: 'call_1',
+              name: 'roll',
+              arguments: '{"roll":"2d6+2","reason":"picking the lock"}',
+              result: 'picking the lock: 2d6+2 = 9',
+              display: '9'
+            })]
+          }),
+          roundFixture({
+            segments: [
+              reasoningSegment('Second thought.'),
+              textSegment('The lock gives way.')
+            ]
+          })
         ]
-      }
-    }
+      }]
+    })
   ];
 
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
@@ -181,7 +207,7 @@ test('expands tool call parts into assistant and tool messages', () => {
 
 test('builds a persona section from selected fields', () => {
   const prompt = buildPrompt({ name: 'Iris' }, 'Mara', [
-    { is_user: true, mes: '{{user}} waits.' }
+    textMessageFixture('{{user}} waits.', { role: 'user' })
   ], {
     name: 'Mara',
     description: 'A cartographer.',
@@ -201,8 +227,8 @@ test('places post-history instructions in the default layout', () => {
     system_prompt: 'System card.',
     post_history_instructions: 'Stay as {{char}}.'
   }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], {
     name: 'Mara',
     post_history_instructions: 'Speak as {{user}}.',
@@ -226,7 +252,7 @@ test('strips the original macro from character prompt overrides', () => {
     system_prompt: 'System {{original}}prompt.',
     post_history_instructions: '{{original}}Stay as {{char}}.'
   };
-  const messages = [{ is_user: false, mes: 'The radio is warm.' }];
+  const messages = [textMessageFixture('The radio is warm.', {})];
   const layout = normalizeContextDocument({
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.system_prompt' },
@@ -250,8 +276,8 @@ test('builds ordered prompt segments with categories', () => {
     description: 'Description card.'
   };
   const messages = [
-    { is_user: false, mes: 'Assistant line.', extra: { reasoning: 'Reasoning line.' } },
-    { is_user: true, mes: 'User line.' }
+    textMessageFixture('Assistant line.', { reasoning: 'Reasoning line.' }),
+    textMessageFixture('User line.', { role: 'user' })
   ];
   const persona = {
     name: 'Mara',
@@ -289,8 +315,8 @@ test('renders layout fields with before and after text', () => {
     description: 'A radio operator.',
     scenario: ''
   }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], null, { layout, merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
@@ -313,9 +339,9 @@ test('inserts at-depth blocks at their depth in chat history', () => {
     ]
   });
   const messages = [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' },
-    { is_user: true, mes: 'Three.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' }),
+    textMessageFixture('Three.', { role: 'user' })
   ];
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages, null, {
@@ -347,8 +373,8 @@ test('treats chain-hidden at-depth blocks as disabled', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' })
   ], null, {
     layout,
     merge: { adjacent: 'keep', system: 'keep' },
@@ -373,9 +399,9 @@ test('keeps at-depth system blocks in place when other system blocks hoist', () 
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' },
-    { is_user: true, mes: 'Three.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' }),
+    textMessageFixture('Three.', { role: 'user' })
   ], null, {
     layout,
     merge: TOP_MERGE,
@@ -497,8 +523,8 @@ test('omits group inline definitions when their field is disabled', () => {
     chain: []
   };
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
-    { name: 'Alice', is_user: false, mes: 'Hello.' },
-    { name: 'Master', is_user: true, mes: 'Hi.' }
+    textMessageFixture('Hello.', { speaker: { name: 'Alice' } }),
+    textMessageFixture('Hi.', { name: 'Master', role: 'user' })
   ], null, {
     layout,
     merge: KEEP_MERGE,
@@ -526,8 +552,8 @@ test('omits group characters when their block is disabled', () => {
     chain: []
   };
   const built = buildPromptWithSegments({ name: 'Alice' }, 'Master', [
-    { name: 'Alice', is_user: false, mes: 'Hello.' },
-    { name: 'Master', is_user: true, mes: 'Hi.' }
+    textMessageFixture('Hello.', { speaker: { name: 'Alice' } }),
+    textMessageFixture('Hi.', { name: 'Master', role: 'user' })
   ], null, { layout, merge: KEEP_MERGE, group });
 
   const text = built.messages.map(message => message.content).join('\n');
@@ -545,8 +571,8 @@ test('removes the current input from chat history', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], null, { layout, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
@@ -567,7 +593,7 @@ test('skips disabled blocks, comments, and empty fields', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris', description: '' }, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' }
+    textMessageFixture('The radio is warm.', {})
   ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [{ role: 'assistant', content: 'The radio is warm.' }]);
@@ -584,7 +610,7 @@ test('merges adjacent sections with the same role', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: true, mes: 'Hello.' }
+    textMessageFixture('Hello.', { role: 'user' })
   ], null, { layout, inputIndex: 0 });
 
   assert.deepEqual(prompt, [
@@ -608,8 +634,8 @@ test('strict merge hoists system sections into one leading message', () => {
     description: 'Desc.',
     post_history_instructions: 'Post.'
   }, 'Master', [
-    { is_user: false, mes: 'Hi.' },
-    { is_user: true, mes: 'Yo.' }
+    textMessageFixture('Hi.', {}),
+    textMessageFixture('Yo.', { role: 'user' })
   ], null, { layout, merge: TOP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(prompt, [
@@ -629,7 +655,7 @@ test('appends lifecycle messages through the layout merge', () => {
   });
 
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], null, {
     layout,
     inputIndex: -1,
@@ -655,7 +681,7 @@ test('merges a wrapped trailing system section into the preceding user message',
   });
 
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', [
-    { is_user: true, mes: 'Hi.' }
+    textMessageFixture('Hi.', { role: 'user' })
   ], null, {
     layout,
     inputIndex: 0,
@@ -681,7 +707,7 @@ test('wraps system sections that appear after the start of the context', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
@@ -703,7 +729,7 @@ test('keeps system sections in the middle when their position is keep', () => {
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], null, { layout, merge: { adjacent: 'keep', system: 'keep' }, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
@@ -724,7 +750,7 @@ test('puts middle system sections at the top without merging when adjacent is ke
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], null, { layout, merge: { adjacent: 'keep', system: 'top' }, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
@@ -746,7 +772,7 @@ test('keeps leading system sections as system when nothing comes before them', (
   });
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
@@ -771,7 +797,7 @@ test('renders persona fields with character block order and wrappers', () => {
     name: 'Iris',
     description: 'A radio operator.'
   }, 'Mara', [
-    { is_user: false, mes: 'Hi.' }
+    textMessageFixture('Hi.', {})
   ], {
     name: 'Mara',
     description: 'A cartographer.',
@@ -789,16 +815,19 @@ test('renders persona fields with character block order and wrappers', () => {
 test('adds images marked visible to the model as content parts', () => {
   const imageUrls = new Map([['img-1', 'data:image/png;base64,AAE']]);
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    {
-      is_user: false,
-      mes: 'Look.',
-      extra: { images: [{ id: 'img-1', modelVisible: true }, { id: 'img-2' }] }
-    },
-    {
-      is_user: true,
-      mes: 'Now.',
-      extra: { images: [{ id: 'img-1', modelVisible: true }] }
-    }
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Look.')] })],
+        images: [
+          imageFixture({ id: 'img-1', path: '/images/img-1.png', modelVisible: true }),
+          imageFixture({ id: 'img-2', path: '/images/img-2.png' })
+        ]
+      }]
+    }),
+    userMessageFixture('Now.', {
+      attachments: { images: [imageFixture({ id: 'img-1', path: '/images/img-1.png', modelVisible: true })] }
+    })
   ], null, { layout: DEFAULT_LAYOUT, imageUrls });
 
   assert.deepEqual(prompt.slice(1), [
@@ -826,11 +855,9 @@ test('adds an image-only input message as content parts', () => {
   });
   const imageUrls = new Map([['img-1', 'data:image/png;base64,AAE']]);
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    {
-      is_user: true,
-      mes: '',
-      extra: { images: [{ id: 'img-1', modelVisible: true }] }
-    }
+    userMessageFixture('', {
+      attachments: { images: [imageFixture({ id: 'img-1', path: '/images/img-1.png', modelVisible: true })] }
+    })
   ], null, { layout, imageUrls, inputIndex: 0 });
 
   assert.deepEqual(prompt, [
@@ -846,10 +873,10 @@ test('inserts an author note at its depth', () => {
     name: 'Iris',
     authorNote: { enabled: true, text: '{{char}} stays tense for {{user}}.', depth: 2, role: 'system' }
   }, 'Master', [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' },
-    { is_user: false, mes: 'Three.' },
-    { is_user: true, mes: 'Four.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' }),
+    textMessageFixture('Three.', {}),
+    textMessageFixture('Four.', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
 
   assert.deepEqual(prompt, [
@@ -871,8 +898,8 @@ test('inserts an author note around the current input in a layout', () => {
     ]
   });
   const messages = [
-    { is_user: false, mes: 'Hello.' },
-    { is_user: true, mes: 'Your turn.' }
+    textMessageFixture('Hello.', {}),
+    textMessageFixture('Your turn.', { role: 'user' })
   ];
 
   const beforeInput = buildPrompt({
@@ -917,8 +944,8 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     description: 'Desc.',
     authorNote: { enabled: true, text: 'Late note.', depth: 0, role: 'system' }
   }, 'Master', [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' })
   ], null, {
     layout,
     merge: TOP_MERGE,
@@ -936,7 +963,7 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     name: 'Iris',
     authorNote: { enabled: false, text: 'Hidden.', depth: 0, role: 'system' }
   }, 'Master', [
-    { is_user: true, mes: 'Two.' }
+    textMessageFixture('Two.', { role: 'user' })
   ], null, { layout: DEFAULT_LAYOUT });
   assert.deepEqual(skipped, [
     { role: 'system', content: 'You are Iris. Stay in character.' },
@@ -946,20 +973,29 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
 
 test('groups parallel tool calls into one assistant message', () => {
   const messages = [
-    {
-      is_user: false,
-      mes: 'I check two things.',
-      extra: {
-        parts: [
-          { type: 'reasoning', text: 'First thought.' },
-          { type: 'text', text: 'I check two things.' },
-          { type: 'tool', callId: 'call_1', name: 'roll', arguments: '{"roll":"1d6"}', result: '4' },
-          { type: 'tool', callId: 'call_2', name: 'lookup', arguments: '{"query":"lock"}', result: 'found' },
-          { type: 'reasoning', text: 'Second thought.' },
-          { type: 'text', text: 'Both checks finish.' }
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [
+          roundFixture({
+            segments: [
+              reasoningSegment('First thought.'),
+              textSegment('I check two things.')
+            ],
+            tools: [
+              toolFixture({ callId: 'call_1', name: 'roll', arguments: '{"roll":"1d6"}', result: '4' }),
+              toolFixture({ callId: 'call_2', name: 'lookup', arguments: '{"query":"lock"}', result: 'found' })
+            ]
+          }),
+          roundFixture({
+            segments: [
+              reasoningSegment('Second thought.'),
+              textSegment('Both checks finish.')
+            ]
+          })
         ]
-      }
-    }
+      }]
+    })
   ];
 
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
@@ -990,17 +1026,26 @@ test('groups parallel tool calls into one assistant message', () => {
 });
 
 test('keeps consecutive tool rounds separate', () => {
-  const messages = [{
-    is_user: false,
-    mes: '',
-    extra: {
-      parts: [
-        { type: 'tool', round: 1, callId: 'call_1', name: 'one', arguments: '{}', result: 'first' },
-        { type: 'tool', round: 1, callId: 'call_2', name: 'two', arguments: '{}', result: 'second' },
-        { type: 'tool', round: 2, callId: 'call_3', name: 'three', arguments: '{}', result: 'third' }
+  const messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [
+        roundFixture({
+          segments: [],
+          tools: [
+            toolFixture({ callId: 'call_1', name: 'one', arguments: '{}', result: 'first' }),
+            toolFixture({ callId: 'call_2', name: 'two', arguments: '{}', result: 'second' })
+          ]
+        }),
+        roundFixture({
+          segments: [],
+          tools: [
+            toolFixture({ callId: 'call_3', name: 'three', arguments: '{}', result: 'third' })
+          ]
+        })
       ]
-    }
-  }];
+    }]
+  })];
 
   const prompt = buildPrompt({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT }).slice(1);
   assert.deepEqual(prompt.map(message => message.role), ['assistant', 'tool', 'tool', 'assistant', 'tool']);
@@ -1010,15 +1055,15 @@ test('keeps consecutive tool rounds separate', () => {
 
 test('passes tool results through without macro substitution', () => {
   const result = 'Use {{char}} and {{user}} verbatim.';
-  const messages = [{
-    is_user: false,
-    mes: '',
-    extra: {
-      parts: [
-        { type: 'tool', callId: 'call_1', name: 'fetch', arguments: '{}', result }
-      ]
-    }
-  }];
+  const messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [roundFixture({
+        segments: [],
+        tools: [toolFixture({ callId: 'call_1', name: 'fetch', arguments: '{}', result })]
+      })]
+    }]
+  })];
 
   const built = buildPromptWithSegments({ name: 'Iris' }, 'Master', messages, null, { layout: DEFAULT_LAYOUT });
   assert.equal(built.messages.find(message => message.role === 'tool').content, result);

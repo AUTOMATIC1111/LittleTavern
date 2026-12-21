@@ -8,6 +8,14 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-deleted-char
 process.env.TAVERN_STORAGE = root;
 const characters = await import('../lib/characters.js');
 const storage = await import('../lib/storage.js');
+const { activeSwipeOf } = await import('../public/message-view.js');
+const {
+  imageFixture,
+  messageFixture,
+  roundFixture,
+  swipeFixture,
+  textSegment
+} = await import('./support/message-fixtures.js');
 
 const user = { handle: 'trash-user' };
 const png = Buffer.from(
@@ -61,12 +69,13 @@ test('moves characters to trash and restores them with their chats', async () =>
 test('allocates a new id when restoring onto an existing character and purges records', async () => {
   await characters.createCharacter(user, { name: 'Echo', description: 'First.' });
   await storage.saveChat(user, 'Echo', 'saved', {
-    messages: [{
-      name: 'Echo',
-      is_user: false,
-      mes: 'Kept.',
-      extra: { images: [{ id: 'image-1', path: '/images/image-1.png', mime: 'image/png' }] }
-    }]
+    messages: [messageFixture({
+      swipes: [swipeFixture({
+        speaker: { name: 'Echo' },
+        rounds: [roundFixture({ segments: [textSegment('Kept.')] })],
+        images: [imageFixture({ id: 'image-1', path: '/images/image-1.png', mime: 'image/png' })]
+      })]
+    })]
   }, { expectedRevision: null, backupThrottleMs: 0 });
 
   const deleted = await characters.deleteCharacter(user, 'Echo');
@@ -77,7 +86,7 @@ test('allocates a new id when restoring onto an existing character and purges re
   assert.equal(restored.previousId, 'Echo');
   assert.equal(restored.character.id, 'Echo-2');
   assert.equal(restored.character.description, 'First.');
-  assert.equal((await storage.loadChat(user, 'Echo-2', 'saved')).messages[0].extra.images[0].path, '/images/image-1.png');
+  assert.equal(activeSwipeOf((await storage.loadChat(user, 'Echo-2', 'saved')).messages[0]).images[0].path, '/images/image-1.png');
 
   await characters.createCharacter(user, { name: 'Temporary' });
   const trashed = await characters.deleteCharacter(user, 'Temporary');

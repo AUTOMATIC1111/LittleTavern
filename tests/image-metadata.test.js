@@ -1,3 +1,4 @@
+import { textMessageFixture } from './support/message-fixtures.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -14,10 +15,10 @@ after(async () => {
 
 test('collects remote image urls from chat messages', () => {
   const urls = metadata.collectImageUrls([
-    { mes: 'Look ![one](https://example.com/one.png) and ![two](//example.com/two.png)' },
-    { mes: '<img src="https://example.com/html.png" style="border-radius: 5px;">' },
-    { extra: { parts: [{ type: 'text', text: '![three](https://example.com/three.png "Title")' }] } },
-    { mes: '![local](/image.png) ![unsafe](javascript:alert(1))' }
+    textMessageFixture('Look ![one](https://example.com/one.png) and ![two](//example.com/two.png)', {}),
+    textMessageFixture('<img src="https://example.com/html.png" style="border-radius: 5px;">', {}),
+    textMessageFixture('![three](https://example.com/three.png "Title")', {}),
+    textMessageFixture('![local](/image.png) ![unsafe](javascript:alert(1))', {})
   ]);
   assert.deepEqual(urls.sort(), [
     'https://example.com/html.png',
@@ -58,7 +59,7 @@ test('persists the index and includes it for chat messages', async () => {
   });
 
   const found = await metadata.imageMetadataForChat([
-    { mes: '![two](https://example.com/two.png)' }
+    textMessageFixture('![two](https://example.com/two.png)', {})
   ]);
   assert.deepEqual(found, {
     'https://example.com/two.png': { width: 320, height: 200 }

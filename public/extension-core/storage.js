@@ -76,16 +76,11 @@ function chatDataPath(chat) {
   return `/api/characters/${encodeURIComponent(target.characterId)}/chats/${encodeURIComponent(target.chatName)}/data`;
 }
 
-function legacyChatDataKey(id) {
-  return id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-}
-
 export async function readChatExtensionData(id, chat) {
   if (!chat) throw new Error('No chat is open');
   if (chat.draft) return {};
   const data = plainObject((await responseData(await fetch(chatDataPath(chat))))?.data);
-  if (Object.hasOwn(data, id)) return plainObject(data[id]);
-  return plainObject(data[legacyChatDataKey(id)]);
+  return plainObject(data[id]);
 }
 
 export async function writeChatExtensionData(id, chat, value) {

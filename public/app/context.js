@@ -306,17 +306,6 @@ export const contextMethods = {
           current.after = '';
         }
         if (!current.requires) current.requires = requires;
-        if (typeof current.text === 'string' && Array.isArray(definition.legacyTexts) && definition.legacyTexts.includes(current.text)) {
-          current.text = definition.text;
-          if (definition.wrapper) {
-            current.before = definition.before;
-            current.after = definition.after;
-          }
-          if (definition.item) {
-            current.itemBefore = definition.item.before;
-            current.itemAfter = definition.item.after;
-          }
-        }
         if (definition.mergeText && current.text) {
           current.before = `${current.before || definition.before || ''}${current.text}`;
           current.text = '';

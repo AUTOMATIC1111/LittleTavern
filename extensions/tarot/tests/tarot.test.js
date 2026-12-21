@@ -2,19 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_STYLE, MAJOR_CARDS } from '../deck.js';
 import { deckFromMessages, setup } from '../client.js';
+import { messageFixture } from '../../../tests/support/message-fixtures.js';
 
-function toolPart(name, data) {
-  return { type: 'tool', name, arguments: '{}', result: '', display: '', error: '', data };
+function toolMessage(data) {
+  return messageFixture({
+    swipes: [{ rounds: [{ segments: [], tools: [{ callId: 'call_tarot', name: data.name, arguments: '{}', result: '', display: '', data: data.data }] }] }]
+  });
 }
 
 test('derives the latest deck snapshot from message history', () => {
   const messages = [
-    { extra: { parts: [toolPart('tarot_draw', { deck: [3, 4, 5] })] } },
-    { extra: { parts: [toolPart('tarot_shuffle', { deck: [9, 10] })] } }
+    toolMessage({ name: 'tarot_draw', data: { deck: [3, 4, 5] } }),
+    toolMessage({ name: 'tarot_shuffle', data: { deck: [9, 10] } })
   ];
   assert.deepEqual(deckFromMessages(messages), [9, 10]);
   assert.equal(deckFromMessages([]), null);
-  assert.equal(deckFromMessages([{ extra: { parts: [toolPart('other', { deck: [1] })] } }]), null);
+  assert.equal(deckFromMessages([toolMessage({ name: 'other', data: { deck: [1] } })]), null);
 });
 
 test('draws and shuffles from the deck recorded in chat history', async () => {
@@ -58,7 +61,7 @@ test('draws and shuffles from the deck recorded in chat history', async () => {
     const first = await draw.execute({ count: 2 });
     assert.equal(first.data.deck.length, MAJOR_CARDS.length - 2);
     assert.equal(new Set([...first.data.cards.map(card => card.index), ...first.data.deck]).size, MAJOR_CARDS.length);
-    messages.push({ extra: { parts: [toolPart('tarot_draw', first.data)] } });
+    messages.push(toolMessage({ name: 'tarot_draw', data: first.data }));
 
     const second = await draw.execute({ count: 1 });
     assert.equal(second.data.cards[0].index, first.data.deck[0]);
@@ -66,7 +69,7 @@ test('draws and shuffles from the deck recorded in chat history', async () => {
 
     const shuffled = await shuffle.execute({ minor: true });
     assert.equal(shuffled.data.deck.length, 78);
-    messages.push({ extra: { parts: [toolPart('tarot_shuffle', shuffled.data)] } });
+    messages.push(toolMessage({ name: 'tarot_shuffle', data: shuffled.data }));
 
     const afterShuffle = await draw.execute({ count: 3 });
     assert.equal(afterShuffle.data.deck.length, 75);

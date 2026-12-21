@@ -1,4 +1,4 @@
-import { composeEmotionPrompt } from './config.js';
+import { composeEmotionPrompt } from '@tavern/emotion-config';
 
 function cancelledError() {
   const error = new Error('Generation was cancelled');

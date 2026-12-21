@@ -1,1 +1,1 @@
-client.js: message ghost extension client and prompt filtering
+client.js: message ghost extension client using message-level canonical extension state, immutable canonical updates, registered hidden-message checks for speaker flow and emotion history, and prompt filtering

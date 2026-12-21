@@ -427,7 +427,7 @@ test('generates OpenRouter images through the provider contract', async () => {
   await imagegen.deleteImagegenConnection(user, 'OpenRouter');
 });
 
-test('migrates legacy self-contained profiles into connections', async () => {
+test('rejects unsupported imagegen profiles without a connection', async () => {
   await settings.saveSettings(user, {
     imagegen: {
       profiles: {
@@ -445,37 +445,14 @@ test('migrates legacy self-contained profiles into connections', async () => {
     }
   });
 
-  const connections = await imagegen.listImagegenConnections(user);
-  assert.equal(connections.length, 1);
-  assert.equal(connections[0].name, 'Anime');
-  assert.equal(connections[0].config.baseUrl, 'http://legacy.test:8050');
-  assert.equal(connections[0].config.password, undefined);
-
+  assert.deepEqual(await imagegen.listImagegenConnections(user), []);
   const profiles = await imagegen.listImagegenProfiles(user);
   assert.equal(profiles.length, 1);
-  assert.equal(profiles[0].connection, 'Anime');
-  assert.equal(profiles[0].params.steps, 12);
-
-  const calls = [];
-  const fakeFetch = async (url, options) => {
-    calls.push({ url, options });
-    return new Response(JSON.stringify({
-      images: [png.toString('base64')],
-      info: JSON.stringify({ width: 64, height: 64, seed: 1 })
-    }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
-  };
-  const result = await imagegen.generateImage(
-    user,
-    { profile: 'Anime', prompt: 'legacy prompt' },
-    { fetch: fakeFetch }
+  assert.equal(profiles[0].connection, '');
+  await assert.rejects(
+    imagegen.generateImage(user, { profile: 'Anime', prompt: 'legacy prompt' }),
+    imagegen.ImagegenNotFoundError
   );
-  assert.equal(calls[0].url, 'http://legacy.test:8050/sdapi/v1/txt2img');
-  assert.equal(calls[0].options.headers.Authorization, `Basic ${Buffer.from('legacy:secret').toString('base64')}`);
-  assert.equal(result.images.length, 1);
-
   await settings.saveSettings(user, {});
 });
 

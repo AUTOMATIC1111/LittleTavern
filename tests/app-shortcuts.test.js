@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
 import { DEFAULT_SHORTCUT_BINDINGS, SHORTCUT_COMMANDS } from '../public/shortcuts.js';
 import { declareExtensionShortcuts, registerShortcutHandler } from '../public/extension-core/registry.js';
+import {
+  messageFixture,
+  roundFixture,
+  swipeFixture,
+  textSegment,
+  textMessageFixture
+} from './support/message-fixtures.js';
 
 function keyEvent(init = {}) {
   return {
@@ -29,9 +36,14 @@ function readyHarness() {
   app.selectedCharacter = { id: 'char-1', name: 'Char' };
   app.selectedChat = { name: 'chat' };
   app.messages = [
-    { name: 'Char', is_user: false, mes: 'one', swipes: ['one'] },
-    { name: 'You', is_user: true, mes: 'two' },
-    { name: 'Char', is_user: false, mes: 'three', swipes: ['three', 'other'] }
+    textMessageFixture('one', { speaker: { name: 'Char' } }),
+    textMessageFixture('two', { name: 'You', role: 'user' }),
+    messageFixture({
+      swipes: [
+        swipeFixture({ speaker: { name: 'Char' }, rounds: [roundFixture({ segments: [textSegment('three')] })] }),
+        swipeFixture({ speaker: { name: 'Char' }, rounds: [roundFixture({ segments: [textSegment('other')] })] })
+      ]
+    })
   ];
   return harness;
 }

@@ -1,3 +1,4 @@
+import { textMessageFixture } from './support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
@@ -11,7 +12,7 @@ test('previews the image prompt context mode', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'The radio hums.', extra: {} }
+    textMessageFixture('The radio hums.', { speaker: { name: 'Iris' } })
   ];
   const handle = await setupExtension(harness, 'imagegen-chat', { name: 'Image gen - chat' });
   try {

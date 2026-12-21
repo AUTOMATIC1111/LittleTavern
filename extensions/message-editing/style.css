@@ -42,6 +42,42 @@
   outline: 0;
 }
 
+.message-edit-field {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+}
+
+.message-edit-field-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.message-edit-emotion {
+  max-width: 16rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-faint);
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.message-edit-emotion:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+.message-edit-emotion:disabled {
+  opacity: var(--dim-control);
+  cursor: default;
+}
+
 .message-tool-editor {
   display: grid;
   gap: 0.55rem;

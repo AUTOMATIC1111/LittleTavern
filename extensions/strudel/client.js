@@ -6,6 +6,7 @@ import { normalizeCardSoundConfig } from './card-config.js';
 import { readCardSounds, writeCardSounds } from './card.js';
 import { formatSoundCatalog, groupSounds } from './categories.js';
 import { formatTitle, parseTitle } from './title.js';
+import { messageToolParts } from '@tavern/message-view';
 
 const BASE = '/api/extensions/strudel';
 const TOOL_ID = 'strudel-playsound';
@@ -165,6 +166,16 @@ export async function setup(api, extension) {
   window.addEventListener('pointerdown', requestWarm, { once: true, capture: true });
   let stored = {};
   let toolDispose = null;
+  const livePlayed = new Set();
+  const claimLiveEffect = id => {
+    if (livePlayed.has(id)) return false;
+    livePlayed.add(id);
+    if (livePlayed.size > 500) {
+      const first = livePlayed.values().next().value;
+      if (first !== undefined) livePlayed.delete(first);
+    }
+    return true;
+  };
   const slotTokens = { music: 0, effects: 0 };
   const codeBlocks = new Map();
   const enhancedFrames = new WeakSet();
@@ -445,9 +456,11 @@ export async function setup(api, extension) {
         const sound = match.sound;
         const slot = soundSlot(sound);
         const playId = `playsound:${context?.callId || 'inline'}:${sound.id}`;
-        playSound(sound, slot, playId).catch(error => {
-          api.ui.toast.error(errorMessage(error), 'Strudel');
-        });
+        if (claimLiveEffect(playId)) {
+          playSound(sound, slot, playId).catch(error => {
+            api.ui.toast.error(errorMessage(error), 'Strudel');
+          });
+        }
         return {
           content: slot === 'music' ? `Started looping "${sound.name}".` : `Started "${sound.name}".`,
           data: { id: sound.id, name: sound.name, title: sound.title, loop: sound.loop === true, slot, playId }
@@ -630,7 +643,7 @@ export async function setup(api, extension) {
   function messagePillIds(messages) {
     const ids = new Set();
     for (const message of Array.isArray(messages) ? messages : []) {
-      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      const parts = messageToolParts(message);
       for (const part of parts) {
         if (part?.type !== 'tool' || (part.name !== 'playsound' && part.name !== 'compose')) continue;
         const data = part.data && typeof part.data === 'object' ? part.data : null;
@@ -960,7 +973,7 @@ export async function setup(api, extension) {
     const result = [];
     const seen = new Set();
     for (const message of Array.isArray(messages) ? messages : []) {
-      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
+      const parts = messageToolParts(message);
       for (const part of parts) {
         if (part?.type !== 'tool') continue;
         if (part.name === 'compose') {
@@ -1211,9 +1224,11 @@ export async function setup(api, extension) {
         };
       }
       const id = composePartId(context, parsed.code);
-      playSound({ id, name: parsed.title, title: parsed.title, code: parsed.code, loop: parsed.loop }, slot, id).catch(error => {
-        api.ui.toast.error(errorMessage(error), 'Strudel');
-      });
+      if (claimLiveEffect(id)) {
+        playSound({ id, name: parsed.title, title: parsed.title, code: parsed.code, loop: parsed.loop }, slot, id).catch(error => {
+          api.ui.toast.error(errorMessage(error), 'Strudel');
+        });
+      }
       const length = formatSeconds(info.seconds);
       const timing = length ? slot === 'music' ? ` (about ${length} per loop)` : ` (about ${length})` : '';
       const sounds = info.sounds.length ? ` Sounds used: ${info.sounds.join(', ')}.` : '';
@@ -1857,7 +1872,14 @@ export async function setup(api, extension) {
     api.events.on('messagesChanged', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];
       refreshChatSounds();
-      stopMissingPillSounds(chatMessages);
+      if (typeof payload?.source === 'string' && payload.source.startsWith('swipe')) stopPillSounds();
+      else stopMissingPillSounds(chatMessages);
+    }),
+    api.events.on('generationStarted', () => {
+      livePlayed.clear();
+    }),
+    api.events.on('generationCanceled', () => {
+      stopPillSounds();
     }),
     api.events.on('chatOpened', payload => {
       chatMessages = payload?.messages || api.messages.get() || [];
@@ -1870,6 +1892,7 @@ export async function setup(api, extension) {
     }),
     api.events.on('chatClosed', () => {
       chatMessages = [];
+      livePlayed.clear();
       refreshChatSounds();
       state.cardSounds = [];
       refreshTool();

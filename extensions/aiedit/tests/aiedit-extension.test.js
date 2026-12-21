@@ -7,6 +7,9 @@ import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { characterFormFromCard } from '../../../public/forms.js';
 import { characterEditTabs, settingsPanels } from '../../../public/extension-core/registry.js';
 import { normalizeSettings } from '../settings.js';
+import { canonicalMessages,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
 
 function settingsStub(values = {}) {
   return { applied: reactive(normalizeSettings(values)) };
@@ -588,10 +591,10 @@ test('attaches a chat and its characters as separate sources', async () => {
   }));
   env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
     header: { chat_metadata: {} },
-    messages: [
-      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
-      { name: 'User', is_user: true, mes: 'Hello there.' }
-    ]
+    messages: canonicalMessages([
+      textMessageFixture('Hana hums while baking.', { speaker: { name: 'Hana' } }),
+      textMessageFixture('Hello there.', { name: 'User', role: 'user' })
+    ])
   }));
   const storage = characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
@@ -671,10 +674,10 @@ test('attaches every character from a group chat separately', async () => {
         { id: 'bob', name: 'Bob' }
       ]
     },
-    messages: [
-      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
-      { name: 'Bob', is_user: false, mes: 'Bob brings the bread.' }
-    ]
+    messages: canonicalMessages([
+      textMessageFixture('Hana hums while baking.', { speaker: { name: 'Hana' } }),
+      textMessageFixture('Bob brings the bread.', { speaker: { name: 'Bob' } })
+    ])
   }));
   characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
@@ -723,10 +726,10 @@ test('attaches a chat without character files', async () => {
   }));
   env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
     header: { chat_metadata: {} },
-    messages: [
-      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
-      { name: 'User', is_user: true, mes: 'Hello there.' }
-    ]
+    messages: canonicalMessages([
+      textMessageFixture('Hana hums while baking.', { speaker: { name: 'Hana' } }),
+      textMessageFixture('Hello there.', { name: 'User', role: 'user' })
+    ])
   }));
   env.route('GET', '/api/characters/hana', () => ({
     character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
@@ -787,10 +790,10 @@ test('attaches another character without a chat', async () => {
   }));
   env.route('GET', '/api/characters/hana/chats/Campfire', () => ({
     header: { chat_metadata: {} },
-    messages: [
-      { name: 'Hana', is_user: false, mes: 'Hana hums while baking.' },
-      { name: 'User', is_user: true, mes: 'Hello there.' }
-    ]
+    messages: canonicalMessages([
+      textMessageFixture('Hana hums while baking.', { speaker: { name: 'Hana' } }),
+      textMessageFixture('Hello there.', { name: 'User', role: 'user' })
+    ])
   }));
   env.route('GET', '/api/characters/hana', () => ({
     character: { id: 'hana', name: 'Hana', description: 'A cook.', tags: ['cook'] }
@@ -1006,10 +1009,10 @@ test('attaches the open character chat from the current-chat button', async () =
   }));
   env.route('GET', '/api/characters/iris/chats/Campfire', () => ({
     header: { chat_metadata: {} },
-    messages: [
-      { name: 'Iris', is_user: false, mes: 'Iris reads by the fire.' },
-      { name: 'User', is_user: true, mes: 'Hello.' }
-    ]
+    messages: canonicalMessages([
+      textMessageFixture('Iris reads by the fire.', { speaker: { name: 'Iris' } }),
+      textMessageFixture('Hello.', { name: 'User', role: 'user' })
+    ])
   }));
   characterSettings(env, 'iris');
   const harness = createAppHarness({ environment: env, mount: false });
@@ -1393,7 +1396,7 @@ test('attaches a group chat from a viewing participant through the owner', async
   env.route('GET', '/api/characters/alice/chats/tavern', () => ({
     header: { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } },
     group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] },
-    messages: [{ name: 'Alice', is_user: false, mes: 'Welcome to the tavern.' }]
+    messages: canonicalMessages([textMessageFixture('Welcome to the tavern.', { speaker: { name: 'Alice' } })])
   }));
   characterSettings(env, 'bob');
   const harness = createAppHarness({ environment: env, mount: false });
@@ -1449,7 +1452,7 @@ test('loads a picked participant group row from the owner chat', async () => {
   env.route('GET', '/api/characters/alice/chats/tavern', () => ({
     header: { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } },
     group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] },
-    messages: [{ name: 'Alice', is_user: false, mes: 'Welcome to the tavern.' }]
+    messages: canonicalMessages([textMessageFixture('Welcome to the tavern.', { speaker: { name: 'Alice' } })])
   }));
   env.route('GET', '/api/characters/alice', () => ({
     character: { id: 'alice', name: 'Alice', description: 'A host.' }

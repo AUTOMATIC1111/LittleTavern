@@ -54,7 +54,7 @@ export default {
     }
   },
   template: `
-    <article :data-message-index="index" class="message" :class="{ user: message.is_user, system: message.is_system, 'group-message': groupMessage, 'is-selected': selected, 'is-last': last }">
+    <article :data-message-index="index" class="message" :class="{ user: app.isUserMessage(message), system: app.isSystemMessage(message), 'group-message': groupMessage, 'is-selected': selected, 'is-last': last }">
       <template v-for="(segment, segmentIndex) in segments" :key="segmentIndex">
         <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
           <template v-if="segment.speaker">
@@ -86,8 +86,8 @@ export default {
                 <button type="button" class="message-action swipe-step swipe-prev" title="Previous swipe" aria-label="Previous swipe" :disabled="swipesDisabled" @click="app.switchSwipe(index, -1)">
                   <span class="icon icon-chevron" aria-hidden="true"></span>
                 </button>
-                <div class="swipes" :aria-label="(message.swipe_id || 0) + 1 + ' of ' + message.swipes.length">
-                  <span>{{ (message.swipe_id || 0) + 1 }}</span>
+                <div class="swipes" :aria-label="app.messageSwipeLabel(message)">
+                  <span>{{ app.messageSwipeNumber(message) }}</span>
                   <hr class="swipe-rule" aria-hidden="true">
                   <span>{{ message.swipes.length }}</span>
                 </div>
@@ -109,7 +109,7 @@ export default {
             <span class="message-name">{{ app.segmentName(segment) }}</span>
             <template v-if="segmentIndex === 0">
               <extension-anchor name="message.name.after" :message="message" :index="index"></extension-anchor>
-              <span class="message-time">{{ app.formatDate(message.send_date) }}</span>
+              <span class="message-time">{{ app.formatDate(app.messageDate(message)) }}</span>
               <extension-anchor name="message.time.after" :message="message" :index="index"></extension-anchor>
               <button v-if="hasReasoning" type="button" class="message-action reasoning-toggle" :class="{ open: reasoningOpen }" :aria-expanded="reasoningOpen" title="Toggle reasoning" @click="app.toggleMessageReasoning(index)">
                 <span class="icon icon-chevron" aria-hidden="true"></span>

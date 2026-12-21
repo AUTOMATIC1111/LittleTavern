@@ -3,16 +3,29 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
+import { messageDisplayText } from '../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
+
+function assistantText(text) {
+  return messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      rounds: [{ segments: [textSegment(text)] }]
+    }]
+  });
+}
+
+function withText(message, text) {
+  const clone = JSON.parse(JSON.stringify(message));
+  clone.swipes[0].rounds[0].segments[0].raw = text;
+  return clone;
+}
 
 function chatMessages() {
-  return Array.from({ length: 5 }, (_, index) => ({
-    name: index % 2 === 0 ? 'Iris' : 'Master',
-    is_user: index % 2 === 1,
-    is_system: false,
-    mes: `Message ${index}`,
-    send_date: `s${index}`,
-    extra: {}
-  }));
+  return Array.from({ length: 5 }, (_, index) => (
+    index % 2 === 0 ? assistantText(`Message ${index}`) : userMessageFixture(`Message ${index}`, { name: 'Master' })
+  ));
 }
 
 test('sends index operations for middle edits instead of the whole chat', async () => {
@@ -36,7 +49,7 @@ test('sends index operations for middle edits instead of the whole chat', async 
     await app.openChat({ name: 'tavern' });
     assert.equal(app.savedMessages.length, 5);
 
-    app.messages[2].mes = 'Changed.';
+    app.messages = app.messages.map((message, index) => (index === 2 ? withText(message, 'Changed.') : message));
     await app.persistChat();
 
     const first = harness.requests('PUT', '/api/characters/iris/chats/tavern')[0];
@@ -45,10 +58,10 @@ test('sends index operations for middle edits instead of the whole chat', async 
     assert.equal(first.json.baseCount, 5);
     assert.deepEqual(first.json.ops.map(op => op.index), [2]);
     assert.equal(first.json.ops[0].delete, 1);
-    assert.equal(first.json.ops[0].insert[0].mes, 'Changed.');
-    assert.equal(app.savedMessages[2].mes, 'Changed.');
+    assert.equal(messageDisplayText(first.json.ops[0].insert[0]), 'Changed.');
+    assert.equal(messageDisplayText(app.savedMessages[2]), 'Changed.');
 
-    app.messages.splice(1, 1);
+    app.messages = app.messages.filter((_, index) => index !== 1);
     await app.persistChat();
 
     const second = harness.requests('PUT', '/api/characters/iris/chats/tavern')[1];
@@ -74,18 +87,17 @@ test('keeps the saved baseline from before the request settles', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Original.', extra: {} }];
-    app.savedMessages = JSON.parse(JSON.stringify(app.messages));
+    app.messages = [assistantText('Original.')];
+    app.savedMessages = app.messages.slice();
     app.chatRevision = 'r1';
 
     const pending = app.persistChat();
-    app.messages[0].mes = 'Mutated in flight.';
-    app.messages.push({ name: 'Iris', is_user: false, is_system: false, mes: 'Added in flight.', extra: {} });
+    app.messages = [withText(app.messages[0], 'Mutated in flight.'), assistantText('Added in flight.')];
     release();
     await pending;
 
     assert.equal(app.savedMessages.length, 1);
-    assert.equal(app.savedMessages[0].mes, 'Original.');
+    assert.equal(messageDisplayText(app.savedMessages[0]), 'Original.');
 
     await app.persistChat();
 
@@ -95,7 +107,7 @@ test('keeps the saved baseline from before the request settles', async () => {
     assert.equal(second.json.ops[0].index, 0);
     assert.equal(second.json.ops[0].delete, 1);
     assert.deepEqual(
-      second.json.ops[0].insert.map(message => message.mes),
+      second.json.ops[0].insert.map(messageDisplayText),
       ['Mutated in flight.', 'Added in flight.']
     );
     assert.equal(app.savedMessages.length, 2);
@@ -122,23 +134,22 @@ test('keeps the draft snapshot from before the create settles', async () => {
     const app = prepareChat(harness);
     app.selectedChat = { ...app.selectedChat, draft: true };
     app.chatRevision = null;
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Original.', extra: {} }];
+    app.messages = [assistantText('Original.')];
 
     const pending = app.persistChat();
-    app.messages[0].mes = 'Mutated in flight.';
-    app.messages.push({ name: 'Iris', is_user: false, is_system: false, mes: 'Added in flight.', extra: {} });
+    app.messages = [withText(app.messages[0], 'Mutated in flight.'), assistantText('Added in flight.')];
     release();
     await pending;
 
     assert.equal(app.savedMessages.length, 1);
-    assert.equal(app.savedMessages[0].mes, 'Original.');
+    assert.equal(messageDisplayText(app.savedMessages[0]), 'Original.');
     assert.equal(app.selectedChat.draft, false);
 
     await app.persistChat();
     const saved = harness.requests('PUT', '/api/characters/iris/chats/tavern')[0];
     assert.equal(saved.json.baseCount, 1);
     assert.deepEqual(
-      saved.json.ops[0].insert.map(message => message.mes),
+      saved.json.ops[0].insert.map(messageDisplayText),
       ['Mutated in flight.', 'Added in flight.']
     );
   } finally {
@@ -153,17 +164,17 @@ test('sends the full chat when there is no saved baseline or the save is forced'
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} }];
+    app.messages = [assistantText('One.')];
 
     await app.persistChat();
     const first = harness.requests('PUT', '/api/characters/iris/chats/tavern')[0];
     assert.equal(first.json.messages.length, 1);
     assert.equal('ops' in first.json, false);
 
-    app.messages[0].mes = 'Changed.';
+    app.messages = [withText(app.messages[0], 'Changed.')];
     await app.persistChat(app.messages, { force: true });
     const second = harness.requests('PUT', '/api/characters/iris/chats/tavern')[1];
-    assert.equal(second.json.messages[0].mes, 'Changed.');
+    assert.equal(messageDisplayText(second.json.messages[0]), 'Changed.');
     assert.equal(second.json.force, true);
     assert.equal('ops' in second.json, false);
   } finally {

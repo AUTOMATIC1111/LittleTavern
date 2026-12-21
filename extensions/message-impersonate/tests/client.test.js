@@ -1,3 +1,4 @@
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment, streamResponse } from '../../../tests/support/browser-environment.js';
@@ -11,7 +12,7 @@ test('sets up message impersonate action and uses the core reasoning panel', asy
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
 
   try {
@@ -69,7 +70,7 @@ test('uses text completion continuation for impersonation', async () => {
   app.backends = [{ id: 'openai-text', kind: 'text' }];
   app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'txt';
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
 
   try {
@@ -125,7 +126,7 @@ test('opens a user turn directly after the previous message in text mode', async
   app.backends = [{ id: 'openai-text', kind: 'text' }];
   app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'txt';
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
   let promptText = '';
   handle.api.events.on('impersonateContext', payload => {
@@ -170,7 +171,7 @@ test('does not duplicate an unsent draft in text mode', async () => {
   app.backends = [{ id: 'openai-text', kind: 'text' }];
   app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'txt';
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   app.draftMessage = 'And then';
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
   let promptText = '';
@@ -199,7 +200,7 @@ test('keeps an unsent draft in impersonate instructions for chat completions', a
   app.backends = [{ id: 'openai', kind: 'chat' }];
   app.providers = [{ id: 'chat', type: 'openai' }];
   app.activeProviderId = 'chat';
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   app.draftMessage = 'And then';
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
 
@@ -242,7 +243,7 @@ test('uses assistant generation when user continuation is unsupported in text mo
   app.activeProviderId = 'txt';
   app.instructTemplates = [{ id: 'raw', name: 'Raw', builtin: false, template: rawTemplate }];
   app.instructTemplateActiveId = 'raw';
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
   let promptText = '';
   handle.api.events.on('impersonateContext', payload => {
@@ -273,7 +274,7 @@ test('sends enabled tools with tool_choice none during impersonation', async () 
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.toolsDraft = { lookup: true };
-  app.messages = [{ name: 'Master', is_user: true, is_system: false, send_date: 's0', mes: 'Hello.', extra: {} }];
+  app.messages = [textMessageFixture('Hello.', { name: 'Master', createdAt: 's0', role: 'user' })];
   const handle = await setupExtension(harness, 'message-impersonate', { name: 'Message Impersonate' });
   const unregister = registerTool({
     id: 'lookup',

@@ -1,5 +1,3 @@
-export const AVATAR_NOTE = 'The attached image is the character avatar. It is added as visual context and represents how the user sees the character.';
-
 function contentText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
@@ -15,11 +13,6 @@ function textOnlyContent(content) {
   return contentText(content);
 }
 
-function stripAvatarNote(text) {
-  const suffix = `\n\n${AVATAR_NOTE}`;
-  return text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
-}
-
 export function timelineFromConversation(conversation) {
   const list = Array.isArray(conversation) ? conversation : [];
   const toolResults = new Map();
@@ -32,7 +25,7 @@ export function timelineFromConversation(conversation) {
   const timeline = [];
   for (const message of list) {
     if (message?.role === 'user') {
-      const text = stripAvatarNote(contentText(message.content));
+      const text = contentText(message.content);
       if (text.trim()) timeline.push({ type: 'user', text });
       continue;
     }
@@ -82,16 +75,8 @@ export function requestMessages(conversation, maxToolResult = MAX_TOOL_RESULT) {
       }
       return message;
     }
-    if (message?.role === 'user') {
-      if (Array.isArray(message.content)) {
-        const parts = message.content.map(part => (
-          part?.type === 'text' ? { ...part, text: stripAvatarNote(String(part.text ?? '')) } : part
-        ));
-        if (index === lastUser) return { ...message, content: parts };
-        return { ...message, content: stripAvatarNote(textOnlyContent(parts)) };
-      }
-      const content = stripAvatarNote(String(message.content ?? ''));
-      if (content !== message.content) return { ...message, content };
+    if (message?.role === 'user' && Array.isArray(message.content) && index !== lastUser) {
+      return { ...message, content: textOnlyContent(message.content) };
     }
     return message;
   });
@@ -102,11 +87,7 @@ export function storedConversation(conversation, maxToolResult = MAX_TOOL_RESULT
   const limit = toolResultLimit(maxToolResult);
   return list.map(message => {
     if (message?.role === 'user' && Array.isArray(message.content)) {
-      return { ...message, content: stripAvatarNote(textOnlyContent(message.content)) };
-    }
-    if (message?.role === 'user' && typeof message.content === 'string') {
-      const content = stripAvatarNote(message.content);
-      if (content !== message.content) return { ...message, content };
+      return { ...message, content: textOnlyContent(message.content) };
     }
     if (message?.role !== 'tool') return message;
     const content = String(message.content ?? '');

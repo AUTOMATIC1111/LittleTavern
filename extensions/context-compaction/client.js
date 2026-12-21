@@ -1,5 +1,16 @@
 import { reactive } from 'vue';
 import { approximateTokenCount } from '@tavern/tokenize';
+import { createMessage, createReasoningSegment, createSwipe, createTextSegment } from '@tavern/message-schema';
+import {
+  messageDisplayText,
+  messageExtensionValue,
+  messageGenerationOf,
+  messageIsAssistant,
+  messageIsSystem,
+  messageIsUser,
+  messageSpeakerOf,
+  swipeExtensionValue
+} from '@tavern/message-view';
 import { createHistoryIndex, formatMessageView, formatSearchResults, searchHistory } from './history.js';
 
 const DEFAULTS = {
@@ -64,11 +75,11 @@ function normalizeSettings(stored) {
 }
 
 function isSummary(message) {
-  return Boolean(message?.extra?.contextCompaction?.summary);
+  return messageExtensionValue(message, 'context-compaction')?.summary === true;
 }
 
 function isCharacterMessage(message) {
-  return Boolean(message) && !message.is_user && !message.is_system;
+  return messageIsAssistant(message);
 }
 
 function findSummaryIndex(messages) {
@@ -79,13 +90,14 @@ function findSummaryIndex(messages) {
 }
 
 function summaryInfoOf(message) {
-  return isPlainObject(message?.extra?.contextCompaction) ? message.extra.contextCompaction : null;
+  const info = messageExtensionValue(message, 'context-compaction');
+  return isPlainObject(info) ? info : null;
 }
 
 function summaryIdOf(message) {
   const info = summaryInfoOf(message);
   if (typeof info?.id === 'string' && info.id) return info.id;
-  return `legacy:${message?.send_date || '0'}`;
+  return typeof message?.id === 'string' ? message.id : '';
 }
 
 function readSummaryIds(info) {
@@ -93,25 +105,13 @@ function readSummaryIds(info) {
   if (Array.isArray(info.summaryIds)) {
     return info.summaryIds.filter(id => typeof id === 'string' && id);
   }
-  if (typeof info.summaryId === 'string' && info.summaryId) return [info.summaryId];
   return [];
 }
 
 function storedSummaryIds(message) {
-  const swipeId = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-  const entry = Array.isArray(message?.swipe_info) ? message.swipe_info[swipeId] : null;
-  const entryInfo = isPlainObject(entry?.extra?.contextCompaction) ? entry.extra.contextCompaction : null;
-  if (entryInfo) return readSummaryIds(entryInfo);
-
-  const info = summaryInfoOf(message);
-  if (!isPlainObject(info)) return [];
-  const legacy = isPlainObject(info.summaryIds) ? info.summaryIds : null;
-  if (legacy) {
-    const value = legacy[String(swipeId)];
-    if (typeof value === 'string' && value) return [value];
-  }
-  if (Array.isArray(message.swipes) && message.swipes.length > 1) return [];
-  return readSummaryIds(info);
+  const swipeInfo = swipeExtensionValue(message, 'context-compaction');
+  if (isPlainObject(swipeInfo)) return readSummaryIds(swipeInfo);
+  return [];
 }
 
 function createSummaryId() {
@@ -141,13 +141,14 @@ function captureCompactedHistory(messages, allMessages, boundary, chat) {
     for (let index = 0; index <= boundary; index += 1) {
       const message = messages[index];
       if (!message || isSummary(message)) continue;
-      const text = typeof message.mes === 'string' ? message.mes : '';
+      const text = messageDisplayText(message);
       if (!text.trim()) continue;
       const position = positions.get(message);
       if (position === undefined) continue;
+      const speakerName = messageSpeakerOf(message)?.name || message.name || '';
       entries.push({
         number: position + 1,
-        name: typeof message.name === 'string' && message.name.trim() ? message.name : 'Unknown',
+        name: typeof speakerName === 'string' && speakerName.trim() ? speakerName.trim() : 'Unknown',
         text
       });
     }
@@ -343,10 +344,10 @@ async function contextLengthFor(api, provider, model) {
 
 function usageInfo(messages) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const extra = messages[index]?.extra;
-    const usage = isPlainObject(extra?.usage) ? extra.usage : null;
-    const timings = isPlainObject(extra?.timings) ? extra.timings : null;
-    const model = typeof extra?.model === 'string' ? extra.model : '';
+    const generation = messageGenerationOf(messages[index]);
+    const usage = isPlainObject(generation?.usage) ? generation.usage : null;
+    const timings = isPlainObject(generation?.timings) ? generation.timings : null;
+    const model = typeof generation?.model === 'string' ? generation.model : '';
     if (Number.isFinite(usage?.total_tokens)) return { tokens: usage.total_tokens, model };
     const prompt = Number.isFinite(usage?.prompt_tokens)
       ? usage.prompt_tokens
@@ -478,7 +479,7 @@ function planCompaction(messages, options = {}) {
 
   let cutoff = earliestKept;
   for (let index = earliestKept - 1; index >= 0; index -= 1) {
-    if (region[index]?.is_user) {
+    if (messageIsUser(region[index])) {
       cutoff = index;
       break;
     }
@@ -486,10 +487,10 @@ function planCompaction(messages, options = {}) {
 
   while (cutoff > 0) {
     let last = cutoff - 1;
-    while (last >= 0 && region[last]?.is_system) last -= 1;
-    if (last < 0 || !region[last]?.is_user) break;
+    while (last >= 0 && messageIsSystem(region[last])) last -= 1;
+    if (last < 0 || !messageIsUser(region[last])) break;
     let start = last;
-    while (start > 0 && (region[start - 1]?.is_user || region[start - 1]?.is_system)) start -= 1;
+    while (start > 0 && (messageIsUser(region[start - 1]) || messageIsSystem(region[start - 1]))) start -= 1;
     cutoff = start;
   }
   if (cutoff <= 0) return null;
@@ -517,25 +518,33 @@ function summaryInstruction(hasPreviousSummary) {
   return rules.join(' ');
 }
 
-function makeSummaryMessage(text, reasoning, promptContext) {
+function makeSummaryMessage(text, reasoning) {
   const now = new Date().toISOString();
-  const extra = {
-    promptContext: JSON.parse(JSON.stringify(promptContext)),
-    contextCompaction: {
-      summary: true,
-      id: createSummaryId()
-    }
-  };
-  if (reasoning) extra.reasoning = reasoning;
-
-  return {
+  const summaryId = createSummaryId();
+  const messageId = `msg_${summaryId}`;
+  const swipeId = `sw_${summaryId}`;
+  const segments = [];
+  if (reasoning) segments.push(createReasoningSegment(reasoning, { id: `seg_${summaryId}_reasoning` }));
+  segments.push(createTextSegment(text, { id: `seg_${summaryId}_text` }));
+  return createMessage({
+    id: messageId,
+    role: 'system',
     name: SUMMARY_NAME,
-    is_user: false,
-    is_system: true,
-    send_date: now,
-    mes: text,
-    extra
-  };
+    createdAt: now,
+    activeSwipeId: swipeId,
+    swipes: [createSwipe({
+      id: swipeId,
+      createdAt: now,
+      finishedAt: now,
+      rounds: [{ segments }]
+    })],
+    extensions: {
+      'context-compaction': {
+        summary: true,
+        id: summaryId
+      }
+    }
+  });
 }
 
 function insertSummary(messages, plan, summary) {
@@ -552,10 +561,10 @@ function desiredSummaryIds(allMessages, summaries, context) {
   const targetMessage = context?.targetMessage || null;
   const targetIndex = Number.isInteger(context?.targetIndex) ? context.targetIndex : -1;
 
-  if (targetMessage?.is_user) {
+  if (targetMessage && messageIsUser(targetMessage)) {
     for (let index = targetIndex + 1; index < allMessages.length; index += 1) {
       const message = allMessages[index];
-      if (!message || message.is_user || message.is_system || isSummary(message)) continue;
+      if (!message || messageIsUser(message) || messageIsSystem(message) || isSummary(message)) continue;
       return storedSummaryIds(message);
     }
     return allIds;
@@ -566,7 +575,7 @@ function desiredSummaryIds(allMessages, summaries, context) {
 
 function setGenerationSummaryIds(context, ids) {
   if (!isPlainObject(context?.generationExtra)) return;
-  context.generationExtra.contextCompaction = ids.length > 0 ? { summaryIds: [...ids] } : undefined;
+  context.generationExtra['context-compaction'] = ids.length > 0 ? { summaryIds: [...ids] } : undefined;
 }
 
 function compactMessages(messages, context) {
@@ -593,18 +602,27 @@ function compactMessages(messages, context) {
 
   const lastSelected = selected[selected.length - 1];
   const combined = selected
-    .map(item => String(item.message.mes ?? '').trim())
+    .map(item => messageDisplayText(item.message).trim())
     .filter(Boolean)
     .join(SUMMARY_SEPARATOR);
-
-  const prepared = {
+  const createdAt = lastSelected.message.createdAt || new Date().toISOString();
+  const prepared = createMessage({
+    id: `msg_compacted_${lastSelected.message.id}`,
+    role: 'assistant',
     name: SUMMARY_NAME,
-    is_user: false,
-    is_system: false,
-    send_date: lastSelected.message.send_date,
-    mes: combined ? `${CONTEXT_NOTE}\n\n${combined}` : CONTEXT_NOTE,
-    extra: { contextCompaction: { summary: true } }
-  };
+    createdAt,
+    activeSwipeId: `sw_compacted_${lastSelected.message.id}`,
+    swipes: [createSwipe({
+      id: `sw_compacted_${lastSelected.message.id}`,
+      createdAt,
+      rounds: [{
+        segments: [createTextSegment(combined ? `${CONTEXT_NOTE}\n\n${combined}` : CONTEXT_NOTE, {
+          id: `seg_compacted_${lastSelected.message.id}`
+        })]
+      }]
+    })],
+    extensions: { 'context-compaction': { summary: true } }
+  });
 
   return [prepared, ...messages.slice(lastSelected.index + 1).filter(message => !isSummary(message))];
 }
@@ -618,14 +636,6 @@ async function generateCompaction(api, plan, messages, chat) {
   const summaryContext = await summaryMode.build({ messages, plan });
   if (!summaryContext) return;
   const promptMessages = summaryContext.messages;
-  const promptContext = {
-    messages: promptMessages,
-    segments: Array.isArray(summaryContext.segments) ? summaryContext.segments : [],
-    tools: Array.isArray(summaryContext.tools) ? JSON.parse(JSON.stringify(summaryContext.tools)) : [],
-    lorebook: summaryContext.lorebook ? JSON.parse(JSON.stringify(summaryContext.lorebook)) : null,
-    userName: summaryContext.userName,
-    characterName: summaryContext.characterName
-  };
 
   controller = new AbortController();
   const unregisterCancel = api.activity.registerCancel(() => {
@@ -676,7 +686,7 @@ async function generateCompaction(api, plan, messages, chat) {
       throw new Error('The chat changed while the summary was being written.');
     }
 
-    await api.messages.replace(insertSummary(messages, plan, makeSummaryMessage(text, reasoning, promptContext)), {
+    await api.messages.replace(insertSummary(messages, plan, makeSummaryMessage(text, reasoning)), {
       source: 'context-compaction',
       resetReasoning: true
     });
@@ -701,7 +711,7 @@ async function maybeCompact(api) {
   const messages = api.messages.get();
   if (messages.length === 0) return;
   const last = messages[messages.length - 1];
-  if (!last || last.is_user || last.is_system) return;
+  if (!last || messageIsUser(last) || messageIsSystem(last)) return;
 
   const plan = planCompaction(messages);
   if (!plan) return;
@@ -916,9 +926,14 @@ export async function setup(api, extension) {
 
   const SummaryBody = {
     props: ['message'],
+    computed: {
+      text() {
+        return messageDisplayText(this.message);
+      }
+    },
     template: `
       <div class="compaction-body">
-        <div class="compaction-text">{{ message.mes }}</div>
+        <div class="compaction-text">{{ text }}</div>
       </div>
     `
   };
@@ -985,6 +1000,9 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.messages.registerExtensionState('context-compaction', {
+      dropOnTruncate: true
+    }),
     summaryMode.dispose,
     api.ui.registerActionButton({
       id: 'context-compaction.compact',
@@ -1023,7 +1041,6 @@ export async function setup(api, extension) {
       order: 10,
       apply: compactMessages
     }),
-    api.messages.registerSwipeExtraKey('contextCompaction'),
     api.events.on('generationFinished', () => handleGenerationFinished(api).catch(error => console.error('Context compaction check failed', error))),
     api.events.on('chatClosed', () => {
       clearCompactedHistory();

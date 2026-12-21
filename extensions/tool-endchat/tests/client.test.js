@@ -6,6 +6,7 @@ import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js'
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { chatBlockers } from '../../../public/extension-core/registry.js';
 import { registeredTools } from '../../../public/extension-core/tools.js';
+import { messageFixture, textSegment, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 
 test('ends the chat and blocks sending and new swipes', async () => {
   const env = createBrowserEnvironment();
@@ -29,24 +30,22 @@ test('ends the chat and blocks sending and new swipes', async () => {
     assert.deepEqual(chatBlockers.map(item => item.id), ['tool-endchat.blocker']);
 
     app.messages = [
-      { name: 'Master', is_user: true, is_system: false, mes: 'Goodbye.', extra: {} },
-      {
-        name: 'Iris',
-        is_user: false,
-        is_system: false,
-        mes: '',
-        extra: {
-          parts: [{
-            type: 'tool',
-            callId: 'call_end',
-            name: 'end_chat',
-            arguments: '{"reason":"The story is over."}',
-            result: 'Chat ended: The story is over.',
-            display: 'The story is over.',
-            error: ''
+      userMessageFixture('Goodbye.', { name: 'Master' }),
+      messageFixture({
+        swipes: [{
+          speaker: { name: 'Iris' },
+          rounds: [{
+            segments: [textSegment('')],
+            tools: [{
+              callId: 'call_end',
+              name: 'end_chat',
+              arguments: '{"reason":"The story is over."}',
+              result: 'Chat ended: The story is over.',
+              display: 'The story is over.'
+            }]
           }]
-        }
-      }
+        }]
+      })
     ];
     await harness.settle();
     assert.equal(app.chatBlocked, true);
@@ -64,7 +63,9 @@ test('ends the chat and blocks sending and new swipes', async () => {
     assert.equal(app.isGenerating, false);
     assert.equal(harness.requests('POST', '/api/generate').length, 0);
 
-    app.messages[1].extra.parts = [];
+    app.messages = [app.messages[0], messageFixture({
+      swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('')] }] }]
+    })];
     await harness.settle();
     assert.equal(app.chatBlocked, false);
     assert.equal(app.chatBlocker, null);

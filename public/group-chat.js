@@ -1,9 +1,11 @@
 import { closestMatch } from '@tavern/fuzzy';
 import { registerTool, registeredTools } from './extension-core/tools.js';
-import { GROUP_REF_METADATA_KEY, groupFromHeader, groupRefFromHeader } from './group-header.js';
+import { groupFromHeader } from './group-header.js';
+import { activeSwipeOf, messageIsSystem, messageIsUser } from './message-view.js';
 import { parseInlineToolCalls } from './inline-tools.js';
+import { displayedRoundSegments } from './round-text.js';
 
-export { GROUP_METADATA_KEY, GROUP_REF_METADATA_KEY, groupFromHeader, groupRefFromHeader, normalizeGroupCharacters } from './group-header.js';
+export { GROUP_METADATA_KEY, groupFromHeader, normalizeGroupCharacters } from './group-header.js';
 
 export const speakerToolSchema = {
   name: 'speaker',
@@ -43,8 +45,6 @@ export function getSpeakerParticipants() {
 }
 
 export function groupFromChat(chat) {
-  const ref = groupRefFromHeader({ chat_metadata: { [GROUP_REF_METADATA_KEY]: chat?.groupRef } });
-  if (ref) return { ref, characters: [] };
   if (!chat) return null;
   const header = chat.header || chat;
   const group = header ? groupFromHeader(header) : null;
@@ -172,8 +172,20 @@ export function speakerSegmentText(segment) {
     .join('');
 }
 
+function canonicalSpeakerParts(message) {
+  const swipe = activeSwipeOf(message);
+  if (!swipe) return [];
+  const parts = [];
+  for (const round of Array.isArray(swipe.rounds) ? swipe.rounds : []) {
+    const text = displayedRoundSegments(round).map(segment => segment.text).join('');
+    if (text) parts.push(...splitTextOnSpeaker(text));
+  }
+  return parts;
+}
+
 export function messageCharacterSpeaker(message, participants, fallback = null) {
-  const name = String(message?.name ?? '').trim();
+  const rawName = activeSwipeOf(message)?.speaker?.name || message?.name || '';
+  const name = String(rawName).trim();
   if (!name) return fallback;
   return resolveSpeaker(name, participants) || fallback;
 }
@@ -190,71 +202,47 @@ export function speakerTag(name) {
   return `<speaker>${String(name ?? '').trim()}</speaker>`;
 }
 
-export function selectedSwipeInfo(message) {
-  const index = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-  return Array.isArray(message?.swipe_info) ? message.swipe_info[index] || null : null;
+export function explicitSpeakerFor(message, participants) {
+  const stored = activeSwipeOf(message)?.speaker;
+  if (!stored || typeof stored !== 'object') return null;
+  const name = String(stored.name ?? '').trim();
+  const id = String(stored.id ?? '').trim();
+  if (!name && !id) return null;
+  const known = Array.isArray(participants)
+    ? participants.find(item => item.id === id) || participants.find(item => normalizeSpeakerName(item.name) === normalizeSpeakerName(name))
+    : null;
+  return known ? { id: known.id, name: known.name, raw: name } : { id: id || '', name: name || id, raw: name };
 }
 
-export function explicitSpeakerFor(message, participants) {
-  const info = selectedSwipeInfo(message);
-  const stored = info?.extra?.speaker;
-  if (stored && typeof stored === 'object') {
-    const name = String(stored.name ?? '').trim();
-    const id = String(stored.id ?? '').trim();
-    if (name || id) {
-      const known = Array.isArray(participants)
-        ? participants.find(item => item.id === id) || participants.find(item => normalizeSpeakerName(item.name) === normalizeSpeakerName(name))
-        : null;
-      return known ? { id: known.id, name: known.name, raw: name } : { id: id || '', name: name || id, raw: name };
+function speakerPartArguments(part) {
+  if (typeof part?.arguments === 'string') {
+    try {
+      return JSON.parse(part.arguments || '{}');
+    } catch {
+      return null;
     }
   }
+  if (part?.arguments && typeof part.arguments === 'object') return part.arguments;
   return null;
 }
 
-function callsForText(text) {
-  return parseInlineToolCalls(String(text ?? ''), new Map([['speaker', speakerToolSchema]]));
+export function resolveSpeakerPart(part, options = {}) {
+  if (part?.type !== 'tool' || part.inline !== true || part.name !== 'speaker') return null;
+  return resolveTaggedSpeaker(speakerPartArguments(part)?.name, options);
 }
 
 function speakerRefsForMessage(message, participants, options = {}) {
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
+  const parts = canonicalSpeakerParts(message);
   const refs = [];
-  const resolve = speakerTagResolver({
-    participants,
+  speakerSegments(parts, null, participants, {
     userSpeaker: options.userSpeaker,
     userName: options.userName,
-    characterSpeaker: options.characterSpeaker
+    characterSpeaker: options.characterSpeaker,
+    events: refs
   });
-  if (parts && parts.length > 0) {
-    const text = parts
-      .filter(part => part?.type === 'text')
-      .map(part => String(part.text ?? ''))
-      .join('');
-    for (const call of callsForText(text)) {
-      const resolved = resolve(call.arguments?.name);
-      if (resolved) refs.push(resolved);
-    }
-    if (refs.length === 0) {
-      for (const part of parts) {
-        if (part?.type !== 'tool' || part.inline !== true || part.name !== 'speaker') continue;
-        let args = null;
-        try {
-          args = JSON.parse(part.arguments || '{}');
-        } catch {}
-        const resolved = resolve(args?.name);
-        if (resolved) refs.push(resolved);
-      }
-    }
-  } else {
-    for (const call of callsForText(message?.mes)) {
-      const resolved = resolve(call.arguments?.name);
-      if (resolved) refs.push(resolved);
-    }
-  }
-  if (refs.length === 0) {
-    const explicit = explicitSpeakerFor(message, participants);
-    if (explicit) refs.push(explicit);
-    return { refs, fromExplicit: Boolean(explicit) };
-  }
+  if (refs.length > 0) return { refs, fromExplicit: false };
+  const explicit = explicitSpeakerFor(message, participants);
+  if (explicit) return { refs: [explicit], fromExplicit: true };
   return { refs, fromExplicit: false };
 }
 
@@ -265,7 +253,7 @@ export function speakerChain(messages, options = {}) {
     || null;
   const entries = [];
   for (const message of Array.isArray(messages) ? messages : []) {
-    if (!message || message.is_user || message.is_system) {
+    if (!message || messageIsUser(message) || messageIsSystem(message)) {
       entries.push({ start: null, end: null, speakers: [], active: current });
       continue;
     }
@@ -332,6 +320,7 @@ function hasSpeakingContent(parts) {
 export function speakerSegments(parts, initialSpeaker, participants, options = {}) {
   const list = Array.isArray(parts) ? parts : [];
   const segments = [];
+  const events = Array.isArray(options.events) ? options.events : null;
   let current = speakerValue(initialSpeaker) || null;
   const resolve = speakerTagResolver({
     participants,
@@ -343,17 +332,14 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
   let segment = { speaker: current, parts: [], tagged: false };
   let skipLeadingWhitespace = false;
   const finishSegment = () => {
-    trimTrailingWhitespace(segment.parts);
+    if (options.preserveWhitespace !== true) trimTrailingWhitespace(segment.parts);
     if (hasSegmentContent(segment.parts)) segments.push(segment);
     segment = { speaker: current, parts: [], tagged: false };
   };
   for (const part of list) {
     if (part?.type === 'tool' && part.inline === true && part.name === 'speaker') {
-      let args = null;
-      try {
-        args = JSON.parse(part.arguments || '{}');
-      } catch {}
-      const resolved = resolve(args?.name);
+      const resolved = resolve(speakerPartArguments(part)?.name);
+      if (resolved && events) events.push(resolved);
       const same = resolved && sameSpeaker(current, resolved);
       const explicitTag = part.start !== undefined || part.end !== undefined;
       if (resolved) current = resolved;
@@ -361,12 +347,12 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
         if (hasSpeakingContent(segment.parts)) {
           finishSegment();
         } else {
-          trimTrailingWhitespace(segment.parts);
+          if (options.preserveWhitespace !== true) trimTrailingWhitespace(segment.parts);
           segment.speaker = current;
         }
         if (explicitTag) segment.tagged = true;
       } else {
-        trimTrailingWhitespace(segment.parts);
+        if (options.preserveWhitespace !== true) trimTrailingWhitespace(segment.parts);
         segment.speaker = current;
         if (hasSpeakingContent(segment.parts)) {
           const last = segment.parts[segment.parts.length - 1];
@@ -392,7 +378,7 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
     skipLeadingWhitespace = false;
     segment.parts.push(part);
   }
-  trimTrailingWhitespace(segment.parts);
+  if (options.preserveWhitespace !== true) trimTrailingWhitespace(segment.parts);
   if (hasSegmentContent(segment.parts)) segments.push(segment);
   if (segments.length === 0) segments.push({ speaker: current, parts: [], tagged: false });
   return segments;
@@ -400,7 +386,7 @@ export function speakerSegments(parts, initialSpeaker, participants, options = {
 
 export function splitTextOnSpeaker(text) {
   const source = String(text ?? '');
-  const calls = callsForText(source);
+  const calls = parseInlineToolCalls(source, new Map([['speaker', speakerToolSchema]]));
   if (calls.length === 0) return [{ type: 'text', text: source, start: 0, end: source.length }];
   const parts = [];
   let cursor = 0;
@@ -421,17 +407,68 @@ export function splitTextOnSpeaker(text) {
 }
 
 export function messageSpeakerSegments(message, options = {}) {
-  if (!message || message.is_user || message.is_system) {
+  if (!message || messageIsUser(message) || messageIsSystem(message)) {
     return [{ speaker: null, parts: [], message }];
   }
   const participants = Array.isArray(options.participants) ? options.participants : [];
   const initial = options.initialSpeaker || options.initial || options.characterSpeaker || null;
-  const parts = Array.isArray(options.parts)
-    ? options.parts
-    : (Array.isArray(message.extra?.parts) && message.extra.parts.length > 0
-      ? message.extra.parts
-      : splitTextOnSpeaker(message.mes));
+  const parts = Array.isArray(options.parts) ? options.parts : canonicalSpeakerParts(message);
   return speakerSegments(parts, initial, participants, options);
+}
+
+function prepareStreamingSpeakerParts(parts, options) {
+  const prepared = [];
+  const source = Array.isArray(parts) ? parts : [];
+  source.forEach((part, index) => {
+    if (part?.type === 'tool' && part.inline === true) {
+      if (part.name === 'speaker') return;
+      if (typeof options.isInlineToolVisible === 'function' && !options.isInlineToolVisible(part)) return;
+      prepared.push({ ...part, streamingIndex: index });
+      return;
+    }
+    if (part?.type !== 'text') {
+      prepared.push({ ...part, streamingIndex: index });
+      return;
+    }
+    const text = String(part.text ?? '');
+    if (!text.includes('<')) {
+      prepared.push(part);
+      return;
+    }
+    const pieces = splitTextOnSpeaker(text);
+    if (!pieces.some(piece => piece.type === 'tool')) {
+      prepared.push(part);
+      return;
+    }
+    for (const piece of pieces) {
+      if (piece.type === 'tool') {
+        prepared.push({ ...piece, streamingIndex: index });
+      } else {
+        prepared.push({ type: 'text', text: piece.text, raw: true, blocks: [], draft: '' });
+      }
+    }
+  });
+  return prepared;
+}
+
+export function streamingSpeakerSegments(parts, initialSpeaker, participants, options = {}) {
+  const prepared = prepareStreamingSpeakerParts(parts, options);
+  return speakerSegments(prepared, initialSpeaker, participants, options);
+}
+
+export function textSpeakerSegments(text, initialSpeaker, participants, options = {}) {
+  return speakerSegments(splitTextOnSpeaker(text), initialSpeaker, participants, options);
+}
+
+export function projectSpeakerSegment(segment, text, options = {}) {
+  const value = String(text ?? '');
+  const speaker = segment?.speaker;
+  const speakerName = typeof speaker?.name === 'string' ? speaker.name : '';
+  if (options.includeNames === true) return value;
+  if (options.preserveTags === true && speaker?.user !== true && segment?.tagged && speakerName) {
+    return `${speakerTag(speakerName)}\n${value}`;
+  }
+  return value;
 }
 
 function speakerToolResult(args) {

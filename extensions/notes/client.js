@@ -1,5 +1,12 @@
 import { reactive } from 'vue';
 import { tabSlot } from '@tavern/tabs';
+import { applyMessageBlockEdit } from '@tavern/message-edit';
+import { createMessage, withMessageExtension } from '@tavern/message-schema';
+import {
+  messageDate,
+  messageDisplayText,
+  messageExtensionValue
+} from '@tavern/message-view';
 
 const SOURCE = 'note';
 const FLUSH_ID = 'notes.flush';
@@ -80,27 +87,76 @@ export function newNoteId() {
   return `note-${Date.now().toString(36)}-${noteCounter.toString(36)}`;
 }
 
+function noteExtension(message) {
+  const value = messageExtensionValue(message, 'notes');
+  return value && typeof value === 'object' ? value : {};
+}
+
 export function isNote(message) {
-  return Boolean(message && message.extra && message.extra.note === true);
+  return noteExtension(message)?.note === true;
 }
 
 export function noteKey(message, index) {
-  const id = message?.extra?.noteId;
+  const id = noteExtension(message)?.noteId;
   if (typeof id === 'string' && id) return id;
-  const date = message?.send_date;
+  const date = messageDate(message);
   if (typeof date === 'string' && date) return `date:${date}`;
   return `index:${index}`;
 }
 
-export function createNoteMessage(name, noteId = newNoteId(), sendDate = new Date().toISOString()) {
-  return {
+export function noteStyleOf(message) {
+  return noteExtension(message)?.noteStyle || '';
+}
+
+export function noteText(message) {
+  return messageDisplayText(message);
+}
+
+function noteIdOf(message) {
+  return noteExtension(message)?.noteId || '';
+}
+
+export function createCanonicalNoteMessage(name, noteId = newNoteId(), createdAt = new Date().toISOString()) {
+  const swipeId = `sw_${noteId}`;
+  return createMessage({
+    id: noteId,
+    role: 'user',
     name: typeof name === 'string' && name ? name : 'User',
-    is_user: true,
-    is_system: false,
-    send_date: sendDate,
-    mes: '',
-    extra: { note: true, ghosted: true, noteId }
-  };
+    createdAt,
+    activeSwipeId: swipeId,
+    swipes: [{
+      id: swipeId,
+      createdAt,
+      rounds: [{
+        segments: [{
+          id: `seg_${noteId}`,
+          type: 'text',
+          raw: ''
+        }]
+      }]
+    }],
+    extensions: {
+      notes: { note: true, noteId },
+      'message-ghost': { ghosted: true }
+    }
+  });
+}
+
+function withCanonicalNoteExtensions(message, patch) {
+  const notes = { ...noteExtension(message) };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete notes[key];
+    else notes[key] = value;
+  }
+  return withMessageExtension(message, 'notes', Object.keys(notes).length > 0 ? notes : undefined);
+}
+
+function withNoteText(message, text) {
+  return applyMessageBlockEdit(message, { roundIndex: 0, text }).message;
+}
+
+function withNoteStyle(message, name) {
+  return withCanonicalNoteExtensions(message, { noteStyle: name });
 }
 
 export async function setup(api, extension) {
@@ -216,7 +272,7 @@ export async function setup(api, extension) {
   function ensureDraft(key, message) {
     if (!drafts[key]) {
       drafts[key] = {
-        text: typeof message?.mes === 'string' ? message.mes : '',
+        text: noteText(message),
         dirty: false
       };
     }
@@ -276,15 +332,13 @@ export async function setup(api, extension) {
         draft.dirty = false;
         return;
       }
-      if ((messages[index].mes || '') === text) {
+      if (noteText(messages[index]) === text) {
         draft.dirty = false;
         return;
       }
-      const next = messages.map((message, messageIndex) => (
-        messageIndex === index ? { ...message, mes: text } : message
-      ));
       try {
-        await api.messages.replace(next, { source: SOURCE, scroll: false });
+        const updated = withNoteText(messages[index], text);
+        await api.messages.update(index, updated, { source: SOURCE, scroll: false });
       } catch (error) {
         if (drafts[key] === draft) draft.dirty = true;
         api.ui.notify(error.message);
@@ -338,12 +392,10 @@ export async function setup(api, extension) {
       const index = findNoteIndex(messages, key);
       if (index < 0) return;
       const message = messages[index];
-      if (message.extra?.noteStyle === name) return;
-      const next = messages.map((item, itemIndex) => (
-        itemIndex === index ? { ...item, extra: { ...(item.extra || {}), noteStyle: name } } : item
-      ));
+      if (noteStyleOf(message) === name) return;
+      const updated = withNoteStyle(message, name);
       try {
-        await api.messages.replace(next, { source: SOURCE, scroll: false });
+        await api.messages.update(index, updated, { source: SOURCE, scroll: false });
       } catch (error) {
         api.ui.notify(error.message);
       }
@@ -444,21 +496,24 @@ export async function setup(api, extension) {
         return NOTE_STYLES;
       },
       styleClass() {
-        return styleClassFor(this.message?.extra?.noteStyle, settings.defaultStyle);
+        return styleClassFor(noteStyleOf(this.message), settings.defaultStyle);
       },
       selectedStyleName() {
-        return displayStyleName(this.message?.extra?.noteStyle, settings.defaultStyle);
+        return displayStyleName(noteStyleOf(this.message), settings.defaultStyle);
+      },
+      messageText() {
+        return noteText(this.message);
       }
     },
     watch: {
-      'message.mes'() {
+      messageText() {
         this.syncFromMessage();
       }
     },
     mounted() {
       this.sourceId = ++sourceSeq;
       const draft = ensureDraft(this.noteKey, this.message);
-      if (typeof this.message?.mes === 'string' && !draft.dirty) draft.text = this.message.mes;
+      if (!draft.dirty) draft.text = noteText(this.message);
       writeText(this.$refs.editor, draft.text);
       editors.set(this.sourceId, {
         key: this.noteKey,
@@ -546,7 +601,7 @@ export async function setup(api, extension) {
         const draft = drafts[this.noteKey];
         if (!draft || draft.dirty) return;
         if (focusedKey(this.noteKey)) return;
-        const text = typeof this.message?.mes === 'string' ? this.message.mes : '';
+        const text = noteText(this.message);
         if (draft.text === text) return;
         draft.text = text;
         syncEditorsFromDraft(this.noteKey);
@@ -605,13 +660,14 @@ export async function setup(api, extension) {
         await flushAll();
         const chat = api.chat.get();
         if (!chat) return;
-        const note = createNoteMessage(chat.userName || chat.characterName || 'User');
-        pendingFocusKey = note.extra.noteId;
+        const messages = api.messages.get();
+        const note = createCanonicalNoteMessage(chat.userName || chat.characterName || 'User');
+        pendingFocusKey = noteIdOf(note);
         api.activity.begin('notes');
         try {
-          await api.messages.replace([...api.messages.get(), note], { source: SOURCE, scroll: true });
+          await api.messages.replace([...messages, note], { source: SOURCE, scroll: true });
         } catch (error) {
-          if (pendingFocusKey === note.extra.noteId) pendingFocusKey = '';
+          if (pendingFocusKey === noteIdOf(note)) pendingFocusKey = '';
           api.ui.notify(error.message);
         } finally {
           api.activity.end('notes');

@@ -74,34 +74,39 @@ export function composeEmotionPrompt(base, phrase, label = '') {
   return `${prefix.replace(/[,\s]+$/, '')}, ${addition}`;
 }
 
-export function stripEmotionTags(text) {
-  const source = String(text ?? '');
-  const pattern = /<emotion>\s*[^<]*?\s*<\/emotion>/gi;
-  let visible = '';
-  let index = 0;
-  let pendingBreak = false;
-  let match;
-  const append = value => {
-    if (!value) return;
-    if (pendingBreak) {
-      pendingBreak = false;
-      if (visible && !visible.endsWith('\n')) visible += '\n';
-    }
-    visible += value;
-  };
-  const skipWhitespace = position => {
-    let cursor = position;
-    while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
-    return cursor;
-  };
-  while ((match = pattern.exec(source))) {
-    append(source.slice(index, match.index).replace(/\s+$/, ''));
-    index = skipWhitespace(match.index + match[0].length);
-    pendingBreak = true;
-    pattern.lastIndex = index;
+export function emotionStateEntries(extensions) {
+  if (!extensions || typeof extensions !== 'object' || Array.isArray(extensions)) return [];
+  return Array.isArray(extensions.emotions) ? extensions.emotions : [];
+}
+
+export function applyEmotionLabel(extensions, options = {}) {
+  const current = extensions && typeof extensions === 'object' && !Array.isArray(extensions)
+    ? { ...extensions }
+    : {};
+  const existing = emotionStateEntries(current).map(item => (
+    item && typeof item === 'object' && !Array.isArray(item) ? { ...item } : item
+  ));
+  const fallback = existing[existing.length - 1] || null;
+  const speakerId = typeof options.speakerId === 'string' && options.speakerId
+    ? options.speakerId
+    : (typeof fallback?.id === 'string' ? fallback.id : '');
+  const speakerName = typeof options.speakerName === 'string' && options.speakerName
+    ? options.speakerName
+    : (typeof fallback?.name === 'string' && fallback.name ? fallback.name : 'Character');
+  const label = normalizeEmotionLabel(options.label);
+  let next = existing.filter(item => !(speakerId && item?.id === speakerId));
+  if (!speakerId && label) next = existing.filter(item => item?.source !== 'user');
+  if (label) {
+    next.push({
+      id: speakerId || 'message',
+      name: speakerName,
+      label,
+      source: 'user'
+    });
   }
-  append(source.slice(index));
-  return visible;
+  if (next.length > 0) current.emotions = next;
+  else delete current.emotions;
+  return current;
 }
 
 export function emotionEventsFromText(text, options = {}) {
@@ -194,19 +199,26 @@ export function emotionFromParts(parts) {
   return fromPart;
 }
 
-export function emotionFromMessage(message) {
-  if (!message) return '';
-  const fromText = emotionFromText(message.mes);
-  if (fromText) return fromText;
-  const stored = Array.isArray(message.extra?.emotions) ? message.extra.emotions : null;
-  if (stored && stored.length > 0) {
-    let storedLabel = '';
-    for (const item of stored) {
-      const label = normalizeEmotionLabel(item?.label);
-      if (label) storedLabel = label;
-    }
-    if (storedLabel) return storedLabel;
+const emotionLabelSources = new Set();
+
+export function registerEmotionLabelSource(source) {
+  if (typeof source !== 'function') throw new Error('Emotion label source must be a function');
+  emotionLabelSources.add(source);
+  return () => {
+    emotionLabelSources.delete(source);
+  };
+}
+
+export async function resolveEmotionLabels(characterId = '') {
+  const labels = new Set();
+  for (const source of [...emotionLabelSources]) {
+    try {
+      const values = await source(characterId);
+      for (const value of Array.isArray(values) ? values : []) {
+        const label = normalizeEmotionLabel(value);
+        if (label) labels.add(label);
+      }
+    } catch {}
   }
-  const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : null;
-  return parts && parts.length > 0 ? emotionFromParts(parts) : '';
+  return [...labels];
 }

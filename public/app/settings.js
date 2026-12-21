@@ -5,7 +5,7 @@ import { TEXT_STYLE_KEYS, clampNumericUiSetting, isTextColor, normalizeFontSubse
 import { coreDefault, isValidCoreSettingValue } from '../settings.js';
 import { setSettingExplanation, settingHelpState } from '../setting-help.js';
 import { setSystemReduceMotion } from '../motion-preference.js';
-import { applyLegacyUiSettings, characterListStorageKey as characterListKey, clearLegacyUiSettings, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readLegacyUiSettings, readPanelState, uiSettingsStorageKey as uiSettingsKey, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
+import { characterListStorageKey as characterListKey, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readPanelState, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
 
@@ -412,12 +412,8 @@ export const settingsMethods = {
     await this.selectCharacter(character, false, { chatName: saved.name, chatRef: saved.group || null, keepEmpty: true });
     return Boolean(this.selectedChat);
   },
-  uiSettingsStorageKey() {
-    return uiSettingsKey(this.user);
-  },
   async loadUiSettings() {
     this.uiSettingsError = '';
-    let applied = false;
     try {
       const [data, subsets] = await Promise.all([
         httpApi.uiSettings(),
@@ -430,26 +426,11 @@ export const settingsMethods = {
         ? subsets.families.filter(family => typeof family === 'string' && family.trim())
         : [];
       this.coreSettingsController.replaceAll({ ...this.uiSettings, ...data.settings });
-      if (!data.stored) applied = await this.migrateUiSettings();
     } catch (error) {
       this.uiSettingsError = error.message;
     }
-    if (!applied) this.applyUiSettings();
-    if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
-  },
-  async migrateUiSettings() {
-    const legacy = readLegacyUiSettings(localStorage, this.user);
-    if (!legacy) return false;
-    this.coreSettingsController.replaceAll(applyLegacyUiSettings(this.uiSettings, legacy));
     this.applyUiSettings();
-    try {
-      await this.coreSettingsController.apply();
-    } catch (error) {
-      this.showError(error.message, 'Settings not saved');
-      return false;
-    }
-    clearLegacyUiSettings(localStorage, this.user);
-    return true;
+    if (this.settingsCategory === 'interface') this.refreshArchivedCleanupCount();
   },
   applyUiSettings() {
     const root = document.documentElement;

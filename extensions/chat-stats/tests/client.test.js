@@ -6,6 +6,9 @@ import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { anchorItems, settingsPanels } from '../../../public/extension-core/registry.js';
+import { messageFixture, textSegment, userMessageFixture,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
 import {
   categoryShares,
   collectMessageUsage,
@@ -45,33 +48,34 @@ test('normalizes settings and reads provider usage shapes', () => {
 test('totals recorded usage and ignores messages without it', () => {
   const chat = { userName: 'Reader', characterName: 'Iris' };
   const messages = [
-    {
-      name: 'Iris',
-      is_user: false,
-      mes: 'One.',
-      extra: { usage: { prompt_tokens: 1200, completion_tokens: 80, cost: 0.001 } }
-    },
-    { name: 'Reader', is_user: true, mes: 'Two.', extra: {} },
-    {
-      name: 'Iris',
-      is_user: false,
-      mes: 'Three.',
-      swipe_info: [{}, {}, {}],
-      extra: {
-        usage: {
-          prompt_tokens: 40000,
-          completion_tokens: 612,
-          prompt_tokens_details: { cached_tokens: 21000 },
-          cost: 0.02
-        },
-        usageTotal: {
-          prompt_tokens: 45000,
-          completion_tokens: 700,
-          prompt_tokens_details: { cached_tokens: 22000 },
-          cost: 0.05
-        }
-      }
-    }
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [{ segments: [textSegment('One.')] }],
+        generation: { usage: { prompt_tokens: 1200, completion_tokens: 80, cost: 0.001 } }
+      }]
+    }),
+    userMessageFixture('Two.', { name: 'Reader' }),
+    messageFixture({
+      swipes: [
+        { speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Three.')] }], generation: {
+          usage: {
+            prompt_tokens: 40000,
+            completion_tokens: 612,
+            prompt_tokens_details: { cached_tokens: 21000 },
+            cost: 0.02
+          },
+          usageTotal: {
+            prompt_tokens: 45000,
+            completion_tokens: 700,
+            prompt_tokens_details: { cached_tokens: 22000 },
+            cost: 0.05
+          }
+        } },
+        { speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Alt.')] }] },
+        { speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Alt 2.')] }] }
+      ]
+    })
   ];
 
   const result = collectMessageUsage(messages, chat);
@@ -88,6 +92,39 @@ test('totals recorded usage and ignores messages without it', () => {
   assert.equal(result.last.prompt, 40000);
   assert.equal(result.last.cacheRead, 21000);
   assert.equal(result.last.cost, 0.05);
+});
+
+test('sums generation usage across a continuation parent chain', () => {
+  const message = messageFixture({
+    activeSwipeId: 'sw_cont',
+    swipes: [
+      {
+        id: 'sw_parent',
+        speaker: { name: 'Iris' },
+        rounds: [{ segments: [textSegment('Hello.', { id: 'seg_parent' })] }],
+        generation: { usage: { prompt_tokens: 100, completion_tokens: 10, cost: 0.01 } }
+      },
+      {
+        id: 'sw_cont',
+        speaker: { name: 'Iris' },
+        parent: { swipeId: 'sw_parent', cut: { round: 0, segment: 1 } },
+        rounds: [{
+          segments: [
+            textSegment('Hello.', { id: 'seg_parent_copy' }),
+            textSegment(' More.', { id: 'seg_cont' })
+          ]
+        }],
+        generation: { usage: { prompt_tokens: 150, completion_tokens: 5, cost: 0.02 } }
+      }
+    ]
+  });
+  const result = collectMessageUsage([message], { userName: 'Reader', characterName: 'Iris' });
+  assert.equal(result.totals.replies, 1);
+  assert.equal(result.totals.prompt, 250);
+  assert.equal(result.totals.completion, 15);
+  assert.ok(Math.abs(result.totals.cost - 0.03) < 1e-12);
+  assert.equal(result.rows[0].prompt, 150);
+  assert.equal(result.rows[0].completion, 5);
 });
 
 test('groups prompt segments by category and formats token counts', () => {
@@ -129,21 +166,14 @@ test('registers a chat header gauge and opens the stats tab with the chat report
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, mes: 'One.', extra: { usage: { prompt_tokens: 1200, completion_tokens: 80 } } },
-    { name: 'Reader', is_user: true, mes: 'Two.', extra: {} },
-    {
-      name: 'Iris',
-      is_user: false,
-      mes: 'Three.',
-      extra: {
-        usage: {
+    textMessageFixture('One.', { speaker: { name: 'Iris' }, generation: { usage: { prompt_tokens: 1200, completion_tokens: 80 } } }),
+    textMessageFixture('Two.', { name: 'Reader', role: 'user' }),
+    textMessageFixture('Three.', { speaker: { name: 'Iris' }, generation: { usage: {
           prompt_tokens: 45000,
           completion_tokens: 612,
           prompt_tokens_details: { cached_tokens: 21000 },
           cost: 0.02
-        }
-      }
-    }
+        } } })
   ];
   const handle = await setupExtension(harness, 'chat-stats', {
     storage: { contextWindow: 60000, warnPercent: 60, dangerPercent: 90 }

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
@@ -545,7 +546,7 @@ test('adopts a legacy text block with an extension block id', async () => {
   }
 });
 
-test('updates legacy extension block text but keeps custom text', async () => {
+test('keeps extension block text as stored without default text migration', async () => {
   resetExtensionState();
   enabledExtensionIds.add('test');
   const harness = createAppHarness({ environment: contextEnvironment() });
@@ -553,22 +554,17 @@ test('updates legacy extension block text but keeps custom text', async () => {
     id: 'test.nudge',
     label: 'Test nudge',
     text: 'NEW TEXT',
-    role: 'system',
-    legacyTexts: ['OLD TEXT']
+    role: 'system'
   });
   try {
     await harness.app.loadContext();
     const unregister = register();
     await harness.settle();
     const nudge = harness.app.contextDoc.blocks.find(block => block.kind === 'test.nudge');
-    nudge.text = 'OLD TEXT';
+    nudge.text = 'CUSTOM TEXT';
     unregister();
     register();
     await harness.settle();
-    assert.equal(nudge.text, 'NEW TEXT');
-
-    nudge.text = 'CUSTOM TEXT';
-    harness.app.ensureContextBlocks(harness.app.contextDoc);
     assert.equal(nudge.text, 'CUSTOM TEXT');
   } finally {
     await harness.dispose();
@@ -642,8 +638,8 @@ test('previews the request for the open chat', async () => {
     app.user = { id: 'u1', name: 'Master' };
     await app.loadContext();
     app.messages = [
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} },
-      { name: 'Master', is_user: true, is_system: false, mes: 'Hi Iris.', extra: {} }
+      messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Hello there.')] }] }] }),
+      userMessageFixture('Hi Iris.', { name: 'Master' })
     ];
 
     await app.refreshContextPreview();
@@ -671,7 +667,7 @@ test('previews the empty input continuation when the last message is from the ch
     app.user = { id: 'u1', name: 'Master' };
     await app.loadContext();
     app.messages = [
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }
+      messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Hello there.')] }] }] })
     ];
 
     await app.refreshContextPreview();
@@ -709,7 +705,7 @@ test('previews a registered context mode through its build function', async () =
     app.user = { id: 'u1', name: 'Master' };
     await app.loadContext();
     app.messages = [
-      { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }
+      messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Hello there.')] }] }] })
     ];
 
     assert.ok(app.contextPreviewModeEntries.some(entry => entry.id === 'core.generation'));
@@ -757,7 +753,7 @@ test('previews the rendered text completion prompt', async () => {
     app.backends = [{ id: 'openai-text', kind: 'text' }];
     app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
     app.activeProviderId = 'txt';
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
 
     await app.refreshContextPreview();
 

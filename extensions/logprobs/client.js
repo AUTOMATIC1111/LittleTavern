@@ -1,4 +1,6 @@
 import { reactive } from 'vue';
+import { activeSwipeOf } from '@tavern/message-view';
+import { projectSwipeLogprobTokens } from '@tavern/message-projections';
 import { tabSlot } from '@tavern/tabs';
 
 const DEFAULT_COUNT = 5;
@@ -12,7 +14,7 @@ function clampCount(value) {
 
 function latestTokens(messages) {
   const message = Array.isArray(messages) ? messages[messages.length - 1] : null;
-  return Array.isArray(message?.extra?.logprobs) ? message.extra.logprobs : [];
+  return projectSwipeLogprobTokens(activeSwipeOf(message));
 }
 
 function sameToken(left, right) {
@@ -31,107 +33,6 @@ function displayToken(value) {
     .replace(/\n/g, '↵')
     .replace(/\t/g, '⇥')
     .replace(/ /g, '·') || '·';
-}
-
-function cloneObject(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : {};
-}
-
-function messageTokens(tokens) {
-  return tokens.filter(token => token.prefix || !token.reasoning);
-}
-
-function hasNonInlineTool(parts) {
-  return Array.isArray(parts) && parts.some(part => part?.type === 'tool' && part.inline !== true);
-}
-
-function replacePartsPrefix(message, cutLength, alternativeToken) {
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-  if (!hasNonInlineTool(parts)) return null;
-  const fullText = parts
-    .filter(part => part?.type === 'text')
-    .map(part => String(part.text ?? ''))
-    .join('');
-  const leading = fullText.length - fullText.trimStart().length;
-  const trimmedLength = fullText.trimEnd().length - leading;
-  const cut = Math.min(Math.max(cutLength, 0), Math.max(trimmedLength, 0));
-  const built = [];
-  let skipLeading = leading;
-  let position = 0;
-  let appended = false;
-  const appendAlternative = () => {
-    if (appended) return;
-    appended = true;
-    const last = built[built.length - 1];
-    if (last?.type === 'text') last.text += alternativeToken;
-    else built.push({ type: 'text', text: alternativeToken });
-  };
-  for (const part of parts) {
-    if (!part || typeof part !== 'object') continue;
-    if (part.type === 'reasoning' || (part.type === 'tool' && part.inline === true)) continue;
-    if (part.type === 'text') {
-      if (position >= cut) break;
-      let text = String(part.text ?? '');
-      if (skipLeading > 0) {
-        const skipped = Math.min(skipLeading, text.length);
-        text = text.slice(skipped);
-        skipLeading -= skipped;
-      }
-      if (!text) continue;
-      const take = Math.min(cut - position, text.length);
-      if (take > 0) {
-        built.push({ ...part, text: text.slice(0, take) });
-        position += take;
-      }
-      if (take < text.length) break;
-      continue;
-    }
-    if (part.type === 'tool') {
-      if (position > cut) break;
-      built.push({ ...part });
-    }
-  }
-  appendAlternative();
-  return hasNonInlineTool(built) ? built : null;
-}
-
-function withAlternative(message, tokens, position, alternative) {
-  if (!message || !Array.isArray(tokens) || !alternative) return null;
-  const textTokens = messageTokens(tokens);
-  const token = textTokens[position];
-  if (!token || token.prefix || token.reasoning) return null;
-  const joined = textTokens.map(item => item.token).join('');
-  const offset = textTokens.slice(0, position).reduce((sum, item) => sum + item.token.length, 0);
-  const leading = joined.length - joined.trimStart().length;
-  const cutLength = offset - leading;
-  const prefix = joined.slice(0, offset).slice(leading);
-  const newText = `${prefix}${alternative.token}`;
-  const extra = cloneObject(message.extra);
-  delete extra.reasoning;
-  delete extra.reasoning_content;
-  if (typeof extra.rawResponse === 'string') extra.rawResponse = newText;
-  if (Array.isArray(extra.parts)) {
-    const rebuilt = replacePartsPrefix(message, cutLength, alternative.token);
-    if (rebuilt) extra.parts = rebuilt;
-    else delete extra.parts;
-  }
-
-  const swipes = Array.isArray(message.swipes) && message.swipes.length
-    ? [...message.swipes]
-    : [String(message.mes ?? '')];
-  const current = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipes.length
-    ? message.swipe_id
-    : 0;
-  const swipeInfo = Array.isArray(message.swipe_info) ? JSON.parse(JSON.stringify(message.swipe_info)) : [];
-
-  return {
-    ...message,
-    mes: newText,
-    extra,
-    swipes,
-    swipe_id: current,
-    swipe_info: swipeInfo
-  };
 }
 
 export async function setup(api, extension) {
@@ -169,7 +70,7 @@ export async function setup(api, extension) {
   function visibleTokens() {
     return settings.applied.showReasoning
       ? state.tokens
-      : state.tokens.filter(token => token.prefix || !token.reasoning);
+      : state.tokens.filter(token => token.tool || !token.reasoning);
   }
 
   function applyLatest(messages) {
@@ -186,12 +87,16 @@ export async function setup(api, extension) {
       <div class="logprobs-panel">
         <div class="logprobs-scroll">
           <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><icon-button icon="icon-regenerate" label="Redo generation from here" class="is-sm logprobs-redo" v-if="hasPrefix && index === firstTokenIndex" :disabled="!canRedo" @click="redo"></icon-button><span
-            v-if="token.prefix"
+            v-if="token.tool"
+            class="logprobs-tool"
+            :title="'Tool call: ' + token.name"
+          >{{ token.name }}</span><span
+            v-else-if="token.prefix && !token.replacement"
             class="logprobs-prefix"
           >{{ token.token }}</span><span
             v-else
             class="logprobs-token"
-            :class="{ selected: selected === index }"
+            :class="{ selected: selected === index, replacement: token.replacement }"
             title="Show alternatives"
             @click="select(index)"
           >{{ token.token }}</span></template></pre>
@@ -221,11 +126,12 @@ export async function setup(api, extension) {
         return state.selected;
       },
       selectedToken() {
-        return this.tokens[state.selected] || null;
+        const token = this.tokens[state.selected] || null;
+        return token && !token.tool ? token : null;
       },
       canApply() {
         const token = this.selectedToken;
-        if (!token || token.prefix || token.reasoning || state.working || api.activity.isBusy()) return false;
+        if (!token || (token.prefix && !token.replacement) || token.reasoning || state.working || api.activity.isBusy()) return false;
         return Array.isArray(token.alternatives) && token.alternatives.length > 0;
       },
       hasPrefix() {
@@ -268,30 +174,28 @@ export async function setup(api, extension) {
     },
     methods: {
       select(index) {
+        const token = this.tokens[index];
+        if (!token || token.tool) return;
         state.selected = state.selected === index ? -1 : index;
       },
       async choose(cell) {
         if (!this.canApply || !cell || cell.others || state.working) return;
-        if (!api.continuation.available()) {
-          api.ui.notify('Enable the Message continue extension to continue from an alternative');
-          return;
-        }
         const messages = api.messages.get();
         const index = messages.length - 1;
-        const message = messages[index];
-        const tokens = Array.isArray(message?.extra?.logprobs) ? message.extra.logprobs : [];
-        const selectedIndex = this.tokens.indexOf(this.selectedToken);
-        if (selectedIndex === -1) return;
-        const position = this.tokens.slice(0, selectedIndex).filter(item => item.prefix || !item.reasoning).length;
-        const updated = withAlternative(message, tokens, position, cell);
-        if (!updated) return;
+        const selected = this.selectedToken;
+        if (!selected || selected.segmentType !== 'text') return;
         state.working = true;
         try {
-          await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
-            source: 'logprobs'
+          await api.messages.continueAt(index, {
+            source: 'logprobs',
+            tokenReroll: {
+              roundIndex: selected.roundIndex,
+              segmentIndex: selected.segmentIndex,
+              tokenIndex: selected.tokenIndex,
+              replacementToken: { token: cell.token, logprob: cell.logprob }
+            }
           });
           state.selected = -1;
-          await api.continuation.run({ source: 'logprobs' });
         } catch (error) {
           api.ui.notify(error.message);
         } finally {
@@ -300,40 +204,22 @@ export async function setup(api, extension) {
       },
       async redo() {
         if (!this.canRedo) return;
-        if (!api.continuation.available()) {
-          api.ui.notify('Enable the Message continue extension to redo the generation');
-          return;
-        }
         const messages = api.messages.get();
         const index = messages.length - 1;
         const message = messages[index];
-        const tokens = Array.isArray(message?.extra?.logprobs) ? message.extra.logprobs : [];
-        const prefix = tokens.filter(token => token.prefix).map(token => token.token).join('');
-        const current = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-        const swipes = Array.isArray(message?.swipes) ? message.swipes : [];
-        let baseIndex = -1;
-        for (let cursor = current - 1; cursor >= 0; cursor -= 1) {
-          if (swipes[cursor] === prefix) {
-            baseIndex = cursor;
-            break;
-          }
-        }
-        const prefixOfCurrent = Boolean(prefix)
-          && typeof message?.mes === 'string'
-          && message.mes.startsWith(prefix);
-        if (!prefix || (baseIndex === -1 && !prefixOfCurrent)) {
+        const swipe = activeSwipeOf(message);
+        const cut = swipe?.continueFrom;
+        if (!cut || typeof api.messages.continueAt !== 'function') {
           api.ui.notify('Cannot find the generation start point');
           return;
         }
         state.working = true;
         try {
           state.selected = -1;
-          if (baseIndex !== -1) {
-            await api.messages.selectSwipe(index, baseIndex);
-            await api.continuation.run({ source: 'logprobs-redo' });
-          } else {
-            await api.continuation.run({ source: 'logprobs-redo', baseText: prefix });
-          }
+          await api.messages.continueAt(index, {
+            source: 'logprobs-redo',
+            cut: { round: cut.round, segment: cut.segment }
+          });
         } catch (error) {
           api.ui.notify(error.message);
         } finally {
@@ -346,10 +232,9 @@ export async function setup(api, extension) {
     }
   };
 
-  logprobsTab.provide({ component: LogprobsPanel, when: () => visibleTokens().some(token => !token.prefix) });
+  logprobsTab.provide({ component: LogprobsPanel, when: () => visibleTokens().length > 0 });
 
   const disposers = [
-    api.messages.registerSwipeExtraKey('logprobs'),
     api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
     api.ui.registerSettingsPanel({
       extension,

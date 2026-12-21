@@ -1,3 +1,4 @@
+import { textMessageFixture } from './support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,7 +9,7 @@ const MIN_MOUNTED_MESSAGES = 120;
 const visibleMessages = ChatMessageList.computed.visibleMessages;
 
 function messagesOf(count) {
-  return Array.from({ length: count }, (_, index) => ({ mes: `message ${index}` }));
+  return Array.from({ length: count }, (_, index) => (textMessageFixture(`message ${index}`, {})));
 }
 
 function modelOf(messages, height) {
@@ -152,13 +153,13 @@ test('a changed mounted message is measured again even when its size did not cha
   let measures = 0;
   list.measureMountedItems = () => { measures += 1; };
 
-  list.messages = messages.map((message, index) => (index === 4 ? { mes: 'edited' } : message));
+  list.messages = messages.map((message, index) => (index === 4 ? textMessageFixture('edited', {}) : message));
   list.syncModel(false);
   assert.equal(measures, 0);
   list.flushTicks();
   assert.equal(measures, 1);
 
-  list.messages = list.messages.map((message, index) => (index === 50 ? { mes: 'off window' } : message));
+  list.messages = list.messages.map((message, index) => (index === 50 ? textMessageFixture('off window', {}) : message));
   list.syncModel(false);
   list.flushTicks();
   assert.equal(measures, 1);
@@ -171,7 +172,7 @@ test('a changed mounted message is measured again in a short chat', () => {
   let measures = 0;
   list.measureMountedItems = () => { measures += 1; };
 
-  list.messages = messages.map((message, index) => (index === 3 ? { mes: 'edited' } : message));
+  list.messages = messages.map((message, index) => (index === 3 ? textMessageFixture('edited', {}) : message));
   list.syncModel(false);
   list.flushTicks();
 

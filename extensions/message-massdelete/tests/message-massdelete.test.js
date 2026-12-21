@@ -4,8 +4,10 @@ import { createBrowserEnvironment } from '../../../tests/support/browser-environ
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { actionButtons } from '../../../public/extension-core/registry.js';
 import { deleteMessagesFrom, rangeBounds, withoutRange } from '../client.js';
+import { messageDisplayText } from '../../../public/message-view.js';
 
 test('registers mass delete in the chatbox dropdown', async () => {
   const env = createBrowserEnvironment();
@@ -30,19 +32,13 @@ test('deletes from the hovered message to the last message in one change', async
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   chatRoutes(env);
-  app.messages = ['m0', 'm1', 'm2', 'm3', 'm4'].map(mes => ({
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    mes,
-    extra: {}
-  }));
+  app.messages = ['m0', 'm1', 'm2', 'm3', 'm4'].map(text => textMessageFixture(text, { speaker: { name: 'Iris' } }));
   const handle = await setupExtension(harness, 'message-massdelete', { name: 'Message mass delete' });
 
   try {
     const removed = await deleteMessagesFrom(handle.api, 2);
     assert.equal(removed, 3);
-    assert.deepEqual(app.messages.map(message => message.mes), ['m0', 'm1']);
+    assert.deepEqual(app.messages.map(message => messageDisplayText(message)), ['m0', 'm1']);
     const saves = env.requests.filter(request => (
       request.method === 'PUT' && request.path === '/api/characters/iris/chats/tavern'
     ));

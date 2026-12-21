@@ -1,5 +1,13 @@
 import { reactive } from 'vue';
-import { parseInlineSuggestions, parseStandaloneSuggestions, stripSuggestions } from './suggestions.js';
+import { applyMessageBlockEdit } from '@tavern/message-edit';
+import { withSwipeExtension } from '@tavern/message-schema';
+import {
+  messageIsAssistant,
+  messageRawText,
+  projectMessageEditorBlocks,
+  swipeExtensionValue
+} from '@tavern/message-view';
+import { parseGeneratedSuggestions, parseInlineSuggestions, parseStandaloneSuggestions, stripSuggestions } from './suggestions.js';
 
 const INSTRUCTIONS_PROMPT_ID = 'autosuggest.instructions';
 const DIRECTIONS_PROMPT_ID = 'autosuggest.directions';
@@ -20,19 +28,16 @@ Keep each suggestion short, concrete, and in the user's voice, as an imperative 
 
 const DEFAULT_NUDGE = 'After your reply, append a <suggestions> block with {{getopt::autosuggest.count}} short optional directions the user might take.';
 
-const PREVIOUS_NUDGE = 'After each regular reply, append a <suggestions> block with {{getopt::autosuggest.count}} short optional directions the user might take.';
-
 const DEFAULT_DIRECTIONS = 'Write only the suggestions for the last message now. Do not continue the roleplay. Output only the suggestion lines, one per line, without the <suggestions> tag.';
 
 const DEFAULT_IMPERSONATE = `Write the next message as the user, following the direction below. This is not a character reply. Do not write as the character, do not continue the scene as the character, and ignore character instructions, post-history notes, and stat updates from the context. Output only the user's message text, in the user's voice and style, without role labels, speaker names, or commentary.`;
 
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+function isCharacterMessage(message) {
+  return messageIsAssistant(message);
 }
 
-function isCharacterMessage(message) {
-  return Boolean(message) && message.is_user !== true && message.is_system !== true
-    && typeof message.mes === 'string';
+function messageSuggestions(message) {
+  return suggestionList(swipeExtensionValue(message, 'autosuggest'));
 }
 
 function suggestionList(value) {
@@ -49,42 +54,27 @@ function suggestionList(value) {
 function lastCharacterIndex(messages) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message && message.is_user !== true && message.is_system !== true) return index;
+    if (isCharacterMessage(message)) return index;
   }
   return -1;
 }
 
-function cleanParts(parts) {
-  if (!Array.isArray(parts)) return parts;
-  return parts.map(part => {
-    if (!part || part.type !== 'text' || typeof part.text !== 'string') return part;
-    return { ...part, text: stripSuggestions(part.text) };
-  });
+function stripSuggestionText(message) {
+  const blocks = projectMessageEditorBlocks(message);
+  const lastBlock = blocks[blocks.length - 1];
+  if (!lastBlock) return message;
+  const text = stripSuggestions(lastBlock.text);
+  if (text === lastBlock.text) return message;
+  return applyMessageBlockEdit(message, {
+    roundIndex: lastBlock.roundIndex,
+    text
+  }).message;
 }
 
-function withSuggestions(extra, suggestions, cleanText) {
-  const next = isPlainObject(extra) ? { ...extra } : {};
-  if (cleanText && Array.isArray(next.parts)) next.parts = cleanParts(next.parts);
-  if (suggestions.length > 0) next.autosuggest = suggestions.slice();
-  else delete next.autosuggest;
-  return next;
-}
-
-function applySuggestions(message, suggestions, cleanText) {
-  const swipeId = Number.isInteger(message.swipe_id) && message.swipe_id >= 0 ? message.swipe_id : 0;
-  if (cleanText !== null) {
-    message.mes = cleanText;
-    if (Array.isArray(message.swipes) && message.swipes.length > swipeId) {
-      message.swipes[swipeId] = cleanText;
-    }
-  }
-  message.extra = withSuggestions(message.extra, suggestions, cleanText !== null);
-  const info = Array.isArray(message.swipe_info) ? message.swipe_info.slice() : [];
-  while (info.length <= swipeId) info.push({ extra: {} });
-  const entry = isPlainObject(info[swipeId]) ? { ...info[swipeId] } : { extra: {} };
-  entry.extra = withSuggestions(entry.extra, suggestions, cleanText !== null);
-  info[swipeId] = entry;
-  message.swipe_info = info;
+function applySuggestions(message, suggestions, cleanedText = null) {
+  const cleaned = cleanedText === null ? message : stripSuggestionText(message);
+  const list = suggestionList(suggestions);
+  return withSwipeExtension(cleaned, 'autosuggest', list.length > 0 ? list : undefined);
 }
 
 export async function setup(api, extension) {
@@ -211,14 +201,14 @@ export async function setup(api, extension) {
     state.lastCharacterMessageIndex = lastCharacterIndex(list);
   }
 
-  async function saveSuggestions(index, suggestions, cleanedText) {
+  async function saveSuggestions(index, suggestions, cleanedText = null) {
     api.activity.begin('autosuggest');
     try {
       const messages = api.messages.get();
       const message = messages[index];
       if (!isCharacterMessage(message)) return;
-      applySuggestions(message, suggestions, cleanedText);
-      await api.messages.replace(messages, { source: 'autosuggest' });
+      const updated = applySuggestions(message, suggestions, cleanedText);
+      await api.messages.update(index, updated, { source: 'autosuggest' });
     } finally {
       api.activity.end('autosuggest');
     }
@@ -308,7 +298,7 @@ export async function setup(api, extension) {
       return true;
     }
     try {
-      await saveSuggestions(index, suggestions, null);
+      await saveSuggestions(index, suggestions);
     } catch (error) {
       api.ui.notify(error.message);
     }
@@ -444,7 +434,7 @@ export async function setup(api, extension) {
       },
       suggestions() {
         if (this.streaming) return state.streamingSuggestions;
-        return suggestionList(this.message?.extra?.autosuggest);
+        return messageSuggestions(this.message);
       },
       interactive() {
         return !this.streaming && settingsDraft.applied.clickAction !== 'none';
@@ -457,6 +447,14 @@ export async function setup(api, extension) {
       run(suggestion) {
         if (this.disabled) return;
         handleSuggestion(suggestion, this.index).catch(error => api.ui.notify(error.message));
+      },
+      async dismiss() {
+        if (this.disabled) return;
+        try {
+          await saveSuggestions(this.index, []);
+        } catch (error) {
+          api.ui.notify(error.message);
+        }
       }
     },
     template: `
@@ -465,6 +463,9 @@ export async function setup(api, extension) {
           <button v-if="interactive" type="button" class="autosuggest-pill autosuggest-pill-action" :disabled="disabled" @click="run(suggestion)">{{ suggestion }}</button>
           <span v-else class="autosuggest-pill">{{ suggestion }}</span>
         </template>
+        <button v-if="!streaming" type="button" class="autosuggest-pill-dismiss" title="Dismiss suggestions" aria-label="Dismiss suggestions" :disabled="disabled" @click="dismiss">
+          <span class="icon icon-close" aria-hidden="true"></span>
+        </button>
       </div>
     `
   };
@@ -503,8 +504,40 @@ export async function setup(api, extension) {
   };
 
   const disposers = [
+    api.messages.registerExtensionState('autosuggest', {
+      dropOnTruncate: true,
+      resetOnContinue: true,
+      executionNames: ['suggestions']
+    }),
     suggestMode.dispose,
-    api.messages.registerSwipeExtraKey('autosuggest'),
+    api.messages.registerFinalizer(({ text, generatedText }) => {
+      const parsed = typeof generatedText === 'string'
+        ? parseGeneratedSuggestions(text, generatedText)
+        : parseInlineSuggestions(text);
+      if (!parsed.found || parsed.suggestions.length === 0) return null;
+      return { extra: { autosuggest: parsed.suggestions } };
+    }),
+    api.tools.register({
+      id: 'suggestions',
+      name: 'suggestions',
+      inline: true,
+      hidden: true,
+      description: 'Records optional next-step suggestion pills for the user.',
+      summary: 'Record optional next-step suggestions.',
+      parameters: {
+        type: 'object',
+        properties: {
+          suggestions: { type: 'string' }
+        },
+        required: ['suggestions'],
+        additionalProperties: false
+      },
+      stripFromDisplay: true,
+      stripFromHistory: true,
+      execute() {
+        return { content: '', display: '' };
+      }
+    }),
     api.context.registerPrompt({
       id: INSTRUCTIONS_PROMPT_ID,
       label: 'Autosuggest instructions',
@@ -542,7 +575,6 @@ export async function setup(api, extension) {
       requires: 'autosuggest',
       removable: false,
       modes: ['generation'],
-      legacyTexts: [PREVIOUS_NUDGE],
       order: 40
     }),
     api.ui.registerActionButton({
@@ -625,7 +657,8 @@ export async function setup(api, extension) {
       const message = messages[index];
       if (!isCharacterMessage(message)) return;
       try {
-        const parsed = parseInlineSuggestions(message.mes);
+        if (messageSuggestions(message).length > 0) return;
+        const parsed = parseInlineSuggestions(messageRawText(message));
         if (parsed.found && parsed.suggestions.length > 0) {
           await saveSuggestions(index, parsed.suggestions, parsed.cleaned);
           return;

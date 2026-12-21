@@ -1,8 +1,10 @@
 import { api as httpApi } from '../http.js';
 import { AVATAR_CROP_CENTER, AVATAR_CROP_ZOOM_MIN, avatarCoverScale, avatarCropImageStyle, avatarCropStyle, focusAvatarCrop, mapAvatarCrop, normalizeAvatarCrop, zoomAvatarCrop } from '../avatar-crop.js';
-import { addMessageImage, base64ToBlob, cloneMessages, collectMessageImages, messageImageRecords, removeMessageImageRecord } from '../chat-messages.js';
+import { addMessageImage, base64ToBlob, collectMessageImages, messageImageRecords, removeMessageImageRecord, setMessageImageFlag } from '../chat-messages.js';
 import { openImageTab } from '../components/image-tab.js';
-import { assertChatWritable } from './guards.js';
+import { activeSwipeOf } from '../message-view.js';
+import { imageIdsInRounds } from '../image-references.js';
+import { runExclusiveChatAction } from './session-lock.js';
 
 const imageMemory = new Map();
 const MAX_MEMORY_IMAGES = 50;
@@ -51,6 +53,30 @@ function rememberImage(id, blob, dataUrl) {
   while (imageMemory.size > MAX_MEMORY_IMAGES) {
     imageMemory.delete(imageMemory.keys().next().value);
   }
+}
+
+async function performRemoveMessageImage(app, index, imageId, options = {}) {
+  if (!Number.isInteger(index) || index < 0 || index >= app.messages.length) {
+    throw new Error('Message not found');
+  }
+  if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
+  const messages = app.messages.slice();
+  messages[index] = removeMessageImageRecord(messages[index], imageId);
+  return app.commitChatMessages(messages, { source: options.source || 'image-remove' });
+}
+
+async function performSetImageFlag(app, index, imageId, flag, value, source) {
+  if (!Number.isInteger(index) || index < 0 || index >= app.messages.length) {
+    throw new Error('Message not found');
+  }
+  if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
+  const current = app.messages[index];
+  const image = messageImageRecords(current).find(item => item.id === imageId);
+  if (!image) throw new Error('Image not found');
+  const updated = setMessageImageFlag(current, imageId, flag, value);
+  const messages = app.messages.slice();
+  messages[index] = updated;
+  return app.commitChatMessages(messages, { source });
 }
 
 export const imagesMethods = {
@@ -323,56 +349,35 @@ export const imagesMethods = {
     this.ensureVisionSupport();
     return record;
   },
-  async attachGeneratedImages(index, images) {
-    if (!Array.isArray(images) || images.length === 0) return;
-    const message = this.messages[index];
-    if (!message) return;
-    for (const image of images) {
-      try {
-        const record = await this.uploadMessageImage(image);
-        if (typeof image.callId === 'string' && image.callId) record.callId = image.callId;
-        addMessageImage(message, record);
-      } catch (error) {
-        console.error('Failed to attach generated image', error);
-      }
-    }
-  },
   async extensionAttachImage(index, image, options = {}) {
-    assertChatWritable(this);
-    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-      throw new Error('Message not found');
-    }
-    if (!image || typeof image !== 'object' || typeof image.base64 !== 'string' || !image.base64) {
-      throw new Error('Image data is required');
-    }
-
-    const record = await this.uploadMessageImage(image);
-    if (typeof image.callId === 'string' && image.callId) record.callId = image.callId;
-    const messages = cloneMessages(this.messages);
-    addMessageImage(messages[index], record);
-    await this.commitChatMessages(messages, {
-      source: options.source || 'image-add',
-      onRollback: async () => {
-        this.serverImages.delete(record.id);
-        imageMemory.delete(record.id);
-        try {
-          await httpApi.deleteCharacterImage(this.chatImageCharacterId(), record.id);
-        } catch (cleanupError) {
-          console.error('Failed to remove unused chat image', cleanupError);
-        }
+    return runExclusiveChatAction(this, { scope: 'extension' }, async () => {
+      if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+        throw new Error('Message not found');
       }
+      if (!image || typeof image !== 'object' || typeof image.base64 !== 'string' || !image.base64) {
+        throw new Error('Image data is required');
+      }
+      const record = await this.uploadMessageImage(image);
+      if (typeof image.callId === 'string' && image.callId) record.callId = image.callId;
+      const messages = this.messages.slice();
+      messages[index] = addMessageImage(messages[index], record);
+      await this.commitChatMessages(messages, {
+        source: options.source || 'image-add',
+        onRollback: async () => {
+          this.serverImages.delete(record.id);
+          imageMemory.delete(record.id);
+          try {
+            await httpApi.deleteCharacterImage(this.chatImageCharacterId(), record.id);
+          } catch (cleanupError) {
+            console.error('Failed to remove unused chat image', cleanupError);
+          }
+        }
+      });
+      return record;
     });
-    return record;
   },
   async extensionRemoveImage(index, imageId, options = {}) {
-    assertChatWritable(this);
-    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-      throw new Error('Message not found');
-    }
-    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
-    const messages = cloneMessages(this.messages);
-    removeMessageImageRecord(messages[index], imageId);
-    return this.commitChatMessages(messages, { source: options.source || 'image-remove' });
+    return runExclusiveChatAction(this, { scope: 'extension' }, () => performRemoveMessageImage(this, index, imageId, options));
   },
   async resolveImageDataUrl(image) {
     if (!image || typeof image !== 'object') return '';
@@ -423,17 +428,7 @@ export const imagesMethods = {
     return urls;
   },
   async setImageFlag(index, imageId, flag, value, source) {
-    assertChatWritable(this);
-    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-      throw new Error('Message not found');
-    }
-    if (typeof imageId !== 'string' || !imageId) throw new Error('Image id is required');
-    const messages = cloneMessages(this.messages);
-    const image = messageImageRecords(messages[index]).find(item => item.id === imageId);
-    if (!image) throw new Error('Image not found');
-    if (value) image[flag] = true;
-    else delete image[flag];
-    return this.commitChatMessages(messages, { source });
+    return runExclusiveChatAction(this, { scope: 'extension' }, () => performSetImageFlag(this, index, imageId, flag, value, source));
   },
   async extensionSetImageModelVisible(index, imageId, visible, options = {}) {
     return this.setImageFlag(index, imageId, 'modelVisible', visible, options.source || 'image-model-visible');
@@ -442,13 +437,14 @@ export const imagesMethods = {
     return this.setImageFlag(index, imageId, 'fullsize', fullsize, options.source || 'image-fullsize');
   },
   async toggleImageFlag(index, imageId, flag, source) {
-    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
-    const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
-    try {
-      await this.setImageFlag(index, imageId, flag, !image?.[flag], source);
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'write' }, async () => {
+      const image = messageImageRecords(this.messages[index]).find(item => item.id === imageId);
+      try {
+        await performSetImageFlag(this, index, imageId, flag, !image?.[flag], source);
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   async toggleMessageImageModelVisible(index, imageId) {
     if (!this.visionSupported) return;
@@ -461,15 +457,20 @@ export const imagesMethods = {
     return messageImageRecords(message);
   },
   inlineImages(part, message) {
-    if (part?.type !== 'tool' || typeof part.callId !== 'string' || !part.callId) return [];
-    return messageImageRecords(message).filter(image => image.callId === part.callId);
+    if (part?.type !== 'tool') return [];
+    const records = messageImageRecords(message);
+    if (Array.isArray(part.imageIds) && part.imageIds.length > 0) {
+      const ids = new Set(part.imageIds);
+      return records.filter(image => ids.has(image.id));
+    }
+    if (typeof part.callId !== 'string' || !part.callId) return [];
+    return records.filter(image => image.callId === part.callId);
   },
   messageBottomImages(message) {
-    const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-    const callIds = new Set(parts
-      .filter(part => part?.type === 'tool' && typeof part.callId === 'string' && part.callId)
-      .map(part => part.callId));
-    return messageImageRecords(message).filter(image => !image.callId || !callIds.has(image.callId));
+    const records = messageImageRecords(message);
+    const referenced = imageIdsInRounds(activeSwipeOf(message)?.rounds);
+    const attachments = new Set((Array.isArray(message?.attachments?.images) ? message.attachments.images : []).map(image => image.id));
+    return records.filter(image => attachments.has(image.id) || !referenced.has(image.id));
   },
   streamingImageSrc(image) {
     if (typeof image?.base64 === 'string' && image.base64) {
@@ -531,12 +532,13 @@ export const imagesMethods = {
     this.imageDialogAlt = '';
   },
   async removeMessageImage(index, imageId) {
-    if (this.extensionBusy || this.isGenerating || this.chatLoading || this.chatConflict) return;
-    try {
-      await this.extensionRemoveImage(index, imageId, { source: 'image-remove' });
-    } catch (error) {
-      this.showError(error.message);
-    }
+    return runExclusiveChatAction(this, { scope: 'write' }, async () => {
+      try {
+        await performRemoveMessageImage(this, index, imageId, { source: 'image-remove' });
+      } catch (error) {
+        this.showError(error.message);
+      }
+    });
   },
   triggerAvatarUpload() {
     if (this.extensionBusy || this.avatarCropSuppressClick) return;

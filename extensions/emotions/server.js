@@ -4,9 +4,8 @@ import { writeAtomicBuffer, writeAtomicFile } from '../../lib/atomic.js';
 import { resizeAvatarInfo } from '../../lib/avatar-resize.js';
 import { decodeImageData, detectImageType } from '../../lib/image-utils.js';
 import { isPlainObject } from '../../lib/objects.js';
-import { charactersRoot } from '../../lib/paths.js';
-import { sanitizeSegment } from '../../lib/storage.js';
-import { EMOTION_LABEL, normalizeEmotionLabel } from './config.js';
+import { charactersRoot, sanitizeSegment } from '../../lib/paths.js';
+import { EMOTION_LABEL, normalizeEmotionLabel } from '../../public/emotion-config.js';
 
 const META_FILE = 'emotions.json';
 const BASE_PREFIX = '.base';

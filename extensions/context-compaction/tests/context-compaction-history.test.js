@@ -4,6 +4,8 @@ import { createBrowserEnvironment } from '../../../tests/support/browser-environ
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { promptTransforms } from '../../../public/extension-core/registry.js';
+import { messageFixture, userMessageFixture } from '../../../tests/support/message-fixtures.js';
+import { messageDisplayText } from '../../../public/message-view.js';
 import { registeredTools } from '../../../public/extension-core/tools.js';
 import {
   createHistoryIndex,
@@ -72,30 +74,18 @@ test('searches and views only the messages dropped by compaction', async () => {
     assert.equal(tools.every(tool => tool.hidden), true);
     assert.equal(promptTransforms[0].id, 'context-compaction.prompt');
 
-    const older = {
-      name: 'Master',
-      is_user: true,
-      is_system: false,
-      send_date: 's1',
-      mes: 'I hid the silver key under the floorboard.',
-      extra: {}
-    };
-    const summary = {
+    const older = userMessageFixture('I hid the silver key under the floorboard.', { name: 'Master', createdAt: 's1' });
+    const summary = messageFixture({
+      role: 'system',
       name: 'Context Summary',
-      is_user: false,
-      is_system: true,
-      send_date: 's2',
-      mes: 'Earlier events.',
-      extra: { contextCompaction: { summary: true, id: 'summary-1' } }
-    };
-    const recent = {
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      send_date: 's3',
-      mes: 'The silver key was gone.',
-      extra: {}
-    };
+      createdAt: 's2',
+      swipes: [{ createdAt: 's2', rounds: [{ segments: [{ id: 'seg_summary', type: 'text', raw: 'Earlier events.' }] }] }],
+      extensions: { 'context-compaction': { summary: true, id: 'summary-1' } }
+    });
+    const recent = messageFixture({
+      createdAt: 's3',
+      swipes: [{ speaker: { name: 'Iris' }, createdAt: 's3', rounds: [{ segments: [{ id: 'seg_recent', type: 'text', raw: 'The silver key was gone.' }] }] }]
+    });
     const messages = [older, summary, recent];
     const chat = { name: 'tavern', characterId: 'iris', characterName: 'Iris', revision: 'r1', draft: false };
     promptTransforms[0].apply(messages, { allMessages: messages, mode: 'generation', chat });
@@ -129,30 +119,18 @@ test('records compacted history during continuations', async () => {
   });
 
   try {
-    const older = {
-      name: 'Master',
-      is_user: true,
-      is_system: false,
-      send_date: 's1',
-      mes: 'I hid the silver key under the floorboard.',
-      extra: {}
-    };
-    const summary = {
+    const older = userMessageFixture('I hid the silver key under the floorboard.', { name: 'Master', createdAt: 's1' });
+    const summary = messageFixture({
+      role: 'system',
       name: 'Context Summary',
-      is_user: false,
-      is_system: true,
-      send_date: 's2',
-      mes: 'Earlier events.',
-      extra: { contextCompaction: { summary: true, id: 'summary-1' } }
-    };
-    const target = {
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      send_date: 's3',
-      mes: 'The silver key was gone.',
-      extra: {}
-    };
+      createdAt: 's2',
+      swipes: [{ createdAt: 's2', rounds: [{ segments: [{ id: 'seg_summary', type: 'text', raw: 'Earlier events.' }] }] }],
+      extensions: { 'context-compaction': { summary: true, id: 'summary-1' } }
+    });
+    const target = messageFixture({
+      createdAt: 's3',
+      swipes: [{ speaker: { name: 'Iris' }, createdAt: 's3', rounds: [{ segments: [{ id: 'seg_target', type: 'text', raw: 'The silver key was gone.' }] }] }]
+    });
     const messages = [older, summary, target];
     const chat = { name: 'tavern', characterId: 'iris', characterName: 'Iris', revision: 'r1', draft: false };
     const generationExtra = {};
@@ -166,8 +144,8 @@ test('records compacted history during continuations', async () => {
     });
 
     assert.equal(transformed[0].name, 'Context Summary');
-    assert.match(transformed[0].mes, /Earlier events\./);
-    assert.deepEqual(generationExtra.contextCompaction, { summaryIds: ['summary-1'] });
+    assert.match(messageDisplayText(transformed[0]), /Earlier events\./);
+    assert.deepEqual(generationExtra['context-compaction'], { summaryIds: ['summary-1'] });
 
     const tools = registeredTools.filter(tool => tool.group?.id === 'history');
     const search = tools.find(tool => tool.name === 'search_history');

@@ -1,10 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activateLorebook, countLorebookTokens, lorebookPositionLabel } from '../public/lorebook.js';
-import { buildPromptWithSegments } from '../public/prompt.js';
+import { activateLorebook as activateLorebookCore, countLorebookTokens, lorebookPositionLabel } from '../public/lorebook.js';
+import { buildPromptWithSegments as buildPromptWithSegmentsCore } from '../public/prompt.js';
 import { createDefaultContext, normalizeContextDocument } from '../public/context.js';
+import {
+  canonicalMessages,
+  messageFixture,
+  roundFixture,
+  textSegment,
+  textMessageFixture,
+  toolFixture
+} from './support/message-fixtures.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
+
+function activateLorebook(book, messages, ...rest) {
+  return activateLorebookCore(book, canonicalMessages(messages), ...rest);
+}
+
+function buildPromptWithSegments(character, userName, messages, persona, options) {
+  return buildPromptWithSegmentsCore(character, userName, canonicalMessages(messages), persona, options);
+}
 
 function book(entries, overrides = {}) {
   return {
@@ -47,7 +63,7 @@ test('activates entries by primary keys and constants', () => {
     entry({ id: 1, name: 'Keyed', keys: ['radio'], insertionOrder: 0 }),
     entry({ id: 2, name: 'Constant', constant: true, insertionOrder: 10 }),
     entry({ id: 3, name: 'Miss', keys: ['missing'], insertionOrder: 20 })
-  ]), [{ is_user: false, mes: 'The radio is warm.' }]);
+  ]), [textMessageFixture('The radio is warm.', {})]);
 
   assert.deepEqual(names(result), ['Keyed', 'Constant']);
   assert.equal(result.entries[0].reason, 'keys');
@@ -63,8 +79,8 @@ test('respects entry enable, book enable, and scan depth', () => {
     entry({ id: 3, name: 'Old', keys: ['gate'], insertionOrder: 20 })
   ];
   const messages = [
-    { is_user: false, mes: 'The gate is shut.' },
-    { is_user: false, mes: 'The radio is warm.' }
+    textMessageFixture('The gate is shut.', {}),
+    textMessageFixture('The radio is warm.', {})
   ];
 
   assert.deepEqual(names(activateLorebook(book(entries, { scanDepth: 1 }), messages)), ['Recent']);
@@ -73,7 +89,7 @@ test('respects entry enable, book enable, and scan depth', () => {
 });
 
 test('supports case sensitivity and secondary key logic', () => {
-  const messages = [{ is_user: false, mes: 'A Gate with a KEY.' }];
+  const messages = [textMessageFixture('A Gate with a KEY.', {})];
   const insensitive = entry({ name: 'Insensitive', keys: ['gate'], secondaryKeys: ['key'] });
   const sensitiveMiss = entry({ id: 2, name: 'Sensitive miss', keys: ['gate'], secondaryKeys: ['key'], caseSensitive: true, insertionOrder: 10 });
   const sensitiveHit = entry({ id: 3, name: 'Sensitive hit', keys: ['Gate'], secondaryKeys: ['KEY'], caseSensitive: true, insertionOrder: 20 });
@@ -93,7 +109,7 @@ test('recursively activates entries through content only when enabled', () => {
     entry({ id: 1, name: 'First', keys: ['gate'], content: 'It mentions a lantern.', insertionOrder: 0 }),
     entry({ id: 2, name: 'Second', keys: ['lantern'], content: 'The lantern is lit.', insertionOrder: 10 })
   ];
-  const messages = [{ is_user: false, mes: 'A gate.' }];
+  const messages = [textMessageFixture('A gate.', {})];
 
   assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: false }), messages)), ['First']);
   assert.deepEqual(names(activateLorebook(book(entries, { recursiveScanning: true }), messages)), ['First', 'Second']);
@@ -106,7 +122,7 @@ test('applies the token budget only to keyword-activated entries', () => {
     entry({ id: 3, name: 'Keyed one', content: 'one', keys: ['gate'], insertionOrder: 20 }),
     entry({ id: 4, name: 'Keyed later', content: 'one', keys: ['gate'], insertionOrder: 30 })
   ];
-  const result = activateLorebook(book(entries, { tokenBudget: 3 }), [{ is_user: false, mes: 'gate' }]);
+  const result = activateLorebook(book(entries, { tokenBudget: 3 }), [textMessageFixture('gate', {})]);
   assert.deepEqual(names(result), ['Constant large', 'Keyed two', 'Keyed one']);
   assert.equal(result.totalTokens, 8);
   assert.equal(result.tokenBudget, 3);
@@ -156,8 +172,8 @@ test('inserts lorebook groups at their layout positions', () => {
     entry({ id: 4, name: 'Examples', content: 'Example text.', position: '5', constant: true, insertionOrder: 30 })
   ]);
   const built = buildPromptWithSegments(character, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' },
-    { is_user: true, mes: 'Anything on the wire?' }
+    textMessageFixture('The radio is warm.', {}),
+    textMessageFixture('Anything on the wire?', { role: 'user' })
   ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: 1 });
 
   assert.deepEqual(built.messages.map(message => message.content), [
@@ -199,7 +215,7 @@ test('inserts lorebook groups through explicit lorebook fields', () => {
     ]
   });
   const built = buildPromptWithSegments(character, 'Master', [
-    { is_user: false, mes: 'The radio is warm.' }
+    textMessageFixture('The radio is warm.', {})
   ], null, { layout, merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(built.messages.map(message => message.content), [
@@ -288,8 +304,8 @@ test('inserts depth entries into chat history', () => {
     entry({ id: 2, name: 'Depth system', content: 'System lore.', position: 'depth:system', depth: 0, constant: true, insertionOrder: 10 })
   ]);
   const built = buildPromptWithSegments(character, 'Master', [
-    { is_user: false, mes: 'First.' },
-    { is_user: false, mes: 'Second.' }
+    textMessageFixture('First.', {}),
+    textMessageFixture('Second.', {})
   ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: -1 });
 
   assert.deepEqual(built.messages.slice(-5), [
@@ -309,19 +325,20 @@ test('places depth entries at the same conversation depth as author notes', () =
   character.authorNote = { enabled: true, text: 'Note one.', depth: 1, role: 'system' };
 
   const built = buildPromptWithSegments(character, 'Master', [
-    { is_user: false, mes: 'First.' },
-    {
-      is_user: false,
-      mes: 'Before tool.After tool.',
-      extra: {
-        parts: [
-          { type: 'text', text: 'Before tool.' },
-          { type: 'tool', callId: 'call_1', name: 'lookup', arguments: '{}', result: 'ok', display: '', error: '' },
-          { type: 'text', text: 'After tool.' }
+    textMessageFixture('First.', {}),
+    messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [
+          roundFixture({
+            segments: [textSegment('Before tool.')],
+            tools: [toolFixture({ callId: 'call_1', name: 'lookup', arguments: '{}', result: 'ok', display: '', error: '' })]
+          }),
+          roundFixture({ segments: [textSegment('After tool.')] })
         ]
-      }
-    },
-    { is_user: true, mes: 'Latest.' }
+      }]
+    }),
+    textMessageFixture('Latest.', { role: 'user' })
   ], null, { layout: layoutWithLorebook(), merge: KEEP_MERGE, inputIndex: 2 });
 
   const content = built.messages.map(message => message.content);
@@ -354,7 +371,7 @@ test('defers dynamic entries from explicit lorebook fields when cache protection
     ]
   });
 
-  const contents = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
+  const contents = buildPromptWithSegments(character, 'Master', [textMessageFixture('The gate.', {})], null, {
     layout,
     merge: KEEP_MERGE,
     inputIndex: -1
@@ -364,7 +381,7 @@ test('defers dynamic entries from explicit lorebook fields when cache protection
   assert.ok(contents.indexOf('<B>Stable.</B>') < contents.indexOf('A radio operator.'));
   assert.ok(contents.indexOf('Dynamic.') > contents.indexOf('The gate.'));
 
-  const disruptive = buildPromptWithSegments(character, 'Master', [{ is_user: false, mes: 'The gate.' }], null, {
+  const disruptive = buildPromptWithSegments(character, 'Master', [textMessageFixture('The gate.', {})], null, {
     layout,
     merge: KEEP_MERGE,
     inputIndex: -1,
@@ -378,7 +395,7 @@ test('moves dynamic pre-history entries after history when cache protection is o
     entry({ id: 1, name: 'Stable', content: 'Stable lore.', position: 'before_char', constant: true, insertionOrder: 0 }),
     entry({ id: 2, name: 'Dynamic', content: 'Dynamic lore.', position: 'before_char', keys: ['gate'], insertionOrder: 10 })
   ]);
-  const messages = [{ is_user: false, mes: 'The gate.' }];
+  const messages = [textMessageFixture('The gate.', {})];
   const layout = layoutWithLorebook('', '');
 
   const protectedContents = buildPromptWithSegments(character, 'Master', messages, null, {
@@ -406,10 +423,10 @@ test('clamps author notes and depth entries to the max context depth', () => {
   character.authorNote = { enabled: true, text: 'Deep note.', depth: 8, role: 'system' };
 
   const contents = buildPromptWithSegments(character, 'Master', [
-    { is_user: false, mes: 'One.' },
-    { is_user: true, mes: 'Two.' },
-    { is_user: false, mes: 'Three.' },
-    { is_user: true, mes: 'Four.' }
+    textMessageFixture('One.', {}),
+    textMessageFixture('Two.', { role: 'user' }),
+    textMessageFixture('Three.', {}),
+    textMessageFixture('Four.', { role: 'user' })
   ], null, {
     layout: layoutWithLorebook('', ''),
     merge: KEEP_MERGE,

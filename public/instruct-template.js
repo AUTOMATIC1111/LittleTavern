@@ -86,28 +86,6 @@ function nameValue(value, fallback) {
   return name.slice(0, MAX_INSTRUCT_NAME);
 }
 
-function migrate(source) {
-  const result = { ...source };
-  if (result.separator_sequence !== undefined) {
-    if (!result.output_suffix) result.output_suffix = result.separator_sequence;
-    delete result.separator_sequence;
-  }
-  if (result.after_assistant_system) {
-    result.output_suffix = `${result.output_suffix || ''}${result.after_assistant_system}`;
-  }
-  delete result.after_assistant_system;
-  if (result.names !== undefined || result.names_force_groups !== undefined) {
-    const names = result.names === true;
-    const forceGroups = result.names_force_groups === true;
-    result.names_behavior = names ? 'always' : (forceGroups ? 'force' : 'none');
-    delete result.names;
-    delete result.names_force_groups;
-  }
-  delete result.system_sequence_prefix;
-  delete result.system_sequence_suffix;
-  return result;
-}
-
 export function isInstructTemplate(value) {
   if (!isPlainObject(value)) return false;
   if (typeof value.name !== 'string' || !value.name.trim()) return false;
@@ -127,7 +105,7 @@ export function extractInstructTemplate(value, fileName = '') {
 }
 
 export function normalizeInstructTemplate(value, fallbackName = '') {
-  const source = migrate(isPlainObject(value) ? value : {});
+  const source = isPlainObject(value) ? value : {};
   const result = {
     ...INSTRUCT_TEMPLATE_DEFAULTS,
     name: nameValue(source.name, fallbackName)

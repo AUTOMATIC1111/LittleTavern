@@ -1,74 +1,28 @@
 import { reactive } from 'vue';
 import { validateToolPart } from './tool-validation.js';
+import {
+  applyEmotionLabel,
+  emotionFromText,
+  emotionStateEntries,
+  resolveEmotionLabels
+} from '@tavern/emotion-config';
+import { applyMessageBlockEdit, applySwipeReasoningEdit, pruneSwipeImages } from '@tavern/message-edit';
+import { createSwipe } from '@tavern/message-schema';
+import {
+  activeSwipeOf,
+  isCanonicalMessage,
+  messageIsAssistant,
+  messageRawText,
+  messageReasoningText,
+  messageRenderParts,
+  projectMessageEditorBlocks
+} from '@tavern/message-view';
 
-function reasoningOf(message) {
-  const extra = message?.extra;
-  if (!extra) return '';
-  if (typeof extra.reasoning === 'string') return extra.reasoning;
-  if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
-  const parts = Array.isArray(extra.parts) ? extra.parts : [];
-  return parts
-    .filter(part => part?.type === 'reasoning' && typeof part.text === 'string')
-    .map(part => part.text)
-    .join('\n\n');
-}
-
-export function withReasoningParts(parts, reasoning) {
-  const value = String(reasoning ?? '');
-  const next = [];
-  let placed = false;
-  for (const part of parts) {
-    if (part?.type === 'reasoning') {
-      if (!placed && value.trim()) {
-        const edited = { ...part, text: value };
-        delete edited.signature;
-        next.push(edited);
-        placed = true;
-      }
-      continue;
-    }
-    next.push(part);
+function toolKey(part, partIndex) {
+  if (Number.isInteger(part?.roundIndex) && typeof part?.callId === 'string' && part.callId) {
+    return `${part.roundIndex}:${part.callId}`;
   }
-  if (!placed && value.trim()) next.unshift({ type: 'reasoning', text: value });
-  return next;
-}
-
-function clone(messages) {
-  return JSON.parse(JSON.stringify(messages));
-}
-
-function storedParts(message) {
-  return Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-}
-
-function textGroups(parts, deletedParts) {
-  const groups = [];
-  let current = null;
-  let bridged = false;
-  for (let index = 0; index < parts.length; index += 1) {
-    const part = parts[index];
-    if (part?.type === 'text') {
-      if (current && bridged) {
-        current.indices.push(index);
-      } else {
-        current = { start: index, indices: [index] };
-        groups.push(current);
-      }
-      bridged = false;
-      continue;
-    }
-    if (part?.type === 'tool' && (deletedParts[index] === true || part.inline === true)) {
-      bridged = current !== null;
-      continue;
-    }
-    current = null;
-    bridged = false;
-  }
-  return groups;
-}
-
-function textGroupAt(parts, deletedParts, partIndex) {
-  return textGroups(parts, deletedParts).find(group => group.indices.includes(partIndex)) || null;
+  return partIndex;
 }
 
 function sizeEditor(element) {
@@ -86,12 +40,21 @@ export async function setup(api, extension) {
   const state = reactive({
     index: null,
     editing: {},
-    draft: '',
-    partDrafts: {},
     toolDrafts: {},
     toolErrors: {},
     deletedParts: {},
     reasoningDraft: '',
+    originalReasoning: '',
+    blocks: [],
+    blockDrafts: {},
+    partBlocks: {},
+    primaryPartIndex: -1,
+    showEmotion: false,
+    emotionOptions: [],
+    emotionDraft: '',
+    originalEmotion: '',
+    targetSpeakerId: '',
+    targetSpeakerName: '',
     toolEditing: false,
     saving: false
   });
@@ -120,33 +83,23 @@ export async function setup(api, extension) {
   state.toolEditing = settings.applied.toolEditing;
 
   let savePromise = null;
+  let emotionOptionsSequence = 0;
 
   function isEditing(index) {
     return state.editing[index] === true;
   }
 
-  function groupText(parts, group) {
-    return group.indices
-      .map(index => {
-        const draft = state.partDrafts[index];
-        if (typeof draft === 'string') return draft;
-        const text = parts[index]?.text;
-        return typeof text === 'string' ? text : '';
-      })
-      .join('');
-  }
-
-  function deleteToolPart(partIndex) {
+  function deleteToolPart(key) {
     if (state.index === null) return;
-    state.deletedParts = { ...state.deletedParts, [partIndex]: true };
-    if (state.toolDrafts[partIndex]) {
+    state.deletedParts = { ...state.deletedParts, [key]: true };
+    if (state.toolDrafts[key]) {
       const drafts = { ...state.toolDrafts };
-      delete drafts[partIndex];
+      delete drafts[key];
       state.toolDrafts = drafts;
     }
-    if (state.toolErrors[partIndex]) {
+    if (state.toolErrors[key]) {
       const errors = { ...state.toolErrors };
-      delete errors[partIndex];
+      delete errors[key];
       state.toolErrors = errors;
     }
   }
@@ -157,25 +110,71 @@ export async function setup(api, extension) {
     const message = messages[index];
     if (!message) return;
     api.chat.anchorMessage?.(index);
+    if (!isCanonicalMessage(message)) return;
     state.index = index;
     state.editing[index] = true;
-    state.draft = message.mes || '';
-    state.partDrafts = {};
+    emotionOptionsSequence += 1;
+    const optionsSequence = emotionOptionsSequence;
     state.toolDrafts = {};
     state.toolErrors = {};
     state.deletedParts = {};
-    if (Array.isArray(message.extra?.parts)) {
-      message.extra.parts.forEach((part, partIndex) => {
-        if (part?.type === 'text') state.partDrafts[partIndex] = typeof part.text === 'string' ? part.text : '';
-        if (part?.type === 'tool' && state.toolEditing) {
-          state.toolDrafts[partIndex] = {
-            arguments: typeof part.arguments === 'string' ? part.arguments : '',
-            result: typeof part.result === 'string' ? part.result : ''
-          };
-        }
-      });
+    state.blocks = [];
+    state.blockDrafts = {};
+    state.partBlocks = {};
+    state.primaryPartIndex = -1;
+    state.showEmotion = false;
+    state.emotionOptions = [];
+    state.emotionDraft = '';
+    state.originalEmotion = '';
+    state.targetSpeakerId = '';
+    state.targetSpeakerName = '';
+    const blocks = projectMessageEditorBlocks(message);
+    state.blocks = blocks.map(block => ({
+      key: String(block.roundIndex),
+      roundIndex: block.roundIndex,
+      text: block.text
+    }));
+    const drafts = {};
+    for (const block of state.blocks) drafts[block.key] = block.text;
+    state.blockDrafts = drafts;
+    const parts = messageRenderParts(message) || [];
+    const partBlocks = {};
+    const seenBlocks = new Set();
+    parts.forEach((part, partIndex) => {
+      if (part?.type !== 'text' || !Number.isInteger(part.roundIndex)) return;
+      const key = String(part.roundIndex);
+      if (seenBlocks.has(key)) return;
+      seenBlocks.add(key);
+      partBlocks[partIndex] = key;
+    });
+    state.partBlocks = partBlocks;
+    const primaryPartIndex = Object.keys(partBlocks)
+      .map(Number)
+      .sort((left, right) => left - right)[0];
+    state.primaryPartIndex = Number.isInteger(primaryPartIndex) ? primaryPartIndex : -1;
+    const swipe = activeSwipeOf(message);
+    const emotions = emotionStateEntries(swipe?.extensions);
+    const speaker = swipe?.speaker && typeof swipe.speaker === 'object' ? swipe.speaker : {};
+    const fallbackEmotion = emotions[emotions.length - 1] || null;
+    const targetEmotion = emotions.find(item => item?.id && item.id === speaker.id) || fallbackEmotion;
+    state.targetSpeakerId = speaker.id || targetEmotion?.id || '';
+    state.targetSpeakerName = speaker.name || targetEmotion?.name || message.name || '';
+    const tagEmotion = emotionFromText(messageRawText(message));
+    state.showEmotion = messageIsAssistant(message) && (emotions.length > 0 || Boolean(tagEmotion));
+    state.emotionDraft = targetEmotion?.label || tagEmotion;
+    state.originalEmotion = state.emotionDraft;
+    if (state.showEmotion) {
+      state.emotionOptions = state.emotionDraft ? [state.emotionDraft] : [];
+      const characterId = state.targetSpeakerId || api.chat.get()?.characterId || '';
+      resolveEmotionLabels(characterId).then(labels => {
+        if (optionsSequence !== emotionOptionsSequence || state.index !== index) return;
+        const options = new Set(labels);
+        if (state.emotionDraft) options.add(state.emotionDraft);
+        state.emotionOptions = [...options].sort((left, right) => left.localeCompare(right));
+      }).catch(() => {});
     }
-    state.reasoningDraft = reasoningOf(message);
+    state.reasoningDraft = messageReasoningText(message);
+    state.originalReasoning = state.reasoningDraft;
     state.saving = false;
     savePromise = null;
     api.activity.begin('message-editing', { slow: true });
@@ -183,14 +182,24 @@ export async function setup(api, extension) {
 
   function cancelEditing() {
     const wasEditing = state.index !== null;
+    emotionOptionsSequence += 1;
     if (state.index !== null) delete state.editing[state.index];
     state.index = null;
-    state.draft = '';
-    state.partDrafts = {};
     state.toolDrafts = {};
     state.toolErrors = {};
     state.deletedParts = {};
     state.reasoningDraft = '';
+    state.originalReasoning = '';
+    state.blocks = [];
+    state.blockDrafts = {};
+    state.partBlocks = {};
+    state.primaryPartIndex = -1;
+    state.showEmotion = false;
+    state.emotionOptions = [];
+    state.emotionDraft = '';
+    state.originalEmotion = '';
+    state.targetSpeakerId = '';
+    state.targetSpeakerName = '';
     state.saving = false;
     if (wasEditing) {
       api.chat.anchorMessage?.(null);
@@ -213,163 +222,132 @@ export async function setup(api, extension) {
   async function performSave() {
     if (state.index === null) return true;
     const index = state.index;
-    const messages = api.messages.get();
-    const message = messages[index];
+    const message = api.messages.get()[index];
     if (!message) {
       cancelEditing();
       return true;
     }
-
-    const originalReasoning = reasoningOf(message);
-    const originalParts = Array.isArray(message.extra?.parts) ? message.extra.parts : null;
     const tools = api.tools.list();
-    let updatedParts = null;
-    let nextMes = message.mes || '';
-    let textChanged = false;
-    let partsChanged = false;
-    let toolInvalid = false;
-    const toolErrors = {};
-
-    if (originalParts) {
-      const groups = textGroups(originalParts, state.deletedParts);
-      const groupByPart = new Map();
-      for (const group of groups) {
-        for (const partIndex of group.indices) groupByPart.set(partIndex, group);
-      }
-
-      const nextParts = [];
-      originalParts.forEach((part, partIndex) => {
-        if (part?.type === 'text') {
-          const group = groupByPart.get(partIndex) || { start: partIndex, indices: [partIndex] };
-          if (group.start !== partIndex) return;
-          if (group.indices.length > 1) {
-            const text = groupText(originalParts, group);
-            const originalText = group.indices.map(groupIndex => originalParts[groupIndex]?.text || '').join('');
-            if (text !== originalText) textChanged = true;
-            partsChanged = true;
-            nextParts.push({ ...part, text });
-            return;
-          }
-          const nextText = state.partDrafts[partIndex];
-          const text = typeof nextText === 'string' ? nextText : (part.text || '');
-          if (text !== (part.text || '')) {
-            textChanged = true;
-            partsChanged = true;
-          }
-          nextParts.push({ ...part, text });
-          return;
-        }
-
-        if (part?.type === 'tool' && state.toolEditing) {
-          if (state.deletedParts[partIndex] === true) {
-            partsChanged = true;
-            return;
-          }
-          const draft = state.toolDrafts[partIndex];
-          if (!draft) {
-            nextParts.push(part);
-            return;
-          }
-          const nextArguments = typeof draft.arguments === 'string' ? draft.arguments : (part.arguments || '');
-          const nextResult = typeof draft.result === 'string' ? draft.result : (part.result || '');
-          const argumentsChanged = nextArguments !== (part.arguments || '');
-          const resultChanged = nextResult !== (part.result || '');
-          if (!argumentsChanged && !resultChanged) {
-            nextParts.push(part);
-            return;
-          }
-
-          const tool = tools.find(item => item.name === part.name);
-          const validation = validateToolPart(tool, nextArguments, nextResult, {
-            checkArguments: argumentsChanged,
-            checkResult: resultChanged
-          });
-          if (validation.argumentsError || validation.resultError) {
-            toolErrors[partIndex] = {
-              arguments: validation.argumentsError,
-              result: validation.resultError
-            };
-            toolInvalid = true;
-            nextParts.push(part);
-            return;
-          }
-
-          partsChanged = true;
-          nextParts.push({
-            ...part,
-            arguments: nextArguments,
-            result: nextResult,
-            display: nextResult,
-            error: ''
-          });
-          return;
-        }
-
-        nextParts.push(part);
+    let updated = message;
+    let changed = false;
+    const removedImageIds = new Set();
+    for (const block of state.blocks) {
+      const draft = state.blockDrafts[block.key];
+      if (typeof draft !== 'string' || draft === block.text) continue;
+      const result = applyMessageBlockEdit(updated, {
+        roundIndex: block.roundIndex,
+        text: draft
       });
-      const syncedParts = api.tools.syncInlineParts(nextParts);
-      if (JSON.stringify(syncedParts) !== JSON.stringify(nextParts)) partsChanged = true;
-      updatedParts = syncedParts;
-      if (textChanged) nextMes = updatedParts.filter(part => part.type === 'text').map(part => part.text || '').join('');
-    } else {
-      textChanged = state.draft !== (message.mes || '');
-      nextMes = state.draft;
+      updated = result.message;
+      for (const imageId of result.removedImageIds || []) removedImageIds.add(imageId);
+      changed = true;
     }
-
+    const toolErrors = {};
+    let toolInvalid = false;
+    const active = activeSwipeOf(updated);
+    if (!active) return false;
+    let swipe = createSwipe(active);
+    const rounds = Array.isArray(swipe.rounds) ? swipe.rounds : [];
+    rounds.forEach((round, roundIndex) => {
+      if (!Array.isArray(round.tools)) return;
+      const nextTools = [];
+      for (const tool of round.tools) {
+        const key = `${roundIndex}:${tool.callId}`;
+        if (state.deletedParts[key] === true) {
+          for (const id of Array.isArray(tool.imageIds) ? tool.imageIds : []) removedImageIds.add(id);
+          changed = true;
+          continue;
+        }
+        const draft = state.toolDrafts[key];
+        if (!draft) {
+          nextTools.push(tool);
+          continue;
+        }
+        const nextArguments = typeof draft.arguments === 'string' ? draft.arguments : (tool.arguments || '');
+        const nextResult = typeof draft.result === 'string' ? draft.result : (tool.result || '');
+        const argumentsChanged = nextArguments !== (tool.arguments || '');
+        const resultChanged = nextResult !== (tool.result || '');
+        if (!argumentsChanged && !resultChanged) {
+          nextTools.push(tool);
+          continue;
+        }
+        const toolDefinition = tools.find(item => item.name === tool.name);
+        const validation = validateToolPart(toolDefinition, nextArguments, nextResult, {
+          checkArguments: argumentsChanged,
+          checkResult: resultChanged
+        });
+        if (validation.argumentsError || validation.resultError) {
+          toolErrors[key] = {
+            arguments: validation.argumentsError,
+            result: validation.resultError
+          };
+          toolInvalid = true;
+          nextTools.push(tool);
+          continue;
+        }
+        changed = true;
+        const nextTool = {
+          ...tool,
+          arguments: nextArguments,
+          result: nextResult,
+          display: nextResult
+        };
+        delete nextTool.error;
+        nextTools.push(nextTool);
+      }
+      if (nextTools.length !== round.tools.length) {
+        if (nextTools.length > 0) round.tools = nextTools;
+        else delete round.tools;
+        changed = true;
+      } else {
+        round.tools = nextTools;
+      }
+    });
     state.toolErrors = toolErrors;
     if (toolInvalid) return false;
 
-    const reasoningChanged = state.reasoningDraft !== originalReasoning;
-    if (reasoningChanged && originalParts && originalParts.length > 0) {
-      updatedParts = withReasoningParts(updatedParts || originalParts, state.reasoningDraft);
-      if (!partsChanged && JSON.stringify(updatedParts) !== JSON.stringify(originalParts)) partsChanged = true;
+    if (state.reasoningDraft !== state.originalReasoning) {
+      const reasoningResult = applySwipeReasoningEdit(swipe, state.reasoningDraft);
+      if (reasoningResult.changed) {
+        swipe = reasoningResult.swipe;
+        changed = true;
+      }
     }
-    if (!textChanged && !reasoningChanged && !partsChanged) {
+
+    const emotionChanged = state.emotionDraft !== state.originalEmotion;
+    if (emotionChanged) {
+      changed = true;
+      const extensions = applyEmotionLabel(swipe.extensions, {
+        label: state.emotionDraft,
+        speakerId: state.targetSpeakerId,
+        speakerName: state.targetSpeakerName
+      });
+      if (Object.keys(extensions).length > 0) swipe.extensions = extensions;
+      else delete swipe.extensions;
+    }
+
+    if (!changed) {
       cancelEditing();
       return true;
     }
 
-    const updated = { ...message, mes: textChanged ? nextMes : (message.mes || '') };
-    if (textChanged && Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && typeof message.swipes[message.swipe_id] === 'string') {
-      updated.swipes = [...message.swipes];
-      updated.swipes[message.swipe_id] = nextMes;
+    const pruned = pruneSwipeImages(swipe, removedImageIds);
+    swipe = pruned.swipe;
+
+    let nextMessage;
+    try {
+      const nextSwipe = createSwipe(swipe);
+      nextMessage = {
+        ...updated,
+        swipes: updated.swipes.map(item => (item.id === swipe.id ? nextSwipe : item))
+      };
+    } catch (error) {
+      api.ui.notify(error.message);
+      return false;
     }
-
-    const swipeInfo = () => {
-      if (!Array.isArray(updated.swipe_info) || typeof updated.swipe_id !== 'number' || updated.swipe_id < 0) return null;
-      const info = [...updated.swipe_info];
-      while (info.length <= updated.swipe_id) info.push({});
-      const current = info[updated.swipe_id] && typeof info[updated.swipe_id] === 'object' ? info[updated.swipe_id] : {};
-      return { info, current };
-    };
-
-    if (reasoningChanged) {
-      updated.extra = { ...(message.extra || {}), reasoning: state.reasoningDraft };
-      const target = swipeInfo();
-      if (target) {
-        target.info[updated.swipe_id] = {
-          ...target.current,
-          extra: { ...(target.current.extra || {}), reasoning: state.reasoningDraft }
-        };
-        updated.swipe_info = target.info;
-      }
-    }
-
-    if (partsChanged && updatedParts) {
-      updated.extra = { ...(updated.extra || message.extra || {}), parts: updatedParts };
-      const target = swipeInfo();
-      if (target) {
-        target.info[updated.swipe_id] = {
-          ...target.current,
-          extra: { ...(target.current.extra || {}), parts: clone(updatedParts) }
-        };
-        updated.swipe_info = target.info;
-      }
-    }
-
     state.saving = true;
     try {
-      await api.messages.update(index, updated, { source: 'edit', scroll: false });
+      await api.messages.update(index, nextMessage, { source: 'edit', scroll: false });
       cancelEditing();
       return true;
     } catch (error) {
@@ -432,10 +410,10 @@ export async function setup(api, extension) {
     },
     methods: {
       edit() {
-        startEditing(this.index);
+        return startEditing(this.index);
       },
       save() {
-        saveEditing();
+        return saveEditing();
       },
       cancel() {
         cancelEditing();
@@ -467,23 +445,57 @@ export async function setup(api, extension) {
 
   const MessageEditor = {
     props: ['message', 'index', 'part', 'partIndex'],
-    template: `<textarea v-if="primary" class="message-edit-input" rows="1" :value="value" :disabled="saving" @input="onInput" aria-label="Edit message"></textarea>`,
+    template: `
+      <div v-if="blocksForPart.length" class="message-edit-blocks">
+        <textarea
+          v-for="block in blocksForPart"
+          :key="block.key"
+          class="message-edit-input"
+          rows="1"
+          :value="draftForBlock(block)"
+          :disabled="saving"
+          @input="onBlockInput(block, $event)"
+          aria-label="Edit message"
+        ></textarea>
+        <div v-if="primary && showEmotion" class="message-edit-field message-edit-emotion-field">
+          <label class="message-edit-field-label" :for="'message-edit-emotion-' + index">Emotion</label>
+          <select
+            :id="'message-edit-emotion-' + index"
+            class="message-edit-emotion"
+            :value="emotionDraft"
+            :disabled="saving"
+            @change="onEmotionChange"
+            aria-label="Edit emotion"
+          >
+            <option value="">None</option>
+            <option v-for="label in emotionOptions" :key="label" :value="label">{{ label }}</option>
+          </select>
+        </div>
+      </div>
+    `,
     computed: {
-      hasPart() {
-        return Number.isInteger(this.partIndex) && this.part?.type === 'text';
+      blocks() {
+        return state.blocks;
       },
-      group() {
-        if (!this.hasPart) return null;
-        return textGroupAt(storedParts(this.message), state.deletedParts, this.partIndex);
+      blocksForPart() {
+        const blocks = state.blocks;
+        if (!Number.isInteger(this.partIndex)) return blocks;
+        const key = state.partBlocks[this.partIndex];
+        if (!key) return [];
+        return blocks.filter(block => block.key === key);
       },
       primary() {
-        if (!this.hasPart) return true;
-        return !this.group || this.group.start === this.partIndex;
+        if (!Number.isInteger(this.partIndex)) return true;
+        return this.partIndex === state.primaryPartIndex;
       },
-      value() {
-        if (!this.hasPart) return state.draft;
-        if (this.group) return groupText(storedParts(this.message), this.group);
-        return state.partDrafts[this.partIndex] ?? '';
+      showEmotion() {
+        return state.showEmotion;
+      },
+      emotionOptions() {
+        return state.emotionOptions;
+      },
+      emotionDraft() {
+        return state.emotionDraft;
       },
       saving() {
         return state.saving;
@@ -492,39 +504,29 @@ export async function setup(api, extension) {
     mounted() {
       this.$nextTick(() => {
         this.resize();
-        if (this.shouldFocus()) this.$el.focus({ preventScroll: true });
+        if (this.primary) this.$el?.querySelector?.('textarea')?.focus?.({ preventScroll: true });
       });
     },
     updated() {
       this.$nextTick(() => this.resize());
     },
     methods: {
-      shouldFocus() {
-        if (!this.hasPart) return true;
-        const parts = this.message?.extra?.parts;
-        if (!Array.isArray(parts)) return true;
-        return parts.findIndex(part => part?.type === 'text') === this.partIndex;
+      draftForBlock(block) {
+        const value = state.blockDrafts[block.key];
+        return typeof value === 'string' ? value : block.text;
       },
-      onInput(event) {
-        if (!this.hasPart) {
-          state.draft = event.target.value;
-          return;
-        }
-        if (this.group && this.group.indices.length > 1) {
-          state.partDrafts[this.group.start] = event.target.value;
-          for (const index of this.group.indices) {
-            if (index !== this.group.start) state.partDrafts[index] = '';
-          }
-          return;
-        }
-        state.partDrafts[this.partIndex] = event.target.value;
+      onBlockInput(block, event) {
+        state.blockDrafts[block.key] = event.target.value;
+      },
+      onEmotionChange(event) {
+        state.emotionDraft = event.target.value;
       },
       resize() {
-        if (!this.primary) return;
-        sizeEditor(this.$el);
+        this.$el?.querySelectorAll?.('textarea').forEach(sizeEditor);
       }
     }
   };
+
 
   const ToolEditor = {
     props: ['message', 'index', 'part', 'partIndex'],
@@ -563,10 +565,11 @@ export async function setup(api, extension) {
     `,
     computed: {
       deleted() {
-        return state.deletedParts[this.partIndex] === true;
+        return state.deletedParts[toolKey(this.part, this.partIndex)] === true;
       },
       draft() {
-        const current = state.toolDrafts[this.partIndex];
+        const key = toolKey(this.part, this.partIndex);
+        const current = state.toolDrafts[key];
         if (current) return current;
         return {
           arguments: typeof this.part?.arguments === 'string' ? this.part.arguments : '',
@@ -580,7 +583,7 @@ export async function setup(api, extension) {
         return this.draft.result || '';
       },
       errors() {
-        return state.toolErrors[this.partIndex] || {};
+        return state.toolErrors[toolKey(this.part, this.partIndex)] || {};
       },
       saving() {
         return state.saving;
@@ -600,29 +603,31 @@ export async function setup(api, extension) {
         this.updateDraft('result', event.target.value);
       },
       updateDraft(key, value) {
-        const current = state.toolDrafts[this.partIndex] || {
+        const storageKey = toolKey(this.part, this.partIndex);
+        const current = state.toolDrafts[storageKey] || {
           arguments: typeof this.part?.arguments === 'string' ? this.part.arguments : '',
           result: typeof this.part?.result === 'string' ? this.part.result : ''
         };
-        state.toolDrafts[this.partIndex] = { ...current, [key]: value };
-        if (state.toolErrors[this.partIndex]) {
+        state.toolDrafts[storageKey] = { ...current, [key]: value };
+        if (state.toolErrors[storageKey]) {
           const next = { ...state.toolErrors };
-          delete next[this.partIndex];
+          delete next[storageKey];
           state.toolErrors = next;
         }
       },
       undo() {
+        const storageKey = toolKey(this.part, this.partIndex);
         const drafts = { ...state.toolDrafts };
-        delete drafts[this.partIndex];
+        delete drafts[storageKey];
         state.toolDrafts = drafts;
-        if (state.toolErrors[this.partIndex]) {
+        if (state.toolErrors[storageKey]) {
           const errors = { ...state.toolErrors };
-          delete errors[this.partIndex];
+          delete errors[storageKey];
           state.toolErrors = errors;
         }
       },
       remove() {
-        deleteToolPart(this.partIndex);
+        deleteToolPart(toolKey(this.part, this.partIndex));
       },
       resize() {
         if (this.deleted) return;

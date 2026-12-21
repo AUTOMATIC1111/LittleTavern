@@ -1,3 +1,4 @@
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
@@ -134,12 +135,12 @@ test('adds the chat author note to assembled prompts by mode', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   let note = { text: '', mode: '' };
-  env.route('GET', '/api/characters/iris/chats/tavern/data', () => ({ data: { authorsNote: note } }));
+  env.route('GET', '/api/characters/iris/chats/tavern/data', () => ({ data: { 'authors-note': note } }));
   const handle = await setupExtension(harness, 'authors-note');
   app.characterCard.authorNote = { enabled: true, text: 'Character rule.', depth: 1, role: 'system' };
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} },
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Two.', extra: {} }
+    textMessageFixture('One.', { speaker: { name: 'Iris' } }),
+    textMessageFixture('Two.', { name: 'Reader', role: 'user' })
   ];
 
   async function noteTexts(mode, text) {

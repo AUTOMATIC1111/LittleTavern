@@ -1,3 +1,5 @@
+import { messageDisplayText } from '@tavern/message-view';
+
 function plainTextOf(api, markdown) {
   const container = document.createElement('div');
   container.innerHTML = api.ui.renderMarkdown(String(markdown ?? ''));
@@ -54,9 +56,10 @@ export async function setup(api, extension) {
   });
 
   async function copyMessage(message) {
+    const raw = messageDisplayText(message);
     const text = settings.applied.format === 'plaintext'
-      ? plainTextOf(api, message?.mes)
-      : String(message?.mes ?? '');
+      ? plainTextOf(api, raw)
+      : raw;
     await writeClipboard(text);
   }
 

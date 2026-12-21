@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue';
+import { messageIsUser, messageSpeakerOf, swipeGenerationChain } from '@tavern/message-view';
 
 const DEFAULTS = { contextWindow: 0, warnPercent: 70, dangerPercent: 90 };
 const WINDOW_CACHE_MS = 5 * 60 * 1000;
@@ -87,12 +88,31 @@ export function totalUsage(extra) {
 }
 
 function speakerName(message, chat) {
+  if (messageIsUser(message)) return chat?.userName || 'You';
+  const speaker = messageSpeakerOf(message);
+  if (speaker?.name) return speaker.name;
   if (typeof message.name === 'string' && message.name.trim()) return message.name.trim();
-  return message.is_user ? (chat?.userName || 'You') : (chat?.characterName || 'Character');
+  return chat?.characterName || 'Character';
 }
 
 function emptyTotals() {
   return { prompt: 0, completion: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0, costed: 0, replies: 0, swipes: 0 };
+}
+
+function chainUsage(message) {
+  const chain = swipeGenerationChain(message);
+  const summed = emptyUsage();
+  let found = false;
+  for (const generation of chain) {
+    const usage = totalUsage(generation);
+    if (usage.prompt === null && usage.completion === null) continue;
+    found = true;
+    for (const key of ['prompt', 'completion', 'reasoning', 'cacheRead', 'cacheWrite', 'cost']) {
+      if (usage[key] === null) continue;
+      summed[key] = summed[key] === null ? usage[key] : summed[key] + usage[key];
+    }
+  }
+  return { summed, current: chain.length > 0 ? currentUsage(chain[0]) : emptyUsage(), found };
 }
 
 export function collectMessageUsage(messages, chat) {
@@ -104,11 +124,10 @@ export function collectMessageUsage(messages, chat) {
   for (let index = 0; index < list.length; index += 1) {
     const message = list[index];
     if (!message || typeof message !== 'object') continue;
-    const swipes = Array.isArray(message.swipe_info) ? message.swipe_info.length : 0;
+    const swipes = Array.isArray(message.swipes) ? message.swipes.length : 0;
     totals.swipes += Math.max(0, swipes - 1);
-    const extra = isPlainObject(message.extra) ? message.extra : null;
-    const summed = totalUsage(extra);
-    if (summed.prompt === null && summed.completion === null) continue;
+    const { summed, current, found } = chainUsage(message);
+    if (!found) continue;
 
     totals.prompt += summed.prompt ?? 0;
     totals.completion += summed.completion ?? 0;
@@ -121,7 +140,6 @@ export function collectMessageUsage(messages, chat) {
     }
     totals.replies += 1;
 
-    const current = currentUsage(extra);
     const row = {
       index,
       name: speakerName(message, chat),

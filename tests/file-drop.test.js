@@ -1,3 +1,4 @@
+import { textMessageFixture } from './support/message-fixtures.js';
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
@@ -267,18 +268,17 @@ test('chat jsonl files are recognized by name or mime type', () => {
 });
 
 test('chat jsonl parsing keeps the header and messages and ignores a truncated final line', () => {
+  const first = textMessageFixture('hello', { speaker: { name: 'A' } });
+  const second = textMessageFixture('hi', { speaker: { name: 'B' } });
   const text = [
     '{"chat_metadata":{"note":"keep"}}',
-    '{"name":"A","mes":"hello"}',
-    '{"name":"B","mes":"hi"}',
+    JSON.stringify(first),
+    JSON.stringify(second),
     '{"name":"trunc'
   ].join('\r\n');
   const parsed = parseChatJsonl(`\uFEFF${text}`);
   assert.deepEqual(parsed.header, { chat_metadata: { note: 'keep' } });
-  assert.deepEqual(parsed.messages, [
-    { name: 'A', mes: 'hello' },
-    { name: 'B', mes: 'hi' }
-  ]);
+  assert.deepEqual(parsed.messages, [first, second]);
   assert.equal(parsed.warnings.length, 1);
   assert.throws(() => parseChatJsonl(''), /empty/);
   assert.throws(() => parseChatJsonl('[]'), /header/);
@@ -286,13 +286,14 @@ test('chat jsonl parsing keeps the header and messages and ignores a truncated f
 });
 
 test('chat jsonl parsing extracts chat data from the header', () => {
+  const message = textMessageFixture('hello', { speaker: { name: 'A' } });
   const parsed = parseChatJsonl([
     '{"chat_metadata":{"note":"keep"},"chat_data":{"authorsNote":{"text":"Rule."}}}',
-    '{"name":"A","mes":"hello"}'
+    JSON.stringify(message)
   ].join('\n'));
   assert.deepEqual(parsed.header, { chat_metadata: { note: 'keep' } });
   assert.deepEqual(parsed.data, { authorsNote: { text: 'Rule.' } });
-  assert.deepEqual(parsed.messages, [{ name: 'A', mes: 'hello' }]);
+  assert.deepEqual(parsed.messages, [message]);
 });
 
 test('dropped files show the handler toast or an unsupported file toast', async () => {

@@ -1,4 +1,13 @@
 import { reactive, watch } from 'vue';
+import { withMessageExtension } from '@tavern/message-schema';
+import {
+  activeSwipeIndex,
+  messageDate,
+  messageExtensionValue,
+  messageIsAssistant,
+  messageIsSystem,
+  messageIsUser
+} from '@tavern/message-view';
 
 export const GUIDANCE_EXTRA_KEY = 'messageGuidance';
 export const GUIDANCE_BLOCK_ID = 'message-guidance.guidance';
@@ -12,18 +21,22 @@ export const VISIBILITY_OPTIONS = [
   { id: 'hidden', label: 'Hidden', title: VISIBILITY_TOOLTIP }
 ];
 
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+function isSystemMessage(message) {
+  return messageIsSystem(message);
+}
+
+function isUserMessage(message) {
+  return messageIsUser(message);
 }
 
 export function isAssistantMessage(message) {
-  return Boolean(message) && message.is_user !== true && message.is_system !== true;
+  return messageIsAssistant(message);
 }
 
 export function lastConversationIndex(messages) {
   if (!Array.isArray(messages)) return -1;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (!messages[index]?.is_system) return index;
+    if (!isSystemMessage(messages[index])) return index;
   }
   return -1;
 }
@@ -32,9 +45,9 @@ export function guidanceTargetIndex(messages) {
   const lastIndex = lastConversationIndex(messages);
   if (lastIndex < 0) return -1;
   if (isAssistantMessage(messages[lastIndex])) return lastIndex;
-  if (messages[lastIndex]?.is_user !== true) return -1;
+  if (!isUserMessage(messages[lastIndex])) return -1;
   let index = lastIndex - 1;
-  while (index >= 0 && messages[index]?.is_system) index -= 1;
+  while (index >= 0 && isSystemMessage(messages[index])) index -= 1;
   return index >= 0 && isAssistantMessage(messages[index]) ? index : -1;
 }
 
@@ -43,7 +56,15 @@ export function normalizeGuidance(value) {
 }
 
 export function storedGuidance(message) {
-  return normalizeGuidance(message?.extra?.[GUIDANCE_EXTRA_KEY]);
+  return normalizeGuidance(messageExtensionValue(message, 'message-guidance')?.guidance);
+}
+
+function withGuidance(message, guidance) {
+  return withMessageExtension(message, 'message-guidance', guidance ? { guidance } : undefined);
+}
+
+function messageSwipeKey(message) {
+  return message.activeSwipeId || String(activeSwipeIndex(message));
 }
 
 export function wrapGuidance(before, after, text) {
@@ -53,9 +74,8 @@ export function wrapGuidance(before, after, text) {
 }
 
 function messageKey(message, index) {
-  const sendDate = typeof message?.send_date === 'string' ? message.send_date : '';
-  const swipeId = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-  return `${index}:${sendDate}:${swipeId}`;
+  const date = messageDate(message);
+  return `${index}:${date}:${messageSwipeKey(message)}`;
 }
 
 export async function setup(api, extension) {
@@ -93,11 +113,8 @@ export async function setup(api, extension) {
   }
 
   function visibilityKey(message, index) {
-    const date = typeof message?.send_date === 'string' && message.send_date
-      ? message.send_date
-      : `index-${index}`;
-    const swipe = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-    return `${chatVisibilityKey()}|${date}|${swipe}`;
+    const date = messageDate(message) || `index-${index}`;
+    return `${chatVisibilityKey()}|${date}|${messageSwipeKey(message)}`;
   }
 
   function defaultExpanded(message) {
@@ -163,11 +180,8 @@ export async function setup(api, extension) {
     const next = normalizeGuidance(state.text);
     const current = storedGuidance(message);
     if (next !== current) {
-      const extra = isPlainObject(message.extra) ? { ...message.extra } : {};
-      if (next) extra[GUIDANCE_EXTRA_KEY] = next;
-      else delete extra[GUIDANCE_EXTRA_KEY];
-      messages[index] = { ...message, extra };
-      await api.messages.replace(messages, { source: 'message-guidance', scroll: false });
+      const updated = withGuidance(message, next);
+      await api.messages.update(index, updated, { source: 'message-guidance', scroll: false });
     }
     state.stored = next;
     state.text = next;
@@ -178,18 +192,18 @@ export async function setup(api, extension) {
     const messages = api.messages.get();
     const target = context?.targetMessage || null;
     if (target) {
-      if (target.is_user !== true || target.is_system === true) return '';
+      if (!isUserMessage(target) || isSystemMessage(target)) return '';
       const targetIndex = Number.isInteger(context?.targetIndex)
         ? context.targetIndex
         : messages.indexOf(target);
       let index = targetIndex - 1;
-      while (index >= 0 && messages[index]?.is_system) index -= 1;
+      while (index >= 0 && isSystemMessage(messages[index])) index -= 1;
       return index >= 0 && isAssistantMessage(messages[index])
         ? storedGuidance(messages[index])
         : '';
     }
     const last = lastConversationIndex(messages);
-    if (last < 0 || messages[last]?.is_user !== true) return '';
+    if (last < 0 || !isUserMessage(messages[last])) return '';
     const index = guidanceTargetIndex(messages);
     return index >= 0 ? storedGuidance(messages[index]) : '';
   }

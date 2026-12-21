@@ -61,9 +61,16 @@ export async function setupExtension(harness, id, options = {}) {
   const dispose = await module.setup(scopedApi, extension);
   await awaitTabSlots(tabPromises);
 
+  const events = Object.freeze({
+    ...scopedApi.events,
+    emit(name, payload) {
+      return scopedApi.events.emit(name, payload);
+    }
+  });
+
   return {
     id,
-    api: scopedApi,
+    api: Object.freeze({ ...scopedApi, events }),
     extension,
     module,
     storage,

@@ -1,3 +1,4 @@
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -232,7 +233,7 @@ test('activates multiple books together and respects the character book toggle',
       insertionOrder: 0
     }]
   };
-  const messages = [{ is_user: false, mes: 'The radio hums.' }];
+  const messages = [textMessageFixture('The radio hums.', {})];
   const activated = activateLorebooks([bookA, bookB], messages);
   assert.deepEqual(activated.entries.map(entry => entry.content), ['Radio lore.', 'Signal lore.']);
   assert.equal(activated.entries[0].bookId, 'book-a');

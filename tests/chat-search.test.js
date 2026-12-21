@@ -10,6 +10,10 @@ process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const group = await import('../lib/group-chats.js');
 const { searchChats } = await import('../lib/chat-search.js');
+const { encodeChatV2 } = await import('../public/chat-codec.js');
+
+const serializeChatV2 = chat => encodeChatV2(chat).text;
+const { canonicalMessages, textMessageFixture } = await import('./support/message-fixtures.js');
 
 const alice = { handle: 'alice' };
 
@@ -18,12 +22,9 @@ after(async () => {
 });
 
 function messages(...texts) {
-  return texts.map((text, index) => ({
-    name: index % 2 === 1 ? 'Traveler' : 'Mira',
-    is_user: index % 2 === 1,
-    is_system: false,
-    mes: text
-  }));
+  return texts.map((text, index) => (index % 2 === 1
+    ? textMessageFixture(text, { name: 'Traveler', role: 'user' })
+    : textMessageFixture(text, { speaker: { name: 'Mira' } })));
 }
 
 async function saveChat(character, name, texts, metadata = {}) {
@@ -31,7 +32,7 @@ async function saveChat(character, name, texts, metadata = {}) {
     alice,
     character,
     name,
-    { header: storage.createChatHeader(metadata), messages: messages(...texts) },
+    { header: storage.createChatHeader(metadata), messages: canonicalMessages(messages(...texts)) },
     { expectedRevision: null }
   );
 }
@@ -105,10 +106,10 @@ test('reloads cached text after the chat file changes', async () => {
   assert.deepEqual(first, []);
 
   const target = storage.chatFilePath(alice, 'Mira', 'quiet evening');
-  const lines = [
-    JSON.stringify(storage.createChatHeader()),
-    JSON.stringify({ name: 'Mira', is_user: false, mes: 'A newcomer arrived.' })
-  ].join('\n');
+  const lines = serializeChatV2({
+    header: storage.createChatHeader({ integrity: 'rev-new' }),
+    messages: [textMessageFixture('A newcomer arrived.', { speaker: { name: 'Mira' } })]
+  });
   await fs.writeFile(target, lines, 'utf8');
 
   const second = await searchChats(alice, 'Mira', 'newcomer');

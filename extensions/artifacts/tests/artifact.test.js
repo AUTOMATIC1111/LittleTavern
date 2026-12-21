@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createArtifactTool, setup, stripSmil } from '../client.js';
 import { artifactBodyLines, chooseArtifactFitScale, fitArtifactText, normalizeMinFontSize } from '../fit.js';
+import { activeSwipeOf } from '../../../public/message-view.js';
+import { messageFixture, textSegment } from '../../../tests/support/message-fixtures.js';
 import {
   createArtifactResolver,
   describeArtifactObjects,
@@ -289,22 +291,32 @@ test('keeps the style button for a grace period after the pointer leaves', async
 });
 
 test('writes a chosen artifact skin back to the message part', async () => {
-  const messages = [{
-    extra: {
-      parts: [
-        { type: 'text', text: '<artifact>receipt: thermal</artifact>' },
-        { type: 'tool', name: 'artifact', callId: 'inline-0-1', arguments: '{}' }
-      ]
-    }
-  }];
-  let replaced = null;
+  const messages = [messageFixture({
+    id: 'msg_artifact',
+    swipes: [{
+      id: 'sw_artifact',
+      rounds: [{
+        segments: [textSegment('<artifact>receipt: thermal</artifact>', { id: 'seg_artifact' })],
+        inlineExecutions: [{
+          id: 'inline-0-1',
+          name: 'artifact',
+          arguments: {},
+          anchor: {
+            start: { segmentId: 'seg_artifact', offset: 0 },
+            end: { segmentId: 'seg_artifact', offset: 1 }
+          }
+        }]
+      }]
+    }]
+  })];
+  let updated = null;
   const api = {
     messages: {
       get() {
         return messages;
       },
-      async replace(next) {
-        replaced = next;
+      async update(index, message) {
+        updated = { index, message };
       }
     },
     ui: {}
@@ -324,8 +336,10 @@ test('writes a chosen artifact skin back to the message part', async () => {
   await card.methods.chooseSkin.call(context, 'receipt-burnt');
 
   assert.equal(context.pickerOpen, false);
-  assert.equal(replaced[0].extra.parts[1].artifactSkin, 'receipt-burnt');
-  assert.equal(replaced[0].extra.parts[0].text, '<artifact>receipt: thermal</artifact>');
+  assert.equal(updated.index, 0);
+  const swipe = activeSwipeOf(updated.message);
+  assert.equal(swipe.rounds[0].inlineExecutions[0].data.artifactSkin, 'receipt-burnt');
+  assert.equal(swipe.rounds[0].segments[0].raw, '<artifact>receipt: thermal</artifact>');
 });
 
 

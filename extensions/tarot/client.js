@@ -1,3 +1,4 @@
+import { messageToolParts } from '@tavern/message-view';
 import { CARDS, DEFAULT_STYLE, MAJOR_CARDS, STYLES, cardById, styleById } from './deck.js';
 
 function shuffledDeck(minor = false) {
@@ -12,7 +13,7 @@ function shuffledDeck(minor = false) {
 export function deckFromMessages(messages) {
   const list = Array.isArray(messages) ? messages : [];
   for (let messageIndex = list.length - 1; messageIndex >= 0; messageIndex -= 1) {
-    const parts = Array.isArray(list[messageIndex]?.extra?.parts) ? list[messageIndex].extra.parts : [];
+    const parts = messageToolParts(list[messageIndex]);
     for (let partIndex = parts.length - 1; partIndex >= 0; partIndex -= 1) {
       const part = parts[partIndex];
       if (!part || part.type !== 'tool' || part.error) continue;

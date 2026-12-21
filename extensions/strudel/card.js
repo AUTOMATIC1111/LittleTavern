@@ -11,7 +11,7 @@ function normalizeCardSound(value) {
 }
 
 export function readCardSounds(extensions) {
-  const list = extensions?.little_tavern_strudel?.sounds ?? extensions?.strudel?.sounds;
+  const list = extensions?.little_tavern_strudel?.sounds;
   if (!Array.isArray(list)) return [];
   return list.map(normalizeCardSound).filter(Boolean).slice(0, MAX_CARD_SOUNDS);
 }
@@ -20,16 +20,11 @@ export function writeCardSounds(extensions, sounds) {
   const base = extensions && typeof extensions === 'object' && !Array.isArray(extensions)
     ? { ...extensions }
     : {};
-  const legacy = base.strudel && typeof base.strudel === 'object' && !Array.isArray(base.strudel)
-    ? base.strudel
+  const strudel = base.little_tavern_strudel && typeof base.little_tavern_strudel === 'object' && !Array.isArray(base.little_tavern_strudel)
+    ? { ...base.little_tavern_strudel }
     : {};
-  const current = base.little_tavern_strudel && typeof base.little_tavern_strudel === 'object' && !Array.isArray(base.little_tavern_strudel)
-    ? base.little_tavern_strudel
-    : {};
-  const strudel = { ...legacy, ...current };
   const normalized = (Array.isArray(sounds) ? sounds : []).map(normalizeCardSound).filter(Boolean).slice(0, MAX_CARD_SOUNDS);
 
-  delete base.strudel;
   if (normalized.length) {
     strudel.sounds = normalized;
   } else {

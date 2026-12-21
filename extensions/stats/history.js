@@ -1,3 +1,5 @@
+import { messageToolParts } from '@tavern/message-view';
+
 const MAX_ID_LENGTH = 32;
 const MAX_VALUE_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 240;
@@ -177,7 +179,7 @@ export function deriveStats(messages) {
   const list = Array.isArray(messages) ? messages : [];
   for (let messageIndex = 0; messageIndex < list.length; messageIndex += 1) {
     let visible = false;
-    const parts = Array.isArray(list[messageIndex]?.extra?.parts) ? list[messageIndex].extra.parts : [];
+    const parts = messageToolParts(list[messageIndex]);
 
     for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
       const part = parts[partIndex];

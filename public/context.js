@@ -8,7 +8,6 @@ export const MAX_BLOCK_LABEL = 120;
 export const MAX_LIFECYCLE_TEXT = 50000;
 export const MAX_BLOCKS = 200;
 
-const LEGACY_GROUP_PREAMBLE_BLOCK_ID = 'group-preamble';
 export const GROUP_CHARACTERS_BLOCK_ID = 'group-characters';
 export const GROUP_SPEAKER_BLOCK_ID = 'group-speaker';
 
@@ -22,7 +21,6 @@ export const ROLE_OPTIONS = [
 ];
 
 export const INLINE_DEFINITIONS_FIELD_ID = 'inline.definitions';
-export const GROUP_FIELD_ID = 'group';
 
 export const FIELD_DEFINITIONS = [
   { id: INLINE_DEFINITIONS_FIELD_ID, label: 'Inline function calling definitions', description: 'Definitions for functions that extensions ask the model to call inline in its reply text.' },
@@ -309,21 +307,6 @@ function normalizeLorebookMessage(input) {
   };
 }
 
-function legacyGroupCharacterMessage(input) {
-  const source = isPlainObject(input) ? input : {};
-  return {
-    before: typeof source.before === 'string' ? source.before.slice(0, MAX_BLOCK_TEXT) : '',
-    after: typeof source.after === 'string' ? source.after.slice(0, MAX_BLOCK_TEXT) : '',
-    role: ROLE_IDS.has(source.role) ? source.role : 'system'
-  };
-}
-
-function legacyGroupPreamble(text) {
-  const trimmed = String(text ?? '').trim();
-  if (!trimmed) return '';
-  return trimmed.startsWith('<Group>') ? trimmed : `<Group>\n${trimmed}`;
-}
-
 export function createDefaultContext() {
   const prompts = {};
   for (const key of Object.keys(DEFAULT_LIFECYCLE_PROMPTS)) prompts[key] = defaultPromptEntry(key);
@@ -360,13 +343,6 @@ function normalizeBlock(block, usedIds) {
   const requestedKind = typeof block.kind === 'string' ? block.kind : '';
   const kind = KIND_IDS.has(requestedKind) || isExtensionBlockKind(requestedKind) ? requestedKind : 'text';
   const extensionKind = isExtensionBlockKind(kind);
-  if (kind === 'field' && block.field === 'character.identity') {
-    return normalizeBlock({ ...block, kind: 'text', field: '', before: '', after: '', text: DEFAULT_IDENTITY_TEXT }, usedIds);
-  }
-  if (kind === 'field' && block.field === 'character.name') return null;
-  if (kind === 'field' && block.field === GROUP_FIELD_ID) {
-    return normalizeBlock({ ...block, kind: GROUP_CHARACTERS_BLOCK_ID, field: '', role: 'system' }, usedIds);
-  }
   const role = kind === 'input' ? 'user' : (ROLE_IDS.has(block.role) ? block.role : 'system');
   const requestedField = typeof block.field === 'string' ? block.field : '';
   const mappedField = requestedField.startsWith('persona.') ? 'persona' : requestedField;
@@ -427,29 +403,11 @@ function normalizeBlock(block, usedIds) {
 
 export function normalizeContextDocument(input) {
   const source = isPlainObject(input) ? input : {};
-  const legacyGroupCharacters = legacyGroupCharacterMessage(source.groupCharacterMessage);
-  let legacyPreamble = null;
-  let sourceBlocks = null;
-  if (Array.isArray(source.blocks)) {
-    sourceBlocks = [];
-    for (const block of source.blocks) {
-      if (block?.kind === LEGACY_GROUP_PREAMBLE_BLOCK_ID) {
-        if (!legacyPreamble) {
-          legacyPreamble = {
-            text: typeof block.text === 'string' ? block.text : DEFAULT_GROUP_PREAMBLE_TEXT,
-            enabled: block.enabled !== false
-          };
-        }
-        continue;
-      }
-      sourceBlocks.push(block);
-    }
-  }
   const usedIds = new Set();
   let blocks = [];
 
-  if (sourceBlocks) {
-    for (const block of sourceBlocks.slice(0, MAX_BLOCKS)) {
+  if (Array.isArray(source.blocks)) {
+    for (const block of source.blocks.slice(0, MAX_BLOCKS)) {
       const normalized = normalizeBlock(block, usedIds);
       if (normalized) blocks.push(normalized);
     }
@@ -514,45 +472,6 @@ export function normalizeContextDocument(input) {
     }
     return true;
   });
-
-  const legacyPreambleBefore = legacyPreamble ? (legacyPreamble.enabled ? legacyGroupPreamble(legacyPreamble.text) : '') : null;
-  const legacyItemBefore = legacyGroupCharacters.before || DEFAULT_GROUP_CHARACTER_ITEM.before;
-  const legacyItemAfter = legacyGroupCharacters.after || DEFAULT_GROUP_CHARACTER_ITEM.after;
-  const groupCharactersBlock = blocks.find(block => block.kind === GROUP_CHARACTERS_BLOCK_ID);
-  if (groupCharactersBlock) {
-    const hadItemBefore = typeof groupCharactersBlock.itemBefore === 'string';
-    const hadItemAfter = typeof groupCharactersBlock.itemAfter === 'string';
-    if (!hadItemBefore || !groupCharactersBlock.itemBefore) groupCharactersBlock.itemBefore = legacyItemBefore;
-    if (!hadItemAfter || !groupCharactersBlock.itemAfter) groupCharactersBlock.itemAfter = legacyItemAfter;
-    if (!hadItemBefore && !hadItemAfter && legacyGroupCharacters.role !== 'system') {
-      groupCharactersBlock.role = legacyGroupCharacters.role;
-    }
-    if (legacyPreamble) {
-      const currentBefore = typeof groupCharactersBlock.before === 'string' ? groupCharactersBlock.before : '';
-      groupCharactersBlock.before = [legacyPreambleBefore, currentBefore].filter(Boolean).join('\n\n');
-    }
-  } else if (legacyGroupCharacters.before || legacyGroupCharacters.after || legacyGroupCharacters.role !== 'system' || legacyPreamble) {
-    const insertAt = blocks.findIndex(block => block.kind === 'chat');
-    const insertBefore = legacyPreamble
-      ? legacyPreambleBefore
-      : DEFAULT_GROUP_CHARACTERS_BEFORE;
-    blocks.splice(insertAt === -1 ? blocks.length : insertAt, 0, {
-      id: uniqueId(GROUP_CHARACTERS_BLOCK_ID, usedIds),
-      kind: GROUP_CHARACTERS_BLOCK_ID,
-      enabled: true,
-      role: legacyGroupCharacters.role,
-      label: '',
-      field: '',
-      before: insertBefore,
-      after: DEFAULT_GROUP_CHARACTERS_AFTER,
-      text: '',
-      itemBefore: legacyItemBefore,
-      itemAfter: legacyItemAfter,
-      depth: 0,
-      depthEnabled: false,
-      requires: ''
-    });
-  }
 
   const prompts = {};
   const sourcePrompts = isPlainObject(source.prompts) ? source.prompts : {};

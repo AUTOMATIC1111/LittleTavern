@@ -4,6 +4,7 @@ import { createBrowserEnvironment } from '../../../tests/support/browser-environ
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { applyMessageFinalizers, contextBlocks, contextPrompts, flushHandlers, settingsPanels, sidebarTabs } from '../../../public/extension-core/registry.js';
 import { createDefaultContext } from '../../../public/context.js';
 import {
@@ -58,7 +59,7 @@ test('normalizes authors and the shared word budget', () => {
   });
   assert.equal(normalizeBookquotesSettings({ wordsTotal: MAX_TOTAL_WORDS + 50 }).wordsTotal, MAX_TOTAL_WORDS);
   assert.equal(normalizeBookquotesSettings({ count: MIN_COUNT - 5 }).count, MIN_COUNT);
-  assert.equal(normalizeBookquotesSettings({ words: 120, count: 2 }).wordsTotal, 240);
+  assert.equal(normalizeBookquotesSettings({ words: 120, count: 2 }).wordsTotal, DEFAULT_TOTAL_WORDS);
 });
 
 test('guides users to add their own book files or archives', () => {
@@ -155,7 +156,7 @@ test('registers prompts and renders the dynamic passage block from the queue', a
     assert.equal(block.itemBefore, DEFAULT_PASSAGE_BEFORE);
     assert.equal(block.itemAfter, DEFAULT_PASSAGE_AFTER);
     assert.equal(block.mergeText, true);
-    assert.deepEqual(block.legacyTexts, []);
+    assert.equal('legacyTexts' in block, false);
     assert.equal(block.text, '');
     assert.ok(block.before.startsWith('<Style>\nThe excerpts below'));
     assert.equal(block.include({ chat: app.chatInfo(), mode: 'generation' }), true);
@@ -187,7 +188,10 @@ test('registers prompts and renders the dynamic passage block from the queue', a
       chat: app.chatInfo(),
       mode: 'generation',
       inspect: true,
-      targetMessage: { extra: finalized.extra }
+      targetMessage: textMessageFixture('A reply.', {
+        speaker: { name: 'Iris' },
+        swipeExtensions: { bookquotes: finalized.extra.bookquotes }
+      })
     };
     assert.equal(block.include(inspectContext), true);
     assert.equal(block.render(inspectContext, block), rendered);

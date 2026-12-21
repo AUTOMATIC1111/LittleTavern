@@ -5,6 +5,8 @@ import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
 import { extensionShortcuts, messageBodyRenderers, shortcutHandlers } from '../public/extension-core/registry.js';
+import { messageExtensionValue } from '../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 
 const SHORTCUTS = [
   ['message-continue', 'message-continue.continue-last', 'mod+alt+shift+enter'],
@@ -41,8 +43,8 @@ test('ghost shortcut toggles the newest message whatever its role', async () => 
   const harness = createAppHarness({ mount: false, environment: createBrowserEnvironment() });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} },
-    { name: 'You', is_user: true, is_system: false, mes: 'Two.', extra: {} }
+    messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('One.')] }] }] }),
+    userMessageFixture('Two.', { name: 'You' })
   ];
   chatRoutes(harness.env, { messages: app.messages });
   const handle = await setupExtension(harness, 'message-ghost', { name: 'Message Ghost' });
@@ -50,8 +52,8 @@ test('ghost shortcut toggles the newest message whatever its role', async () => 
     const handler = shortcutHandlers.get('message-ghost.ghost-last');
     assert.equal(handler.when(), true);
     await handler.run();
-    assert.equal(app.messages[0].extra?.ghosted, undefined);
-    assert.equal(app.messages[1].extra.ghosted, true);
+    assert.equal(messageExtensionValue(app.messages[0], 'message-ghost'), undefined);
+    assert.equal(messageExtensionValue(app.messages[1], 'message-ghost')?.ghosted, true);
   } finally {
     await handle.close();
     await harness.dispose();
@@ -62,8 +64,8 @@ test('edit shortcut opens the newest message whatever its role', async () => {
   const harness = createAppHarness({ mount: false, environment: createBrowserEnvironment() });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'One.', extra: {} },
-    { name: 'You', is_user: true, is_system: false, mes: 'Two.', extra: {} }
+    messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('One.')] }] }] }),
+    userMessageFixture('Two.', { name: 'You' })
   ];
   const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
   try {

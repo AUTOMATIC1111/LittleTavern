@@ -187,6 +187,12 @@ export async function setup(api, extension) {
         if (!prompt) throw new Error('An image prompt is required.');
         const controller = new AbortController();
         if (context?.callId) imageJobs.set(context.callId, controller);
+        const externalSignal = context?.signal;
+        const abortFromExternal = () => controller.abort();
+        if (externalSignal instanceof AbortSignal) {
+          if (externalSignal.aborted) controller.abort();
+          else externalSignal.addEventListener('abort', abortFromExternal, { once: true });
+        }
         try {
           const result = await api.imagegen.generate({ profile, prompt }, { signal: controller.signal });
           const image = Array.isArray(result?.images) ? result.images[0] : null;
@@ -211,6 +217,7 @@ export async function setup(api, extension) {
           }
           throw error;
         } finally {
+          if (externalSignal instanceof AbortSignal) externalSignal.removeEventListener('abort', abortFromExternal);
           if (context?.callId) imageJobs.delete(context.callId);
         }
       }
@@ -264,7 +271,12 @@ export async function setup(api, extension) {
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;
     }),
     api.events.on('chatClosed', () => {
+      for (const controller of imageJobs.values()) controller.abort();
+      imageJobs.clear();
       state.available = false;
+    }),
+    api.events.on('generationCanceled', () => {
+      for (const controller of imageJobs.values()) controller.abort();
     }),
     api.events.on('messagesChanged', payload => {
       state.available = Array.isArray(payload.messages) && payload.messages.length > 0;

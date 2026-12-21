@@ -1,7 +1,13 @@
 import { reactive } from 'vue';
+import { withMessageExtension } from '@tavern/message-schema';
+import { messageExtensionValue } from '@tavern/message-view';
 
 function isGhosted(message) {
-  return message?.extra?.ghosted === true;
+  return messageExtensionValue(message, 'message-ghost')?.ghosted === true;
+}
+
+function withGhosted(message, ghosted) {
+  return withMessageExtension(message, 'message-ghost', ghosted ? { ghosted: true } : undefined);
 }
 
 export function setup(api) {
@@ -23,14 +29,9 @@ export function setup(api) {
     const ghosted = current === null ? isGhosted(message) : current;
     const next = !ghosted;
     pending[index] = next;
-    const extra = { ...(message.extra || {}) };
-    if (next) extra.ghosted = true;
-    else delete extra.ghosted;
-    const updated = { ...message, extra };
+    const updated = withGhosted(message, next);
     try {
-      await api.messages.replace(messages.map((item, itemIndex) => (itemIndex === index ? updated : item)), {
-        source: 'ghost'
-      });
+      await api.messages.update(index, updated, { source: 'ghost' });
     } catch (error) {
       delete pending[index];
       api.ui.notify(error.message);
@@ -72,6 +73,7 @@ export function setup(api) {
   };
 
   const disposers = [
+    api.messages.registerHiddenMessageCheck(isGhosted),
     api.shortcuts.register('message-ghost.ghost-last', {
       run: () => {
         const messages = api.messages.get();

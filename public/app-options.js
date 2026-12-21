@@ -1,7 +1,7 @@
 import { markRaw } from 'vue';
 import { api as httpApi } from './http.js';
 import { parseMarkdown } from './parser.js';
-import { reasoningOf, moveItem } from './primitives.js';
+import { moveItem } from './primitives.js';
 import {
   DEFAULT_LIFECYCLE_PROMPTS,
   FIELD_DEFINITIONS,
@@ -17,8 +17,19 @@ import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveA
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
 import { isPlainObjectValue } from './chat-messages.js';
-import { parseInlineToolCalls, syncInlineToolParts, visibleInlineToolText } from './inline-tools.js';
-import { messageCharacterSpeaker, speakerSegmentText, speakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
+import {
+  messageDate,
+  messageDisplayText,
+  messageGenerationOf,
+  messageIsAssistant,
+  messageIsSystem,
+  messageIsUser,
+  messageReasoningText,
+  messageRenderParts,
+  messageSpeakerOf
+} from './message-view.js';
+import { partialInlineToolPreview, visibleInlineToolText } from './inline-tools.js';
+import { messageCharacterSpeaker, messageSpeakerSegments, speakerToolSchema, splitTextOnSpeaker } from './group-chat.js';
 import { DEFAULT_UI_SETTINGS, FONT_SUBSETS, normalizeUiSettingValues } from './ui-settings-schema.js';
 import { CORE_SETTINGS } from './settings.js';
 import { setSystemReduceMotion } from './motion-preference.js';
@@ -142,6 +153,7 @@ export const appOptions = {
       draftSpeaker: null,
       draftStartSpeaker: null,
       chatWarnings: [],
+      pendingDiagnostics: [],
       chatRequestError: null,
       messages: [],
       selectedMessageIndex: null,
@@ -743,8 +755,9 @@ export const appOptions = {
       return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName, null, groupNames);
     },
     renderMessage(message, streaming = false) {
-      const text = this.substituteNames(message?.mes ?? '');
-      const visible = message?.is_user ? text : visibleInlineToolText(text, this.inlineTools, { final: !streaming });
+      const raw = this.canonicalMessageDisplayParts(message).filter(part => part?.type === 'text').map(part => part.text).join('');
+      const text = this.substituteNames(raw);
+      const visible = messageIsUser(message) ? text : visibleInlineToolText(text, this.inlineTools, { final: !streaming });
       return this.renderMarkdown(stripLeadingBlankLines(visible));
     },
     renderPartText(part, streaming = false) {
@@ -782,15 +795,23 @@ export const appOptions = {
       return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
     },
     messageReasoning(message) {
-      return reasoningOf(message);
+      return messageReasoningText(message);
+    },
+    messageDate(message) {
+      return messageDate(message);
+    },
+    messageSwipeIndex(message) {
+      const index = Array.isArray(message?.swipes) ? message.swipes.findIndex(swipe => swipe.id === message.activeSwipeId) : -1;
+      return index < 0 ? 0 : index;
+    },
+    messageSwipeNumber(message) {
+      return this.messageSwipeIndex(message) + 1;
+    },
+    messageSwipeLabel(message) {
+      return `${this.messageSwipeNumber(message)} of ${Array.isArray(message?.swipes) ? message.swipes.length : 0}`;
     },
     messageParts(message) {
-      const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : [];
-      if (parts.length > 0) return parts;
-      if (!message || message.is_user || message.is_system || typeof message.mes !== 'string' || !message.mes.includes('<')) return null;
-      if (parseInlineToolCalls(message.mes, this.inlineTools).length === 0) return null;
-      const derived = syncInlineToolParts([{ type: 'text', text: message.mes }], this.inlineTools);
-      return derived.some(part => part.type === 'tool') ? derived : null;
+      return messageRenderParts(message);
     },
     toolPartHidden(part) {
       if (!part || part.type !== 'tool') return false;
@@ -806,127 +827,75 @@ export const appOptions = {
       if (!hidden) return true;
       if (part.error) return true;
       if (Array.isArray(part.images) && part.images.length > 0) return true;
+      if (Array.isArray(part.imageIds) && part.imageIds.length > 0) return true;
       return Boolean(tool && tool.component);
     },
-    messageDisplayParts(message) {
-      const parts = this.messageParts(message);
-      if (!parts) return null;
-      const inline = [];
-      parts.forEach((part, index) => {
-        if (part?.type === 'tool' && part.inline === true) inline.push({ part, index });
-      });
-      if (inline.length === 0 && !parts.some(part => part?.type === 'text' && String(part.text ?? '').includes('<speaker'))) {
-        return parts.map((part, index) => ({ ...part, displayIndex: index }));
-      }
-      const tools = new Map(this.inlineTools.map(tool => [tool.name, tool]));
-      if (!tools.has('speaker')) tools.set('speaker', speakerToolSchema);
-      const queues = new Map();
-      for (const entry of inline) {
-        if (!tools.has(entry.part.name)) tools.set(entry.part.name, null);
-        if (!queues.has(entry.part.name)) queues.set(entry.part.name, []);
-        queues.get(entry.part.name).push(entry);
-      }
-      const used = new Set();
+    canonicalMessageDisplayParts(message) {
+      const projected = messageRenderParts(message) || [];
+      const messageIndex = Array.isArray(this.messages) ? this.messages.indexOf(message) : -1;
       const output = [];
-      let buffer = '';
-      let bufferIndex = -1;
-      let visibleStart = false;
-      let trimStart = false;
-      const pushText = (text, index) => {
+      const pushText = text => {
         if (!text) return;
-        if (String(text).trim()) visibleStart = true;
         const last = output[output.length - 1];
         if (last && last.type === 'text') {
           last.text += text;
           return;
         }
-        output.push({ type: 'text', text, displayIndex: index });
+        output.push({ type: 'text', text });
       };
-      const take = name => {
-        const queue = queues.get(name);
-        const entry = queue && queue.length > 0 ? queue.shift() : null;
-        if (entry) used.add(entry);
-        return entry;
-      };
-      const dropStartWhitespace = () => {
-        if (!trimStart) return;
-        const firstText = output.findIndex(part => part.type === 'text');
-        if (firstText !== -1 && !String(output[firstText].text ?? '').trim()) output.splice(firstText, 1);
-      };
-      const flush = () => {
-        if (!buffer) {
-          bufferIndex = -1;
-          return;
-        }
-        const text = buffer;
-        const index = bufferIndex;
-        buffer = '';
-        bufferIndex = -1;
-        const calls = parseInlineToolCalls(text, tools);
-        if (calls.length === 0) {
-          pushText(text, index);
-          return;
-        }
-        let cursor = 0;
-        for (const call of calls) {
-          pushText(text.slice(cursor, call.start), index);
-          const entry = take(call.name);
-          const shown = entry
-            ? (this.inlineToolPartShowsContent(entry.part) || entry.part.name === 'speaker')
-            : call.name === 'speaker';
-          if (entry) {
-            if (shown) output.push({ ...entry.part, displayIndex: entry.index });
-          } else if (call.name === 'speaker') {
-            output.push({
-              type: 'tool',
-              inline: true,
-              hidden: true,
-              name: 'speaker',
-              arguments: JSON.stringify(call.arguments),
-              displayIndex: index
-            });
-          }
-          if (shown) {
-            dropStartWhitespace();
-            visibleStart = true;
-            trimStart = false;
-          } else if (!visibleStart) {
-            trimStart = true;
-          }
-          cursor = call.end;
-        }
-        pushText(text.slice(cursor), index);
-      };
-      parts.forEach((part, index) => {
+      let trimLeading = true;
+      projected.forEach((part, index) => {
         if (part?.type === 'text') {
-          if (!buffer) bufferIndex = index;
-          buffer += String(part.text ?? '');
+          const preview = partialInlineToolPreview(part.text, this.inlineTools);
+          const visibleText = preview
+            ? visibleInlineToolText(part.text, this.inlineTools, { final: false })
+            : part.text;
+          for (const piece of splitTextOnSpeaker(visibleText)) {
+            if (piece.type === 'tool') {
+              output.push({
+                ...piece,
+                hidden: true,
+                displayIndex: index
+              });
+              continue;
+            }
+            const text = piece.text;
+            if (trimLeading) {
+              const source = String(text ?? '');
+              const trimmed = source.replace(/^(?:[ \t]*\r?\n)+/, '');
+              if (!trimmed) continue;
+              pushText(trimmed);
+              trimLeading = false;
+              continue;
+            }
+            pushText(text);
+          }
+          if (preview) {
+            output.push({ ...preview.part, displayIndex: index });
+            trimLeading = false;
+          }
           return;
         }
         if (part?.type === 'tool' && part.inline === true) {
-          if (part.hidden === true && !visibleStart && !String(buffer).trim()) trimStart = true;
+          const speaker = part.name === 'speaker';
+          if (!speaker && !this.inlineToolPartShowsContent(part)) return;
+          output.push({ ...part, displayIndex: index });
+          if (!part.hidden) trimLeading = false;
           return;
         }
-        flush();
-        dropStartWhitespace();
-        output.push({ ...part, displayIndex: index });
-        visibleStart = true;
-        trimStart = false;
-      });
-      flush();
-      for (const entry of inline) {
-        if (used.has(entry)) continue;
-        output.push({ ...entry.part, displayIndex: entry.index });
-      }
-      if (trimStart) {
-        const firstText = output.findIndex(part => part.type === 'text');
-        if (firstText !== -1) {
-          const text = String(output[firstText].text ?? '').replace(/^\s+/, '');
-          if (text) output[firstText] = { ...output[firstText], text };
-          else output.splice(firstText, 1);
+        if (part?.type === 'reasoning') {
+          if (messageIndex < 0 || this.isReasoningOpen(messageIndex)) {
+            output.push({ ...part, displayIndex: index });
+          }
+          return;
         }
-      }
+        output.push({ ...part, displayIndex: index });
+        trimLeading = false;
+      });
       return output;
+    },
+    messageDisplayParts(message) {
+      return this.canonicalMessageDisplayParts(message);
     },
     messageSpeakerEntry(index) {
       return this.messageSpeakerChain[index] || null;
@@ -936,7 +905,7 @@ export const appOptions = {
       return this.messageSegments(message, index);
     },
     messageSegments(message, index) {
-      if (!message || message.is_user || message.is_system) {
+      if (!message || messageIsUser(message) || messageIsSystem(message)) {
         return [{ speaker: null, parts: null, message, isLast: true }];
       }
       if (this.resolveMessageBody(message, index)) {
@@ -949,8 +918,8 @@ export const appOptions = {
           isLast: true
         }];
       }
-      const display = this.messageDisplayParts(message);
-      const parts = display || splitTextOnSpeaker(message.mes);
+      const display = this.messageDisplayParts(message) || [];
+      const parts = display.length > 0 ? display : splitTextOnSpeaker(messageDisplayText(message));
       if (!this.isGroupChat && !parts.some(part => part?.type === 'tool' && part.name === 'speaker')) {
         return [{ speaker: null, parts: null, message, isLast: true }];
       }
@@ -958,30 +927,19 @@ export const appOptions = {
       const initialSpeaker = this.isGroupChat
         ? (entry?.first || entry?.start || this.groupParticipants[0] || null)
         : (this.groupParticipants[0] || null);
-      const hadStoredParts = Array.isArray(message.extra?.parts) && message.extra.parts.length > 0;
-      const segments = speakerSegments(parts, initialSpeaker, this.groupParticipants, {
+      const segments = messageSpeakerSegments(message, {
+        parts,
+        participants: this.groupParticipants,
+        initialSpeaker,
         userSpeaker: this.userSpeaker,
         characterSpeaker: messageCharacterSpeaker(message, this.groupParticipants, initialSpeaker)
       });
-      return segments.map((segment, segmentIndex) => {
-        const isLast = segmentIndex === segments.length - 1;
-        const text = speakerSegmentText(segment);
-        return {
-          speaker: this.speakerInfo(segment.speaker),
-          parts: segment.parts,
-          isLast,
-          message: {
-            ...message,
-            name: segment.speaker?.name || message.name,
-            mes: text,
-            extra: {
-              ...(message.extra || {}),
-              ...(hadStoredParts ? { parts: segment.parts } : {}),
-              ...(segmentIndex === 0 ? {} : { reasoning: undefined })
-            }
-          }
-        };
-      });
+      return segments.map((segment, segmentIndex) => ({
+        speaker: this.speakerInfo(segment.speaker),
+        parts: segment.parts,
+        isLast: segmentIndex === segments.length - 1,
+        message
+      }));
     },
     extensionAvatarUrl(context) {
       for (const provider of avatarProviders) {
@@ -1048,18 +1006,18 @@ export const appOptions = {
       return String(index + 1).padStart(3, '0');
     },
     messageDuration(message) {
-      if (!message?.gen_started || !message?.gen_finished) return '';
-      const start = new Date(message.gen_started).getTime();
-      const end = new Date(message.gen_finished).getTime();
+      const swipe = Array.isArray(message?.swipes)
+        ? (message.swipes.find(item => item.id === message.activeSwipeId) || message.swipes[0])
+        : null;
+      if (!swipe?.startedAt || !swipe?.finishedAt) return '';
+      const start = new Date(swipe.startedAt).getTime();
+      const end = new Date(swipe.finishedAt).getTime();
       if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '';
       return `${((end - start) / 1000).toFixed(1)}s`;
     },
     messageModel(message) {
-      const direct = typeof message?.extra?.model === 'string' ? message.extra.model : '';
-      if (direct) return direct;
-      const swipeIndex = Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
-      const info = Array.isArray(message?.swipe_info) ? message.swipe_info[swipeIndex] : null;
-      return typeof info?.extra?.model === 'string' ? info.extra.model : '';
+      const generation = messageGenerationOf(message);
+      return typeof generation?.model === 'string' ? generation.model : '';
     },
     isReasoningOpen(index) {
       const open = this.openReasoning[index];
@@ -1113,19 +1071,22 @@ export const appOptions = {
       return renderer ? renderer.component : null;
     },
     messageName(message) {
-      if (message?.is_user) return this.activeUserName;
-      if (message?.name) return message.name;
-      return 'Character';
+      if (messageIsUser(message)) return this.activeUserName;
+      const speaker = messageSpeakerOf(message);
+      return speaker?.name || message?.name || this.selectedCharacter?.name || 'Character';
     },
     initial(name) {
       const text = String(name || '?').trim();
       return (text.charAt(0) || '?').toUpperCase();
     },
     isCharacterMessage(message) {
-      return Boolean(message) && !message.is_user && !message.is_system;
+      return messageIsAssistant(message);
     },
     isUserMessage(message) {
-      return Boolean(message) && message.is_user && !message.is_system;
+      return messageIsUser(message);
+    },
+    isSystemMessage(message) {
+      return messageIsSystem(message);
     },
     userMessageAvatar(message) {
       if (!this.isUserMessage(message)) return null;

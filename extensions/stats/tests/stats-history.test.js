@@ -1,47 +1,48 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveStats } from '../history.js';
+import { deriveStats as deriveStatsCore } from '../history.js';
+import { messageFixture, roundFixture, toolFixture } from '../../../tests/support/message-fixtures.js';
 
-function tool(name, args, result, extra = {}) {
-  return {
-    type: 'tool',
-    callId: extra.callId || name,
+function deriveStats(messages) {
+  return deriveStatsCore(messages);
+}
+
+function tool(name, args, result, options = {}) {
+  return toolFixture({
+    callId: options.callId || name,
     name,
     arguments: JSON.stringify(args),
     result,
-    display: '',
-    error: '',
-    ...extra
-  };
+    display: options.display ?? '',
+    error: options.error ?? '',
+    ...(options.data ? { data: options.data } : {}),
+    ...(options.hidden === true ? { hidden: true } : {})
+  });
+}
+
+function messageWithTools(tools) {
+  return messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [roundFixture({ segments: [], tools })]
+    }]
+  });
 }
 
 test('derives stat snapshots and changes from tool call history', () => {
   const messages = [
-    {
-      extra: {
-        stats: [{ emoji: 'stale', value: 'ignored' }],
-        parts: [
-          tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP' }, '❤️ 5/5 registered', { callId: 'reg-hp' }),
-          tool('register_stat', { emoji: '⭐', value: '2', description: 'Level' }, '⭐ 2 registered', { callId: 'reg-level' })
-        ]
-      }
-    },
-    {
-      extra: {
-        parts: [
-          tool('set_stat', { emoji: '❤️', value: '2/5' }, '❤️ 2/5', { callId: 'set-hp' }),
-          tool('set_stat', { emoji: '⭐', value: '2' }, '⭐ 2', { callId: 'set-level-same' })
-        ]
-      }
-    },
-    {
-      extra: {
-        parts: [
-          tool('register_stat', { emoji: '❤️', value: '9/9', description: 'HP' }, '❤️ 5/5 already registered', { callId: 'reg-hp-again' }),
-          tool('set_stat', { emoji: '😶', value: '1' }, 'Error', { callId: 'set-missing', error: 'Unknown stat' })
-        ]
-      }
-    }
+    messageWithTools([
+      tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP' }, '❤️ 5/5 registered', { callId: 'reg-hp' }),
+      tool('register_stat', { emoji: '⭐', value: '2', description: 'Level' }, '⭐ 2 registered', { callId: 'reg-level' })
+    ]),
+    messageWithTools([
+      tool('set_stat', { emoji: '❤️', value: '2/5' }, '❤️ 2/5', { callId: 'set-hp' }),
+      tool('set_stat', { emoji: '⭐', value: '2' }, '⭐ 2', { callId: 'set-level-same' })
+    ]),
+    messageWithTools([
+      tool('register_stat', { emoji: '❤️', value: '9/9', description: 'HP' }, '❤️ 5/5 already registered', { callId: 'reg-hp-again' }),
+      tool('set_stat', { emoji: '😶', value: '1' }, 'Error', { callId: 'set-missing', error: 'Unknown stat' })
+    ])
   ];
 
   const derived = deriveStats(messages);
@@ -65,14 +66,10 @@ test('derives stat snapshots and changes from tool call history', () => {
 
 test('uses result text for stat values and arguments for descriptions', () => {
   const messages = [
-    {
-      extra: {
-        parts: [
-          tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP', svg: '<svg viewBox="0 0 1 1"></svg>' }, '❤️ 7/7 registered'),
-          tool('set_stat', { emoji: '❤️', value: '1/7' }, '❤️ 3/7')
-        ]
-      }
-    }
+    messageWithTools([
+      tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP', svg: '<svg viewBox="0 0 1 1"></svg>' }, '❤️ 7/7 registered'),
+      tool('set_stat', { emoji: '❤️', value: '1/7' }, '❤️ 3/7')
+    ])
   ];
 
   const derived = deriveStats(messages);
@@ -90,35 +87,19 @@ test('uses result text for stat values and arguments for descriptions', () => {
 
 test('unregisters stats from later snapshots', () => {
   const messages = [
-    {
-      extra: {
-        parts: [
-          tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP' }, '❤️ 5/5 registered', { callId: 'reg-hp' }),
-          tool('register_stat', { emoji: '⭐', value: '2', description: 'Level' }, '⭐ 2 registered', { callId: 'reg-level' })
-        ]
-      }
-    },
-    {
-      extra: {
-        parts: [
-          tool('unregister_stat', { emoji: '⭐' }, '⭐ unregistered', { callId: 'unreg-level' })
-        ]
-      }
-    },
-    {
-      extra: {
-        parts: [
-          tool('unregister_stat', { emoji: '❤️' }, '❤️ not registered', { callId: 'unreg-hp-failed' })
-        ]
-      }
-    },
-    {
-      extra: {
-        parts: [
-          tool('register_stat', { emoji: '⭐', value: '3', description: 'Level' }, '⭐ 3 registered', { callId: 'reg-level-again' })
-        ]
-      }
-    }
+    messageWithTools([
+      tool('register_stat', { emoji: '❤️', value: '5/5', description: 'HP' }, '❤️ 5/5 registered', { callId: 'reg-hp' }),
+      tool('register_stat', { emoji: '⭐', value: '2', description: 'Level' }, '⭐ 2 registered', { callId: 'reg-level' })
+    ]),
+    messageWithTools([
+      tool('unregister_stat', { emoji: '⭐' }, '⭐ unregistered', { callId: 'unreg-level' })
+    ]),
+    messageWithTools([
+      tool('unregister_stat', { emoji: '❤️' }, '❤️ not registered', { callId: 'unreg-hp-failed' })
+    ]),
+    messageWithTools([
+      tool('register_stat', { emoji: '⭐', value: '3', description: 'Level' }, '⭐ 3 registered', { callId: 'reg-level-again' })
+    ])
   ];
 
   const derived = deriveStats(messages);

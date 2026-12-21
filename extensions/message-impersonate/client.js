@@ -7,20 +7,26 @@ function mergedDraft(prefix, output) {
 }
 
 function contextView(context, output = null) {
-  const extra = {};
-  if (output) {
-    if (output.reasoning) extra.reasoning = output.reasoning;
-    if (output.text) extra.rawResponse = output.text;
-    const parts = [];
-    if (output.reasoning) parts.push({ type: 'reasoning', text: output.reasoning });
-    if (output.text) parts.push({ type: 'text', text: output.text });
-    if (parts.length > 0) extra.parts = parts;
-    if (output.model) extra.model = output.model;
-    if (output.usage) extra.usage = output.usage;
-    if (output.timings) extra.timings = output.timings;
-    if (output.finishReason) extra.finish_reason = output.finishReason;
-  }
-  return { ...context, mode: 'impersonate', extra };
+  if (!output) return { ...context, mode: 'impersonate' };
+  const generation = {};
+  if (output.model) generation.model = output.model;
+  if (output.usage) generation.usage = output.usage;
+  if (output.timings) generation.timings = output.timings;
+  if (output.finishReason) generation.finishReason = output.finishReason;
+  const parts = [];
+  if (output.reasoning) parts.push({ type: 'reasoning', text: output.reasoning });
+  if (output.text) parts.push({ type: 'text', text: output.text });
+  return {
+    ...context,
+    mode: 'impersonate',
+    message: {
+      role: 'assistant',
+      text: output.text || '',
+      reasoning: output.reasoning || '',
+      parts,
+      generation
+    }
+  };
 }
 
 export function setup(api) {

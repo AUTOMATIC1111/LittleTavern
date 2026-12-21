@@ -1,9 +1,11 @@
+import { sessionReadinessError } from './session-lock.js';
+
 export function assertChatOpen(app) {
-  if (!app.selectedChat || !app.selectedCharacter) throw new Error('No chat is open');
-  if (app.chatConflict) throw new Error('Resolve the chat conflict first');
+  const error = sessionReadinessError(app, { allowArchived: true, allowBusy: true });
+  if (error) throw new Error(error.message);
 }
 
 export function assertChatWritable(app) {
-  assertChatOpen(app);
-  if (app.isGenerating) throw new Error('Cannot change messages while generating');
+  const error = sessionReadinessError(app, { writable: true });
+  if (error) throw new Error(error.message);
 }

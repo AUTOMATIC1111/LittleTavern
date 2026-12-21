@@ -1,11 +1,12 @@
 import { api as httpApi } from '../http.js';
-import { cloneMessages, isPlainObjectValue } from '../chat-messages.js';
+import { cloneMessage, isPlainObjectValue } from '../chat-messages.js';
 import { inlineMacroPlaceholder } from '../inline-tools.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, composerPlaceholders, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { byDeclaredOrder } from '../primitives.js';
 import { normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings, toolSelectionKey } from '../extension-core/tools.js';
-import { assertChatOpen, assertChatWritable } from './guards.js';
+import { assertChatOpen } from './guards.js';
+import { runExclusiveChatAction } from './session-lock.js';
 
 function byOrder(list) {
   return [...list].sort(byDeclaredOrder);
@@ -39,7 +40,7 @@ function queueToolSave(tools, options) {
 
 export const extensionsMethods = {
   extensionGetMessages() {
-    return cloneMessages(this.messages);
+    return this.messages.slice();
   },
   extensionPreviewMessage(index, message, options = {}) {
     assertChatOpen(this);
@@ -54,12 +55,12 @@ export const extensionsMethods = {
       this.messagePreviews[index] = {
         id: ++messagePreviewSeq,
         chatKey,
-        message: cloneMessages([this.messages[index]])[0],
+        message: this.messages[index],
         reasoningOpen: this.openReasoning[index]
       };
       if (options.openReasoning === true) this.openReasoning[index] = true;
     }
-    const preview = cloneMessages([message])[0];
+    const preview = cloneMessage(message);
     this.messagePreviews[index].preview = preview;
     this.messages.splice(index, 1, preview);
     return this.messagePreviews[index].id;
@@ -111,11 +112,11 @@ export const extensionsMethods = {
   },
   extensionGetChatHeader() {
     if (this.chatHeader === null || this.chatHeader === undefined) return null;
-    return cloneMessages(this.chatHeader);
+    return cloneMessage(this.chatHeader);
   },
   extensionGetCharacterCard() {
     if (!this.characterCard) return null;
-    return cloneMessages(this.characterCard);
+    return cloneMessage(this.characterCard);
   },
   extensionGetComposerDraft() {
     return this.draftMessage;
@@ -130,45 +131,44 @@ export const extensionsMethods = {
     });
   },
   async extensionReplaceMessages(messages, options = {}) {
-    assertChatWritable(this);
-    if (!Array.isArray(messages)) throw new Error('messages must be an array');
-    return this.commitChatMessages(cloneMessages(messages), {
-      source: options.source || 'extension',
-      resetReasoning: options.resetReasoning,
-      scroll: options.scroll
+    return runExclusiveChatAction(this, { scope: 'extension' }, async () => {
+      if (!Array.isArray(messages)) throw new Error('messages must be an array');
+      return this.commitChatMessages(messages.slice(), {
+        source: options.source || 'extension',
+        resetReasoning: options.resetReasoning,
+        scroll: options.scroll
+      });
     });
   },
   async extensionUpdateMessage(index, message, options = {}) {
-    assertChatWritable(this);
-    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
-      throw new Error('Message not found');
-    }
-    if (!isPlainObjectValue(message)) throw new Error('Message must be an object');
-    const next = this.messages.slice();
-    next[index] = cloneMessages([message])[0];
-    return this.commitChatMessages(next, {
-      source: options.source || 'update',
-      resetReasoning: options.resetReasoning,
-      scroll: options.scroll
+    return runExclusiveChatAction(this, { scope: 'extension' }, async () => {
+      if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+        throw new Error('Message not found');
+      }
+      if (!isPlainObjectValue(message)) throw new Error('Message must be an object');
+      const next = this.messages.slice();
+      next[index] = cloneMessage(message);
+      return this.commitChatMessages(next, {
+        source: options.source || 'update',
+        resetReasoning: options.resetReasoning,
+        scroll: options.scroll
+      });
     });
   },
   async extensionRemoveMessage(index, options = {}) {
-    assertChatWritable(this);
-    const message = this.messages[index];
-    if (!message) throw new Error('Message not found');
-    return this.commitChatMessages(this.messages.filter((item, itemIndex) => itemIndex !== index), {
-      source: options.source || 'delete',
-      resetReasoning: true,
-      scroll: options.scroll
+    return runExclusiveChatAction(this, { scope: 'extension' }, async () => {
+      const message = this.messages[index];
+      if (!message) throw new Error('Message not found');
+      return this.commitChatMessages(this.messages.filter((item, itemIndex) => itemIndex !== index), {
+        source: options.source || 'delete',
+        resetReasoning: true,
+        scroll: options.scroll
+      });
     });
   },
   async extensionSendMessage(text) {
-    assertChatOpen(this);
     if (typeof text !== 'string' || !text.trim()) throw new Error('Message text is required');
-    if (this.isGenerating || this.sendingMessage || this.chatLoading) throw new Error('Chat is busy');
-    if (this.extensionBusy) throw new Error('Another extension action is running');
-    this.draftMessage = text;
-    await this.sendMessage();
+    await this.sendMessage({ text, throwBusy: true });
   },
   extensionNotify(message) {
     this.showError(String(message));

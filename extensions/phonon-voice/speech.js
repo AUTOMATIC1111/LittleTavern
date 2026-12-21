@@ -1,4 +1,12 @@
 import { speakerTagResolver, splitTextOnSpeaker } from '@tavern/group-chat';
+import {
+  messageDisplayText,
+  messageExtensionValue,
+  messageIsSystem,
+  messageIsUser,
+  messageRenderParts,
+  messageSpeakerOf
+} from '@tavern/message-view';
 
 export function hashText(value) {
   let hash = 2166136261;
@@ -11,20 +19,11 @@ export function hashText(value) {
 }
 
 export function messageText(message) {
-  const parts = Array.isArray(message?.extra?.parts) ? message.extra.parts : null;
-  if (parts) {
-    const text = parts
-      .filter(part => part?.type === 'text' && typeof part.text === 'string')
-      .map(part => part.text)
-      .join('\n')
-      .trim();
-    if (text) return text;
-  }
-  return typeof message?.mes === 'string' ? message.mes : '';
+  return messageDisplayText(message);
 }
 
 export function messageKey(message, index) {
-  return `${index}:${message?.swipe_id || 0}:${hashText(messageText(message))}`;
+  return `${index}:${message?.activeSwipeId || ''}:${hashText(messageText(message))}`;
 }
 
 function decodeEntities(value) {
@@ -64,8 +63,8 @@ export function cleanSpeech(value) {
 }
 
 export function isSpeakable(message, stripInline = null) {
-  if (!message || message.is_user || message.is_system) return false;
-  if (message.extra?.note === true) return false;
+  if (!message || messageIsUser(message) || messageIsSystem(message)) return false;
+  if (messageExtensionValue(message, 'notes')?.note === true) return false;
   const text = stripInline ? stripInline(messageText(message)) : messageText(message);
   return cleanSpeech(text).length > 0;
 }
@@ -96,11 +95,14 @@ export function groupParticipants(header) {
 
 export function speakerSegments(message, participants = [], defaultSpeaker = null, options = {}) {
   const resolveExact = name => participants.find(item => item.name.toLowerCase() === name.toLowerCase()) || null;
-  const stored = message?.extra?.speaker && typeof message.extra.speaker === 'object'
-    ? { ...message.extra.speaker }
-    : null;
+  const storedSpeaker = messageSpeakerOf(message);
+  const stored = storedSpeaker && storedSpeaker.id
+    ? { ...storedSpeaker }
+    : (storedSpeaker && storedSpeaker.name && participants.some(item => item.name.toLowerCase() === storedSpeaker.name.toLowerCase())
+      ? { ...storedSpeaker }
+      : null);
   const named = typeof message?.name === 'string' ? resolveExact(message.name) || { name: message.name } : null;
-  let base = stored || (participants.length === 1 ? { ...participants[0] } : null) || named;
+  let base = stored || (participants.length === 1 ? { ...participants[0] } : null) || named || storedSpeaker;
   if (base && !base.id && base.name) base = resolveExact(base.name) || base;
   if (base && !base.id && participants.length === 0 && defaultSpeaker) {
     base = { ...defaultSpeaker, ...base };
@@ -113,9 +115,21 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
     characterSpeaker: base && base.user !== true ? base : null
   });
 
-  const parts = Array.isArray(message?.extra?.parts) && message.extra.parts.length > 0
-    ? message.extra.parts
+  const rendered = messageRenderParts(message);
+  const parts = Array.isArray(rendered) && rendered.length > 0
+    ? rendered.filter(part => part?.type === 'text' || (part?.type === 'tool' && part?.name === 'speaker'))
     : splitTextOnSpeaker(messageText(message));
+  const expanded = [];
+  for (const part of parts) {
+    if (part?.type === 'text' && typeof part.text === 'string') {
+      for (const piece of splitTextOnSpeaker(part.text)) {
+        if (piece.type === 'text') expanded.push({ type: 'text', text: piece.text });
+        else expanded.push({ type: 'tool', name: 'speaker', arguments: piece.arguments });
+      }
+    } else {
+      expanded.push(part);
+    }
+  }
 
   const segments = [];
   let current = base;
@@ -126,7 +140,7 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
     buffer = '';
   };
 
-  for (const part of parts) {
+  for (const part of expanded) {
     if (part?.type === 'tool' && part?.name === 'speaker') {
       flush();
       const name = speakerName(part);

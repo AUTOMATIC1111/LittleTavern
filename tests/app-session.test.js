@@ -5,8 +5,9 @@ import { createBrowserEnvironment, jsonResponse, streamResponse } from './suppor
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes } from './support/chat-fixture.js';
 import { begin as beginActivity, end as endActivity } from '../public/extension-core/activity.js';
-import { registerTool } from '../public/extension-core/tools.js';
 import { readChatDraft, writeChatDraft } from '../public/session-prefs.js';
+import { messageDisplayText, messageGenerationOf, messageIsUser, messageReasoningText } from '../public/message-view.js';
+import { messageFixture, textSegment } from './support/message-fixtures.js';
 
 function sessionEnvironment() {
   const env = createBrowserEnvironment();
@@ -104,7 +105,7 @@ test('sends a message and stores a streamed reply', async () => {
   app.chatRevision = 'r1';
   app.chatHeader = { name: 'Iris' };
   app.characterCard = { id: 'iris', name: 'Iris', description: 'A radio operator.' };
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Static hisses.', extra: {} }];
+  app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Static hisses.')] }] }] })];
   app.draftMessage = 'Hello there';
 
   await app.sendMessage();
@@ -112,7 +113,7 @@ test('sends a message and stores a streamed reply', async () => {
 
   assert.equal(app.error, '');
   assert.equal(app.isGenerating, false);
-  assert.deepEqual(app.messages.map(message => [message.is_user, message.mes]), [
+  assert.deepEqual(app.messages.map(message => [messageIsUser(message), messageDisplayText(message)]), [
     [false, 'Static hisses.'],
     [true, 'Hello there'],
     [false, 'Hello there.']
@@ -121,10 +122,11 @@ test('sends a message and stores a streamed reply', async () => {
   const reply = app.messages[2];
   assert.equal(app.openReasoning[2], undefined);
   assert.equal(app.isReasoningOpen(2), false);
-  assert.equal(reply.extra.reasoning, 'She considers the radio.');
-  assert.equal(reply.extra.model, 'test-model');
-  assert.equal(reply.extra.finish_reason, 'stop');
-  assert.deepEqual(reply.extra.usage, { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 });
+  assert.equal(messageReasoningText(reply), 'She considers the radio.');
+  const generationMeta = messageGenerationOf(reply);
+  assert.equal(generationMeta.model, 'test-model');
+  assert.equal(generationMeta.finishReason, 'stop');
+  assert.deepEqual(generationMeta.usage, { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 });
 
   const saves = harness.requests('PUT', '/api/characters/iris/chats/tavern');
   assert.equal(saves.length, 2);
@@ -314,54 +316,6 @@ test('clears drafts by original id when purging a deleted character', async () =
   }
 });
 
-
-test('repairs mismatched inline macro parts when opening a chat', async () => {
-  const env = createBrowserEnvironment();
-  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
-    header: { chat_metadata: {} },
-    revision: 'r1',
-    messages: [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: '<inline_note>{"text":"new"}</inline_note>',
-      extra: {
-        parts: [
-          { type: 'text', text: '<inline_note>{"text":"new"}</inline_note>' },
-          { type: 'tool', inline: true, callId: 'inline-1-1', name: 'inline_note', arguments: '{"text":"old"}', result: 'note old', display: 'note old', error: '' }
-        ]
-      }
-    }],
-    warnings: []
-  }));
-  const unregister = registerTool({
-    id: 'inline_note',
-    name: 'inline_note',
-    inline: true,
-    description: 'Take an inline note.',
-    parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    preview(args) {
-      return `note ${args.text}`;
-    },
-    execute() {
-      return '';
-    }
-  });
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = harness.app;
-  app.user = { id: 'u1', name: 'Master' };
-  app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
-
-  try {
-    await app.openChat({ name: 'tavern' });
-    const part = app.messages[0].extra.parts.find(item => item.type === 'tool');
-    assert.equal(part.arguments, '{"text":"new"}');
-    assert.equal(part.result, 'note new');
-  } finally {
-    unregister();
-    await harness.dispose();
-  }
-});
 
 test('guards chat rename and archive while generating', async () => {
   const env = createBrowserEnvironment();

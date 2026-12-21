@@ -7,11 +7,12 @@ import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js'
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { actionButtons, anchorItems, contextBlocks, contextPrompts, flushHandlers, promptTransforms, settingsPanels } from '../../../public/extension-core/registry.js';
 import { createDefaultContext } from '../../../public/context.js';
+import { messageExtensionValue } from '../../../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 import {
   DEFAULT_AFTER,
   DEFAULT_BEFORE,
   GUIDANCE_BLOCK_ID,
-  GUIDANCE_EXTRA_KEY,
   VISIBILITY_SETTING,
   guidanceTargetIndex,
   lastConversationIndex,
@@ -21,26 +22,23 @@ import {
 } from '../client.js';
 
 function assistant(guidance = '', sendDate = 's1') {
-  const extra = guidance ? { [GUIDANCE_EXTRA_KEY]: guidance } : {};
-  return {
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    send_date: sendDate,
-    mes: 'Hello.',
-    extra
-  };
+  return messageFixture({
+    createdAt: sendDate,
+    swipes: [{ speaker: { name: 'Iris' }, createdAt: sendDate, rounds: [{ segments: [textSegment('Hello.')] }] }],
+    ...(guidance ? { extensions: { 'message-guidance': { guidance } } } : {})
+  });
 }
 
-function user(mes = 'Hi.') {
-  return {
-    name: 'Reader',
-    is_user: true,
-    is_system: false,
-    send_date: 's2',
-    mes,
-    extra: {}
-  };
+function user(mes = 'Hi.', sendDate = 's2') {
+  return userMessageFixture(mes, { name: 'Reader', createdAt: sendDate });
+}
+
+function systemMessage(text = 'A note.', sendDate = 's3') {
+  return messageFixture({
+    role: 'system',
+    createdAt: sendDate,
+    swipes: [{ createdAt: sendDate, rounds: [{ segments: [textSegment(text)] }] }]
+  });
 }
 
 function fieldItem() {
@@ -66,17 +64,17 @@ function sendEvent(api, app, messages) {
 test('normalizes guidance helpers', () => {
   assert.equal(normalizeGuidance('  be bolder  '), 'be bolder');
   assert.equal(normalizeGuidance(null), '');
-  assert.equal(storedGuidance({ extra: { [GUIDANCE_EXTRA_KEY]: '  go  ' } }), 'go');
+  assert.equal(storedGuidance(assistant('  go  ')), 'go');
   assert.equal(wrapGuidance('[OOC: ', ']', ' go '), '[OOC: go]');
   assert.equal(wrapGuidance('[', ']', '   '), '');
-  assert.equal(lastConversationIndex([user('a'), assistant(), { is_system: true }, { is_system: true }]), 1);
+  assert.equal(lastConversationIndex([user('a'), assistant(), systemMessage(), systemMessage()]), 1);
   assert.equal(lastConversationIndex([]), -1);
 });
 
 test('finds the assistant message that receives guidance', () => {
   assert.equal(guidanceTargetIndex([assistant(), user()]), 0);
   assert.equal(guidanceTargetIndex([user(), assistant()]), 1);
-  assert.equal(guidanceTargetIndex([assistant(), { is_system: true }, user()]), 0);
+  assert.equal(guidanceTargetIndex([assistant(), systemMessage(), user()]), 0);
   assert.equal(guidanceTargetIndex([assistant(), user(), user()]), -1);
   assert.equal(guidanceTargetIndex([user()]), -1);
   assert.equal(guidanceTargetIndex([]), -1);
@@ -178,7 +176,7 @@ test('saves the field into the assistant message before sending', async () => {
     await app.runExtensionFlushes();
     await harness.settle();
 
-    assert.equal(app.messages[0].extra[GUIDANCE_EXTRA_KEY], 'be bolder');
+    assert.equal(messageExtensionValue(app.messages[0], 'message-guidance')?.guidance, 'be bolder');
     const saves = env.requests.filter(request => (
       request.method === 'PUT' && request.path === '/api/characters/iris/chats/tavern'
     ));
@@ -227,7 +225,7 @@ test('uses the nearest assistant message and ignores consecutive user messages',
   const app = prepareChat(harness);
   app.providers = [{ id: 'test', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'test';
-  app.messages = [assistant('be bolder'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
+  app.messages = [assistant('be bolder'), systemMessage(), user('Hi there.')];
   app.contextDoc = createDefaultContext();
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
@@ -270,7 +268,8 @@ test('toggles visibility per message, not across messages or chats', async () =>
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [assistant('', 's1')];
+  const first = assistant('', 's1');
+  app.messages = [first];
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
@@ -282,19 +281,19 @@ test('toggles visibility per message, not across messages or chats', async () =>
     toggle.component.methods.toggle();
     assert.equal(field.component.computed.expanded.call({}), true);
 
-    app.messages = [assistant('', 's1'), user('Hi there.'), assistant('', 's2')];
+    app.messages = [first, user('Hi there.'), assistant('', 's2')];
     sendEvent(handle.api, app, app.messages);
     assert.equal(field.component.computed.expanded.call({}), false);
 
     toggle.component.methods.toggle();
     assert.equal(field.component.computed.expanded.call({}), true);
 
-    app.messages = [assistant('', 's1')];
+    app.messages = [first];
     sendEvent(handle.api, app, app.messages);
     assert.equal(field.component.computed.expanded.call({}), true);
 
     app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'other chat' };
-    sendEvent(handle.api, app, [assistant('', 's1')]);
+    sendEvent(handle.api, app, [first]);
     assert.equal(field.component.computed.expanded.call({}), false);
   } finally {
     await handle.close();
@@ -312,7 +311,7 @@ test('does not repeat stored guidance in later requests', async () => {
     assistant('be bolder', 's1'),
     user('Hi there.'),
     assistant('', 's3'),
-    { ...user('Next.'), send_date: 's4' }
+    user('Next.', 's4')
   ];
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
@@ -351,7 +350,7 @@ test('moves the field before the last user message and toggles it from there', a
     toggle.component.methods.toggle();
     assert.equal(inline.component.computed.expanded.call({}), true);
 
-    app.messages = [assistant('', 's1'), { is_system: true, mes: 'A note.' }, user('Hi there.')];
+    app.messages = [assistant('', 's1'), systemMessage(), user('Hi there.')];
     sendEvent(handle.api, app, app.messages);
     assert.equal(inline.when({ index: 0 }), true);
     assert.equal(toggle.when({ index: 2 }), true);

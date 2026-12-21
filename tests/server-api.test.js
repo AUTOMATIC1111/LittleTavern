@@ -7,6 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServerPool, spawnServerProcess, startServer } from './support/server-process.js';
 import { isLoopbackAddress } from '../lib/identity.js';
+import { messageDisplayText } from '../public/message-view.js';
+import { messageFixture, textSegment,
+  textMessageFixture
+} from './support/message-fixtures.js';
 import { makeZip } from './support/zip.js';
 
 async function allowProfileCreation(server) {
@@ -771,7 +775,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
       cookie: user.cookie,
       body: {
         name: 'data chat',
-        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi.', extra: {} }]
+        messages: [textMessageFixture('Hi.', { name: 'Reader', role: 'user' })]
       }
     });
     assert.equal(chat.status, 201);
@@ -804,7 +808,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
 
     const messages = await api(server, chatPath, { cookie: user.cookie });
     assert.equal(messages.json.messages.length, 1);
-    assert.equal(messages.json.messages[0].mes, 'Hi.');
+    assert.equal(messageDisplayText(messages.json.messages[0]), 'Hi.');
 
     const renamed = await api(server, chatPath, {
       method: 'PATCH',
@@ -822,7 +826,7 @@ test('stores chat data beside the chat without rewriting messages', async () => 
       body: {
         name: 'imported data chat',
         header: { chat_metadata: {} },
-        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Imported.', extra: {} }],
+        messages: [textMessageFixture('Imported.', { name: 'Reader', role: 'user' })],
         data: { authorsNote: { text: 'Imported rule.' } }
       }
     });
@@ -854,7 +858,7 @@ test('merges per-chat extension data by key without clobbering other keys', asyn
       cookie: user.cookie,
       body: {
         name: 'merge chat',
-        messages: [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi.', extra: {} }]
+        messages: [textMessageFixture('Hi.', { name: 'Reader', role: 'user' })]
       }
     });
     assert.equal(chat.status, 201);
@@ -938,7 +942,7 @@ test('lists and saves group chats through the owner, then archives and purges th
     const chat = await api(server, base, {
       method: 'POST',
       cookie: user.cookie,
-      body: { name: 'group chat', messages: [{ name: 'Alice Group', is_user: false, mes: 'Hello.' }] }
+      body: { name: 'group chat', messages: [textMessageFixture('Hello.', { speaker: { name: 'Alice Group' } })] }
     });
     assert.equal(chat.status, 201);
 
@@ -979,7 +983,7 @@ test('lists and saves group chats through the owner, then archives and purges th
     const groupView = await api(server, ownerChatPath, { cookie: user.cookie });
     assert.equal(groupView.status, 200);
     assert.equal(groupView.json.messages.length, 1);
-    assert.equal(groupView.json.messages[0].mes, 'Hello.');
+    assert.equal(messageDisplayText(groupView.json.messages[0]), 'Hello.');
     assert.equal(groupView.json.group.characters.length, 3);
 
     const savedThroughOwner = await api(server, ownerChatPath, {
@@ -987,14 +991,14 @@ test('lists and saves group chats through the owner, then archives and purges th
       cookie: user.cookie,
       body: {
         header: groupView.json.header,
-        messages: [...groupView.json.messages, { name: 'Bob Group', is_user: false, mes: 'Hi.' }],
+        messages: [...groupView.json.messages, messageFixture({ swipes: [{ speaker: { name: 'Bob Group' }, rounds: [{ segments: [textSegment('Hi.')] }] }] })],
         expectedRevision: groupView.json.revision
       }
     });
     assert.equal(savedThroughOwner.status, 200);
     const primary = await api(server, ownerChatPath, { cookie: user.cookie });
     assert.equal(primary.json.messages.length, 2);
-    assert.equal(primary.json.messages[1].mes, 'Hi.');
+    assert.equal(messageDisplayText(primary.json.messages[1]), 'Hi.');
 
     const savedData = await api(server, `${ownerChatPath}/data`, {
       method: 'PUT',
@@ -1059,7 +1063,7 @@ test('lists and saves group chats through the owner, then archives and purges th
     const archivedView = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}`, { cookie: user.cookie });
     assert.equal(archivedView.status, 200);
     assert.equal(archivedView.json.archived, true);
-    assert.deepEqual(archivedView.json.messages.map(message => message.mes), ['Hello.', 'Hi.']);
+    assert.deepEqual(archivedView.json.messages.map(message => messageDisplayText(message)), ['Hello.', 'Hi.']);
     assert.equal(archivedView.json.header.chat_metadata.group.characters.length, 2);
 
     const restored = await api(server, `/api/characters/${aliceId}/archived-chats/${encodeURIComponent('group chat')}/restore`, {
@@ -1324,29 +1328,32 @@ test('applies index chat operations through the API', async () => {
       body: {
         name: 'patch chat',
         messages: [
-          { name: 'Reader', is_user: true, is_system: false, mes: 'One.', extra: {} },
-          { name: 'Writer', is_user: false, is_system: false, mes: 'Two.', extra: {} },
-          { name: 'Reader', is_user: true, is_system: false, mes: 'Three.', extra: {} }
+          textMessageFixture('One.', { name: 'Reader', role: 'user' }),
+          textMessageFixture('Two.', { speaker: { name: 'Writer' } }),
+          textMessageFixture('Three.', { name: 'Reader', role: 'user' })
         ]
       }
     });
     assert.equal(chat.status, 201);
     const chatPath = `${base}/${encodeURIComponent('patch chat')}`;
 
+    const before = await api(server, chatPath, { cookie: user.cookie });
+    const changed = structuredClone(before.json.messages[1]);
+    changed.swipes[0].rounds[0].segments[0].raw = 'Two changed.';
     const patched = await api(server, chatPath, {
       method: 'PUT',
       cookie: user.cookie,
       body: {
-        header: chat.json.chat.header,
-        expectedRevision: chat.json.chat.revision,
+        header: before.json.header,
+        expectedRevision: before.json.revision,
         baseCount: 3,
-        ops: [{ index: 1, delete: 1, insert: [{ name: 'Writer', is_user: false, is_system: false, mes: 'Two changed.', extra: {} }] }]
+        ops: [{ index: 1, delete: 1, insert: [changed] }]
       }
     });
     assert.equal(patched.status, 200);
 
     const loaded = await api(server, chatPath, { cookie: user.cookie });
-    assert.deepEqual(loaded.json.messages.map(message => message.mes), ['One.', 'Two changed.', 'Three.']);
+    assert.deepEqual(loaded.json.messages.map(message => messageDisplayText(message)), ['One.', 'Two changed.', 'Three.']);
 
     const invalid = await api(server, chatPath, {
       method: 'PUT',

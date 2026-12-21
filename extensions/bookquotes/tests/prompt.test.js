@@ -1,3 +1,4 @@
+import { textMessageFixture } from '../../../tests/support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
@@ -15,7 +16,7 @@ test('inserts the style instruction at the top and the passages before the input
   app.providers = [{ id: 'test', merge: { adjacent: 'keep', system: 'keep' } }];
   app.activeProviderId = 'test';
   app.contextDoc = createDefaultContext();
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [textMessageFixture('Hi', { name: 'Reader', role: 'user' })];
   env.route('GET', '/api/extensions/bookquotes/authors', () => ({
     root: 'B:/books',
     authors: [{ name: 'Stephen King', books: 2 }]
@@ -92,7 +93,10 @@ test('reuses the recorded passage block when inspecting a finished message', asy
     });
     assert.equal(finalized.extra.bookquotes.text, rendered);
 
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'A reply.', extra: finalized.extra }];
+    app.messages = [textMessageFixture('A reply.', {
+      speaker: { name: 'Iris' },
+      swipeExtensions: { bookquotes: finalized.extra.bookquotes }
+    })];
     const context = await app.extensionBuildMessageContext(0);
     assert.ok(context.messages.some(message => message.content === rendered));
     assert.ok(context.messages.some(message => message.content === DEFAULT_INSTRUCTION));

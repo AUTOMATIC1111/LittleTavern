@@ -2,20 +2,12 @@ export function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function deepEqual(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
+export function cloneJson(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
-export function reasoningOf(message) {
-  const extra = message?.extra;
-  if (!extra) return '';
-  if (typeof extra.reasoning === 'string') return extra.reasoning;
-  if (typeof extra.reasoning_content === 'string') return extra.reasoning_content;
-  const parts = Array.isArray(extra.parts) ? extra.parts : [];
-  return parts
-    .filter(part => part?.type === 'reasoning' && typeof part.text === 'string')
-    .map(part => part.text)
-    .join('\n\n');
+export function deepEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 export function moveItem(list, from, to) {

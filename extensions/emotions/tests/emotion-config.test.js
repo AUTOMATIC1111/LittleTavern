@@ -4,12 +4,11 @@ import {
   DEFAULT_EMOTIONS_TEXT,
   composeEmotionPrompt,
   emotionEventsFromText,
-  emotionFromMessage,
   emotionFromParts,
   emotionFromText,
   emotionLabelList,
   parseEmotionConfig
-} from '../config.js';
+} from '../../../public/emotion-config.js';
 import { generateMissingEmotions } from '../generation.js';
 
 test('parses the default emotion list and custom lines', () => {
@@ -60,20 +59,6 @@ test('reads the last emotion tag from text and parts', () => {
     { type: 'text', text: 'Hello' },
     { type: 'tool', inline: true, name: 'emotion', arguments: JSON.stringify({ emotion: 'curiosity' }) }
   ]), 'curiosity');
-
-  assert.equal(emotionFromMessage({ mes: '<emotion>joy</emotion> Hi' }), 'joy');
-  assert.equal(emotionFromMessage({
-    mes: '<emotion>joy</emotion> Hi',
-    extra: { parts: [{ type: 'text', text: '<emotion>pride</emotion> Hi' }] }
-  }), 'joy');
-  assert.equal(emotionFromMessage({
-    mes: '<emotion>joy</emotion> Hi',
-    extra: { parts: [{ type: 'text', text: 'Hi' }] }
-  }), 'joy');
-  assert.equal(emotionFromMessage({
-    mes: 'Hi',
-    extra: { parts: [{ type: 'tool', inline: true, name: 'emotion', arguments: JSON.stringify({ emotion: 'pride' }) }] }
-  }), 'pride');
 });
 
 test('attributes emotions around macro speaker tags', () => {

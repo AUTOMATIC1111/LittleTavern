@@ -4,6 +4,10 @@ import { createDefaultContext } from '../../public/context.js';
 import { bindApp } from '../../public/extension-core/services.js';
 import { createBrowserEnvironment } from './browser-environment.js';
 
+function harnessMessages(list) {
+  return Array.isArray(list) ? list : list;
+}
+
 function defineComputed(state, name, definition) {
   const getter = typeof definition === 'function' ? definition : definition.get;
   const setter = typeof definition === 'object' ? definition.set : null;
@@ -50,6 +54,17 @@ function installWatchers(state) {
 export function createAppHarness(options = {}) {
   const environment = options.environment || createBrowserEnvironment(options.environmentOptions || {});
   const state = reactive(appOptions.data.call(null));
+  const messageStore = reactive({ value: harnessMessages(state.messages) });
+  Object.defineProperty(state, 'messages', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      return messageStore.value;
+    },
+    set(value) {
+      messageStore.value = harnessMessages(value);
+    }
+  });
   state.contextDoc = createDefaultContext();
   defineComputedProperties(state);
   defineMethods(state);

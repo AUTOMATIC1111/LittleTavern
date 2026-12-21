@@ -127,7 +127,7 @@ test('the model catalog leaves playback behavior out of category headers', () =>
 test('reads and writes attached card sounds in extension fields', () => {
   const extensions = {
     little_tavern: { persona: true },
-    strudel: {
+    little_tavern_strudel: {
       extra: 1,
       sounds: [
         { title: 'Bell; music=1', code: 's("bell")' },
@@ -159,7 +159,9 @@ test('reads and writes attached card sounds in extension fields', () => {
     little_tavern_strudel: { extra: 1 }
   });
 
-  assert.deepEqual(writeCardSounds({ strudel: { sounds: [{ title: 'Rain', code: 's("rain")' }] } }, []), {});
+  assert.deepEqual(writeCardSounds({ strudel: { sounds: [{ title: 'Rain', code: 's("rain")' }] } }, []), {
+    strudel: { sounds: [{ title: 'Rain', code: 's("rain")' }] }
+  });
 });
 
 test('normalizes card sound defaults and per-card overrides', () => {

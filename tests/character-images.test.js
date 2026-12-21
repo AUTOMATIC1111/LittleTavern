@@ -1,3 +1,14 @@
+import {
+  imageFixture,
+  messageFixture,
+  roundFixture,
+  swipeFixture,
+  textSegment,
+  textMessageFixture
+} from './support/message-fixtures.js';
+import { encodeChatV2 } from '../public/chat-codec.js';
+
+const serializeChatV2 = chat => encodeChatV2(chat).text;
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -81,15 +92,20 @@ test('prunes deleted chat images that no remaining chat references', async () =>
   const directory = path.join(root, 'users', user.handle, 'characters', character.id, 'images');
   const chats = path.join(root, 'users', user.handle, 'characters', character.id, 'chats');
   await fs.mkdir(chats, { recursive: true });
-  await fs.writeFile(path.join(chats, 'kept chat.jsonl'), `${JSON.stringify({
-    name: 'Iris',
-    mes: 'Kept image.',
-    extra: { images: [{ id: kept.id, path: kept.path }] }
-  })}\n`, 'utf8');
-  await fs.writeFile(path.join(chats, 'mention chat.jsonl'), `${JSON.stringify({
-    name: 'Iris',
-    mes: `This line mentions ${mentioned.id} without attaching it.`
-  })}\n`, 'utf8');
+  await fs.writeFile(path.join(chats, 'kept chat.jsonl'), serializeChatV2({
+    header: { chat_metadata: {} },
+    messages: [messageFixture({
+      swipes: [swipeFixture({
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Kept image.')] })],
+        images: [imageFixture({ id: kept.id, path: kept.path })]
+      })]
+    })]
+  }), 'utf8');
+  await fs.writeFile(path.join(chats, 'mention chat.jsonl'), serializeChatV2({
+    header: { chat_metadata: {} },
+    messages: [textMessageFixture(`This line mentions ${mentioned.id} without attaching it.`, { speaker: { name: 'Iris' } })]
+  }), 'utf8');
 
   const pruned = await images.pruneCharacterImages(user, character.id, [kept.id, removed.id, mentioned.id]);
   assert.deepEqual(pruned.deleted.sort(), [removed.id, mentioned.id].sort());
@@ -107,11 +123,16 @@ test('keeps images referenced by another chat in the same character directory', 
   const chats = path.join(root, 'users', user.handle, 'characters', character.id, 'chats');
   const branch = path.join(chats, 'branch.jsonl');
   await fs.mkdir(chats, { recursive: true });
-  await fs.writeFile(branch, `${JSON.stringify({
-    name: 'Iris',
-    mes: 'Branch image.',
-    extra: { images: [{ id: saved.id, path: saved.path }] }
-  })}\n`, 'utf8');
+  await fs.writeFile(branch, serializeChatV2({
+    header: { chat_metadata: {} },
+    messages: [messageFixture({
+      swipes: [swipeFixture({
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Branch image.')] })],
+        images: [imageFixture({ id: saved.id, path: saved.path })]
+      })]
+    })]
+  }), 'utf8');
 
   const kept = await images.deleteCharacterImage(user, character.id, saved.id);
   assert.equal(kept.deleted, saved.id);
@@ -119,7 +140,10 @@ test('keeps images referenced by another chat in the same character directory', 
   assert.deepEqual((await fs.readdir(directory)), [`${saved.id}.png`]);
   assert.deepEqual((await images.readCharacterImage(user, character.id, `${saved.id}.png`)).data, png);
 
-  await fs.writeFile(branch, '{"name":"Iris","mes":"No image."}\n', 'utf8');
+  await fs.writeFile(branch, serializeChatV2({
+    header: { chat_metadata: {} },
+    messages: [textMessageFixture('No image.', { speaker: { name: 'Iris' } })]
+  }), 'utf8');
   const removed = await images.deleteCharacterImage(user, character.id, saved.id);
   assert.equal(removed.deleted, saved.id);
   assert.equal(removed.found, true);

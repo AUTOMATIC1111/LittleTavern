@@ -1,21 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyLegacyUiSettings,
   characterListStorageKey,
   chatDraftsStorageKey,
   clearCharacterChatDrafts,
   clearLastChat,
-  clearLegacyUiSettings,
   lastChatStorageKey,
   panelStorageKey,
   readCharacterListPrefs,
   readChatDraft,
   readLastChat,
-  readLegacyUiSettings,
   readPanelState,
   renameChatDraft,
-  uiSettingsStorageKey,
   writeCharacterListPrefs,
   writeChatDraft,
   writeLastChat,
@@ -46,7 +42,6 @@ test('builds per-user storage keys', () => {
   assert.equal(panelStorageKey(user), 'little-tavern:panels:u1');
   assert.equal(characterListStorageKey(user), 'little-tavern:characters:u1');
   assert.equal(lastChatStorageKey(user), 'little-tavern:last-chat:u1');
-  assert.equal(uiSettingsStorageKey(user), 'little-tavern:ui:u1');
   assert.equal(chatDraftsStorageKey(user), 'little-tavern:drafts:u1');
   assert.equal(panelStorageKey(null), '');
   assert.equal(chatDraftsStorageKey(null), '');
@@ -141,27 +136,4 @@ test('ignores malformed chat draft storage', () => {
   assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
   storage.setItem('little-tavern:drafts:u1', JSON.stringify({ iris: { tavern: 7 } }));
   assert.equal(readChatDraft(storage, user, 'iris', 'tavern'), '');
-});
-
-test('applies legacy UI settings with clamping', () => {
-  const storage = new MemoryStorage();
-  const legacy = {
-    fontScale: 0.1,
-    autoLoadLastChat: false,
-    allowImages: false,
-    hideMessageButtons: false,
-    customCss: 'body {}',
-    ignored: true
-  };
-  storage.setItem('little-tavern:ui:u1', JSON.stringify(legacy));
-  assert.deepEqual(readLegacyUiSettings(storage, user), legacy);
-
-  const applied = applyLegacyUiSettings({ fontScale: 1 }, legacy);
-  assert.equal(applied.fontScale, 0.8);
-  assert.equal(applied.autoLoadLastChat, false);
-  assert.equal(applied.customCss, 'body {}');
-  assert.equal('ignored' in applied, false);
-
-  clearLegacyUiSettings(storage, user);
-  assert.equal(storage.getItem('little-tavern:ui:u1'), null);
 });

@@ -5,6 +5,8 @@ import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { composerPlaceholders } from '../../../public/extension-core/registry.js';
 import { registeredTools } from '../../../public/extension-core/tools.js';
+import { messageFixture, userMessageFixture } from '../../../tests/support/message-fixtures.js';
+import { textSegment, inlineExecutionFixture } from '../../../tests/support/message-fixtures.js';
 
 function toolPart(placeholder, extra = {}) {
   return {
@@ -21,14 +23,23 @@ function toolPart(placeholder, extra = {}) {
 }
 
 function assistant(parts) {
-  return {
+  const segment = textSegment('Text text text.');
+  return messageFixture({
     name: 'Narrator',
-    is_user: false,
-    is_system: false,
-    send_date: 's1',
-    mes: 'Text.',
-    extra: { parts: [{ type: 'text', text: 'Text.', blocks: [], draft: '' }, ...parts] }
-  };
+    swipes: [{
+      createdAt: 's1',
+      rounds: [{
+        segments: [segment],
+        inlineExecutions: parts.map((part, index) => inlineExecutionFixture({
+          name: part.name,
+          arguments: JSON.parse(part.arguments),
+          anchor: { start: { segmentId: segment.id, offset: index }, end: { segmentId: segment.id, offset: index + 1 } },
+          stripFromDisplay: false,
+          ...(part.error ? { status: 'error', error: part.error } : {})
+        }))
+      }]
+    }]
+  });
 }
 
 test('registers a composer placeholder provider and tool', async () => {
@@ -59,7 +70,7 @@ test('applies the placeholder from the last assistant message', async () => {
 
     harness.app.messages = [
       assistant([toolPart('Old turn')]),
-      { name: 'Reader', is_user: true, is_system: false, send_date: 's2', mes: 'Hi.', extra: {} }
+      userMessageFixture('Hi.', { name: 'Reader', createdAt: 's2' })
     ];
     assert.equal(harness.app.composerPlaceholder, 'Message...');
   } finally {

@@ -9,10 +9,13 @@ import {
   anchorItems,
   contextBlocks,
   contextPrompts,
-  settingsPanels,
-  swipeExtraKeys
+  settingsPanels
 } from '../../../public/extension-core/registry.js';
-import { parseInlineSuggestions, parseStandaloneSuggestions, stripSuggestions } from '../suggestions.js';
+import { messageDisplayText, swipeExtensionValue } from '../../../public/message-view.js';
+import { messageFixture, roundFixture, swipeFixture, textSegment,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
+import { parseGeneratedSuggestions, parseInlineSuggestions, parseStandaloneSuggestions, stripSuggestions } from '../suggestions.js';
 
 test('parses inline suggestions and removes the tagged block', () => {
   const text = 'Hello there.\n\n<suggestions>\n- tell him to shut up\n2. search for the hidden entrance\n"pack your things"\n</suggestions>';
@@ -28,6 +31,19 @@ test('parses inline suggestions and removes the tagged block', () => {
   assert.equal(missing.cleaned, 'Just a reply.');
 });
 
+test('parses suggestions split across continuation output without restoring completed prefix tags', () => {
+  const completedPrefix = 'Hello.<suggestions>\n- old\n</suggestions> more ';
+  const ignored = parseGeneratedSuggestions(`${completedPrefix}tail`, 'tail');
+  assert.equal(ignored.found, false);
+  assert.deepEqual(ignored.suggestions, []);
+
+  const openPrefix = 'Hello.\n<suggestions>\n- run';
+  const generated = '\n- hide\n</suggestions>';
+  const parsed = parseGeneratedSuggestions(`${openPrefix}${generated}`, generated);
+  assert.equal(parsed.found, true);
+  assert.deepEqual(parsed.suggestions, ['run', 'hide']);
+});
+
 test('accepts every suggestion the model returns', () => {
   const lines = Array.from({ length: 12 }, (_, index) => `- direction ${index + 1}`).join('\n');
   assert.deepEqual(parseStandaloneSuggestions(lines), Array.from({ length: 12 }, (_, index) => `direction ${index + 1}`));
@@ -39,8 +55,8 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} },
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }
+    textMessageFixture('Hi', { name: 'Reader', role: 'user' }),
+    textMessageFixture('Hello.', { speaker: { name: 'Iris' } })
   ];
   const handle = await setupExtension(harness, 'autosuggest', { name: 'Autosuggest' });
 
@@ -59,7 +75,7 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(anchorItems[0].when({ message: app.messages[1], index: 1 }), true);
     assert.equal(anchorItems[0].when({ message: app.messages[0], index: 0 }), false);
 
-    app.messages.push({ name: 'Reader', is_user: true, is_system: false, mes: 'Again', extra: {} });
+    app.messages.push(textMessageFixture('Again', { name: 'Reader', role: 'user' }));
     handle.api.events.emit('messagesChanged', {
       source: 'user-message',
       messages: app.messages,
@@ -68,7 +84,6 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(anchorItems[0].when({ message: app.messages[1], index: 1 }), false);
     assert.equal(actionButtons[0].when({ message: app.messages[1], index: 1, area: 'message' }), true);
 
-    assert.equal(swipeExtraKeys.has('autosuggest'), true);
     assert.equal(settingsPanels[0].id, 'extension:autosuggest');
     assert.deepEqual(settingsPanels[0].fields.map(field => field.path), ['autoRequest', 'count', 'clickAction', 'showSeparateReasoning']);
     const stored = settingsPanels[0].settings.applied;
@@ -134,17 +149,7 @@ test('stores inline suggestions and strips the tag from the swipe', async () => 
 </suggestions>`;
     handle.api.events.emit('generationStarted', { targetIndex: null, continuation: false });
     handle.api.events.emit('streamDelta', { text: tagged });
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      send_date: 'now',
-      mes: tagged,
-      extra: {},
-      swipes: [tagged],
-      swipe_id: 0,
-      swipe_info: [{ extra: {} }]
-    }];
+    app.messages = [textMessageFixture(tagged, { speaker: { name: 'Iris' }, createdAt: 'now' })];
     handle.api.events.emit('messagesChanged', {
       source: 'assistant-message',
       messages: app.messages,
@@ -154,10 +159,57 @@ test('stores inline suggestions and strips the tag from the swipe', async () => 
     await harness.settle();
     await harness.settle();
 
-    assert.equal(app.messages[0].mes, 'Hello there.');
-    assert.deepEqual([...app.messages[0].extra.autosuggest], ['run', 'hide']);
-    assert.deepEqual([...app.messages[0].swipes], ['Hello there.']);
-    assert.deepEqual([...app.messages[0].swipe_info[0].extra.autosuggest], ['run', 'hide']);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello there.');
+    assert.deepEqual(swipeExtensionValue(app.messages[0], 'autosuggest'), ['run', 'hide']);
+    assert.equal(app.messages[0].swipes[0].rounds[0].segments.map(segment => segment.raw).join(''), 'Hello there.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('drops legacy suggestion tags and keeps hidden message tags', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const raw = '<emotion>joy</emotion>Hello.<suggestions>\n- run\n</suggestions>';
+  const emotionEnd = raw.indexOf('</emotion>') + '</emotion>'.length;
+  app.messages = [messageFixture({
+    swipes: [swipeFixture({
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [roundFixture({
+        segments: [textSegment(raw, { id: 'seg_fallback' })],
+        inlineExecutions: [{
+          id: 'ie_fallback_emotion',
+          name: 'emotion',
+          arguments: { emotion: 'joy' },
+          anchor: { start: { segmentId: 'seg_fallback', offset: 0 }, end: { segmentId: 'seg_fallback', offset: emotionEnd } },
+          stripFromDisplay: true,
+          stripFromHistory: true
+        }]
+      })]
+    })]
+  })];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoRequest: false }
+  });
+  try {
+    handle.api.events.emit('generationStarted', { targetIndex: 0, continuation: false });
+    handle.api.events.emit('messagesChanged', {
+      source: 'assistant-message',
+      messages: app.messages,
+      chat: app.chatInfo()
+    });
+    handle.api.events.emit('generationFinished', { chat: app.chatInfo() });
+    await harness.settle();
+    await harness.settle();
+
+    const swipe = app.messages[0].swipes[0];
+    assert.equal(swipe.rounds[0].segments.map(segment => segment.raw).join(''), '<emotion>joy</emotion>Hello.');
+    assert.deepEqual(swipe.extensions.autosuggest, ['run']);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello.');
   } finally {
     await handle.close();
     await harness.dispose();
@@ -174,17 +226,7 @@ test('skips suggestions when the generation was stopped', async () => {
 - run
 - hide
 </suggestions>`;
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    send_date: 'now',
-    mes: tagged,
-    extra: {},
-    swipes: [tagged],
-    swipe_id: 0,
-    swipe_info: [{ extra: {} }]
-  }];
+  app.messages = [textMessageFixture(tagged, { speaker: { name: 'Iris' }, createdAt: 'now' })];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
     storage: { autoRequest: false }
@@ -201,8 +243,8 @@ test('skips suggestions when the generation was stopped', async () => {
     await harness.settle();
     await harness.settle();
 
-    assert.equal(app.messages[0].mes, tagged);
-    assert.equal(app.messages[0].extra.autosuggest, undefined);
+    assert.equal(messageDisplayText(app.messages[0]), tagged);
+    assert.equal(swipeExtensionValue(app.messages[0], 'autosuggest'), undefined);
     assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
     assert.equal(harness.requests('POST', '/api/generate').length, 0);
   } finally {
@@ -245,6 +287,39 @@ test('emits composerChanged when the draft changes', async () => {
   }
 });
 
+test('dismisses suggestions from the message pill area', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const message = messageFixture({
+    id: 'msg_dismiss',
+    swipes: [swipeFixture({
+      id: 'sw_dismiss',
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_dismiss' })] })],
+      extensions: { autosuggest: ['run', 'hide'] }
+    })]
+  });
+  app.messages = [message];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoRequest: false }
+  });
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages, chat: app.chatInfo() });
+    const pills = anchorItems.find(item => item.id === 'autosuggest.pills').component;
+    assert.match(pills.template, /Dismiss suggestions/);
+    await pills.methods.dismiss.call({ index: 0, disabled: false });
+    await harness.settle();
+    assert.equal(swipeExtensionValue(app.messages[0], 'autosuggest'), undefined);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('leaves replies without suggestions alone when automatic requests are off', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
@@ -254,7 +329,7 @@ test('leaves replies without suggestions alone when automatic requests are off',
   ]));
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [textMessageFixture('Hi', { name: 'Reader', role: 'user' })];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
     storage: { autoRequest: false }
@@ -265,8 +340,8 @@ test('leaves replies without suggestions alone when automatic requests are off',
     await harness.settle();
 
     assert.equal(harness.requests('POST', '/api/generate').length, 1);
-    assert.equal(app.messages.at(-1).mes, 'Hello.');
-    assert.equal(app.messages.at(-1).extra.autosuggest, undefined);
+    assert.equal(messageDisplayText(app.messages.at(-1)), 'Hello.');
+    assert.equal(swipeExtensionValue(app.messages.at(-1), 'autosuggest'), undefined);
   } finally {
     await handle.close();
     await harness.dispose();
@@ -292,7 +367,7 @@ test('waits for separate suggestions before later generationFinished hooks', asy
   });
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
-  app.messages = [{ name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} }];
+  app.messages = [textMessageFixture('Hi', { name: 'Reader', role: 'user' })];
   const handle = await setupExtension(harness, 'autosuggest', {
     name: 'Autosuggest',
     storage: { autoRequest: true }
@@ -301,8 +376,8 @@ test('waits for separate suggestions before later generationFinished hooks', asy
   const off = handle.api.events.on('generationFinished', () => {
     const last = app.messages[app.messages.length - 1];
     observed = {
-      mes: last?.mes,
-      suggestions: last?.extra?.autosuggest,
+      text: messageDisplayText(last),
+      suggestions: swipeExtensionValue(last, 'autosuggest'),
       busy: handle.api.activity.isBusy()
     };
   });
@@ -312,7 +387,7 @@ test('waits for separate suggestions before later generationFinished hooks', asy
     await harness.settle();
 
     assert.equal(round, 2);
-    assert.equal(observed.mes, 'Hello.');
+    assert.equal(observed.text, 'Hello.');
     assert.deepEqual([...observed.suggestions], ['run', 'hide']);
     assert.equal(observed.busy, false);
   } finally {

@@ -1,3 +1,4 @@
+import { messageDisplayText } from './round-text.js';
 import { approximateTokenCount } from './tokenize.js';
 
 const DEFAULT_SCAN_DEPTH = 4;
@@ -81,8 +82,8 @@ function depthOf(entry) {
 }
 
 function messageText(message) {
-  if (!message || message.is_system) return '';
-  return typeof message.mes === 'string' ? message.mes : '';
+  if (!message || message.role === 'system') return '';
+  return messageDisplayText(message);
 }
 
 function keyMatches(haystack, key, caseSensitive) {

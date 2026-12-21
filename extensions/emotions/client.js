@@ -1,15 +1,23 @@
 import { markRaw, reactive, shallowRef } from 'vue';
 import {
+  activeSwipeOf,
+  messageIsHidden,
+  messageIsSystem,
+  messageIsUser,
+  messageRawText,
+  swipeExtensionValue
+} from '@tavern/message-view';
+import {
   DEFAULT_EMOTIONS_TEXT,
   emotionEventsFromText,
-  emotionFromMessage,
   emotionFromParts,
+  emotionFromText,
   emotionLabelList,
   normalizeEmotionLabel,
   parseEmotionConfig,
-  speakerMacroName,
-  stripEmotionTags
-} from './config.js';
+  registerEmotionLabelSource,
+  speakerMacroName
+} from '@tavern/emotion-config';
 import { generateMissingEmotions } from './generation.js';
 
 const ROUTE = '/api/extensions/emotions';
@@ -87,8 +95,33 @@ function emotionLabelsWithImages(chat, emotionsText) {
     .map(item => item.label);
 }
 
+function emotionStateList(message) {
+  const stored = swipeExtensionValue(message, 'emotions');
+  return Array.isArray(stored) ? stored : null;
+}
+
+function emotionFromMessage(message) {
+  if (!message) return '';
+  const fromText = emotionFromText(messageRawText(message));
+  if (fromText) return fromText;
+  const stored = swipeExtensionValue(message, 'emotions');
+  if (!Array.isArray(stored)) return '';
+  let found = '';
+  for (const item of stored) {
+    const label = normalizeEmotionLabel(item?.label);
+    if (label) found = label;
+  }
+  return found;
+}
+
+function canonicalSpeaker(message) {
+  const swipe = activeSwipeOf(message);
+  if (swipe?.speaker && typeof swipe.speaker === 'object') return swipe.speaker;
+  return message?.name ? { name: message.name } : null;
+}
+
 function storedEmotionEvents(message) {
-  const stored = Array.isArray(message?.extra?.emotions) ? message.extra.emotions : null;
+  const stored = emotionStateList(message);
   if (!stored || stored.length === 0) return null;
   const events = [];
   const speakers = [];
@@ -103,7 +136,7 @@ function storedEmotionEvents(message) {
 }
 
 function storedEmotionForSpeaker(message, speakerId) {
-  const stored = Array.isArray(message?.extra?.emotions) ? message.extra.emotions : null;
+  const stored = emotionStateList(message);
   if (!stored || !speakerId) return '';
   let found = '';
   for (const item of stored) {
@@ -117,7 +150,7 @@ function storedEmotionForSpeaker(message, speakerId) {
 function messageEmotionEvents(message, fallbackSpeakerId, byName) {
   const stored = storedEmotionEvents(message);
   if (stored) return stored;
-  const text = String(message?.mes ?? '');
+  const text = messageRawText(message);
   const pattern = /<(speaker|emotion)>\s*([^<]*?)\s*<\/\1>/gi;
   let speakerId = fallbackSpeakerId;
   let lastSpeakerId = fallbackSpeakerId;
@@ -171,8 +204,11 @@ function emotionTimeline(chat, messages, excludeIndex = null) {
   for (let index = 0; index < messages.length; index += 1) {
     if (index === excludeIndex) continue;
     const message = messages[index];
-    if (!message || message.is_user || message.is_system || message.extra?.ghosted === true) continue;
-    const fallbackId = message.extra?.speaker?.id || byName.get(message.name) || chat?.characterId;
+    if (!message) continue;
+    if (messageIsUser(message) || messageIsSystem(message) || messageIsHidden(message)) continue;
+    const speaker = canonicalSpeaker(message);
+    const speakerName = speaker?.name || message.name;
+    const fallbackId = speaker?.id || byName.get(speakerName) || chat?.characterId;
     if (!fallbackId) continue;
     const parsed = messageEmotionEvents(message, fallbackId, byName);
     for (const event of parsed.events) lastByCharacter.set(event.speakerId, event.label);
@@ -193,10 +229,8 @@ function emotionTimeline(chat, messages, excludeIndex = null) {
 function emotionLabelForMessage(context) {
   const source = context?.segment || context?.message;
   if (!source || typeof source !== 'object') return '';
-  const parts = Array.isArray(context?.segment?.parts)
-    ? context.segment.parts
-    : (Array.isArray(context?.message?.extra?.parts) ? context.message.extra.parts : null);
-  const mes = context?.message?.mes;
+  const parts = Array.isArray(context?.segment?.parts) ? context.segment.parts : null;
+  const mes = messageRawText(context?.message);
   const characterId = context?.characterId || '';
   const speakerId = context?.speaker?.id || '';
   const index = context?.index;
@@ -391,33 +425,32 @@ function randomSeed() {
 }
 
 function finalizeEmotionMessage({ text, parts, speaker, chat }) {
-  const events = emotionEventsFromText(text, {
+  let events = emotionEventsFromText(text, {
     characterId: chat?.characterId,
     characterName: chat?.characterName,
     characters: chat?.characters,
     speaker
   });
-  const cleaned = [];
-  for (const part of Array.isArray(parts) ? parts : []) {
-    if (part?.type === 'tool' && part.inline === true && part.name === 'emotion') continue;
-    if (part?.type === 'text') {
-      const value = stripEmotionTags(part.text);
-      const last = cleaned[cleaned.length - 1];
-      if (last?.type === 'text') last.text += value;
-      else if (value) cleaned.push({ ...part, text: value });
-      continue;
+  if (events.length === 0) {
+    const fallbackId = speaker?.id || chat?.characterId || '';
+    const fallbackName = speaker?.name || chat?.characterName || '';
+    for (const part of Array.isArray(parts) ? parts : []) {
+      if (part?.type !== 'tool' || part.name !== 'emotion') continue;
+      let args = null;
+      try {
+        args = JSON.parse(typeof part.arguments === 'string' ? (part.arguments || '{}') : JSON.stringify(part.arguments || {}));
+      } catch {
+        args = null;
+      }
+      const label = normalizeEmotionLabel(args?.emotion ?? args?.label ?? args?.name);
+      if (!label || !fallbackId) continue;
+      events = [...events, { id: fallbackId, name: fallbackName, label }];
     }
-    cleaned.push(part);
   }
-  const visible = cleaned
-    .filter(part => part.type === 'text')
-    .map(part => part.text)
-    .join('')
-    .trim();
   return {
-    text: visible,
-    parts: cleaned,
-    extra: { emotions: events.length > 0 ? events : undefined }
+    extra: {
+      emotions: events.length > 0 ? events.map(event => ({ ...event, source: 'generated' })) : undefined
+    }
   };
 }
 
@@ -1127,9 +1160,24 @@ export async function setup(extensionApi, extension) {
     return labels.length > 0;
   };
 
+  const disposeEmotionLabels = registerEmotionLabelSource(async characterId => {
+    const labels = parseEmotionConfig(settingsDraft.applied.emotionsText).map(item => item.label);
+    if (!characterId) return labels;
+    const data = await requestJson(`/state?character=${encodeURIComponent(characterId)}`);
+    for (const image of Array.isArray(data?.images) ? data.images : []) {
+      const label = normalizeEmotionLabel(image?.label);
+      if (label) labels.push(label);
+    }
+    return labels;
+  });
+
   const disposers = [
+    api.messages.registerExtensionState('emotions', {
+      dropOnTruncate: true,
+      executionNames: ['emotion']
+    }),
+    disposeEmotionLabels,
     api.messages.registerFinalizer(finalizeEmotionMessage),
-    api.messages.registerSwipeExtraKey('emotions'),
     api.ui.registerCharacterEditTab({
       id: 'emotions',
       label: 'Emotions',
@@ -1171,6 +1219,8 @@ export async function setup(extensionApi, extension) {
       inline: true,
       hidden: true,
       blockBreak: true,
+      stripFromDisplay: true,
+      stripFromHistory: true,
       enabledByDefault: true,
       description: 'Records the current emotion of the speaking character. Write <emotion>label</emotion> on its own line at the start of the reply, or right after the <speaker> tag in a group chat. The tag is hidden from the user and selects that character\'s portrait. Choose exactly one label from: {{getopt::emotions.labelList}}.',
       summary: 'Set the reply emotion.',

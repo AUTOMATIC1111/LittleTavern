@@ -4,6 +4,8 @@ import { createBrowserEnvironment, jsonResponse } from './support/browser-enviro
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { characterFormFromCard } from '../public/forms.js';
+import { activeSwipeOf, messageDisplayText, messageIsUser } from '../public/message-view.js';
+import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 import { on } from '../public/extension-core/events.js';
 import { bindApp } from '../public/extension-core/services.js';
 import { api } from '../public/api.js';
@@ -36,7 +38,7 @@ test('attaches and removes a message image while updating stored records', async
   const unsubscribe = on('messagesChanged', event => events.push(event.source));
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Look.', extra: {} }];
+    app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Look.')] }] }] })];
 
     const record = await app.extensionAttachImage(0, {
       base64: 'AAECAw==',
@@ -53,11 +55,12 @@ test('attaches and removes a message image while updating stored records', async
     assert.equal(record.height, 5);
     assert.equal(record.prompt, 'A rainy street at night');
     assert.equal(record.profile, 'noir');
-    assert.equal(app.messages[0].extra.images.length, 1);
-    assert.equal(app.messages[0].extra.images[0].id, 'img-1');
-    assert.equal(app.messages[0].extra.images[0].path, record.path);
-    assert.equal(app.messages[0].extra.images[0].prompt, 'A rainy street at night');
-    assert.equal(app.messages[0].extra.images[0].profile, 'noir');
+    const storedImages = activeSwipeOf(app.messages[0]).images;
+    assert.equal(storedImages.length, 1);
+    assert.equal(storedImages[0].id, 'img-1');
+    assert.equal(storedImages[0].path, record.path);
+    assert.equal(storedImages[0].prompt, 'A rainy street at night');
+    assert.equal(storedImages[0].profile, 'noir');
     assert.equal(app.serverImages.has('img-1'), true);
     assert.equal(app.persistedImages.has('img-1'), true);
     assert.match(app.messageImageSrc(record), /^data:image\/png;base64,/);
@@ -68,7 +71,7 @@ test('attaches and removes a message image while updating stored records', async
 
     await app.extensionRemoveImage(0, 'img-1');
 
-    assert.equal(app.messages[0].extra.images, undefined);
+    assert.equal(activeSwipeOf(app.messages[0]).images, undefined);
     assert.equal(app.serverImages.has('img-1'), false);
     assert.equal(app.persistedImages.has('img-1'), false);
     assert.ok(harness.request('DELETE', '/api/characters/iris/images/img-1'));
@@ -112,7 +115,7 @@ test('configures the image attach button through action button settings', async 
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Master', is_user: true, is_system: false, mes: 'Hi.', extra: {} }];
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
 
     assert.equal(app.composerActionEntries.some(item => item.id === 'core.attach-image'), true);
     assert.equal(app.composerActionEntries.some(item => item.id === 'core.regenerate'), false);
@@ -152,11 +155,11 @@ test('attaches composer images to the sent user message', async () => {
     assert.equal(replied, true);
     assert.equal(app.draftImages.length, 0);
     assert.equal(app.messages.length, 1);
-    assert.equal(app.messages[0].is_user, true);
-    assert.equal(app.messages[0].mes, '');
-    assert.equal(app.messages[0].extra.images.length, 1);
-    assert.equal(app.messages[0].extra.images[0].id, 'img-composer');
-    assert.equal(app.messages[0].extra.images[0].modelVisible, true);
+    assert.equal(messageIsUser(app.messages[0]), true);
+    assert.equal(messageDisplayText(app.messages[0]), '');
+    assert.equal(app.messages[0].attachments.images.length, 1);
+    assert.equal(app.messages[0].attachments.images[0].id, 'img-composer');
+    assert.equal(app.messages[0].attachments.images[0].modelVisible, true);
     assert.equal(app.serverImages.has('img-composer'), true);
     assert.equal(harness.requests('POST', '/api/characters/iris/images').length, 1);
   } finally {
@@ -237,7 +240,7 @@ test('restores a cached image after the chat record loses it', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Look.', extra: {} }];
+    app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Look.')] }] }] })];
     const record = await app.extensionAttachImage(0, { base64: 'AAECAw==', mime: 'image/png' });
 
     app.persistedImages = new Map();
@@ -263,7 +266,7 @@ test('rolls back an attached image when saving fails', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    const original = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Look.', extra: {} }];
+    const original = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Look.')] }] }] })];
     app.messages = original;
 
     await assert.rejects(
@@ -271,8 +274,8 @@ test('rolls back an attached image when saving fails', async () => {
       /disk full/
     );
 
-    assert.deepEqual(app.messages.map(message => message.mes), ['Look.']);
-    assert.equal(app.messages[0].extra.images, undefined);
+    assert.deepEqual(app.messages.map(messageDisplayText), ['Look.']);
+    assert.equal(activeSwipeOf(app.messages[0]).images, undefined);
     assert.equal(app.chatRevision, 'r1');
     assert.equal(app.serverImages.has('img-fail'), false);
     assert.ok(harness.request('DELETE', '/api/characters/iris/images/img-fail'));
@@ -297,22 +300,22 @@ test('keeps a removed image when saving conflicts', async () => {
   try {
     const app = prepareChat(harness);
     const record = { id: 'img-conflict', path: '/images/img-conflict' };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: 'Look.',
-      extra: { images: [record] }
-    }];
+    app.messages = [messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [{ segments: [textSegment('Look.')] }],
+        images: [record]
+      }]
+    })];
     app.persistedImages = new Map([[record.id, record]]);
     app.serverImages = new Set([record.id]);
 
     await assert.rejects(app.extensionRemoveImage(0, record.id), /Revision conflict/);
 
     assert.ok(app.chatConflict);
-    assert.equal(app.messages[0].extra.images, undefined);
+    assert.equal(activeSwipeOf(app.messages[0]).images, undefined);
     assert.equal(saved.length, 1);
-    assert.equal(saved[0].messages[0].extra.images, undefined);
+    assert.equal(saved[0].messages[0].swipes[0].images, undefined);
   } finally {
     await harness.dispose();
   }
@@ -328,7 +331,7 @@ test('caches and deletes an image removed from the chat, even if deletion fails'
   try {
     const app = prepareChat(harness);
     const record = { id: 'img-delete', path: '/images/img-delete' };
-    app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Gone.', extra: {} }];
+    app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Gone.')] }] }] })];
     app.persistedImages = new Map([[record.id, record]]);
     app.serverImages = new Set([record.id]);
 
@@ -358,25 +361,25 @@ test('toggles the fullsize and model visibility flags on a message image', async
   try {
     const app = prepareChat(harness);
     const record = { id: 'img-size', path: '/images/img-size' };
-    app.messages = [{
-      name: 'Iris',
-      is_user: false,
-      is_system: false,
-      mes: 'Look.',
-      extra: { images: [record] }
-    }];
+    app.messages = [messageFixture({
+      swipes: [{
+        speaker: { name: 'Iris' },
+        rounds: [{ segments: [textSegment('Look.')] }],
+        images: [record]
+      }]
+    })];
 
     await app.extensionSetImageFullsize(0, record.id, true, { source: 'image-fullsize' });
-    assert.equal(app.messages[0].extra.images[0].fullsize, true);
+    assert.equal(activeSwipeOf(app.messages[0]).images[0].fullsize, true);
 
     await app.extensionSetImageFullsize(0, record.id, false, { source: 'image-fullsize' });
-    assert.equal(app.messages[0].extra.images[0].fullsize, undefined);
+    assert.equal(activeSwipeOf(app.messages[0]).images[0].fullsize, undefined);
 
     await app.extensionSetImageModelVisible(0, record.id, true, { source: 'image-model-visible' });
-    assert.equal(app.messages[0].extra.images[0].modelVisible, true);
+    assert.equal(activeSwipeOf(app.messages[0]).images[0].modelVisible, true);
 
     await app.extensionSetImageModelVisible(0, record.id, false, { source: 'image-model-visible' });
-    assert.equal(app.messages[0].extra.images[0].modelVisible, undefined);
+    assert.equal(activeSwipeOf(app.messages[0]).images[0].modelVisible, undefined);
   } finally {
     await harness.dispose();
   }

@@ -21,8 +21,10 @@ import { normalizeMergeSettings } from './merge-settings.js';
 import { activateLorebooks } from './lorebook.js';
 import { authorNoteFromCard, authorNoteText, normalizeAuthorNote } from './author-note.js';
 import { coreSettingByPath } from './settings.js';
-import { generateInlineToolDefinitions, parseInlineToolCalls } from './inline-tools.js';
-import { messageCharacterSpeaker, resolveSpeaker, resolveTaggedSpeaker, sameSpeaker, speakerSegmentText, speakerSegments, speakerTag, speakerToolSchema, speakerValue, splitTextOnSpeaker } from './group-chat.js';
+import { generateInlineToolDefinitions } from './inline-tools.js';
+import { messageImageRecords } from './chat-messages.js';
+import { projectSpeakerSegment, resolveSpeaker, resolveSpeakerPart, sameSpeaker, speakerSegmentText, speakerValue, splitTextOnSpeaker, textSpeakerSegments } from './group-chat.js';
+import { resolveSwipe, projectSwipePromptParts } from './message-projections.js';
 
 export { EMPTY_CONTINUATION_PROMPT } from './context.js';
 
@@ -35,9 +37,28 @@ const LOREBOOK_FIELD_POSITIONS = {
   'lorebook.after_char': 'after_char'
 };
 
+function canonicalPromptMessage(message) {
+  const swipe = resolveSwipe(message);
+  if (!swipe) return null;
+  const projected = projectSwipePromptParts(swipe);
+  const images = messageImageRecords(message);
+  const speaker = swipe.speaker && (swipe.speaker.id || swipe.speaker.name) ? swipe.speaker : null;
+  const name = message.role === 'assistant'
+    ? (speaker?.name || message.name || '')
+    : (message.name || '');
+  return {
+    role: message.role,
+    name,
+    speaker,
+    text: projected.text,
+    parts: projected.parts,
+    images
+  };
+}
+
 function messageImageUrls(message, imageUrls) {
   if (!(imageUrls instanceof Map)) return [];
-  const images = Array.isArray(message?.extra?.images) ? message.extra.images : [];
+  const images = Array.isArray(message?.images) ? message.images : [];
   const urls = [];
   for (const image of images) {
     if (!image || image.modelVisible !== true) continue;
@@ -175,14 +196,24 @@ function pushGroupCharacters(rendered, segments, options, userName, run, block =
   segments.push({ category: 'group', text: content });
 }
 
-function messageSpeakerEntry(options, index, message) {
+function messageSpeakerEntry(options, index, message, original = null) {
   const group = groupContext(options);
-  return (message ? group?.entryFor?.(message) : null) || group?.chain?.[index] || null;
+  if (!message) return group?.chain?.[index] || null;
+  return group?.entryFor?.(message)
+    || (original ? group?.entryFor?.(original) : null)
+    || group?.chain?.[index]
+    || null;
 }
 
-function messageSpeakerName(options, index, fallback, message) {
-  const entry = messageSpeakerEntry(options, index, message);
+function messageSpeakerName(options, index, fallback, message, original = null) {
+  const entry = messageSpeakerEntry(options, index, message, original);
   return entry?.first?.name || entry?.start?.name || fallback;
+}
+
+function promptMessageSpeaker(message, participants, fallback) {
+  const name = String(message?.speaker?.name || message?.name || '').trim();
+  if (!name) return fallback;
+  return resolveSpeaker(name, participants) || fallback;
 }
 
 function substituteMessageChunk(text, currentName, options, userName, run) {
@@ -190,80 +221,29 @@ function substituteMessageChunk(text, currentName, options, userName, run) {
   const source = String(text ?? '');
   if (!group) return { text: substituteAs(source, currentName, userName, run), currentName };
   let result = '';
-  let cursor = 0;
   let name = currentName;
-  for (const call of parseInlineToolCalls(source, new Map([['speaker', speakerToolSchema]]))) {
-    result += substituteAs(source.slice(cursor, call.start), name, userName, run);
-    result += source.slice(call.start, call.end);
-    const resolved = resolveSpeaker(call.arguments?.name, group.participants);
+  for (const part of splitTextOnSpeaker(source)) {
+    if (part.type === 'text') {
+      result += substituteAs(part.text, name, userName, run);
+      continue;
+    }
+    result += source.slice(part.start, part.end);
+    const resolved = resolveSpeakerPart(part, {
+      participants: group.participants,
+      userSpeaker: options.userSpeaker,
+      userName,
+      characterSpeaker: { id: '', name }
+    });
     if (resolved?.name) name = resolved.name;
-    cursor = call.end;
   }
-  result += substituteAs(source.slice(cursor), name, userName, run);
   return { text: result, currentName: name };
 }
 
-function initialMessageSpeaker(options, index, speakerName, message) {
-  const entry = messageSpeakerEntry(options, index, message);
-  return entry?.first || entry?.start || { id: '', name: speakerName };
-}
-
-function speakerObject(value, fallback) {
-  const speaker = speakerValue(value);
-  if (speaker && typeof speaker === 'object') return speaker;
-  return { id: '', name: String(value || fallback) };
-}
-
 function userTurnEntry(message, name, userName, imageUrls, run, options = {}) {
-  const content = substituteMessageChunk(message.mes, name, options, userName, run).text;
+  const content = substituteMessageChunk(message.text, name, options, userName, run).text;
   const mapped = { role: 'user', content: promptContent(message, content, imageUrls) };
   if (options.includeNames === true) mapped.name = userName;
   return { content, message: mapped };
-}
-
-function roleMessageEntries(message, initialSpeaker, userName, options, run) {
-  const group = groupContext(options);
-  const participants = group?.participants || [];
-  const characterSpeaker = speakerObject(initialSpeaker, '');
-  const messageCharacter = messageCharacterSpeaker(message, participants, characterSpeaker);
-  const segments = speakerSegments(
-    splitTextOnSpeaker(message.mes),
-    characterSpeaker,
-    participants,
-    { userSpeaker: options.userSpeaker, userName, characterSpeaker: messageCharacter }
-  );
-  const reasoning = typeof message.extra?.reasoning === 'string' ? message.extra.reasoning.trim() : '';
-  const preserveSpeakerTags = Boolean(group && options.includeNames !== true);
-  const entries = [];
-  let lastCharacter = characterSpeaker.name || '';
-  let reasoningAttached = false;
-  for (const segment of segments) {
-    const text = speakerSegmentText(segment).trim();
-    if (!text) continue;
-    const user = segment.speaker?.user === true;
-    if (!user && segment.speaker?.name) lastCharacter = segment.speaker.name;
-    const speakerName = segment.speaker?.name || lastCharacter || '';
-    const substituted = substituteAs(text, lastCharacter || speakerName, userName, run);
-    if (!substituted.trim()) continue;
-    const content = preserveSpeakerTags && !user && segment.tagged && speakerName
-      ? `${speakerTag(speakerName)}\n${substituted}`
-      : substituted;
-    const mapped = { role: user ? 'user' : 'assistant', content };
-    if (options.includeNames === true) mapped.name = user ? userName : speakerName;
-    const reasoningText = !user && !reasoningAttached && reasoning
-      ? substituteAs(reasoning, speakerName, userName, run)
-      : '';
-    if (reasoningText) {
-      mapped.reasoning_content = reasoningText;
-      reasoningAttached = true;
-    }
-    entries.push({
-      message: mapped,
-      reasoning: reasoningText,
-      category: user ? 'user' : 'character'
-    });
-  }
-  return entries;
 }
 
 function preparedAuthorNote(note, name, userName, maxDepth, run) {
@@ -357,6 +337,18 @@ export function buildPrompt(character, userName, messages, persona, options = {}
   return buildPromptWithSegments(character, userName, messages, persona, options).messages;
 }
 
+function createHistoryResolver(character, userName, messages, options, run) {
+  const name = character?.name || 'Character';
+  return {
+    renderHistory(rendered, segments, inputIndex, imageUrls) {
+      resolveHistoryMessages(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options);
+    },
+    renderInput(rendered, segments, inputIndex, imageUrls) {
+      resolveInputMessage(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options);
+    }
+  };
+}
+
 export function buildPromptWithSegments(character, userName, messages, persona, options = {}) {
   const run = options.run instanceof MacroRun
     ? options.run
@@ -366,7 +358,13 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
       groupNames: groupMacroNames(options),
       chatSeed: options.chatSeed
     });
-  return buildLayoutPrompt(character, userName, messages, persona, options, run);
+  const history = createHistoryResolver(character, userName, messages, options, run);
+  const placement = placeLayoutPrompt(character, userName, messages, persona, options, run, history);
+  return {
+    messages: normalizeProviderMessages(placement.rendered, placement.layout, placement.merge),
+    segments: placement.segments,
+    lorebook: placement.lorebook
+  };
 }
 
 function lorebookGroups(lorebook, lorebookMessage, maxDepth) {
@@ -430,44 +428,81 @@ function lorebookGroup(groups, position, stable) {
   return groups.find(group => group.position === position && group.depth === null && group.stable === stable) || null;
 }
 
-function insertLorebookPosition(rendered, segments, groups, placed, position, deferred, run) {
-  for (const stable of [true, false]) {
-    const group = lorebookGroup(groups, position, stable);
-    if (!group || placed.has(group.key)) continue;
-    placed.add(group.key);
-    if (!stable && deferred) {
-      deferred.push(group);
-      continue;
+function createLorebookPlanner(groups, run, allowDisruptive) {
+  const placed = new Set();
+  const deferred = [];
+
+  function insertPosition(rendered, segments, position, shouldDefer) {
+    for (const stable of [true, false]) {
+      const group = lorebookGroup(groups, position, stable);
+      if (!group || placed.has(group.key)) continue;
+      placed.add(group.key);
+      if (!stable && shouldDefer) {
+        deferred.push(group);
+        continue;
+      }
+      pushLorebookGroup(rendered, segments, group, run);
     }
-    pushLorebookGroup(rendered, segments, group, run);
   }
-}
 
-function insertDepthLorebook(rendered, segments, groups, placed, run) {
-  const chatGroups = conversationGroups(rendered);
-  const items = [];
-  groups.forEach((group, order) => {
-    if (group.depth === null) return;
-    const index = authorNoteIndex(chatGroups, Math.max(0, Number(group.depth) || 0));
-    items.push({ group, index: index === null ? rendered.length : index, order });
-  });
-  items.sort((left, right) => left.index - right.index || left.order - right.order);
-  let offset = 0;
-  for (const item of items) {
-    const text = run.resolve(item.group.raw);
-    if (!text.trim()) continue;
-    rendered.splice(item.index + offset, 0, {
-      message: { role: item.group.role, content: text },
-      mergeable: false,
-      lorebook: true
+  function insertField(rendered, segments, block, position, preHistory) {
+    for (const stable of [true, false]) {
+      const group = lorebookGroup(groups, position, stable);
+      if (!group || placed.has(group.key)) continue;
+      placed.add(group.key);
+      if (!stable && !allowDisruptive && preHistory) {
+        deferred.push(group);
+        continue;
+      }
+      const content = `${run.resolve(block.before)}${run.resolve(group.raw)}${run.resolve(block.after)}`;
+      if (!content.trim()) continue;
+      rendered.push({ message: { role: block.role, content }, mergeable: true, lorebook: true });
+      segments.push({ category: 'lorebook', text: content });
+    }
+  }
+
+  function flushDeferred(rendered, segments) {
+    for (const group of deferred) pushLorebookGroup(rendered, segments, group, run);
+    deferred.length = 0;
+  }
+
+  function insertDepth(rendered, segments) {
+    const chatGroups = conversationGroups(rendered);
+    const items = [];
+    groups.forEach((group, order) => {
+      if (group.depth === null) return;
+      const index = authorNoteIndex(chatGroups, Math.max(0, Number(group.depth) || 0));
+      items.push({ group, index: index === null ? rendered.length : index, order });
     });
-    segments.push({ category: 'lorebook', text });
-    placed.add(item.group.key);
-    offset += 1;
+    items.sort((left, right) => left.index - right.index || left.order - right.order);
+    let offset = 0;
+    for (const item of items) {
+      const text = run.resolve(item.group.raw);
+      if (!text.trim()) continue;
+      rendered.splice(item.index + offset, 0, {
+        message: { role: item.group.role, content: text },
+        mergeable: false,
+        lorebook: true
+      });
+      segments.push({ category: 'lorebook', text });
+      placed.add(item.group.key);
+      offset += 1;
+    }
   }
+
+  function pushRemaining(rendered, segments, explicitLorebook) {
+    for (const group of groups) {
+      if (placed.has(group.key)) continue;
+      if (group.depth === null && explicitLorebook.has(group.position)) continue;
+      placed.add(group.key);
+      pushLorebookGroup(rendered, segments, group, run);
+    }
+  }
+
+  return { insertPosition, insertField, flushDeferred, insertDepth, pushRemaining };
 }
 
-function buildLayoutPrompt(character, userName, messages, persona, options, run) {
+function placeLayoutPrompt(character, userName, messages, persona, options, run, history) {
   const layout = normalizeContextDocument(options.layout);
   const merge = normalizeMergeSettings(options.merge);
   const name = character?.name || 'Character';
@@ -488,8 +523,7 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     ? []
     : [characterLorebook, ...extraLorebooks].filter(book => book && typeof book === 'object');
   const lorebook = activateLorebooks(activeLorebooks, list, { model: options.model });
-  const groups = lorebookGroups(lorebook, layout.lorebookMessage, maxDepth);
-  const placed = new Set();
+  const lorebooks = createLorebookPlanner(lorebookGroups(lorebook, layout.lorebookMessage, maxDepth), run, allowDisruptive);
   const anchors = lorebookAnchors(layout.blocks);
   const explicitLorebook = explicitLorebookPositions(layout.blocks);
   const chatIndex = layout.blocks.findIndex(block => block.kind === 'chat');
@@ -501,8 +535,6 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     ? options.group.currentSpeaker.trim()
     : '';
   let groupDefsPlaced = false;
-  const deferred = [];
-  const defer = preHistory => (!allowDisruptive && preHistory ? deferred : null);
   const inlineDefinitions = Array.isArray(options.inlineDefinitions) ? options.inlineDefinitions : [];
   const inlineTools = Array.isArray(options.inlineTools) ? options.inlineTools : [];
   const functionTools = options.functionTools === true;
@@ -595,13 +627,13 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     }
 
     if (!explicitLorebook.has('before_char') && index === anchors.characterStart) {
-      insertLorebookPosition(rendered, segments, groups, placed, 'before_char', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive && preHistory);
     }
     if (index === anchors.authorNote) {
-      insertLorebookPosition(rendered, segments, groups, placed, '2', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive && preHistory);
     }
     if (index === anchors.example) {
-      insertLorebookPosition(rendered, segments, groups, placed, '5', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive && preHistory);
     }
 
     if (block.kind === 'chat') {
@@ -610,41 +642,28 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
         groupDefsPlaced = true;
       }
       if (anchors.characterStart === -1 && !explicitLorebook.has('before_char')) {
-        insertLorebookPosition(rendered, segments, groups, placed, 'before_char', defer(true), run);
+        lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive);
       }
       if (anchors.characterEnd === -1 && !explicitLorebook.has('after_char')) {
-        insertLorebookPosition(rendered, segments, groups, placed, 'after_char', defer(true), run);
+        lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive);
       }
       if (anchors.authorNote === -1) {
-        insertLorebookPosition(rendered, segments, groups, placed, '2', defer(true), run);
-        insertLorebookPosition(rendered, segments, groups, placed, '3', defer(true), run);
+        lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive);
+        lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive);
       }
       if (anchors.example === -1) {
-        insertLorebookPosition(rendered, segments, groups, placed, '5', defer(true), run);
-        insertLorebookPosition(rendered, segments, groups, placed, '6', defer(true), run);
+        lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive);
+        lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive);
       }
-      appendHistory(list, inputIndex, name, userName, rendered, segments, options.imageUrls, run, options);
-      for (const group of deferred) pushLorebookGroup(rendered, segments, group, run);
-      deferred.length = 0;
-      insertLorebookPosition(rendered, segments, groups, placed, '7', null, run);
+      history.renderHistory(rendered, segments, inputIndex, options.imageUrls);
+      lorebooks.flushDeferred(rendered, segments);
+      lorebooks.insertPosition(rendered, segments, '7', false);
     } else if (block.kind === 'input') {
-      appendInput(list, inputIndex, name, userName, rendered, segments, options.imageUrls, run, options);
+      history.renderInput(rendered, segments, inputIndex, options.imageUrls);
     } else if (block.kind === 'field') {
       const lorebookPosition = LOREBOOK_FIELD_POSITIONS[block.field];
       if (lorebookPosition) {
-        for (const stable of [true, false]) {
-          const group = lorebookGroup(groups, lorebookPosition, stable);
-          if (!group || placed.has(group.key)) continue;
-          placed.add(group.key);
-          if (!stable && !allowDisruptive && preHistory) {
-            deferred.push(group);
-            continue;
-          }
-          const content = `${run.resolve(block.before)}${run.resolve(group.raw)}${run.resolve(block.after)}`;
-          if (!content.trim()) continue;
-          rendered.push({ message: { role: block.role, content }, mergeable: true, lorebook: true });
-          segments.push({ category: 'lorebook', text: content });
-        }
+        lorebooks.insertField(rendered, segments, block, lorebookPosition, preHistory);
         continue;
       }
       if (!(groupInfo && String(block.field).startsWith('character.') && block.field !== 'character.post_history_instructions')) {
@@ -671,29 +690,21 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     }
 
     if (!explicitLorebook.has('after_char') && index === anchors.characterEnd - 1) {
-      insertLorebookPosition(rendered, segments, groups, placed, 'after_char', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive && preHistory);
     }
     if (index === anchors.authorNote) {
-      insertLorebookPosition(rendered, segments, groups, placed, '3', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive && preHistory);
     }
     if (index === anchors.example) {
-      insertLorebookPosition(rendered, segments, groups, placed, '6', defer(preHistory), run);
+      lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive && preHistory);
     }
   }
 
   stageDepthItems();
   insertDepthBlockItems(rendered, depthItems);
-
-  for (const group of deferred) pushLorebookGroup(rendered, segments, group, run);
-
-  insertDepthLorebook(rendered, segments, groups, placed, run);
-
-  for (const group of groups) {
-    if (placed.has(group.key)) continue;
-    if (group.depth === null && explicitLorebook.has(group.position)) continue;
-    placed.add(group.key);
-    pushLorebookGroup(rendered, segments, group, run);
-  }
+  lorebooks.flushDeferred(rendered, segments);
+  lorebooks.insertDepth(rendered, segments);
+  lorebooks.pushRemaining(rendered, segments, explicitLorebook);
 
   const authorNotes = preparedAuthorNotes(
     options.suppressCharacterAuthorNote === true ? [] : [authorNoteFromCard(character)],
@@ -717,14 +728,10 @@ function buildLayoutPrompt(character, userName, messages, persona, options, run)
     }
   }
 
-  return {
-    messages: finalizeRenderedMessages(rendered, layout, merge),
-    segments,
-    lorebook
-  };
+  return { rendered, segments, lorebook, layout, merge };
 }
 
-function finalizeRenderedMessages(rendered, layout, merge) {
+function normalizeProviderMessages(rendered, layout, merge) {
   const ordered = merge.system === 'top' ? hoistSystemItems(rendered) : rendered;
   const wrapped = merge.system === 'user' ? wrapLooseSystemItems(ordered, layout.systemMessage) : ordered;
   const merged = merge.adjacent === 'merge' ? mergeAdjacent(wrapped) : wrapped;
@@ -810,33 +817,29 @@ function appendMessagesToRendered(rendered, segments, append) {
   }
 }
 
-function appendHistory(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options = {}) {
+function resolveHistoryMessages(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options = {}) {
   for (let index = 0; index < messages.length; index += 1) {
     if (index === inputIndex) continue;
-    const message = messages[index];
-    if (message?.is_system) continue;
-    if (typeof message?.mes !== 'string') continue;
+    const original = messages[index];
+    const message = canonicalPromptMessage(original);
+    if (!message || message.role === 'system') continue;
+    if (typeof message.text !== 'string') continue;
 
-    const speakerName = messageSpeakerName(options, index, name, message);
-    const parts = Array.isArray(message.extra?.parts) ? message.extra.parts : [];
-    if (!message.is_user && parts.length > 0) {
+    const speakerName = messageSpeakerName(options, index, name, message, original);
+    const parts = message.parts;
+    const openPrefix = ((options.continuation === true && index === messages.length - 1) || options.openPrefix === true)
+      && index === messages.length - 1;
+    if (message.role === 'assistant' && parts.length > 0) {
       const expanded = [];
-      expandPartsMessage(message, parts, name, userName, expanded, segments, imageUrls, run, options, speakerName);
+      expandPartsMessage(message, parts, name, userName, expanded, segments, imageUrls, run, options, speakerName, openPrefix);
       for (const entry of expanded) pushRendered(rendered, entry, false, index);
       continue;
     }
 
-    if (!message.is_user) {
-      const initialSpeaker = initialMessageSpeaker(options, index, speakerName, message);
-      const entries = roleMessageEntries(message, initialSpeaker, userName, options, run);
-      for (const entry of entries) {
-        if (entry.reasoning) segments.push({ category: 'reasoning', text: entry.reasoning });
-        segments.push({ category: entry.category, text: entry.message.content });
-        pushRendered(rendered, entry.message, !entry.message.reasoning_content, index);
-      }
+    if (message.role === 'assistant') {
       const images = imageMessage(message, imageUrls);
       if (images) pushRendered(rendered, images, false, index);
-    } else {
+    } else if (message.role === 'user') {
       const entry = userTurnEntry(message, name, userName, imageUrls, run, options);
       segments.push({ category: 'user', text: entry.content });
       pushRendered(rendered, entry.message, true, index);
@@ -844,11 +847,12 @@ function appendHistory(messages, inputIndex, name, userName, rendered, segments,
   }
 }
 
-function appendInput(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options = {}) {
+function resolveInputMessage(messages, inputIndex, name, userName, rendered, segments, imageUrls, run, options = {}) {
   if (inputIndex < 0) return;
-  const message = messages[inputIndex];
-  if (!message || message.is_user !== true || message.is_system) return;
-  if (typeof message.mes !== 'string') return;
+  const original = messages[inputIndex];
+  const message = canonicalPromptMessage(original);
+  if (!message || message.role !== 'user') return;
+  if (typeof message.text !== 'string') return;
   const entry = userTurnEntry(message, name, userName, imageUrls, run, options);
   if (!entry.content.trim() && messageImageUrls(message, imageUrls).length === 0) return;
   pushRendered(rendered, entry.message, true, inputIndex);
@@ -903,12 +907,12 @@ function toolResultText(part) {
   return '';
 }
 
-function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls, run, options = {}, initialSpeaker = name) {
+function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls, run, options = {}, initialSpeaker = name, preserveWhitespace = false) {
   const group = groupContext(options);
   const participants = group?.participants || [];
   const preserveSpeakerTags = Boolean(group && options.includeNames !== true);
-  let currentSpeaker = speakerObject(initialSpeaker, name);
-  const messageCharacter = messageCharacterSpeaker(message, participants, currentSpeaker);
+  let currentSpeaker = speakerValue(initialSpeaker) || { id: '', name: String(initialSpeaker || name) };
+  const messageCharacter = promptMessageSpeaker(message, participants, currentSpeaker);
   let lastCharacter = messageCharacter && messageCharacter.user !== true
     ? messageCharacter
     : (currentSpeaker.user === true ? { id: '', name } : currentSpeaker);
@@ -922,8 +926,10 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
   const flush = (toolCalls = null) => {
     if (!text && !reasoning && !toolCalls) return;
     const messageRole = toolCalls ? 'assistant' : role;
-    if (messageRole === 'user' && !text) return;
-    const mapped = { role: messageRole, content: text || (toolCalls ? null : '') };
+    const content = preserveWhitespace ? text : text.trim();
+    if (!content && !reasoning && !toolCalls) return;
+    if (messageRole === 'user' && !content) return;
+    const mapped = { role: messageRole, content: content || (toolCalls ? null : '') };
     if (options.includeNames === true) {
       mapped.name = messageRole === 'user' ? userName : (lastCharacter?.name || currentSpeaker.name);
     }
@@ -978,24 +984,27 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
 
     if (part.type === 'text') {
       const value = String(part.text ?? '');
-      if (!value.trim()) continue;
-      const partSegments = speakerSegments(
-        splitTextOnSpeaker(value),
-        currentSpeaker,
-        participants,
-        { userSpeaker: options.userSpeaker, userName, characterSpeaker: lastCharacter }
-      );
+      if (!value) continue;
+      const partSegments = /<\s*speaker\b/i.test(value)
+        ? textSpeakerSegments(value, currentSpeaker, participants, {
+          userSpeaker: options.userSpeaker,
+          userName,
+          characterSpeaker: lastCharacter,
+          preserveWhitespace
+        })
+        : [{ speaker: currentSpeaker, parts: [{ type: 'text', text: value }], tagged: false }];
       for (const segment of partSegments) {
-        const segmentText = speakerSegmentText(segment).trim();
+        const segmentText = speakerSegmentText(segment);
         if (!segmentText) continue;
         if (segment.speaker) switchSpeaker(segment.speaker);
         const substituted = substituteAs(segmentText, lastCharacter.name || name, userName, run);
-        if (!substituted.trim()) continue;
-        const speakerName = segment.speaker?.name || lastCharacter.name || name;
-        const chunk = preserveSpeakerTags && role === 'assistant' && segment.tagged && speakerName
-          ? `${speakerTag(speakerName)}\n${substituted}`
+        const chunk = role === 'assistant'
+          ? projectSpeakerSegment(segment, substituted, {
+            preserveTags: preserveSpeakerTags,
+            includeNames: options.includeNames
+          })
           : substituted;
-        text = text ? `${text}\n\n${chunk}` : chunk;
+        text = text ? `${text}${chunk}` : chunk;
         segments.push({ category: role === 'user' ? 'user' : 'character', text: chunk });
       }
       continue;
@@ -1004,11 +1013,7 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
     if (part.type === 'tool') {
       if (part.inline === true) {
         if (part.name === 'speaker') {
-          let args = null;
-          try {
-            args = JSON.parse(part.arguments || '{}');
-          } catch {}
-          const resolved = resolveTaggedSpeaker(args?.name, {
+          const resolved = resolveSpeakerPart(part, {
             participants,
             userSpeaker: options.userSpeaker,
             userName,

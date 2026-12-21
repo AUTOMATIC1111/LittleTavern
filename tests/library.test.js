@@ -10,6 +10,16 @@ process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const characters = await import('../lib/characters.js');
 const starterCard = await import('../lib/starter-character.js');
+const { activeSwipeIndex, messageDisplayText, messageSpeakerOf } = await import('../public/message-view.js');
+const { canonicalMessages, messageFixture, roundFixture, swipeFixture, swipeText, textSegment, textMessageFixture } = await import('./support/message-fixtures.js');
+
+const storageSaveChat = storage.saveChat;
+function saveChat(u, character, chatName, chat, options = {}) {
+  return storageSaveChat(u, character, chatName, {
+    ...chat,
+    ...(Array.isArray(chat.messages) ? { messages: canonicalMessages(chat.messages) } : {})
+  }, options);
+}
 
 const user = { handle: 'reader' };
 
@@ -123,17 +133,17 @@ test('sorts characters by the last message date across chats', async () => {
   await writeFile('characters/Stale/card.json', JSON.stringify({ data: { name: 'Stale' } }));
   await writeFile('characters/Fresh/chats/first.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
-    JSON.stringify({ name: 'Traveler', is_user: true, mes: 'Early.', send_date: '2030-01-01T00:00:00.000Z' }),
+    JSON.stringify(textMessageFixture('Early.', { name: 'Traveler', createdAt: '2030-01-01T00:00:00.000Z', role: 'user' })),
     ''
   ].join('\n'));
   await writeFile('characters/Fresh/chats/second.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Fresh' }),
-    JSON.stringify({ name: 'Fresh', is_user: false, mes: 'Late.', send_date: '2035-06-01T00:00:00.000Z' }),
+    JSON.stringify(textMessageFixture('Late.', { createdAt: '2035-06-01T00:00:00.000Z', speaker: { name: 'Fresh' } })),
     ''
   ].join('\n'));
   await writeFile('characters/Stale/chats/only.jsonl', [
     JSON.stringify({ chat_metadata: {}, user_name: 'Traveler', character_name: 'Stale' }),
-    JSON.stringify({ name: 'Stale', is_user: false, mes: 'Old.', send_date: '2020-01-01T00:00:00.000Z' }),
+    JSON.stringify(textMessageFixture('Old.', { createdAt: '2020-01-01T00:00:00.000Z', speaker: { name: 'Stale' } })),
     ''
   ].join('\n'));
 
@@ -149,11 +159,29 @@ test('sorts characters by the last message date across chats', async () => {
   assert.ok(ascending.characters.findIndex(character => character.id === 'Stale') < ascending.characters.findIndex(character => character.id === 'Fresh'));
 });
 
+test('uses canonical message createdAt for the last message date', async () => {
+  await writeFile('characters/Canonical/card.json', JSON.stringify({ data: { name: 'Canonical' } }));
+  await saveChat(user, 'Canonical', 'modern', {
+    header: { chat_metadata: {}, user_name: 'Traveler', character_name: 'Canonical' },
+    messages: [messageFixture({
+      id: 'msg_modern',
+      createdAt: '2037-02-03T04:05:06.000Z',
+      swipes: [{
+        createdAt: '2037-02-03T04:05:06.000Z',
+        rounds: [{ segments: [textSegment('Modern.')] }]
+      }]
+    })]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  const listed = await characters.listCharacters(user);
+  assert.equal(listed.find(character => character.id === 'Canonical').lastMessageAt, Date.parse('2037-02-03T04:05:06.000Z'));
+});
+
 test('lists chats with message metadata and unreadable files', async () => {
-  const first = await storage.saveChat(user, 'Seraphina', 'evening', {
+  const first = await saveChat(user, 'Seraphina', 'evening', {
     messages: [
-      { name: 'Traveler', is_user: true, mes: 'Hello.', extra: {} },
-      { name: 'Seraphina', is_user: false, mes: 'Welcome back.', extra: {} }
+      textMessageFixture('Hello.', { name: 'Traveler', role: 'user' }),
+      textMessageFixture('Welcome back.', { speaker: { name: 'Seraphina' } })
     ]
   }, { expectedRevision: null, backupThrottleMs: 0 });
 
@@ -178,8 +206,8 @@ test('returns an empty chat list for an unknown character', async () => {
 });
 
 test('lists chat names without reading summaries', async () => {
-  await storage.saveChat(user, 'NameOnly', 'first', { messages: [] }, { expectedRevision: null });
-  await storage.saveChat(user, 'NameOnly', 'second', { messages: [] }, { expectedRevision: null });
+  await saveChat(user, 'NameOnly', 'first', { messages: [] }, { expectedRevision: null });
+  await saveChat(user, 'NameOnly', 'second', { messages: [] }, { expectedRevision: null });
   await writeFile('characters/NameOnly/chats/broken.jsonl', '{not json');
 
   assert.deepEqual(await storage.listChatNames(user, 'NameOnly'), ['broken', 'first', 'second']);
@@ -219,11 +247,13 @@ test('creates a new chat with the character first message', async () => {
 
   const loaded = await storage.loadChat(user, 'Orion', first.name);
   assert.equal(loaded.messages.length, 1);
-  assert.equal(loaded.messages[0].name, 'Orion');
-  assert.equal(loaded.messages[0].mes, 'The observatory doors open.');
-  assert.deepEqual(loaded.messages[0].swipes, ['The observatory doors open.']);
-  assert.equal(loaded.messages[0].swipe_id, 0);
-  assert.equal(loaded.messages[0].swipe_info.length, 1);
+  const greeting = loaded.messages[0];
+  assert.equal(greeting.role, 'assistant');
+  assert.equal(messageSpeakerOf(greeting)?.name, 'Orion');
+  assert.equal(messageDisplayText(greeting), 'The observatory doors open.');
+  assert.equal(greeting.swipes.length, 1);
+  assert.equal(swipeText(greeting, 0), 'The observatory doors open.');
+  assert.equal(activeSwipeIndex(greeting), 0);
 
   const second = await characters.createChat(user, 'Orion');
   assert.notEqual(second.name, first.name);
@@ -235,8 +265,8 @@ test('updates greeting-only chats when the character greeting changes', async ()
   const withHistory = await characters.createChat(user, 'Greeting Sync');
 
   const historyChat = await storage.loadChat(user, 'Greeting Sync', withHistory.name);
-  historyChat.messages.push({ name: 'Traveler', is_user: true, is_system: false, mes: 'Hi.', extra: {} });
-  await storage.saveChat(user, 'Greeting Sync', withHistory.name, {
+  historyChat.messages.push(canonicalMessages([textMessageFixture('Hi.', { name: 'Traveler', role: 'user' })])[0]);
+  await saveChat(user, 'Greeting Sync', withHistory.name, {
     header: historyChat.header,
     messages: historyChat.messages
   }, { expectedRevision: historyChat.revision });
@@ -245,12 +275,12 @@ test('updates greeting-only chats when the character greeting changes', async ()
 
   const updated = await storage.loadChat(user, 'Greeting Sync', greetingOnly.name);
   assert.equal(updated.messages.length, 1);
-  assert.equal(updated.messages[0].mes, 'New greeting.');
-  assert.deepEqual(updated.messages[0].swipes, ['New greeting.']);
-  assert.equal(updated.messages[0].swipe_id, 0);
+  assert.equal(messageDisplayText(updated.messages[0]), 'New greeting.');
+  assert.equal(swipeText(updated.messages[0], 0), 'New greeting.');
+  assert.equal(activeSwipeIndex(updated.messages[0]), 0);
 
   const untouched = await storage.loadChat(user, 'Greeting Sync', withHistory.name);
-  assert.equal(untouched.messages[0].mes, 'Old greeting.');
+  assert.equal(messageDisplayText(untouched.messages[0]), 'Old greeting.');
   assert.equal(untouched.messages.length, 2);
 });
 
@@ -262,9 +292,9 @@ test('updates greeting speaker names when the character is renamed', async () =>
   });
   const chat = await characters.createChat(user, 'Speaker Rename');
   const before = await storage.loadChat(user, 'Speaker Rename', chat.name);
-  assert.equal(before.messages[0].name, 'Speaker Rename');
+  assert.equal(messageSpeakerOf(before.messages[0])?.name, 'Speaker Rename');
   assert.deepEqual(
-    before.messages[0].swipe_info.map(info => info.extra.speaker.name),
+    before.messages[0].swipes.map(swipe => swipe.speaker?.name),
     ['Speaker Rename', 'Speaker Rename']
   );
 
@@ -275,9 +305,9 @@ test('updates greeting speaker names when the character is renamed', async () =>
   });
 
   const after = await storage.loadChat(user, 'Speaker Rename', chat.name);
-  assert.equal(after.messages[0].name, 'Renamed Speaker');
+  assert.equal(messageSpeakerOf(after.messages[0])?.name, 'Renamed Speaker');
   assert.deepEqual(
-    after.messages[0].swipe_info.map(info => info.extra.speaker.name),
+    after.messages[0].swipes.map(swipe => swipe.speaker?.name),
     ['Renamed Speaker', 'Renamed Speaker']
   );
 });
@@ -292,9 +322,9 @@ test('adds a greeting to an empty chat when the character gains one', async () =
 
   const updated = await storage.loadChat(user, 'Late Greeting', created.name);
   assert.equal(updated.messages.length, 1);
-  assert.equal(updated.messages[0].mes, 'Finally here.');
-  assert.deepEqual(updated.messages[0].swipes, ['Finally here.']);
-  assert.equal(updated.messages[0].swipe_id, 0);
+  assert.equal(messageDisplayText(updated.messages[0]), 'Finally here.');
+  assert.equal(swipeText(updated.messages[0], 0), 'Finally here.');
+  assert.equal(activeSwipeIndex(updated.messages[0]), 0);
 });
 
 test('creates a new chat with alternate greetings as swipes', async () => {
@@ -305,10 +335,10 @@ test('creates a new chat with alternate greetings as swipes', async () => {
   });
   const created = await characters.createChat(user, 'Many Greetings');
   const loaded = await storage.loadChat(user, 'Many Greetings', created.name);
-  assert.deepEqual(loaded.messages[0].swipes, ['First.', 'Second.', 'Third.']);
-  assert.equal(loaded.messages[0].mes, 'First.');
-  assert.equal(loaded.messages[0].swipe_id, 0);
-  assert.equal(loaded.messages[0].swipe_info.length, 3);
+  assert.deepEqual([0, 1, 2].map(index => swipeText(loaded.messages[0], index)), ['First.', 'Second.', 'Third.']);
+  assert.equal(messageDisplayText(loaded.messages[0]), 'First.');
+  assert.equal(activeSwipeIndex(loaded.messages[0]), 0);
+  assert.equal(loaded.messages[0].swipes.length, 3);
 
   await characters.updateCharacter(user, 'Many Greetings', {
     name: 'Many Greetings',
@@ -317,24 +347,33 @@ test('creates a new chat with alternate greetings as swipes', async () => {
   });
 
   const updated = await storage.loadChat(user, 'Many Greetings', created.name);
-  assert.deepEqual(updated.messages[0].swipes, ['First new.', 'Second new.', 'Third.']);
-  assert.equal(updated.messages[0].mes, 'First new.');
-  assert.equal(updated.messages[0].swipe_id, 0);
+  assert.deepEqual([0, 1, 2].map(index => swipeText(updated.messages[0], index)), ['First new.', 'Second new.', 'Third.']);
+  assert.equal(messageDisplayText(updated.messages[0]), 'First new.');
+  assert.equal(activeSwipeIndex(updated.messages[0]), 0);
 });
 
 test('creates a chat from provided draft messages and header', async () => {
   await characters.createCharacter(user, { name: 'Draft Card', first_mes: 'Ignored greeting.' });
-  const messages = [{
-    name: 'Draft Card',
-    is_user: false,
-    is_system: false,
-    send_date: '2026-11-15T00:00:00.000Z',
-    mes: 'Second greeting.',
-    extra: {},
-    swipes: ['First greeting.', 'Second greeting.'],
-    swipe_id: 1,
-    swipe_info: [{ extra: {} }, { extra: {} }]
-  }];
+  const messages = [messageFixture({
+    id: 'msg_draft',
+    role: 'assistant',
+    createdAt: '2026-11-15T00:00:00.000Z',
+    activeSwipeId: 'sw_2',
+    swipes: [
+      swipeFixture({
+        id: 'sw_1',
+        speaker: { name: 'Draft Card' },
+        createdAt: '2026-11-15T00:00:00.000Z',
+        rounds: [roundFixture({ segments: [textSegment('First greeting.')] })]
+      }),
+      swipeFixture({
+        id: 'sw_2',
+        speaker: { name: 'Draft Card' },
+        createdAt: '2026-11-15T00:00:00.000Z',
+        rounds: [roundFixture({ segments: [textSegment('Second greeting.')] })]
+      })
+    ]
+  })];
 
   const created = await characters.createChat(user, 'Draft Card', {
     messages,
@@ -346,9 +385,9 @@ test('creates a chat from provided draft messages and header', async () => {
   assert.equal(typeof created.header.chat_metadata.integrity, 'string');
 
   const loaded = await storage.loadChat(user, 'Draft Card', created.name);
-  assert.deepEqual(loaded.messages[0].swipes, ['First greeting.', 'Second greeting.']);
-  assert.equal(loaded.messages[0].mes, 'Second greeting.');
-  assert.equal(loaded.messages[0].swipe_id, 1);
+  assert.deepEqual([0, 1].map(index => swipeText(loaded.messages[0], index)), ['First greeting.', 'Second greeting.']);
+  assert.equal(messageDisplayText(loaded.messages[0]), 'Second greeting.');
+  assert.equal(activeSwipeIndex(loaded.messages[0]), 1);
   assert.equal(loaded.header.chat_metadata.note, 'keep');
 });
 
@@ -626,7 +665,7 @@ test('stores extension fields on the character card and exports them', async () 
   assert.deepEqual((await characters.getCharacterCard(user, reimported.id)).extensions.little_tavern_strudel.sounds, sounds);
 });
 
-test('exports legacy strudel card sounds under the prefixed extension key', async () => {
+test('exports card extension fields as stored without key aliasing', async () => {
   const sounds = [{ title: 'Bell; music=1', code: 's("bell")' }];
   await writeFile('characters/Legacy Sounds/card.json', JSON.stringify({
     spec: 'chara_card_v2',
@@ -638,8 +677,8 @@ test('exports legacy strudel card sounds under the prefixed extension key', asyn
   }));
 
   const exported = await characters.exportCharacterCard(user, 'Legacy Sounds');
-  assert.equal(exported.data.extensions.strudel, undefined);
-  assert.deepEqual(exported.data.extensions.little_tavern_strudel.sounds, sounds);
+  assert.deepEqual(exported.data.extensions.strudel, { sounds });
+  assert.equal(exported.data.extensions.little_tavern_strudel, undefined);
 });
 
 test('deletes a character with its chats and avatar', async () => {
@@ -1041,7 +1080,7 @@ test('sanitizes chat names and keeps suffixed names within the limit', async () 
   const second = await characters.createChat(user, 'Long Chat Card', { name: longBase });
   assert.equal(second.name.length, 100);
   assert.notEqual(second.name, first.name);
-  assert.equal((await storage.loadChat(user, 'Long Chat Card', second.name)).messages[0].mes, 'Hi.');
+  assert.equal(messageDisplayText((await storage.loadChat(user, 'Long Chat Card', second.name)).messages[0]), 'Hi.');
 
   const names = new Set([first.name, second.name]);
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -1058,18 +1097,18 @@ test('sanitizes chat names and keeps suffixed names within the limit', async () 
 });
 
 test('refreshes cached chat summaries when a chat file changes', async () => {
-  const first = await storage.saveChat(user, 'Cache Test', 'cached', {
-    messages: [{ name: 'Iris', is_user: false, mes: 'One.', extra: {} }]
+  const first = await saveChat(user, 'Cache Test', 'cached', {
+    messages: [textMessageFixture('One.', { speaker: { name: 'Iris' } })]
   }, { expectedRevision: null });
   const initial = (await storage.listChats(user, 'Cache Test'))[0];
   assert.equal(initial.revision, first.revision);
   assert.equal(initial.messageCount, 1);
   assert.equal(initial.lastMessage, 'One.');
 
-  const second = await storage.saveChat(user, 'Cache Test', 'cached', {
+  const second = await saveChat(user, 'Cache Test', 'cached', {
     messages: [
-      { name: 'Iris', is_user: false, mes: 'One.', extra: {} },
-      { name: 'Reader', is_user: true, mes: 'Two.', extra: {} }
+      textMessageFixture('One.', { speaker: { name: 'Iris' } }),
+      textMessageFixture('Two.', { name: 'Reader', role: 'user' })
     ]
   }, { expectedRevision: first.revision });
   const updated = (await storage.listChats(user, 'Cache Test'))[0];

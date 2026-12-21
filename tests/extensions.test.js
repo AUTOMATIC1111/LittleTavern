@@ -193,21 +193,10 @@ test('declares every browser module reachable from a client entry', async () => 
   }
 });
 
-test('normalizes declared card extension aliases', async () => {
-  assert.deepEqual(extensions.normalizeCardExtensionAliases(null), {});
-  assert.deepEqual(extensions.normalizeCardExtensionAliases({
-    strudel: 'little_tavern_strudel',
-    ' bad key': 'target',
-    same: 'same',
-    ok: ' target ',
-    number: 5
-  }), {
-    strudel: 'little_tavern_strudel',
-    ok: 'target'
-  });
-  assert.deepEqual(await extensions.listCardExtensionAliases(), [
-    { from: 'strudel', to: 'little_tavern_strudel' }
-  ]);
+test('normalizes declared card extension fields through manifests', async () => {
+  const list = await extensions.listExtensions(user);
+  const strudel = list.find(item => item.id === 'strudel');
+  assert.equal('cardExtensionAliases' in strudel, false);
 });
 
 test('publishes declared request types for installed extensions', async () => {

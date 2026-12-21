@@ -4,6 +4,7 @@ import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { setupExtension } from './support/extension-harness.js';
+import { messageFixture, textSegment } from './support/message-fixtures.js';
 
 test('lists and previews an extension context mode', async () => {
   const env = createBrowserEnvironment();
@@ -11,7 +12,12 @@ test('lists and previews an extension context mode', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   app.messages = [
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }
+    messageFixture({
+      swipes: [{
+        speaker: { id: 'iris', name: 'Iris' },
+        rounds: [{ segments: [textSegment('Hello there.')] }]
+      }]
+    })
   ];
   const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
   try {

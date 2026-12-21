@@ -1,3 +1,5 @@
+import { messageToolParts } from '@tavern/message-view';
+
 const TOOL_ID = 'endchat';
 const TOOL_NAME = 'end_chat';
 
@@ -19,15 +21,22 @@ function reasonOf(part) {
   return '';
 }
 
+function endStateFromParts(parts) {
+  for (const part of Array.isArray(parts) ? parts : []) {
+    if (part?.name !== TOOL_NAME || part?.error) continue;
+    return { reason: reasonOf(part) || '' };
+  }
+  return null;
+}
+
+function endStateFromMessage(message) {
+  return endStateFromParts(messageToolParts(message));
+}
+
 function findEndCall(messages) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const parts = Array.isArray(messages[index]?.extra?.parts) ? messages[index].extra.parts : [];
-    const part = parts.find(item => (
-      item?.type === 'tool'
-      && item.name === TOOL_NAME
-      && !item.error
-    ));
-    if (part) return part;
+    const state = endStateFromMessage(messages[index]);
+    if (state) return state;
   }
   return null;
 }
@@ -85,10 +94,9 @@ export function setup(api) {
       id: 'tool-endchat.blocker',
       title: 'Chat ended',
       when(messages) {
-        const part = findEndCall(messages);
-        if (!part) return false;
-        const reason = reasonOf(part);
-        return reason ? `This chat has ended: ${reason}` : 'This chat has ended.';
+        const state = findEndCall(messages);
+        if (!state) return false;
+        return state.reason ? `This chat has ended: ${state.reason}` : 'This chat has ended.';
       }
     })
   ];

@@ -199,57 +199,7 @@ test('defaults the lorebook message wrappers and preserves overrides', () => {
   assert.deepEqual(imported.lorebookMessage, { before: '[LORE]', after: '[/LORE]', role: 'assistant' });
 });
 
-test('converts the group character wrapper into the group chat characters block', () => {
-  const context = shared.createDefaultContext();
-  const block = context.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
-  assert.ok(block);
-  assert.equal(block.before, shared.DEFAULT_GROUP_CHARACTERS_BEFORE);
-  assert.equal(block.after, shared.DEFAULT_GROUP_CHARACTERS_AFTER);
-  assert.equal(block.itemBefore, shared.DEFAULT_GROUP_CHARACTER_ITEM.before);
-  assert.equal(block.itemAfter, shared.DEFAULT_GROUP_CHARACTER_ITEM.after);
-  assert.equal('groupCharacterMessage' in context, false);
-
-  const normalized = shared.normalizeContextDocument({
-    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' },
-    blocks: [
-      { kind: 'field', field: 'group', role: 'user', before: '<All>', after: '</All>' },
-      { kind: 'chat', enabled: true },
-      { kind: 'input', enabled: true, role: 'user' }
-    ]
-  });
-  const converted = normalized.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
-  assert.ok(converted);
-  assert.equal(converted.before, '<All>');
-  assert.equal(converted.after, '</All>');
-  assert.equal(converted.itemBefore, '<Group>');
-  assert.equal(converted.itemAfter, '</Group>');
-  assert.equal(converted.role, 'assistant');
-  assert.equal('groupCharacterMessage' in normalized, false);
-
-  const template = shared.serializeContextTemplate(normalized);
-  assert.equal('groupCharacterMessage' in template, false);
-  const imported = shared.parseContextTemplate(JSON.stringify(template));
-  assert.equal('groupCharacterMessage' in imported, false);
-  assert.equal(imported.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID).itemBefore, '<Group>');
-});
-
-test('inserts a group characters block for a legacy wrapper without a group field', () => {
-  const normalized = shared.normalizeContextDocument({
-    groupCharacterMessage: { before: '<Group>', after: '</Group>', role: 'assistant' },
-    blocks: [
-      { kind: 'text', text: 'Identity.' },
-      { kind: 'chat', enabled: true },
-      { kind: 'input', enabled: true, role: 'user' }
-    ]
-  });
-  const block = normalized.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
-  assert.ok(block);
-  assert.equal(block.itemBefore, '<Group>');
-  assert.equal(block.itemAfter, '</Group>');
-  assert.equal(normalized.blocks.indexOf(block) + 1, normalized.blocks.findIndex(item => item.kind === 'chat'));
-});
-
-test('drops the legacy macro wrapper fields', () => {
+test('drops removed macro wrapper fields from context templates', () => {
   const context = shared.createDefaultContext();
   assert.equal('macroDefinitionsMessage' in context, false);
   assert.equal('macroMessage' in context, false);
@@ -260,31 +210,20 @@ test('drops the legacy macro wrapper fields', () => {
   });
   assert.equal('macroDefinitionsMessage' in normalized, false);
   assert.equal('macroMessage' in normalized, false);
-
-  const template = shared.serializeContextTemplate(normalized);
-  assert.equal('macroDefinitionsMessage' in template, false);
-  assert.equal('macroMessage' in template, false);
-  const imported = shared.parseContextTemplate(JSON.stringify(template));
-  assert.equal('macroDefinitionsMessage' in imported, false);
-  assert.equal('macroMessage' in imported, false);
 });
 
-test('merges a legacy group preamble block into the characters before text', () => {
-  const normalize = enabled => shared.normalizeContextDocument({
-    blocks: [
-      { kind: 'group-preamble', enabled, role: 'system', text: 'Preamble.' },
-      { kind: shared.GROUP_CHARACTERS_BLOCK_ID, enabled: true, role: 'system', before: '<Outer>', itemBefore: '<Item>' },
-      { kind: 'chat', enabled: true },
-      { kind: 'input', enabled: true, role: 'user' }
-    ]
-  });
-  const enabledBlock = normalize(true).blocks.find(block => block.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
-  assert.equal(enabledBlock.before, '<Group>\nPreamble.\n\n<Outer>');
-  assert.equal(enabledBlock.itemBefore, '<Item>');
-  assert.equal(normalize(true).blocks.some(block => block.kind === 'group-preamble'), false);
+test('keeps the explicit group chat characters block definition', () => {
+  const context = shared.createDefaultContext();
+  const block = context.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
+  assert.ok(block);
+  assert.equal(block.before, shared.DEFAULT_GROUP_CHARACTERS_BEFORE);
+  assert.equal(block.after, shared.DEFAULT_GROUP_CHARACTERS_AFTER);
+  assert.equal(block.itemBefore, shared.DEFAULT_GROUP_CHARACTER_ITEM.before);
+  assert.equal(block.itemAfter, shared.DEFAULT_GROUP_CHARACTER_ITEM.after);
 
-  const disabledBlock = normalize(false).blocks.find(block => block.kind === shared.GROUP_CHARACTERS_BLOCK_ID);
-  assert.equal(disabledBlock.before, '<Outer>');
+  const template = shared.serializeContextTemplate(shared.createDefaultContext());
+  const imported = shared.parseContextTemplate(JSON.stringify(template));
+  assert.equal(imported.blocks.find(item => item.kind === shared.GROUP_CHARACTERS_BLOCK_ID).itemBefore, shared.DEFAULT_GROUP_CHARACTER_ITEM.before);
 });
 
 test('places the group chat characters before the persona field in a new builder', () => {
@@ -391,7 +330,7 @@ test('keeps extension dependencies on blocks', () => {
   assert.equal(normalized.blocks.find(block => block.text === 'Dependent text.').requires, 'autosuggest');
 });
 
-test('migrates character identity and name field blocks', () => {
+test('keeps only supported field blocks', () => {
   const normalized = shared.normalizeContextDocument({
     blocks: [
       { kind: 'field', enabled: false, field: 'character.identity' },
@@ -400,13 +339,12 @@ test('migrates character identity and name field blocks', () => {
       { kind: 'input' }
     ]
   });
-  const identity = normalized.blocks.find(block => block.id === 'block');
-  assert.ok(identity);
-  assert.equal(identity.kind, 'text');
-  assert.equal(identity.text, 'You are {{char}}. Stay in character.');
-  assert.equal(identity.enabled, false);
-  assert.equal(normalized.blocks.some(block => block.field === 'character.name'), false);
   assert.equal(normalized.blocks.some(block => block.field === 'character.identity'), false);
+  assert.equal(normalized.blocks.some(block => block.field === 'character.name'), false);
+  assert.deepEqual(
+    [...new Set(normalized.blocks.filter(block => block.kind === 'field').map(block => block.field))],
+    ['character.description']
+  );
 });
 
 test('defaults to one system identity, inline definitions, and user fields', () => {

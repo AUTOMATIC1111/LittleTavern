@@ -1,3 +1,5 @@
+import { messageIsSystem, messageIsUser, messageToolParts } from '@tavern/message-view';
+
 const TOOL_ID = 'set_messagebox_placeholder';
 const TOOL_NAME = 'set_messagebox_placeholder';
 const MAX_PLACEHOLDER = 200;
@@ -23,15 +25,20 @@ function placeholderFromPart(part) {
   return normalizePlaceholder(parseArguments(part).placeholder);
 }
 
-function lastTurnPlaceholder(messages) {
-  const last = Array.isArray(messages) && messages.length > 0 ? messages[messages.length - 1] : null;
-  if (!last || last.is_user || last.is_system) return '';
-  const parts = Array.isArray(last?.extra?.parts) ? last.extra.parts : [];
+function placeholderFromMessage(message) {
+  const parts = messageToolParts(message);
   for (let index = parts.length - 1; index >= 0; index -= 1) {
     const placeholder = placeholderFromPart(parts[index]);
     if (placeholder) return placeholder;
   }
   return '';
+}
+
+function lastTurnPlaceholder(messages) {
+  const last = Array.isArray(messages) && messages.length > 0 ? messages[messages.length - 1] : null;
+  if (!last) return '';
+  if (messageIsUser(last) || messageIsSystem(last)) return '';
+  return placeholderFromMessage(last);
 }
 
 function setPlaceholder(args) {

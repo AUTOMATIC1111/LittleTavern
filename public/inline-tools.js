@@ -1,7 +1,5 @@
 import { normalizeToolOutput } from './chat-messages.js';
-
-const FENCE_MARKERS = ['```', '~~~'];
-const TOOL_NAME_PATTERN = /[A-Za-z0-9_-]/;
+import { parameterEntries, scanInlineTags } from './inline-parser.js';
 
 function exampleValue(schema) {
   const type = schema?.type;
@@ -10,17 +8,6 @@ function exampleValue(schema) {
   if (type === 'array') return [];
   if (type === 'object') return {};
   return 'example';
-}
-
-function parameterEntries(tool) {
-  const properties = tool?.parameters && typeof tool.parameters === 'object' ? tool.parameters.properties : null;
-  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return [];
-  return Object.entries(properties);
-}
-
-function singleParameter(tool) {
-  const entries = parameterEntries(tool);
-  return entries.length === 1 ? { key: entries[0][0], schema: entries[0][1] } : null;
 }
 
 function exampleArguments(tool) {
@@ -106,210 +93,40 @@ export function generateInlineToolDefinitions(tools, options = {}) {
   return `${before}${body}${macroDefinitions.after ?? ''}`.trim();
 }
 
-function readOpeningTag(text, index) {
-  let cursor = index + 1;
-  if (cursor >= text.length) return { incomplete: true };
-  const start = cursor;
-  while (cursor < text.length && TOOL_NAME_PATTERN.test(text[cursor])) cursor += 1;
-  if (cursor === start) return null;
-  const name = text.slice(start, cursor);
-  while (cursor < text.length && /\s/.test(text[cursor])) cursor += 1;
-  if (cursor >= text.length) return { incomplete: true };
-  if (text[cursor] === '/' && text[cursor + 1] === '>') {
-    return { name, selfClosing: true, end: cursor + 2 };
-  }
-  if (text[cursor] !== '>') return null;
-  return { name, selfClosing: false, bodyStart: cursor + 1 };
-}
-
-function closingIndex(text, start, closeTag) {
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const character = text[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') inString = false;
-      continue;
-    }
-    if (character === '"') {
-      inString = true;
-      continue;
-    }
-    if (text.startsWith(closeTag, index)) return index;
-  }
-  return -1;
-}
-
-function parseArguments(body) {
-  const text = body.trim();
-  if (!text) return {};
-  try {
-    const parsed = JSON.parse(text);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function bareValue(schema, text) {
-  const type = schema?.type;
-  if (type === 'integer' && /^-?\d+$/.test(text)) return Number(text);
-  if (type === 'number' && text !== '' && Number.isFinite(Number(text))) return Number(text);
-  if (type === 'boolean' && text === 'true') return true;
-  if (type === 'boolean' && text === 'false') return false;
-  return text;
-}
-
-function parseBareArguments(tool, body) {
-  const text = body.trim();
-  if (!text) return null;
-  const property = singleParameter(tool);
-  if (!property) return null;
-  return { [property.key]: bareValue(property.schema, text) };
-}
-
-function fenceAt(text, index) {
-  for (const marker of FENCE_MARKERS) {
-    if (text.startsWith(marker, index)) return marker;
-  }
-  return '';
-}
-
-function toolRegistry(tools) {
-  const registry = new Map();
-  if (tools instanceof Map) {
-    for (const [name, tool] of tools) {
-      if (typeof name === 'string' && name) registry.set(name, tool && typeof tool === 'object' ? tool : null);
-    }
-    return registry;
-  }
-  const list = tools instanceof Set ? [...tools] : Array.isArray(tools) ? tools : [];
-  for (const entry of list) {
-    if (typeof entry === 'string' && entry) {
-      if (!registry.has(entry)) registry.set(entry, null);
-      continue;
-    }
-    if (entry && typeof entry === 'object' && typeof entry.name === 'string' && entry.name) {
-      registry.set(entry.name, entry);
-    }
-  }
-  return registry;
-}
-
 function scanInlineToolText(text, tools, options = {}) {
-  const final = options.final === true;
-  const source = String(text ?? '');
-  const known = toolRegistry(tools);
-  const calls = [];
-  let pendingStart = -1;
-  if (known.size === 0) return { calls, visible: source, pendingStart };
-  let visible = '';
-  let fence = '';
-  let index = 0;
-  let pendingBlockBreak = false;
-  const markBlockBreak = () => {
-    visible = visible.replace(/\s+$/, '');
-    pendingBlockBreak = true;
-  };
-  const appendVisible = text => {
-    if (!text) return;
-    if (pendingBlockBreak) {
-      pendingBlockBreak = false;
-      if (visible && !visible.endsWith('\n')) visible += '\n';
-    }
-    visible += text;
-  };
-  const skipWhitespace = () => {
-    while (index < source.length && /\s/.test(source[index])) index += 1;
-  };
-  while (index < source.length) {
-    if (!fence) {
-      const marker = fenceAt(source, index);
-      if (marker) {
-        fence = marker;
-        appendVisible(marker);
-        index += marker.length;
-        continue;
-      }
-    } else if (source.startsWith(fence, index)) {
-      const marker = fence;
-      fence = '';
-      appendVisible(marker);
-      index += marker.length;
-      continue;
-    }
-    if (!fence && source[index] === '<') {
-      const opening = readOpeningTag(source, index);
-      if (opening && opening.incomplete) {
-        if (final) appendVisible(source.slice(index));
-        else pendingStart = index;
-        break;
-      }
-      if (!opening && !final && index === source.length - 1) {
-        pendingStart = index;
-        break;
-      }
-      if (opening && known.has(opening.name)) {
-        const tool = known.get(opening.name);
-        const blockBreak = tool?.blockBreak === true;
-        if (opening.selfClosing) {
-          calls.push({ name: opening.name, arguments: {}, raw: source.slice(index, opening.end), start: index, end: opening.end });
-          index = opening.end;
-          if (blockBreak) {
-            markBlockBreak();
-            skipWhitespace();
-          }
-          continue;
-        }
-        const closeTag = `</${opening.name}>`;
-        const bodyStart = opening.bodyStart;
-        let first = bodyStart;
-        while (first < source.length && /\s/.test(source[first])) first += 1;
-        const close = source[first] === '{'
-          ? closingIndex(source, bodyStart, closeTag)
-          : source.indexOf(closeTag, bodyStart);
-        if (close === -1) {
-          if (final) appendVisible(source.slice(index));
-          else pendingStart = index;
-          break;
-        }
-        const body = source.slice(bodyStart, close);
-        const end = close + closeTag.length;
-        const argumentsValue = parseArguments(body);
-        const bareArguments = argumentsValue ? null : parseBareArguments(tool, body);
-        if (argumentsValue || bareArguments) {
-          calls.push({
-            name: opening.name,
-            arguments: argumentsValue || bareArguments,
-            raw: source.slice(index, end),
-            start: index,
-            end
-          });
-          index = end;
-          if (blockBreak) {
-            markBlockBreak();
-            skipWhitespace();
-          }
-          continue;
-        }
-        index = end;
-        if (blockBreak) {
-          markBlockBreak();
-          skipWhitespace();
-        }
-        continue;
-      }
-    }
-    appendVisible(source[index]);
-    index += 1;
-  }
-  return { calls, visible, pendingStart };
+  return scanInlineTags(text, tools, {
+    final: options.final === true,
+    trailingPending: true
+  });
 }
 
 export function parseInlineToolCalls(text, tools) {
   return scanInlineToolText(text, tools).calls;
+}
+
+export function partialInlineToolPreview(text, tools) {
+  const source = String(text ?? '');
+  if (!source) return null;
+  const { pendingPreview } = scanInlineToolText(source, tools);
+  if (!pendingPreview) return null;
+  return {
+    name: pendingPreview.name,
+    arguments: pendingPreview.arguments,
+    start: pendingPreview.start,
+    raw: pendingPreview.raw,
+    part: {
+      type: 'tool',
+      inline: true,
+      partial: true,
+      pending: true,
+      callId: `partial-${pendingPreview.name}-${pendingPreview.start}`,
+      name: pendingPreview.name,
+      arguments: JSON.stringify(pendingPreview.arguments),
+      result: '',
+      display: '',
+      error: ''
+    }
+  };
 }
 
 export function visibleInlineToolText(text, tools, options = {}) {
@@ -321,87 +138,6 @@ export function splitTrailingInlineTool(text, tools) {
   const { pendingStart } = scanInlineToolText(source, tools);
   if (pendingStart < 0 || pendingStart >= source.length) return { text: source, tail: '' };
   return { text: source.slice(0, pendingStart), tail: source.slice(pendingStart) };
-}
-
-function withToolHidden(tool, part) {
-  if (!tool || typeof tool !== 'object') return part;
-  if (tool.hidden === true) {
-    return part.hidden === true ? part : { ...part, hidden: true };
-  }
-  if (part.hidden !== true) return part;
-  const next = { ...part };
-  delete next.hidden;
-  return next;
-}
-
-function previewPart(tool, args, part) {
-  if (typeof tool?.preview !== 'function') return withToolHidden(tool, part);
-  try {
-    const output = normalizeToolOutput(tool.preview(args, part));
-    const next = {
-      ...part,
-      result: output.content,
-      display: output.display,
-      error: output.error
-    };
-    if (output.data) next.data = output.data;
-    else delete next.data;
-    return withToolHidden(tool, next);
-  } catch {
-    return withToolHidden(tool, part);
-  }
-}
-
-export function syncInlineToolParts(parts, tools) {
-  const source = Array.isArray(parts) ? parts : [];
-  const byName = new Map();
-  for (const tool of Array.isArray(tools) ? tools : []) {
-    if (tool?.inline === true && typeof tool.name === 'string' && tool.name) byName.set(tool.name, tool);
-  }
-  const textParts = source.filter(part => part?.type === 'text');
-  if (textParts.length === 0) return source;
-  const candidates = [];
-  for (const part of source) {
-    if (part?.type === 'tool' && part.inline === true) candidates.push({ part, used: false });
-  }
-  const registry = new Map(byName);
-  for (const item of candidates) {
-    if (!registry.has(item.part.name)) registry.set(item.part.name, null);
-  }
-  const text = textParts.map(part => String(part.text ?? '')).join('');
-  const calls = parseInlineToolCalls(text, registry);
-  let created = 0;
-  const inlineParts = calls.map(call => {
-    const argumentsText = JSON.stringify(call.arguments);
-    const tool = byName.get(call.name);
-    let match = candidates.find(item => (
-      !item.used && item.part.name === call.name && item.part.arguments === argumentsText
-    ));
-    if (!match) {
-      match = candidates.find(item => !item.used && item.part.name === call.name);
-    }
-    if (match) {
-      match.used = true;
-      const part = match.part;
-      if (part.name === call.name && part.arguments === argumentsText) return withToolHidden(tool, part);
-      return previewPart(tool, call.arguments, { ...part, name: call.name, arguments: argumentsText });
-    }
-    created += 1;
-    const fresh = {
-      type: 'tool',
-      inline: true,
-      callId: `inline-${call.start}-${created}`,
-      name: call.name,
-      arguments: argumentsText,
-      result: '',
-      display: '',
-      error: ''
-    };
-    return previewPart(tool, call.arguments, fresh);
-  });
-  const next = source.filter(part => !(part?.type === 'tool' && part.inline === true));
-  next.push(...inlineParts);
-  return next;
 }
 
 function emit(callback, ...args) {

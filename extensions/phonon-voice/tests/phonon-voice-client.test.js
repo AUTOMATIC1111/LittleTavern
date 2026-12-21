@@ -9,6 +9,9 @@ import { prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { resetExtensionState } from '../../../tests/support/reset.js';
 import { createVoiceExtension } from '../client.js';
+import { messageFixture, textSegment, userMessageFixture,
+  textMessageFixture
+} from '../../../tests/support/message-fixtures.js';
 
 const EXTENSION = {
   id: 'phonon-voice',
@@ -114,9 +117,17 @@ test('registers message, settings, and character controls', async () => {
     assert.deepEqual(actionButtons.map(item => item.id), ['phonon-voice.play']);
     assert.equal(actionButtons[0].scope, 'message');
     assert.equal(actionButtons[0].menu, false);
-    assert.equal(actionButtons[0].when({ message: { is_user: true, mes: 'Hello.' } }), false);
-    assert.equal(actionButtons[0].when({ message: { mes: 'Hello there.' } }), true);
-    assert.equal(actionButtons[0].when({ message: { mes: 'Hello.', extra: { note: true } } }), false);
+    const assistant = messageFixture({
+      swipes: [{ rounds: [{ segments: [textSegment('Hello there.')] }] }]
+    });
+    const user = userMessageFixture('Hello.', { name: 'Reader' });
+    const note = userMessageFixture('Hello.', {
+      name: 'Reader',
+      extensions: { notes: { note: true, noteId: 'n1' } }
+    });
+    assert.equal(actionButtons[0].when({ message: user }), false);
+    assert.equal(actionButtons[0].when({ message: assistant }), true);
+    assert.equal(actionButtons[0].when({ message: note }), false);
 
     assert.equal(settingsPanels.length, 1);
     assert.equal(settingsPanels[0].id, 'extension:phonon-voice');
@@ -141,7 +152,7 @@ test('plays a message with the character voice', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   bindApp(app);
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: '*She waves.* "Hello there."', extra: {} }];
+  app.messages = [textMessageFixture('*She waves.* "Hello there."', { speaker: { name: 'Iris' } })];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
   env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
@@ -173,13 +184,7 @@ test('reads narration in the author voice and quotes in the character voice', as
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   bindApp(app);
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    mes: 'Iris smiles. "Hello there," she says.',
-    extra: {}
-  }];
+  app.messages = [textMessageFixture('Iris smiles. "Hello there," she says.', { speaker: { name: 'Iris' } })];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { voice: 'Zoey', authorVoice: 'Micah' } }));
   env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
@@ -209,13 +214,7 @@ test('keeps one stream when the author voice matches the speaker', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   bindApp(app);
-  app.messages = [{
-    name: 'Iris',
-    is_user: false,
-    is_system: false,
-    mes: 'Iris smiles. "Hello there," she says.',
-    extra: {}
-  }];
+  app.messages = [textMessageFixture('Iris smiles. "Hello there," she says.', { speaker: { name: 'Iris' } })];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { voice: 'Zoey', authorVoice: 'Zoey' } }));
   env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
@@ -243,7 +242,7 @@ test('keeps the loaded engine usable across plays', async () => {
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
   bindApp(app);
-  app.messages = [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello there.', extra: {} }];
+  app.messages = [textMessageFixture('Hello there.', { speaker: { name: 'Iris' } })];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: {} }));
   env.route('PUT', '/api/extensions/phonon-voice/data', request => ({ data: request.json || {} }));
@@ -319,8 +318,8 @@ test('auto-reads the last assistant message once', async () => {
   const app = prepareChat(harness);
   bindApp(app);
   app.messages = [
-    { name: 'Reader', is_user: true, is_system: false, mes: 'Hi', extra: {} },
-    { name: 'Iris', is_user: false, is_system: false, mes: 'Hello again.', extra: {} }
+    textMessageFixture('Hi', { name: 'Reader', role: 'user' }),
+    textMessageFixture('Hello again.', { speaker: { name: 'Iris' } })
   ];
 
   env.route('GET', '/api/extensions/phonon-voice/data', () => ({ data: { autoRead: true } }));

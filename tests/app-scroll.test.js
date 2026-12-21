@@ -1,3 +1,4 @@
+import { textMessageFixture } from './support/message-fixtures.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
@@ -95,7 +96,7 @@ test('opening a chat reveals it already scrolled to the bottom', async () => {
   env.route('GET', '/api/characters/iris/chats/tavern', () => ({
     header: { chat_metadata: {} },
     revision: 'r1',
-    messages: [{ name: 'Iris', is_user: false, is_system: false, mes: 'Hello.', extra: {} }],
+    messages: [textMessageFixture('Hello.', { speaker: { name: 'Iris' } })],
     imageMetadata: {},
     warnings: []
   }));
@@ -231,7 +232,7 @@ test('anchoring the last message at the bottom keeps following', async () => {
     const anchors = [];
     app.$refs.messagesEl = messagesEl;
     app.$refs.messageList = { setAnchor: index => anchors.push(index) };
-    app.messages = [{ mes: 'one' }, { mes: 'two' }];
+    app.messages = [textMessageFixture('one', {}), textMessageFixture('two', {})];
     app.followChatEnd = true;
 
     app.anchorMessage(1);
