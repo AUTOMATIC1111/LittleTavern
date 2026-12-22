@@ -534,7 +534,6 @@ export async function setup(api, extension) {
       <div v-if="!deleted" class="message-tool-editor" :class="{ 'tool-error': part.error }">
         <div class="message-tool-editor-head">
           <span class="message-tool-name">{{ part.name }}</span>
-          <span class="message-tool-call-id">{{ part.callId }}</span>
           <icon-button
             icon="icon-delete"
             label="Delete tool call"
@@ -544,23 +543,23 @@ export async function setup(api, extension) {
             @click="remove"
           ></icon-button>
         </div>
-        <label class="tool-edit-field">
-          <span class="tool-edit-label">Request JSON</span>
-          <textarea class="tool-edit-input tool-edit-json" :value="request" :disabled="saving" spellcheck="false" aria-label="Tool request JSON" @input="setRequest"></textarea>
+        <div class="tool-edit-zone" :class="{ 'has-error': errors.arguments }">
+          <span class="tool-edit-tag" aria-hidden="true">REQ</span>
+          <textarea rows="1" class="tool-edit-input tool-edit-json" :value="request" :disabled="saving" spellcheck="false" aria-label="Tool request JSON" @input="setRequest"></textarea>
           <span v-if="errors.arguments" class="tool-edit-error-row">
             <small class="tool-edit-error">{{ errors.arguments }}</small>
             <button type="button" class="tool-edit-undo" :disabled="saving" @click="undo">Undo</button>
           </span>
-        </label>
-        <label class="tool-edit-field">
-          <span class="tool-edit-label">Result</span>
-          <textarea class="tool-edit-input tool-edit-result" :value="result" :disabled="saving" aria-label="Tool result" @input="setResult"></textarea>
+        </div>
+        <div class="tool-edit-zone" :class="{ 'has-error': errors.result }">
+          <span class="tool-edit-tag" aria-hidden="true">RES</span>
+          <textarea rows="1" class="tool-edit-input tool-edit-result" :value="result" :disabled="saving" aria-label="Tool result" @input="setResult"></textarea>
           <span v-if="errors.result" class="tool-edit-error-row">
             <small class="tool-edit-error">{{ errors.result }}</small>
             <button type="button" class="tool-edit-undo" :disabled="saving" @click="undo">Undo</button>
           </span>
-        </label>
-        <small v-if="part.error" class="tool-edit-error">Original error: {{ part.error }}</small>
+          <small v-if="part.error" class="tool-edit-error tool-edit-original-error">Original error: {{ part.error }}</small>
+        </div>
       </div>
     `,
     computed: {
