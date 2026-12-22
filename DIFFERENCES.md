@@ -12,6 +12,7 @@ behavior or design actually diverges.
 | Extensions                         | Browser extensions and server plugins are separate systems; many features stay in core UI; built-ins include vectors, TTS, translation, regex, expressions                                      | Nearly everything beyond chat core is an optional extension; one manifest can add UI, server routes, LLM backends, image providers, settings, and shortcuts                                                                           |
 | Tools                              | Bundled image-generation tool, extension tool API, and runtime custom tools via STscript `/tools-register`                                                                                      | Tons of bundled tools (see below); MCP support; inline or function-call modes; global and per-character enabling/disabling for every tool                                                                                             |
 | Chat performance                   | All rendered messages stay in the DOM, so UI slows as chats grow; whole chat saved each time and stale saves require typing OVERWRITE then reloading                                            | Virtualized list stays fast; only changed messages saved, and save conflicts open an in-page banner                                                                                                                                   |
+| Chat format                        | JSONL chat files storing SillyTavern message fields directly                                                                                                                                    | JSONL with structured rounds, text and reasoning segments, swipes, tools, and images; SillyTavern JSONL is converted on import and export                                                                                             |
 | Chat convenience                   | Permanent deletes with chat backups; deleting a message asks for confirmation and then it's lost                                                                                                | Instead of deleting the chat, places it into a read-only archive with restore; no confirmation for destructive actions and undo/redo instead                                                                                          |
 | Chat search                        | Search filters chat files with a last-message preview                                                                                                                                           | Search shows matching snippets and jumps to the hit                                                                                                                                                                                   |
 | Group chats                        | Separate group chats; members can be disabled; one member replies at a time, separate request for each; rebuilds the prompt per speaker when switching characters, breaking the KV cache prefix | Group is a chat owned by one character; freely add or remove members at any time; model's reply switches speakers inline with `<speaker>` tags or the speaker tool; sends same context/history every time so KV cache works           |
@@ -55,7 +56,8 @@ translation, captioning, regex scripts, and its larger set of image-generation p
 
 What carries over:
 
-- SillyTavern JSONL chats, including swipes, `extra`, `chat_metadata`, and unknown fields.
+- SillyTavern JSONL chats through import and export. Import keeps swipes, `extra`, `chat_metadata`, and unknown
+  legacy fields; export writes SillyTavern JSONL and flags lossy swipes.
 - PNG and JSON character cards, including V2 cards, embedded character books, and SillyTavern depth prompts.
 - JSON lorebooks.
 - prompt presets, imported into context builders.
@@ -66,6 +68,9 @@ What does not carry over:
 
 - The data directory layout differs. Profiles live under `storage/users/<handle>/` with a different tree and filenames
   from SillyTavern's `data/<handle>/`, so content moves by import/export rather than copying a user folder as-is.
+- Stored chats use Little Tavern's v2 JSONL format, not SillyTavern's JSONL format. Export back to SillyTavern JSONL is
+  lossy where v2 data has no SillyTavern field, such as token coverage, edited segments, and continuation or reroll
+  provenance.
 - Context builders are not the same format as SillyTavern's prompt manager or advanced formatting templates.
   Builder import/export converts SillyTavern presets, but prompt manager fields and preset layout are not shared.
 - Little Tavern parses PNG and JSON character cards. Other card formats supported by SillyTavern, such as CHARX and
