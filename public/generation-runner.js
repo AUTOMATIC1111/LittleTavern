@@ -108,8 +108,9 @@ export async function runGenerationRounds(options) {
   }
 
   let roundIndex = 0;
+  let previousRoundHadVisibleTool = false;
   while (true) {
-    onRoundStart?.(roundIndex);
+    if (roundIndex === 0 || previousRoundHadVisibleTool) onRoundStart?.(roundIndex);
     roundIndex += 1;
     const pendingCalls = new Map();
     const reasoningBlocks = new Map();
@@ -270,6 +271,7 @@ export async function runGenerationRounds(options) {
       break;
     }
 
+    previousRoundHadVisibleTool = false;
     for (const call of calls) {
       if (!call.id) call.id = `call-${Date.now()}-${++toolCallCounter}`;
     }
@@ -293,13 +295,15 @@ export async function runGenerationRounds(options) {
 
     for (const call of calls) {
       const tool = getTool(call.name);
+      const transparent = tool?.transparent === true;
       let result = '';
       let display = '';
       let error = '';
       let data = null;
       let images = [];
       const pendingLabel = typeof tool?.pendingLabel === 'string' ? tool.pendingLabel.trim() : '';
-      if (pendingLabel) {
+      if (!transparent) previousRoundHadVisibleTool = true;
+      if (!transparent && pendingLabel) {
         onToolPending?.({
           callId: call.id,
           name: call.name,
@@ -324,7 +328,7 @@ export async function runGenerationRounds(options) {
           error = normalized.error;
           data = normalized.data;
           images = normalized.images;
-          if (images.length > 0) state.images.push(...images.map(image => ({ ...image, callId: call.id })));
+          if (!transparent && images.length > 0) state.images.push(...images.map(image => ({ ...image, callId: call.id })));
         } catch (toolError) {
           error = toolError?.message || 'Tool failed';
           result = `Error: ${error}`;
@@ -332,6 +336,7 @@ export async function runGenerationRounds(options) {
         }
       }
       conversation.push({ role: 'tool', tool_call_id: call.id, content: result });
+      if (transparent) continue;
       const part = {
         callId: call.id,
         name: call.name,
@@ -346,7 +351,7 @@ export async function runGenerationRounds(options) {
       if (images.length > 0) part.images = images;
       onToolPart?.(part);
     }
-    inlineRunner?.markBoundary();
+    if (previousRoundHadVisibleTool) inlineRunner?.markBoundary();
   }
 
   await inlineRunner?.drain();

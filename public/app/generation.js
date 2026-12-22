@@ -5,7 +5,7 @@ import { createCanonicalAssistantMessage, createCanonicalUserMessage, isPlainObj
 import { createCanonicalGeneration } from '../canonical-generation.js';
 import { activeSwipeOf, isCanonicalMessage, messageIsUser } from '../message-view.js';
 import { nativeToolPart, projectRoundSegmentParts } from '../message-projections.js';
-import { appendSwipeToMessage, buildContinuationPromptContext, continuationPrefillMode, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
+import { appendSwipeToMessage, applyContinuationToolSeed, buildContinuationPromptContext, continuationPrefillMode, continuationSyncTool, continuationToolFallbackEligible, CONTINUATION_SYNC_TOOL_NAME, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
 import { createMessage } from '../message-schema.js';
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
@@ -548,7 +548,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
 
   try {
     await app.ensureToolsLoaded();
-    const toolDefinitions = app.enabledToolDefinitions({
+    let promptToolDefinitions = app.enabledToolDefinitions({
       mode: 'generation',
       chat: app.chatInfo(),
       characterName: app.promptCharacter?.name || app.selectedCharacter?.name || '',
@@ -562,7 +562,12 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     const continuationPrefill = continuation
       ? continuationPrefillMode(continuationTarget, app.activeProviderPrefillSupport)
       : '';
-    const built = await app.assemblePrompt({
+    const continuationToolWanted = Boolean(continuation && continuationTarget && !continuationPrefill
+      && continuationToolFallbackEligible(continuationTarget, {
+        uiSettings: app.uiSettings,
+        toolsSupported: app.activeProviderSupportsTools
+      }));
+    const promptOptions = {
       end,
       mode: 'generation',
       targetIndex: swipeIndex,
@@ -571,17 +576,42 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       generationExtra,
       inputIndexMode: swipeIndex === null ? 'last-user' : 'none',
       ...(continuationPrefill ? { prefill: continuationPrefill } : {})
+    };
+    let built = await app.assemblePrompt({
+      ...promptOptions,
+      ...(continuationToolWanted ? { skipContinuationPrompt: true } : {})
     });
+    let continuationTool = null;
+    if (continuationToolWanted) {
+      const seeded = applyContinuationToolSeed({
+        messages: built.messages,
+        segments: built.segments,
+        tools: promptToolDefinitions,
+        lifecycle: app.resolveLifecyclePrompt('continue_empty'),
+        reservedToolNames: Array.isArray(app.availableTools) ? app.availableTools.map(tool => tool.name) : []
+      });
+      if (seeded) {
+        built = { ...built, messages: seeded.messages, segments: seeded.segments };
+        promptToolDefinitions = seeded.tools;
+        continuationTool = seeded;
+      } else {
+        built = await app.assemblePrompt(promptOptions);
+      }
+    }
+    if (continuationTool) toolMap.set(CONTINUATION_SYNC_TOOL_NAME, continuationSyncTool(continuationTool.toolResult));
     generationExtra.lorebookKeywords = lorebookKeywords(built.lorebook);
     const prompt = built.messages;
     promptDiagnosticsPayload = buildDiagnosticsPayload({
       messages: built.messages,
       segments: built.segments,
-      tools: toolDefinitions,
+      tools: promptToolDefinitions,
       lorebook: built.lorebook,
       userName: app.activeUserName,
       characterName: app.promptCharacter?.name || app.selectedCharacter?.name || '',
-      extra: continuationPrefill ? { prefill: continuationPrefill } : {}
+      extra: {
+        ...(continuationPrefill ? { prefill: continuationPrefill } : {}),
+        ...(continuationTool ? { toolContinuation: true } : {})
+      }
     });
     const requestOptions = collectGenerationOptions({
       chat: app.chatInfo(),
@@ -591,7 +621,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     requestOptions.llmRequestType = 'chat';
     if (continuationPrefill) requestOptions.prefill = continuationPrefill;
     if (app.isGroupChat) requestOptions.group = true;
-    if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
+    if (promptToolDefinitions.length > 0) requestOptions.tools = promptToolDefinitions;
     app.generationStartedAt = new Date().toISOString();
 
     await streamGenerationSession(app, session, {
@@ -698,6 +728,9 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
     historyMessages,
     generationExtra,
     prefillSupport: app.activeProviderPrefillSupport,
+    uiSettings: app.uiSettings,
+    toolsSupported: app.activeProviderSupportsTools,
+    reservedToolNames: Array.isArray(app.availableTools) ? app.availableTools.map(tool => tool.name) : [],
     buildMessageContext: (targetIndex, contextOptions) => app.extensionBuildMessageContext(targetIndex, contextOptions),
     resolveLifecyclePrompt: key => app.resolveLifecyclePrompt(key),
     activeInstructTemplate: () => app.extensionActiveInstructTemplate()
@@ -791,9 +824,13 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
         : (app.promptCharacter?.name || app.selectedCharacter?.name || ''),
       extra: {
         ...(useTextContinuation ? { textContinuation: true } : {}),
-        ...(context.prefill ? { prefill: context.prefill } : {})
+        ...(context.prefill ? { prefill: context.prefill } : {}),
+        ...(context.toolContinuation ? { toolContinuation: true } : {})
       }
     });
+    if (context.toolContinuation) {
+      toolMap.set(CONTINUATION_SYNC_TOOL_NAME, continuationSyncTool(context.toolResult));
+    }
     await streamGenerationSession(app, session, {
       conversation,
       requestOptions,

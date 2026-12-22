@@ -304,12 +304,22 @@ function addContinuationToolHint(messages, tools, targetIsUser) {
   }
 }
 
-export function continuationPrefillMode(message, support, targetText = null) {
-  if (!message || messageRoleOf(message) !== 'assistant' || !support || typeof support !== 'object') return '';
+export const CONTINUATION_SYNC_TOOL_NAME = 'sync_output';
+const CONTINUATION_SYNC_DESCRIPTION = 'Request the continuation instruction for the partial assistant reply. Continue the reply with normal text when possible. Call this only when you need the instruction returned again.';
+
+function continuationProjection(message) {
+  if (!message || messageRoleOf(message) !== 'assistant') return null;
   const swipe = resolveSwipe(message);
-  if (!swipe) return '';
+  if (!swipe) return null;
   const { parts } = projectSwipePromptParts(swipe);
-  if (parts.some(part => part?.type === 'tool' && part.inline !== true)) return '';
+  if (parts.some(part => part?.type === 'tool' && part.inline !== true)) return null;
+  return parts;
+}
+
+export function continuationPrefillMode(message, support, targetText = null) {
+  if (!support || typeof support !== 'object') return '';
+  const parts = continuationProjection(message);
+  if (!parts) return '';
   const hasText = targetText !== null
     ? targetText.length > 0
     : parts.some(part => part?.type === 'text' && typeof part.text === 'string' && part.text.length > 0);
@@ -318,6 +328,98 @@ export function continuationPrefillMode(message, support, targetText = null) {
     part?.type === 'reasoning' && typeof part.text === 'string' && part.text.trim().length > 0
   ));
   return hasReasoning && support.reasoning === true ? 'reasoning' : '';
+}
+
+export function continuationToolFallbackEligible(message, options = {}) {
+  const uiSettings = options.uiSettings && typeof options.uiSettings === 'object' ? options.uiSettings : null;
+  if (!uiSettings || uiSettings.continueWithoutPrefill !== 'tool') return false;
+  if (options.toolsSupported !== true) return false;
+  if (uiSettings.toolCalling === 'disabled') return false;
+  if (!(Number(uiSettings.maxToolRounds) > 0)) return false;
+  return continuationProjection(message) !== null;
+}
+
+function continuationSyncToolDefinition() {
+  return {
+    type: 'function',
+    function: {
+      name: CONTINUATION_SYNC_TOOL_NAME,
+      description: CONTINUATION_SYNC_DESCRIPTION,
+      parameters: { type: 'object', properties: {}, additionalProperties: false }
+    }
+  };
+}
+
+function continuationSyncInstruction(lifecycle, includeToolHint) {
+  const configured = typeof lifecycle?.text === 'string' ? lifecycle.text.trim() : '';
+  const base = configured || 'Continue the last message exactly from where it stops. Output only the continuation text, starting with the next character. Do not repeat or restate any part of the last message.';
+  const instruction = includeToolHint ? `${base} If you need to use tools in the continuation, use them.` : base;
+  return JSON.stringify({ status: 'ok', instruction });
+}
+
+function continuationSyncResult(lifecycle, tools) {
+  const hasTools = Array.isArray(tools) && tools.length > 0;
+  return continuationSyncInstruction(lifecycle, hasTools);
+}
+
+export function applyContinuationToolSeed(options = {}) {
+  const messages = Array.isArray(options.messages) ? options.messages : null;
+  if (!messages || messages.length === 0) return null;
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== 'assistant') return null;
+  if (Array.isArray(last.tool_calls) && last.tool_calls.length > 0) return null;
+  const tools = Array.isArray(options.tools) ? options.tools : [];
+  const reserved = new Set(Array.isArray(options.reservedToolNames) ? options.reservedToolNames : []);
+  if (reserved.has(CONTINUATION_SYNC_TOOL_NAME)) return null;
+  if (tools.some(tool => tool?.function?.name === CONTINUATION_SYNC_TOOL_NAME)) return null;
+  const usedCallIds = new Set();
+  for (const message of messages) {
+    for (const call of Array.isArray(message?.tool_calls) ? message.tool_calls : []) {
+      if (typeof call?.id === 'string' && call.id) usedCallIds.add(call.id);
+    }
+  }
+  let callId = 'call_sync_output';
+  let sequence = 2;
+  while (usedCallIds.has(callId)) callId = `call_sync_output_${sequence++}`;
+  const result = continuationSyncResult(options.lifecycle, tools);
+  const seededMessage = {
+    ...last,
+    content: last.content === undefined ? null : last.content,
+    tool_calls: [{
+      id: callId,
+      type: 'function',
+      function: { name: CONTINUATION_SYNC_TOOL_NAME, arguments: '{}' }
+    }]
+  };
+  const seededMessages = [
+    ...messages.slice(0, -1),
+    seededMessage,
+    { role: 'tool', tool_call_id: callId, content: result }
+  ];
+  const seededTools = [...tools, continuationSyncToolDefinition()];
+  const segments = Array.isArray(options.segments) ? options.segments.slice() : [];
+  segments.push({ category: 'tool-call', text: `${CONTINUATION_SYNC_TOOL_NAME}({})` });
+  segments.push({ category: 'tool', text: result });
+  return {
+    messages: seededMessages,
+    segments,
+    tools: seededTools,
+    toolCallId: callId,
+    toolResult: result
+  };
+}
+
+export function continuationSyncTool(result) {
+  return {
+    name: CONTINUATION_SYNC_TOOL_NAME,
+    description: CONTINUATION_SYNC_DESCRIPTION,
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    transparent: true,
+    hidden: true,
+    execute() {
+      return result;
+    }
+  };
 }
 
 export async function buildContinuationPromptContext(options) {
@@ -332,9 +434,13 @@ export async function buildContinuationPromptContext(options) {
   const generationExtra = options.generationExtra && typeof options.generationExtra === 'object' && !Array.isArray(options.generationExtra)
     ? options.generationExtra
     : {};
-  const lifecycle = options.resolveLifecyclePrompt(targetIsUser ? 'continue_user' : 'continue_character');
+  const lifecycleKey = typeof options.lifecycleKey === 'string' && options.lifecycleKey
+    ? options.lifecycleKey
+    : (targetIsUser ? 'continue_user' : 'continue_character');
+  const lifecycle = options.resolveLifecyclePrompt(lifecycleKey);
   const instructTemplate = typeof options.activeInstructTemplate === 'function' ? options.activeInstructTemplate() : null;
   const prefill = continuationPrefillMode(targetMessage || target, options.prefillSupport, targetText);
+  const toolFallback = !prefill && !targetIsUser && continuationToolFallbackEligible(targetMessage || target, options);
   const textContinuation = targetIsUser
     && !(instructTemplate?.user_continuation_unsupported === true);
   const contextOptions = {
@@ -349,22 +455,49 @@ export async function buildContinuationPromptContext(options) {
   if (targetMessage) contextOptions.targetMessage = targetMessage;
   if (Array.isArray(options.historyMessages)) contextOptions.historyMessages = options.historyMessages;
   if (targetText !== null && targetText !== rawTargetText) contextOptions.targetText = targetText;
-  if (!prefill && lifecycle.text.trim()) {
+  if (!prefill && !toolFallback && lifecycle.text.trim()) {
     contextOptions.appendPrompt = lifecycle.text;
     contextOptions.appendRole = lifecycle.role;
     contextOptions.appendCategory = 'continuation';
   }
   const context = await options.buildMessageContext(index, contextOptions);
   if (!context) return null;
-  const promptMessages = Array.isArray(context.messages) ? context.messages : [];
-  const tools = Array.isArray(context.tools) ? context.tools : [];
+  let promptMessages = Array.isArray(context.messages) ? context.messages : [];
+  let tools = Array.isArray(context.tools) ? context.tools : [];
+  let segments = Array.isArray(context.segments) ? context.segments : [];
   const textMode = context.promptText !== null && context.promptText !== undefined;
-  if (!textMode && !prefill) addContinuationToolHint(promptMessages, tools, targetIsUser);
+  let toolContinuation = null;
+  if (!textMode && toolFallback) {
+    toolContinuation = applyContinuationToolSeed({
+      messages: promptMessages,
+      segments,
+      tools,
+      lifecycle,
+      reservedToolNames: options.reservedToolNames
+    });
+    if (toolContinuation) {
+      promptMessages = toolContinuation.messages;
+      segments = toolContinuation.segments;
+      tools = toolContinuation.tools;
+    } else if (lifecycle.text.trim()) {
+      promptMessages = [...promptMessages, { role: lifecycle.role, content: lifecycle.text }];
+      segments = [...segments, { category: 'continuation', text: lifecycle.text }];
+    }
+  }
+  if (!textMode && !prefill && !toolContinuation) addContinuationToolHint(promptMessages, tools, targetIsUser);
   return {
     ...context,
+    messages: promptMessages,
+    segments,
+    tools,
     requestType: 'continue',
     textContinuation,
-    ...(prefill ? { prefill } : {})
+    ...(prefill ? { prefill } : {}),
+    ...(toolContinuation ? {
+      toolContinuation: true,
+      toolCallId: toolContinuation.toolCallId,
+      toolResult: toolContinuation.toolResult
+    } : {})
   };
 }
 

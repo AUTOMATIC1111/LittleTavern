@@ -28,7 +28,7 @@ character-greetings-v2.test.js: canonical greeting message creation, swipe updat
 chat-codec.test.js: v2 JSONL serialization and parsing plus server legacy adapter conversion of parts, inline tools, native tools, images, extension state, diagnostics, token alignment and unaligned rejection, and lossy legacy export round trips
 diagnostics.test.js: per-chat diagnostics sidecar write, read, inline payload reconstruction, per-chat snapshot retention and byte limits, stale-ref pruning, rename, delete, and active and archived scope separation tests
 image-references.test.js: canonical image reference scanning including malformed lines and pruning tests across active and archived chats
-message-operations.test.js: continuation and redo swipe materialization, token reroll prefix slicing with replacement token alternatives, shared truncation cleanup for executions images extensions and rounds, user continuation leaves, and immutable swipe append tests
+message-operations.test.js: continuation and redo swipe materialization, token reroll prefix slicing with replacement token alternatives, shared truncation cleanup for executions images extensions and rounds, fake tool continuation seeding and eligibility gates, user continuation leaves, and immutable swipe append tests
 message-projections.test.js: display and placement projection, superseded spans, merged editor blocks across reasoning, block editing tag preservation, orphan cleanup, cross-reasoning re-anchoring and preservation, continueFrom updates, and token reroll rejection
 round-inline.test.js: cross-segment round inline parsing, anchor boundary normalization, literal and restart duplicate opening tags, unclosed tags, fences, speaker exclusion, continuation seeding, round boundaries, and canonical round application
 message-schema.test.js: canonical v2 schema constructors, empty optional field omission, token coverage and probability derivation, anchor normalization and validation, inline execution ordering with supersededSpan, per-swipe ID uniqueness, continueFrom boundary cases, image reference checks, legacy mirror rejection, and reference-sharing invariant tests
@@ -67,7 +67,7 @@ app-tools.test.js: tool group four-state selection, group and per-tool control t
 app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
 deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, keyboard shortcut bindings and validation, and clamping tests
+ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, continuation fallback mode validation, keyboard shortcut bindings and validation, and clamping tests
 settings-lock.test.js: serialized settings update tests
 settings-controller.test.js: path commits that leave other staged paths alone, whole-draft apply, revert, debounced and serialized saves, authoritative saved values, and disposal tests
 settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
@@ -102,7 +102,7 @@ component-templates.test.js: runtime compilation of the generated settings, asyn
 picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
-app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and instruction and chat prefill continuation tests
+app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and instruction, chat prefill, and fake tool continuation tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, cropped avatar override, and original resampled dimension tracking tests
 server-api.test.js: shared per-file server pool with fresh-server opt-out, health, loopback address recognition, local-only server directory-match check, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
@@ -120,7 +120,7 @@ file-drop.test.js: dropped file handler registry, drag listeners, hovered target
 chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging, single-message cloning, and reference-aware change operation tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
 primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id
-generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, unique prompt and cumulative usage, tool execution, unknown tools, limits, and errors tests
+generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, unique prompt and cumulative usage, tool execution, transparent tool execution, unknown tools, limits, and errors tests
 styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
 support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers accepting canonical message fixtures only
 support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers

@@ -49,6 +49,7 @@ export function uiSettingsPayload(settings) {
     messageMaxButtons: settings.messageMaxButtons,
     reasoningMode: settings.reasoningMode,
     prefillProgress: isValidCoreSettingValue('prefillProgress', settings.prefillProgress) ? settings.prefillProgress : coreDefault('prefillProgress'),
+    continueWithoutPrefill: isValidCoreSettingValue('continueWithoutPrefill', settings.continueWithoutPrefill) ? settings.continueWithoutPrefill : coreDefault('continueWithoutPrefill'),
     tokenCounting: isValidCoreSettingValue('tokenCounting', settings.tokenCounting) ? settings.tokenCounting : coreDefault('tokenCounting'),
     textStyles: settings.textStyles,
     fontSubsets: settings.fontSubsets,

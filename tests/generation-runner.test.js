@@ -369,6 +369,52 @@ test('carries signed reasoning blocks into tool rounds', async () => {
   assert.deepEqual(secondRequestConversation[1].reasoning_blocks, conversation[1].reasoning_blocks);
 });
 
+test('runs transparent tools without emitting parts or starting a visible round', async () => {
+  const conversation = [{ role: 'user', content: 'Hello.' }];
+  const state = generationState();
+  const starts = [];
+  const parts = [];
+  let secondRequestConversation = null;
+
+  const rounds = await runGenerationRounds({
+    conversation,
+    requestOptions: {},
+    stream: streaming((call, currentConversation) => {
+      if (call === 1) {
+        return [
+          { type: 'tool_call', index: 0, id: 'call_sync', name: 'sync_output', argumentsDelta: '{}' },
+          { type: 'done', finishReason: 'tool_calls' }
+        ];
+      }
+      secondRequestConversation = JSON.parse(JSON.stringify(currentConversation));
+      return [
+        { type: 'delta', text: ' More.' },
+        { type: 'done', finishReason: 'stop' }
+      ];
+    }),
+    getTool: name => (name === 'sync_output'
+      ? { transparent: true, async execute() { return '{"status":"ok"}'; } }
+      : null),
+    chat: null,
+    state,
+    onRoundStart: index => starts.push(index),
+    onToolPart: part => parts.push(part)
+  });
+
+  assert.equal(rounds, 1);
+  assert.deepEqual(starts, [0]);
+  assert.deepEqual(parts, []);
+  assert.deepEqual(secondRequestConversation.at(-2).tool_calls[0].function, {
+    name: 'sync_output',
+    arguments: '{}'
+  });
+  assert.deepEqual(secondRequestConversation.at(-1), {
+    role: 'tool',
+    tool_call_id: 'call_sync',
+    content: '{"status":"ok"}'
+  });
+});
+
 test('aborts and throws when the stream reports an error', async () => {
   const conversation = [{ role: 'user', content: 'Hi.' }];
   const state = generationState();

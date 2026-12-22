@@ -22,6 +22,9 @@ export async function setup(api) {
         historyMessages,
         generationExtra,
         prefillSupport: api.context.prefillSupport(),
+        uiSettings: api.ui.getUiSettings(),
+        toolsSupported: api.tools.support().supported,
+        reservedToolNames: api.tools.list().map(tool => tool.name),
         buildMessageContext: (index, options) => api.context.forMessage(index, options),
         resolveLifecyclePrompt: key => api.context.prompt(key),
         activeInstructTemplate: () => api.context.activeInstructTemplate?.() ?? null

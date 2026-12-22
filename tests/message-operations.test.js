@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendSwipeToMessage,
+  applyContinuationToolSeed,
+  continuationToolFallbackEligible,
   materializeContinuationSwipe,
   materializeTokenRerollSwipe,
   setActiveSwipe
@@ -330,6 +332,78 @@ test('materializing from an existing continueFrom boundary drops continuation st
   assert.equal(redone.extensions.stats, undefined);
   assert.deepEqual(redone.extensions.notes, { custom: true });
   assert.equal(redone.generation, undefined);
+});
+
+test('seeds a request-only fake tool continuation and rejects name collisions', () => {
+  const messages = [
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: 'call_sync_output', type: 'function', function: { name: 'lookup', arguments: '{}' } }]
+    },
+    { role: 'tool', tool_call_id: 'call_sync_output', content: 'found' },
+    { role: 'assistant', content: 'Hello', reasoning_content: 'Think.' }
+  ];
+  const tools = [{ type: 'function', function: { name: 'lookup' } }];
+  const seeded = applyContinuationToolSeed({
+    messages,
+    segments: [{ category: 'character', text: 'Hello' }],
+    tools,
+    lifecycle: { text: 'Continue exactly.' },
+    reservedToolNames: ['lookup']
+  });
+  assert.equal(seeded.toolCallId, 'call_sync_output_2');
+  assert.equal(seeded.messages.length, 4);
+  assert.equal(seeded.messages[2].content, 'Hello');
+  assert.equal(seeded.messages[2].reasoning_content, 'Think.');
+  assert.equal(seeded.messages[2].tool_calls[0].id, 'call_sync_output_2');
+  assert.equal(seeded.messages[2].tool_calls[0].function.name, 'sync_output');
+  assert.equal(seeded.messages[3].role, 'tool');
+  assert.equal(seeded.messages[3].tool_call_id, 'call_sync_output_2');
+  const result = JSON.parse(seeded.messages[3].content);
+  assert.equal(result.status, 'ok');
+  assert.equal(result.instruction, 'Continue exactly. If you need to use tools in the continuation, use them.');
+  assert.deepEqual(seeded.tools.map(tool => tool.function.name), ['lookup', 'sync_output']);
+  assert.equal(seeded.segments.at(-2).category, 'tool-call');
+  assert.equal(seeded.segments.at(-1).category, 'tool');
+  assert.equal(messages.length, 3);
+  assert.equal(applyContinuationToolSeed({
+    messages,
+    tools,
+    lifecycle: { text: 'Continue exactly.' },
+    reservedToolNames: ['sync_output']
+  }), null);
+});
+
+test('gates fake tool continuation eligibility on tool support and settings', () => {
+  const assistant = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Hello')] }] }]
+  });
+  const user = userMessageFixture('Hi.');
+  const uiSettings = {
+    continueWithoutPrefill: 'tool',
+    toolCalling: 'enabled',
+    maxToolRounds: 1
+  };
+  assert.equal(continuationToolFallbackEligible(assistant, { uiSettings, toolsSupported: true }), true);
+  assert.equal(continuationToolFallbackEligible(user, { uiSettings, toolsSupported: true }), false);
+  assert.equal(continuationToolFallbackEligible(assistant, { uiSettings, toolsSupported: false }), false);
+  assert.equal(continuationToolFallbackEligible(assistant, {
+    uiSettings: { ...uiSettings, continueWithoutPrefill: 'message' },
+    toolsSupported: true
+  }), false);
+  assert.equal(continuationToolFallbackEligible(assistant, {
+    uiSettings: { ...uiSettings, toolCalling: 'disabled' },
+    toolsSupported: true
+  }), false);
+  assert.equal(continuationToolFallbackEligible(assistant, {
+    uiSettings: { ...uiSettings, maxToolRounds: 0 },
+    toolsSupported: true
+  }), false);
+  const toolContinuation = messageFixture({
+    swipes: [{ rounds: [{ segments: [textSegment('Hello')], tools: [toolFixture({ callId: 'call_1', name: 'lookup', arguments: '{}', result: 'ok' })] }] }]
+  });
+  assert.equal(continuationToolFallbackEligible(toolContinuation, { uiSettings, toolsSupported: true }), false);
 });
 
 test('appendSwipeToMessage activates the new swipe immutably and rejects duplicate swipe ids', () => {

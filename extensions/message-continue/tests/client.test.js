@@ -79,6 +79,7 @@ test('keeps tools unavailable when continuing a user message', async () => {
   ]));
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
+  app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
   app.toolsDraft = { lookup: true };
   app.messages = [textMessageFixture('Hello.', { name: 'Master', createdAt: 's0', role: 'user' })];
   const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
@@ -99,6 +100,8 @@ test('keeps tools unavailable when continuing a user message', async () => {
     assert.ok(generation);
     assert.deepEqual(generation.json.tools.map(tool => tool.function.name), ['lookup']);
     assert.equal(generation.json.tool_choice, 'none');
+    assert.equal(generation.json.messages.at(-1).role, 'user');
+    assert.match(generation.json.messages.at(-1).content, /Continue the user's last message exactly/);
   } finally {
     await handle.close();
     unregister();
@@ -286,6 +289,7 @@ test('uses reasoning and text prefill for supported chat providers', async () =>
   ]));
   const harness = createAppHarness({ environment: env, mount: false });
   const app = prepareChat(harness);
+  app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
   app.backends = [{
     id: 'tabbyapi',
     kind: 'chat',
@@ -363,6 +367,147 @@ test('uses reasoning-only prefill for supported chat providers', async () => {
     assert.equal(request.json.messages.at(-1).reasoning_content, 'Think first.');
     assert.equal(app.messages[0].swipes.length, 2);
     assert.equal(messageReasoningText(app.messages[0]), 'Think first.\n\n More thought.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('uses a fake sync_output tool call when continuing without prefill', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [reasoningSegment('Think first.'), textSegment('Hello')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, undefined);
+    assert.equal(request.json.tool_choice, 'auto');
+    assert.deepEqual(request.json.tools.map(tool => tool.function.name), ['sync_output']);
+    const seededAssistant = request.json.messages.at(-2);
+    assert.equal(seededAssistant.role, 'assistant');
+    assert.equal(seededAssistant.content, 'Hello');
+    assert.equal(seededAssistant.reasoning_content, 'Think first.');
+    assert.deepEqual(seededAssistant.tool_calls, [{
+      id: 'call_sync_output',
+      type: 'function',
+      function: { name: 'sync_output', arguments: '{}' }
+    }]);
+    const toolResult = request.json.messages.at(-1);
+    assert.equal(toolResult.role, 'tool');
+    assert.equal(toolResult.tool_call_id, 'call_sync_output');
+    const resultPayload = JSON.parse(toolResult.content);
+    assert.equal(resultPayload.status, 'ok');
+    assert.match(resultPayload.instruction, /^Continue the last message exactly/);
+    assert.equal(request.json.messages.some(message => (
+      typeof message.content === 'string' && message.content.startsWith('Continue the last message exactly')
+    )), false);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello continued.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('repeats the sync_output result and runs real tools during a fake tool continuation', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_sync_again', name: 'sync_output', argumentsDelta: '{}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    if (round === 2) {
+      return streamResponse([
+        { type: 'tool_call', index: 0, id: 'call_lookup', name: 'lookup', argumentsDelta: '{"topic":"tavern"}' },
+        { type: 'done', finishReason: 'tool_calls' }
+      ]);
+    }
+    return streamResponse([
+      { type: 'delta', text: ' Continued.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
+  app.toolsDraft = { lookup: true };
+  app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Hello.')] }] }] })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const unregister = registerTool({
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Look up a record.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return 'found';
+    }
+  });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const requests = harness.requests('POST', '/api/generate');
+    assert.equal(requests.length, 3);
+    assert.deepEqual(requests[0].json.tools.map(tool => tool.function.name).sort(), ['lookup', 'sync_output']);
+    assert.equal(requests[0].json.tool_choice, 'auto');
+    assert.deepEqual(requests[1].json.messages.at(-2).tool_calls.map(call => call.function.name), ['sync_output']);
+    assert.equal(JSON.parse(requests[1].json.messages.at(-1).content).status, 'ok');
+    assert.deepEqual(requests[2].json.messages.at(-2).tool_calls.map(call => call.function.name), ['lookup']);
+    assert.equal(requests[2].json.messages.at(-1).content, 'found');
+    const message = app.messages[0];
+    assert.equal(messageDisplayText(message), 'Hello. Continued.');
+    const parts = messageRenderParts(message);
+    assert.equal(parts.some(part => part.type === 'tool' && part.name === 'sync_output'), false);
+    assert.equal(parts.some(part => part.type === 'tool' && part.name === 'lookup' && part.result === 'found'), true);
+  } finally {
+    await handle.close();
+    unregister();
+    await harness.dispose();
+  }
+});
+
+test('falls back to a user continuation message when fake tool calls are unavailable', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool', maxToolRounds: 0 };
+  app.messages = [messageFixture({ swipes: [{ speaker: { name: 'Iris' }, rounds: [{ segments: [textSegment('Hello')] }] }] })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.tools, undefined);
+    assert.equal(request.json.messages.at(-1).role, 'user');
+    assert.match(request.json.messages.at(-1).content, /^Continue the last message exactly/);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello continued.');
   } finally {
     await handle.close();
     await harness.dispose();

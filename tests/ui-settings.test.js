@@ -64,6 +64,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.animations, 'system');
   assert.equal(result.settings.settingExplanation, 'question');
   assert.equal(result.settings.prefillProgress, 'full');
+  assert.equal(result.settings.continueWithoutPrefill, 'message');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
 });
@@ -117,6 +118,14 @@ test('validates the setting entry explanation mode', () => {
   assert.equal(catalog.isValidCoreSettingValue('settingExplanation', true), false);
 });
 
+test('validates the continuation fallback mode', () => {
+  assert.equal(catalog.isValidCoreSettingValue('continueWithoutPrefill', 'message'), true);
+  assert.equal(catalog.isValidCoreSettingValue('continueWithoutPrefill', 'tool'), true);
+  assert.equal(catalog.isValidCoreSettingValue('continueWithoutPrefill', 'prefill'), false);
+  assert.equal(catalog.isValidCoreSettingValue('continueWithoutPrefill', true), false);
+  assert.equal(schema.DEFAULT_UI_SETTINGS.continueWithoutPrefill, 'message');
+});
+
 test('validates tool calling and inline macro modes', () => {
   assert.equal(catalog.isValidCoreSettingValue('toolCalling', 'enabled'), true);
   assert.equal(catalog.isValidCoreSettingValue('toolCalling', 'disabled'), true);
@@ -146,6 +155,7 @@ test('saves, merges, and reloads UI settings', async () => {
     messageMaxButtons: 4,
     reasoningMode: 'always',
     prefillProgress: 'percent',
+    continueWithoutPrefill: 'tool',
     portraitTabs: 'all',
     tokenCounting: 'approximate',
     textStyles: {
@@ -189,6 +199,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(saved.messageMaxButtons, 4);
   assert.equal(saved.reasoningMode, 'always');
   assert.equal(saved.prefillProgress, 'percent');
+  assert.equal(saved.continueWithoutPrefill, 'tool');
   assert.equal(saved.portraitTabs, 'all');
   assert.equal(saved.tokenCounting, 'approximate');
   assert.deepEqual(saved.fontSubsets, ['latin', 'runic']);
@@ -236,6 +247,7 @@ test('saves, merges, and reloads UI settings', async () => {
   assert.equal(partial.messageMaxButtons, 4);
   assert.equal(partial.reasoningMode, 'always');
   assert.equal(partial.prefillProgress, 'percent');
+  assert.equal(partial.continueWithoutPrefill, 'tool');
   assert.equal(partial.portraitTabs, 'all');
   assert.equal(partial.tokenCounting, 'approximate');
 });
@@ -245,7 +257,7 @@ test('clamps stored values while reading', async () => {
   const extensions = await import('../lib/extensions.js');
   const commands = [...SHORTCUT_COMMANDS, ...(await extensions.listExtensionShortcutCommands())];
   await settings.saveSettings(user, {
-    ui: { fontScale: 3, chatWidth: 500, minMountedMessages: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', settingExplanation: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
+    ui: { fontScale: 3, chatWidth: 500, minMountedMessages: 500, characterPageSize: 500, archivedChatRetentionDays: 500, maxContextDepth: 5000, maxToolRounds: 500, toolCalling: 'off', inlineMacros: 'sometimes', prefillProgress: 'sometimes', continueWithoutPrefill: 'sometimes', portraitTabs: 'sometimes', tokenCounting: 'sometimes', chatboxMaxButtons: 500, messageMaxButtons: 500, customCss: 42, toastDuration: 90, toastAnimation: 5, animations: 'sometimes', settingExplanation: 'sometimes', shortcuts: { 'nav.chats': 'mod+w', 'nav.characters': 'not a binding' } }
   });
 
   const loaded = await uiSettings.loadUiSettings(user);
@@ -266,6 +278,7 @@ test('clamps stored values while reading', async () => {
   assert.equal(loaded.settings.animations, 'system');
   assert.equal(loaded.settings.settingExplanation, 'question');
   assert.equal(loaded.settings.prefillProgress, 'full');
+  assert.equal(loaded.settings.continueWithoutPrefill, 'message');
   assert.equal(loaded.settings.portraitTabs, 'chat');
   assert.equal(loaded.settings.tokenCounting, 'backend');
   assert.deepEqual(loaded.settings.shortcuts, uiSettings.normalizeUiSettings(null, commands).shortcuts);
@@ -388,6 +401,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { reasoningMode: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { prefillProgress: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { prefillProgress: 'sometimes' }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { continueWithoutPrefill: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { continueWithoutPrefill: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { animations: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { settingExplanation: 'hover' }));

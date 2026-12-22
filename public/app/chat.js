@@ -1291,7 +1291,7 @@ export const chatMethods = {
       if (textContinuation && options.continuationUser === true) appendBeforeContinuation.push(appendPrompt);
       else if (!textContinuation && !chatPrefill) append.push(appendPrompt);
     }
-    if (!textContinuation && !chatPrefill && continuation && this.effectiveContextDoc) {
+    if (!textContinuation && !chatPrefill && continuation && this.effectiveContextDoc && options.skipContinuationPrompt !== true) {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }

@@ -287,6 +287,7 @@ test('uses chat prefill for empty-input continuation when the backend supports i
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
+    app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
     app.backends = [{
       id: 'tabbyapi',
       kind: 'chat',
@@ -315,6 +316,54 @@ test('uses chat prefill for empty-input continuation when the backend supports i
       reasoning_content: 'Plan.'
     });
     assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('uses a fake sync_output tool call for empty-input continuation when prefill is unavailable', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' More story.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
+    app.messages = [messageFixture({
+      swipes: [{
+        id: 'sw_old',
+        speaker: { name: 'Iris' },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        rounds: [{ segments: [textSegment('Old reply.')] }]
+      }]
+    })];
+    app.draftMessage = '';
+
+    await app.sendMessage();
+
+    const generation = harness.request('POST', '/api/generate');
+    assert.equal(generation.json.prefill, undefined);
+    assert.deepEqual(generation.json.tools.map(tool => tool.function.name), ['sync_output']);
+    const seededAssistant = generation.json.messages.at(-2);
+    assert.equal(seededAssistant.role, 'assistant');
+    assert.equal(seededAssistant.content, 'Old reply.');
+    assert.deepEqual(seededAssistant.tool_calls, [{
+      id: 'call_sync_output',
+      type: 'function',
+      function: { name: 'sync_output', arguments: '{}' }
+    }]);
+    const toolResult = generation.json.messages.at(-1);
+    assert.equal(toolResult.role, 'tool');
+    assert.equal(toolResult.tool_call_id, 'call_sync_output');
+    const resultPayload = JSON.parse(toolResult.content);
+    assert.equal(resultPayload.status, 'ok');
+    assert.ok(resultPayload.instruction.includes(EMPTY_CONTINUATION_PROMPT));
+    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
+    assert.equal(messageGenerationOf(app.messages[0]).continuation, true);
   } finally {
     await harness.dispose();
   }

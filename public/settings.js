@@ -155,6 +155,28 @@ const definitions = [
     ]
   },
   {
+    pinId: 'chat:continueWithoutPrefill',
+    category: 'chat',
+    path: 'continueWithoutPrefill',
+    type: 'enum',
+    label: 'Continue without prefill',
+    default: 'message',
+    description: 'How a continuation starts when the active backend cannot natively continue an open assistant message. Native prefill still takes priority. User message adds the continuation prompt as a normal user message after the partial reply. Fake tool call keeps the partial reply as the last assistant content, attaches a synthetic sync_output call to it, and follows that with a tool result containing the continuation prompt. The fake call exists only in the request and is not stored in the chat. Fake tool call is skipped when the backend does not support function tools, Tool calling is disabled, or Max tool call rounds is 0. Continuing a user message always uses a user message.',
+    keywords: 'continuation continue prefill tool sync_output',
+    options: [
+      {
+        id: 'message',
+        label: 'User message',
+        description: 'Add the continuation prompt as a user message after the partial reply, like a normal reply request. The model answers as a new assistant turn, and continuation buffering removes any repeated prefix. Works on every chat backend.'
+      },
+      {
+        id: 'tool',
+        label: 'Fake tool call',
+        description: 'Attach a synthetic sync_output function call to the partial assistant reply and follow it with a tool result containing {"status":"ok","instruction":"..."} built from the continuation prompt. This keeps real tools available and keeps the partial reply in the assistant role. Another sync_output call receives the same result. It is still an instruction rather than token-level prefill.'
+      }
+    ]
+  },
+  {
     pinId: 'chats:chatSearchMode',
     category: 'chats',
     path: 'chatSearchMode',
