@@ -319,39 +319,6 @@ test('emits composerChanged when the draft changes', async () => {
   }
 });
 
-test('dismisses suggestions from the message pill area', async () => {
-  const env = createBrowserEnvironment();
-  chatRoutes(env);
-  const harness = createAppHarness({ environment: env, mount: false });
-  const app = prepareChat(harness);
-  const message = messageFixture({
-    id: 'msg_dismiss',
-    swipes: [swipeFixture({
-      id: 'sw_dismiss',
-      speaker: { id: 'iris', name: 'Iris' },
-      rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_dismiss' })] })],
-      extensions: { autosuggest: ['run', 'hide'] }
-    })]
-  });
-  app.messages = [message];
-  const handle = await setupExtension(harness, 'autosuggest', {
-    name: 'Autosuggest',
-    storage: { autoRequest: false }
-  });
-  try {
-    handle.api.events.emit('chatOpened', { messages: app.messages, chat: app.chatInfo() });
-    const pills = anchorItems.find(item => item.id === 'autosuggest.pills').component;
-    assert.match(pills.template, /Dismiss suggestions/);
-    await pills.methods.dismiss.call({ index: 0, disabled: false });
-    await harness.settle();
-    assert.equal(swipeExtensionValue(app.messages[0], 'autosuggest'), undefined);
-    assert.equal(messageDisplayText(app.messages[0]), 'Hello.');
-  } finally {
-    await handle.close();
-    await harness.dispose();
-  }
-});
-
 test('leaves replies without suggestions alone when automatic requests are off', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

@@ -447,14 +447,6 @@ export async function setup(api, extension) {
       run(suggestion) {
         if (this.disabled) return;
         handleSuggestion(suggestion, this.index).catch(error => api.ui.notify(error.message));
-      },
-      async dismiss() {
-        if (this.disabled) return;
-        try {
-          await saveSuggestions(this.index, []);
-        } catch (error) {
-          api.ui.notify(error.message);
-        }
       }
     },
     template: `
@@ -463,9 +455,6 @@ export async function setup(api, extension) {
           <button v-if="interactive" type="button" class="autosuggest-pill autosuggest-pill-action" :disabled="disabled" @click="run(suggestion)">{{ suggestion }}</button>
           <span v-else class="autosuggest-pill">{{ suggestion }}</span>
         </template>
-        <button v-if="!streaming" type="button" class="autosuggest-pill-dismiss" title="Dismiss suggestions" aria-label="Dismiss suggestions" :disabled="disabled" @click="dismiss">
-          <span class="icon icon-close" aria-hidden="true"></span>
-        </button>
       </div>
     `
   };

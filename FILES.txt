@@ -258,7 +258,7 @@ extensions/*/style.css: per-extension styles
 extensions/aiedit/FILES.txt: files for the AI Edit extension, which edits character cards with an AI assistant that can read attached chats and write card fields directly.
 extensions/artifacts/FILES.txt: files for the Artifacts extension, which renders in-world objects such as receipts, notes, signs, screens, tags, and tickets, with a catalog of themed CSS skins.
 extensions/authors-note/FILES.txt: files for the Author's Note extension, which writes an author's note for the open chat and chooses whether to use it with the character's own note.
-extensions/autosuggest/FILES.txt: files for the Autosuggest extension, which offers optional direction pills under character replies, inline or with a separate call, with dismissible pills.
+extensions/autosuggest/FILES.txt: files for the Autosuggest extension, which offers optional direction pills under character replies, inline or with a separate call.
 extensions/backend-anthropic/FILES.txt: files for the Anthropic backend extension, a thin backend type over shared lib/anthropic.js helpers with signed reasoning replay and optional OpenCode session headers.
 extensions/backend-llamacpp/FILES.txt: files for the llama.cpp backend extension, a backend type for a llama.cpp server with token counting.
 extensions/backend-llamacpp-text/FILES.txt: files for the llama.cpp text backend extension, a text completion backend for llama.cpp with prompt template probing and token counting.
