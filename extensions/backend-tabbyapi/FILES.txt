@@ -1,1 +1,1 @@
-backend.js: TabbyAPI chat backend type with vision-aware model listing, TabbyAPI request parameters, streaming prompt progress, logprobs, and exact token counting through /v1/token/encode
+backend.js: TabbyAPI chat backend type with vision-aware model listing, TabbyAPI request parameters, reasoning and reasoning-text prefill flags and continue_final_message request fields, streaming prompt progress, logprobs, and exact token counting through /v1/token/encode

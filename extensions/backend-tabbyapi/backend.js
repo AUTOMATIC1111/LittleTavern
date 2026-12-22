@@ -5,7 +5,17 @@ function logprobsRequest(count) {
   return { logprobs: count, top_logprobs: count };
 }
 
-function prepareRequest({ body }) {
+const PREFILL_FIELDS = {
+  reasoning: 'reasoning_content',
+  reasoning_text: 'content'
+};
+
+function prepareRequest({ body, prefill }) {
+  const field = PREFILL_FIELDS[prefill];
+  if (field) {
+    body.continue_final_message = field;
+    body.add_generation_prompt = false;
+  }
   if (body.stream && body.return_progress === undefined) body.return_progress = true;
 }
 
@@ -63,6 +73,8 @@ export default {
   supportsModelListing: true,
   supportsLogprobs: true,
   supportsTools: true,
+  supportsReasoningPrefill: true,
+  supportsReasoningTextPrefill: true,
   requestParameters,
   listModels,
   countTokens,

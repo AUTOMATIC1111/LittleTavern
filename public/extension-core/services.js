@@ -137,6 +137,10 @@ export function getActiveInstructTemplate() {
   return requireApp().extensionActiveInstructTemplate();
 }
 
+export function getPrefillSupport() {
+  return requireApp().activeProviderPrefillSupport;
+}
+
 export function messageImageSrc(image) {
   return requireApp().extensionMessageImageSrc(image);
 }

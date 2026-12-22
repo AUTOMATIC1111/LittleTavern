@@ -55,6 +55,8 @@ test('lists TabbyAPI backend metadata and parameters', async () => {
   assert.equal(chat.supportsTokenCounting, true);
   assert.equal(chat.supportsLogprobs, true);
   assert.equal(chat.supportsTools, true);
+  assert.equal(chat.supportsReasoningPrefill, true);
+  assert.equal(chat.supportsReasoningTextPrefill, true);
   assert.ok(chat.requestParameters.some(parameter => parameter.name === 'reasoning_budget_tokens'));
   assert.ok(chat.requestParameters.some(parameter => parameter.name === 'enable_thinking'));
   assert.ok(chat.requestParameters.some(parameter => parameter.name === 'grammar_string'));
@@ -65,6 +67,8 @@ test('lists TabbyAPI backend metadata and parameters', async () => {
   assert.equal(text.supportsTemplateProbe, true);
   assert.equal(text.supportsTokenCounting, true);
   assert.equal(text.supportsTools, false);
+  assert.equal(text.supportsReasoningPrefill, true);
+  assert.equal(text.supportsReasoningTextPrefill, true);
   assert.ok(text.requestParameters.some(parameter => parameter.name === 'add_bos_token'));
 
   const raw = await backends.getBackend(user, 'tabbyapi');
@@ -72,6 +76,16 @@ test('lists TabbyAPI backend metadata and parameters', async () => {
   const request = { body: { stream: true } };
   raw.prepareRequest(request);
   assert.equal(request.body.return_progress, true);
+  assert.equal(request.body.continue_final_message, undefined);
+  assert.equal(request.body.add_generation_prompt, undefined);
+  const reasoningRequest = { body: { stream: true }, prefill: 'reasoning' };
+  raw.prepareRequest(reasoningRequest);
+  assert.equal(reasoningRequest.body.continue_final_message, 'reasoning_content');
+  assert.equal(reasoningRequest.body.add_generation_prompt, false);
+  const textRequest = { body: { stream: true }, prefill: 'reasoning_text' };
+  raw.prepareRequest(textRequest);
+  assert.equal(textRequest.body.continue_final_message, 'content');
+  assert.equal(textRequest.body.add_generation_prompt, false);
 });
 
 test('TabbyAPI model listing reorders the loaded model and detects vision', async () => {
@@ -212,6 +226,61 @@ test('TabbyAPI chat sends return_progress and integer logprobs', async () => {
   assert.ok(events.some(event => event.type === 'reasoning' && event.text === 'plan'));
   assert.ok(events.some(event => event.type === 'delta' && event.text === 'Hi'));
   assert.ok(events.some(event => event.type === 'usage'));
+});
+
+test('TabbyAPI chat continues reasoning and text prefixes', async () => {
+  await settings.saveSettings(user, { ui: { sendReasoningBack: false } });
+  await providers.saveProvider(user, 'tabby-prefill', {
+    type: 'tabbyapi',
+    baseUrl: 'http://tabby.test:8080/v1',
+    defaultModel: 'loaded-model',
+    defaultParams: { add_generation_prompt: true },
+    makeDefault: true
+  });
+
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = JSON.parse(options.body);
+    return jsonResponse({
+      choices: [{ message: { content: ' continued' }, finish_reason: 'stop' }]
+    });
+  };
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'The answer is', reasoning_content: 'I thought it through.' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, 'content');
+  assert.equal(captured.add_generation_prompt, false);
+  assert.equal(captured.messages[1].content, 'The answer is');
+  assert.equal(captured.messages[1].reasoning_content, 'I thought it through.');
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: '', reasoning_content: 'I am still thinking' }
+    ],
+    prefill: 'reasoning'
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, 'reasoning_content');
+  assert.equal(captured.add_generation_prompt, false);
+  assert.equal(captured.messages[1].content, '');
+  assert.equal(captured.messages[1].reasoning_content, 'I am still thinking');
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'The answer is' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, 'content');
+  assert.equal(captured.add_generation_prompt, false);
+  assert.equal(captured.messages[1].content, 'The answer is');
+  assert.equal(captured.messages[1].reasoning_content, undefined);
 });
 
 test('TabbyAPI text backend builds completion requests and probes templates', async () => {

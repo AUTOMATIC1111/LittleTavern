@@ -7,7 +7,7 @@ import { registerTool } from '../public/extension-core/tools.js';
 import { on } from '../public/extension-core/events.js';
 import { applyPromptProgress, resetPromptProgress } from '../public/prompt-progress.js';
 import { activeSwipeOf, messageDisplayText, messageRenderParts } from '../public/message-view.js';
-import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
+import { messageFixture, textMessageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 
 test('runs a tool call and feeds the result back into the model', async () => {
   const executions = [];
@@ -1035,6 +1035,19 @@ test('builds raw prompt text for the message context in text mode', async () => 
       continuationText: ''
     });
     assert.equal(impersonated.promptText, continued.promptText);
+
+    app.messages = [
+      userMessageFixture('Hi.', { name: 'Master' }),
+      textMessageFixture('', { reasoning: 'Unsaved thoughts.', speaker: { name: 'Iris' } })
+    ];
+    const discarded = await app.extensionBuildMessageContext(1, {
+      includeTarget: true,
+      mode: 'continue',
+      prefill: 'reasoning',
+      skipStored: true
+    });
+    assert.equal(discarded.prefill, 'reasoning');
+    assert.equal(discarded.promptText, context.promptText);
 
     app.backends = [{ id: 'generic' }];
     app.providers = [{ id: 'chat', type: 'generic' }];

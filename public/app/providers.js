@@ -744,6 +744,13 @@ export const providersComputed = {
   activeProviderSupportsTools() {
     return this.activeProviderToolSupport.supported;
   },
+  activeProviderPrefillSupport() {
+    const backend = this.activeProviderBackend;
+    return Object.freeze({
+      reasoning: backend?.supportsReasoningPrefill === true,
+      reasoning_text: backend?.supportsReasoningTextPrefill === true
+    });
+  },
   activeProviderMerge() {
     return normalizeMergeSettings(this.currentTokenProvider()?.merge);
   },

@@ -282,6 +282,12 @@ test('includes reasoning for the open continuation message', () => {
   const messages = [{ role: 'assistant', content: 'Hello', reasoning_content: 'Think' }];
   assert.equal(renderInstructPrompt(messages, template, { continuation: true }), 'A<[r]Think[/r]Hello');
   assert.equal(renderInstructPrompt(messages, template), 'A<Hello>AA<');
+
+  const reasoningOnly = [{ role: 'assistant', content: '', reasoning_content: 'Think' }];
+  assert.equal(renderInstructPrompt(reasoningOnly, template, {
+    continuation: true,
+    openReasoning: true
+  }), 'A<[r]Think');
 });
 
 test('keeps the last turn open for continuation', () => {

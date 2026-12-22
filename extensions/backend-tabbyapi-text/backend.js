@@ -81,6 +81,8 @@ export default {
   supportsModelListing: true,
   supportsTokenCounting: true,
   supportsLogprobs: true,
+  supportsReasoningPrefill: true,
+  supportsReasoningTextPrefill: true,
   requestParameters,
   listModels,
 

@@ -6,7 +6,7 @@ import {
   isCanonicalMessage,
   segmentTokenRerollable
 } from './message-schema.js';
-import { resolveSwipe } from './message-projections.js';
+import { resolveSwipe, projectSwipePromptParts } from './message-projections.js';
 import { messageRawText, messageRoleOf } from './message-view.js';
 import { imageIdsInRounds } from './image-references.js';
 import { clearExtensionState } from './message-state-keys.js';
@@ -304,6 +304,22 @@ function addContinuationToolHint(messages, tools, targetIsUser) {
   }
 }
 
+export function continuationPrefillMode(message, support, targetText = null) {
+  if (!message || messageRoleOf(message) !== 'assistant' || !support || typeof support !== 'object') return '';
+  const swipe = resolveSwipe(message);
+  if (!swipe) return '';
+  const { parts } = projectSwipePromptParts(swipe);
+  if (parts.some(part => part?.type === 'tool' && part.inline !== true)) return '';
+  const hasText = targetText !== null
+    ? targetText.length > 0
+    : parts.some(part => part?.type === 'text' && typeof part.text === 'string' && part.text.length > 0);
+  if (hasText) return support.reasoning_text === true ? 'reasoning_text' : '';
+  const hasReasoning = parts.some(part => (
+    part?.type === 'reasoning' && typeof part.text === 'string' && part.text.trim().length > 0
+  ));
+  return hasReasoning && support.reasoning === true ? 'reasoning' : '';
+}
+
 export async function buildContinuationPromptContext(options) {
   const messages = Array.isArray(options?.messages) ? options.messages : [];
   const index = Number.isInteger(options?.targetIndex) ? options.targetIndex : messages.length - 1;
@@ -318,19 +334,22 @@ export async function buildContinuationPromptContext(options) {
     : {};
   const lifecycle = options.resolveLifecyclePrompt(targetIsUser ? 'continue_user' : 'continue_character');
   const instructTemplate = typeof options.activeInstructTemplate === 'function' ? options.activeInstructTemplate() : null;
-  const textContinuation = !(targetIsUser && instructTemplate?.user_continuation_unsupported === true);
+  const prefill = continuationPrefillMode(targetMessage || target, options.prefillSupport, targetText);
+  const textContinuation = targetIsUser
+    && !(instructTemplate?.user_continuation_unsupported === true);
   const contextOptions = {
     includeTarget: true,
     mode: 'continue',
     skipStored: true,
     generationExtra,
     textContinuation,
-    openPrefix: true
+    openPrefix: true,
+    ...(prefill ? { prefill } : {})
   };
   if (targetMessage) contextOptions.targetMessage = targetMessage;
   if (Array.isArray(options.historyMessages)) contextOptions.historyMessages = options.historyMessages;
   if (targetText !== null && targetText !== rawTargetText) contextOptions.targetText = targetText;
-  if (lifecycle.text.trim()) {
+  if (!prefill && lifecycle.text.trim()) {
     contextOptions.appendPrompt = lifecycle.text;
     contextOptions.appendRole = lifecycle.role;
     contextOptions.appendCategory = 'continuation';
@@ -340,8 +359,13 @@ export async function buildContinuationPromptContext(options) {
   const promptMessages = Array.isArray(context.messages) ? context.messages : [];
   const tools = Array.isArray(context.tools) ? context.tools : [];
   const textMode = context.promptText !== null && context.promptText !== undefined;
-  if (!textMode) addContinuationToolHint(promptMessages, tools, targetIsUser);
-  return { ...context, requestType: 'continue', textContinuation };
+  if (!textMode && !prefill) addContinuationToolHint(promptMessages, tools, targetIsUser);
+  return {
+    ...context,
+    requestType: 'continue',
+    textContinuation,
+    ...(prefill ? { prefill } : {})
+  };
 }
 
 export function withTargetText(message, text) {

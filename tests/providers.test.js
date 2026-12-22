@@ -899,3 +899,76 @@ test('keeps logprobs without content as normal tokens unless reasoning is presen
     ['end', false]
   ]);
 });
+
+test('validates chat prefill mode, backend support, and prefix messages', async () => {
+  const user = { handle: 'prefill-user' };
+  await providers.saveProvider(user, 'plain', {
+    type: 'generic',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm'
+  });
+  await providers.saveProvider(user, 'tabby', {
+    type: 'tabbyapi',
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'm',
+    makeDefault: true
+  });
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n',
+    'data: [DONE]\n\n'
+  ]);
+  const reasoningMessage = { role: 'assistant', content: '', reasoning_content: 'Thinking' };
+  const reasoningTextMessage = { role: 'assistant', content: 'Prefix', reasoning_content: 'Thinking' };
+
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [reasoningMessage],
+      prefill: 'invalid'
+    }, { fetch: fakeFetch })),
+    /prefill must be reasoning or reasoning_text/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      provider: 'plain',
+      messages: [reasoningMessage],
+      prefill: 'reasoning'
+    }, { fetch: fakeFetch })),
+    /does not support reasoning prefill/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      provider: 'plain',
+      messages: [reasoningTextMessage],
+      prefill: 'reasoning_text'
+    }, { fetch: fakeFetch })),
+    /does not support reasoning and text prefill/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [{ role: 'user', content: 'Hello' }],
+      prefill: 'reasoning'
+    }, { fetch: fakeFetch })),
+    /final message to have the assistant role/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [{ role: 'assistant', content: '', reasoning_content: '' }],
+      prefill: 'reasoning'
+    }, { fetch: fakeFetch })),
+    /requires reasoning on the final assistant message/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [reasoningTextMessage],
+      prefill: 'reasoning'
+    }, { fetch: fakeFetch })),
+    /requires empty content/
+  );
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [reasoningMessage],
+      prefill: 'reasoning_text'
+    }, { fetch: fakeFetch })),
+    /requires content on the final assistant message/
+  );
+});

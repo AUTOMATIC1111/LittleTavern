@@ -275,3 +275,47 @@ test('continues after an assistant message with the empty continuation prompt', 
     await harness.dispose();
   }
 });
+
+test('uses chat prefill for empty-input continuation when the backend supports it', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' More story.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.backends = [{
+      id: 'tabbyapi',
+      kind: 'chat',
+      supportsReasoningPrefill: true,
+      supportsReasoningTextPrefill: true
+    }];
+    app.providers = [{ id: 'tabby', type: 'tabbyapi' }];
+    app.activeProviderId = 'tabby';
+    app.messages = [messageFixture({
+      swipes: [{
+        id: 'sw_old',
+        speaker: { name: 'Iris' },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        rounds: [{ segments: [reasoningSegment('Plan.'), textSegment('Old reply.')] }]
+      }]
+    })];
+    app.draftMessage = '';
+
+    await app.sendMessage();
+
+    const generation = harness.request('POST', '/api/generate');
+    assert.equal(generation.json.prefill, 'reasoning_text');
+    assert.deepEqual(generation.json.messages.at(-1), {
+      role: 'assistant',
+      content: 'Old reply.',
+      reasoning_content: 'Plan.'
+    });
+    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
+  } finally {
+    await harness.dispose();
+  }
+});

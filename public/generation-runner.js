@@ -119,6 +119,11 @@ export async function runGenerationRounds(options) {
     let roundTimings = null;
 
     resetPromptProgress();
+    let roundRequestOptions = requestOptions;
+    if (roundIndex > 1 && requestOptions && requestOptions.prefill) {
+      roundRequestOptions = { ...requestOptions };
+      delete roundRequestOptions.prefill;
+    }
     try {
       await stream(conversation, signal, event => {
         if (event.type === 'delta') {
@@ -196,7 +201,7 @@ export async function runGenerationRounds(options) {
           onAbort?.();
           throw new Error(event.error || 'Generation failed');
         }
-      }, requestOptions);
+      }, roundRequestOptions);
     } finally {
       resetPromptProgress();
     }

@@ -5,7 +5,7 @@ import { createCanonicalAssistantMessage, createCanonicalUserMessage, isPlainObj
 import { createCanonicalGeneration } from '../canonical-generation.js';
 import { activeSwipeOf, isCanonicalMessage, messageIsUser } from '../message-view.js';
 import { nativeToolPart, projectRoundSegmentParts } from '../message-projections.js';
-import { appendSwipeToMessage, buildContinuationPromptContext, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
+import { appendSwipeToMessage, buildContinuationPromptContext, continuationPrefillMode, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
 import { createMessage } from '../message-schema.js';
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
@@ -556,6 +556,12 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     });
     const toolMap = app.enabledToolMap();
     const end = swipeIndex === null ? app.messages.length : swipeIndex;
+    const continuationTarget = continuation && continuationTargetIndex !== null
+      ? app.messages[continuationTargetIndex]
+      : null;
+    const continuationPrefill = continuation
+      ? continuationPrefillMode(continuationTarget, app.activeProviderPrefillSupport)
+      : '';
     const built = await app.assemblePrompt({
       end,
       mode: 'generation',
@@ -563,7 +569,8 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       targetMessage: swipeIndex === null ? null : app.messages[swipeIndex],
       continuation,
       generationExtra,
-      inputIndexMode: swipeIndex === null ? 'last-user' : 'none'
+      inputIndexMode: swipeIndex === null ? 'last-user' : 'none',
+      ...(continuationPrefill ? { prefill: continuationPrefill } : {})
     });
     generationExtra.lorebookKeywords = lorebookKeywords(built.lorebook);
     const prompt = built.messages;
@@ -573,7 +580,8 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       tools: toolDefinitions,
       lorebook: built.lorebook,
       userName: app.activeUserName,
-      characterName: app.promptCharacter?.name || app.selectedCharacter?.name || ''
+      characterName: app.promptCharacter?.name || app.selectedCharacter?.name || '',
+      extra: continuationPrefill ? { prefill: continuationPrefill } : {}
     });
     const requestOptions = collectGenerationOptions({
       chat: app.chatInfo(),
@@ -581,6 +589,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       targetIndex: swipeIndex
     });
     requestOptions.llmRequestType = 'chat';
+    if (continuationPrefill) requestOptions.prefill = continuationPrefill;
     if (app.isGroupChat) requestOptions.group = true;
     if (toolDefinitions.length > 0) requestOptions.tools = toolDefinitions;
     app.generationStartedAt = new Date().toISOString();
@@ -688,6 +697,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
     targetMessage: childMessage,
     historyMessages,
     generationExtra,
+    prefillSupport: app.activeProviderPrefillSupport,
     buildMessageContext: (targetIndex, contextOptions) => app.extensionBuildMessageContext(targetIndex, contextOptions),
     resolveLifecyclePrompt: key => app.resolveLifecyclePrompt(key),
     activeInstructTemplate: () => app.extensionActiveInstructTemplate()
@@ -709,6 +719,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
   });
   requestOptions.llmRequestType = context.requestType || 'continue';
   if (useTextContinuation) requestOptions.textContinuation = true;
+  if (context.prefill) requestOptions.prefill = context.prefill;
   if (tools.length > 0) {
     requestOptions.tools = tools;
     requestOptions.tool_choice = targetIsUser ? 'none' : 'auto';
@@ -778,7 +789,10 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
       characterName: typeof context.characterName === 'string'
         ? context.characterName
         : (app.promptCharacter?.name || app.selectedCharacter?.name || ''),
-      extra: useTextContinuation ? { textContinuation: true } : {}
+      extra: {
+        ...(useTextContinuation ? { textContinuation: true } : {}),
+        ...(context.prefill ? { prefill: context.prefill } : {})
+      }
     });
     await streamGenerationSession(app, session, {
       conversation,

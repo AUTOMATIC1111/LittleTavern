@@ -382,6 +382,34 @@ test('keeps enum connection option values in provider payloads', async () => {
   }
 });
 
+test('exposes active provider prefill capabilities', async () => {
+  const harness = createAppHarness({ mount: false });
+  try {
+    const app = harness.app;
+    app.backends = [
+      { id: 'generic', kind: 'chat', supportsReasoningPrefill: false, supportsReasoningTextPrefill: false },
+      { id: 'tabbyapi', kind: 'chat', supportsReasoningPrefill: true, supportsReasoningTextPrefill: true },
+      { id: 'openai-text', kind: 'text', supportsReasoningPrefill: true, supportsReasoningTextPrefill: true }
+    ];
+    app.providers = [
+      { id: 'plain', type: 'generic' },
+      { id: 'tabby', type: 'tabbyapi' },
+      { id: 'text', type: 'openai-text' }
+    ];
+
+    app.activeProviderId = 'plain';
+    assert.deepEqual({ ...app.activeProviderPrefillSupport }, { reasoning: false, reasoning_text: false });
+
+    app.activeProviderId = 'tabby';
+    assert.deepEqual({ ...app.activeProviderPrefillSupport }, { reasoning: true, reasoning_text: true });
+
+    app.activeProviderId = 'text';
+    assert.deepEqual({ ...app.activeProviderPrefillSupport }, { reasoning: true, reasoning_text: true });
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('includes the selected template in text backend payloads', async () => {
   const environment = createBrowserEnvironment();
   environment.route('GET', '/api/backends', () => ({

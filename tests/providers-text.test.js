@@ -272,6 +272,107 @@ test('renders an open text completion turn for continuations', async () => {
   await instructTemplates.saveActiveInstructTemplate(user, '');
 });
 
+test('renders prefill modes as open text completion turns', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Prefill reasoning',
+    input_sequence: 'U<',
+    input_suffix: '>U',
+    output_sequence: 'A<',
+    output_suffix: '>A',
+    reasoning_start: '[r]',
+    reasoning_end: '[/r]',
+    wrap: false,
+    macro: false
+  }, 'prefill-reasoning');
+  await instructTemplates.saveActiveInstructTemplate(user, 'prefill-reasoning');
+  await providers.saveProvider(user, 'prefill-text', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model'
+  });
+
+  const prompts = [];
+  const fakeFetch = async (url, options) => {
+    prompts.push(JSON.parse(options.body).prompt);
+    return sseResponse([
+      'data: {"choices":[{"text":" more[/r]done","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+
+  await collect(providers.streamGenerate(user, {
+    provider: 'prefill-text',
+    messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: 'Hello' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  await collect(providers.streamGenerate(user, {
+    provider: 'prefill-text',
+    messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: 'Hello', reasoning_content: 'Think' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  const reasoningEvents = await collect(providers.streamGenerate(user, {
+    provider: 'prefill-text',
+    messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: '', reasoning_content: 'Think' }
+    ],
+    prefill: 'reasoning'
+  }, { fetch: fakeFetch }));
+
+  assert.equal(prompts[0], 'U<Hi>UA<Hello');
+  assert.equal(prompts[1], 'U<Hi>UA<[r]Think[/r]Hello');
+  assert.equal(prompts[2], 'U<Hi>UA<[r]Think');
+  assert.deepEqual(reasoningEvents.filter(event => event.type === 'reasoning').map(event => event.text), [' more']);
+  assert.deepEqual(reasoningEvents.filter(event => event.type === 'delta').map(event => event.text), ['done']);
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('discards reasoning-only prefill when the template has no reasoning markers', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Markerless',
+    input_sequence: 'U<',
+    input_suffix: '>U',
+    output_sequence: 'A<',
+    output_suffix: '>A',
+    wrap: false,
+    macro: false
+  }, 'markerless');
+  await instructTemplates.saveActiveInstructTemplate(user, 'markerless');
+  await providers.saveProvider(user, 'markerless-text', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model'
+  });
+
+  let prompt = '';
+  const fakeFetch = async (url, options) => {
+    prompt = JSON.parse(options.body).prompt;
+    return sseResponse([
+      'data: {"choices":[{"text":"Normal answer.","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+  const events = await collect(providers.streamGenerate(user, {
+    provider: 'markerless-text',
+    messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: '', reasoning_content: 'Unsaved thoughts.', name: 'Iris' }
+    ],
+    prefill: 'reasoning'
+  }, { fetch: fakeFetch }));
+
+  assert.equal(prompt, 'U<Hi>UA<');
+  assert.deepEqual(events.filter(event => event.type === 'reasoning'), []);
+  assert.deepEqual(events.filter(event => event.type === 'delta').map(event => event.text), ['Normal answer.']);
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
 test('streams text between reasoning markers as reasoning', async () => {
   await instructTemplates.saveInstructTemplate(user, {
     name: 'Reasoning',

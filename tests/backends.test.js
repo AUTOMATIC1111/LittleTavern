@@ -38,18 +38,24 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(generic.reasoningPlacement, 'none');
   assert.equal(generic.supportsTools, true);
   assert.equal(generic.toolsUnsupportedReason, '');
+  assert.equal(generic.supportsReasoningPrefill, false);
+  assert.equal(generic.supportsReasoningTextPrefill, false);
 
   const llamacppText = list.find(backend => backend.id === 'llamacpp-text');
   assert.equal(llamacppText.kind, 'text');
   assert.equal(llamacppText.supportsTemplateProbe, true);
   assert.equal(llamacppText.supportsTokenCounting, true);
   assert.equal(llamacppText.supportsTools, false);
+  assert.equal(llamacppText.supportsReasoningPrefill, true);
+  assert.equal(llamacppText.supportsReasoningTextPrefill, true);
   assert.match(llamacppText.toolsUnsupportedReason, /not implemented for text completion/);
 
   const openaiText = list.find(backend => backend.id === 'openai-text');
   assert.equal(openaiText.kind, 'text');
   assert.equal(openaiText.supportsTemplateProbe, false);
   assert.equal(openaiText.supportsTools, false);
+  assert.equal(openaiText.supportsReasoningPrefill, true);
+  assert.equal(openaiText.supportsReasoningTextPrefill, true);
   assert.match(openaiText.toolsUnsupportedReason, /not implemented for text completion/);
 
   const vllmText = list.find(backend => backend.id === 'vllm-text');
@@ -59,6 +65,8 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(vllmText.supportsModelListing, true);
   assert.equal(vllmText.supportsLogprobs, true);
   assert.equal(vllmText.supportsTools, false);
+  assert.equal(vllmText.supportsReasoningPrefill, true);
+  assert.equal(vllmText.supportsReasoningTextPrefill, true);
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'max_tokens'));
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'add_special_tokens'));
   assert.ok(vllmText.requestParameters.some(parameter => parameter.name === 'chat_template_kwargs'));

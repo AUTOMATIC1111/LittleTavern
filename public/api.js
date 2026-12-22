@@ -35,6 +35,7 @@ import {
   buildMessageContext,
   getLifecyclePrompt,
   getActiveInstructTemplate,
+  getPrefillSupport,
   openImagePreview,
   isToolEnabled,
   toolsSupport,
@@ -517,6 +518,14 @@ function validateReasoningStart(options) {
   return options;
 }
 
+function validatePrefillOption(value) {
+  if (value === undefined || value === null) return undefined;
+  if (value !== 'reasoning' && value !== 'reasoning_text') {
+    throw new Error('options.prefill must be reasoning or reasoning_text');
+  }
+  return value;
+}
+
 export const api = Object.freeze({
   /** Public API version. */
   version: 1,
@@ -996,6 +1005,14 @@ export const api = Object.freeze({
     },
 
     /**
+     * Return which chat prefill modes the active provider supports.
+     * @returns {{reasoning: boolean, reasoning_text: boolean}}
+     */
+    prefillSupport() {
+      return getPrefillSupport();
+    },
+
+    /**
      * Register a prompt override that appears in the Context Builder and is
      * stored in the exported context template. Its id must use the
      * extension.prompt format, for example imagegen-chat.prompt.
@@ -1137,9 +1154,10 @@ export const api = Object.freeze({
      * Pass an empty tools array to send the request without tools.
      * llmRequestType is required and selects the connection override
      * configured for that type. Set textContinuation to true to keep the last
-     * text completion message open.
+     * text completion message open. Set prefill to reasoning or reasoning_text
+     * to continue an assistant reasoning prefix.
      * @param {Object[]} messages
-     * @param {{llmRequestType: string, signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, textContinuation?: boolean, onEvent?: (event: Object) => void}} [options]
+     * @param {{llmRequestType: string, signal?: AbortSignal, tools?: Object[], toolChoice?: 'auto'|'none'|'required', params?: Object, textContinuation?: boolean, prefill?: 'reasoning'|'reasoning_text', onEvent?: (event: Object) => void}} [options]
      * @returns {Promise<void>}
      */
     async stream(messages, options = {}) {
@@ -1162,6 +1180,7 @@ export const api = Object.freeze({
       if (options.textContinuation !== undefined && typeof options.textContinuation !== 'boolean') {
         throw new Error('options.textContinuation must be a boolean');
       }
+      const prefill = validatePrefillOption(options.prefill);
       if (options.params !== undefined && (options.params === null || typeof options.params !== 'object' || Array.isArray(options.params))) {
         throw new Error('options.params must be an object');
       }
@@ -1171,6 +1190,7 @@ export const api = Object.freeze({
       });
       requestOptions.llmRequestType = llmRequestType;
       if (options.textContinuation !== undefined) requestOptions.textContinuation = options.textContinuation;
+      if (prefill !== undefined) requestOptions.prefill = prefill;
       if (options.params !== undefined) {
         requestOptions.params = {
           ...(requestOptions.params && typeof requestOptions.params === 'object' && !Array.isArray(requestOptions.params) ? requestOptions.params : {}),
@@ -1210,6 +1230,7 @@ export const api = Object.freeze({
      *   inlineTools?: Object[],
      *   toolChoice?: 'auto'|'none'|'required',
      *   textContinuation?: boolean,
+     *   prefill?: 'reasoning'|'reasoning_text',
      *   maxRounds?: number,
      *   onText?: (text: string) => void,
      *   onReasoning?: (text: string, block?: number|null) => void,
@@ -1260,6 +1281,7 @@ export const api = Object.freeze({
       if (options.textContinuation !== undefined && typeof options.textContinuation !== 'boolean') {
         throw new Error('options.textContinuation must be a boolean');
       }
+      const prefill = validatePrefillOption(options.prefill);
       if (options.maxRounds !== undefined && (!Number.isInteger(options.maxRounds) || options.maxRounds < 0)) {
         throw new Error('options.maxRounds must be a non-negative integer');
       }
@@ -1270,6 +1292,7 @@ export const api = Object.freeze({
       });
       requestOptions.llmRequestType = llmRequestType;
       if (options.textContinuation !== undefined) requestOptions.textContinuation = options.textContinuation;
+      if (prefill !== undefined) requestOptions.prefill = prefill;
       if (Array.isArray(options.tools) && options.tools.length > 0) {
         requestOptions.tools = options.tools;
         if (options.toolChoice !== undefined) requestOptions.tool_choice = options.toolChoice;

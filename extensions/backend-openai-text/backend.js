@@ -60,6 +60,8 @@ export default {
   supportsModelListing: true,
   supportsTokenCounting: false,
   supportsLogprobs: true,
+  supportsReasoningPrefill: true,
+  supportsReasoningTextPrefill: true,
   requestParameters,
 
   async listModels({ config, fetchImpl, signal }) {

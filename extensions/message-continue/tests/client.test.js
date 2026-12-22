@@ -12,6 +12,36 @@ import { messageFixture, reasoningSegment, swipeText, textSegment,
   textMessageFixture
 } from '../../../tests/support/message-fixtures.js';
 
+function textPrefillTemplate() {
+  return {
+    id: 'raw',
+    name: 'Raw',
+    builtin: false,
+    template: {
+      name: 'Raw',
+      input_sequence: 'U<',
+      input_suffix: '>U',
+      output_sequence: 'A<',
+      output_suffix: '>A',
+      reasoning_start: '[r]',
+      reasoning_end: '[/r]',
+      wrap: false,
+      macro: false
+    }
+  };
+}
+
+function configureTextPrefillProvider(app) {
+  app.backends = [{
+    id: 'openai-text',
+    kind: 'text',
+    supportsReasoningPrefill: true,
+    supportsReasoningTextPrefill: true
+  }];
+  app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
+  app.activeProviderId = 'txt';
+}
+
 test('disables continue while a chat blocker is active', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
@@ -247,6 +277,98 @@ test('keeps a plain continuation in the same text block', async () => {
   }
 });
 
+test('uses reasoning and text prefill for supported chat providers', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.backends = [{
+    id: 'tabbyapi',
+    kind: 'chat',
+    supportsReasoningPrefill: true,
+    supportsReasoningTextPrefill: true
+  }];
+  app.providers = [{ id: 'tabby', type: 'tabbyapi' }];
+  app.activeProviderId = 'tabby';
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [reasoningSegment('Think first.'), textSegment('Hello')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, 'reasoning_text');
+    assert.equal(request.json.textContinuation, undefined);
+    assert.deepEqual(request.json.messages.at(-1), {
+      role: 'assistant',
+      content: 'Hello',
+      reasoning_content: 'Think first.'
+    });
+    assert.equal(request.json.messages.some(message => (
+      typeof message.content === 'string' && message.content.startsWith('Continue the last message exactly')
+    )), false);
+    const message = app.messages[0];
+    assert.equal(messageDisplayText(message), 'Hello continued.');
+    assert.equal(messageReasoningText(message), 'Think first.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('uses reasoning-only prefill for supported chat providers', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'reasoning', text: ' More thought.' },
+    { type: 'delta', text: ' Answer.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.backends = [{
+    id: 'tabbyapi',
+    kind: 'chat',
+    supportsReasoningPrefill: true,
+    supportsReasoningTextPrefill: true
+  }];
+  app.providers = [{ id: 'tabby', type: 'tabbyapi' }];
+  app.activeProviderId = 'tabby';
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [reasoningSegment('Think first.')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, 'reasoning');
+    assert.equal(request.json.messages.at(-1).role, 'assistant');
+    assert.equal(request.json.messages.at(-1).content, '');
+    assert.equal(request.json.messages.at(-1).reasoning_content, 'Think first.');
+    assert.equal(app.messages[0].swipes.length, 2);
+    assert.equal(messageReasoningText(app.messages[0]), 'Think first.\n\n More thought.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('flattens split text parts when continuing a plain message', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
@@ -270,6 +392,212 @@ test('flattens split text parts when continuing a plain message', async () => {
     const message = app.messages[0];
     assert.equal(messageDisplayText(message), "Chat'sended. Again.");
     assert.equal(messageReasoningText(message), 'Continue the sentence.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('uses capability-driven prefill for assistant continuation in text mode', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [textPrefillTemplate()],
+    active: 'raw'
+  }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  configureTextPrefillProvider(app);
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [textSegment('Hello')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, 'reasoning_text');
+    assert.equal(request.json.textContinuation, undefined);
+    assert.deepEqual(request.json.messages.at(-1), {
+      role: 'assistant',
+      content: 'Hello',
+      name: 'Iris'
+    });
+    assert.equal(request.json.messages.some(message => (
+      typeof message.content === 'string' && message.content.startsWith('Continue the last message exactly')
+    )), false);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello continued.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('falls back to an instruction when a text backend lacks prefill capabilities', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [textPrefillTemplate()],
+    active: 'raw'
+  }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' continued.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  configureTextPrefillProvider(app);
+  app.backends = [{
+    id: 'openai-text',
+    kind: 'text',
+    supportsReasoningPrefill: false,
+    supportsReasoningTextPrefill: false
+  }];
+  app.messages = [messageFixture({
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{ segments: [textSegment('Hello')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, undefined);
+    assert.equal(request.json.textContinuation, undefined);
+    assert.equal(request.json.messages.at(-1).role, 'user');
+    assert.match(request.json.messages.at(-1).content, /^Continue the last message exactly/);
+    assert.equal(messageDisplayText(app.messages[0]), 'Hello continued.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('merges reasoning and text for text completion prefill continuations', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [textPrefillTemplate()],
+    active: 'raw'
+  }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' world.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  configureTextPrefillProvider(app);
+  app.messages = [messageFixture({
+    id: 'msg_text_prefill',
+    swipes: [{
+      id: 'sw_text_prefill',
+      speaker: { name: 'Iris' },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      rounds: [{ segments: [reasoningSegment('Think first.'), textSegment('Hello')] }],
+      generation: { model: 'old-model' }
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, 'reasoning_text');
+    assert.deepEqual(request.json.messages.at(-1), {
+      role: 'assistant',
+      content: 'Hello',
+      reasoning_content: 'Think first.',
+      name: 'Iris'
+    });
+
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 2);
+    const child = message.swipes[1];
+    assert.deepEqual(child.continueFrom, { round: 0, segment: 2 });
+    assert.deepEqual(child.parent, { swipeId: 'sw_text_prefill', cut: { round: 0, segment: 2 } });
+    assert.equal(child.generation.continuation, true);
+    assert.equal(child.generation.model, undefined);
+    assert.equal(messageDisplayText(message), 'Hello world.');
+    assert.equal(messageReasoningText(message), 'Think first.');
+    assert.equal(swipeText(message, 0), 'Hello');
+    assert.deepEqual(projectMessageEditorBlocks(message).map(block => block.text), ['Hello world.']);
+    const parts = messageRenderParts(message);
+    assert.deepEqual(parts.map(part => part.type), ['reasoning', 'text', 'text']);
+    assert.equal(parts[0].text, 'Think first.');
+    assert.equal(parts.filter(part => part.type === 'text').map(part => part.text).join(''), 'Hello world.');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('merges reasoning-only text completion prefill continuations into parts', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [textPrefillTemplate()],
+    active: 'raw'
+  }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'reasoning', text: ' More thought.' },
+    { type: 'delta', text: ' Answer.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  configureTextPrefillProvider(app);
+  app.messages = [messageFixture({
+    id: 'msg_reasoning_prefill',
+    swipes: [{
+      id: 'sw_reasoning_prefill',
+      speaker: { name: 'Iris' },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      rounds: [{ segments: [reasoningSegment('Think first.')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    const request = harness.request('POST', '/api/generate');
+    assert.ok(request);
+    assert.equal(request.json.prefill, 'reasoning');
+    assert.deepEqual(request.json.messages.at(-1), {
+      role: 'assistant',
+      content: '',
+      reasoning_content: 'Think first.',
+      name: 'Iris'
+    });
+
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 2);
+    const child = message.swipes[1];
+    assert.deepEqual(child.continueFrom, { round: 0, segment: 1 });
+    assert.equal(messageDisplayText(message), ' Answer.');
+    assert.equal(messageReasoningText(message), 'Think first.\n\n More thought.');
+    assert.equal(swipeText(message, 0), '');
+    assert.deepEqual(projectMessageEditorBlocks(message).map(block => block.text), [' Answer.']);
+    const parts = messageRenderParts(message);
+    assert.deepEqual(parts.map(part => part.type), ['reasoning', 'reasoning', 'text']);
+    assert.equal(parts[0].text, 'Think first.');
+    assert.equal(parts[1].text, ' More thought.');
+    assert.equal(parts[2].text, ' Answer.');
   } finally {
     await handle.close();
     await harness.dispose();

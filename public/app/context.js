@@ -200,7 +200,10 @@ export const contextMethods = {
       let promptText = typeof context.promptText === 'string' ? context.promptText : null;
       let promptSections = Array.isArray(context.promptTextSections) ? context.promptTextSections : null;
       if (!promptText && !promptSections && this.activeProviderIsText && messages.length > 0) {
-        const promptData = await this.renderTextPromptData(messages, { continuation: context.textContinuation === true });
+        const promptData = await this.renderTextPromptData(messages, {
+          continuation: context.textContinuation === true,
+          prefill: context.prefill
+        });
         if (seq !== this.contextPreviewSeq) return;
         promptText = promptData?.text ?? null;
         promptSections = promptData?.sections ?? null;

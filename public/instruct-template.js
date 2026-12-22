@@ -187,7 +187,16 @@ function pushPart(parts, text, role, template) {
   parts.push({ text, role, template });
 }
 
-function wrapMessageParts(textValue, role, name, template, options, sequenceRole = role, omitSuffix = false, pastReasoning = '') {
+function withOpenReasoning(reasoning, template, prefix) {
+  const start = template.reasoning_start || '';
+  const end = template.reasoning_end || '';
+  let nextPrefix = prefix;
+  if (end && nextPrefix.endsWith(end)) nextPrefix = nextPrefix.slice(0, -end.length);
+  if (start && !nextPrefix.includes(start)) nextPrefix += start;
+  return { prefix: nextPrefix, text: reasoning };
+}
+
+function wrapMessageParts(textValue, role, name, template, options, sequenceRole = role, omitSuffix = false, pastReasoning = '', openReasoning = false) {
   let prefix = '';
   let suffix = '';
   if (sequenceRole === 'system') {
@@ -208,12 +217,17 @@ function wrapMessageParts(textValue, role, name, template, options, sequenceRole
   const reasoningStart = template.reasoning_start || '';
   const reasoningEnd = template.reasoning_end || '';
   if (pastReasoning && sequenceRole === 'assistant') {
-    if (reasoningEnd && prefix.endsWith(reasoningEnd)) {
+    if (openReasoning) {
+      const opened = withOpenReasoning(pastReasoning, template, prefix);
+      prefix = opened.prefix;
+      textValue = opened.text;
+    } else if (reasoningEnd && prefix.endsWith(reasoningEnd)) {
       prefix = `${prefix.slice(0, -reasoningEnd.length)}${pastReasoning}${reasoningEnd}`;
     } else {
       textValue = withPastReasoning(textValue, pastReasoning, template);
     }
   } else if (!pastReasoning
+    && !openReasoning
     && sequenceRole === 'assistant'
     && matchingXmlReasoning(reasoningStart, reasoningEnd)
     && !prefix.includes(reasoningStart + reasoningEnd)) {
@@ -327,7 +341,8 @@ export function renderInstructPromptSections(messages, value, options = {}) {
     group: options.group === true,
     impersonate: options.impersonate === true,
     forceAvatar: options.forceAvatar === true,
-    continuation: options.continuation === true
+    continuation: options.continuation === true,
+    openReasoning: options.openReasoning === true
   };
 
   const prepared = [];
@@ -390,7 +405,7 @@ export function renderInstructPromptSections(messages, value, options = {}) {
       parts.push(...wrapMessageParts(item.content, item.role, item.name, template, {
         ...context,
         lastUser: isLastUser
-      }, item.role, true, pastReasoning));
+      }, item.role, true, pastReasoning, context.openReasoning && item.role === 'assistant'));
       continue;
     }
     if (item.role === 'system' && !template.last_system_sequence) {

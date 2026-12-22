@@ -1200,7 +1200,9 @@ export const chatMethods = {
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const targetMessage = options.targetMessage ?? null;
     const continuation = options.continuation === true;
+    const prefill = typeof options.prefill === 'string' && options.prefill ? options.prefill : '';
     const textContinuation = this.activeProviderIsText && options.textContinuation === true;
+    const chatPrefill = prefill !== '';
     const targetText = typeof options.targetText === 'string' ? options.targetText : null;
     const targetIndex = Number.isInteger(options.targetIndex) ? options.targetIndex : -1;
     const sourceHistory = Array.isArray(options.historyMessages)
@@ -1253,7 +1255,7 @@ export const chatMethods = {
           skip: message => this.skippedFromSpeakerFlow(message)
         }),
         entryFor: message => speakerEntries.get(message) || null,
-        currentSpeaker: !textContinuation && mode !== 'impersonate'
+        currentSpeaker: !textContinuation && !chatPrefill && mode !== 'impersonate'
           ? (lastSpeakerFromChain(historyChain, this.groupParticipants[0] || null)?.name || '')
           : ''
       }
@@ -1287,9 +1289,9 @@ export const chatMethods = {
         category: typeof options.appendCategory === 'string' && options.appendCategory ? options.appendCategory : 'extension'
       };
       if (textContinuation && options.continuationUser === true) appendBeforeContinuation.push(appendPrompt);
-      else if (!textContinuation) append.push(appendPrompt);
+      else if (!textContinuation && !chatPrefill) append.push(appendPrompt);
     }
-    if (!textContinuation && continuation && this.effectiveContextDoc) {
+    if (!textContinuation && !chatPrefill && continuation && this.effectiveContextDoc) {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
@@ -1310,7 +1312,7 @@ export const chatMethods = {
     const instructionPrompts = contextPrompts
       .filter(prompt => prompt.append === true)
       .sort(byDeclaredOrder);
-    for (const prompt of (textContinuation ? [] : instructionPrompts)) {
+    for (const prompt of ((textContinuation || chatPrefill) ? [] : instructionPrompts)) {
       let included = true;
       if (typeof prompt.include === 'function') {
         try {
@@ -1381,7 +1383,7 @@ export const chatMethods = {
       maxContextDepth: this.uiSettings.maxContextDepth,
       includeNames: this.activeProviderIsText,
       imageUrls,
-      openPrefix: options.openPrefix === true,
+      openPrefix: options.openPrefix === true || chatPrefill,
       chatSeed: this.macroSeed()
     });
     return built;
@@ -1391,6 +1393,8 @@ export const chatMethods = {
     if (!doc) return doc;
     const mode = typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : options.mode;
     const blockMode = mode === 'inspect' || !mode ? 'generation' : mode;
+    const skipPostHistory = options.skipPostHistory === true
+      || (typeof options.prefill === 'string' && options.prefill.length > 0);
     const boundary = chatHistoryBoundary(doc);
     const layoutContext = {
       inspect: options.mode === 'inspect',
@@ -1412,7 +1416,7 @@ export const chatMethods = {
         blocks.push(block);
         continue;
       }
-      if (!inPrefix && options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') {
+      if (!inPrefix && skipPostHistory && block.kind === 'field' && block.field === 'character.post_history_instructions') {
         changed = true;
         continue;
       }
@@ -1474,6 +1478,7 @@ export const chatMethods = {
       ? options.generationExtra
       : (['generation', 'continue'].includes(mode) ? {} : undefined);
     const textContinuation = options.textContinuation === true;
+    const prefill = typeof options.prefill === 'string' && options.prefill ? options.prefill : '';
 
     const projectedMessage = contextMessageProjection(message);
     let stored = null;
@@ -1500,7 +1505,11 @@ export const chatMethods = {
       const storedContinuation = typeof stored.textContinuation === 'boolean'
         ? stored.textContinuation
         : textContinuation;
-      const promptData = await this.renderTextPromptData(storedMessages, { continuation: storedContinuation });
+      const storedPrefill = typeof stored.prefill === 'string' ? stored.prefill : prefill;
+      const promptData = await this.renderTextPromptData(storedMessages, {
+        continuation: storedContinuation,
+        prefill: storedPrefill
+      });
       return {
         messages: storedMessages,
         segments: Array.isArray(stored.segments) ? JSON.parse(JSON.stringify(stored.segments)) : undefined,
@@ -1518,6 +1527,7 @@ export const chatMethods = {
         promptText: promptData ? promptData.text : null,
         promptTextSections: promptData ? promptData.sections : null,
         textContinuation: storedContinuation === true,
+        ...(storedPrefill ? { prefill: storedPrefill } : {}),
         stored: true
       };
     }
@@ -1560,6 +1570,7 @@ export const chatMethods = {
       continuationText: typeof options.continuationText === 'string' ? options.continuationText : '',
       continuationUser: options.continuationUser === true,
       openPrefix: options.openPrefix === true,
+      ...(prefill ? { prefill } : {}),
       historyMessages: options.historyMessages
     });
     let tools = [];
@@ -1573,7 +1584,7 @@ export const chatMethods = {
       });
     } catch {}
 
-    const promptData = await this.renderTextPromptData(built.messages, { continuation: textContinuation });
+    const promptData = await this.renderTextPromptData(built.messages, { continuation: textContinuation, prefill });
     return {
       messages: built.messages,
       segments: built.segments,
@@ -1590,7 +1601,8 @@ export const chatMethods = {
       generationExtra,
       promptText: promptData ? promptData.text : null,
       promptTextSections: promptData ? promptData.sections : null,
-      textContinuation: Boolean(promptData) && textContinuation === true
+      textContinuation: Boolean(promptData) && textContinuation === true,
+      ...(prefill ? { prefill } : {})
     };
   },
   async extensionCreateChat(options = {}) {

@@ -8,12 +8,12 @@ chat-search.test.js: chat message text matching with terms, snippets, first matc
 archived-chats.test.js: retention day normalization, age cutoff listing, and permanent deletion of old archived chats tests
 group-storage.test.js: group participant storage through the derived index, no pointer chats, verified participant rows, rename updates and failed-rename rollback, revision checks, archiving and restore, image pruning, normal handling of removed group_ref metadata, rebuild seeding and owner-listing repair, roster stripping, character purge cleanup, and synthetic name limits tests
 group-chat.test.js: speaker resolution with non-Latin names and aliases, persistence, segments, stored-part prompts, group prompt assembly with the merged characters and preamble block and the current speaker block, group add flow, participant row opening by owner reference, stable owner-keyed group drafts, last-chat group restore, self removal, swipe speaker metadata, streaming speaker whitespace and view render cache, and group generation tests
-providers.test.js: provider settings, backend reasoning, SSE normalization, prompt progress forwarding, OpenRouter metadata and choice error details, and validation tests
+providers.test.js: provider settings, backend reasoning, chat prefill validation, SSE normalization, prompt progress forwarding, OpenRouter metadata and choice error details, and validation tests
 provider-base-urls.test.js: base URL preset coverage for every backend type, unique endpoint roots, compatibility and regional provider entries, and fallback to backend defaults tests
 net.test.js: resettable timeout signals, upstream error metadata extraction, and per-chunk SSE read activity tests
-providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, rendered reasoning marker detection, and probe-derived template tests
+providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, reasoning and text prefill prompt opening, markerless reasoning discard to normal response, rendered reasoning marker detection, and probe-derived template tests
 reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
-backends.test.js: backend discovery, tool support capability, enablement, model listing, connection testing, OpenRouter routing and signed reasoning replay, and llama.cpp token counting tests
+backends.test.js: backend discovery, tool support and prefill capability on chat and text backends, enablement, model listing, connection testing, OpenRouter routing and signed reasoning replay, and llama.cpp token counting tests
 library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical last message timestamp tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
@@ -45,7 +45,7 @@ lorebook-canonical.test.js: canonical message display projection lorebook activa
 macros.test.js: macro resolution, original macro stripping, option lookup, deterministic rolls and picks, transient variables, and cross-block prompt tests
 lorebook.test.js: lorebook activation, keyword-only word budget, position insertion, grouping, and depth tests
 context.test.js: context builder normalization, at-depth fields and chain states, macro field dropping, supported field filtering, multi-builder storage, active selection, lorebook message wrappers, extension wrapper prompt before and after preservation, and template tests
-instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, and names behavior tests
+instruct-template.test.js: instruct template migration, ChatML and Llama 2 rendering, plain stops, separator suffix, names behavior, and open reasoning continuation tests
 instruct-templates.test.js: instruct template storage, built-in listing, import, export, override, and deletion tests
 app-templates.test.js: probed template matching an existing name as a draft change or switch, unknown probe names as new drafts, and entered names for new templates tests
 app-context.test.js: headless context builder selection, draft diff, apply, revert, add, delete, import, managed block default stripping, at-depth chain visibility, extension block adoption, group block insertion and group-only muting, and extension wrapper prompt editing and revert tests
@@ -94,7 +94,7 @@ character-changes.test.js: change collection, hunk diffs, changed-word highlight
 fade-image.test.js: pending source swap cancellation tests
 app-options.test.js: grouped method, computed, and watch spread and collision tests
 app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests
-app-providers.test.js: connection selection activation, quick commit flushing before a switch, deleted active connection pending-commit discard, failed delete form recovery, shared connection draft parameter staging, and new connection draft controller promotion tests
+app-providers.test.js: connection selection activation, quick commit flushing before a switch, deleted active connection pending-commit discard, failed delete form recovery, shared connection draft parameter staging, new connection draft controller promotion, and active provider prefill capability tests
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion including object-only JSON, segmented control unselect flag, core path commits that survive a settings page apply, active connection controller quick entries, open connection draft sharing, visible reorder with hidden pins, shared quick explanation text with hint and tooltip, reactive dynamic option text, and extras staging and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
@@ -102,7 +102,7 @@ component-templates.test.js: runtime compilation of the generated settings, asyn
 picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
-app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and continuation tests
+app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and instruction and chat prefill continuation tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, cropped avatar override, and original resampled dimension tracking tests
 server-api.test.js: shared per-file server pool with fresh-server opt-out, health, loopback address recognition, local-only server directory-match check, authentication, replacement font family resolution, user isolation, user deletion with file preservation and directory reuse, malformed and oversized bodies, response compression, traversal, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
@@ -133,6 +133,6 @@ support/run-tests.js: concurrent test file discovery with optional path filters,
 support/prompt-golden-scenarios.js: deterministic prompt assembly scenario builders feeding the golden prompt snapshot test and fixture regeneration
 support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
-tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, and text completion and template probing tests
+tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, reasoning and text prefill request fields on chat and text backends, and text completion and template probing tests
 fixtures/prompt-golden.json: golden prompt message, segment extraction, lorebook activation, and text completion prompt snapshots for prompt assembly regression tests
 fixtures/st-chat.jsonl: SillyTavern-shaped chat fixture

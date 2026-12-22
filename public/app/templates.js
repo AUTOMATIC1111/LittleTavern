@@ -234,13 +234,22 @@ export const templatesMethods = {
       const entry = this.instructTemplateEntry(this.instructTemplateActiveId);
       if (!entry) return null;
       const template = normalizeInstructTemplate(entry.template, entry.name);
-      const lastMessage = Array.isArray(messages) ? messages[messages.length - 1] : null;
-      const continuation = options.continuation === true
+      const sourceMessages = Array.isArray(messages) ? messages : [];
+      const names = instructPromptNames(sourceMessages);
+      const prefill = typeof options.prefill === 'string' ? options.prefill : '';
+      const discardReasoningPrefill = prefill === 'reasoning'
+        && !template.reasoning_start
+        && !template.reasoning_end;
+      const promptMessages = discardReasoningPrefill ? sourceMessages.slice(0, -1) : sourceMessages;
+      const effectivePrefill = discardReasoningPrefill ? '' : prefill;
+      const lastMessage = sourceMessages[sourceMessages.length - 1];
+      const continuation = (options.continuation === true || effectivePrefill !== '')
         && !(template.user_continuation_unsupported === true && lastMessage?.role === 'user');
-      return renderInstructPromptSections(messages, template, {
-        ...instructPromptNames(messages),
+      return renderInstructPromptSections(promptMessages, template, {
+        ...names,
         group: this.isGroupChat,
         continuation,
+        ...(effectivePrefill === 'reasoning' ? { openReasoning: true } : {}),
         mergeAdjacent: this.activeProviderMerge.adjacent === 'merge'
       });
     } catch {
