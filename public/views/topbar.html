@@ -1,20 +1,13 @@
 <header class="topbar">
   <div class="topbar-side">
-    <tab-button label="Chats" short-label="CHATS" icon="icon-chats" :active="chatPanelOpen && sidebarTab === 'chats'" pressed accessible-label="Toggle chat list" @select="toggleChats"></tab-button>
-    <tab-button v-if="quickSettingsVisible" label="Quick" short-label="QUICK" icon="icon-quick" :active="chatPanelOpen && sidebarTab === 'quick'" pressed secondary title="Quick settings" accessible-label="Toggle quick settings" @select="toggleSidebarTab('quick')"></tab-button>
-    <tab-button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" :label="tab.label" :short-label="tab.shortLabel" :icon="tab.icon" :active="chatPanelOpen && sidebarTab === tab.id" pressed secondary :accessible-label="tab.label" @select="toggleSidebarTab(tab.id)"></tab-button>
+    <template v-for="entry in topbarLeftEntries" :key="entry.id">
+      <tab-button v-if="entry.kind === 'dropdown'" class="topbar-menu-toggle" label="Tabs" short-label="TABS" icon="icon-placement-dropdown" :active="panelMenuOpen || panelMenuPanelOpen" :expanded="panelMenuOpen" accessible-label="Toggle tabs menu" @select="togglePanelMenu"></tab-button>
+      <tab-button v-else :label="entry.label" :short-label="entry.shortLabel" :icon="entry.icon" :active="topbarTabActive(entry)" pressed :accessible-label="topbarTabAccessibleLabel(entry)" @select="selectTopbarTab(entry)"></tab-button>
+    </template>
   </div>
   <div class="topbar-main">
     <nav ref="tabsEl" class="tabs" :class="{ 'can-scroll-left': tabsCanScrollLeft, 'can-scroll-right': tabsCanScrollRight }" role="tablist" aria-label="Main views" @scroll.passive="onTabsScroll">
-      <tab-button label="Chat" short-label="CHAT" icon="icon-tab-chat" :active="activeTab === 'chat'" @select="selectTab('chat')"></tab-button>
-      <tab-button label="Character" short-label="CHAR" icon="icon-tab-character" :active="activeTab === 'character'" @select="selectTab('character')"></tab-button>
-      <tab-button label="Connections" short-label="CONN" icon="icon-tab-connections" :active="activeTab === 'connections'" @select="selectTab('connections')"></tab-button>
-      <tab-button label="Extensions" short-label="EXT" icon="icon-tab-extensions" :active="activeTab === 'extensions'" @select="selectTab('extensions')"></tab-button>
-      <tab-button label="Tools" short-label="TOOLS" icon="icon-tab-tools" :active="activeTab === 'tools'" @select="selectTab('tools')"></tab-button>
-      <tab-button label="Context builder" short-label="CNTX" icon="icon-tab-context" :active="activeTab === 'context-builder'" @select="selectTab('context-builder')"></tab-button>
-      <tab-button v-if="activeProviderIsText" label="Text templates" short-label="TMPL" icon="icon-tab-template" :active="activeTab === 'templates'" @select="selectTab('templates')"></tab-button>
-      <tab-button v-for="tab in visibleExtensionTabs" :key="tab.id" :label="tab.label" :short-label="tab.shortLabel" :icon="tab.icon" :active="activeTab === tab.id" @select="selectTab(tab.id)"></tab-button>
-      <tab-button label="Settings" short-label="CFG" icon="icon-tab-settings" :active="activeTab === 'settings'" @select="selectTab('settings')"></tab-button>
+      <tab-button v-for="tab in topbarMiddleTabs" :key="tab.id" :label="tab.label" :short-label="tab.shortLabel" :icon="tab.icon" :active="activeTab === tab.id" @select="selectTab(tab.id)"></tab-button>
     </nav>
     <div v-if="temporaryTab" class="temporary-tabs">
       <div class="tab-temporary-wrap">
@@ -32,10 +25,9 @@
     </div>
   </div>
   <div class="topbar-side topbar-side-right">
-    <tab-button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" :label="tab.label" :short-label="tab.shortLabel" :icon="tab.icon" :active="rightExtensionPanelId === tab.id" pressed secondary :accessible-label="tab.label" @select="toggleExtensionRightPanel(tab.id)"></tab-button>
-    <tab-button label="Toasts" short-label="TOAST" icon="icon-toasts" :active="toastPanelOpen" pressed secondary accessible-label="Toggle toast history" @select="toggleToasts"></tab-button>
-    <tab-button label="Characters" short-label="CHARS" icon="icon-characters" :active="characterPanelOpen" pressed accessible-label="Toggle character list" @select="toggleCharacters"></tab-button>
-    <tab-button class="topbar-menu-toggle" label="Tabs" short-label="TABS" icon="icon-panels" :active="panelMenuOpen || panelMenuPanelOpen" :expanded="panelMenuOpen" accessible-label="Toggle tabs menu" @select="togglePanelMenu"></tab-button>
-    <tab-button label="Personas" short-label="PERS" icon="icon-persona" :active="personaPanelOpen" pressed secondary accessible-label="Toggle persona list" @select="togglePersonas"></tab-button>
+    <template v-for="entry in topbarRightEntries" :key="entry.id">
+      <tab-button v-if="entry.kind === 'dropdown'" class="topbar-menu-toggle" label="Tabs" short-label="TABS" icon="icon-placement-dropdown" :active="panelMenuOpen || panelMenuPanelOpen" :expanded="panelMenuOpen" accessible-label="Toggle tabs menu" @select="togglePanelMenu"></tab-button>
+      <tab-button v-else :label="entry.label" :short-label="entry.shortLabel" :icon="entry.icon" :active="topbarTabActive(entry)" pressed :accessible-label="topbarTabAccessibleLabel(entry)" @select="selectTopbarTab(entry)"></tab-button>
+    </template>
   </div>
 </header>

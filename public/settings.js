@@ -217,6 +217,27 @@ const definitions = [
     description: 'How many buttons fit on a message before the rest move into the (...) menu. The menu button counts toward the limit.'
   },
   {
+    pinId: 'tabs:mobileTabs',
+    category: 'tabs',
+    path: 'mobileTabs',
+    type: 'enum',
+    label: 'On mobile',
+    default: 'dropdown',
+    description: 'Controls how the top tabs behave on small screens.',
+    options: [
+      {
+        id: 'follow',
+        label: 'Follow layout',
+        description: 'Use the same tab placements and order on mobile as on desktop.'
+      },
+      {
+        id: 'dropdown',
+        label: 'Move to dropdown',
+        description: 'Keep the current mobile layout: Chats and Characters stay in the top bar and most other side tabs move into the dropdown.'
+      }
+    ]
+  },
+  {
     pinId: 'characters:characterPageSize',
     category: 'characters',
     path: 'characterPageSize',

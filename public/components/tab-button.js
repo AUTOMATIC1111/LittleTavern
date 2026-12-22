@@ -10,8 +10,7 @@ export default {
     title: { type: String, default: '' },
     accessibleLabel: { type: String, default: '' },
     pressed: { type: Boolean, default: false },
-    expanded: { type: Boolean, default: null },
-    secondary: { type: Boolean, default: false }
+    expanded: { type: Boolean, default: null }
   },
   emits: ['select'],
   computed: {
@@ -26,7 +25,7 @@ export default {
     <button
       type="button"
       class="selectable tab"
-      :class="{ active, 'topbar-secondary-tab': secondary }"
+      :class="{ active }"
       :role="pressed || expanded !== null ? null : 'tab'"
       :aria-selected="!pressed && expanded === null ? active : null"
       :aria-pressed="pressed ? active : null"

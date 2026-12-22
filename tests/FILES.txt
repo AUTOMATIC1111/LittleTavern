@@ -74,6 +74,7 @@ settings-definition.test.js: settings definition load, defaults, dirty tracking,
 settings-search.test.js: settings search word matching, card and panel search text collection, category indexing through contained settings, always-mounted panels during search, and shared query state tests
 image-tab-actions.test.js: image tab action and aspect ratio provider registry and validation tests
 action-buttons.test.js: action button catalog, placement options, declared placement restrictions, overflow, dropdown position, and layout tests
+topbar-tabs.test.js: top tab catalog, placement restrictions, ordering, dropdown position and visibility, mobile compact and follow layouts, app draft edits, extension tabs, and saved layout validation tests
 shortcuts.test.js: binding parsing, formatting, reserved browser combinations, default validity, and shortcut map validation and normalization tests
 app-shortcuts.test.js: headless shortcut dispatch, typing, dialog, and archived guards, message selection, composer focus, and settings draft binding edit tests
 tools.test.js: enabled tool state, tool group state, and per-character override tests

@@ -34,17 +34,20 @@
   color: var(--warning);
 }
 
-.action-button-row.changed-field {
+.action-button-row.changed-field,
+.tab-layout-row.changed-field {
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--warning-border);
   background: var(--warning-soft);
 }
 
-.action-button-row.changed-field.is-dragging {
+.action-button-row.changed-field.is-dragging,
+.tab-layout-row.changed-field.is-dragging {
   background: transparent;
 }
 
-.action-button-row.changed-field .action-button-name {
+.action-button-row.changed-field .action-button-name,
+.tab-layout-row.changed-field .tab-layout-name {
   color: var(--warning);
 }
 

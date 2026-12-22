@@ -247,6 +247,11 @@ export const shortcutsMethods = {
     };
   },
   shortcutTabIds() {
+    if (Array.isArray(this.topbarAvailableTabs)) {
+      return this.topbarAvailableTabs
+        .filter(tab => tab.origin === 'main')
+        .map(tab => tab.id);
+    }
     const ids = ['chat', 'character', 'connections', 'extensions', 'tools', 'context-builder'];
     if (this.activeProviderIsText) ids.push('templates');
     for (const tab of this.visibleExtensionTabs || []) ids.push(tab.id);

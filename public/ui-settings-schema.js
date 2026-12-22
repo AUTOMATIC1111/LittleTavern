@@ -188,6 +188,7 @@ export const DEFAULT_UI_SETTINGS = Object.freeze({
   personaId: '',
   imagegenProfile: '',
   actionButtons: { order: [], placements: {} },
+  tabs: { order: [], placements: {} },
   quickSettings: [],
   shortcuts: { ...DEFAULT_SHORTCUT_BINDINGS }
 });

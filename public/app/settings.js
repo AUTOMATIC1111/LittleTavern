@@ -59,10 +59,12 @@ export function uiSettingsPayload(settings) {
     personaId: settings.personaId,
     imagegenProfile: settings.imagegenProfile || '',
     actionButtons: settings.actionButtons || { order: [], placements: {} },
+    tabs: settings.tabs || { order: [], placements: {} },
     toastDuration: settings.toastDuration,
     toastAnimation: settings.toastAnimation,
     settingExplanation: isValidCoreSettingValue('settingExplanation', settings.settingExplanation) ? settings.settingExplanation : coreDefault('settingExplanation'),
     animations: settings.animations,
+    mobileTabs: isValidCoreSettingValue('mobileTabs', settings.mobileTabs) ? settings.mobileTabs : coreDefault('mobileTabs'),
     quickSettings: settings.quickSettings || [],
     shortcuts: settings.shortcuts || {}
   };
@@ -111,16 +113,7 @@ export const settingsMethods = {
   },
   settlePanelState() {
     this.panelStateSettled = true;
-    let changed = false;
-    if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !this.visibleExtensionSidebarTabs.some(tab => tab.id === this.sidebarTab)) {
-      this.sidebarTab = 'chats';
-      changed = true;
-    }
-    if (this.rightExtensionPanelId && !this.visibleExtensionRightSidebarTabs.some(tab => tab.id === this.rightExtensionPanelId)) {
-      this.rightExtensionPanelId = '';
-      changed = true;
-    }
-    if (changed) this.savePanelState();
+    this.pruneUnavailablePanels();
   },
   savePanelState() {
     writePanelState(localStorage, this.user, {

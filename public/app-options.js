@@ -40,6 +40,7 @@ import { providersMethods, providersComputed, providersWatch } from './app/provi
 import { imagesMethods, imagesComputed } from './app/images.js';
 import { contextMethods, contextComputed, contextWatch } from './app/context.js';
 import { settingsMethods, settingsComputed, uiSettingsPayload } from './app/settings.js';
+import { tabsMethods, tabsComputed, tabsWatch } from './app/tabs.js';
 import { charactersMethods, charactersComputed, charactersWatch } from './app/characters.js';
 import { chatMethods, chatComputed, chatWatch, warmChatFonts } from './app/chat.js';
 import { generationMethods } from './app/generation.js';
@@ -59,6 +60,12 @@ function stripLeadingBlankLines(text) {
 
 function actionCatalog(layout) {
   return buildActionButtonCatalog([...CORE_ACTION_BUTTONS, ...registeredActionButtons], layout);
+}
+
+function initialSmallScreen() {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia === 'function') return window.matchMedia('(max-width: 900px)').matches;
+  return window.innerWidth <= 900;
 }
 
 export const appOptions = {
@@ -202,6 +209,7 @@ export const appOptions = {
       portraitOpen: true,
       portraitTarget: 'character',
       portraitSpeaker: null,
+      smallScreen: initialSmallScreen(),
       wasSmall: !wide,
       characterModalOpen: false,
       characterSaving: false,
@@ -334,6 +342,7 @@ export const appOptions = {
         { id: 'chat', group: 'main', label: 'Chat', keywords: 'chat history auto load last message images chat width html render reasoning show stream streaming always hidden text styles formatted text color background monospace italic bold backticked code strikethrough quoted' },
         { id: 'chats', group: 'main', label: 'Chats', keywords: 'chats chat search message messages whole history last excerpt archive archived delete older than retention days cleanup' },
         { id: 'buttons', group: 'main', label: 'Buttons', keywords: 'buttons message hover hide actions placement layout drag order dropdown chatbox menu overflow max limit' },
+        { id: 'tabs', group: 'main', label: 'Tabs', keywords: 'tabs top tabs topbar left right middle dropdown hide hidden order layout mobile logout overflow' },
         { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion reasoning send back tokens' },
@@ -470,6 +479,7 @@ export const appOptions = {
     ...imagesComputed,
     ...contextComputed,
     ...settingsComputed,
+    ...tabsComputed,
     ...templatesComputed,
     ...quickSettingsComputed,
     ...charactersComputed,
@@ -530,7 +540,11 @@ export const appOptions = {
     },
     panelMenuPanelOpen() {
       const leftPanel = this.chatPanelOpen && this.sidebarTab !== 'chats';
-      return Boolean(leftPanel || this.rightExtensionPanelId || this.toastPanelOpen || this.personaPanelOpen);
+      const dropdownPanel = this.dropdownTabs.some(tab => this.topbarTabActive(tab));
+      const stalePanel = (this.rightExtensionPanelId && !this.topbarAvailableTabIds.has(this.rightExtensionPanelId))
+        || (this.toastPanelOpen && !this.topbarAvailableTabIds.has('toasts'))
+        || (this.personaPanelOpen && !this.topbarAvailableTabIds.has('personas'));
+      return Boolean(leftPanel || dropdownPanel || stalePanel);
     },
     composerActionContext() {
       const index = this.messages.length - 1;
@@ -551,6 +565,7 @@ export const appOptions = {
     ...chatWatch,
     ...templatesWatch,
     ...shortcutsWatch,
+    ...tabsWatch,
     activeTab(value) {
       if (value === 'templates') this.loadInstructTemplates();
       if (value === 'context-builder' && this.contextBuilderTab === 'preview') this.refreshContextPreview();
@@ -575,6 +590,7 @@ export const appOptions = {
     document.addEventListener('click', this.handleDocumentClick);
     this.setupFileDrop();
     this.remoteImageCleanup = this.trackRemoteImageMetadata();
+    this.smallScreen = this.isSmallScreen();
     this.bindCoreSettingsController();
     this.motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.motionQueryListener = () => this.applyMotionPreference();
@@ -614,6 +630,7 @@ export const appOptions = {
     ...quickSettingsMethods,
     ...imagegenProfileMethods,
     ...shortcutsMethods,
+    ...tabsMethods,
     isSmallScreen() {
       return window.matchMedia('(max-width: 900px)').matches;
     },
@@ -643,6 +660,7 @@ export const appOptions = {
     handleResize() {
       this.scheduleTabsScrollState();
       const small = this.isSmallScreen();
+      this.smallScreen = small;
       if (!small) this.panelMenuOpen = false;
       if (small === this.wasSmall) return;
       this.wasSmall = small;

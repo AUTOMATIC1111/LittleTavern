@@ -1,27 +1,13 @@
-<div v-if="panelMenuOpen" class="topbar-panel-menu" role="group" aria-label="Tabs">
-  <button v-if="quickSettingsVisible" type="button" class="topbar-panel-menu-item" :class="{ active: chatPanelOpen && sidebarTab === 'quick' }" @click="toggleSidebarTab('quick'); closePanelMenu()">
-    <span class="icon icon-quick" aria-hidden="true"></span>
-    <span class="topbar-panel-menu-label">Quick settings</span>
-  </button>
-  <button v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: chatPanelOpen && sidebarTab === tab.id }" @click="toggleSidebarTab(tab.id); closePanelMenu()">
+<div v-if="panelMenuOpen" class="topbar-panel-menu" :class="{ 'topbar-panel-menu-left': dropdownPlacement === 'left' }" role="group" aria-label="Tabs">
+  <button v-for="tab in dropdownTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: topbarTabActive(tab) }" @click="selectTopbarTab(tab); closePanelMenu()">
     <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
     <span class="topbar-panel-menu-label">{{ tab.label }}</span>
   </button>
-  <button v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: rightExtensionPanelId === tab.id }" @click="toggleExtensionRightPanel(tab.id); closePanelMenu()">
-    <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
-    <span class="topbar-panel-menu-label">{{ tab.label }}</span>
-  </button>
-  <button type="button" class="topbar-panel-menu-item" :class="{ active: toastPanelOpen }" @click="toggleToasts(); closePanelMenu()">
-    <span class="icon icon-toasts" aria-hidden="true"></span>
-    <span class="topbar-panel-menu-label">Toasts</span>
-  </button>
-  <button type="button" class="topbar-panel-menu-item" :class="{ active: personaPanelOpen }" @click="togglePersonas(); closePanelMenu()">
-    <span class="icon icon-persona" aria-hidden="true"></span>
-    <span class="topbar-panel-menu-label">Personas</span>
-  </button>
-  <div class="topbar-panel-menu-divider" aria-hidden="true"></div>
-  <button type="button" class="topbar-panel-menu-item" :disabled="extensionBusy" @click="switchProfile(); closePanelMenu()">
-    <span class="icon icon-switch" aria-hidden="true"></span>
-    <span class="topbar-panel-menu-label">Log out</span>
-  </button>
+  <template v-if="smallScreen">
+    <div class="topbar-panel-menu-divider" aria-hidden="true"></div>
+    <button type="button" class="topbar-panel-menu-item" :disabled="extensionBusy" @click="switchProfile(); closePanelMenu()">
+      <span class="icon icon-switch" aria-hidden="true"></span>
+      <span class="topbar-panel-menu-label">Log out</span>
+    </button>
+  </template>
 </div>

@@ -612,6 +612,13 @@ export const extensionsComputed = {
   extensionSidebarTabs() {
     return byOrder(sidebarTabs);
   },
+  topbarExtensionTabs() {
+    return [
+      ...byOrder(uiTabs).map(tab => ({ ...tab, place: 'main' })),
+      ...byOrder(sidebarTabs).map(tab => ({ ...tab, place: 'left' })),
+      ...byOrder(rightSidebarTabs).map(tab => ({ ...tab, place: 'right' }))
+    ];
+  },
   visibleExtensionSidebarTabs() {
     return this.extensionSidebarTabs.filter(tab => !tab.when || tab.when());
   },
