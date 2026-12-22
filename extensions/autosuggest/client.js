@@ -546,7 +546,7 @@ export async function setup(api, extension) {
       text: DEFAULT_INSTRUCTIONS,
       order: 40,
       inline: true,
-      include: context => context?.mode === 'generation'
+      include: context => context?.mode === 'generation' || context?.mode === 'impersonate'
     }),
     api.context.registerPrompt({
       id: DIRECTIONS_PROMPT_ID,

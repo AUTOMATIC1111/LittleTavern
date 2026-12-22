@@ -99,7 +99,7 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(instructions.append, false);
     assert.equal(instructions.include({ mode: 'generation' }), true);
     assert.equal(instructions.include({ mode: 'swipe' }), false);
-    assert.equal(instructions.include({ mode: 'impersonate' }), false);
+    assert.equal(instructions.include({ mode: 'impersonate' }), true);
     assert.equal(instructions.include({ mode: 'inspect' }), false);
     assert.match(instructions.text, /<suggestions>/);
 
@@ -124,6 +124,38 @@ test('registers autosuggest prompt, pills, button, and settings', async () => {
     assert.equal(nudge.removable, false);
     assert.deepEqual([...nudge.modes], ['generation']);
     assert.match(nudge.text, /\{\{getopt::autosuggest\.count\}\}/);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps autosuggest instructions at the top for direction replies', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [
+    textMessageFixture('Hi', { name: 'Reader', role: 'user' }),
+    textMessageFixture('Hello.', { speaker: { name: 'Iris' } })
+  ];
+  const handle = await setupExtension(harness, 'autosuggest', {
+    name: 'Autosuggest',
+    storage: { autoRequest: false }
+  });
+
+  try {
+    app.ensureContextPrompts(app.contextDoc);
+    const generation = await app.assemblePrompt({ mode: 'generation' });
+    const impersonate = await app.assemblePrompt({ mode: 'impersonate' });
+    const instructions = contextPrompts.find(item => item.id === 'autosuggest.instructions');
+
+    const generationIndex = generation.messages.findIndex(message => String(message.content).includes('Suggestions are short optional directions'));
+    const impersonateIndex = impersonate.messages.findIndex(message => String(message.content).includes('Suggestions are short optional directions'));
+    assert.equal(generationIndex, 0);
+    assert.equal(impersonateIndex, 0);
+    assert.deepEqual(generation.messages[0], impersonate.messages[0]);
+    assert.equal(instructions.inline, true);
+    assert.equal(instructions.append, false);
   } finally {
     await handle.close();
     await harness.dispose();
