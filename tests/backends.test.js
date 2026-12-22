@@ -115,6 +115,8 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(vllm.supportsModelListing, true);
   assert.equal(vllm.supportsTools, true);
   assert.equal(vllm.toolsUnsupportedReason, '');
+  assert.equal(vllm.supportsReasoningPrefill, false);
+  assert.equal(vllm.supportsReasoningTextPrefill, true);
   assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'temperature'));
   assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'top_k'));
   assert.ok(vllm.requestParameters.some(parameter => parameter.name === 'min_p'));

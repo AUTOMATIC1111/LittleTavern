@@ -36,6 +36,12 @@ const requestParameters = [
   ...extraParameters
 ];
 
+function prepareRequest({ body, prefill }) {
+  if (!prefill) return;
+  body.continue_final_message = true;
+  body.add_generation_prompt = false;
+}
+
 export default {
   id: 'vllm',
   name: 'vLLM',
@@ -47,9 +53,12 @@ export default {
   supportsModelListing: true,
   supportsLogprobs: true,
   supportsTools: true,
+  supportsReasoningPrefill: false,
+  supportsReasoningTextPrefill: true,
   requestParameters,
   listModels: genericBackend.listModels,
   countTokens,
   logprobsRequest: openAiLogprobsRequest,
-  normalizeLogprobs: normalizeOpenAiLogprobs
+  normalizeLogprobs: normalizeOpenAiLogprobs,
+  prepareRequest
 };

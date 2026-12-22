@@ -1,1 +1,1 @@
-backend.js: vLLM backend type reusing the generic parameters and model listing, adding context length, vLLM sampling and reasoning parameters, and exact token counts through /tokenize
+backend.js: vLLM backend type reusing the generic parameters and model listing, adding context length, vLLM sampling and reasoning parameters, reasoning-text prefill flag and continue_final_message request fields, and exact token counts through /tokenize

@@ -538,6 +538,71 @@ test('llama.cpp chat continues reasoning and text prefixes', async () => {
   assert.equal(captured.add_generation_prompt, true);
 });
 
+test('vLLM chat continues reasoning and text prefixes', async () => {
+  const user = { handle: 'vllm-prefill-user' };
+  await settings.saveSettings(user, { ui: { sendReasoningBack: false } });
+  await providers.saveProvider(user, 'vllm-prefill', {
+    type: 'vllm',
+    baseUrl: 'http://vllm.test:8080/v1',
+    defaultModel: 'm',
+    defaultParams: { add_generation_prompt: true },
+    makeDefault: true
+  });
+
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: ' continued' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'The answer is', reasoning_content: 'I thought it through.' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, true);
+  assert.equal(captured.add_generation_prompt, false);
+  assert.equal(captured.messages[1].content, 'The answer is');
+  assert.equal(captured.messages[1].reasoning, 'I thought it through.');
+  assert.equal(captured.messages[1].reasoning_content, undefined);
+
+  await collect(providers.streamGenerate(user, {
+    messages: [
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'The answer is' }
+    ],
+    prefill: 'reasoning_text'
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, true);
+  assert.equal(captured.add_generation_prompt, false);
+  assert.equal(captured.messages[1].content, 'The answer is');
+  assert.equal(captured.messages[1].reasoning, undefined);
+
+  await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hello' }]
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.continue_final_message, undefined);
+  assert.equal(captured.add_generation_prompt, true);
+
+  await assert.rejects(
+    () => collect(providers.streamGenerate(user, {
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: '', reasoning_content: 'I am still thinking' }
+      ],
+      prefill: 'reasoning'
+    }, { fetch: fakeFetch })),
+    /does not support reasoning prefill/
+  );
+});
+
 test('falls back to a non-streaming JSON response', async () => {
   const user = { handle: 'json-user' };
   await providers.saveProvider(user, 'mock', {
