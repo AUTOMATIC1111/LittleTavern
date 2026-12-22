@@ -30,7 +30,7 @@ import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { extensionsReady } from '../extension-core/loader.js';
 import { promptTransforms, contextPrompts, contextBlocks, enabledExtensionIds, collectAuthorNoteNotes, collectLorebookSources } from '../extension-core/registry.js';
 import { byDeclaredOrder, cloneJson } from '../primitives.js';
-import { blockRequires, isExtensionBlockKind } from '../context.js';
+import { INLINE_DEFINITIONS_FIELD_ID, blockRequires, isExtensionBlockKind } from '../context.js';
 import { partialInlineToolPreview, visibleInlineToolText } from '../inline-tools.js';
 import { emptyCharacterForm } from '../forms.js';
 import { chatNameFromFile, parseChatJsonl } from '../chat-file.js';
@@ -62,6 +62,22 @@ function streamingRenderCacheFor(view) {
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function chatHistoryBoundary(layout) {
+  const blocks = Array.isArray(layout?.blocks) ? layout.blocks : [];
+  const chatIndex = blocks.findIndex(block => block.kind === 'chat');
+  if (chatIndex !== -1) return chatIndex;
+  const inputIndex = blocks.findIndex(block => block.kind === 'input');
+  return inputIndex !== -1 ? inputIndex : blocks.length;
+}
+
+function inlineDefinitionsInPrefix(layout) {
+  const blocks = Array.isArray(layout?.blocks) ? layout.blocks : [];
+  const definitionIndex = blocks.findIndex(block => block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID);
+  if (definitionIndex === -1) return true;
+  if (blocks[definitionIndex].enabled === false) return false;
+  return definitionIndex < chatHistoryBoundary(layout);
 }
 
 function contextMessageProjection(message) {
@@ -1202,6 +1218,7 @@ export const chatMethods = {
       : card;
     const promptName = promptCharacter?.name || this.selectedCharacter.name;
     const persona = await this.resolvePersona();
+    const layout = this.promptLayout(options);
     const promptMessages = applyPromptTransforms(history, {
       chat: this.chatInfo(),
       characterName: promptName,
@@ -1282,6 +1299,9 @@ export const chatMethods = {
       characterName: promptName,
       userName: this.activeUserName
     };
+    const inlineContext = inlineDefinitionsInPrefix(layout)
+      ? { ...extensionContext, mode: 'generation' }
+      : extensionContext;
     const authorNotePlan = collectAuthorNoteNotes({
       ...extensionContext,
       character: promptCharacter,
@@ -1313,7 +1333,7 @@ export const chatMethods = {
       let included = true;
       if (typeof prompt.include === 'function') {
         try {
-          included = Boolean(prompt.include(extensionContext));
+          included = Boolean(prompt.include(inlineContext));
         } catch (error) {
           console.error(`Context prompt include failed for ${prompt.id}`, error);
           included = false;
@@ -1325,7 +1345,7 @@ export const chatMethods = {
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
     const toolContext = {
-      mode: typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : mode,
+      mode: 'generation',
       chat: this.chatInfo(),
       characterName: promptName,
       userName: this.activeUserName
@@ -1337,12 +1357,12 @@ export const chatMethods = {
       character: promptCharacter,
       characterName: promptName,
       userName: this.activeUserName,
-      mode,
+      mode: 'generation',
       targetIndex: options.targetIndex ?? null,
       targetMessage
     });
     const built = buildPromptWithSegments(promptCharacter, this.activeUserName, promptMessages, persona, {
-      layout: this.promptLayout(options),
+      layout,
       merge: this.activeProviderMerge,
       inputIndex,
       append,
@@ -1371,8 +1391,8 @@ export const chatMethods = {
     if (!doc) return doc;
     const mode = typeof options.appendMode === 'string' && options.appendMode ? options.appendMode : options.mode;
     const blockMode = mode === 'inspect' || !mode ? 'generation' : mode;
-    const definitionContext = {
-      mode: blockMode,
+    const boundary = chatHistoryBoundary(doc);
+    const layoutContext = {
       inspect: options.mode === 'inspect',
       chat: this.chatInfo(),
       targetMessage: options.targetMessage ?? null,
@@ -1380,14 +1400,19 @@ export const chatMethods = {
       characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
       userName: this.activeUserName
     };
+    const tailDefinitionContext = { ...layoutContext, mode: blockMode };
+    const prefixDefinitionContext = { ...layoutContext, mode: 'generation' };
     let changed = false;
     const blocks = [];
-    for (const block of doc.blocks) {
+    for (let index = 0; index < doc.blocks.length; index += 1) {
+      const block = doc.blocks[index];
+      const inPrefix = index < boundary;
+      const definitionContext = inPrefix ? prefixDefinitionContext : tailDefinitionContext;
       if (block.enabled === false) {
         blocks.push(block);
         continue;
       }
-      if (options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') {
+      if (!inPrefix && options.skipPostHistory === true && block.kind === 'field' && block.field === 'character.post_history_instructions') {
         changed = true;
         continue;
       }
@@ -1405,7 +1430,7 @@ export const chatMethods = {
         changed = true;
         continue;
       }
-      if (definition.modes.length > 0 && !definition.modes.includes(blockMode)) {
+      if (!inPrefix && definition.modes.length > 0 && !definition.modes.includes(blockMode)) {
         changed = true;
         continue;
       }
@@ -1541,7 +1566,7 @@ export const chatMethods = {
     try {
       await this.ensureToolsLoaded();
       tools = this.enabledToolDefinitions({
-        mode: mode === 'inspect' ? 'generation' : mode,
+        mode: 'generation',
         chat: this.chatInfo(),
         characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
         userName: this.activeUserName

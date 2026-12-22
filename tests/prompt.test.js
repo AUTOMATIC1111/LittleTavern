@@ -23,7 +23,6 @@ function buildPromptWithSegments(character, userName, messages, persona, options
 import { GROUP_CHARACTERS_BLOCK_ID, INLINE_DEFINITIONS_FIELD_ID, createDefaultContext, normalizeContextDocument } from '../public/context.js';
 
 const KEEP_MERGE = { adjacent: 'keep' };
-const TOP_MERGE = { adjacent: 'merge', system: 'top' };
 const DEFAULT_LAYOUT = createDefaultContext();
 
 test('builds the default context prompt with role history', () => {
@@ -389,11 +388,12 @@ test('treats chain-hidden at-depth blocks as disabled', () => {
   ]);
 });
 
-test('keeps at-depth system blocks in place when other system blocks hoist', () => {
+test('keeps at-depth system blocks in place when loose system messages wrap as user', () => {
   const layout = normalizeContextDocument({
     blocks: [
       { kind: 'chat', enabled: true },
       { kind: 'text', role: 'system', text: 'At depth.', depthEnabled: true, depth: 1 },
+      { kind: 'text', role: 'system', text: 'Late rules.' },
       { kind: 'input', enabled: true, role: 'user' }
     ]
   });
@@ -404,13 +404,13 @@ test('keeps at-depth system blocks in place when other system blocks hoist', () 
     textMessageFixture('Three.', { role: 'user' })
   ], null, {
     layout,
-    merge: TOP_MERGE,
+    merge: { adjacent: 'merge', system: 'user' },
     inputIndex: 2
   });
 
   assert.deepEqual(prompt, [
     { role: 'assistant', content: 'One.' },
-    { role: 'user', content: 'Two.' },
+    { role: 'user', content: 'Two.\n\n<System>Late rules.</System>' },
     { role: 'system', content: 'At depth.' },
     { role: 'user', content: 'Three.' }
   ]);
@@ -619,29 +619,24 @@ test('merges adjacent sections with the same role', () => {
   ]);
 });
 
-test('strict merge hoists system sections into one leading message', () => {
+test('treats the removed top system merge mode as user wrapping', () => {
   const layout = normalizeContextDocument({
     blocks: [
-      { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
+      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
       { kind: 'chat', enabled: true },
-      { kind: 'field', enabled: true, role: 'system', field: 'character.post_history_instructions' },
-      { kind: 'input', enabled: true, role: 'user' }
+      { kind: 'text', enabled: true, role: 'system', text: 'Late rules.' },
+      { kind: 'input', enabled: true }
     ]
   });
 
-  const prompt = buildPrompt({
-    name: 'Iris',
-    description: 'Desc.',
-    post_history_instructions: 'Post.'
-  }, 'Master', [
-    textMessageFixture('Hi.', {}),
-    textMessageFixture('Yo.', { role: 'user' })
-  ], null, { layout, merge: TOP_MERGE, inputIndex: 1 });
+  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
+    textMessageFixture('Hi.', {})
+  ], null, { layout, merge: { adjacent: 'keep', system: 'top' }, inputIndex: -1 });
 
   assert.deepEqual(prompt, [
-    { role: 'system', content: 'Desc.\n\nPost.' },
+    { role: 'system', content: 'Rules.' },
     { role: 'assistant', content: 'Hi.' },
-    { role: 'user', content: 'Yo.' }
+    { role: 'user', content: '<System>Late rules.</System>' }
   ]);
 });
 
@@ -736,27 +731,6 @@ test('keeps system sections in the middle when their position is keep', () => {
     { role: 'system', content: 'Rules.' },
     { role: 'assistant', content: 'Hi.' },
     { role: 'system', content: 'Late rules.' }
-  ]);
-});
-
-test('puts middle system sections at the top without merging when adjacent is keep', () => {
-  const layout = normalizeContextDocument({
-    blocks: [
-      { kind: 'text', enabled: true, role: 'system', text: 'Rules.' },
-      { kind: 'chat', enabled: true },
-      { kind: 'text', enabled: true, role: 'system', text: 'Late rules.' },
-      { kind: 'input', enabled: true }
-    ]
-  });
-
-  const prompt = buildPrompt({ name: 'Iris' }, 'Master', [
-    textMessageFixture('Hi.', {})
-  ], null, { layout, merge: { adjacent: 'keep', system: 'top' }, inputIndex: -1 });
-
-  assert.deepEqual(prompt, [
-    { role: 'system', content: 'Rules.' },
-    { role: 'system', content: 'Late rules.' },
-    { role: 'assistant', content: 'Hi.' }
   ]);
 });
 
@@ -931,7 +905,7 @@ test('inserts an author note around the current input in a layout', () => {
   ]);
 });
 
-test('keeps author notes out of strict system hoisting and skips disabled notes', () => {
+test('keeps author notes in place and skips disabled notes', () => {
   const layout = normalizeContextDocument({
     blocks: [
       { kind: 'field', enabled: true, role: 'system', field: 'character.description' },
@@ -948,7 +922,7 @@ test('keeps author notes out of strict system hoisting and skips disabled notes'
     textMessageFixture('Two.', { role: 'user' })
   ], null, {
     layout,
-    merge: TOP_MERGE,
+    merge: { adjacent: 'merge', system: 'user' },
     inputIndex: 1
   });
 

@@ -12,7 +12,6 @@ export const MERGE_ADJACENT_OPTIONS = Object.freeze([
 
 export const MERGE_SYSTEM_OPTIONS = Object.freeze([
   { id: 'keep', label: 'Keep', description: 'Leaves system messages where they appear in the conversation.' },
-  { id: 'top', label: 'Put at top', description: 'Moves system messages that appear after the conversation starts to the beginning.' },
   { id: 'user', label: 'Send as user', description: 'Sends system messages that appear after the conversation starts with the user role, wrapped in the System message text from CNTX > Prompt overrides.' }
 ]);
 

@@ -84,9 +84,12 @@ test('stores merge settings per connection and normalizes invalid values', async
   const user = { handle: 'merge-user' };
   const saved = await providers.saveProvider(user, 'local', {
     baseUrl: 'http://127.0.0.1:8000/v1',
-    merge: { adjacent: 'keep', system: 'top' }
+    merge: { adjacent: 'keep', system: 'keep' }
   });
-  assert.deepEqual(saved.merge, { adjacent: 'keep', system: 'top' });
+  assert.deepEqual(saved.merge, { adjacent: 'keep', system: 'keep' });
+
+  const legacyTop = await providers.saveProvider(user, 'local', { merge: { adjacent: 'keep', system: 'top' } });
+  assert.deepEqual(legacyTop.merge, { adjacent: 'keep', system: 'user' });
 
   const updated = await providers.saveProvider(user, 'local', { merge: { adjacent: 'merge', system: 'user' } });
   assert.deepEqual(updated.merge, { adjacent: 'merge', system: 'user' });

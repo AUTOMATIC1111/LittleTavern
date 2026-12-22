@@ -224,6 +224,80 @@ test('uses the default lifecycle prompt while the override is off', async () => 
   }
 });
 
+test('keeps pre-history blocks, inline prompts, and inline tools identical across request modes', async () => {
+  resetExtensionState();
+  enabledExtensionIds.add('test');
+  const harness = createAppHarness({ mount: false });
+  const app = prepareChat(harness);
+  app.messages = [userMessageFixture('Hi', { name: 'Reader' })];
+  const doc = createDefaultContext();
+  app.contextDoc = doc;
+  app.toolsDraft = { test_inline: true };
+  const renderModes = [];
+  registerContextPrompt({
+    id: 'test.top.inline',
+    label: 'Top inline prompt',
+    role: 'system',
+    text: 'TOP INLINE PROMPT',
+    inline: true,
+    include: context => context.mode === 'generation'
+  });
+  registerContextBlock({
+    id: 'test.prefix',
+    label: 'Prefix block',
+    text: 'PREFIX BLOCK',
+    role: 'system',
+    place: 'start',
+    modes: ['generation'],
+    include: context => context.mode === 'generation',
+    render(context, block) {
+      renderModes.push(context.mode);
+      return block.text;
+    }
+  });
+  registerContextBlock({
+    id: 'test.tail',
+    label: 'Tail block',
+    text: 'TAIL BLOCK',
+    role: 'system',
+    place: 'beforeInput',
+    modes: ['generation']
+  });
+  const unregisterTool = registerTool({
+    id: 'test_inline',
+    name: 'test_inline',
+    inline: true,
+    description: 'Top inline tool.',
+    include: context => context.mode === 'generation',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    execute() {
+      return '';
+    }
+  });
+  app.ensureContextBlocks(doc);
+  app.ensureContextPrompts(doc);
+
+  try {
+    const modes = ['generation', 'impersonate', 'continue', 'summary', 'autosuggest', 'inspect'];
+    const firstMessages = [];
+    for (const mode of modes) {
+      const built = await app.assemblePrompt({ mode });
+      const first = built.messages[0].content;
+      assert.match(first, /PREFIX BLOCK/);
+      assert.match(first, /TOP INLINE PROMPT/);
+      assert.match(first, /test_inline: Top inline tool\./);
+      assert.equal(built.messages.some(message => String(message.content).includes('TAIL BLOCK')), mode === 'generation' || mode === 'inspect');
+      firstMessages.push(first);
+    }
+    assert.equal(new Set(firstMessages).size, 1);
+    assert.deepEqual(renderModes, modes.map(() => 'generation'));
+  } finally {
+    unregisterTool();
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('keeps inline tool definitions in impersonation prompts', async () => {
   resetExtensionState();
   const harness = createAppHarness({ mount: false });

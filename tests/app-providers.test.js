@@ -96,7 +96,7 @@ test('uses stored context transformation for text providers and defaults to merg
     app.backends = [{ id: 'openai-text', kind: 'text' }];
     app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'top' } }];
     app.activeProviderId = 'txt';
-    assert.deepEqual(app.activeProviderMerge, { adjacent: 'keep', system: 'top' });
+    assert.deepEqual(app.activeProviderMerge, { adjacent: 'keep', system: 'user' });
 
     app.providers = [{ id: 'txt', type: 'openai-text' }];
     assert.deepEqual(app.activeProviderMerge, { adjacent: 'merge', system: 'user' });

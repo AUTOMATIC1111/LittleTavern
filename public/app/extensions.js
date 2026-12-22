@@ -397,12 +397,13 @@ export const extensionsMethods = {
   enabledToolDefinitions(context = {}) {
     if (this.uiSettings.toolCalling === 'disabled') return [];
     if (!this.activeProviderSupportsTools) return [];
+    const toolContext = { ...context, mode: 'generation' };
     const tools = this.availableTools
       .filter(tool => tool.core !== true && this.isToolEnabled(tool))
       .filter(tool => {
         if (typeof tool.include !== 'function') return true;
         try {
-          return Boolean(tool.include(context));
+          return Boolean(tool.include(toolContext));
         } catch (error) {
           console.error(`Tool include failed for ${tool.id}`, error);
           return false;
@@ -429,12 +430,13 @@ export const extensionsMethods = {
   },
   enabledInlineTools(context = {}) {
     const macrosDisabled = this.uiSettings.inlineMacros === 'disabled';
+    const toolContext = { ...context, mode: 'generation' };
     const tools = macrosDisabled ? [] : this.inlineTools.filter(tool => {
       if (tool.core === true) return false;
       if (!this.isToolEnabled(tool)) return false;
       if (typeof tool.include === 'function') {
         try {
-          return Boolean(tool.include(context));
+          return Boolean(tool.include(toolContext));
         } catch (error) {
           console.error(`Inline tool include failed for ${tool.id}`, error);
           return false;

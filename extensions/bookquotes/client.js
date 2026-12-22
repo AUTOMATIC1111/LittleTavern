@@ -8,7 +8,7 @@ export const BLOCK_ID = 'bookquotes.instruction';
 export const STYLE_BLOCK_ID = 'bookquotes.style';
 
 export const DEFAULT_INSTRUCTION = `<Style>
-You are about to write a roleplay reply. A block of published fiction excerpts is included later in <Passage> tags as a style reference.
+A block of published fiction excerpts may be included later in <Passage> tags as a style reference. If it is, the response is expected to be written in the same style. If it is not, ignore this and the other instructions inside these <Style> tags.
 
 Write the reply in the same literary voice as those excerpts. Read the excerpts first and identify their actual prose qualities, whatever they are: spare or lush, colloquial or formal, funny or solemn, blunt or lyrical, detached or deeply interior, hurried or unhurried. Then reproduce those qualities in your reply.
 

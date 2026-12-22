@@ -732,22 +732,9 @@ function placeLayoutPrompt(character, userName, messages, persona, options, run,
 }
 
 function normalizeProviderMessages(rendered, layout, merge) {
-  const ordered = merge.system === 'top' ? hoistSystemItems(rendered) : rendered;
-  const wrapped = merge.system === 'user' ? wrapLooseSystemItems(ordered, layout.systemMessage) : ordered;
+  const wrapped = merge.system === 'user' ? wrapLooseSystemItems(rendered, layout.systemMessage) : rendered;
   const merged = merge.adjacent === 'merge' ? mergeAdjacent(wrapped) : wrapped;
   return merged.map(item => item.message);
-}
-
-function hoistSystemItems(items) {
-  const hoisted = [];
-  const rest = [];
-  for (const item of items) {
-    const message = item.message;
-    const movable = message?.role === 'system' && item.roleFixed !== true && typeof message.content === 'string';
-    if (movable) hoisted.push(item);
-    else rest.push(item);
-  }
-  return hoisted.length > 0 ? [...hoisted, ...rest] : items;
 }
 
 function wrapLooseSystemItems(items, systemMessage) {

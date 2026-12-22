@@ -424,6 +424,38 @@ function registerInlineAndFunctionTools() {
   });
 }
 
+test('evaluates tool include in generation mode for every request mode', async () => {
+  resetExtensionState();
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.backends = [{ id: 'generic', kind: 'chat', supportsTools: true }];
+    app.providers = [{ id: 'test', type: 'generic' }];
+    app.activeProviderId = 'test';
+    app.toolsLoaded = true;
+    app.toolsDraft = { generation_tool: true };
+    registerTool({
+      id: 'generation_tool',
+      name: 'generation_tool',
+      description: 'Only for replies.',
+      include: context => context.mode === 'generation',
+      parameters: { type: 'object', properties: {} },
+      execute() {
+        return { content: 'ok' };
+      }
+    });
+    try {
+      assert.deepEqual(app.enabledToolDefinitions({ mode: 'impersonate' }).map(tool => tool.function.name), ['generation_tool']);
+      assert.deepEqual(app.enabledToolDefinitions({ mode: 'summary' }).map(tool => tool.function.name), ['generation_tool']);
+    } finally {
+      resetExtensionState();
+    }
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('skips fallback tool definitions when every enabled tool is inline', async () => {
   registerInlineAndFunctionTools();
   const env = createBrowserEnvironment();

@@ -50,6 +50,12 @@ test('inserts the style instruction at the top and the passages before the input
     assert.match(built.messages[passageIndex].content, /<\/Style>\n$/);
     assert.equal(built.messages.at(-1).role, 'user');
     assert.equal(built.messages.at(-1).content, 'Hi');
+
+    const impersonate = await app.assemblePrompt({ mode: 'impersonate' });
+    assert.equal(impersonate.messages[0].content, DEFAULT_INSTRUCTION);
+    assert.equal(impersonate.messages.some(message => (
+      typeof message.content === 'string' && message.content.includes('The rain fell all night')
+    )), false);
   } finally {
     await handle.close();
     await harness.dispose();

@@ -117,7 +117,7 @@ test('registers the emotion macro, reminder, character tab, and settings panel',
     assert.equal(tool.include({ mode: 'generation', chat: null }), false);
     assert.equal(tool.include({ mode: 'generation', chat: { characterId: 'missing' } }), true);
     assert.ok(app.enabledInlineTools({ mode: 'generation', chat: app.chatInfo() }).some(item => item.name === 'emotion'));
-    assert.equal(app.enabledInlineTools({ mode: 'continue', chat: app.chatInfo() }).some(item => item.name === 'emotion'), false);
+    assert.ok(app.enabledInlineTools({ mode: 'continue', chat: app.chatInfo() }).some(item => item.name === 'emotion'));
 
     const reminder = contextBlocks.find(item => item.id === 'emotions.reminder');
     assert.ok(reminder);

@@ -546,7 +546,7 @@ function textCompletionScenario() {
     textMessageFixture('Only static.', { speaker: { name: 'Iris' } })
   ], null, {
     layout,
-    merge: { adjacent: 'merge', system: 'top' },
+    merge: { adjacent: 'merge', system: 'user' },
     includeNames: true,
     inputIndex: -1
   });
