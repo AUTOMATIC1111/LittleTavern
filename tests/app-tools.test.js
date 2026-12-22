@@ -69,7 +69,7 @@ test('derives tool group selection from global state and character overrides', a
   }
 });
 
-test('global tool selection clears the character override', async () => {
+test('global tool selection keeps per-tool settings and clears the character override', async () => {
   registerStatsTools();
   const env = createBrowserEnvironment();
   env.route('PUT', '/api/tools', request => request.json);
@@ -84,9 +84,10 @@ test('global tool selection clears the character override', async () => {
     await app.setToolGroupSelection('group:stats', 1);
     await harness.settle();
 
-    const request = harness.request('PUT', '/api/tools');
+    const request = harness.requests('PUT', '/api/tools').at(-1);
     assert.deepEqual(request.json, {
-      tools: { stats_read: true, stats_write: true, roll: false },
+      tools: { stats_write: false, roll: false },
+      groups: { stats: { enabled: true, individual: false } },
       characterId: 'iris',
       overrides: { 'tool:roll': true }
     });
@@ -97,7 +98,7 @@ test('global tool selection clears the character override', async () => {
   }
 });
 
-test('character selection writes an override without changing global state', async () => {
+test('character selection writes an override and preserves the group default', async () => {
   registerStatsTools();
   const env = createBrowserEnvironment();
   env.route('PUT', '/api/tools', request => request.json);
@@ -112,9 +113,10 @@ test('character selection writes an override without changing global state', asy
     await app.setToolGroupSelection('group:stats', 2);
     await harness.settle();
 
-    const request = harness.request('PUT', '/api/tools');
+    const request = harness.requests('PUT', '/api/tools').at(-1);
     assert.deepEqual(request.json, {
-      tools: { stats_read: true, stats_write: true, roll: false },
+      tools: { roll: false },
+      groups: { stats: { enabled: true, individual: false } },
       characterId: 'iris',
       overrides: { 'group:stats': true }
     });
@@ -124,12 +126,12 @@ test('character selection writes an override without changing global state', asy
   }
 });
 
-test('keeps individual groups grouped while selecting each tool separately', async () => {
+test('switches multi-tool groups between group and per-tool controls', async () => {
   registerTool({
     id: 'mcp_one',
     name: 'mcp_one',
     description: 'First MCP tool.',
-    group: { id: 'mcp', name: 'MCP', individual: true },
+    group: { id: 'mcp', name: 'MCP' },
     parameters: { type: 'object', properties: {} },
     execute() {
       return { content: 'ok' };
@@ -139,7 +141,7 @@ test('keeps individual groups grouped while selecting each tool separately', asy
     id: 'mcp_two',
     name: 'mcp_two',
     description: 'Second MCP tool.',
-    group: { id: 'mcp', name: 'MCP', individual: true },
+    group: { id: 'mcp', name: 'MCP' },
     parameters: { type: 'object', properties: {} },
     execute() {
       return { content: 'ok' };
@@ -152,26 +154,174 @@ test('keeps individual groups grouped while selecting each tool separately', asy
     const app = harness.app;
     app.selectedCharacter = { id: 'iris', name: 'Iris' };
     app.toolsLoaded = true;
-    app.toolsDraft = { mcp_one: true, mcp_two: false };
-    app.toolOverrides = { 'tool:mcp_two': true };
+    app.toolsDraft = {};
+    app.toolGroupsDraft = {};
+    app.toolOverrides = {};
 
-    const group = app.toolGroups.find(item => item.id === 'group:mcp');
-    assert.equal(group.individual, true);
-    const one = app.availableTools.find(tool => tool.id === 'mcp_one');
-    const two = app.availableTools.find(tool => tool.id === 'mcp_two');
-    assert.equal(app.toolSelection(one), 1);
-    assert.equal(app.toolSelection(two), 2);
-    assert.equal(app.isToolEnabled(one), true);
-    assert.equal(app.isToolEnabled(two), true);
+    let group = app.toolGroups.find(item => item.id === 'group:mcp');
+    assert.equal(group.grouped, true);
+    assert.equal(group.individual, false);
+    assert.equal(group.selection, 4);
 
-    await app.setToolSelection('mcp_two', 4);
+    await app.setToolGroupSelection('group:mcp', 1);
     await harness.settle();
-    const request = harness.request('PUT', '/api/tools');
-    assert.deepEqual(request.json, {
-      tools: { mcp_one: true, mcp_two: false },
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: {},
+      groups: { mcp: { enabled: true, individual: false } },
       characterId: 'iris',
       overrides: {}
     });
+
+    await app.setToolGroupIndividual('group:mcp', true);
+    await harness.settle();
+    group = app.toolGroups.find(item => item.id === 'group:mcp');
+    assert.equal(group.individual, true);
+    assert.equal(group.selection, 1);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: {},
+      groups: { mcp: { enabled: true, individual: true } },
+      characterId: 'iris',
+      overrides: {}
+    });
+
+    const one = app.availableTools.find(tool => tool.id === 'mcp_one');
+    const two = app.availableTools.find(tool => tool.id === 'mcp_two');
+    assert.equal(app.toolSelection(one), 1);
+    assert.equal(app.toolSelection(two), 1);
+
+    await app.setToolSelection('mcp_two', 4);
+    await harness.settle();
+    assert.equal(app.toolSelection(one), 1);
+    assert.equal(app.toolSelection(two), 4);
+    assert.equal(app.isToolEnabled(one), true);
+    assert.equal(app.isToolEnabled(two), false);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: { mcp_two: false },
+      groups: { mcp: { enabled: true, individual: true } },
+      characterId: 'iris',
+      overrides: {}
+    });
+
+    await app.setToolGroupIndividual('group:mcp', false);
+    await harness.settle();
+    group = app.toolGroups.find(item => item.id === 'group:mcp');
+    assert.equal(group.individual, false);
+    assert.equal(group.selection, 1);
+    assert.equal(app.isToolEnabled(one), true);
+    assert.equal(app.isToolEnabled(two), true);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: { mcp_two: false },
+      groups: { mcp: { enabled: true, individual: false } },
+      characterId: 'iris',
+      overrides: {}
+    });
+
+    await app.setToolGroupSelection('group:mcp', 4);
+    await harness.settle();
+    await app.setToolGroupSelection('group:mcp', 1);
+    await harness.settle();
+    await app.setToolGroupIndividual('group:mcp', true);
+    await harness.settle();
+    assert.equal(app.toolSelection(one), 1);
+    assert.equal(app.toolSelection(two), 4);
+    assert.equal(app.isToolEnabled(one), true);
+    assert.equal(app.isToolEnabled(two), false);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: { mcp_two: false },
+      groups: { mcp: { enabled: true, individual: true } },
+      characterId: 'iris',
+      overrides: {}
+    });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('applies group character overrides as per-tool defaults and ignores individual settings in group mode', async () => {
+  registerStatsTools();
+  const env = createBrowserEnvironment();
+  env.route('PUT', '/api/tools', request => request.json);
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.toolsDraft = {};
+    app.toolGroupsDraft = { stats: { enabled: true, individual: true } };
+    app.toolOverrides = { 'group:stats': false };
+
+    const read = app.availableTools.find(tool => tool.id === 'stats_read');
+    const write = app.availableTools.find(tool => tool.id === 'stats_write');
+    assert.equal(app.toolSelection(read), 3);
+    assert.equal(app.toolSelection(write), 3);
+    assert.equal(app.isToolEnabled(read), false);
+    assert.equal(app.isToolEnabled(write), false);
+
+    await app.setToolSelection('stats_read', 2);
+    await harness.settle();
+    assert.equal(app.toolSelection(read), 2);
+    assert.equal(app.toolSelection(write), 3);
+    assert.equal(app.isToolEnabled(read), true);
+    assert.equal(app.isToolEnabled(write), false);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: {},
+      groups: { stats: { enabled: true, individual: true } },
+      characterId: 'iris',
+      overrides: { 'group:stats': false, 'tool:stats_read': true }
+    });
+
+    await app.setToolGroupIndividual('group:stats', false);
+    await harness.settle();
+    assert.equal(app.toolSelection(read), 3);
+    assert.equal(app.toolSelection(write), 3);
+    assert.equal(app.isToolEnabled(read), false);
+    assert.equal(app.isToolEnabled(write), false);
+
+    await app.setToolGroupIndividual('group:stats', true);
+    await harness.settle();
+    assert.equal(app.toolSelection(read), 2);
+    assert.equal(app.toolSelection(write), 3);
+    assert.equal(app.isToolEnabled(read), true);
+    assert.equal(app.isToolEnabled(write), false);
+
+    await app.setToolSelection('stats_read', 1);
+    await harness.settle();
+    assert.equal(app.toolSelection(read), 1);
+    assert.equal(app.isToolEnabled(read), true);
+    assert.deepEqual(harness.requests('PUT', '/api/tools').at(-1).json, {
+      tools: { stats_read: true },
+      groups: { stats: { enabled: true, individual: true } },
+      characterId: 'iris',
+      overrides: { 'group:stats': false }
+    });
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('does not offer per-tool controls for single-tool groups', async () => {
+  registerTool({
+    id: 'solo_one',
+    name: 'solo_one',
+    description: 'Only tool.',
+    group: { id: 'solo', name: 'Solo' },
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    app.toolsDraft = {};
+    app.toolGroupsDraft = { solo: { enabled: true, individual: true } };
+    const group = app.toolGroups.find(item => item.id === 'group:solo');
+    assert.equal(group.tools.length, 1);
+    assert.equal(group.individual, false);
+    assert.equal(group.selection, 1);
+    await app.setToolGroupIndividual('group:solo', true);
+    assert.equal(app.toolGroups.find(item => item.id === 'group:solo').individual, false);
   } finally {
     await harness.dispose();
   }

@@ -303,12 +303,14 @@ test('stores per-character settings and tool overrides', async () => {
       cookie: user.cookie,
       body: {
         tools: { roll: true },
+        groups: { stats: { enabled: false, individual: true } },
         characterId,
         overrides: { 'group:stats': false }
       }
     });
     assert.equal(tools.status, 200);
     assert.deepEqual(tools.json.tools, { roll: true });
+    assert.deepEqual(tools.json.groups, { stats: { enabled: false, individual: true } });
     assert.deepEqual(tools.json.overrides, { 'group:stats': false });
 
     const perCharacter = await api(server, `/api/characters/${characterId}/settings`, { cookie: user.cookie });

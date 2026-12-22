@@ -52,11 +52,6 @@ function toolParameterRows(schema, prefix = '', depth = 0, rows = []) {
   return rows;
 }
 
-export function toolSelectionKey(tool) {
-  if (tool?.group && tool.group.individual !== true) return `group:${tool.group.id}`;
-  return `tool:${tool?.id ?? ''}`;
-}
-
 export function normalizeToolOverrides(value) {
   if (!isPlainObject(value)) return {};
   const overrides = {};
@@ -64,6 +59,17 @@ export function normalizeToolOverrides(value) {
     if (TOOL_SELECTION_KEY.test(key) && typeof enabled === 'boolean') overrides[key] = enabled;
   }
   return overrides;
+}
+
+export function normalizeToolGroups(value) {
+  if (!isPlainObject(value)) return {};
+  const groups = {};
+  for (const [id, state] of Object.entries(value)) {
+    if (!TOOL_GROUP_ID.test(id) || !isPlainObject(state)) continue;
+    if (typeof state.enabled !== 'boolean' || typeof state.individual !== 'boolean') continue;
+    groups[id] = { enabled: state.enabled, individual: state.individual };
+  }
+  return groups;
 }
 
 export function toolOverridesFromSettings(settings) {
@@ -148,9 +154,6 @@ export function registerTool(tool) {
     if (!isPlainObject(tool.group)) throw new Error('Tool group must be an object');
     const groupId = typeof tool.group.id === 'string' ? tool.group.id.trim() : '';
     if (!TOOL_GROUP_ID.test(groupId)) throw new Error('Tool group id must use lowercase letters, numbers, dashes, and underscores');
-    if (tool.group.individual !== undefined && typeof tool.group.individual !== 'boolean') {
-      throw new Error('Tool group individual must be a boolean');
-    }
     const groupName = typeof tool.group.name === 'string' && tool.group.name.trim() ? tool.group.name.trim() : groupId;
     const groupDescription = typeof tool.group.description === 'string' ? tool.group.description.trim() : '';
     const groupSummary = typeof tool.group.summary === 'string' ? tool.group.summary.trim() : '';
@@ -158,8 +161,7 @@ export function registerTool(tool) {
       id: groupId,
       name: groupName,
       description: groupDescription,
-      summary: groupSummary,
-      individual: tool.group.individual === true
+      summary: groupSummary
     };
   }
 

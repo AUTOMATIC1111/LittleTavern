@@ -34,6 +34,10 @@
   gap: 0.1rem;
 }
 
+.extension-tool-entry.tool-entry-individual {
+  display: flow-root;
+}
+
 .extension-tool-entry + .extension-tool-entry {
   margin-top: 0.45rem;
 }
@@ -56,9 +60,14 @@
 }
 
 .extension-tool-summary {
+  display: block;
   color: var(--muted);
   font-size: 0.76rem;
   line-height: 1.35;
+}
+
+.tool-entry-individual .extension-tool-summary {
+  margin-top: 0.1rem;
 }
 
 .tool-group-item {
@@ -81,6 +90,20 @@
   gap: 0.6rem;
 }
 
+.tool-group-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.tool-group-controls .tool-state-picker {
+  flex: 0 0 auto;
+  margin: -0.35em 0;
+}
+
 .tool-state-picker {
   display: flex;
   flex: 1 1 auto;
@@ -95,15 +118,17 @@
 }
 
 .tool-tool-picker {
+  float: right;
   flex: 0 0 auto;
-  margin: -0.35em 0 -0.35em auto;
+  margin: 0.35rem 0 0.2rem 0.6rem;
 }
 
 .extension-tool-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.15rem 0.45rem;
+  display: block;
+}
+
+.extension-tool-line .tool-detail-pills {
+  margin-left: 0.25rem;
 }
 
 .tool-detail-pills {
@@ -145,6 +170,7 @@
 }
 
 .tool-definition {
+  clear: both;
   border-color: rgba(var(--info-rgb), 0.3);
 }
 
@@ -215,6 +241,7 @@
 }
 
 .tool-definitions-json {
+  clear: both;
   margin: 0.5rem 0 0;
   padding: 0.7rem;
   background: var(--surface-input);

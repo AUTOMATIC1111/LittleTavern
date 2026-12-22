@@ -22,30 +22,59 @@ await fs.mkdir(path.join(paths.charactersRoot(user), characterId), { recursive: 
 
 test('starts with no enabled tools', async () => {
   const state = await tools.loadToolStates(user);
-  assert.deepEqual(state, { tools: {} });
+  assert.deepEqual(state, { tools: {}, groups: {} });
 });
 
 test('saves and loads enabled tool states', async () => {
   const saved = await tools.saveToolStates(user, { roll: true, lookup: false });
-  assert.deepEqual(saved, { tools: { roll: true, lookup: false } });
+  assert.deepEqual(saved, { tools: { roll: true, lookup: false }, groups: {} });
 
   const loaded = await tools.loadToolStates(user);
-  assert.deepEqual(loaded, { tools: { roll: true, lookup: false } });
+  assert.deepEqual(loaded, { tools: { roll: true, lookup: false }, groups: {} });
 
   const stored = await settings.loadSettings(user);
   assert.deepEqual(stored.tools, { roll: true, lookup: false });
+  assert.equal(stored.toolGroups, undefined);
 });
 
 test('replaces the whole tool map on save', async () => {
   await tools.saveToolStates(user, { roll: true, lookup: true });
   const saved = await tools.saveToolStates(user, { roll: false });
-  assert.deepEqual(saved, { tools: { roll: false } });
+  assert.deepEqual(saved, { tools: { roll: false }, groups: {} });
 });
 
 test('rejects invalid tool settings', async () => {
   await assert.rejects(tools.saveToolStates(user, null));
   await assert.rejects(tools.saveToolStates(user, { 'Bad Id': true }));
   await assert.rejects(tools.saveToolStates(user, { roll: 'yes' }));
+});
+
+test('saves and loads tool group states', async () => {
+  const groups = {
+    stats: { enabled: true, individual: true },
+    web: { enabled: false, individual: false }
+  };
+  const saved = await tools.saveToolStates(user, { roll: true }, groups);
+  assert.deepEqual(saved, { tools: { roll: true }, groups });
+
+  const loaded = await tools.loadToolStates(user);
+  assert.deepEqual(loaded, { tools: { roll: true }, groups });
+
+  const stored = await settings.loadSettings(user);
+  assert.deepEqual(stored.toolGroups, groups);
+
+  const cleared = await tools.saveToolStates(user, { roll: true }, {});
+  assert.deepEqual(cleared.groups, {});
+  const storedAfter = await settings.loadSettings(user);
+  assert.equal(storedAfter.toolGroups, undefined);
+});
+
+test('rejects invalid tool group states', async () => {
+  await assert.rejects(tools.saveToolStates(user, {}, null));
+  await assert.rejects(tools.saveToolStates(user, {}, { 'Bad Id': { enabled: true, individual: false } }));
+  await assert.rejects(tools.saveToolStates(user, {}, { stats: null }));
+  await assert.rejects(tools.saveToolStates(user, {}, { stats: { enabled: 'yes', individual: false } }));
+  await assert.rejects(tools.saveToolStates(user, {}, { stats: { enabled: true, individual: 'yes' } }));
 });
 
 test('loads tool overrides from the character settings file', async () => {

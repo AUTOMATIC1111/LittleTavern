@@ -190,6 +190,15 @@ test('builds unique tool names, ids, and parameter schemas', () => {
   assert.deepEqual(entries[1].parameters, { type: 'object', properties: {} });
 });
 
+test('keeps full MCP tool descriptions for the tools tab', () => {
+  const server = normalizeServerConfig(config({ id: 'long', name: 'Long' }));
+  const description = 'Long description text. '.repeat(20).trim();
+  const [entry] = buildToolEntries(server, [{ name: 'long_tool', description }]);
+  assert.ok(entry.description.length > 160);
+  assert.equal(entry.description, description);
+  assert.equal(entry.summary, description);
+});
+
 test('keeps tool ids stable when another server claims the same tool name', () => {
   const alpha = normalizeServerConfig(config({ id: 'alpha', name: 'Alpha' }));
   const beta = normalizeServerConfig(config({ id: 'beta', name: 'Beta' }));
@@ -333,7 +342,7 @@ test('registers discovered MCP tools and calls them through the server', async (
     assert.equal(tool.hidden, true);
     assert.equal(tool.group.id, 'mcp-user-fake');
     assert.equal(tool.group.name, 'Fake');
-    assert.equal(tool.group.individual, true);
+    assert.equal(tool.group.individual, undefined);
     assert.equal(tool.pendingLabel, 'Calling Fake');
     assert.equal(handle.module.mcpState.status['user:fake'].phase, 'ready');
 

@@ -309,6 +309,7 @@ export const appOptions = {
       extensionsError: '',
       extensionsSaving: false,
       toolsDraft: {},
+      toolGroupsDraft: {},
       toolDetailsOpen: {},
       toolOverrides: {},
       toolOverridesCharacterId: null,

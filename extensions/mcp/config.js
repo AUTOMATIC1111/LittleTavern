@@ -207,12 +207,13 @@ export function buildToolEntries(server, tools, usedIds = new Set(), usedNames =
     usedNames.add(name);
     const id = uniqueToolId(server, sanitizeToolName(originalName), usedIds);
     usedIds.add(id);
+    const description = cleanText(tool.description, 4000);
     entries.push({
       id,
       name,
       originalName,
-      description: cleanText(tool.description, 4000),
-      summary: cleanText(tool.description, 160),
+      description,
+      summary: description,
       parameters: toolParameters(tool.inputSchema)
     });
   }

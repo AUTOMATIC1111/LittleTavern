@@ -185,6 +185,7 @@ export const api = {
   tools: () => request('/api/tools'),
   saveTools: (tools, options = {}) => jsonRequest('/api/tools', 'PUT', {
     tools,
+    groups: options.groups || {},
     ...(options.characterId ? { characterId: options.characterId, overrides: options.overrides || {} } : {})
   }),
   llmRequestTypes: () => request('/api/llm-request-types'),

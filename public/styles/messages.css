@@ -540,6 +540,11 @@
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
+.segmented .segmented-btn:first-child:last-child {
+  margin-left: 0;
+  border-radius: var(--radius-sm);
+}
+
 .segmented-btn:hover:not(:disabled) {
   color: var(--text);
 }

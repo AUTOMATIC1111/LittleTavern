@@ -1964,7 +1964,7 @@ async function handleApi(request, response, pathname) {
       if (!parsed.ok) return;
       const body = parsed.body;
       try {
-        const saved = await saveToolStates(user, body.tools);
+        const saved = await saveToolStates(user, body.tools, body.groups);
         if (body.characterId !== undefined && body.characterId !== null) {
           const overrideState = await saveToolOverrides(user, body.characterId, body.overrides);
           sendJson(response, 200, { ...saved, characterId: String(body.characterId), ...overrideState });

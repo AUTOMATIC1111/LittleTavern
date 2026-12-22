@@ -102,8 +102,7 @@ function registerServerTools(server, tools) {
     id: serverGroupId(server),
     name: server.name,
     description: server.owner ? 'Configured by the server owner.' : server.url,
-    summary: `${entries.length} tool${entries.length === 1 ? '' : 's'} from ${server.name}.`,
-    individual: true
+    summary: `${entries.length} tool${entries.length === 1 ? '' : 's'} from ${server.name}.`
   };
   const disposers = [];
   try {

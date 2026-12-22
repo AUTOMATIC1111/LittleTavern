@@ -180,6 +180,30 @@ test('resolves dynamic option text reactively for animations and quick entries',
   }
 });
 
+test('segmented control allows unselecting the active option only when enabled', () => {
+  const events = [];
+  const context = {
+    disabled: false,
+    allowUnselect: true,
+    modelValue: 'one',
+    $emit(event, value) {
+      events.push([event, value]);
+    }
+  };
+  SegmentedControl.methods.select.call(context, { id: 'one' });
+  assert.deepEqual(events, [['update:modelValue', null]]);
+  events.length = 0;
+  SegmentedControl.methods.select.call(context, { id: 'two' });
+  assert.deepEqual(events, [['update:modelValue', 'two']]);
+  events.length = 0;
+  SegmentedControl.methods.select.call({ ...context, allowUnselect: false }, { id: 'one' });
+  assert.deepEqual(events, []);
+  SegmentedControl.methods.select.call({ ...context, disabled: true }, { id: 'two' });
+  assert.deepEqual(events, []);
+  SegmentedControl.methods.select.call(context, { id: 'two', disabled: true });
+  assert.deepEqual(events, []);
+});
+
 test('converts request parameter values for shared editors', () => {
   assert.equal(requestParameters.parameterValueToEditor({ type: 'number' }, 0.7), '0.7');
   assert.deepEqual(requestParameters.parameterEditorToValue({ type: 'number', label: 'Temperature' }, '0.7'), { set: true, value: 0.7 });
