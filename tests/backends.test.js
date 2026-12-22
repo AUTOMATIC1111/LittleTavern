@@ -89,6 +89,8 @@ test('lists the built-in backend and extension backends', async () => {
   assert.equal(llamacpp.reasoningField, 'reasoning_content');
   assert.equal(llamacpp.reasoningPlacement, 'unknown');
   assert.equal(llamacpp.supportsTokenCounting, true);
+  assert.equal(llamacpp.supportsReasoningPrefill, true);
+  assert.equal(llamacpp.supportsReasoningTextPrefill, true);
   assert.ok(llamacpp.requestParameters.length > 0);
 
   const temperature = llamacpp.requestParameters.find(parameter => parameter.name === 'temperature');

@@ -152,7 +152,17 @@ const connectionOptions = [
   }
 ];
 
-function prepareRequest({ config, body }) {
+const PREFILL_FIELDS = {
+  reasoning: 'reasoning_content',
+  reasoning_text: 'content'
+};
+
+function prepareRequest({ config, body, prefill }) {
+  const field = PREFILL_FIELDS[prefill];
+  if (field) {
+    body.continue_final_message = field;
+    body.add_generation_prompt = false;
+  }
   if (body.stream && body.return_progress === undefined) body.return_progress = true;
   if (config.options?.allowToolsLogprobs === true) return;
 
@@ -174,6 +184,8 @@ export default {
   supportsTokenCounting: true,
   supportsModelListing: true,
   supportsLogprobs: true,
+  supportsReasoningPrefill: true,
+  supportsReasoningTextPrefill: true,
   requestParameters,
   connectionOptions,
   listModels,
