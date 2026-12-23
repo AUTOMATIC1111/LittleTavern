@@ -235,7 +235,8 @@
 
 html.tavern-panes-baked .main-pane,
 html.tavern-panes-baked .chat-sidebar,
-html.tavern-panes-baked .character-sidebar {
+html.tavern-panes-baked .character-sidebar,
+html.tavern-panes-baked .character-portrait {
   position: relative;
   isolation: isolate;
 }
@@ -245,13 +246,30 @@ html.tavern-panes-baked .main-pane {
 }
 
 html.tavern-panes-baked .chat-sidebar,
-html.tavern-panes-baked .character-sidebar {
+html.tavern-panes-baked .character-sidebar,
+html.tavern-panes-baked .character-portrait {
   background-color: var(--panel-glass);
+}
+
+html.tavern-panes-baked .chat-sidebar {
+  border-right: 0;
+  padding-right: 1px;
+}
+
+html.tavern-panes-baked .character-sidebar {
+  border-left: 0;
+  padding-left: 1px;
+}
+
+html.tavern-panes-baked .character-portrait {
+  border-top: 0;
+  padding-top: 1px;
 }
 
 html.tavern-panes-baked .main-pane::before,
 html.tavern-panes-baked .chat-sidebar::before,
-html.tavern-panes-baked .character-sidebar::before {
+html.tavern-panes-baked .character-sidebar::before,
+html.tavern-panes-baked .character-portrait::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -267,8 +285,18 @@ html.tavern-panes-baked .main-pane::before {
   background-image: linear-gradient(var(--bg-glass), var(--bg-glass)), var(--tavern-blurred-background-image);
 }
 
-html.tavern-panes-baked .chat-sidebar::before,
+html.tavern-panes-baked .chat-sidebar::before {
+  box-shadow: inset -1px 0 0 var(--border);
+  background-image: linear-gradient(var(--panel-glass), var(--panel-glass)), var(--tavern-blurred-background-image);
+}
+
 html.tavern-panes-baked .character-sidebar::before {
+  box-shadow: inset 1px 0 0 var(--border);
+  background-image: linear-gradient(var(--panel-glass), var(--panel-glass)), var(--tavern-blurred-background-image);
+}
+
+html.tavern-panes-baked .character-portrait::before {
+  box-shadow: inset 0 1px 0 var(--border);
   background-image: linear-gradient(var(--panel-glass), var(--panel-glass)), var(--tavern-blurred-background-image);
 }
 
@@ -281,6 +309,7 @@ html.tavern-panes-baked .character-sidebar::before {
 html.tavern-background-fade .main-pane::before,
 html.tavern-background-fade .chat-sidebar::before,
 html.tavern-background-fade .character-sidebar::before,
+html.tavern-background-fade .character-portrait::before,
 html.tavern-background-fade .chat-column::before {
   animation: tavern-background-fade 400ms ease;
 }

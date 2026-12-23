@@ -25,6 +25,7 @@ body.freeze .toast-overlay .toast-info {
 html.tavern-background-fade body.freeze .main-pane::before,
 html.tavern-background-fade body.freeze .chat-sidebar::before,
 html.tavern-background-fade body.freeze .character-sidebar::before,
+html.tavern-background-fade body.freeze .character-portrait::before,
 html.tavern-background-fade body.freeze .chat-column::before {
   animation: none;
 }

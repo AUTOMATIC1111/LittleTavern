@@ -245,7 +245,8 @@
     left: 0;
   }
 
-  .chat-sidebar {
+  .chat-sidebar,
+  .character-portrait {
     position: static;
     width: auto;
     background: transparent;
@@ -297,10 +298,19 @@
   }
 
   html.tavern-panes-baked .chat-sidebar {
+    border-right: 1px solid var(--border);
+    padding-right: 0;
     background: transparent;
   }
 
-  html.tavern-panes-baked .chat-sidebar::before {
+  html.tavern-panes-baked .character-portrait {
+    border-top: 1px solid var(--border);
+    padding-top: 0;
+    background: transparent;
+  }
+
+  html.tavern-panes-baked .chat-sidebar::before,
+  html.tavern-panes-baked .character-portrait::before {
     display: none;
   }
 
