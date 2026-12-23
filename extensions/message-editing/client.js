@@ -25,15 +25,43 @@ function toolKey(part, partIndex) {
   return partIndex;
 }
 
-function sizeEditor(element) {
-  const current = element.offsetHeight;
-  const content = element.scrollHeight;
-  if (content > current) {
-    element.style.height = `${content}px`;
-    return;
-  }
-  element.style.height = 'auto';
-  element.style.height = `${element.scrollHeight}px`;
+const editorMeasurements = new WeakMap();
+
+function measureEditorHeight(element, width) {
+  const clone = element.cloneNode(false);
+  clone.value = element.value;
+  clone.removeAttribute('id');
+  clone.setAttribute('aria-hidden', 'true');
+  clone.tabIndex = -1;
+  clone.readOnly = true;
+  clone.style.position = 'fixed';
+  clone.style.left = '-10000px';
+  clone.style.top = '0';
+  clone.style.width = `${width}px`;
+  clone.style.height = 'auto';
+  clone.style.visibility = 'hidden';
+  clone.style.pointerEvents = 'none';
+  element.parentNode.appendChild(clone);
+  const height = clone.scrollHeight;
+  clone.remove();
+  return height;
+}
+
+function editorStyleKey(element) {
+  const style = getComputedStyle(element);
+  return `${style.font}|${style.lineHeight}|${style.letterSpacing}|${style.whiteSpace}|${style.overflowWrap}|${style.wordBreak}|${style.padding}`;
+}
+
+export function sizeEditor(element) {
+  if (!element || !element.parentNode || typeof element.cloneNode !== 'function' || typeof getComputedStyle !== 'function') return;
+  const width = element.getBoundingClientRect().width;
+  const styleKey = editorStyleKey(element);
+  const cached = editorMeasurements.get(element);
+  if (cached && cached.value === element.value && cached.width === width && cached.styleKey === styleKey) return;
+  const height = measureEditorHeight(element, width);
+  editorMeasurements.set(element, { value: element.value, width, styleKey });
+  const nextHeight = `${height}px`;
+  if (element.style.height !== nextHeight) element.style.height = nextHeight;
 }
 
 export async function setup(api, extension) {

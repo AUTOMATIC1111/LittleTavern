@@ -40,6 +40,81 @@ test('sets up and tears down message editing registrations', async () => {
   await harness.dispose();
 });
 
+test('editor sizing measures a clone without collapsing the live editor', async () => {
+  const { sizeEditor } = await import('../client.js');
+  const hadComputedStyle = Object.prototype.hasOwnProperty.call(globalThis, 'getComputedStyle');
+  const previousComputedStyle = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({
+    font: '16px serif',
+    lineHeight: '24px',
+    letterSpacing: 'normal',
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word',
+    wordBreak: 'normal',
+    padding: '0px'
+  });
+  try {
+    const state = { value: 'one\ntwo\nthree', height: '', writes: [], appends: 0 };
+    const style = {};
+    Object.defineProperty(style, 'height', {
+      get() {
+        return state.height;
+      },
+      set(value) {
+        state.writes.push(value);
+        state.height = value;
+      }
+    });
+    const element = {
+      parentNode: {
+        appendChild() {
+          state.appends += 1;
+        }
+      },
+      get value() {
+        return state.value;
+      },
+      style,
+      getBoundingClientRect() {
+        return { width: 320, height: 0 };
+      },
+      cloneNode() {
+        const clone = {
+          value: '',
+          style: {},
+          remove() {},
+          setAttribute() {},
+          removeAttribute() {}
+        };
+        Object.defineProperty(clone, 'scrollHeight', {
+          get() {
+            return clone.value.split('\n').length * 24;
+          }
+        });
+        return clone;
+      }
+    };
+
+    sizeEditor(element);
+    assert.equal(state.height, '72px');
+    assert.deepEqual(state.writes, ['72px']);
+    assert.equal(state.appends, 1);
+
+    sizeEditor(element);
+    assert.equal(state.appends, 1);
+    assert.deepEqual(state.writes, ['72px']);
+
+    state.value = 'one';
+    sizeEditor(element);
+    assert.equal(state.height, '24px');
+    assert.deepEqual(state.writes, ['72px', '24px']);
+    assert.equal(state.writes.includes('auto'), false);
+  } finally {
+    if (hadComputedStyle) globalThis.getComputedStyle = previousComputedStyle;
+    else delete globalThis.getComputedStyle;
+  }
+});
+
 test('renders each text block beside its inline tool call and hides irrelevant fields', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
