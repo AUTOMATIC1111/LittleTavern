@@ -3,6 +3,7 @@ const emotionConfigUrl = new URL('../../public/emotion-config.js', import.meta.u
 const fuzzyUrl = new URL('../../public/fuzzy.js', import.meta.url).href;
 const groupChatUrl = new URL('../../public/group-chat.js', import.meta.url).href;
 const imageReferencesUrl = new URL('../../public/image-references.js', import.meta.url).href;
+const instructTemplateUrl = new URL('../../public/instruct-template.js', import.meta.url).href;
 const lorebookUrl = new URL('../../public/lorebook.js', import.meta.url).href;
 const messageEditUrl = new URL('../../public/message-edit.js', import.meta.url).href;
 const messageOperationsUrl = new URL('../../public/message-operations.js', import.meta.url).href;
@@ -18,6 +19,7 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === '@tavern/fuzzy') return { url: fuzzyUrl, shortCircuit: true };
   if (specifier === '@tavern/group-chat') return { url: groupChatUrl, shortCircuit: true };
   if (specifier === '@tavern/image-references') return { url: imageReferencesUrl, shortCircuit: true };
+  if (specifier === '@tavern/instruct-template') return { url: instructTemplateUrl, shortCircuit: true };
   if (specifier === '@tavern/lorebook') return { url: lorebookUrl, shortCircuit: true };
   if (specifier === '@tavern/message-edit') return { url: messageEditUrl, shortCircuit: true };
   if (specifier === '@tavern/message-operations') return { url: messageOperationsUrl, shortCircuit: true };

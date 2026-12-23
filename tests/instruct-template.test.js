@@ -56,6 +56,27 @@ test('renders ChatML with a local template', () => {
   );
 });
 
+test('can omit the generation prompt when rendering a finished conversation', () => {
+  const template = normalizeInstructTemplate({
+    name: 'ChatML',
+    input_sequence: '<|im_start|>user\n',
+    input_suffix: '<|im_end|>\n',
+    output_sequence: '<|im_start|>assistant\n',
+    output_suffix: '<|im_end|>\n',
+    wrap: false,
+    macro: false,
+    names_behavior: 'none'
+  });
+  const messages = [
+    { role: 'user', content: 'Hi' },
+    { role: 'assistant', content: 'Hello' }
+  ];
+  const open = renderInstructPrompt(messages, template);
+  assert.equal(open.endsWith('<|im_start|>assistant\n'), true);
+  const closed = renderInstructPromptSections(messages, template, { includeGenerationPrompt: false }).text;
+  assert.equal(closed, '<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\nHello<|im_end|>\n');
+});
+
 test('renders plain role labels and derives stops', () => {
   const template = normalizeInstructTemplate({
     name: 'Plain',

@@ -418,7 +418,7 @@ export function renderInstructPromptSections(messages, value, options = {}) {
     }, item.role, false, pastReasoning));
   }
 
-  if (!context.continuation) {
+  if (!context.continuation && options.includeGenerationPrompt !== false) {
     parts.push(...generationPrefixParts(
       template,
       context.charName || 'Assistant',

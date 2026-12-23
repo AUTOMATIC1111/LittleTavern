@@ -97,6 +97,125 @@ test('renders a local template and sends an OpenAI text completion request', asy
   assert.equal(events.at(-1).finishReason, 'stop');
 });
 
+test('sends a raw text prompt without applying the active template', async () => {
+  await instructTemplates.saveActiveInstructTemplate(user, 'test-chatml');
+  await providers.saveProvider(user, 'raw-text', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml',
+    makeDefault: true
+  });
+
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = { url, body: JSON.parse(options.body) };
+    return sseResponse([
+      'data: {"choices":[{"text":" more","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+
+  const events = await collect(providers.streamGenerate(user, {
+    textPrompt: '<|im_start|>user\nHi.<|im_end|>\n<|im_start|>assistant\n',
+    textContinuation: true,
+    messages: [],
+    params: { max_tokens: 7, stop: ['END'] },
+    logprobs: 3
+  }, { fetch: fakeFetch }));
+
+  assert.equal(captured.url, 'http://text.test/v1/completions');
+  assert.equal(captured.body.prompt, '<|im_start|>user\nHi.<|im_end|>\n<|im_start|>assistant\n');
+  assert.equal(captured.body.max_tokens, 7);
+  assert.equal(captured.body.logprobs, 3);
+  assert.ok(captured.body.stop.includes('END'));
+  assert.ok(captured.body.stop.includes('<|im_end|>'));
+  const text = events.filter(event => event.type === 'delta').map(event => event.text).join('');
+  assert.equal(text, ' more');
+
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('returns raw text prompt output without splitting template reasoning markers', async () => {
+  await instructTemplates.saveInstructTemplate(user, {
+    name: 'Marked',
+    reasoning_start: '[REASON]',
+    reasoning_end: '[/REASON]',
+    wrap: false,
+    macro: false,
+    names_behavior: 'none'
+  }, 'raw-marked');
+  await instructTemplates.saveActiveInstructTemplate(user, 'raw-marked');
+  await providers.saveProvider(user, 'raw-marked', {
+    type: 'openai-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'raw-marked',
+    makeDefault: true
+  });
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"text":"[REASON]pl","index":0,"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"text":"an[/REASON]answer","index":0,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+  ]);
+  const events = await collect(providers.streamGenerate(user, {
+    textPrompt: 'Prompt',
+    messages: []
+  }, { fetch: fakeFetch }));
+  assert.equal(events.some(event => event.type === 'reasoning'), false);
+  const text = events.filter(event => event.type === 'delta').map(event => event.text).join('');
+  assert.equal(text, '[REASON]plan[/REASON]answer');
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+});
+
+test('normalizes llama.cpp content-shaped text completion logprobs', async () => {
+  await instructTemplates.saveActiveInstructTemplate(user, '');
+  await providers.saveProvider(user, 'llama-text-logprobs', {
+    type: 'llamacpp-text',
+    baseUrl: 'http://text.test/v1',
+    defaultModel: 'text-model',
+    template: 'test-chatml',
+    makeDefault: true
+  });
+  let captured = null;
+  const fakeFetch = async (url, options) => {
+    captured = { url, body: JSON.parse(options.body) };
+    return sseResponse([
+      'data: {"choices":[{"text":"Hi","index":0,"finish_reason":null,"logprobs":{"content":[{"token":"Hi","logprob":-0.2,"top_logprobs":[{"id":1,"token":"Hi","logprob":-0.2},{"id":2,"token":"Hello","logprob":-1.5}]}]}}]}\n\n',
+      'data: {"choices":[{"text":" there","index":0,"finish_reason":"stop","logprobs":{"content":[{"token":" there","logprob":-0.1,"top_logprobs":[{"id":3,"token":" there","logprob":-0.1}]}]}}]}\n\ndata: [DONE]\n\n'
+    ]);
+  };
+  const events = await collect(providers.streamGenerate(user, {
+    textPrompt: 'Prompt',
+    messages: [],
+    logprobs: 5
+  }, { fetch: fakeFetch }));
+  assert.equal(captured.url, 'http://text.test/v1/completions');
+  assert.equal(captured.body.n_probs, 5);
+  assert.equal(captured.body.logprobs, undefined);
+  assert.equal(captured.body.top_logprobs, undefined);
+  const tokens = events.filter(event => event.type === 'logprobs').flatMap(event => event.tokens);
+  assert.equal(tokens.length, 2);
+  assert.equal(tokens[0].token, 'Hi');
+  assert.equal(tokens[0].alternatives.length, 2);
+  assert.equal(tokens[0].alternatives[1].token, 'Hello');
+  assert.equal(tokens[1].token, ' there');
+});
+
+test('rejects a raw text prompt on chat backends', async () => {
+  await providers.saveProvider(user, 'chat-provider', {
+    type: 'generic',
+    baseUrl: 'http://chat.test/v1',
+    defaultModel: 'chat-model'
+  });
+  await assert.rejects(
+    collect(providers.streamGenerate(user, {
+      provider: 'chat-provider',
+      textPrompt: 'Once upon',
+      messages: [{ role: 'user', content: 'Hi.' }]
+    }, { fetch: async () => sseResponse([]) })),
+    /textPrompt is only supported for text completion backends/
+  );
+});
+
 test('honors adjacent keep for text prompts and merges adjacent turns by default', async () => {
   await instructTemplates.saveActiveInstructTemplate(user, '');
   await providers.saveProvider(user, 'text-merge-default', {

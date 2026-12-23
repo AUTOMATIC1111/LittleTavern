@@ -36,6 +36,7 @@ import {
   getLifecyclePrompt,
   getActiveInstructTemplate,
   getPrefillSupport,
+  getActiveProviderIsText,
   openImagePreview,
   isToolEnabled,
   toolsSupport,
@@ -1212,6 +1213,49 @@ export const api = Object.freeze({
     },
 
     /**
+     * Stream raw text completion directly through a text completion backend
+     * without applying the active instruct template to the prompt. Template
+     * stop sequences still apply. Set logprobs to request token alternatives.
+     * @param {string} prompt
+     * @param {{llmRequestType: string, signal?: AbortSignal, params?: Object, logprobs?: number, onEvent?: (event: Object) => void}} [options]
+     * @returns {Promise<void>}
+     */
+    async text(prompt, options = {}) {
+      if (typeof prompt !== 'string' || !prompt.trim()) {
+        throw new Error('prompt must be a non-empty string');
+      }
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new Error('options must be an object');
+      }
+      const llmRequestType = requireLlmRequestType(options.llmRequestType);
+      if (options.onEvent !== undefined && typeof options.onEvent !== 'function') {
+        throw new Error('options.onEvent must be a function');
+      }
+      if (options.params !== undefined && (options.params === null || typeof options.params !== 'object' || Array.isArray(options.params))) {
+        throw new Error('options.params must be an object');
+      }
+      if (options.logprobs !== undefined && (!Number.isInteger(options.logprobs) || options.logprobs < 0 || options.logprobs > 20)) {
+        throw new Error('options.logprobs must be an integer between 0 and 20');
+      }
+      const requestOptions = collectGenerationOptions({
+        chat: getChat(),
+        mode: 'extension'
+      });
+      requestOptions.llmRequestType = llmRequestType;
+      requestOptions.textPrompt = prompt;
+      if (options.params !== undefined) {
+        requestOptions.params = {
+          ...(requestOptions.params && typeof requestOptions.params === 'object' && !Array.isArray(requestOptions.params) ? requestOptions.params : {}),
+          ...options.params
+        };
+      }
+      if (options.logprobs !== undefined) requestOptions.logprobs = options.logprobs;
+      await streamGenerate([], options.signal, event => {
+        if (typeof options.onEvent === 'function') options.onEvent(event);
+      }, requestOptions);
+    },
+
+    /**
      * Stream a prompt and run tool calls in rounds until the model stops.
      * The conversation array is appended in place with assistant tool calls
      * and tool results. Text and reasoning callbacks receive each streamed
@@ -1544,6 +1588,15 @@ export const api = Object.freeze({
      */
     activeModel(llmRequestType = 'chat') {
       return readRequestTypeModel(requireLlmRequestType(llmRequestType || 'chat'));
+    },
+
+    /**
+     * Whether the active chat connection uses a text completion backend.
+     * Reactive when read inside a computed.
+     * @returns {boolean}
+     */
+    activeIsText() {
+      return getActiveProviderIsText();
     },
 
     /**

@@ -292,8 +292,9 @@ export default {
     else delete body.stop;
     if (body.max_tokens === undefined) body.max_tokens = DEFAULT_MAX_TOKENS;
     if (request.logprobs > 0) {
-      body.logprobs = true;
-      body.top_logprobs = Math.min(20, Math.max(1, Math.floor(request.logprobs)));
+      body.n_probs = Math.min(20, Math.max(1, Math.floor(request.logprobs)));
+      delete body.logprobs;
+      delete body.top_logprobs;
     }
 
     const reasoningStart = typeof request.reasoningStart === 'string' ? request.reasoningStart : '';

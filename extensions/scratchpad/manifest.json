@@ -1,0 +1,12 @@
+{
+  "name": "Scratchpad",
+  "version": "1.0.0",
+  "description": "Freeform text completion pad with token alternatives and auto-continuation.",
+  "tabs": [
+    { "id": "scratchpad", "place": "main", "label": "Scratchpad", "shortLabel": "PAD", "icon": "icon-tab-scratchpad", "order": 20, "exportName": "scratchpadTab", "when": "isTextCompletion" }
+  ],
+  "llmRequestTypes": {
+    "scratchpad": { "description": "Continues freeform text in the Scratchpad tab." }
+  },
+  "public": ["sample.js", "tokens.js"]
+}

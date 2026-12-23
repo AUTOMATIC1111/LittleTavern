@@ -131,7 +131,7 @@ support/reset.js: test isolation for extension registries, tools, events, activi
 support/server-process.js: child server startup, health wait, output capture, isolated cache directory, shutdown helper, and per-file shared server pool with fresh-server flag support
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
 support/prompt-golden-scenarios.js: deterministic prompt assembly scenario builders feeding the golden prompt snapshot test and fixture regeneration
-support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, and @tavern/tabs to their public browser modules
+support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, @tavern/image-references, @tavern/instruct-template, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
 tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, reasoning and text prefill request fields on chat and text backends, and text completion and template probing tests
 fixtures/prompt-golden.json: golden prompt message, segment extraction, lorebook activation, and text completion prompt snapshots for prompt assembly regression tests

@@ -260,6 +260,29 @@ test('a named tab condition follows app state', () => {
   }
 });
 
+test('a named text completion condition follows the active backend kind', () => {
+  try {
+    const state = { text: false };
+    const api = {
+      chat: { get: () => null },
+      providers: { activeIsText: () => state.text }
+    };
+    declareExtensionTabs(api, [
+      {
+        id: 'scratchpad',
+        enabled: true,
+        tabs: [{ id: 'scratchpad', place: 'main', label: 'Scratchpad', exportName: 'scratchpadTab', when: 'isTextCompletion' }]
+      }
+    ]);
+    const tab = uiTabs.find(item => item.id === 'scratchpad');
+    assert.equal(tab.when(), false);
+    state.text = true;
+    assert.equal(tab.when(), true);
+  } finally {
+    resetExtensionState();
+  }
+});
+
 test('a declared tab can use a visibility function', () => {
   try {
     let visible = false;

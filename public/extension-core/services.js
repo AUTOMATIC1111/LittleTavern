@@ -141,6 +141,10 @@ export function getPrefillSupport() {
   return requireApp().activeProviderPrefillSupport;
 }
 
+export function getActiveProviderIsText() {
+  return requireApp().activeProviderIsText === true;
+}
+
 export function messageImageSrc(image) {
   return requireApp().extensionMessageImageSrc(image);
 }

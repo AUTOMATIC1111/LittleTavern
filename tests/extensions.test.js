@@ -18,7 +18,7 @@ after(async () => {
 test('lists installed extensions with their manifest default enablement', async () => {
   const list = await extensions.listExtensions(user);
   const ids = list.map(item => item.id).sort();
-  const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-tabbyapi', 'backend-tabbyapi-text', 'backend-vllm', 'backgrounds', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
+  const expected = ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backend-llamacpp', 'backend-opencode-go', 'backend-tabbyapi', 'backend-tabbyapi-text', 'backend-vllm', 'backgrounds', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-a1111', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'scratchpad', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-js', 'tool-messagebox-placeholder', 'tool-roll', 'tool-web'];
   for (const id of expected) assert.ok(ids.includes(id), `missing extension ${id}`);
   assert.ok(list.every(item => item.enabled === (item.id !== 'autosuggest')));
   assert.ok(list.every(item => item.clientUrl === null || item.clientUrl.endsWith('/client.js')));
@@ -93,6 +93,16 @@ test('normalizes declared extension tabs', () => {
   assert.deepEqual(extensions.normalizeTabDeclarations([{ id: 'bad-condition', label: 'Bad', exportName: 'badConditionTab', when: 'not a name' }]), [
     { id: 'bad-condition', place: 'main', label: 'Bad', exportName: 'badConditionTab' }
   ]);
+});
+
+test('declares the raw prompt tab type as a public completion request type', async () => {
+  const list = await extensions.listExtensions(user);
+  assert.deepEqual(list.find(item => item.id === 'scratchpad').tabs, [
+    { id: 'scratchpad', place: 'main', label: 'Scratchpad', exportName: 'scratchpadTab', shortLabel: 'PAD', icon: 'icon-tab-scratchpad', order: 20, when: 'isTextCompletion' }
+  ]);
+  assert.deepEqual(list.find(item => item.id === 'scratchpad').llmRequestTypes, {
+    scratchpad: { description: 'Continues freeform text in the Scratchpad tab.' }
+  });
 });
 
 test('publishes declared tabs for installed extensions', async () => {
@@ -369,7 +379,7 @@ test('collects shared font declarations from installed extensions', async () => 
 test('concatenates extension styles with source comments', async () => {
   const styles = await extensions.readExtensionStyles(user);
   const ids = styles.map(style => style.id).sort();
-  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'bookquotes', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'mcp', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
+  assert.deepEqual(ids, ['aiedit', 'artifacts', 'authors-note', 'autosuggest', 'backgrounds', 'bookquotes', 'cache-alert', 'chat-stats', 'context-compaction', 'dialogue-format', 'emotions', 'imagegen-chat', 'local-history', 'logprobs', 'lorebooks', 'mcp', 'message-branch', 'message-context', 'message-continue', 'message-copy', 'message-editing', 'message-ghost', 'message-guidance', 'message-impersonate', 'message-massdelete', 'notes', 'phonon-voice', 'scratchpad', 'stats', 'strudel', 'swipe-overview', 'tarot', 'tool-ask', 'tool-endchat', 'tool-roll']);
   assert.ok(styles.every(style => style.source.endsWith('/style.css')));
   assert.ok(styles.every(style => style.content.length > 0));
 
