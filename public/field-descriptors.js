@@ -89,6 +89,9 @@ export function normalizeFieldDescriptors(fields) {
     if (field.panel !== undefined && typeof field.panel !== 'boolean') {
       throw new Error(`Setting field panel must be a boolean: ${field.path}`);
     }
+    if (field.softMax !== undefined && typeof field.softMax !== 'boolean') {
+      throw new Error(`Setting field softMax must be a boolean: ${field.path}`);
+    }
     if (field.show !== undefined && typeof field.show !== 'function') {
       throw new Error(`Setting field show must be a function: ${field.path}`);
     }
@@ -136,7 +139,7 @@ export function coerceFieldValue(field, raw) {
     const multiple = Number.isFinite(field.multiple) && field.multiple > 0 ? field.multiple : 0;
     const stepped = multiple ? Math.round(rounded / multiple) * multiple : rounded;
     const min = Number.isFinite(field.min) ? field.min : -Infinity;
-    const max = Number.isFinite(field.max) ? field.max : Infinity;
+    const max = Number.isFinite(field.max) && field.softMax !== true ? field.max : Infinity;
     return Math.min(max, Math.max(min, stepped));
   }
   if (field.type === 'enum') {

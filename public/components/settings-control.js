@@ -58,7 +58,7 @@ export default {
       <option v-for="option in options" :key="option.id" :value="option.id">{{ option.label }}</option>
     </select>
     <slider-input v-else-if="useSlider" :model-value="value" :min="field.min" :max="field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :unit="field.unit || ''" :unit-title="field.unitTitle || ''" :input-label="field.label" @update:model-value="set"></slider-input>
-    <input v-else-if="field.type === 'number' || field.type === 'integer'" type="number" :min="field.min" :max="field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :value="value" :aria-label="field.label" @change="setFromEvent">
+    <input v-else-if="field.type === 'number' || field.type === 'integer'" type="number" :min="field.min" :max="field.softMax ? undefined : field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :value="value" :aria-label="field.label" @change="setFromEvent">
     <textarea v-else-if="field.type === 'textarea'" :value="value" :rows="field.rows || 4" :placeholder="field.placeholder || ''" :aria-label="field.label" @input="setFromEvent"></textarea>
     <input v-else type="text" :value="value" :placeholder="field.placeholder || ''" :aria-label="field.label" @input="setFromEvent">
   `

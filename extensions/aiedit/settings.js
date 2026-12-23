@@ -11,10 +11,10 @@ const WRITABLE_DEFAULTS = Object.fromEntries(
   WRITABLE_FILES.map(file => [file.id, file.id !== 'lorebook'])
 );
 
-function boundedInteger(value, fallback, min, max) {
+function integerAtLeast(value, fallback, min) {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(number)));
+  return Math.max(min, Math.round(number));
 }
 
 export function normalizeSettings(value) {
@@ -31,9 +31,9 @@ export function normalizeSettings(value) {
   return {
     writable,
     extraInstructions: String(source.extraInstructions ?? ''),
-    maxToolRounds: boundedInteger(source.maxToolRounds, 50, 1, 100),
-    sourceChars: boundedInteger(source.sourceChars, 60000, 10000, 100000),
-    toolResultChars: boundedInteger(source.toolResultChars, 8000, 5000, 20000),
+    maxToolRounds: integerAtLeast(source.maxToolRounds, 50, 1),
+    sourceChars: integerAtLeast(source.sourceChars, 60000, 10000),
+    toolResultChars: integerAtLeast(source.toolResultChars, 8000, 5000),
     avatarDefault: source.avatarDefault === 'off' ? 'off' : 'on'
   };
 }
@@ -95,6 +95,7 @@ export function settingsFields() {
       type: 'integer',
       min: 1,
       max: 100,
+      softMax: true,
       step: 1,
       tooltip: 'How many tool call rounds one reply may run before it stops.',
       order: 30
@@ -105,6 +106,7 @@ export function settingsFields() {
       type: 'integer',
       min: 10000,
       max: 100000,
+      softMax: true,
       step: 5000,
       unit: 'ch',
       unitTitle: 'characters',
@@ -117,6 +119,7 @@ export function settingsFields() {
       type: 'integer',
       min: 5000,
       max: 20000,
+      softMax: true,
       step: 1000,
       unit: 'ch',
       unitTitle: 'characters',

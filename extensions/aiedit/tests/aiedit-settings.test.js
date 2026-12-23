@@ -21,16 +21,17 @@ test('fills missing writable keys from the defaults', () => {
   assert.equal(value.writable.tags, true);
 });
 
-test('clamps numbers and keeps the avatar choice', () => {
+test('clamps minimums, keeps values above slider max, and keeps the avatar choice', () => {
   const low = normalizeSettings({ maxToolRounds: 0, sourceChars: 5, toolResultChars: 1 });
   assert.equal(low.maxToolRounds, 1);
   assert.equal(low.sourceChars, 10000);
   assert.equal(low.toolResultChars, 5000);
   const high = normalizeSettings({ maxToolRounds: 500, sourceChars: 900000, toolResultChars: 90000 });
-  assert.equal(high.maxToolRounds, 100);
-  assert.equal(high.sourceChars, 100000);
-  assert.equal(high.toolResultChars, 20000);
+  assert.equal(high.maxToolRounds, 500);
+  assert.equal(high.sourceChars, 900000);
+  assert.equal(high.toolResultChars, 90000);
   assert.equal(normalizeSettings({ maxToolRounds: '75' }).maxToolRounds, 75);
+  assert.equal(normalizeSettings({ maxToolRounds: 12.6 }).maxToolRounds, 13);
   assert.equal(normalizeSettings({ avatarDefault: 'off' }).avatarDefault, 'off');
   assert.equal(normalizeSettings({ avatarDefault: 'other' }).avatarDefault, 'on');
 });
@@ -50,6 +51,7 @@ test('declares the settings fields', () => {
   assert.equal(rounds.min, 1);
   assert.equal(rounds.max, 100);
   assert.equal(rounds.step, 1);
+  assert.equal(rounds.softMax, true);
   assert.equal(rounds.description, undefined);
   assert.equal(rounds.tooltip, 'How many tool call rounds one reply may run before it stops.');
   const source = fields.find(field => field.path === 'sourceChars');
@@ -57,6 +59,7 @@ test('declares the settings fields', () => {
   assert.equal(source.min, 10000);
   assert.equal(source.max, 100000);
   assert.equal(source.step, 5000);
+  assert.equal(source.softMax, true);
   assert.equal(source.unit, 'ch');
   assert.equal(source.unitTitle, 'characters');
   assert.equal(source.description, undefined);
@@ -65,6 +68,7 @@ test('declares the settings fields', () => {
   assert.equal(results.min, 5000);
   assert.equal(results.max, 20000);
   assert.equal(results.step, 1000);
+  assert.equal(results.softMax, true);
   assert.equal(results.unit, 'ch');
   assert.equal(results.unitTitle, 'characters');
   assert.equal(results.description, undefined);

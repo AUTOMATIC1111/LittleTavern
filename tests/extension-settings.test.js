@@ -34,9 +34,11 @@ test('validates field descriptors and coerces values by type', () => {
   ]));
   assert.throws(() => normalizeFieldDescriptors([{ path: '__proto__.x', label: 'A' }]));
   assert.throws(() => normalizeFieldDescriptors([{ path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 'a', label: 'A', description: 5 }] }]));
+  assert.throws(() => normalizeFieldDescriptors([{ path: 'soft', label: 'Soft', type: 'integer', min: 0, max: 10, softMax: 'yes' }]));
 
-  const [number, mode, text, live] = normalizeFieldDescriptors([
+  const [number, soft, mode, text, live] = normalizeFieldDescriptors([
     { path: 'count', label: 'Count', type: 'integer', min: 0, max: 10, emptyAs: 0 },
+    { path: 'soft', label: 'Soft', type: 'integer', min: 0, max: 10, softMax: true },
     { path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 1, label: 'One' }, { id: 2, label: 'Two' }] },
     { path: 'name', label: 'Name' },
     { path: 'live', label: 'Live', type: 'enum', options: [{ id: 'a', label: 'A', description: () => 'Current state' }] }
@@ -48,6 +50,9 @@ test('validates field descriptors and coerces values by type', () => {
   assert.equal(coerceFieldValue(number, '-4'), 0);
   assert.equal(coerceFieldValue(number, ''), 0);
   assert.equal(coerceFieldValue(number, 'nope'), undefined);
+  assert.equal(coerceFieldValue(soft, '99'), 99);
+  assert.equal(coerceFieldValue(soft, '-4'), 0);
+  assert.equal(coerceFieldValue(soft, '7.6'), 8);
   assert.equal(coerceFieldValue(mode, '2'), 2);
   assert.equal(coerceFieldValue(mode, 1), 1);
   assert.equal(coerceFieldValue(mode, '3'), undefined);
