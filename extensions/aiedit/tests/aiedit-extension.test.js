@@ -572,6 +572,87 @@ test('rejects source writes and reports tool errors back to the model', async ()
   }
 });
 
+test('attaches plaintext files and pasted text as sources', async () => {
+  const env = createBrowserEnvironment();
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Used the notes.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const storage = characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    app.prompt = 'Frozen prompt';
+    app.promptSettings = app.promptSettingsKey;
+    await app.attachTextFiles({
+      target: {
+        files: [new File(['# Notes\nA cold kingdom.'], 'world-notes.md', { type: 'text/markdown' })],
+        value: 'world-notes.md'
+      }
+    });
+    assert.equal(app.error, '');
+    assert.equal(app.sources.length, 1);
+    const fileSource = app.sources[0];
+    assert.equal(fileSource.kind, 'plaintext');
+    assert.equal(fileSource.label, 'world-notes');
+    assert.equal(fileSource.path, 'source/text/world-notes');
+    assert.equal(fileSource.fileName, 'world-notes.md');
+    assert.equal(fileSource.files['world-notes.md'], '# Notes\nA cold kingdom.');
+    assert.equal(app.prompt, '');
+    assert.equal(app.sourceMeta(fileSource), 'world-notes.md · 23 characters');
+    assert.equal(storage.value.aiedit.sources[0].kind, 'plaintext');
+
+    app.prompt = 'Frozen prompt';
+    app.promptSettings = app.promptSettingsKey;
+    app.openPasteText();
+    app.pastedLabel = 'Voice guide';
+    app.pastedText = 'Keep sentences short.';
+    await app.addPastedText();
+    assert.equal(app.pastingText, false);
+    assert.equal(app.pastedText, '');
+    assert.equal(app.sources.length, 2);
+    const pastedSource = app.sources[1];
+    assert.equal(pastedSource.kind, 'plaintext');
+    assert.equal(pastedSource.label, 'Voice guide');
+    assert.equal(pastedSource.path, 'source/text/Voice guide');
+    assert.equal(pastedSource.fileName, 'text.txt');
+    assert.equal(pastedSource.files['text.txt'], 'Keep sentences short.');
+    assert.equal(app.prompt, '');
+    assert.equal(storage.value.aiedit.sources.length, 2);
+
+    app.conversation = [{ role: 'user', content: 'Use the attached notes.' }];
+    await app.runTurn();
+    const request = harness.requests('POST', '/api/generate').at(-1);
+    const prompt = request.json.messages[0].content;
+    assert.match(prompt, /source\/text\/world-notes\/world-notes\.md: plain text "world-notes"/);
+    assert.match(prompt, /source\/text\/Voice guide\/text\.txt: plain text "Voice guide"/);
+    assert.match(prompt, /attached text files are reference material/);
+
+    app.prompt = 'Frozen prompt';
+    await app.attachTextFiles({
+      target: {
+        files: [new File([''], 'empty.txt', { type: 'text/plain' })],
+        value: 'empty.txt'
+      }
+    });
+    assert.equal(app.error, 'empty.txt: Text is empty.');
+    assert.equal(app.sources.length, 2);
+
+    await app.removeSource(fileSource);
+    assert.equal(app.sources.length, 1);
+    assert.equal(app.sources[0].label, 'Voice guide');
+    assert.equal(storage.value.aiedit.sources.length, 1);
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('attaches a chat and its characters as separate sources', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters', () => ({

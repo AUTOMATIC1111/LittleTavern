@@ -13,7 +13,7 @@ import {
   targetProblems,
   writeFile
 } from '../workspace.js';
-import { buildCharacterSource, buildSource, nextChatFile, normalizeSources, sourcePathForCharacter } from '../references.js';
+import { buildCharacterSource, buildSource, buildTextSource, nextChatFile, normalizeSources, sourcePathForCharacter, textSourceKey } from '../references.js';
 import { executeTool, systemPrompt } from '../prompts.js';
 import { requestMessages, storedConversation, timelineFromConversation } from '../conversation.js';
 import { canonicalMessages,
@@ -189,6 +189,63 @@ test('builds one source directory per character id', () => {
   assert.equal(characterOnly.files['description.txt'], 'A cook.');
   assert.match(characterOnly.files['tags.txt'], /cook/);
   assert.equal(characterOnly.files['chat.txt'], undefined);
+});
+
+test('builds plaintext sources with unique paths and read-only files', () => {
+  const first = buildTextSource({
+    content: '\uFEFFLine one.\r\nLine two.\r\n',
+    fileName: 'world-notes.md'
+  });
+  assert.equal(first.kind, 'plaintext');
+  assert.equal(first.label, 'world-notes');
+  assert.equal(first.fileName, 'world-notes.md');
+  assert.equal(first.path, 'source/text/world-notes');
+  assert.equal(first.key, textSourceKey(first.path));
+  assert.equal(first.files['world-notes.md'], 'Line one.\nLine two.\n');
+  assert.equal(first.omittedChars, 0);
+  assert.ok(first.capturedAt);
+
+  const second = buildTextSource({
+    content: 'More notes.',
+    fileName: 'world-notes.md',
+    sources: [first]
+  });
+  assert.equal(second.path, 'source/text/world-notes-2');
+  assert.equal(second.files['world-notes.md'], 'More notes.');
+
+  const pasted = buildTextSource({ content: 'Pasted body.', label: 'Lore rules' });
+  assert.equal(pasted.label, 'Lore rules');
+  assert.equal(pasted.fileName, 'text.txt');
+  assert.equal(pasted.path, 'source/text/Lore rules');
+  assert.equal(pasted.files['text.txt'], 'Pasted body.');
+
+  const normalized = normalizeSources([first]);
+  assert.equal(normalized.length, 1);
+  assert.equal(normalized[0].kind, 'plaintext');
+  assert.equal(normalized[0].key, first.key);
+  assert.equal(normalized[0].path, first.path);
+  assert.equal(normalized[0].label, first.label);
+  assert.equal(normalized[0].fileName, 'world-notes.md');
+  assert.equal(normalized[0].files['world-notes.md'], 'Line one.\nLine two.\n');
+
+  const state = stateFor({ sources: normalized });
+  assert.match(readFile(state, 'source/text/world-notes/world-notes.md').text, /1: Line one\.\n2: Line two\./);
+  assert.ok(listEntries(state).some(entry => entry.path === 'source/text/world-notes/world-notes.md'));
+  assert.equal(searchFiles(state, 'Line two').results[0].path, 'source/text/world-notes/world-notes.md');
+  assert.throws(() => writeFile(state, 'source/text/world-notes/world-notes.md', 'Nope'), /read-only/);
+  const prompt = systemPrompt(state);
+  assert.match(prompt, /source\/text\/world-notes\/world-notes\.md: plain text "world-notes"/);
+  assert.match(prompt, /attached text files are reference material/);
+});
+
+test('truncates oversized plaintext sources and rejects empty or binary text', () => {
+  const source = buildTextSource({ content: 'x'.repeat(500), label: 'Long', maxChars: 120 });
+  assert.ok(source.files['text.txt'].length <= 120);
+  assert.match(source.files['text.txt'], /truncated to fit the source limit/);
+  assert.ok(source.omittedChars > 0);
+  assert.match(systemPrompt(stateFor({ sources: [source] })), /characters omitted/);
+  assert.throws(() => buildTextSource({ content: '   \n', label: 'Empty' }), /empty/);
+  assert.throws(() => buildTextSource({ content: 'a\u0000b', label: 'Binary' }), /plain text/);
 });
 
 test('formats macro speaker turns in chat sources', () => {

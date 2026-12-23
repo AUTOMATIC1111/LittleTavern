@@ -110,6 +110,22 @@
   margin-top: 0.1rem;
 }
 
+.ai-edit-paste {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ai-edit-paste textarea {
+  min-height: 90px;
+  font-size: 0.8rem;
+}
+
+.ai-edit-paste-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
 .ai-edit-writable {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

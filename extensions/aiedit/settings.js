@@ -101,14 +101,14 @@ export function settingsFields() {
     },
     {
       path: 'sourceChars',
-      label: 'Attached chat size',
+      label: 'Attached source size',
       type: 'integer',
       min: 10000,
       max: 100000,
       step: 5000,
       unit: 'ch',
       unitTitle: 'characters',
-      tooltip: 'Characters kept per attached chat when it is attached or refreshed. Older lines are omitted beyond this.',
+      tooltip: 'Characters kept per attached chat or text source when it is attached or refreshed. Older chat lines or trailing text beyond this are omitted.',
       order: 40
     },
     {

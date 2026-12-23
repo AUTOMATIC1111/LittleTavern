@@ -154,6 +154,78 @@ export function nextChatFile(path, sources = []) {
   return `chat-${index}.txt`;
 }
 
+function textLabel(value) {
+  const name = String(value ?? '').trim();
+  if (!name) return 'Pasted text';
+  return name.replace(/\.[^.]+$/, '').trim() || name;
+}
+
+function sanitizeFileName(value) {
+  const raw = String(value ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim();
+  if (!raw || raw === '.' || raw === '..') return 'text.txt';
+  return raw.slice(0, 80);
+}
+
+function textSourcePath(label, sources) {
+  const raw = sanitizeSegment(label) || 'text';
+  const base = raw.length > 48 ? `${raw.slice(0, 40)}-${hashText(raw)}` : raw;
+  const used = new Set();
+  for (const source of Array.isArray(sources) ? sources : []) {
+    if (source?.kind === 'plaintext' && source.path) used.add(String(source.path).toLowerCase());
+  }
+  let path = `source/text/${base}`;
+  let index = 2;
+  while (used.has(path.toLowerCase())) {
+    path = `source/text/${base}-${index}`;
+    index += 1;
+  }
+  return path;
+}
+
+function truncateText(value, limit) {
+  const content = normalizeText(value);
+  const budget = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.floor(Number(limit)) : SOURCE_LIMIT;
+  if (content.length <= budget) return { content, omitted: 0 };
+  const notice = '\n\n[Text was truncated to fit the source limit.]';
+  if (budget <= notice.length) return { content: content.slice(0, budget), omitted: content.length - budget };
+  const kept = content.slice(0, budget - notice.length);
+  return { content: `${kept}${notice}`, omitted: content.length - kept.length };
+}
+
+export function textSourceKey(id) {
+  return `text\u0000${String(id ?? '')}`;
+}
+
+export function buildTextSource(options = {}) {
+  const value = normalizeText(options.content).replace(/^\uFEFF/, '');
+  if (!value.trim()) throw new Error('Text is empty.');
+  if (value.includes('\u0000')) throw new Error('Only plain text can be attached.');
+  const fileName = sanitizeFileName(options.fileName || 'text.txt');
+  const label = String(options.label ?? '').trim() || textLabel(options.fileName);
+  const path = options.path || textSourcePath(label, options.sources);
+  const truncated = truncateText(value, options.maxChars);
+  const id = String(options.id || path);
+  return {
+    key: textSourceKey(id),
+    kind: 'plaintext',
+    id,
+    label,
+    path,
+    fileName,
+    chatCharacterId: '',
+    characterId: '',
+    characterName: '',
+    chatName: '',
+    chatFile: '',
+    messageCount: 0,
+    omitted: 0,
+    omittedChars: truncated.omitted,
+    includeCharacters: false,
+    capturedAt: new Date().toISOString(),
+    files: { [fileName]: truncated.content }
+  };
+}
+
 function uniqueFolder(name, used) {
   const base = sanitizeSegment(name) || 'character';
   if (!used.has(base.toLowerCase())) {
@@ -253,26 +325,56 @@ export function normalizeSources(value) {
       && source.files
       && typeof source.files === 'object'
     ))
-    .map(source => ({
-      key: sourceKey(
-        String(source.characterId || source.chatCharacterId || ''),
-        source.chatName ? String(source.chatName) : ''
-      ),
-      label: String(source.label ?? 'Chat'),
-      path: String(source.path),
-      chatCharacterId: String(source.chatCharacterId ?? source.characterId ?? ''),
-      characterId: String(source.characterId ?? ''),
-      characterName: String(source.characterName ?? ''),
-      chatName: String(source.chatName ?? ''),
-      chatFile: String(source.chatFile ?? (source.chatName
-        ? (Object.keys(source.files ?? {}).find(file => /^chat(?:-\d+)?\.txt$/.test(file)) || 'chat.txt')
-        : '')),
-      messageCount: Number(source.messageCount) || 0,
-      omitted: Number(source.omitted) || 0,
-      includeCharacters: source.includeCharacters !== false,
-      capturedAt: String(source.capturedAt ?? ''),
-      files: Object.fromEntries(
+    .map(source => {
+      const files = Object.fromEntries(
         Object.entries(source.files).filter(([file, content]) => typeof file === 'string' && typeof content === 'string')
-      )
-    }));
+      );
+      if (source.kind === 'plaintext') {
+        const path = String(source.path);
+        const keys = Object.keys(files);
+        const fileName = keys.includes(String(source.fileName ?? ''))
+          ? String(source.fileName)
+          : (keys[0] || 'text.txt');
+        const id = String(source.id || path);
+        return {
+          key: textSourceKey(id),
+          kind: 'plaintext',
+          id,
+          label: String(source.label ?? 'Pasted text'),
+          path,
+          fileName,
+          chatCharacterId: '',
+          characterId: '',
+          characterName: '',
+          chatName: '',
+          chatFile: '',
+          messageCount: 0,
+          omitted: 0,
+          omittedChars: Number(source.omittedChars) || 0,
+          includeCharacters: false,
+          capturedAt: String(source.capturedAt ?? ''),
+          files
+        };
+      }
+      return {
+        key: sourceKey(
+          String(source.characterId || source.chatCharacterId || ''),
+          source.chatName ? String(source.chatName) : ''
+        ),
+        label: String(source.label ?? 'Chat'),
+        path: String(source.path),
+        chatCharacterId: String(source.chatCharacterId ?? source.characterId ?? ''),
+        characterId: String(source.characterId ?? ''),
+        characterName: String(source.characterName ?? ''),
+        chatName: String(source.chatName ?? ''),
+        chatFile: String(source.chatFile ?? (source.chatName
+          ? (Object.keys(source.files ?? {}).find(file => /^chat(?:-\d+)?\.txt$/.test(file)) || 'chat.txt')
+          : '')),
+        messageCount: Number(source.messageCount) || 0,
+        omitted: Number(source.omitted) || 0,
+        includeCharacters: source.includeCharacters !== false,
+        capturedAt: String(source.capturedAt ?? ''),
+        files
+      };
+    });
 }

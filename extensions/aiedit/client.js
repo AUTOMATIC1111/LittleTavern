@@ -1,5 +1,5 @@
 import { timelineFromConversation, requestMessages, storedConversation } from './conversation.js';
-import { buildCharacterSource, buildSource, chatParticipants, nextChatFile, normalizeSources, sourceKey, sourcePathForCharacter } from './references.js';
+import { buildCharacterSource, buildSource, buildTextSource, chatParticipants, nextChatFile, normalizeSources, sourceKey, sourcePathForCharacter } from './references.js';
 import { executeTool, systemPrompt, toolDefinitions } from './prompts.js';
 import { DEFAULT_SETTINGS, createSettings } from './settings.js';
 
@@ -79,6 +79,9 @@ export function createComponent(api, settings = null) {
         bookOverride: undefined,
         picking: false,
         referencesOpen: false,
+        pastingText: false,
+        pastedLabel: '',
+        pastedText: '',
         controller: null,
         saveQueue: Promise.resolve(),
         loadedCharacterId: null,
@@ -96,6 +99,9 @@ export function createComponent(api, settings = null) {
       },
       canSubmit() {
         return this.running || this.canSend || this.canResume;
+      },
+      canAddPastedText() {
+        return !this.running && !this.loading && !this.picking && String(this.pastedText ?? '').trim().length > 0;
       },
       currentChat() {
         try {
@@ -183,6 +189,9 @@ export function createComponent(api, settings = null) {
         this.input = '';
         this.bookOverride = undefined;
         this.referencesOpen = false;
+        this.pastingText = false;
+        this.pastedLabel = '';
+        this.pastedText = '';
         this.loadedCharacterId = null;
         const characterId = String(this.characterId || '');
         if (!characterId) {
@@ -196,7 +205,7 @@ export function createComponent(api, settings = null) {
           this.showAvatar = this.settingsValues.avatarDefault !== 'off';
           if (isObject(saved)) {
             this.sources = normalizeSources(saved.sources)
-              .filter(source => source.chatName || !this.isEditedCharacter(source.characterId));
+              .filter(source => source.kind === 'plaintext' || source.chatName || !this.isEditedCharacter(source.characterId));
             this.conversation = Array.isArray(saved.conversation) ? saved.conversation.filter(isObject) : [];
             if (typeof saved.showAvatar === 'boolean') this.showAvatar = saved.showAvatar;
             this.prompt = this.conversation.length > 0 && typeof saved.prompt === 'string' ? saved.prompt : '';
@@ -713,6 +722,78 @@ export function createComponent(api, settings = null) {
           this.error = error.message;
         }
       },
+      chooseTextFile() {
+        if (this.running || this.loading || this.picking) return;
+        this.$refs?.textFileInput?.click();
+      },
+      async attachTextFiles(event) {
+        const input = event?.target;
+        const files = Array.from(input?.files || []);
+        if (input) input.value = '';
+        if (!files.length || this.running || this.loading || this.picking) return;
+        const token = this.loadToken;
+        this.picking = true;
+        this.error = '';
+        try {
+          const contents = [];
+          for (const file of files) {
+            contents.push({ fileName: file.name, content: await file.text() });
+            if (token !== this.loadToken) return;
+          }
+          const next = [...this.sources];
+          for (const item of contents) {
+            try {
+              next.push(buildTextSource({
+                content: item.content,
+                fileName: item.fileName,
+                maxChars: this.settingsValues.sourceChars,
+                sources: next
+              }));
+            } catch (error) {
+              throw new Error(`${item.fileName || 'Text'}: ${error.message}`);
+            }
+          }
+          this.sources = next;
+          this.prompt = '';
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.picking = false;
+        }
+      },
+      openPasteText() {
+        if (this.running || this.loading || this.picking) return;
+        this.error = '';
+        this.pastingText = true;
+        if (typeof this.$nextTick === 'function') {
+          this.$nextTick(() => this.$refs?.pasteTextInput?.focus());
+        }
+      },
+      cancelPastedText() {
+        this.pastingText = false;
+        this.pastedLabel = '';
+        this.pastedText = '';
+      },
+      async addPastedText() {
+        if (!this.canAddPastedText) return;
+        this.error = '';
+        try {
+          const source = buildTextSource({
+            content: this.pastedText,
+            label: String(this.pastedLabel ?? '').trim() || 'Pasted text',
+            fileName: 'text.txt',
+            maxChars: this.settingsValues.sourceChars,
+            sources: this.sources
+          });
+          this.sources = [...this.sources, source];
+          this.prompt = '';
+          this.cancelPastedText();
+          await this.saveState();
+        } catch (error) {
+          this.error = error.message;
+        }
+      },
       stripText(value) {
         try {
           return api.tools.stripInline(String(value ?? ''));
@@ -765,6 +846,13 @@ export function createComponent(api, settings = null) {
         return source;
       },
       sourceMeta(source) {
+        if (source.kind === 'plaintext') {
+          const keys = Object.keys(source.files ?? {});
+          const file = source.fileName || keys[0] || 'text.txt';
+          const content = String(source.files?.[file] ?? '');
+          const omitted = source.omittedChars ? `, ${source.omittedChars} characters omitted` : '';
+          return `${file} · ${content.length} characters${omitted}`;
+        }
         if (!source.chatName) return 'Character card';
         const omitted = source.omitted ? `, ${source.omitted} older lines omitted` : '';
         return `${source.chatFile || 'chat.txt'} · ${source.chatName} · ${source.messageCount} messages${omitted}`;
@@ -856,6 +944,17 @@ export function createComponent(api, settings = null) {
             <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="attachAnotherCharacter">Attach another character...</button>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(false)">Attach another chat...</button>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPicker(true)">Attach another chat with characters...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="chooseTextFile">Attach text file...</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="running || loading || picking" @click="openPasteText">Paste text...</button>
+            <input ref="textFileInput" class="hidden" type="file" accept=".txt,.md,.markdown,.text,.log,.csv,.json,text/*" multiple @change="attachTextFiles">
+            <form v-if="pastingText" class="ai-edit-paste" @submit.prevent="addPastedText">
+              <input v-model="pastedLabel" type="text" placeholder="Label (optional)" aria-label="Plain text label">
+              <textarea ref="pasteTextInput" v-model="pastedText" rows="5" placeholder="Paste plain text here..." aria-label="Plain text"></textarea>
+              <div class="ai-edit-paste-actions">
+                <button type="button" class="btn btn-ghost btn-sm" @click="cancelPastedText">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm" :disabled="!canAddPastedText">Add</button>
+              </div>
+            </form>
             <ul v-if="sources.length" class="ai-edit-source-list">
               <li v-for="source in sources" :key="source.key" class="ai-edit-source">
                 <span class="ai-edit-source-text">
@@ -863,6 +962,7 @@ export function createComponent(api, settings = null) {
                   <span class="muted ai-edit-source-meta">{{ sourceMeta(source) }}</span>
                 </span>
                 <icon-button
+                  v-if="source.kind !== 'plaintext'"
                   icon="icon-refresh"
                   label="Refresh source"
                   class="is-sm"

@@ -258,7 +258,7 @@ public/components/shortcut-recorder.js: shortcut key recording control with form
 public/components/secret-field.js: password field with configurable empty and saved placeholders, an optional disabled state, and an inline control that clears the saved value
 extensions/*/manifest.json: extension manifest declaring id, client/server/backend/imagegen modules, assets, shared fonts, card extension aliases, tabs with component export names, default enablement including enabledForNewUsers for seeded new-user extension states, and hidden asset-only manifests
 extensions/*/style.css: per-extension styles
-extensions/aiedit/FILES.txt: files for the AI Edit extension, which edits character cards with an AI assistant that can read attached chats and write card fields directly.
+extensions/aiedit/FILES.txt: files for the AI Edit extension, which edits character cards with an AI assistant that can read attached chats, characters, and plaintext sources and write card fields directly.
 extensions/artifacts/FILES.txt: files for the Artifacts extension, which renders in-world objects such as receipts, notes, signs, screens, tags, and tickets, with a catalog of themed CSS skins.
 extensions/authors-note/FILES.txt: files for the Author's Note extension, which writes an author's note for the open chat and chooses whether to use it with the character's own note.
 extensions/autosuggest/FILES.txt: files for the Autosuggest extension, which offers optional direction pills under character replies, inline or with a separate call.

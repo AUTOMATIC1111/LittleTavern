@@ -53,13 +53,14 @@ test('declares the settings fields', () => {
   assert.equal(rounds.description, undefined);
   assert.equal(rounds.tooltip, 'How many tool call rounds one reply may run before it stops.');
   const source = fields.find(field => field.path === 'sourceChars');
+  assert.equal(source.label, 'Attached source size');
   assert.equal(source.min, 10000);
   assert.equal(source.max, 100000);
   assert.equal(source.step, 5000);
   assert.equal(source.unit, 'ch');
   assert.equal(source.unitTitle, 'characters');
   assert.equal(source.description, undefined);
-  assert.equal(source.tooltip, 'Characters kept per attached chat when it is attached or refreshed. Older lines are omitted beyond this.');
+  assert.equal(source.tooltip, 'Characters kept per attached chat or text source when it is attached or refreshed. Older chat lines or trailing text beyond this are omitted.');
   const results = fields.find(field => field.path === 'toolResultChars');
   assert.equal(results.min, 5000);
   assert.equal(results.max, 20000);
