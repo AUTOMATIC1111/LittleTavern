@@ -503,20 +503,18 @@ export function createComponent(api, settings = null) {
                     if (typeof event.id === 'string' && event.id) call.id = event.id;
                     if (typeof event.name === 'string' && event.name) call.name = event.name;
                     if (typeof event.argumentsDelta === 'string') call.arguments += event.argumentsDelta;
-                    if (call.name) {
-                      if (call.itemIndex < 0) {
-                        call.itemIndex = this.timeline.length;
-                        this.timeline.push({ type: 'tool', callId: call.id, name: call.name, arguments: call.arguments, result: '', status: 'Running' });
-                      } else {
-                        const item = this.timeline[call.itemIndex];
-                        if (item) {
-                          item.callId = call.id;
-                          item.name = call.name;
-                          item.arguments = call.arguments;
-                        }
+                    if (call.itemIndex < 0) {
+                      call.itemIndex = this.timeline.length;
+                      this.timeline.push({ type: 'tool', callId: call.id, name: call.name, arguments: call.arguments, result: '', status: 'Running' });
+                    } else {
+                      const item = this.timeline[call.itemIndex];
+                      if (item) {
+                        item.callId = call.id;
+                        item.name = call.name;
+                        item.arguments = call.arguments;
                       }
-                      runReadyTool(call);
                     }
+                    runReadyTool(call);
                     this.scrollChat();
                     return;
                   }
@@ -921,7 +919,7 @@ export function createComponent(api, settings = null) {
               </template>
               <details v-else class="ai-tool" :class="{ 'tool-error': item.status === 'Failed' }">
                 <summary>
-                  <span class="ai-tool-name">{{ item.name }}</span>
+                  <span class="ai-tool-name">{{ item.name || 'Tool' }}</span>
                   <span v-if="argumentsPreview(item.arguments)" class="ai-tool-preview">{{ argumentsPreview(item.arguments) }}</span>
                   <span class="ai-tool-status">{{ item.status }}</span>
                 </summary>

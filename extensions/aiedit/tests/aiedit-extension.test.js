@@ -386,6 +386,150 @@ test('shows and runs each tool call before the stream ends', async () => {
   }
 });
 
+test('shows multiple streamed tool calls as each chunk arrives before the stream ends', async () => {
+  const env = createBrowserEnvironment();
+  const encoder = new TextEncoder();
+  let stream;
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return new Response(new ReadableStream({
+        start(controller) {
+          stream = controller;
+        }
+      }), { headers: { 'content-type': 'application/x-ndjson' } });
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Done.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const push = async event => {
+      stream.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      await harness.settle();
+    };
+    const tools = () => app.timeline.filter(item => item.type === 'tool');
+
+    app.input = 'Rewrite it live.';
+    const sending = app.send();
+    await harness.settle();
+    assert.equal(tools().length, 0);
+
+    await push({ type: 'tool_call', index: 0, id: 'call_0', name: 'write_file', argumentsDelta: '{"path":"character/description.txt","content":"First ' });
+    assert.equal(tools().length, 1);
+    assert.equal(tools()[0].status, 'Running');
+    assert.equal(tools()[0].arguments, '{"path":"character/description.txt","content":"First ');
+    assert.equal(form.description, 'Old.');
+
+    await push({ type: 'tool_call', index: 0, argumentsDelta: 'file."}' });
+    assert.equal(tools()[0].status, 'Done');
+    assert.equal(form.description, 'First file.');
+
+    await push({ type: 'tool_call', index: 1, id: 'call_1', name: 'write_file', argumentsDelta: '{"path":"character/tags.txt","content":"brave' });
+    assert.equal(tools().length, 2);
+    assert.equal(tools()[1].name, 'write_file');
+    assert.equal(tools()[1].status, 'Running');
+    assert.equal(tools()[1].arguments, '{"path":"character/tags.txt","content":"brave');
+    assert.equal(form.tags, '');
+    assert.equal(tools()[0].status, 'Done');
+
+    await push({ type: 'tool_call', index: 1, argumentsDelta: '\\nkind"}' });
+    assert.equal(tools()[1].status, 'Done');
+    assert.equal(form.tags, 'brave, kind');
+    assert.equal(app.running, true);
+
+    await push({ type: 'done', finishReason: 'tool_calls' });
+    stream.close();
+    await sending;
+
+    assert.equal(app.error, '');
+    assert.deepEqual(app.timeline.map(item => item.type), ['user', 'tool', 'tool', 'text']);
+    assert.equal(app.timeline[1].result, 'Wrote character/description.txt.');
+    assert.equal(app.timeline[2].result, 'Wrote character/tags.txt.');
+    assert.equal(app.timeline.at(-1).text, 'Done.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
+test('shows a streamed tool call before its name arrives and runs it once complete', async () => {
+  const env = createBrowserEnvironment();
+  const encoder = new TextEncoder();
+  let stream;
+  let round = 0;
+  env.route('POST', '/api/generate', () => {
+    round += 1;
+    if (round === 1) {
+      return new Response(new ReadableStream({
+        start(controller) {
+          stream = controller;
+        }
+      }), { headers: { 'content-type': 'application/x-ndjson' } });
+    }
+    return streamResponse([
+      { type: 'delta', text: 'Finished.' },
+      { type: 'done', finishReason: 'stop' }
+    ]);
+  });
+  characterSettings(env, 'iris');
+  const harness = createAppHarness({ environment: env, mount: false });
+  const ext = await setupExtension(harness, 'aiedit');
+  try {
+    const form = characterFormFromCard({ name: 'Iris', description: 'Old.' });
+    const component = ext.module.createComponent(ext.api);
+    const app = createInstance(component, { form, original: null, characterId: 'iris' });
+    await app.loadState();
+
+    const push = async event => {
+      stream.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      await harness.settle();
+    };
+
+    app.input = 'Write it.';
+    const sending = app.send();
+    await harness.settle();
+
+    await push({ type: 'tool_call', index: 0, id: 'call_0', argumentsDelta: '{"path":"character/description.txt",' });
+    assert.equal(app.timeline.length, 2);
+    const live = app.timeline[1];
+    assert.equal(live.type, 'tool');
+    assert.equal(live.name, '');
+    assert.equal(live.status, 'Running');
+    assert.equal(live.arguments, '{"path":"character/description.txt",');
+    assert.equal(form.description, 'Old.');
+
+    await push({ type: 'tool_call', index: 0, name: 'write_file', argumentsDelta: '"content":"Named later."}' });
+    assert.equal(live.name, 'write_file');
+    assert.equal(live.status, 'Done');
+    assert.equal(live.result, 'Wrote character/description.txt.');
+    assert.equal(form.description, 'Named later.');
+    assert.equal(app.running, true);
+
+    await push({ type: 'done', finishReason: 'tool_calls' });
+    stream.close();
+    await sending;
+
+    assert.equal(app.error, '');
+    assert.deepEqual(app.timeline.map(item => item.type), ['user', 'tool', 'text']);
+    assert.equal(app.timeline[1].result, 'Wrote character/description.txt.');
+    assert.equal(app.timeline.at(-1).text, 'Finished.');
+  } finally {
+    await ext.close();
+    await harness.dispose();
+  }
+});
+
 test('keeps the system prompt stable across edits until the chat is cleared', async () => {
   const env = createBrowserEnvironment();
   let round = 0;
