@@ -670,6 +670,48 @@ test('derives reasoning channel markers from rendered prompts', async () => {
   assert.equal(result.template.include_past_reasoning, false);
 });
 
+test('derives reasoning markers for a separate reasoning block before the content header', async () => {
+  const backend = {
+    async getChatTemplateInfo() {
+      return { caps: { supports_system_role: true }, source: 'recipient template' };
+    },
+    async applyChatTemplate({ messages, addGenerationPrompt }) {
+      let prompt = '';
+      for (const message of messages) {
+        if (message.role === 'assistant') {
+          if (message.reasoning_content) {
+            prompt += `<|start|>assistant to=self<|message|>${message.reasoning_content}<|eom|>`;
+          }
+          const recipient = Array.isArray(message.tool_calls) ? 'commentary' : 'user';
+          prompt += `<|start|>assistant to=${recipient}<|message|>${message.content ?? ''}<|eot|>`;
+          continue;
+        }
+        if (message.role === 'tool') {
+          prompt += `<|start|>tool<|message|>${message.content}<|eot|>`;
+          continue;
+        }
+        prompt += `<|start|>${message.role}<|message|>${message.content}<|eot|>`;
+      }
+      if (addGenerationPrompt) prompt += '<|start|>assistant';
+      return prompt;
+    }
+  };
+
+  const result = await probe.probeInstructTemplate({
+    backend,
+    config: { baseUrl: 'http://text.test/v1' },
+    model: 'text-model',
+    fetchImpl: fetch
+  });
+
+  assert.equal(result.match, true);
+  assert.equal(result.template.output_sequence, '<|start|>assistant to=user<|message|>');
+  assert.equal(result.template.last_output_sequence, '<|start|>assistant');
+  assert.equal(result.template.reasoning_start, ' to=self<|message|>');
+  assert.equal(result.template.reasoning_end, '<|start|>assistant to=user<|message|>');
+  assert.equal(result.template.include_past_reasoning, false);
+});
+
 test('derives generic reasoning markers from rendered prompts', async () => {
   const backend = {
     async getChatTemplateInfo() {
