@@ -156,7 +156,11 @@ export async function setup(api, extension) {
     state.originalEmotion = '';
     state.targetSpeakerId = '';
     state.targetSpeakerName = '';
-    const blocks = projectMessageEditorBlocks(message);
+    const blocks = projectMessageEditorBlocks(message, {
+      inlineTools: messageIsAssistant(message)
+        ? api.tools.list().filter(tool => tool.inline === true)
+        : []
+    });
     state.blocks = blocks.map(block => ({
       key: String(block.roundIndex),
       roundIndex: block.roundIndex,
@@ -256,16 +260,22 @@ export async function setup(api, extension) {
       return true;
     }
     const tools = api.tools.list();
+    const inlineTools = messageIsAssistant(message) ? tools.filter(tool => tool.inline === true) : [];
     let updated = message;
     let changed = false;
     const removedImageIds = new Set();
     for (const block of state.blocks) {
       const draft = state.blockDrafts[block.key];
-      if (typeof draft !== 'string' || draft === block.text) continue;
+      if (typeof draft !== 'string') continue;
+      const textChanged = draft !== block.text;
+      if (!textChanged && (inlineTools.length === 0 || !draft.includes('<'))) continue;
       const result = applyMessageBlockEdit(updated, {
         roundIndex: block.roundIndex,
-        text: draft
+        text: draft,
+        tools: inlineTools
       });
+      const materialized = (result.materializedExecutionIds || []).length > 0;
+      if (!textChanged && !materialized) continue;
       updated = result.message;
       for (const imageId of result.removedImageIds || []) removedImageIds.add(imageId);
       changed = true;

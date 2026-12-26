@@ -16,6 +16,7 @@ import {
 } from '../message-view.js';
 import { deleteSwipeAtIndex, setActiveSwipeIndex, withTargetText } from '../message-operations.js';
 import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
+import { withMaterializedInlineMacros } from '../inline-materialize.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -352,20 +353,21 @@ export const chatMethods = {
     if (this.messages.length === 0) {
       const source = this.groupGreetingSources().find(item => item.greetings.length > 0);
       if (!source) return false;
-      this.messages = [createCanonicalGreetingMessage(source.speaker.name, source.greetings, source.speaker)];
+      this.messages = [createCanonicalGreetingMessage(source.speaker.name, source.greetings, source.speaker, { inlineTools: this.inlineTools })];
       changed = true;
     }
     const message = this.messages[0];
     if (!message || messageIsUser(message) || messageIsSystem(message)) return changed;
     const visited = message.swipes.some(swipe => (swipe.rounds || []).some(round => (
       (round.tools || []).length > 0
-      || (round.inlineExecutions || []).length > 0
+      || (round.inlineExecutions || []).some(execution => !String(execution.id || '').startsWith('ie_edited_'))
       || (round.segments || []).some(segment => segment.type === 'reasoning')
     )) || swipe.generation || swipe.continueFrom);
     if (visited) return changed;
-    const merged = withGroupGreetingSwipes(this.messages, this.groupGreetingSources());
+    const merged = withGroupGreetingSwipes(this.messages, this.groupGreetingSources(), { inlineTools: this.inlineTools });
     if (!merged) return changed;
-    this.messages = merged;
+    const materialized = withMaterializedInlineMacros(merged, this.inlineTools);
+    this.messages = materialized || merged;
     return true;
   },
   async addGroupCharacter(character) {

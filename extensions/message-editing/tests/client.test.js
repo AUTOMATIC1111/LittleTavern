@@ -5,6 +5,7 @@ import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { actionButtons, messageBodyRenderers, reasoningBodyRenderers, settingsPanels, toolBodyRenderers } from '../../../public/extension-core/registry.js';
+import { registerTool } from '../../../public/extension-core/tools.js';
 import { registerEmotionLabelSource } from '../../../public/emotion-config.js';
 import { messageFixture, reasoningSegment, roundFixture, textSegment, toolFixture, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 
@@ -277,6 +278,108 @@ test('edits text joined across continuation reasoning while preserving reasoning
     assert.equal(swipe.rounds[0].segments[1].raw, 'Think again.');
     assert.equal(swipe.rounds[0].segments[2].raw, ' continued');
   } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('editing text materializes inline macros and saving unchanged text repairs unparsed macros', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [messageFixture({
+    id: 'm_macro',
+    swipes: [{
+      id: 's_macro',
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_hello' })] })]
+    }]
+  })];
+  let executed = 0;
+  const previewed = [];
+  const handle = await setupExtension(harness, 'message-editing', { name: 'Message Editing' });
+  const unregister = registerTool({
+    id: 'stamp',
+    name: 'stamp',
+    inline: true,
+    description: 'Stamp a label.',
+    parameters: {
+      type: 'object',
+      properties: { label: { type: 'string' } },
+      required: ['label'],
+      additionalProperties: false
+    },
+    preview(args) {
+      previewed.push(args.label);
+      return { display: `Shown ${args.label}`, data: { label: args.label } };
+    },
+    execute() {
+      executed += 1;
+      return '';
+    }
+  });
+  try {
+    const edit = actionButtons.find(item => item.id === 'message-editing.edit').component;
+    const body = messageBodyRenderers.find(item => item.id === 'message-editing.body').component;
+    await edit.methods.edit.call({ index: 0 });
+    body.methods.onBlockInput.call({}, { key: '0' }, {
+      target: { value: 'Hello <stamp>{"label":"x"}</stamp> there.' }
+    });
+    await edit.methods.save.call({ index: 0 });
+    await harness.settle();
+
+    let round = app.messages[0].swipes[0].rounds[0];
+    assert.equal(executed, 0);
+    assert.equal(round.segments[0].raw, 'Hello <stamp>{"label":"x"}</stamp> there.');
+    assert.equal(round.inlineExecutions.length, 1);
+    assert.equal(round.inlineExecutions[0].name, 'stamp');
+    assert.deepEqual(round.inlineExecutions[0].arguments, { label: 'x' });
+    assert.equal(round.inlineExecutions[0].display, 'Shown x');
+    assert.deepEqual(round.inlineExecutions[0].data, { label: 'x' });
+    const rendered = app.messageParts(app.messages[0]).find(part => part.type === 'tool' && part.name === 'stamp');
+    assert.ok(rendered);
+    assert.equal(rendered.display, 'Shown x');
+    assert.deepEqual(rendered.data, { label: 'x' });
+
+    await edit.methods.edit.call({ index: 0 });
+    assert.deepEqual(
+      body.computed.blocksForPart.call({}).map(block => block.text),
+      ['Hello <stamp>{"label":"x"}</stamp> there.']
+    );
+    body.methods.onBlockInput.call({}, { key: '0' }, {
+      target: { value: 'Hello <stamp>{"label":"z"}</stamp> there.' }
+    });
+    await edit.methods.save.call({ index: 0 });
+    await harness.settle();
+    round = app.messages[0].swipes[0].rounds[0];
+    assert.equal(round.inlineExecutions.length, 1);
+    assert.deepEqual(round.inlineExecutions[0].arguments, { label: 'z' });
+    assert.equal(round.inlineExecutions[0].display, 'Shown z');
+    assert.equal(round.inlineExecutions[0].id.includes('ie_edited'), true);
+
+    const raw = '<stamp>{"label":"y"}</stamp>';
+    app.messages = [messageFixture({
+      id: 'm_raw_macro',
+      swipes: [{
+        id: 's_raw_macro',
+        speaker: { id: 'iris', name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment(raw, { id: 'seg_raw' })] })]
+      }]
+    })];
+    await edit.methods.edit.call({ index: 0 });
+    await edit.methods.save.call({ index: 0 });
+    await harness.settle();
+
+    round = app.messages[0].swipes[0].rounds[0];
+    assert.equal(round.segments[0].raw, raw);
+    assert.equal(round.inlineExecutions.length, 1);
+    assert.deepEqual(round.inlineExecutions[0].arguments, { label: 'y' });
+    assert.deepEqual(previewed, ['x', 'z', 'y']);
+    assert.equal(executed, 0);
+    assert.ok(app.messageParts(app.messages[0]).some(part => part.type === 'tool' && part.name === 'stamp' && part.display === 'Shown y'));
+  } finally {
+    unregister();
     await handle.close();
     await harness.dispose();
   }

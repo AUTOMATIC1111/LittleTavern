@@ -1,4 +1,5 @@
 import { createMessage, createSwipe, createTextSegment } from './message-schema.js';
+import { materializeSwipeInline } from './inline-materialize.js';
 
 export function normalizeGreetings(firstMes, alternateGreetings) {
   const greetings = [String(firstMes ?? '')];
@@ -41,7 +42,7 @@ export function createGreetingSwipe(text, options = {}) {
   const createdAt = options.createdAt || base.createdAt || new Date().toISOString();
   const speaker = options.speaker || base.speaker;
   const segmentId = options.segmentId || `seg_${id}`;
-  return createSwipe({
+  const swipe = createSwipe({
     ...base,
     id,
     ...(speaker ? { speaker } : {}),
@@ -50,16 +51,19 @@ export function createGreetingSwipe(text, options = {}) {
       segments: [createTextSegment(String(text ?? ''), { id: segmentId })]
     }]
   });
+  if (!options.inlineTools) return swipe;
+  return materializeSwipeInline(swipe, options.inlineTools).swipe;
 }
 
-export function createCanonicalGreetingMessage(characterName, greetings, speaker = null) {
+export function createCanonicalGreetingMessage(characterName, greetings, speaker = null, options = {}) {
   const createdAt = new Date().toISOString();
   const activeSpeaker = normalizeGreetingSpeaker(speaker, { name: characterName }) || { name: characterName };
   const swipes = greetings.map((greeting, index) => createGreetingSwipe(greeting, {
     id: `sw_greeting_${index + 1}`,
     speaker: activeSpeaker,
     createdAt,
-    segmentId: `seg_greeting_${index + 1}`
+    segmentId: `seg_greeting_${index + 1}`,
+    inlineTools: options.inlineTools
   }));
   return createMessage({
     id: 'msg_greeting',

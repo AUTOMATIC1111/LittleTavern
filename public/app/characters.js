@@ -3,8 +3,10 @@ import { characterCardName, characterCardPng, characterFileName } from '../card-
 import { downloadBlob } from '../download.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
-import { speakerSegmentText, speakerToolSchema, textSpeakerSegments } from '../group-chat.js';
+import { speakerSegmentText, speakerSegments, speakerToolSchema } from '../group-chat.js';
 import { visibleInlineToolText } from '../inline-tools.js';
+import { scanInlineTags } from '../inline-parser.js';
+import { previewInlineExecution } from '../inline-materialize.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
@@ -233,6 +235,11 @@ export const charactersMethods = {
     const visible = visibleInlineToolText(String(text ?? ''), [speakerToolSchema], { final: true });
     const value = substitute(visible, name, this.activeUserName).replace(/\s+/g, ' ').trim();
     return value || 'empty';
+  },
+  greetingPreviewToolBody(part) {
+    if (!part || part.type !== 'tool' || part.inline !== true) return null;
+    const tool = this.availableTools.find(item => item.name === part.name);
+    return tool?.component || null;
   },
   setCharacterLorebook(value) {
     this.characterLorebook = value;
@@ -1161,7 +1168,66 @@ export const charactersComputed = {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
     const raw = String(this.selectedGreetingText ?? '');
     const characterSpeaker = { id: this.selectedCharacter?.id || '', name };
-    const segments = textSpeakerSegments(raw, characterSpeaker, [], {
+    const tools = new Map();
+    for (const tool of this.inlineTools) {
+      if (tool && tool.inline === true && typeof tool.name === 'string' && tool.name) tools.set(tool.name, tool);
+    }
+    if (!tools.has('speaker')) tools.set('speaker', speakerToolSchema);
+    const { calls } = scanInlineTags(raw, tools, { final: true });
+    const parts = [];
+    const pushText = (start, end, text) => {
+      if (!text) return;
+      const last = parts[parts.length - 1];
+      if (last?.type === 'text') {
+        last.text += text;
+        last.end = end;
+        return;
+      }
+      parts.push({ type: 'text', text, start, end });
+    };
+    let cursor = 0;
+    let callIndex = 0;
+    for (const call of calls) {
+      if (call.start > cursor) pushText(cursor, call.start, raw.slice(cursor, call.start));
+      cursor = call.end;
+      callIndex += 1;
+      const tool = tools.get(call.name);
+      if (call.name === 'speaker') {
+        parts.push({
+          type: 'tool',
+          inline: true,
+          name: 'speaker',
+          arguments: JSON.stringify(call.arguments ?? {}),
+          start: call.start,
+          end: call.end
+        });
+        continue;
+      }
+      if (!tool || tool.hidden === true) continue;
+      const callId = `greeting-${call.name}-${call.start}-${callIndex}`;
+      const previewed = previewInlineExecution({
+        id: callId,
+        name: call.name,
+        arguments: call.arguments ?? {}
+      }, tool);
+      const part = {
+        type: 'tool',
+        inline: true,
+        callId,
+        name: call.name,
+        arguments: JSON.stringify(call.arguments ?? {}),
+        result: previewed.display || previewed.error || '',
+        display: previewed.display || '',
+        error: previewed.error || '',
+        start: call.start,
+        end: call.end
+      };
+      if (previewed.data !== undefined) part.data = previewed.data;
+      if (previewed.status) part.status = previewed.status;
+      parts.push(part);
+    }
+    if (cursor < raw.length) pushText(cursor, raw.length, raw.slice(cursor));
+    const segments = speakerSegments(parts, characterSpeaker, [], {
       userName: this.activeUserName,
       characterSpeaker
     });
@@ -1182,6 +1248,22 @@ export const charactersComputed = {
       const avatarUrl = user
         ? (this.activePersona?.avatarUrl || null)
         : (isCharacter && this.selectedCharacter?.hasAvatar ? this.selectedCharacter.avatarUrl : null);
+      const renderedParts = [];
+      for (const part of segment.parts) {
+        if (part?.type === 'text') {
+          const html = this.renderMarkdown(substitute(part.text, name, this.activeUserName));
+          if (html) renderedParts.push({ type: 'text', html });
+          continue;
+        }
+        if (part?.type === 'tool' && part.inline === true && part.name !== 'speaker') {
+          renderedParts.push(part);
+        }
+      }
+      if (renderedParts.length === 0) renderedParts.push({ type: 'text', html: '' });
+      const html = renderedParts
+        .filter(part => part.type === 'text')
+        .map(part => part.html)
+        .join('');
       return {
         name: speakerName,
         user,
@@ -1189,7 +1271,8 @@ export const charactersComputed = {
         avatarUrl,
         hasAvatar: Boolean(avatarUrl),
         initial: this.initial(speakerName),
-        html: this.renderMarkdown(substitute(text, name, this.activeUserName)),
+        html,
+        parts: renderedParts,
         text,
         rawText: raw.slice(rawStart, rawEnd),
         rawStart

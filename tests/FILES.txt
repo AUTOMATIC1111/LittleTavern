@@ -29,7 +29,7 @@ chat-codec.test.js: v2 JSONL serialization and parsing plus server legacy adapte
 diagnostics.test.js: per-chat diagnostics sidecar write, read, inline payload reconstruction, per-chat snapshot retention and byte limits, stale-ref pruning, rename, delete, and active and archived scope separation tests
 image-references.test.js: canonical image reference scanning including malformed lines and pruning tests across active and archived chats
 message-operations.test.js: continuation and redo swipe materialization, token reroll prefix slicing with replacement token alternatives, shared truncation cleanup for executions images extensions and rounds, fake tool continuation seeding and eligibility gates, user continuation leaves, and immutable swipe append tests
-message-projections.test.js: display and placement projection, superseded spans, merged editor blocks across reasoning, block editing tag preservation, orphan cleanup, cross-reasoning re-anchoring and preservation, continueFrom updates, and token reroll rejection
+message-projections.test.js: display and placement projection, superseded spans, merged editor blocks across reasoning, block editing tag preservation and new inline macro materialization with preview data, visible inline macro source in editor blocks with hidden tools stripped, editing visible macro source replacing its execution, orphan cleanup, cross-reasoning re-anchoring and preservation, continueFrom updates, and token reroll rejection
 round-inline.test.js: cross-segment round inline parsing, anchor boundary normalization, literal and restart duplicate opening tags, unclosed tags, fences, speaker exclusion, continuation seeding, round boundaries, and canonical round application
 message-schema.test.js: canonical v2 schema constructors, empty optional field omission, token coverage and probability derivation, anchor normalization and validation, inline execution ordering with supersededSpan, per-swipe ID uniqueness, continueFrom boundary cases, image reference checks, legacy mirror rejection, and reference-sharing invariant tests
 chat-message-list.test.js: hidden scroller guards, anchor-preserving layout changes, bottom pinning, changed message remeasurement, anchor corrections skipped below the viewport and made from offsets when possible, cached viewport height, the mounted message floor, the height cap on very tall messages, one rendering path across 120 messages, smooth window sliding, window update helper, and overlapping-avatar glass marking tests
@@ -53,7 +53,7 @@ extensions.test.js: extension manifest, enablement, data, declared tabs, and sty
 extension-dirs.test.js: extra extension roots from TAVERN_EXTENSION_DIRS, nested discovery, root paths, duplicate id precedence, extension root listing, and style reads tests
 character-edit-hooks.test.js: character editor extension tab dirty, apply, and revert hooks, declared short label, and unsaved discard confirmation tests
 app-character-tokens.test.js: character editor token counting through the chat route, approximate mode, on-demand precise counts, and failed count fallback tests
-app-greeting-preview.test.js: greeting preview speaker segments with persona avatars, macro tag stripping in snippets, caret raw offsets, and empty greetings tests
+app-greeting-preview.test.js: greeting preview speaker segments with persona avatars, macro tag stripping in snippets, caret raw offsets, visible inline macro preview parts with hidden tool stripping, and empty greetings tests
 asset-cache.test.js: extension asset download, cache reuse, concurrency, idle timeout progress reset, stalled download abort, size, and checksum tests
 fuzzy.test.js: shared edit distance, closest fuzzy match, threshold, and tie-breaking tests
 tokenize.test.js: approximate pretoken counting, uncertainty bands, wide character pieces, unknown category fallback, single token measurement, and category validation tests
@@ -117,7 +117,8 @@ extension-tabs.test.js: manifest-declared tabs with short labels, in-place conte
 extension-shortcuts.test.js: manifest-declared shortcut declarations, re-declaration, handler registration validation, and disposer tests
 extension-message-shortcuts.test.js: newest-message shortcut declarations and handlers for the message action extensions, ghost toggling, and edit targeting tests
 file-drop.test.js: dropped file handler registry, drag listeners, hovered target, drop zones, and character card file detection tests
-chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging, single-message cloning, and reference-aware change operation tests
+chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging and greeting inline macro materialization, single-message cloning, and reference-aware change operation tests
+inline-materialize.test.js: assistant message macro materialization across swipes and rounds, id uniqueness, preview-only execution, user message and unknown tag exclusions, array normalization, and chat-open in-memory migration tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
 primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id
 generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, unique prompt and cumulative usage, tool execution, transparent tool execution, unknown tools, limits, and errors tests

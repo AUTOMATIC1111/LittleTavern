@@ -125,14 +125,40 @@ function hiddenIntervalsForOrder(order, ranges) {
   return local;
 }
 
-export function roundHiddenState(round, key = 'display') {
+export function roundHiddenState(round, key = 'display', executions = round?.inlineExecutions) {
   const order = textSegmentOrder(round);
-  const ranges = stripRangesForOrder(order, round?.inlineExecutions, key);
+  const ranges = stripRangesForOrder(order, executions, key);
   return { order, hidden: hiddenIntervalsForOrder(order, ranges) };
 }
 
-export function roundHiddenIntervals(round, key = 'display') {
-  return roundHiddenState(round, key).hidden;
+export function roundHiddenIntervals(round, key = 'display', executions = round?.inlineExecutions) {
+  return roundHiddenState(round, key, executions).hidden;
+}
+
+export function visibleEditorInlineToolNames(tools) {
+  const names = new Set();
+  const list = tools instanceof Map
+    ? [...tools.values()]
+    : (tools instanceof Set ? [...tools] : (Array.isArray(tools) ? tools : []));
+  for (const tool of list) {
+    if (!tool || typeof tool !== 'object' || tool.inline !== true || tool.hidden === true) continue;
+    if (typeof tool.name === 'string' && tool.name) names.add(tool.name);
+  }
+  return names;
+}
+
+export function editorExecutionSource(round, visibleNames) {
+  const executions = Array.isArray(round?.inlineExecutions) ? round.inlineExecutions : [];
+  if (!(visibleNames instanceof Set) || visibleNames.size === 0) return executions;
+  return executions.map(execution => (
+    execution && visibleNames.has(execution.name)
+      ? { ...execution, stripFromDisplay: false }
+      : execution
+  ));
+}
+
+export function editorHiddenIntervals(round, visibleNames) {
+  return roundHiddenIntervals(round, 'display', editorExecutionSource(round, visibleNames));
 }
 
 export function stripSegmentText(raw, intervals) {

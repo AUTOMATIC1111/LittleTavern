@@ -234,6 +234,46 @@ test('creates a draft greeting message with swipes', () => {
   assert.equal((message.swipes[0].rounds[0].segments[0]).raw, 'Hello.');
 });
 
+test('materializes inline macros in kicked-off and added card greetings', () => {
+  let previews = 0;
+  const tool = {
+    name: 'artifact',
+    inline: true,
+    stripFromDisplay: true,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args) {
+      previews += 1;
+      return { content: '', display: '', data: { content: args.content } };
+    },
+    execute() {
+      throw new Error('Greeting materialization must not execute inline tools');
+    }
+  };
+  const firstRaw = '<artifact>one</artifact>';
+  const message = createCanonicalGreetingMessage('Iris', [firstRaw], null, { inlineTools: [tool] });
+  assert.equal(previews, 1);
+  assert.equal(message.swipes[0].rounds[0].inlineExecutions.length, 1);
+  assert.deepEqual(message.swipes[0].rounds[0].inlineExecutions[0].arguments, { content: 'one' });
+  assert.deepEqual(messageInvariantErrors(message), []);
+
+  const merged = withGreetingSwipes([message], {
+    first_mes: firstRaw,
+    alternate_greetings: ['<artifact>two</artifact>']
+  }, { inlineTools: [tool] });
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].swipes.length, 2);
+  assert.equal(previews, 2);
+  const added = merged[0].swipes[1].rounds[0];
+  assert.equal(added.inlineExecutions.length, 1);
+  assert.deepEqual(added.inlineExecutions[0].arguments, { content: 'two' });
+  assert.deepEqual(messageInvariantErrors(merged[0]), []);
+});
+
 test('builds index operations for a changed message in place', () => {
   const baseline = Array.from({ length: 5 }, (_, index) => messageFixture({
     id: `msg_${index}`,

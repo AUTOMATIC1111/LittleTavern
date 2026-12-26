@@ -391,3 +391,267 @@ test('token reroll is rejected on edited segments and partial token coverage', (
   assert.equal(segmentTokenRerollable({ ...segment, edited: true }), false);
   assert.equal(segmentTokenRerollable({ ...segment, tokens: segment.tokens.slice(0, 1) }), false);
 });
+
+test('block edits materialize new inline macros through their preview without executing', () => {
+  let executed = 0;
+  const previews = [];
+  const tool = {
+    name: 'stamp',
+    inline: true,
+    stripFromDisplay: true,
+    parameters: {
+      type: 'object',
+      properties: { label: { type: 'string' } },
+      required: ['label'],
+      additionalProperties: false
+    },
+    preview(args, part) {
+      previews.push({ args, callId: part.callId });
+      return { display: `Shown ${args.label}`, data: { label: args.label } };
+    },
+    execute() {
+      executed += 1;
+      return '';
+    }
+  };
+  const message = messageFixture({
+    swipes: [{ rounds: [roundFixture({ segments: [textSegment('Hello world.', { id: 'seg_t' })] })] }]
+  });
+  const raw = 'Hello <stamp>{"label":"x"}</stamp> world.';
+  const result = applyMessageBlockEdit(message, {
+    roundIndex: 0,
+    text: raw,
+    tools: [tool]
+  });
+  assert.equal(executed, 0);
+  const round = result.message.swipes[0].rounds[0];
+  assert.equal(round.segments[0].raw, raw);
+  assert.equal(round.inlineExecutions.length, 1);
+  const execution = round.inlineExecutions[0];
+  assert.equal(execution.name, 'stamp');
+  assert.deepEqual(execution.arguments, { label: 'x' });
+  assert.equal(execution.status, 'ok');
+  assert.equal(execution.display, 'Shown x');
+  assert.deepEqual(execution.data, { label: 'x' });
+  assert.deepEqual(previews, [{ args: { label: 'x' }, callId: execution.id }]);
+  assert.deepEqual(result.materializedExecutionIds, [execution.id]);
+  assert.equal(round.segments[0].edited, true);
+  assert.deepEqual(round.inlineExecutions[0].anchor, {
+    start: { segmentId: round.segments[0].id, offset: 6 },
+    end: { segmentId: round.segments[0].id, offset: raw.indexOf('</stamp>') + '</stamp>'.length }
+  });
+  assert.deepEqual(messageInvariantErrors(result.message), []);
+});
+
+test('block edits keep existing inline executions and add new macros in anchor order', () => {
+  let previewCalls = 0;
+  const tool = {
+    name: 'artifact',
+    inline: true,
+    stripFromDisplay: true,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview() {
+      previewCalls += 1;
+      return { content: '', display: '' };
+    },
+    execute() {
+      return '';
+    }
+  };
+  const oldRaw = '<artifact>old</artifact> tail';
+  const oldEnd = oldRaw.indexOf('</artifact>') + '</artifact>'.length;
+  const message = messageFixture({
+    swipes: [{
+      rounds: [roundFixture({
+        segments: [textSegment(oldRaw, { id: 'seg_t' })],
+        inlineExecutions: [{
+          id: 'ie_old',
+          name: 'artifact',
+          arguments: { content: 'old' },
+          anchor: {
+            start: { segmentId: 'seg_t', offset: 0 },
+            end: { segmentId: 'seg_t', offset: oldEnd }
+          },
+          stripFromDisplay: true,
+          status: 'ok',
+          data: { artifactSkin: 'note-plain' }
+        }]
+      })]
+    }]
+  });
+  const editedText = '<artifact>old</artifact> tail and <artifact>new</artifact> done';
+  const result = applyMessageBlockEdit(message, {
+    roundIndex: 0,
+    text: editedText,
+    tools: [tool]
+  });
+  const round = result.message.swipes[0].rounds[0];
+  assert.equal(previewCalls, 1);
+  assert.deepEqual(round.inlineExecutions.map(execution => execution.arguments.content), ['old', 'new']);
+  assert.equal(round.inlineExecutions[0].id, 'ie_old');
+  assert.deepEqual(round.inlineExecutions[0].data, { artifactSkin: 'note-plain' });
+  assert.equal(result.materializedExecutionIds.length, 1);
+  assert.equal(round.inlineExecutions[1].id, result.materializedExecutionIds[0]);
+  assert.equal(round.segments[0].raw, editedText);
+  assert.deepEqual(messageInvariantErrors(result.message), []);
+});
+
+test('saving unchanged edited text materializes previously unparsed inline macros', () => {
+  const previews = [];
+  const tool = {
+    name: 'artifact',
+    inline: true,
+    stripFromDisplay: true,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args) {
+      previews.push(args.content);
+      return { content: '', display: '' };
+    },
+    execute() {
+      return '';
+    }
+  };
+  const raw = '<artifact>receipt: thermal\nBody</artifact>';
+  const message = messageFixture({
+    swipes: [{ rounds: [roundFixture({ segments: [textSegment(raw, { id: 'seg_t' })] })] }]
+  });
+  assert.equal(projectMessageEditorBlocks(message)[0].text, raw);
+  const result = applyMessageBlockEdit(message, {
+    roundIndex: 0,
+    text: raw,
+    tools: [tool]
+  });
+  const round = result.message.swipes[0].rounds[0];
+  assert.equal(round.segments[0].raw, raw);
+  assert.equal(round.inlineExecutions.length, 1);
+  assert.equal(round.inlineExecutions[0].name, 'artifact');
+  assert.deepEqual(round.inlineExecutions[0].arguments, { content: 'receipt: thermal\nBody' });
+  assert.equal(result.materializedExecutionIds.length, 1);
+  assert.deepEqual(previews, ['receipt: thermal\nBody']);
+  assert.deepEqual(messageInvariantErrors(result.message), []);
+});
+
+test('editor projections expose visible inline macros and keep hidden tools out', () => {
+  const artifactTool = {
+    name: 'artifact',
+    inline: true,
+    parameters: { type: 'object', properties: { content: { type: 'string' } } }
+  };
+  const emotionTool = {
+    name: 'emotion',
+    inline: true,
+    hidden: true,
+    parameters: { type: 'object', properties: { emotion: { type: 'string' } } }
+  };
+  const raw = 'Before <artifact>receipt</artifact> middle <emotion>joy</emotion> after';
+  const artifactStart = raw.indexOf('<artifact>');
+  const artifactEnd = raw.indexOf('</artifact>') + '</artifact>'.length;
+  const emotionStart = raw.indexOf('<emotion>');
+  const emotionEnd = raw.indexOf('</emotion>') + '</emotion>'.length;
+  const message = messageFixture({
+    swipes: [{
+      rounds: [roundFixture({
+        segments: [textSegment(raw, { id: 'seg_t' })],
+        inlineExecutions: [
+          {
+            id: 'ie_artifact',
+            name: 'artifact',
+            arguments: { content: 'receipt' },
+            anchor: {
+              start: { segmentId: 'seg_t', offset: artifactStart },
+              end: { segmentId: 'seg_t', offset: artifactEnd }
+            },
+            stripFromDisplay: true
+          },
+          {
+            id: 'ie_emotion',
+            name: 'emotion',
+            arguments: { emotion: 'joy' },
+            anchor: {
+              start: { segmentId: 'seg_t', offset: emotionStart },
+              end: { segmentId: 'seg_t', offset: emotionEnd }
+            },
+            stripFromDisplay: true
+          }
+        ]
+      })]
+    }]
+  });
+  assert.equal(projectMessageEditorBlocks(message)[0].text, 'Before  middle  after');
+  assert.equal(
+    projectMessageEditorBlocks(message, { inlineTools: [artifactTool, emotionTool] })[0].text,
+    'Before <artifact>receipt</artifact> middle  after'
+  );
+});
+
+test('editing visible macro source rebuilds its execution and drops the old one', () => {
+  const previews = [];
+  const tool = {
+    name: 'artifact',
+    inline: true,
+    stripFromDisplay: true,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args) {
+      previews.push(args.content);
+      return { content: '', display: '', data: { content: args.content } };
+    },
+    execute() {
+      return '';
+    }
+  };
+  const raw = 'Top <artifact>old</artifact> bottom';
+  const start = raw.indexOf('<artifact>');
+  const end = raw.indexOf('</artifact>') + '</artifact>'.length;
+  const message = messageFixture({
+    swipes: [{
+      rounds: [roundFixture({
+        segments: [textSegment(raw, { id: 'seg_t' })],
+        inlineExecutions: [{
+          id: 'ie_old',
+          name: 'artifact',
+          arguments: { content: 'old' },
+          anchor: {
+            start: { segmentId: 'seg_t', offset: start },
+            end: { segmentId: 'seg_t', offset: end }
+          },
+          stripFromDisplay: true,
+          status: 'ok',
+          data: { artifactSkin: 'note-plain' }
+        }]
+      })]
+    }]
+  });
+  const editedText = 'Top <artifact>new</artifact> bottom';
+  assert.equal(projectMessageEditorBlocks(message, { inlineTools: [tool] })[0].text, raw);
+  const result = applyMessageBlockEdit(message, {
+    roundIndex: 0,
+    text: editedText,
+    tools: [tool]
+  });
+  const round = result.message.swipes[0].rounds[0];
+  assert.equal(round.segments[0].raw, editedText);
+  assert.equal(round.inlineExecutions.length, 1);
+  assert.equal(round.inlineExecutions[0].name, 'artifact');
+  assert.deepEqual(round.inlineExecutions[0].arguments, { content: 'new' });
+  assert.deepEqual(round.inlineExecutions[0].data, { content: 'new' });
+  assert.notEqual(round.inlineExecutions[0].id, 'ie_old');
+  assert.deepEqual(result.droppedExecutionIds, ['ie_old']);
+  assert.deepEqual(result.materializedExecutionIds, [round.inlineExecutions[0].id]);
+  assert.deepEqual(previews, ['new']);
+  assert.deepEqual(messageInvariantErrors(result.message), []);
+});

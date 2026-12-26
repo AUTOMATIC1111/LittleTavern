@@ -2,9 +2,11 @@ import { cloneJson } from './primitives.js';
 import { tokenProbability } from './message-schema.js';
 import {
   displayedRoundSegments,
+  editorHiddenIntervals,
   roundHiddenIntervals,
   roundHiddenState,
   stripSegmentText,
+  visibleEditorInlineToolNames,
   visibleOffsetInSegment
 } from './round-text.js';
 
@@ -257,10 +259,11 @@ export function textSegmentBlock(round) {
   };
 }
 
-function projectRoundEditorBlocks(round) {
+function projectRoundEditorBlocks(round, options = {}) {
   const block = textSegmentBlock(round);
   if (!block) return [];
-  const hiddenMap = roundHiddenIntervals(round, 'display');
+  const visibleNames = visibleEditorInlineToolNames(options.inlineTools);
+  const hiddenMap = editorHiddenIntervals(round, visibleNames);
   const text = block.segments
     .map(segment => stripSegmentText(segment.raw || '', hiddenMap.get(segment.id) || []))
     .join('');
@@ -405,12 +408,12 @@ export function alignLogprobTokens(rounds, queue, options = {}) {
   return { assignments, unaligned: false };
 }
 
-export function projectMessageEditorBlocks(message) {
+export function projectMessageEditorBlocks(message, options = {}) {
   const swipe = resolveSwipe(message);
   if (!swipe) return [];
   const blocks = [];
   (Array.isArray(swipe.rounds) ? swipe.rounds : []).forEach((round, roundIndex) => {
-    for (const block of projectRoundEditorBlocks(round)) {
+    for (const block of projectRoundEditorBlocks(round, options)) {
       blocks.push({
         messageId: message.id,
         swipeId: swipe.id,

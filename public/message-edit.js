@@ -1,13 +1,16 @@
 import { cloneJson } from './primitives.js';
 import { createReasoningSegment, createRound, createSwipe } from './message-schema.js';
 import {
+  editorExecutionSource,
   executionAnchorSpans,
   executionStripRanges,
-  stripSegmentText
+  stripSegmentText,
+  visibleEditorInlineToolNames
 } from './round-text.js';
 import { resolveSwipe, textSegmentBlock } from './message-projections.js';
 import { imageIdsInRounds } from './image-references.js';
 import { extensionStateKeysForExecution } from './message-state-keys.js';
+import { materializeRoundInline } from './inline-materialize.js';
 
 function blockLocalData(round) {
   const block = textSegmentBlock(round);
@@ -21,10 +24,11 @@ function blockLocalData(round) {
   return { block, segmentStarts, raw };
 }
 
-function hiddenChunksInBlock(round, data) {
+function hiddenChunksInBlock(round, data, visibleNames) {
   const blockSegmentIds = new Set(data.block.segmentIds);
   const chunks = [];
-  for (const range of executionStripRanges(round, 'display')) {
+  const executions = editorExecutionSource(round, visibleNames);
+  for (const range of executionStripRanges(round, 'display', executions)) {
     if (!blockSegmentIds.has(range.segmentId)) continue;
     const base = data.segmentStarts.get(range.segmentId);
     if (base === undefined) continue;
@@ -268,6 +272,24 @@ function executionTouchesBlock(execution, data, chunks) {
   return points.some(point => point && data.segmentStarts.has(point.segmentId));
 }
 
+function blockOffset(data, point) {
+  const base = data.segmentStarts.get(point?.segmentId);
+  if (base === undefined || !Number.isInteger(point?.offset)) return null;
+  return base + point.offset;
+}
+
+function executionSourcePreserved(execution, data, mapping) {
+  const startPoint = execution.supersededSpan?.start || execution.anchor?.start;
+  const endPoint = execution.anchor?.end;
+  const oldStart = blockOffset(data, startPoint);
+  const oldEnd = blockOffset(data, endPoint);
+  if (oldStart === null || oldEnd === null || oldEnd <= oldStart) return false;
+  const newStart = mapRawOffset(mapping.pieces, oldStart, 'start');
+  const newEnd = mapRawOffset(mapping.pieces, oldEnd, 'end');
+  if (newStart === null || newEnd === null || newEnd <= newStart) return false;
+  return mapping.newRaw.slice(newStart, newEnd) === data.raw.slice(oldStart, oldEnd);
+}
+
 function remapExecution(execution, data, pieces, entries) {
   const start = mapPointThroughBlock(execution.anchor?.start, 'start', data, pieces, entries);
   const end = mapPointThroughBlock(execution.anchor?.end, 'end', data, pieces, entries);
@@ -370,7 +392,8 @@ function stripExecutionSpans(round, droppedExecutions, keepSegmentIds, rangeRoun
 
 function applyRoundBlockEdit(round, editedText, options = {}) {
   const data = blockLocalData(round);
-  const chunks = hiddenChunksInBlock(round, data);
+  const visibleNames = visibleEditorInlineToolNames(options.tools);
+  const chunks = hiddenChunksInBlock(round, data, visibleNames);
   const built = buildVisibleBlock(data.raw, chunks);
   const newVisible = String(editedText ?? '');
   const map = diffMap(built.visible, newVisible);
@@ -425,6 +448,10 @@ function applyRoundBlockEdit(round, editedText, options = {}) {
       if (excluded.has(execution.id)) continue;
       if (!executionTouchesBlock(execution, data, chunks)) {
         surviving.push(execution);
+        continue;
+      }
+      if (visibleNames.has(execution.name) && !executionSourcePreserved(execution, data, mapping)) {
+        excluded.add(execution.id);
         continue;
       }
       const remapped = remapExecution(execution, data, mapping.pieces, assigned.entries);
@@ -545,9 +572,15 @@ function applyRoundBlockEdit(round, editedText, options = {}) {
 
   let droppedExecutions = (round.inlineExecutions || []).filter(execution => droppedIds.has(execution.id));
   if (droppedExecutions.length > 0) {
-    const stripped = stripExecutionSpans(nextRound, droppedExecutions, replacementIds, round);
-    nextRound = stripped.round;
-    droppedExecutions = stripped.droppedExecutions;
+    const visibleDropped = droppedExecutions.filter(execution => visibleNames.has(execution.name));
+    const hiddenDropped = droppedExecutions.filter(execution => !visibleNames.has(execution.name));
+    if (hiddenDropped.length > 0) {
+      const stripped = stripExecutionSpans(nextRound, hiddenDropped, replacementIds, round);
+      nextRound = stripped.round;
+      droppedExecutions = [...visibleDropped, ...stripped.droppedExecutions];
+    } else {
+      droppedExecutions = visibleDropped;
+    }
   }
   const orphanedImageIds = [...new Set(droppedExecutions.flatMap(execution => (
     Array.isArray(execution.imageIds) ? execution.imageIds : []
@@ -711,8 +744,12 @@ function applySwipeBlockEdit(swipe, edit = {}) {
     newSegmentId,
     usedIds
   });
-  source.rounds[roundIndex] = result.round;
-  updateContinueFrom(source, roundIndex, block, previousSegmentCount - result.round.segments.length);
+  for (const segment of result.round.segments) usedIds.add(segment.id);
+  for (const execution of result.round.inlineExecutions || []) usedIds.add(execution.id);
+  const materialized = materializeRoundInline(result.round, edit.tools, usedIds);
+  const nextRound = materialized.round;
+  source.rounds[roundIndex] = nextRound;
+  updateContinueFrom(source, roundIndex, block, previousSegmentCount - nextRound.segments.length);
   const droppedExtensionKeys = new Set();
   for (const execution of result.droppedExecutions || []) {
     for (const key of extensionStateKeysForExecution(execution.name)) droppedExtensionKeys.add(key);
@@ -729,7 +766,8 @@ function applySwipeBlockEdit(swipe, edit = {}) {
     swipe: createSwipe(nextSwipe),
     removedImageIds: pruned.removedImageIds,
     droppedExecutionIds: result.droppedExecutionIds,
-    newSegmentId: result.newSegmentId
+    newSegmentId: result.newSegmentId,
+    materializedExecutionIds: materialized.added.map(execution => execution.id)
   };
 }
 
@@ -744,6 +782,7 @@ export function applyMessageBlockEdit(message, edit = {}) {
     },
     removedImageIds: result.removedImageIds,
     droppedExecutionIds: result.droppedExecutionIds,
-    newSegmentId: result.newSegmentId
+    newSegmentId: result.newSegmentId,
+    materializedExecutionIds: result.materializedExecutionIds
   };
 }

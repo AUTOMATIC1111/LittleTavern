@@ -1,4 +1,4 @@
-import { normalizeToolOutput } from './chat-messages.js';
+import { normalizeToolOutput } from './tool-output.js';
 import { parameterEntries, scanInlineTags } from './inline-parser.js';
 
 function exampleValue(schema) {

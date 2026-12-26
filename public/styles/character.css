@@ -519,6 +519,11 @@
   cursor: text;
 }
 
+.greeting-preview-tool {
+  max-width: 100%;
+  pointer-events: none;
+}
+
 .greeting-edit-input {
   display: block;
   width: 100%;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
+import { registerTool } from '../public/extension-core/tools.js';
 
 function prepareGreeting(app, greeting) {
   app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
@@ -59,6 +60,79 @@ test('keeps a literal non-character speaker in the greeting preview', async () =
     assert.equal(segments[0].user, false);
     assert.equal(segments[0].avatarUrl, null);
   } finally {
+    await harness.dispose();
+  }
+});
+
+test('renders visible inline macros in greeting previews and hides hidden tools', async () => {
+  const harness = createAppHarness({ mount: false });
+  const stampComponent = {
+    props: ['part', 'preview'],
+    template: '<div class="stamp-preview">{{ part.display }}</div>'
+  };
+  let executed = 0;
+  const unregisterStamp = registerTool({
+    id: 'stamp',
+    name: 'stamp',
+    inline: true,
+    description: 'Stamp a preview label.',
+    component: stampComponent,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args, part) {
+      return {
+        display: `Stamp ${args.content}`,
+        data: { content: args.content, callId: part.callId }
+      };
+    },
+    execute() {
+      executed += 1;
+      return '';
+    }
+  });
+  const unregisterHidden = registerTool({
+    id: 'hidden-note',
+    name: 'hidden-note',
+    inline: true,
+    hidden: true,
+    description: 'Hidden preview tool.',
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args) {
+      return { display: args.content };
+    },
+    execute() {
+      return '';
+    }
+  });
+  try {
+    const app = harness.app;
+    prepareGreeting(app, 'Before <stamp>hello</stamp> <hidden-note>secret</hidden-note>after.');
+    const segments = app.greetingPreviewSegments;
+    assert.equal(segments.length, 1);
+    assert.deepEqual(segments[0].parts.map(part => part.type), ['text', 'tool', 'text']);
+    const tool = segments[0].parts[1];
+    assert.equal(tool.name, 'stamp');
+    assert.equal(tool.inline, true);
+    assert.deepEqual(JSON.parse(tool.arguments), { content: 'hello' });
+    assert.equal(tool.display, 'Stamp hello');
+    assert.deepEqual(tool.data, { content: 'hello', callId: tool.callId });
+    assert.ok(app.greetingPreviewToolBody(tool));
+    assert.doesNotMatch(segments[0].html, /hidden-note|secret|<stamp/);
+    assert.match(segments[0].html, /Before/);
+    assert.match(segments[0].html, /after\./);
+    assert.equal(executed, 0);
+  } finally {
+    unregisterHidden();
+    unregisterStamp();
     await harness.dispose();
   }
 });

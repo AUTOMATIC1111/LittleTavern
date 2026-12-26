@@ -4,6 +4,7 @@ import { normalizeAvatarCrop } from '../avatar-crop.js';
 import { collectMessageImages, withGreetingSwipes, withGroupGreetingSwipes } from '../chat-messages.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
+import { withMaterializedInlineMacros } from '../inline-materialize.js';
 import { takePrefetchedCard, takePrefetchedChat } from '../chat-prefetch.js';
 
 export async function performSelectCharacter(app, character, openFirst = false, options = {}) {
@@ -138,7 +139,7 @@ export async function performStartNewChat(app) {
     app.chatWarnings = [];
     app.savedMessages = null;
     app.messages = available.length > 0
-      ? [createCanonicalGreetingMessage(card.name, available, { id: app.selectedCharacter.id, name: card.name })]
+      ? [createCanonicalGreetingMessage(card.name, available, { id: app.selectedCharacter.id, name: card.name }, { inlineTools: app.inlineTools })]
       : [];
     app.persistedImages = new Map();
     app.serverImages = new Set();
@@ -222,17 +223,19 @@ export async function performOpenChat(app, chat) {
     app.resetGenerationState();
     try {
       if (app.isGroupChat) {
-        const migrated = withGroupGreetingSwipes(app.messages, app.groupGreetingSources());
+        const migrated = withGroupGreetingSwipes(app.messages, app.groupGreetingSources(), { inlineTools: app.inlineTools });
         if (migrated) app.messages = migrated;
       } else if (cardPromise) {
         const card = await cardPromise;
         if (card && card.id === cardCharacterId) {
           app.characterCard = card;
-          const migrated = withGreetingSwipes(app.messages, card);
+          const migrated = withGreetingSwipes(app.messages, card, { inlineTools: app.inlineTools });
           if (migrated) app.messages = migrated;
         }
       }
     } catch {}
+    const materialized = withMaterializedInlineMacros(app.messages, app.inlineTools);
+    if (materialized) app.messages = materialized;
     emitExtensionEvent('chatOpened', {
       chat: app.chatInfo(),
       messages: app.messages.slice()
@@ -292,6 +295,8 @@ export async function performOpenArchivedChat(app, chat) {
     app.chatWarnings = data.warnings || [];
     app.resetGenerationState();
     await app.loadGroupChats(data.header);
+    const materialized = withMaterializedInlineMacros(app.messages, app.inlineTools);
+    if (materialized) app.messages = materialized;
     app.persistedImages = collectMessageImages(app.messages);
     app.serverImages = new Set(app.persistedImages.keys());
     if (app.persistedImages.size > 0) app.ensureVisionSupport();

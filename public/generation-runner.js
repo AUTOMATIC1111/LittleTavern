@@ -1,4 +1,5 @@
-import { mergeNumericObjects, mergeTimings, normalizeToolOutput } from './chat-messages.js';
+import { mergeNumericObjects, mergeTimings } from './chat-messages.js';
+import { normalizeToolOutput } from './tool-output.js';
 import { InlineToolRunner } from './inline-tools.js';
 import { applyPromptProgress, resetPromptProgress } from './prompt-progress.js';
 

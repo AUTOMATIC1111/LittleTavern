@@ -3,6 +3,8 @@ import { activeSwipeOf, swipeRawText } from './message-view.js';
 import { deepEqual, isPlainObject } from './primitives.js';
 import { createMessage, createSwipe, createTextSegment, isCanonicalMessage } from './message-schema.js';
 
+export { normalizeToolOutput } from './tool-output.js';
+
 let localIdSequence = 0;
 
 export function nextLocalId(prefix = 'id') {
@@ -347,56 +349,14 @@ export function mergeTimings(current, next) {
   return result;
 }
 
-function normalizeToolImages(value) {
-  if (!Array.isArray(value)) return [];
-  const images = [];
-  for (const image of value) {
-    if (!isPlainObjectValue(image)) continue;
-    if (typeof image.base64 !== 'string' || !image.base64) continue;
-    const item = {
-      base64: image.base64,
-      mime: typeof image.mime === 'string' && image.mime ? image.mime : 'image/png',
-      width: Number.isInteger(image.width) ? image.width : null,
-      height: Number.isInteger(image.height) ? image.height : null
-    };
-    if (typeof image.prompt === 'string' && image.prompt.trim()) item.prompt = image.prompt.trim();
-    if (typeof image.profile === 'string' && image.profile.trim()) item.profile = image.profile.trim();
-    images.push(item);
-  }
-  return images;
-}
-
-export function normalizeToolOutput(output) {
-  if (typeof output === 'string') {
-    return { content: output, display: output, error: '', data: null, images: [] };
-  }
-  if (!isPlainObjectValue(output)) {
-    const text = output === undefined || output === null ? '' : String(output);
-    return { content: text, display: text, error: '', data: null, images: [] };
-  }
-  const content = typeof output.content === 'string'
-    ? output.content
-    : (output.content === undefined || output.content === null ? '' : JSON.stringify(output.content));
-  const display = typeof output.display === 'string' ? output.display : content;
-  const error = typeof output.error === 'string' ? output.error : '';
-  const data = isPlainObjectValue(output.data) ? JSON.parse(JSON.stringify(output.data)) : null;
-  const images = normalizeToolImages(output.images);
-  return {
-    content: content || (error ? `Error: ${error}` : ''),
-    display: display || content || error,
-    error,
-    data,
-    images
-  };
-}
-
-function canonicalGreetingSwipe(message, text, speaker, id, createdAt) {
+function canonicalGreetingSwipe(message, text, speaker, id, createdAt, inlineTools = null) {
   const normalizedSpeaker = normalizeGreetingSpeaker(speaker, activeSwipeOf(message)?.speaker || (message.name ? { name: message.name } : null));
   return createGreetingSwipe(text, {
     id,
     speaker: normalizedSpeaker,
     createdAt: createdAt || message.createdAt,
-    segmentId: `${id}_seg_1`
+    segmentId: `${id}_seg_1`,
+    ...(inlineTools ? { inlineTools } : {})
   });
 }
 
@@ -405,12 +365,12 @@ function isPlainGreetingMessage(message) {
   const active = activeSwipeOf(message);
   if (Array.isArray(active?.rounds) && active.rounds.length > 1) return false;
   if (active && Array.isArray(active.rounds) && active.rounds.some(round => (
-    (round.tools || []).length || (round.inlineExecutions || []).length
+    (round.tools || []).length || (round.inlineExecutions || []).some(execution => !String(execution.id || '').startsWith('ie_edited_'))
   ))) return false;
   return !active?.generation && !active?.continueFrom && !active?.parent;
 }
 
-export function withGreetingSwipes(messages, card) {
+export function withGreetingSwipes(messages, card, options = {}) {
   if (messages.length !== 1) return null;
   const message = messages[0];
   if (!isPlainGreetingMessage(message)) return null;
@@ -423,7 +383,7 @@ export function withGreetingSwipes(messages, card) {
   for (const greeting of available) {
     if (existing.includes(greeting)) continue;
     const id = nextGreetingSwipeId(usedIds, 'sw_greeting', nextSwipes.length + 1);
-    nextSwipes.push(canonicalGreetingSwipe(message, greeting, null, id, message.createdAt));
+    nextSwipes.push(canonicalGreetingSwipe(message, greeting, null, id, message.createdAt, options.inlineTools));
     existing.push(greeting);
     added = true;
   }
@@ -438,7 +398,7 @@ function greetingSwipeWithSpeaker(swipe, speaker) {
   return createSwipe({ ...swipe, speaker: nextSpeaker });
 }
 
-export function withGroupGreetingSwipes(messages, groups) {
+export function withGroupGreetingSwipes(messages, groups, options = {}) {
   if (messages.length !== 1) return null;
   const message = messages[0];
   if (!isPlainGreetingMessage(message)) return null;
@@ -460,7 +420,7 @@ export function withGroupGreetingSwipes(messages, groups) {
     const index = swipes.length;
     const swipe = existingSwipe
       ? greetingSwipeWithSpeaker(existingSwipe, speaker)
-      : canonicalGreetingSwipe(message, value, speaker, nextGreetingSwipeId(usedIds, 'sw_group_greeting'), message.createdAt);
+      : canonicalGreetingSwipe(message, value, speaker, nextGreetingSwipeId(usedIds, 'sw_group_greeting'), message.createdAt, options.inlineTools);
     swipes.push(swipe);
     seen.set(key, index);
     return index;
