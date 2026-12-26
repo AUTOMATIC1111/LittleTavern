@@ -308,6 +308,7 @@ export const shortcutsMethods = {
     const shortcuts = this.uiSettings?.shortcuts || shortcutDefaultBindings(commands);
     const command = commands.find(item => shortcuts[item.id] === binding);
     if (!command) return false;
+    // chat.stop is the one exception so a streaming reply can be stopped while the composer has focus.
     if (isTypingTarget(event.target) && command.id !== 'chat.stop') return false;
     if (command.extensionId) return this.runExtensionShortcut(command, event);
     const available = SHORTCUT_AVAILABLE[command.id];

@@ -12,6 +12,7 @@ import { imageIdsInRounds } from './image-references.js';
 import { extensionStateKeysForExecution } from './message-state-keys.js';
 import { materializeRoundInline } from './inline-materialize.js';
 
+// One editor block per round spans all text segments, including text separated by reasoning; edits are addressed by roundIndex only.
 function blockLocalData(round) {
   const block = textSegmentBlock(round);
   if (!block) throw new Error('Editor block not found');

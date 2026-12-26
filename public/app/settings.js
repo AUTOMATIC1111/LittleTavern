@@ -319,6 +319,7 @@ export const settingsMethods = {
     if (firstError) throw firstError;
   },
   settingsPanelRendered(id) {
+    // While search is active every category stays mounted so its cards register for indexing; only the selected match is shown.
     return this.settingsCategory === id || settingsSearchTokens(this.settingsSearch).length > 0;
   },
   settingsPanelShown(id) {
@@ -448,6 +449,7 @@ export const settingsMethods = {
     if (this.freezeActive === freeze) return;
     this.freezeActive = freeze;
     document.body?.classList.toggle('freeze', freeze);
+    // Let dynamically injected CSS (extension skins and SVG data URLs) swap frozen variants.
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
       window.dispatchEvent(new CustomEvent('tavern:freeze', { detail: { freeze } }));
     }

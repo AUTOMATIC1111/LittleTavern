@@ -1309,6 +1309,7 @@ export const chatMethods = {
       characterName: promptName,
       userName: this.activeUserName
     };
+    // Inline definitions before the chat boundary keep generation mode so every request mode shares the cached prefix.
     const inlineContext = inlineDefinitionsInPrefix(layout)
       ? { ...extensionContext, mode: 'generation' }
       : extensionContext;
@@ -1354,6 +1355,7 @@ export const chatMethods = {
       if (!resolved.text.trim()) continue;
       inlineDefinitions.push({ role: resolved.role, text: resolved.text });
     }
+    // Tool includes and lorebook sources always run in generation mode because they belong to the cached provider prefix.
     const toolContext = {
       mode: 'generation',
       chat: this.chatInfo(),
@@ -1413,6 +1415,7 @@ export const chatMethods = {
       userName: this.activeUserName
     };
     const tailDefinitionContext = { ...layoutContext, mode: blockMode };
+    // Blocks before the chat boundary always evaluate in generation mode, so modes differ only in tail content.
     const prefixDefinitionContext = { ...layoutContext, mode: 'generation' };
     let changed = false;
     const blocks = [];

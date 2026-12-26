@@ -20,6 +20,7 @@
         </div>
       </header>
       <template v-if="activeSettingsCategory">
+        <!-- Each category part owns its v-if/v-show bindings; do not turn them into an else-if chain. -->
         <!-- @include /views/settings/interface.html -->
         <!-- @include /views/settings/account.html -->
         <!-- @include /views/settings/fonts.html -->

@@ -116,6 +116,7 @@
   --dim-row: 0.55;
   --dim-text: 0.7;
   --dim-content: 0.88;
+  /* Keep the delay out of --fade: --fade is computed on :root before body.slow-busy can override --disabled-dim-delay. */
   --fade: opacity 0.1s ease;
   font-size: calc(16px * var(--tavern-font-scale));
 }

@@ -87,6 +87,7 @@ export default {
     const stop = mergedStop(request);
     if (stop.length > 0) body.stop = stop;
     else delete body.stop;
+    // vLLM completions default max_tokens to 16 and omit usage unless stream_options asks for it.
     if (body.max_tokens === undefined) body.max_tokens = DEFAULT_MAX_TOKENS;
     body.stream_options = { include_usage: true };
     if (request.logprobs > 0) body.logprobs = Math.min(20, Math.max(1, Math.floor(request.logprobs)));

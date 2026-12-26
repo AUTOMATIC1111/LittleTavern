@@ -391,6 +391,7 @@ function applyImageDimensions(tag, attributes, options) {
 
 function sanitizeTag(openTag, options) {
   const { tag, name, attributes, selfClosing, raw } = openTag;
+  // Drop sets come before the allowlist; unknown tags escape as raw text so prose like x<y keeps its angle brackets.
   if (DROP_TAGS.has(tag)) return '';
   if (!options.images && MEDIA_TAGS.has(tag)) return '';
   if (!allowedTag(tag, options)) return escapeText(raw || `<${name}>`);
@@ -404,6 +405,7 @@ function sanitizeTag(openTag, options) {
 
 function closingTag(name, tag, options, raw) {
   const source = raw || `</${name}>`;
+  // Escape the original raw closing tag so case and spacing stay intact when an unknown tag is shown as text.
   if (DROP_TAGS.has(tag) || VOID_TAGS.has(tag)) return '';
   if (tag === 'style' && !options.styles) return '';
   if (DROP_CONTENT_TAGS.has(tag) && !(options.svg && tag === 'title')) return '';

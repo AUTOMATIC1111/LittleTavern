@@ -83,6 +83,7 @@ export function currentEngine() {
   return engine;
 }
 
+// Firefox compiles this engine's WebGPU shaders in about 80 seconds on every load, so auto stays on CPU there.
 export function resolvedDevice(requested) {
   if (requested !== 'auto') return requested;
   const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent || '';

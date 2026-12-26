@@ -173,6 +173,7 @@ function sanitizeToolName(value) {
 }
 
 function uniqueToolName(rawName, serverId, used) {
+  // Prefix is unconditional: extension setups run concurrently and a bare tool name can collide with built-ins.
   const base = sanitizeToolName(rawName);
   const prefix = sanitizeToolName(serverId).replace(/-/g, '_');
   let candidate = `${prefix}_${base}`.slice(0, 64);

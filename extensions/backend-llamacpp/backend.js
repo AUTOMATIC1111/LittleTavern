@@ -161,13 +161,16 @@ function prepareRequest({ config, body, prefill }) {
   const field = PREFILL_FIELDS[prefill];
   if (field) {
     body.continue_final_message = field;
+    // Server default add_generation_prompt is true; continue_final_message requires pairing it with false.
     body.add_generation_prompt = false;
   }
+  // return_progress rides on empty stream chunks as prompt_progress; users can still turn it off via extra parameters.
   if (body.stream && body.return_progress === undefined) body.return_progress = true;
   if (config.options?.allowToolsLogprobs === true) return;
 
   const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
   const hasLogprobs = body.logprobs !== undefined || body.top_logprobs !== undefined;
+  // llama.cpp rejects requests that combine tools with logprobs, so strip logprobs unless the option overrides it.
   if (!hasTools || !hasLogprobs) return;
 
   delete body.logprobs;

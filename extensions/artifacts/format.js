@@ -285,6 +285,7 @@ export function createArtifactResolver(objects, skins, tagSynonyms = {}) {
     return requested;
   }
 
+  // Purely tag-weighted: a type-prefix bonus made tag-rich hub skins swallow unrelated requests; seed only breaks ties.
   function skinScore(entry, skin, requested) {
     let score = 0;
     for (const token of requested) {

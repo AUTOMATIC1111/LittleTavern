@@ -14,6 +14,7 @@ function prepareRequest({ body, prefill }) {
   const field = PREFILL_FIELDS[prefill];
   if (field) {
     body.continue_final_message = field;
+    // TabbyAPI returns HTTP 422 when continue_final_message is sent without add_generation_prompt false.
     body.add_generation_prompt = false;
   }
   if (body.stream && body.return_progress === undefined) body.return_progress = true;

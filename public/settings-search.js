@@ -8,6 +8,7 @@ export const settingsSearchState = reactive({
 export const settingsSearchItems = reactive([]);
 
 const TEXT_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
+// Skip pin titles and aria labels; otherwise every setting card would match "pin".
 const SKIPPED_ATTRIBUTE_ANCESTOR = '.quick-pin';
 
 export function normalizeSettingsSearch(value) {

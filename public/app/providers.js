@@ -79,6 +79,7 @@ export const providersMethods = {
   },
   async ensureVisionSupport() {
     if (this.visionSupportLoaded) return this.visionSupported;
+    // Share one in-flight request: composer uploads and chat opens start it without awaiting, and prompt assembly awaits the same promise.
     const pending = visionSupportRequests.get(this);
     if (pending) return pending;
     const request = httpApi.visionSupport('chat')
@@ -97,6 +98,7 @@ export const providersMethods = {
     return request;
   },
   resetVisionSupport() {
+    // Drop the shared promise so an older response cannot overwrite a newer route check.
     visionSupportRequests.delete(this);
     this.visionSupported = false;
     this.visionSupportLoaded = false;

@@ -141,6 +141,7 @@ export function createScrollIntent() {
       if (distance <= BOTTOM_THRESHOLD) return 'follow';
       const movedUp = oldTop !== null && top < oldTop - 0.5;
       const heightChanged = oldHeight !== null && oldHeight !== height;
+      // Treat an upward jump that also changes height as a layout shift; mark unfollow only after recent scroll-up input or an upward jump with unchanged height.
       if (movedUp && (time() - lastUpInputAt <= UP_INPUT_WINDOW || !heightChanged)) return 'unfollow';
       return 'ignore';
     }

@@ -81,6 +81,7 @@ export function createSettingsController(options = {}) {
   const initial = cloneValue(options.initial && typeof options.initial === 'object' ? options.initial : {});
   const normalizedInitial = normalize(cloneValue(initial));
   const applied = reactive(cloneValue(normalizedInitial));
+  // Keep the draft identity stable; consumers hold this reference, so contents are replaced in place.
   const draft = reactive(cloneValue(normalizedInitial));
   const baseline = shallowRef(cloneValue(normalizedInitial));
 
@@ -99,6 +100,7 @@ export function createSettingsController(options = {}) {
     return run;
   }
 
+  // Runs after every successful persist, including single-path commits; side effects belong here.
   function notifyApply(value, previous) {
     if (!applyHook) return;
     try {
@@ -125,6 +127,7 @@ export function createSettingsController(options = {}) {
     const parts = pathParts(path);
     if (!parts) return false;
     const field = fieldFor(path);
+    // Build from applied, not draft: a path commit must never persist other staged edits.
     const next = cloneValue(applied);
     if (field) {
       const coerced = coerceFieldValue(field, valueAtPath(draft, path));
@@ -143,6 +146,7 @@ export function createSettingsController(options = {}) {
     replaceObjectContents(applied, value);
     baseline.value = cloneValue(value);
     const current = hasAtPath(draft, parts) ? valueAtPath(draft, path) : undefined;
+    // Leave a newer edit made during the save staged instead of overwriting it.
     if (valuesEqual(current, staged)) {
       const committed = valueAtPath(value, path);
       if (committed === undefined) deleteAtPath(draft, parts);
@@ -225,6 +229,7 @@ export function createSettingsController(options = {}) {
         entry = { path, promise, resolve, reject, timer: null };
         promise.catch(() => {});
       }
+      // Do not unref this timer: Node 18 and 22 test runners treat an awaited debounce as pending when the event loop empties.
       entry.timer = setTimeout(() => {
         if (timers.get(key) === entry) timers.delete(key);
         commitPath(path).then(

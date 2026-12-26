@@ -173,6 +173,7 @@ class CanonicalGeneration {
     return segment;
   }
 
+  // Non-text events flush the buffered prefix so it is not dropped when the stream switches segment types.
   flushRepeatBuffer() {
     if (!this.repeatPending || !this.repeatBuffer) return null;
     const pending = this.repeatBuffer;
@@ -183,6 +184,7 @@ class CanonicalGeneration {
 
   appendText(text) {
     if (typeof text !== 'string' || !text) return '';
+    // A continuation may replay the materialized base prefix first; buffer matching candidates and drop them, flushing as soon as the text diverges.
     if (this.repeatPending) {
       this.repeatBuffer += text;
       const matched = this.repeatCandidates.find(candidate => this.repeatBuffer.startsWith(candidate));

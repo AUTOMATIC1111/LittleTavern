@@ -385,6 +385,7 @@ export function createComponent(api, settings = null) {
         const values = this.settingsValues;
         const maxRounds = Math.max(1, Math.floor(Number(values.maxToolRounds) || 1));
         const promptKey = this.promptSettingsKey;
+        // Settings changed, so discard the cached system prompt; the next request rebuilds it and later requests reuse the new prefix.
         if (this.prompt && this.promptSettings !== promptKey) {
           this.prompt = '';
           this.promptSettings = '';
@@ -420,6 +421,7 @@ export function createComponent(api, settings = null) {
           }
         };
         const runReadyTool = call => {
+          // Run the tool mid-stream once its arguments parse, instead of waiting for the response to finish.
           if (call.executed || !call.name) return;
           const raw = call.arguments.trim();
           if (!raw) return;
@@ -443,6 +445,7 @@ export function createComponent(api, settings = null) {
             let roundText = '';
             let roundReasoning = '';
             if (!this.prompt) {
+              // Freeze the system prompt for the whole conversation so the request prefix stays byte identical across rounds and turns.
               this.prompt = systemPrompt(this.workspace(), { avatar, extraInstructions: values.extraInstructions });
               this.promptSettings = promptKey;
             }
@@ -522,6 +525,7 @@ export function createComponent(api, settings = null) {
                 }
               });
             } catch (error) {
+              // Commit already executed calls on abort or error so the turn still explains its edits; unexecuted calls are dropped.
               commitExecuted();
               throw error;
             }

@@ -352,6 +352,7 @@ export function shortcutDefaultBindings(commands = SHORTCUT_COMMANDS) {
   return Object.fromEntries(commands.map(command => [command.id, command.defaultBinding]));
 }
 
+// Curated per platform because no browser API reports whether preventDefault will be honored.
 function reserved(binding, reason) {
   return { binding, reason };
 }
@@ -423,6 +424,7 @@ const MAC_RESERVED = [
   reserved('mod+bracketright', 'Navigates browser history'),
   reserved('mod+shift+bracketleft', 'Switches browser tabs'),
   reserved('mod+shift+bracketright', 'Switches browser tabs'),
+  // macOS Cmd+Shift+3, 4, and 5 are system screenshots; navigation defaults use mod+alt+digit instead.
   reserved('mod+shift+digit3', 'Takes a screenshot'),
   reserved('mod+shift+digit4', 'Takes a screenshot'),
   reserved('mod+shift+digit5', 'Takes a screenshot'),
@@ -520,6 +522,7 @@ export function parseBinding(text, platform = detectPlatform()) {
 }
 
 function eventKeyToken(event) {
+  // Digits use event.code so Shift+digit works where it prints punctuation; letters use event.key so layouts bind the printed key.
   const code = String(event.code || '');
   const digitCode = /^(?:Digit|Numpad)([0-9])$/.exec(code);
   if (digitCode) return `digit${digitCode[1]}`;
@@ -576,6 +579,7 @@ export function formatBindingText(binding, platform = detectPlatform()) {
   return formatBindingParts(binding, platform).join('+');
 }
 
+// The page still receives keydown for most reserved combinations, so callers like the recorder must refuse them themselves.
 export function reservedReason(binding, platform = detectPlatform()) {
   const canonical = parseBinding(binding, platform);
   if (!canonical) return '';

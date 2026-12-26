@@ -42,6 +42,7 @@ export default {
       if (this.recording) return;
       this.notice = '';
       this.recording = true;
+      // Capture phase runs before the app's window shortcut handler so the recorder claims the key first.
       window.addEventListener('keydown', this.onCapture, true);
       window.addEventListener('pointerdown', this.onPointerDown, true);
       this.$nextTick(() => this.$refs.button?.focus?.());

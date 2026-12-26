@@ -1,3 +1,4 @@
+/* Import order is the cascade. Do not alphabetize or regroup, and keep freeze.css last. */
 @import url('./base.css');
 @import url('./icons.css');
 @import url('./controls.css');

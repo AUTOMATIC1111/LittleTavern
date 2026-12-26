@@ -266,6 +266,7 @@ const activeControllers = new Set();
 const loginFailures = new Map();
 
 function requestHostAllowed(request) {
+  // Loopback binds reject non-loopback Host and mismatched Origin headers; LAN binds skip this and rely on profile passwords.
   if (!LOOPBACK_BIND) return true;
   const hostHeader = typeof request.headers.host === 'string' ? request.headers.host : '';
   let hostUrl;
@@ -1657,6 +1658,7 @@ async function handleApi(request, response, pathname) {
       }
     }
     const providedPassword = typeof body?.password === 'string' ? body.password : null;
+    // Reserve the same rate budget and run dummy scrypt for unknown names so probes cannot bypass timing or lockout.
     if (!record) {
       const key = loginRateKey(request, fallbackLoginKey);
       const remaining = reserveLoginAttempt(key);

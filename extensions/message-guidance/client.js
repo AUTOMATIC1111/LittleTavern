@@ -142,6 +142,7 @@ export async function setup(api, extension) {
       clear();
       return;
     }
+    // When a user turn follows the target assistant message, render the field inside that assistant message so the virtualized list measures its height.
     const inline = lastIndex > index;
     const key = messageKey(message, index);
     const nextVisibilityKey = visibilityKey(message, index);

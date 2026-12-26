@@ -140,6 +140,7 @@
 }
 
 .settings-options > :is(.ui-card, .option-card).settings-search-match {
+  /* Inset line only: the class toggles per keystroke and borders or margins would shift the layout. */
   box-shadow: inset 3px 0 0 var(--search-match);
 }
 

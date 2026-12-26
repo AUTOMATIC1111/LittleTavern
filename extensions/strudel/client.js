@@ -1752,6 +1752,7 @@ export async function setup(api, extension) {
         const code = this.$refs.code;
         const mirror = this.$refs.overlayMirror;
         if (!code || !mirror) return;
+        // Translate the mirror instead of setting scrollTop: a textarea reserves an extra line, so its scroll range is taller.
         mirror.style.transform = `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`;
       },
       startHighlighting(slot) {

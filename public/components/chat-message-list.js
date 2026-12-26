@@ -7,6 +7,7 @@ const MIN_MOUNTED_HEIGHT = 20000;
 const OVERSCAN = 1000;
 const MIN_VIEWPORT = 320;
 
+// Observer-driven writes are deferred to animation frames; writing spacers or scroll positions inside ResizeObserver callbacks triggers loop errors.
 function nextFrame(callback) {
   return typeof requestAnimationFrame === 'function'
     ? requestAnimationFrame(callback)
@@ -154,6 +155,7 @@ export default {
       if (!this.scroller) return;
       const width = this.scroller.clientWidth;
       const height = this.scroller.clientHeight;
+      // Hidden tabs report zero sizes; ignore them so measurements survive tab switches.
       if (width <= 0 || height <= 0) return;
       if (this.layoutChangePending) {
         this.layoutChangePending = false;
@@ -190,6 +192,7 @@ export default {
       });
     },
     shouldPinBottom() {
+      // Trust follow alone and do not recheck scroll position: growth raises scrollHeight before the observer runs, so a bottom gap would look like unfollow.
       return this.follow && !this.revealing && !Number.isInteger(this.editAnchorIndex);
     },
     viewportHeight() {
@@ -223,6 +226,7 @@ export default {
           const carried = sameLength && previous.measured[index] ? previous.heights[index] : null;
           heights.push(carried !== null ? carried : Math.max(90, Math.min(20000, base * factor)));
           measured.push(false);
+          // A reused mounted article can keep its old size, so ResizeObserver alone would leave the stale estimate.
           if (!reset && this.elementByIndex.has(index)) remeasureMounted = true;
         }
       }
@@ -414,6 +418,7 @@ export default {
       });
     },
     recalculateEstimates() {
+      // Changing estimates above an edit anchor would move the message being edited.
       if (Number.isInteger(this.editAnchorIndex)) return;
       let baseTotal = 0;
       let measuredTotal = 0;
@@ -445,6 +450,7 @@ export default {
       const pin = this.shouldPinBottom();
       const anchorIndex = pin ? null : this.viewportAnchorIndex();
       const aboveChanged = anchorIndex !== null && updates.some(([index]) => index < anchorIndex);
+      // When every message above the viewport is measured, an offsets delta avoids reading layout during the correction.
       const offsetAnchor = aboveChanged
         && !Number.isInteger(this.editAnchorIndex)
         && !this.scrollerHasFocus()
@@ -546,6 +552,7 @@ export default {
     },
     setWindowForOffset(scrollTop, keepIndex = null) {
       const viewport = this.viewportHeight();
+      // Cap the extra mounted messages when messages are tall; raising this limit or minMountedMessages requires re-measuring heavy chats.
       const maxHeight = Math.max(MIN_MOUNTED_HEIGHT, this.minMountedMessages * AVG_MESSAGE_HEIGHT);
       const window = findWindow(this.model.offsets, scrollTop, viewport, OVERSCAN, this.minMountedMessages, maxHeight);
       let start = window.start;

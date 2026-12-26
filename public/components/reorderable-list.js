@@ -1,3 +1,4 @@
+// Keep overdrag inside a horizontal band so dragging into an unrelated column does not reorder.
 const OVERDRAG_X_MARGIN = 120;
 
 export default {
@@ -167,6 +168,7 @@ export default {
         return;
       }
       const from = this.dragIndex;
+      // `to` is the pre-removal insertion slot (0 through items.length); moveItem compensates for the removed item.
       const to = this.dropIndex;
       this.end();
       this.$emit('reorder', { from, to });

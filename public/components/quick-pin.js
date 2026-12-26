@@ -36,6 +36,7 @@ export default {
     }
   },
   template: `
+    <!-- Span with button role: settings fields wrap in labels, so a native button would capture label clicks. -->
     <span
       class="quick-pin"
       role="button"

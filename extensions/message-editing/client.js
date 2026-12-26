@@ -28,6 +28,7 @@ function toolKey(part, partIndex) {
 const editorMeasurements = new WeakMap();
 
 function measureEditorHeight(element, width) {
+  // Measure in a hidden clone: collapsing the live auto-height textarea shrinks the scroller for one layout pass and Chrome clamps scrollTop.
   const clone = element.cloneNode(false);
   clone.value = element.value;
   clone.removeAttribute('id');
@@ -67,6 +68,7 @@ export function sizeEditor(element) {
 export async function setup(api, extension) {
   const state = reactive({
     index: null,
+    // Per-index map: predicates read state.editing[index], so opening one editor re-renders only the affected messages.
     editing: {},
     toolDrafts: {},
     toolErrors: {},
@@ -385,6 +387,7 @@ export async function setup(api, extension) {
     }
     state.saving = true;
     try {
+      // Update, not replace: replace clones every message and makes the virtualizer drop every measured height.
       await api.messages.update(index, nextMessage, { source: 'edit', scroll: false });
       cancelEditing();
       return true;

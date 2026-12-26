@@ -138,6 +138,7 @@ export function speakerMacroName(value) {
   return raw.slice(2, -2).trim().toLowerCase();
 }
 
+// Match {{char}} and {{user}} before macro expansion so a rename or markup in a name cannot flip roles.
 export function resolveTaggedSpeaker(value, options = {}) {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
@@ -261,6 +262,7 @@ export function speakerChain(messages, options = {}) {
       ...options,
       characterSpeaker: messageCharacterSpeaker(message, participants, current)
     });
+    // User speakers stay out of the generation chain; a greeting ending on a user turn does not make the user speak next.
     const characterRefs = refs.filter(ref => ref.user !== true);
     const start = current;
     let local = current;

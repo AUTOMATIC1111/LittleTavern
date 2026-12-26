@@ -2,6 +2,7 @@ import { createResampledImageUrl } from './image-resample.js';
 
 const TARGET_IMAGES = '.avatar:not(.avatar-croppable) img, .character-portrait img';
 const RESIZE_DELAY_MS = 80;
+// Dormant while Electron disables hardware acceleration; the browser's native scaling matches Chrome.
 const RESAMPLING_ENABLED = false;
 const CACHE_LIMIT = 32;
 const MAX_TARGET_SIZE = 2048;

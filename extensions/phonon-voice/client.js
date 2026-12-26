@@ -331,6 +331,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         }
       }
     }).then(tts => {
+      // markRaw: Vue's reactive proxy breaks the library's private fields on a second play.
       state.engine = markRaw(tts);
       state.info = engine.info?.(tts) || null;
       loadedDevice = device;

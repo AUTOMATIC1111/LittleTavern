@@ -1,3 +1,4 @@
+// Roulade is a generated single-file bundle; re-copy it when the Roulade project changes.
 import './roulade.js';
 
 const Roulade = globalThis.Roulade;

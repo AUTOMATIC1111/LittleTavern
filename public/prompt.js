@@ -337,6 +337,7 @@ export function buildPrompt(character, userName, messages, persona, options = {}
   return buildPromptWithSegments(character, userName, messages, persona, options).messages;
 }
 
+// Called lazily when layout reaches the chat or input block: MacroRun is stateful, so precomputing history would change macro order and roll/pick results.
 function createHistoryResolver(character, userName, messages, options, run) {
   const name = character?.name || 'Character';
   return {

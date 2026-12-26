@@ -5,6 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Match Chrome's software rasterization: hardware GPU rasterization samples downscaled avatars with harsher aliasing.
 app.disableHardwareAcceleration();
 app.setAppUserModelId('com.littletavern.desktop');
 

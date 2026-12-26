@@ -33,6 +33,7 @@ export default {
   watch: {
     modelValue(value) {
       const text = String(value ?? '');
+      // Only write when the external value differs, so typing never moves the caret.
       if (this.readText() === text) return;
       this.writeText(text);
     }
@@ -72,6 +73,7 @@ export default {
       const editor = this.$refs.editor;
       if (!editor || editor.childNodes.length === 0) return '';
       if (editor.childNodes.length === 1 && editor.firstChild.nodeName === 'BR') return '';
+      // innerText under white-space: pre-wrap turns Enter blocks and br into newlines and preserves spaces.
       return editor.innerText.replace(/\r\n?/g, '\n');
     },
     writeText(text) {
@@ -97,6 +99,7 @@ export default {
       if (!editor) return;
       editor.focus();
       let inserted = false;
+      // execCommand insertText keeps the native undo stack; the fallback only handles environments without it.
       if (typeof document.execCommand === 'function') {
         inserted = document.execCommand('insertText', false, text);
       }
@@ -124,6 +127,7 @@ export default {
       if (!actions || !spacer) return;
       const width = actions.offsetWidth;
       const height = actions.offsetHeight;
+      // Avoid redundant size writes: changing the spacer can alter wrapping, which can toggle the scrollbar and shift the strip measurement.
       if (width === this.actionWidth && height === this.actionHeight) return;
       this.actionWidth = width;
       this.actionHeight = height;
@@ -134,6 +138,7 @@ export default {
       const scroller = this.$refs.scroller;
       if (!scroller) return;
       const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
+      // The stable gutter keeps content width fixed; expose its width only when it changes to avoid a measurement loop.
       if (scrollbar !== this.scrollbarWidth) {
         this.scrollbarWidth = scrollbar;
         this.$el.style.setProperty('--action-input-scrollbar', `${scrollbar}px`);
@@ -150,6 +155,7 @@ export default {
       if (this.disabled || event.key !== 'Enter') return;
       if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.isComposing || event.keyCode === 229) return;
+      // Enter is emitted, never handled: the parent decides fine-pointer send vs coarse-pointer native newline.
       this.$emit('enter', event);
     },
     onPaste(event) {

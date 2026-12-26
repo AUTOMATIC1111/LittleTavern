@@ -1,3 +1,4 @@
+// Fixed root so renaming the card does not change tool paths mid-chat; these files are projections of the editor draft.
 export const TARGET_ROOT = 'character';
 
 export const CARD_FIELDS = [
@@ -16,6 +17,7 @@ export const CARD_FIELDS = [
 
 const TEXT_FILES = new Map(CARD_FIELDS.map(item => [`${TARGET_ROOT}/${item.file}`, item]));
 const SPECIAL_FILES = new Set([`${TARGET_ROOT}/tags.txt`, `${TARGET_ROOT}/lorebook.json`]);
+// Greetings number from 1 in editor order: 1 is first_mes, 2 is alternate_greetings[0]; deleting shifts the rest up.
 const GREETING_PATTERN = new RegExp(`^${TARGET_ROOT}/greetings/(\\d{1,2})\\.txt$`);
 const GREETING_ZERO = new RegExp(`^${TARGET_ROOT}/greetings/0+\\.txt$`);
 const FIRST_MES_PATH = `${TARGET_ROOT}/first_mes.txt`;

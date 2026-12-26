@@ -95,6 +95,7 @@ export function settingsFields() {
       type: 'integer',
       min: 1,
       max: 100,
+      // softMax keeps manually typed values above max; the slider max is only the slider range.
       softMax: true,
       step: 1,
       tooltip: 'How many tool call rounds one reply may run before it stops.',

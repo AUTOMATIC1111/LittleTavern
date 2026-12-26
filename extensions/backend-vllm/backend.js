@@ -39,6 +39,7 @@ const requestParameters = [
 function prepareRequest({ body, prefill }) {
   if (!prefill) return;
   body.continue_final_message = true;
+  // vLLM defaults add_generation_prompt to true and rejects continue_final_message unless it is false.
   body.add_generation_prompt = false;
 }
 

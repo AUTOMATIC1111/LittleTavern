@@ -36,6 +36,7 @@ function decodeEntities(value) {
     .replace(/&gt;/gi, ' ');
 }
 
+// Kokoro has no hyphen token, so fancy dashes become spaced plain hyphens before streaming.
 export function normalizeDashes(value) {
   return String(value ?? '')
     .replace(/\s*[\u2010-\u2015\u2212\u2E3A\u2E3B\uFE58\uFE63\uFF0D]\s*/g, ' - ')

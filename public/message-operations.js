@@ -146,6 +146,7 @@ function buildStandardPrefix(source, cut, options = {}) {
   let continueFrom;
   let droppedTools = 0;
   if (preserveTools) {
+    // A fresh continuation over a tool round preserves that round and opens a new target round; explicit cuts drop tools.
     prefixRounds.push({
       segments: prefixSegments,
       ...(keptExecutions.length > 0 ? { inlineExecutions: cloneJson(keptExecutions) } : {}),
@@ -268,6 +269,7 @@ export function deleteSwipeAtIndex(message, index) {
   const remaining = message.swipes
     .filter((_, itemIndex) => itemIndex !== index)
     .map(swipe => {
+      // Clear continuation provenance so a surviving swipe becomes a normal swipe instead of redoing a deleted prefix.
       if (swipe.parent?.swipeId !== removedId) return swipe;
       const next = { ...swipe };
       delete next.continueFrom;

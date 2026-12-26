@@ -41,6 +41,7 @@ export const quickSettingsMethods = {
     return saved;
   },
   reorderQuickSettings({ from, to }) {
+    // Reorder by visible entry ids, not pin indices: hidden pins keep their relative place.
     const entries = this.quickSettingEntries;
     const moved = entries[from];
     if (!moved) return;

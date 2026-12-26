@@ -67,6 +67,7 @@ function blockedResult(options, reason) {
   return options.busyResult;
 }
 
+// Flushes wait before the lock is taken so flush handlers that call extension mutation APIs cannot deadlock against the core action.
 function serializedFlush(app, state, options) {
   const previous = state.flushTail;
   let release;
