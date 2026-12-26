@@ -239,7 +239,6 @@ export function createSettingsController(options = {}) {
           }
         );
       }, debounceMs);
-      if (typeof entry.timer.unref === 'function') entry.timer.unref();
       timers.set(key, entry);
       return entry.promise;
     },

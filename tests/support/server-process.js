@@ -73,6 +73,7 @@ export async function spawnServerProcess(options = {}) {
     },
     async stop() {
       if (child.exitCode === null) {
+        child.ref();
         child.kill();
         await exit;
       }
@@ -111,7 +112,12 @@ export function createServerPool(options = {}) {
       return { server, fresh: true };
     }
     if (!shared) {
-      shared = startServer(options);
+      shared = startServer(options).then(server => {
+        server.child.unref();
+        if (typeof server.child.stdout?.unref === 'function') server.child.stdout.unref();
+        if (typeof server.child.stderr?.unref === 'function') server.child.stderr.unref();
+        return server;
+      });
       process.once('exit', killOnExit);
     }
     return { server: await shared, fresh: false };

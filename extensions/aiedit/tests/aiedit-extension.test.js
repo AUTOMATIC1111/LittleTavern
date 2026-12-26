@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { File } from 'node:buffer';
 import { computed, reactive } from 'vue';
 import { createBrowserEnvironment, streamResponse } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';

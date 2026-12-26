@@ -3,23 +3,62 @@ import assert from 'node:assert/strict';
 import { createTimeoutSignal, upstreamErrorMessage } from '../lib/net.js';
 import { readSseData } from '../lib/sse.js';
 
-test('timeout signal resets while data arrives', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+function createFakeTimers() {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  let now = 0;
+  let nextId = 1;
+  const timers = new Map();
+  globalThis.setTimeout = (callback, delay = 0, ...args) => {
+    const id = nextId;
+    nextId += 1;
+    timers.set(id, { id, at: now + Math.max(0, Number(delay) || 0), callback, args });
+    return id;
+  };
+  globalThis.clearTimeout = id => {
+    timers.delete(id);
+  };
+  return {
+    tick(ms) {
+      now += ms;
+      for (;;) {
+        let due = null;
+        for (const timer of timers.values()) {
+          if (timer.at > now) continue;
+          if (!due || timer.at < due.at || (timer.at === due.at && timer.id < due.id)) due = timer;
+        }
+        if (!due) return;
+        timers.delete(due.id);
+        due.callback(...due.args);
+      }
+    },
+    restore() {
+      globalThis.setTimeout = realSetTimeout;
+      globalThis.clearTimeout = realClearTimeout;
+    }
+  };
+}
+
+test('timeout signal resets while data arrives', () => {
+  const timers = createFakeTimers();
   const control = createTimeoutSignal(null, 1000);
+  try {
+    timers.tick(900);
+    control.reset();
+    timers.tick(900);
+    assert.equal(control.signal.aborted, false);
+    assert.equal(control.timedOut(), false);
 
-  t.mock.timers.tick(900);
-  control.reset();
-  t.mock.timers.tick(900);
-  assert.equal(control.signal.aborted, false);
-  assert.equal(control.timedOut(), false);
+    timers.tick(100);
+    assert.equal(control.signal.aborted, true);
+    assert.equal(control.timedOut(), true);
 
-  t.mock.timers.tick(100);
-  assert.equal(control.signal.aborted, true);
-  assert.equal(control.timedOut(), true);
-
-  control.reset();
-  assert.equal(control.timedOut(), true);
-  control.cleanup();
+    control.reset();
+    assert.equal(control.timedOut(), true);
+  } finally {
+    control.cleanup();
+    timers.restore();
+  }
 });
 
 test('timeout signal reports external abort and ignores later resets', () => {
