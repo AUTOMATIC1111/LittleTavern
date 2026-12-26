@@ -73,6 +73,8 @@ async function api(server, pathname, options = {}) {
     status: response.status,
     json,
     text,
+    etag: response.headers.get('etag'),
+    allow: response.headers.get('allow'),
     setCookie,
     cookie: setCookie ? setCookie.split(';')[0] : ''
   };
@@ -140,6 +142,13 @@ test('checks whether requested directories are served', async () => {
       body: { dirs: [publicDir, extensionsDir] }
     });
     assert.equal(badOrigin.status, 403);
+
+    const badOriginMalformed = await api(server, '/api/server/check-dirs', {
+      method: 'POST',
+      headers: { origin: 'http://evil.example', 'content-type': 'application/json' },
+      rawBody: '{"dirs":'
+    });
+    assert.equal(badOriginMalformed.status, 403);
   });
 });
 
@@ -201,6 +210,9 @@ test('requires a user for protected routes', async () => {
     assert.equal(stale.status, 200);
     assert.equal(stale.json.user, null);
     assert.match(stale.setCookie, /Max-Age=0/);
+
+    const invalidExtension = await api(server, '/api/extensions/INVALID_ID');
+    assert.equal(invalidExtension.status, 404);
   });
 });
 
@@ -214,6 +226,15 @@ test('resolves replacement font families for the signed-in user', async () => {
 
     const wrongMethod = await api(server, '/api/fonts/resolve', { cookie: user.cookie });
     assert.equal(wrongMethod.status, 405);
+    assert.equal(wrongMethod.allow, 'POST');
+
+    for (const pathname of ['/api/fonts/refresh', '/api/fonts/clear']) {
+      const unauthorized = await api(server, pathname);
+      assert.equal(unauthorized.status, 401);
+      const forbiddenMethod = await api(server, pathname, { cookie: user.cookie });
+      assert.equal(forbiddenMethod.status, 405);
+      assert.equal(forbiddenMethod.allow, 'POST');
+    }
 
     const empty = await api(server, '/api/fonts/resolve', {
       method: 'POST',
@@ -403,6 +424,9 @@ test('blocks static and extension path traversal', async () => {
     const extensionClient = await rawGet(server, '/extensions/notes/client.js');
     assert.equal(extensionClient.status, 200);
 
+    const extensionEncodedClient = await rawGet(server, '/extensions/notes%2Fclient.js');
+    assert.equal(extensionEncodedClient.status, 200);
+
     const extensionModule = await rawGet(server, '/extensions/aiedit/conversation.js');
     assert.equal(extensionModule.status, 200);
 
@@ -575,6 +599,13 @@ test('lets admins manage profile roles and profile creation', async () => {
       body: { allowNewProfiles: false }
     });
     assert.equal(memberSetting.status, 403);
+    const anonymousAdminWrongMethod = await api(server, '/api/admin/users', { method: 'POST' });
+    assert.equal(anonymousAdminWrongMethod.status, 401);
+    const memberAdminWrongMethod = await api(server, '/api/admin/users', { method: 'POST', cookie: member.cookie });
+    assert.equal(memberAdminWrongMethod.status, 403);
+    const adminWrongMethod = await api(server, '/api/admin/users', { method: 'POST', cookie: admin.cookie });
+    assert.equal(adminWrongMethod.status, 405);
+    assert.equal(adminWrongMethod.allow, 'GET');
 
     const hidden = await api(server, '/api/me/login-visibility', {
       method: 'PUT',
@@ -1022,6 +1053,16 @@ test('lists and saves group chats through the owner, then archives and purges th
     const imagePath = uploaded.json.image.path;
     const ownerImage = await api(server, `/api/characters/${aliceId}${imagePath}`, { cookie: user.cookie });
     assert.equal(ownerImage.status, 200);
+    const cachedImage = await api(server, `/api/characters/${aliceId}${imagePath}`, {
+      cookie: user.cookie,
+      headers: { 'if-none-match': `"other", ${ownerImage.etag}` }
+    });
+    assert.equal(cachedImage.status, 304);
+    const wildcardCachedImage = await api(server, `/api/characters/${aliceId}${imagePath}`, {
+      cookie: user.cookie,
+      headers: { 'if-none-match': '*' }
+    });
+    assert.equal(wildcardCachedImage.status, 304);
     const viewerImage = await api(server, `/api/characters/${bobId}${imagePath}`, { cookie: user.cookie });
     assert.equal(viewerImage.status, 404);
     const deletedImage = await api(server, `/api/characters/${aliceId}${imagePath}`, {
