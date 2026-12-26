@@ -1,4 +1,5 @@
 import SettingsControl from './settings-control.js';
+import { isFieldDisabled } from '../field-descriptors.js';
 import { extensionPinId } from '../settings.js';
 import { settingFieldExplanation } from '../setting-help.js';
 
@@ -39,6 +40,9 @@ export default {
     changed(field) {
       return this.settings.changed(field.path);
     },
+    fieldDisabled(field) {
+      return isFieldDisabled(field, this.settings.draft);
+    },
     value(field) {
       return this.settings.value(field.path);
     },
@@ -70,6 +74,7 @@ export default {
         :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
         :changed="changed(field)"
+        :disabled="fieldDisabled(field)"
         @update:model-value="set(field, $event)"
       ></settings-toggle>
       <settings-field
@@ -81,11 +86,12 @@ export default {
         :keywords="field.keywords || ''"
         :pin="field.canPin !== false"
         :changed="changed(field)"
+        :disabled="fieldDisabled(field)"
       >
         <template #head>
           <component v-if="field.head" :is="field.head"></component>
         </template>
-        <settings-control :field="field" :value="value(field)" :settings="settings" surface="panel" @update:model-value="set(field, $event)"></settings-control>
+        <settings-control :field="field" :value="value(field)" :settings="settings" :disabled="fieldDisabled(field)" surface="panel" @update:model-value="set(field, $event)"></settings-control>
       </settings-field>
     </template>
   `

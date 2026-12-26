@@ -13,7 +13,8 @@ export default {
     settingId: { type: String, default: '' },
     pinLabel: { type: String, default: '' },
     pin: { type: Boolean, default: false },
-    changed: { type: Boolean, default: false }
+    changed: { type: Boolean, default: false },
+    disabled: { type: Boolean, default: false }
   },
   computed: {
     helpMode() {
@@ -27,7 +28,7 @@ export default {
     }
   },
   template: `
-    <component :is="tag" class="ui-card settings-field" :class="{ 'changed-field': changed, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
+    <component :is="tag" class="ui-card settings-field" :class="{ 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
       <component v-if="label || pin || $slots.head" :is="headTag" class="settings-field-head">
         <span v-if="label" class="settings-field-title"><template v-if="explanationText && helpMode === 'question'">{{ labelParts.head }}<span class="setting-help-tail">{{ labelParts.tail }}<setting-help :text="explanationText" :label="label"></setting-help></span></template><template v-else>{{ label }}</template></span>
         <span v-if="pin || $slots.head" class="settings-field-tail">

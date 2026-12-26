@@ -13,6 +13,7 @@ export default {
     field: { type: Object, required: true },
     value: { type: [String, Number, Boolean, Object, Array], default: null },
     settings: { type: Object, default: null },
+    disabled: { type: Boolean, default: false },
     surface: { type: String, default: 'panel' }
   },
   emits: ['update:modelValue'],
@@ -48,18 +49,18 @@ export default {
     }
   },
   template: `
-    <component v-if="control" :is="control" :field="field" :value="value" :settings="settings" @update:model-value="set"></component>
-    <async-select v-else-if="field.loadOptions" :field="field" :value="value" :settings="settings" @update:model-value="set"></async-select>
+    <component v-if="control" :is="control" :field="field" :value="value" :settings="settings" :disabled="disabled" @update:model-value="set"></component>
+    <async-select v-else-if="field.loadOptions" :field="field" :value="value" :settings="settings" :disabled="disabled" @update:model-value="set"></async-select>
     <label v-else-if="field.type === 'boolean'" class="quick-check">
-      <input type="checkbox" :checked="value === true" :aria-label="field.label" @change="setChecked">
+      <input type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="field.label" @change="setChecked">
     </label>
-    <segmented-control v-else-if="field.type === 'enum' && useSegmented" :model-value="value" :options="options" :label="field.label" @update:model-value="set"></segmented-control>
-    <select v-else-if="field.type === 'enum'" :value="value" :aria-label="field.label" @change="setFromEvent">
+    <segmented-control v-else-if="field.type === 'enum' && useSegmented" :model-value="value" :options="options" :label="field.label" :disabled="disabled" @update:model-value="set"></segmented-control>
+    <select v-else-if="field.type === 'enum'" :value="value" :disabled="disabled" :aria-label="field.label" @change="setFromEvent">
       <option v-for="option in options" :key="option.id" :value="option.id">{{ option.label }}</option>
     </select>
-    <slider-input v-else-if="useSlider" :model-value="value" :min="field.min" :max="field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :unit="field.unit || ''" :unit-title="field.unitTitle || ''" :input-label="field.label" @update:model-value="set"></slider-input>
-    <input v-else-if="field.type === 'number' || field.type === 'integer'" type="number" :min="field.min" :max="field.softMax ? undefined : field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :value="value" :aria-label="field.label" @change="setFromEvent">
-    <textarea v-else-if="field.type === 'textarea'" :value="value" :rows="field.rows || 4" :placeholder="field.placeholder || ''" :aria-label="field.label" @input="setFromEvent"></textarea>
-    <input v-else type="text" :value="value" :placeholder="field.placeholder || ''" :aria-label="field.label" @input="setFromEvent">
+    <slider-input v-else-if="useSlider" :model-value="value" :min="field.min" :max="field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :unit="field.unit || ''" :unit-title="field.unitTitle || ''" :input-label="field.label" :disabled="disabled" @update:model-value="set"></slider-input>
+    <input v-else-if="field.type === 'number' || field.type === 'integer'" type="number" :min="field.min" :max="field.softMax ? undefined : field.max" :step="field.step === undefined ? (field.type === 'integer' ? 1 : 'any') : field.step" :value="value" :disabled="disabled" :aria-label="field.label" @change="setFromEvent">
+    <textarea v-else-if="field.type === 'textarea'" :value="value" :rows="field.rows || 4" :placeholder="field.placeholder || ''" :disabled="disabled" :aria-label="field.label" @input="setFromEvent"></textarea>
+    <input v-else type="text" :value="value" :placeholder="field.placeholder || ''" :disabled="disabled" :aria-label="field.label" @input="setFromEvent">
   `
 };

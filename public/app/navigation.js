@@ -5,6 +5,7 @@ import { collectMessageImages, withGreetingSwipes, withGroupGreetingSwipes } fro
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { withMaterializedInlineMacros } from '../inline-materialize.js';
+import { currentLogprobStoragePolicy, trimLogprobMemory } from '../logprob-storage.js';
 import { takePrefetchedCard, takePrefetchedChat } from '../chat-prefetch.js';
 
 export async function performSelectCharacter(app, character, openFirst = false, options = {}) {
@@ -211,7 +212,7 @@ export async function performOpenChat(app, chat) {
     app.chatRevision = data.revision;
     const loadedMessages = Array.isArray(data.messages) ? data.messages : [];
     app.savedMessages = markRaw(loadedMessages.slice());
-    app.messages = loadedMessages.slice();
+    app.messages = trimLogprobMemory(loadedMessages.slice(), currentLogprobStoragePolicy());
     app.toolResultExpanded = {};
     app.draftSpeaker = null;
     await app.loadGroupChats(data.header);
@@ -286,7 +287,7 @@ export async function performOpenArchivedChat(app, chat) {
     app.chatRevision = null;
     const loadedMessages = Array.isArray(data.messages) ? data.messages : [];
     app.savedMessages = markRaw(loadedMessages.slice());
-    app.messages = loadedMessages.slice();
+    app.messages = trimLogprobMemory(loadedMessages.slice(), currentLogprobStoragePolicy());
     app.toolResultExpanded = {};
     app.draftSpeaker = null;
     app.draftMessage = '';

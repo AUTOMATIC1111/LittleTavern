@@ -95,6 +95,9 @@ export function normalizeFieldDescriptors(fields) {
     if (field.show !== undefined && typeof field.show !== 'function') {
       throw new Error(`Setting field show must be a function: ${field.path}`);
     }
+    if (field.disabled !== undefined && typeof field.disabled !== 'function') {
+      throw new Error(`Setting field disabled must be a function: ${field.path}`);
+    }
     if (field.coerce !== undefined && typeof field.coerce !== 'function') {
       throw new Error(`Setting field coerce must be a function: ${field.path}`);
     }
@@ -120,6 +123,15 @@ export function normalizeFieldDescriptors(fields) {
       slider: type === 'number' || type === 'integer' ? field.slider !== false : false
     });
   });
+}
+
+export function isFieldDisabled(field, values) {
+  if (typeof field?.disabled !== 'function') return false;
+  try {
+    return Boolean(field.disabled(values));
+  } catch {
+    return false;
+  }
 }
 
 export function coerceFieldValue(field, raw) {

@@ -17,6 +17,7 @@ import {
 import { deleteSwipeAtIndex, setActiveSwipeIndex, withTargetText } from '../message-operations.js';
 import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { withMaterializedInlineMacros } from '../inline-materialize.js';
+import { currentLogprobStoragePolicy, projectLogprobStorage, trimLogprobMemory } from '../logprob-storage.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -834,10 +835,11 @@ export const chatMethods = {
     return runExclusiveChatAction(this, { scope: 'navigation', writable: true, busy: 'throw' }, async () => {
       if (!this.selectedCharacter) throw new Error('Select a character before importing a chat');
       const parsed = parseChatJsonl(await file.text());
+      const storedMessages = projectLogprobStorage(parsed.messages, currentLogprobStoragePolicy());
       const data = await httpApi.createChat(this.selectedCharacter.id, {
         name: chatNameFromFile(file.name),
         header: parsed.header,
-        messages: parsed.messages,
+        messages: storedMessages,
         data: parsed.data
       });
       await this.loadChats(this.selectedCharacter);
@@ -1041,18 +1043,22 @@ export const chatMethods = {
   },
   async persistChat(messages = this.messages, options = {}) {
     if (!this.selectedChat || !this.selectedCharacter || this.selectedChat.archived) return;
-    const snapshot = messages.slice();
+    const policy = currentLogprobStoragePolicy();
+    const retained = trimLogprobMemory(messages, policy);
+    if (retained !== messages && messages === this.messages) this.messages = retained;
+    const snapshot = retained.slice();
+    const storedSnapshot = projectLogprobStorage(retained, policy).slice();
     if (this.selectedChat.draft) {
       const diagnostics = Array.isArray(this.pendingDiagnostics) ? this.pendingDiagnostics.slice() : [];
       const data = await httpApi.createChat(this.selectedCharacter.id, {
         header: options.header ?? this.chatHeader,
-        messages: snapshot,
+        messages: storedSnapshot,
         ...(diagnostics.length > 0 ? { diagnostics } : {})
       });
       const chat = data.chat;
       this.chatHeader = chat.header ?? this.chatHeader;
       this.chatRevision = chat.revision;
-      this.savedMessages = markRaw(snapshot);
+      this.savedMessages = markRaw(storedSnapshot);
       this.pendingDiagnostics = [];
       this.chatWarnings = Array.isArray(chat.warnings) ? chat.warnings : [];
       this.selectedChat = { ...this.selectedChat, name: chat.name, draft: false };
@@ -1062,8 +1068,8 @@ export const chatMethods = {
       } catch (error) {
         this.showError(error.message);
       }
-      this.refreshChatSummary(messages);
-      await this.reconcileChatImages(messages);
+      this.refreshChatSummary(retained);
+      await this.reconcileChatImages(retained);
       return;
     }
     const canPatch = !options.force
@@ -1077,26 +1083,26 @@ export const chatMethods = {
       const data = await httpApi.saveChat(target.characterId, target.chatName, canPatch
         ? {
           header,
-          ops: messageChangeOps(this.savedMessages, snapshot),
+          ops: messageChangeOps(this.savedMessages, storedSnapshot),
           baseCount: this.savedMessages.length,
           expectedRevision: this.chatRevision,
           ...(diagnostics.length > 0 ? { diagnostics } : {})
         }
         : {
           header,
-          messages: snapshot,
+          messages: storedSnapshot,
           expectedRevision: options.force ? undefined : this.chatRevision,
           force: options.force === true,
           ...(diagnostics.length > 0 ? { diagnostics } : {})
         });
       this.chatRevision = data.revision;
-      this.savedMessages = markRaw(snapshot);
+      this.savedMessages = markRaw(storedSnapshot);
       this.pendingDiagnostics = [];
       if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         this.chatWarnings = data.warnings;
       }
-      this.refreshChatSummary(messages);
-      await this.reconcileChatImages(messages);
+      this.refreshChatSummary(retained);
+      await this.reconcileChatImages(retained);
     } catch (error) {
       if (error.status === 409 && !options.force) {
         this.chatConflict = {
@@ -1612,7 +1618,9 @@ export const chatMethods = {
       if (!isPlainObjectValue(options)) throw new Error('options must be an object');
       const name = typeof options.name === 'string' ? options.name.trim() : '';
       const header = isPlainObjectValue(options.header) ? JSON.parse(JSON.stringify(options.header)) : null;
-      const messages = Array.isArray(options.messages) ? options.messages.slice() : null;
+      const messages = Array.isArray(options.messages)
+        ? projectLogprobStorage(options.messages.slice(), currentLogprobStoragePolicy())
+        : null;
       const data = await httpApi.createChat(this.selectedCharacter.id, {
         ...(name ? { name } : {}),
         ...(header ? { header } : {}),

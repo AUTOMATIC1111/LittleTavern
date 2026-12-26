@@ -10,7 +10,8 @@ export default {
     description: { type: String, default: '' },
     settingId: { type: String, default: '' },
     pin: { type: Boolean, default: false },
-    changed: { type: Boolean, default: false }
+    changed: { type: Boolean, default: false },
+    disabled: { type: Boolean, default: false }
   },
   emits: ['update:modelValue'],
   computed: {
@@ -25,8 +26,8 @@ export default {
     }
   },
   template: `
-    <label class="option-card settings-option" :class="{ 'changed-field': changed, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
-      <input type="checkbox" :checked="modelValue" :aria-label="label" @change="$emit('update:modelValue', $event.target.checked)">
+    <label class="option-card settings-option" :class="{ 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
+      <input type="checkbox" :checked="modelValue" :disabled="disabled" :aria-label="label" @change="$emit('update:modelValue', $event.target.checked)">
       <span class="settings-option-text">
         <span class="settings-option-title"><template v-if="explanationText && helpMode === 'question'">{{ labelParts.head }}<span class="setting-help-tail">{{ labelParts.tail }}<setting-help :text="explanationText" :label="label"></setting-help></span></template><template v-else>{{ label }}</template></span>
         <span v-if="explanationText && helpMode === 'below'" class="settings-option-description">{{ explanationText }}</span>

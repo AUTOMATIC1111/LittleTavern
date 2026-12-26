@@ -77,6 +77,14 @@
   border-color: var(--accent);
 }
 
+.slider-input.is-disabled {
+  opacity: var(--dim-text);
+}
+
+.slider-input.is-disabled .slider-input-range {
+  cursor: default;
+}
+
 .slider-input-range {
   flex: 1;
   min-width: 0;

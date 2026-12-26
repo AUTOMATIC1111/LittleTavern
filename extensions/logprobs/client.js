@@ -1,6 +1,15 @@
 import { reactive } from 'vue';
 import { activeSwipeOf } from '@tavern/message-view';
 import { projectSwipeLogprobTokens } from '@tavern/message-projections';
+import {
+  DEFAULT_LOGPROB_RECENT_MESSAGES,
+  DEFAULT_LOGPROB_STORAGE_MODE,
+  LOGPROB_STORAGE_OPTIONS,
+  MAX_LOGPROB_RECENT_MESSAGES,
+  MIN_LOGPROB_RECENT_MESSAGES,
+  clampLogprobRecentMessages,
+  registerLogprobStoragePolicy
+} from '@tavern/logprob-storage';
 import { tabSlot } from '@tavern/tabs';
 
 const DEFAULT_COUNT = 5;
@@ -38,10 +47,17 @@ function displayToken(value) {
 export async function setup(api, extension) {
   const settings = await api.settings.define({
     id: extension.id,
-    defaults: { count: DEFAULT_COUNT, showReasoning: false },
+    defaults: {
+      count: DEFAULT_COUNT,
+      showReasoning: false,
+      storage: DEFAULT_LOGPROB_STORAGE_MODE,
+      recentMessages: DEFAULT_LOGPROB_RECENT_MESSAGES
+    },
     normalize: value => ({
       count: clampCount(value.count),
-      showReasoning: value.showReasoning === true
+      showReasoning: value.showReasoning === true,
+      storage: LOGPROB_STORAGE_OPTIONS.some(option => option.id === value.storage) ? value.storage : DEFAULT_LOGPROB_STORAGE_MODE,
+      recentMessages: clampLogprobRecentMessages(value.recentMessages)
     }),
     fields: [
       {
@@ -58,6 +74,24 @@ export async function setup(api, extension) {
         max: 20,
         step: 1,
         hint: 'How many alternative tokens to request for each generated token.'
+      },
+      {
+        path: 'storage',
+        label: 'Storing logprobs',
+        type: 'enum',
+        options: LOGPROB_STORAGE_OPTIONS,
+        description: 'Choose where token logprobs are kept. Logprobs include each generated token and its alternatives, which take a lot of space in chat files.'
+      },
+      {
+        path: 'recentMessages',
+        label: 'Messages to keep logprobs for',
+        type: 'integer',
+        min: MIN_LOGPROB_RECENT_MESSAGES,
+        max: MAX_LOGPROB_RECENT_MESSAGES,
+        step: 1,
+        unit: 'messages',
+        disabled: draft => draft.storage === 'all',
+        description: 'How many recent messages keep their logprobs. Older messages stay without token probabilities.'
       }
     ]
   });
@@ -236,6 +270,10 @@ export async function setup(api, extension) {
 
   const disposers = [
     api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
+    registerLogprobStoragePolicy(() => ({
+      mode: settings.applied.storage,
+      recentMessages: settings.applied.recentMessages
+    })),
     api.ui.registerSettingsPanel({
       extension,
       settings,

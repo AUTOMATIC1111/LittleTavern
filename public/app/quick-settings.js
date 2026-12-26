@@ -3,6 +3,7 @@ import { MERGE_ADJACENT_OPTIONS, MERGE_SYSTEM_OPTIONS, normalizeMergeSettings } 
 import { isPlainObject } from '../primitives.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { QUICK_PIN_PREFIX, QUICK_SELECTION_PINS, coreSettingByPinId, parseExtensionPin } from '../settings.js';
+import { isFieldDisabled } from '../field-descriptors.js';
 import { settingFieldExplanation, splitSettingLabel } from '../setting-help.js';
 import { findSettingField } from '../setting-fields.js';
 import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField } from '../provider-timeout.js';
@@ -58,6 +59,7 @@ export const quickSettingsMethods = {
     return this.applyQuickPins(pins);
   },
   setQuickCore(entry, raw) {
+    if (entry?.disabled) return Promise.resolve(false);
     const setting = entry.setting;
     return this.coreSettingsController.commitValue(setting.path, raw)
       .catch(error => this.showError(error.message, 'Quick settings not saved'));
@@ -156,7 +158,7 @@ export const quickSettingsMethods = {
       .catch(error => this.showError(error.message, 'Connection not saved'));
   },
   setQuickExtension(entry, raw) {
-    if (!entry?.field || !entry.settings?.setValue) return;
+    if (entry?.disabled || !entry?.field || !entry.settings?.setValue) return;
     if (!entry.settings.setValue(entry.field.path, raw)) return;
     const scheduled = typeof entry.settings.scheduleCommit === 'function'
       ? entry.settings.scheduleCommit(entry.field.path)
@@ -211,7 +213,8 @@ export const quickSettingsComputed = {
           setting: core,
           label: core.label,
           description: settingFieldExplanation(core),
-          value: this.coreSettingsController.value(core.path)
+          value: this.coreSettingsController.value(core.path),
+          disabled: isFieldDisabled(core, this.settingsDraft)
         });
         continue;
       }
@@ -236,7 +239,8 @@ export const quickSettingsComputed = {
           label: found.field.label,
           description: active ? description : `${description} Not active in the current mode.`.trim(),
           unit: found.field.unit || '',
-          value: found.settings.value(extension.path)
+          value: found.settings.value(extension.path),
+          disabled: isFieldDisabled(found.field, found.settings.draft)
         });
         continue;
       }

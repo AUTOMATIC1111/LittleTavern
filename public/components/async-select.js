@@ -3,7 +3,8 @@ export default {
   props: {
     field: { type: Object, required: true },
     value: { type: [String, Number], default: '' },
-    settings: { type: Object, default: null }
+    settings: { type: Object, default: null },
+    disabled: { type: Boolean, default: false }
   },
   emits: ['update:modelValue'],
   data() {
@@ -44,7 +45,7 @@ export default {
   },
   template: `
     <div class="async-select">
-      <select :value="value" :disabled="loading" :aria-label="field.label" @change="choose">
+      <select :value="value" :disabled="loading || disabled" :aria-label="field.label" @change="choose">
         <option v-if="field.emptyLabel !== undefined" value="">{{ field.emptyLabel }}</option>
         <option v-for="option in options" :key="option.id" :value="option.id">{{ option.label }}</option>
       </select>

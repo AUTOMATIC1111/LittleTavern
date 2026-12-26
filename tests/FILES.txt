@@ -84,6 +84,7 @@ inline-tools.test.js: macro definition generation, named-tag JSON and bare one-v
 app-session.test.js: headless app session, settings draft apply and revert including the mounted message floor, administrator role and deletion actions, settings view handler resolution, same-chat click reuse, and streamed generation tests
 app-session-lock.test.js: concurrent chat open rejection, extension mutation writability during generation, and swipe switching during extension activity tests
 session-lock.test.js: exclusive action locking, readiness reason mapping, serialized flushes, nested lock bypass rejection, and lock cleanup tests
+logprob-storage.test.js: logprobs extension storage fields and defaults, disabled slider state, policy provider registration, token projection modes, and app persistence in memory, disk, and all modes
 app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, failed context load gating, abort, stream error, and save conflict tests
@@ -132,7 +133,7 @@ support/reset.js: test isolation for extension registries, tools, events, activi
 support/server-process.js: child server startup, health wait, output capture, isolated cache directory, shutdown helper, and per-file shared server pool with fresh-server flag support
 support/run-tests.js: concurrent test file discovery with optional path filters, per-file TAP reporter process scheduling, output capture, failure detail extraction that keeps assertion diffs intact, and aggregated summary
 support/prompt-golden-scenarios.js: deterministic prompt assembly scenario builders feeding the golden prompt snapshot test and fixture regeneration
-support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, @tavern/image-references, @tavern/instruct-template, and @tavern/tabs to their public browser modules
+support/vue-loader.mjs: Node ESM loader that resolves vue, @tavern/emotion-config, @tavern/fuzzy, @tavern/group-chat, @tavern/image-references, @tavern/instruct-template, @tavern/logprob-storage, and @tavern/tabs to their public browser modules
 support/zip.js: minimal stored and deflated zip fixture builder for extension tests
 tabby.test.js: TabbyAPI backend metadata, vision-aware model listing, loaded-model ordering, token counting through encode and apply-template, prompt progress and logprobs, reasoning and text prefill request fields on chat and text backends, and text completion and template probing tests
 fixtures/prompt-golden.json: golden prompt message, segment extraction, lorebook activation, and text completion prompt snapshots for prompt assembly regression tests
