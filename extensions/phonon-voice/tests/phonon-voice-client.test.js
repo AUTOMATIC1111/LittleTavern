@@ -344,7 +344,7 @@ test('auto-reads the last assistant message once', async () => {
   }
 });
 
-test('saves a per-character voice', async () => {
+test('loads the voice catalog lazily and saves a per-character voice', async () => {
   resetExtensionState();
   enabledExtensionIds.add('phonon-voice');
   const env = createBrowserEnvironment();
@@ -362,6 +362,11 @@ test('saves a per-character voice', async () => {
   });
 
   const runtime = fakeRuntime();
+  let catalogCalls = 0;
+  runtime.deps.loadCatalog = async () => {
+    catalogCalls += 1;
+    return runtime.catalog;
+  };
   const created = await setupVoice(runtime.deps);
   const tab = anchorItems.find(item => item.id === 'phonon-voice.overrides');
 
@@ -373,13 +378,21 @@ test('saves a per-character voice', async () => {
       voices: [],
       voice: '',
       loading: true,
+      catalogLoading: false,
       error: '',
       ...component.methods
     };
+    context.loadStored = component.methods.loadStored.bind(context);
     context.load = component.methods.load.bind(context);
     context.save = component.methods.save.bind(context);
+    await context.loadStored();
+    assert.equal(catalogCalls, 0);
+    assert.equal(context.voices.length, 0);
     await context.load();
+    assert.equal(catalogCalls, 1);
     assert.equal(context.voices.length, 2);
+    await context.load();
+    assert.equal(catalogCalls, 1);
     await context.save({ target: { value: 'Zoey' } });
     assert.deepEqual(settings.phononVoice, { voice: 'Zoey' });
     await context.save({ target: { value: '' } });

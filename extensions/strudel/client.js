@@ -146,24 +146,6 @@ function composePartId(part, code) {
 
 export async function setup(api, extension) {
   const player = createStrudelPlayer(`${BASE}/soundfonts`);
-  let warmRequested = false;
-  let warmTimer = 0;
-  let warmIdle = 0;
-  const requestWarm = () => {
-    if (warmRequested) return;
-    warmRequested = true;
-    const run = () => {
-      warmIdle = 0;
-      warmTimer = 0;
-      void player.prepare().catch(() => {});
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      warmIdle = window.requestIdleCallback(run, { timeout: 2000 });
-    } else {
-      warmTimer = window.setTimeout(run, 1000);
-    }
-  };
-  window.addEventListener('pointerdown', requestWarm, { once: true, capture: true });
   let stored = {};
   let toolDispose = null;
   const livePlayed = new Set();
@@ -1888,9 +1870,6 @@ export async function setup(api, extension) {
       refreshCardSounds();
       stopPillSounds();
     }),
-    api.events.on('chatRevealed', () => {
-      requestWarm();
-    }),
     api.events.on('chatClosed', () => {
       chatMessages = [];
       livePlayed.clear();
@@ -1917,9 +1896,6 @@ export async function setup(api, extension) {
 
   return () => {
     disposeCodeBlockActions();
-    if (warmTimer) clearTimeout(warmTimer);
-    if (warmIdle) window.cancelIdleCallback?.(warmIdle);
-    window.removeEventListener('pointerdown', requestWarm, { capture: true });
     if (toolDispose) toolDispose();
     stopVolumeWatch();
     stopAll();

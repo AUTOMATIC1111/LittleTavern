@@ -116,7 +116,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     emits: ['update:modelValue'],
     data() {
       return {
-        loading: !state.voices.length,
+        loading: false,
         error: ''
       };
     },
@@ -125,15 +125,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         return groupVoices(state.voices);
       }
     },
-    mounted() {
-      this.load();
-    },
     methods: {
       async load() {
-        if (state.voices.length) {
-          this.loading = false;
-          return;
-        }
+        if (state.voices.length || this.loading) return;
         this.loading = true;
         this.error = '';
         try {
@@ -151,8 +145,9 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     },
     template: `
       <div>
-        <select :value="value" :disabled="loading" :aria-label="field.label" @change="choose">
+        <select :value="value" :aria-label="field.label" @focus="load" @pointerdown="load" @change="choose">
           <option value="">{{ field.emptyLabel || 'Default' }}</option>
+          <option v-if="loading" disabled>Loading voices...</option>
           <optgroup v-for="group in groups" :key="group.locale" :label="group.label">
             <option v-for="voice in group.voices" :key="voice.name" :value="voice.name">{{ voice.name }}{{ voice.gender ? ' (' + voice.gender + ')' : '' }}</option>
           </optgroup>
@@ -637,7 +632,6 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     },
     mounted() {
       refreshLibrary();
-      ensureCatalog();
     },
     computed: {
       libraryInstalled() {
@@ -733,39 +727,55 @@ export async function createVoiceExtension(api, extension, deps = {}) {
         voices: [],
         voice: '',
         loading: true,
+        catalogLoading: false,
         error: ''
       };
     },
     computed: {
       groups() {
         return groupVoices(this.voices);
+      },
+      hasSavedVoice() {
+        return Boolean(this.voice) && !this.voices.some(item => item.name === this.voice);
       }
     },
     watch: {
       characterId() {
-        this.load();
+        this.loadStored();
       }
     },
     mounted() {
-      this.load();
+      this.loadStored();
     },
     methods: {
-      async load() {
-        if (!this.characterId) return;
+      async loadStored() {
+        if (!this.characterId) {
+          this.loading = false;
+          return;
+        }
         this.loading = true;
         this.error = '';
         try {
-          const [voices, stored] = await Promise.all([
-            ensureCatalog(),
-            api.storage.getCharacter(this.characterId)
-          ]);
-          this.voices = voices;
+          const stored = await api.storage.getCharacter(this.characterId);
           this.voice = characterVoiceName(stored?.phononVoice);
-          if (voices.length === 0 && state.catalogError) this.error = state.catalogError;
         } catch (error) {
           this.error = error.message;
         } finally {
           this.loading = false;
+        }
+      },
+      async load() {
+        if (this.voices.length || this.catalogLoading) return;
+        this.catalogLoading = true;
+        this.error = '';
+        try {
+          const voices = await ensureCatalog();
+          this.voices = voices;
+          if (voices.length === 0 && state.catalogError) this.error = state.catalogError;
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.catalogLoading = false;
         }
       },
       async save(event) {
@@ -786,8 +796,10 @@ export async function createVoiceExtension(api, extension, deps = {}) {
     template: `
       <div class="phonon-character">
         <settings-field tag="label" label="Voice">
-          <select :value="voice" aria-label="Character voice" :disabled="loading" @change="save">
+          <select :value="voice" aria-label="Character voice" :disabled="loading" @focus="load" @pointerdown="load" @change="save">
             <option value="">Default voice</option>
+            <option v-if="hasSavedVoice" :value="voice">{{ voice }}</option>
+            <option v-if="catalogLoading" disabled>Loading voices...</option>
             <optgroup v-for="group in groups" :key="group.locale" :label="group.label">
               <option v-for="item in group.voices" :key="item.name" :value="item.name">{{ item.name }}{{ item.gender ? ' (' + item.gender + ')' : '' }}</option>
             </optgroup>

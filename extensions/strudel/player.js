@@ -62,10 +62,6 @@ export function createStrudelPlayer(soundfontBase = '') {
     if (engine) engine.setVolume(volume);
   }
 
-  function prepare() {
-    return createEngine();
-  }
-
   function stopSlot(name) {
     const state = slots[name];
     if (!state) return;
@@ -181,5 +177,5 @@ export function createStrudelPlayer(soundfontBase = '') {
     }
   }
 
-  return { prepare, play, check, stop, setVolume, getPlayback, togglePlayback, seekPlayback, activeLocations };
+  return { play, check, stop, setVolume, getPlayback, togglePlayback, seekPlayback, activeLocations };
 }

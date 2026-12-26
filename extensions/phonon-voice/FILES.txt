@@ -1,5 +1,5 @@
 manifest.json: extension manifest with the pinned phonon-tts runtime version, tarball size, and sha512 integrity
-client.js: client-only Phonon voice extension with message play button, engine cards and declared voice, volume, device, and auto-read settings fields, per-character voice control in the character Overrides tab, auto-read, device selection, author voice for narration and macro user turns, playback state
+client.js: client-only Phonon voice extension with message play button, engine cards and declared voice, volume, device, and auto-read settings fields, per-character voice control in the character Overrides tab, lazy voice catalog loading on selector focus or press, auto-read, device selection, author voice for narration and macro user turns, playback state
 engine.js: lazy phonon-tts library import, engine install polling, model spec, PhononTTS loading, device info, and cache disposal
 voices.js: pinned phonon-voices catalog fetch, JSONL parsing, English filtering, voice URL building, and locale grouping
 speech.js: canonical display text extraction, markdown cleanup, speakable checks, canonical render-part and macro speaker segment splitting, and quoted dialogue spans
