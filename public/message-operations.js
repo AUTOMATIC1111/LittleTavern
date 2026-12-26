@@ -264,7 +264,16 @@ export function deleteSwipeAtIndex(message, index) {
   if (!Number.isInteger(index) || index < 0 || index >= message.swipes.length) throw new Error('Swipe not found');
   if (message.swipes.length < 2) throw new Error('Message has no swipes to delete');
   const activeIndex = Math.max(0, message.swipes.findIndex(swipe => swipe.id === message.activeSwipeId));
-  const remaining = message.swipes.filter((_, itemIndex) => itemIndex !== index);
+  const removedId = message.swipes[index].id;
+  const remaining = message.swipes
+    .filter((_, itemIndex) => itemIndex !== index)
+    .map(swipe => {
+      if (swipe.parent?.swipeId !== removedId) return swipe;
+      const next = { ...swipe };
+      delete next.continueFrom;
+      delete next.parent;
+      return next;
+    });
   let nextActiveId = message.activeSwipeId;
   if (message.swipes[index].id === message.activeSwipeId) {
     const nextIndex = Math.min(index, remaining.length - 1);

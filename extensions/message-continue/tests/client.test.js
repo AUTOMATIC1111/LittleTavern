@@ -772,6 +772,88 @@ test('registers and runs a continuation handler through the extension API', asyn
   }
 });
 
+test('does not redo a continuation after its base swipe is deleted', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Fresh reply.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [messageFixture({
+    id: 'msg_cont_base',
+    activeSwipeId: 'sw_child',
+    swipes: [
+      {
+        id: 'sw_base',
+        speaker: { name: 'Iris' },
+        rounds: [{ segments: [textSegment('Base.')] }]
+      },
+      {
+        id: 'sw_child',
+        speaker: { name: 'Iris' },
+        continueFrom: { round: 0, segment: 1 },
+        parent: { swipeId: 'sw_base', cut: { round: 0, segment: 1 } },
+        rounds: [{ segments: [textSegment('Base.'), textSegment(' More.')] }]
+      }
+    ]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  try {
+    await app.deleteSwipe(0, 0);
+    const remaining = app.messages[0].swipes[0];
+    assert.equal('continueFrom' in remaining, false);
+    assert.equal('parent' in remaining, false);
+
+    await app.generateSwipe(0);
+    await harness.settle();
+
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 2);
+    assert.equal(messageDisplayText(message), 'Fresh reply.');
+    const request = harness.request('POST', '/api/generate');
+    assert.equal(request.json.messages.some(item => String(item.content).includes('Base.')), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('does not redo a continuation when its recorded parent swipe is missing', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Fresh reply.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  app.messages = [messageFixture({
+    id: 'msg_orphan',
+    activeSwipeId: 'sw_orphan',
+    swipes: [{
+      id: 'sw_orphan',
+      speaker: { name: 'Iris' },
+      continueFrom: { round: 0, segment: 1 },
+      parent: { swipeId: 'sw_missing', cut: { round: 0, segment: 1 } },
+      rounds: [{ segments: [textSegment('Old text.')] }]
+    }]
+  })];
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  try {
+    await app.generateSwipe(0);
+    await harness.settle();
+
+    assert.equal(messageDisplayText(app.messages[0]), 'Fresh reply.');
+    const request = harness.request('POST', '/api/generate');
+    assert.equal(request.json.messages.some(item => String(item.content).includes('Old text.')), false);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('redoes a continuation from its base when generating a swipe', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

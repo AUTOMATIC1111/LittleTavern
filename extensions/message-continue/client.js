@@ -79,6 +79,8 @@ export async function setup(api) {
     if (!message) return false;
     const active = activeSwipeOf(message);
     if (!active?.continueFrom) return false;
+    const parentId = active.parent?.swipeId;
+    if (parentId && !message.swipes.some(swipe => swipe.id === parentId)) return false;
     state.running = true;
     try {
       await api.messages.continueAt(index, { source: 'swipe-redo', cut: active.continueFrom });
