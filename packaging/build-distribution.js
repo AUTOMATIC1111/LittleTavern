@@ -44,6 +44,22 @@ function capture(command, args, options = {}) {
   return result.stdout;
 }
 
+function resolveVersion() {
+  const explicit = process.env.TAVERN_DIST_VERSION?.trim();
+  if (explicit) {
+    const normalized = explicit.startsWith('v') ? explicit : `v${explicit}`;
+    if (!/^v[0-9][0-9A-Za-z._-]*$/.test(normalized)) {
+      throw new Error(`Invalid distribution version: ${explicit}`);
+    }
+    return normalized;
+  }
+  const subject = capture('git', ['log', '-1', '--format=%s']).trim();
+  if (!/^v[0-9]+$/.test(subject)) {
+    throw new Error(`Cannot determine distribution version from commit message: ${JSON.stringify(subject)}. Set TAVERN_DIST_VERSION.`);
+  }
+  return subject;
+}
+
 function copyPath(stagingDir, relativePath, { optional = false } = {}) {
   const source = path.join(repoRoot, relativePath);
   if (!existsSync(source)) {
@@ -265,7 +281,9 @@ async function buildServer(archiveName) {
   createArchive(stagingDir, zipPath, archiveName);
 }
 
+const version = resolveVersion();
 for (const target of selectedTargets()) {
-  if (target === 'desktop') await buildDesktop(targetNames[target]);
-  else await buildServer(targetNames[target]);
+  const archiveName = `${targetNames[target]}-${version}`;
+  if (target === 'desktop') await buildDesktop(archiveName);
+  else await buildServer(archiveName);
 }

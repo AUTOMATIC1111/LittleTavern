@@ -11,11 +11,11 @@ content can be brought over.
 
 ### Windows desktop app
 
-Download `LittleTavern-desktop-win-x64.zip` from releases, extract, run `LittleTavern.exe`.
+Download the latest `LittleTavern-desktop-win-x64-vNNN.zip` from [releases](https://github.com/AUTOMATIC1111/LittleTavern/releases), extract, run `LittleTavern.exe`.
 
 ### Windows server-only
 
-Download `LittleTavern-server-win-x64.zip` from releases, extract, run `LittleTavern.cmd`.
+Download the latest `LittleTavern-server-win-x64-vNNN.zip` from [releases](https://github.com/AUTOMATIC1111/LittleTavern/releases), extract, run `LittleTavern.cmd`.
 
 Open <http://127.0.0.1:9123> in your browser.
 
@@ -104,12 +104,12 @@ npm --prefix packaging install
 npm --prefix packaging start
 ```
 
-`npm run dist` builds both Windows x64 packages under `dist/`:
+`npm run dist` reads the version from the current commit message (for example `v429`, overridable with `TAVERN_DIST_VERSION`) and builds both Windows x64 packages under `dist/`:
 
-- `LittleTavern-desktop-win-x64.zip`: Electron window with saved bounds, session data under `cache/electron`, and reuse of an already-running Little Tavern server from the same checkout.
-- `LittleTavern-server-win-x64.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. It reads the optional root `env` file and reuses a matching running server on the configured port.
+- `LittleTavern-desktop-win-x64-v<version>.zip`: Electron window with saved bounds, session data under `cache/electron`, and reuse of an already-running Little Tavern server from the same checkout.
+- `LittleTavern-server-win-x64-v<version>.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. It reads the optional root `env` file and reuses a matching running server on the configured port.
 
-Use `npm run dist:desktop` or `npm run dist:server` to build one target.
+Use `npm run dist:desktop` or `npm run dist:server` to build one target. Publishing a GitHub release builds both archives on a Windows runner and attaches them to the release through `.github/workflows/release.yml`.
 
 ## Repository layout
 
