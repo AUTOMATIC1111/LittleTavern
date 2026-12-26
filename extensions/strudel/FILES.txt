@@ -9,7 +9,7 @@ categories.js: sound grouping by category with stable scoped group ids, uncatego
 card.js: attached character card sound normalization and reading and writing the little_tavern_strudel block while preserving other extension blocks
 card-config.js: per-user card sound default normalization and explicit card sound override validation
 style.css: sound tab icons, category group headers and collapse chevrons, source tabs, playing pills, sound rows with play, LLM, edit, and delete actions, temporary editor layout with the live highlight overlay and bottom inline play/pause, stop, save, and seekable progress bar, settings fields, and the compact in-chat sound pill
-sounds/: built-in effect and music snippets in the /// title format, using ; music=1 for the music slot and ; category=name for grouping
+sounds/effects.txt: tracked built-in effect and music snippets in the /// title format, using ; music=1 for the music slot and ; category=name for grouping
 tests/strudel-editor.test.js: editor playback source keeps the title line and cuts before the second sound block
 tests/strudel-roulade.test.js: single-file Roulade API, shipped sound compilation, score timing and controls, engine missing sound validation, compile stage errors, and player check integration
 tests/strudel-sounds.test.js: shipped sound suppression by same-titled user sounds, unique shipped display names, title metadata parsing and formatting, category propagation and grouping, model catalog listing, and attached card sound read and write tests

@@ -206,7 +206,6 @@ async function createStaging(targetName) {
     if (originCheck.status === 0) run('git', ['-C', stagingDir, 'remote', 'remove', 'origin']);
   }
   copyPath(stagingDir, 'env', { optional: true });
-  copyPath(stagingDir, 'extensions/strudel/sounds/effects.txt');
   copySharpRuntime(stagingDir);
   copyPath(stagingDir, 'extensions/artifacts/objects', { optional: true });
   await copyBundledBackgrounds(stagingDir);

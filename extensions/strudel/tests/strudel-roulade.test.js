@@ -25,10 +25,9 @@ test('the single-file bundle exposes the Roulade API', () => {
 });
 
 test('all shipped sounds compile into Roulade scores', async () => {
-  const names = ['effects.txt', 'tunes.txt'];
-  const texts = await Promise.all(names.map(name => fs.readFile(path.join(soundsRoot, name), 'utf8')));
-  const sounds = texts.flatMap(text => parseSoundText(text));
-  assert.ok(sounds.length > 50);
+  const text = await fs.readFile(path.join(soundsRoot, 'effects.txt'), 'utf8');
+  const sounds = parseSoundText(text);
+  assert.ok(sounds.length > 40);
   for (const sound of sounds) {
     const score = buildScore(sound.code);
     assert.ok(score.eventCount > 0, `${sound.title} produced no events`);

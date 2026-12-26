@@ -9,6 +9,9 @@ storage/
 /extensions/backgrounds/backgrounds/
 /extensions/artifacts/objects/
 /extensions/bookquotes/books/
+/extensions/tarot/cards/
+/extensions/tarot/fonts/
+/.idea/
 **/packaging/*.exe
 /dist/
 /env

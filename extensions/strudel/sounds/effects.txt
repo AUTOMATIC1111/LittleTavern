@@ -1,0 +1,354 @@
+/// Ba-dum-tsss; category=comedy
+s("[sd lt] [~ cr] ~ ~ ~ ~").room(0.3).gain(0.8)
+
+/// Sad trombone; category=comedy
+note("d4 db4 c4 b3@3 ~@4")
+  .s("gm_trombone")
+  .vib("0@3 5@3 0@4").vibmod(0.35)
+  .room(0.4).slow(2.5)
+
+/// Dun-dun-DUUUN!; category=drama
+stack(
+  note("g2@0.6 g2@0.6 [db2,g2,bb2,e3]@3 ~@4").s("gm_trombone").gain(0.75),
+  note("g2@0.6 g2@0.6 db2@3 ~@4").s("gm_timpani").gain(1.0)
+).room(0.7).slow(2.5)
+
+/// Heroic fanfare; category=drama
+note("c4@0.4 e4@0.4 g4@0.4 [c5,e5,g5]@2.5 ~@4")
+  .s("gm_trumpet").room(0.5).gain(0.6).slow(2)
+
+/// Standoff; category=tension
+stack(
+  note("[a4 d5] [a4 d5] a4@2 ~@4").s("gm_pan_flute").room(0.8).gain(0.55),
+  note("~ ~ ~ [d2,a2,d3,f3]@2 ~@3").s("gm_acoustic_guitar_steel").room(0.5).gain(0.7)
+).slow(2.5)
+
+/// Dramatic reveal; category=drama
+note("[a4 g4 a4@3] [g4 f4 e4 d4 cs4] [d2,a2,d3,f3,a3]@4 ~@4")
+  .s("gm_church_organ").room(0.85).gain(0.6).slow(3)
+
+/// Cartoon slip and crash; category=comedy
+stack(
+  note("[c6 b5 bb5 a5 ab5 g5 gb5 f5 e5 eb5 d5 c5]@1.5 ~@4.5").s("gm_xylophone").gain(0.7),
+  s("~@1.5 [bd,cr]@0.5 ~@4").gain(0.8)
+).room(0.3).slow(2)
+
+
+/// Sitcom slap bass; category=comedy
+stack(
+  note("[e2 ~ g2 gs2] [a2 ~ e3 d3] [b2 a2 g2 ~] [e2 ~ e3 ~] ~@4")
+    .s("gm_slap_bass_1").clip(0.8).gain(0.85),
+  s("[~ ~ ~ ~] [~ ~ hh ~] [~ ~ ~ ~] [~ ~ rim ~] ~@4")
+    .gain(0.25)
+).room(0.25).slow(2.5)
+
+/// Sneaky tiptoe; category=comedy
+note("c3 eb3 gb3 g3 gb3 eb3 c3 ~ ~@4")
+  .s("gm_pizzicato_strings").room(0.3).gain(0.8).slow(2.5)
+
+/// Drumroll and crash; category=drama
+stack(
+  s("[sd*16]@2.5 ~@4.5")
+    .gain("0.2@0.5 0.35@0.5 0.5@0.5 0.7@0.5 0.9@0.5 0@4.5"),
+  s("~@2.5 [bd,cr]@0.5 ~@4").gain(0.8)
+).room(0.4).slow(2.5)
+
+/// Correct answer ding; category=game
+stack(
+  note("g4@0.25 [c5,e5,g5,c6]@2.25 ~@4").s("gm_piano").gain(0.75),
+  note("g5@0.25 [c5,e5,g5]@2.25 ~@4").s("gm_vibraphone").gain(0.65),
+  note("~@0.25 [c6,e6,g6]@2.25 ~@4").s("gm_glockenspiel").gain(0.5)
+).room(0.5).slow(1.8)
+
+/// Wrong answer buzzer; category=game
+// Rebuilt with baritone sax + trombone + tuba + timpani for the same punch as Ta-da!
+stack(
+  note("[b1,c2,f2]@0.65 ~@0.2 [bb1,b1,e2]@1.4 ~@4")
+    .s("gm_baritone_sax").gain(0.85),
+  note("[b1,f2]@0.65 ~@0.2 [bb1,e2]@1.4 ~@4")
+    .s("gm_trombone").gain(0.85),
+  note("b1@0.65 ~@0.2 bb1@1.4 ~@4")
+    .s("gm_tuba").gain(0.9),
+  note("b1@0.65 ~@0.2 bb1@1.4 ~@4")
+    .s("gm_timpani").gain(0.85),
+  s("bd@0.65 ~@0.2 [bd,sd]@1.4 ~@4").lpf(500).gain(0.6)
+).room(0.4).slow(1.8)
+
+/// Ta-da!; category=drama
+stack(
+  note("g4@0.4 [c5,e5,g5,c6]@2.5 ~@4").s("gm_trumpet").gain(0.6),
+  note("g3@0.4 [c3,g3]@2.5 ~@4").s("gm_trombone").gain(0.6),
+  s("~@0.4 cr@2.5 ~@4").gain(0.5)
+).room(0.5).slow(1.5)
+
+/// Waiting; category=calm
+stack(
+  note("[c5 g4 c5 e4] [c5 g4 c5 ~] [d5 g4 d5 f4] [e5 d5 c5 ~] ~@2")
+    .s("gm_marimba").gain(0.7),
+  note("[c3 ~ g2 ~] [c3 ~ g2 ~] [g2 ~ d3 ~] [g2 ~ c3 ~] ~@2")
+    .s("gm_pizzicato_strings").gain(0.65),
+  note("[g5 e5 g5 e5] [g5 e5 g5 e5] [g5 e5 g5 e5] [g5 e5 g5 ~] ~@2")
+    .s("gm_woodblock").gain(0.25)
+).room(0.35).slow(5)
+
+
+/// Dun-dun; category=drama
+stack(
+  note("c2@0.45 g1@1.55 ~@4").s("gm_timpani").gain(0.95),
+  note("c3@0.45 g2@1.55 ~@4").s("gm_tubular_bells").gain(0.35),
+  s("bd@0.45 [bd,rim]@1.55 ~@4").gain(0.7)
+).room(0.65).slow(2)
+
+/// Suspense heartbeat; category=tension
+stack(
+  s("[bd@0.24 bd@0.76] [bd@0.24 bd@0.76] [bd@0.24 bd@0.76] ~@2.5")
+    .speed("[0.85@0.24 1.0@0.76] [0.85@0.24 1.0@0.76] [0.85@0.24 1.0@0.76] 1@2.5")
+    .gain("[0.75@0.24 1.0@0.76] [0.8@0.24 1.0@0.76] [0.85@0.24 1.0@0.76] 0@2.5")
+    .lpf(180),
+  note("[c2@0.24 d2@0.76] [c2@0.24 d2@0.76] [c2@0.24 d2@0.76] ~@2.5")
+    .s("gm_timpani").lpf(160).gain(0.55)
+).room(0.3).slow(2.5)
+
+/// Crickets; category=comedy
+stack(
+  s("[hh*4]@0.28 ~@0.72 [hh*4]@0.28 ~@0.92 [hh*4]@0.28 ~@3.52")
+    .decay(0.035).sustain(0).bpf(4300).bpq(12).pan(0.35).gain(0.85),
+  s("~@1.45 [hh*3]@0.22 ~@1.8 [hh*3]@0.22 ~@2.31")
+    .decay(0.03).sustain(0).bpf(4700).bpq(12).pan(0.65).gain(0.4)
+).room(0.35).slow(3)
+
+/// Level up!; category=game
+stack(
+  note("[c4 e4 g4 b4]@0.75 g4@0.35 [c5,e5,g5,c6]@2.4 ~@4")
+    .s("gm_orchestral_harp").release(1.2).gain(0.75),
+  note("c4@0.2 e4@0.2 g4@0.35 g4@0.35 [c5,e5,g5]@2.4 ~@4")
+    .s("gm_trumpet").gain(0.55),
+  note("~@1.1 [c3,g3,c4]@2.4 ~@4")
+    .s("gm_french_horn").gain(0.6),
+  note("~@1.1 [c6,e6,g6]@2.4 ~@4")
+    .s("gm_glockenspiel").gain(0.5),
+  note("g2@0.35 ~@0.4 g2@0.35 c2@2.4 ~@4")
+    .s("gm_timpani").gain(0.85)
+).room(0.6).slow(2)
+
+/// Mystery; category=mystery
+stack(
+  note("d3@0.4 f3@0.4 a3@0.4 bb3@0.4 a3@0.4 gs3@0.4 [a3,cs4,g4]@1.6 ~@4")
+    .s("gm_pizzicato_strings").gain(0.8),
+  note("~@1.2 bb4@0.4 a4@0.4 gs4@0.4 [a4,e5]@1.6 ~@4")
+    .s("gm_clarinet").vib(4).vibmod(0.2).gain(0.55),
+  note("~@2.4 [a3,cs4,eb4,g4]@1.6 ~@4")
+    .s("gm_harpsichord").gain(0.45)
+).room(0.55).slow(2.5)
+
+/// Zen gong; category=calm
+stack(
+  note("[c2,g2,d3]@4 ~@3").s("gm_tubular_bells").gain(0.5),
+  s("cr@4 ~@3").speed(0.35).lpf(1200).gain(0.75)
+).room(0.95).slow(3)
+
+/// Eureka; category=mystery
+note("[c5 e5 g5 b5 d6]@0.8 [e6,g6]@2.2 ~@4")
+  .s("gm_celesta").room(0.7).gain(0.75).slow(1.5)
+
+/// Dream sequence; category=calm
+stack(
+  note("[c4 d4 e4 fs4 gs4 as4 c5 d5]@1.4 [e5 d5 c5 d5 e5 fs5 gs5 as5]@1.6 c6@2 ~@4")
+    .s("gm_orchestral_harp").release(1.5).gain(0.7),
+  note("~@2.8 [c5,e5,gs5,c6]@2.5 ~@3.7")
+    .s("gm_vibraphone").vib(4).vibmod(0.2).release(2).gain(0.4)
+).room(0.85).delay(0.35).slow(3.5)
+
+/// Magic sparkle; category=calm
+note("[e5 g5 b5 d6 fs6 a6 b6 d7]@1.8 ~@4")
+  .s("gm_music_box").room(0.85).delay(0.4).gain(0.65).slow(1.8)
+
+/// Red alert; category=tension
+stack(
+  note("[e2,bb2,f3]@0.55 ~@0.35 [e2,bb2,f3]@0.55 ~@0.35 [e2,bb2,f3]@0.7 ~@3.5")
+    .s("gm_trombone").gain(0.85),
+  note("[e3,bb3]@0.55 ~@0.35 [e3,bb3]@0.55 ~@0.35 [e3,bb3]@0.7 ~@3.5")
+    .s("gm_french_horn").gain(0.65),
+  note("[e5*4]@0.55 ~@0.35 [e5*4]@0.55 ~@0.35 [e5*4]@0.7 ~@3.5")
+    .s("gm_tubular_bells").gain(0.35)
+).room(0.6).slow(2.5)
+
+/// Out of battery; category=game
+note("c5@0.25 e5@0.25 g5@0.3 e5@0.4 c5@0.5 b4@0.65 bb4@0.85 a4@1.2 ab4@1.6 ~@4")
+  .s("gm_music_box").room(0.4).gain(0.75).slow(2.5)
+
+/// Mind-blown take; category=comedy
+stack(
+  note("c2@0.3 [c1,g1,c2]@3.2 ~@4").s("gm_tuba").gain(0.95),
+  note("~@0.3 [c2,g2,eb3]@3.2 ~@4").s("gm_trombone").gain(0.8),
+  note("~@0.3 [c3,g3]@3.2 ~@4").s("gm_french_horn").gain(0.6),
+  note("c2@0.3 c1@3.2 ~@4").s("gm_timpani").gain(1.0),
+  s("bd@0.3 [bd,cr]@3.2 ~@4").lpf(800).gain(0.75)
+).room(0.9).slow(2.5)
+
+/// Impending doom; category=tension
+stack(
+  note("e1@0.9 f1@0.9 e1@0.6 f1@0.6 e1@0.35 f1@0.35 e1@0.2 f1@0.2 [e1,f1,bb1]@1.5 ~@4.4")
+    .s("gm_contrabass").gain(0.9),
+  note("e2@0.9 f2@0.9 e2@0.6 f2@0.6 e2@0.35 f2@0.35 e2@0.2 f2@0.2 [e2,f2,bb2]@1.5 ~@4.4")
+    .s("gm_cello").gain(0.65),
+  note("e2@0.9 f2@0.9 e2@0.6 f2@0.6 e2@0.35 f2@0.35 e2@0.2 f2@0.2 e2@1.5 ~@4.4")
+    .s("gm_timpani").gain(0.85)
+).room(0.65).slow(3)
+
+/// Breaking news; category=comedy
+stack(
+  note("[g4 g4 g4]@0.6 c5@0.5 [g4 g4]@0.4 [c5,e5,g5]@1.8 ~@4")
+    .s("gm_trumpet").gain(0.65),
+  note("[g2 g2 g2]@0.6 c2@0.5 [g2 g2]@0.4 c2@1.8 ~@4")
+    .s("gm_timpani").gain(0.9),
+  s("[sd*6]@0.6 bd@0.5 [sd*4]@0.4 [bd,cr]@1.8 ~@4")
+    .gain(0.55)
+).room(0.5).slow(2)
+
+/// Discovery; category=mystery
+stack(
+  note("[c4 d4 e4 f4]@0.5 [fs4 gs4 as4 c5]@0.5 [d5,fs5,a5,d6]@2.5 ~@4")
+    .s("gm_orchestral_harp").release(1.2).gain(0.75),
+  note("~@1.0 [d4,a4,d5]@2.5 ~@4").s("gm_trumpet").gain(0.55),
+  note("~@1.0 [d5,fs5,a5,d6]@2.5 ~@4").s("gm_glockenspiel").gain(0.55),
+  s("[sd*8]@1.0 cr@2.5 ~@4")
+    .gain("0.2@0.5 0.5@0.5 0.6@2.5 0@4")
+).room(0.6).slow(2.2)
+
+/// Wait a minute!; category=comedy
+stack(
+  note("c4@0.35 e4@0.35 g4@0.35 [gb4,g4,c5,db5]@0.6 ~@4.35")
+    .s("gm_piano").gain(0.8),
+  note("c3@0.35 e3@0.35 g3@0.35 [gb2,g2]@0.6 ~@4.35")
+    .s("gm_trombone").gain(0.6),
+  s("~@1.05 [sd,rim]@0.6 ~@4.35").gain(0.65)
+).room(0.3).slow(1.8)
+
+/// And we're done!; category=comedy
+stack(
+  note("c5@0.5 g4@0.25 g4@0.25 a4@0.5 g4@0.5 ~@0.5 b4@0.5 c5@1.5 ~@4")
+    .s("gm_piano").gain(0.75),
+  note("~@2.5 [d4,g4,b4]@0.5 [c4,e4,g4,c5]@1.5 ~@4")
+    .s("gm_trumpet").gain(0.55),
+  s("~@2.5 sd@0.5 [bd,cr]@1.5 ~@4").gain(0.6)
+).room(0.4).slow(2)
+
+/// Film noir detective; category=mystery
+stack(
+  note("c2@0.5 eb2@0.5 g2@0.5 a2@0.5 bb2@0.5 a2@0.5 g2@1.5 ~@4")
+    .s("gm_acoustic_bass").gain(0.85),
+  note("~@3.0 [c4,eb4,g4,b4]@1.5 ~@4")
+    .s("gm_vibraphone").vib(4).vibmod(0.2).gain(0.55),
+  s("hh@0.5 [~ hh]@0.5 hh@0.5 [~ hh]@0.5 hh@0.5 [~ hh]@0.5 ~@5.5")
+    .gain(0.25)
+).room(0.55).slow(2.5)
+
+/// Ooh la la; category=comedy
+stack(
+  note("e5@0.5 d5@0.35 a4@0.35 f4@0.8 e5@0.5 d5@0.35 a4@1.65 ~@4")
+    .s("gm_tenor_sax").vib(5).vibmod(0.25).gain(0.65),
+  note("[d4,f4,a4,c5]@2.0 [g3,b3,d4,f4]@2.5 ~@4")
+    .s("gm_vibraphone").gain(0.45),
+  note("d2@2.0 g2@2.5 ~@4")
+    .s("gm_acoustic_bass").gain(0.7)
+).room(0.6).slow(2.8)
+
+/// Cursed; category=mystery
+stack(
+  note("e5@0.8 f5@0.8 e5@0.8 b4@1.2 ~@0.4 [eb6,e6]@1.2 ~@4")
+    .s("gm_music_box").gain(0.65),
+  note("[e2,f2]@3.6 ~@5.6")
+    .s("gm_cello").vib(4).vibmod(0.3).gain(0.45),
+  note("~@3.8 [f6,fs6]@1.4 ~@4")
+    .s("gm_violin").vib(8).vibmod(0.5).gain(0.55)
+).room(0.9).delay(0.3).slow(3.2)
+
+/// Cozy resolve; category=calm
+stack(
+  note("[c3 e3 g3 b3 d4]@0.7 [e4,g4,b4]@2.3 ~@4")
+    .s("gm_acoustic_guitar_steel").gain(0.7),
+  note("~@0.7 [e4,g4,b4,d5]@2.3 ~@4")
+    .s("gm_vibraphone").vib(3).vibmod(0.15).gain(0.5)
+).room(0.55).slow(2)
+
+/// It works!; category=comedy
+stack(
+  note("[c4 e4 g4 b4 d5]@0.9 [e5,g5,c6]@2.6 ~@4")
+    .s("gm_orchestral_harp").release(1.5).gain(0.65),
+  note("~@0.5 [c4,e4,g4,c5]@3.0 ~@4")
+    .s("gm_choir_aahs").attack(0.3).release(1.2).gain(0.75),
+  note("~@0.5 [c3,g3]@3.0 ~@4")
+    .s("gm_church_organ").attack(0.25).gain(0.4)
+).room(0.9).slow(2.5)
+
+/// Encounter; category=tension
+stack(
+  note("[d2*4]@0.8 [eb2*4]@0.8 [d2*4]@0.8 [d2,a2,d3]@1.6 ~@4")
+    .s("gm_cello").gain(0.75),
+  note("d2@0.8 eb2@0.8 d2@0.8 [d2,f2,a2,d3]@1.6 ~@4")
+    .s("gm_trombone").gain(0.8),
+  note("~@1.6 [d4,f4,a4]@0.8 [d4,f4,a4,d5]@1.6 ~@4")
+    .s("gm_choir_aahs").gain(0.7),
+  note("[d2 d2]@0.8 [eb2 eb2]@0.8 [d2 d2]@0.8 d2@1.6 ~@4")
+    .s("gm_timpani").gain(0.95),
+  s("bd@0.8 bd@0.8 [bd,sd]@0.8 [bd,cr]@1.6 ~@4").gain(0.65)
+).room(0.75).slow(2.5)
+
+/// RIP; category=drama
+stack(
+  note("c3@0.75 c3@0.55 c3@0.2 c3@0.75 eb3@0.55 d3@0.2 d3@0.55 c3@0.2 c3@0.55 b2@0.2 c3@1.5 ~@4")
+    .s("gm_trombone").gain(0.8),
+  note("c2@0.75 c2@0.75 c2@0.75 g1@0.75 c2@0.75 g1@0.75 c2@1.5 ~@4")
+    .s("gm_tuba").gain(0.8),
+  note("c2@0.75 c2@0.75 c2@0.75 ~@0.75 c2@0.75 g1@0.75 c2@1.5 ~@4")
+    .s("gm_timpani").gain(0.85)
+).room(0.75).slow(3.5)
+
+/// Boxing bell; category=comedy
+stack(
+  note("[e5,b5,f6]@0.45 [e5,b5,f6]@0.45 [e5,b5,f6]@1.6 ~@4")
+    .s("gm_tubular_bells").gain(0.7),
+  note("[b5,f6,c7]@0.45 [b5,f6,c7]@0.45 [b5,f6,c7]@1.6 ~@4")
+    .s("gm_glockenspiel").gain(0.5),
+  s("[cb,rim]@0.45 [cb,rim]@0.45 [cb,rim]@1.6 ~@4")
+    .speed(1.6).gain(0.5)
+).room(0.55).slow(1.8)
+
+/// Time's up!; category=game
+stack(
+  note("e4@0.65 c4@0.65 d4@0.65 g3@1.3 ~@0.35 c3@2.4 ~@4")
+    .s("gm_tubular_bells").gain(0.75),
+  note("~@3.6 c2@2.4 ~@4")
+    .s("gm_timpani").gain(0.85),
+  note("~@3.6 [c3,g3,c4]@2.4 ~@4")
+    .s("gm_vibraphone").gain(0.35)
+).room(0.85).slow(3)
+
+/// WAIT WHAT?!; category=comedy
+stack(
+  note("[e5,f5,bb5,b5]@0.25 [e5,f5,bb5,b5]@0.25 [e5,f5,bb5,b5]@0.25 [e5,f5,bb5,b5]@0.65 ~@4.6")
+    .s("gm_violin").clip(0.85).gain(0.75),
+  note("e2@0.25 e2@0.25 e2@0.25 [e1,f1]@0.65 ~@4.6")
+    .s("gm_contrabass").gain(0.85),
+  note("e2@0.25 e2@0.25 e2@0.25 e2@0.65 ~@4.6")
+    .s("gm_timpani").gain(0.9)
+).room(0.6).slow(1.6)
+
+/// Ka-ching!; category=comedy
+stack(
+  s("[rim sd]@0.35 ~@0.05 hh@1.6 ~@4").hpf(2000).gain(0.55),
+  note("~@0.4 [b5,e6,b6]@1.6 ~@4").s("gm_glockenspiel").gain(0.65),
+  note("~@0.4 [e5,b5,e6]@1.6 ~@4").s("gm_tubular_bells").gain(0.45),
+  note("~@0.4 [e6,gs6,b6]@1.6 ~@4").s("gm_celesta").gain(0.5)
+).room(0.45).slow(1.5)
+
+/// Celebration; category=drama
+stack(
+  note("[c5,e5]@0.3 [c5,e5]@0.2 [d5,f5]@0.3 [e5,g5]@0.4 [f5,a5]@0.3 [g5,c6]@1.5 ~@4")
+    .s("gm_trumpet").gain(0.6),
+  note("c3@0.5 g2@0.5 c3@0.5 [c3,e3,g3,c4]@1.5 ~@4")
+    .s("gm_acoustic_guitar_steel").gain(0.7),
+  s("bd@0.3 sd@0.2 [bd cb]@0.3 sd@0.4 [sd*3]@0.3 [bd,cr]@1.5 ~@4")
+    .gain(0.65)
+).room(0.45).slow(2)
