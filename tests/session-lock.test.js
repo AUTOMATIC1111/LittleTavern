@@ -138,12 +138,18 @@ test('serializes flushes and blocks the second action once the first holds the l
     await new Promise(resolve => setTimeout(resolve, 5));
     activeFlushes -= 1;
   };
+  let signalFirstStarted;
+  const firstStarted = new Promise(resolve => {
+    signalFirstStarted = resolve;
+  });
   const first = runExclusiveChatAction(app, { kind: 'first', busy: 'ignore', busyResult: false }, async () => {
+    signalFirstStarted();
     await taskGate;
     return 'first';
   });
   const second = runExclusiveChatAction(app, { kind: 'second', busy: 'ignore', busyResult: false }, async () => 'second');
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await firstStarted;
+  assert.equal(await second, false);
   const concurrent = await runExclusiveChatAction(app, {
     kind: 'concurrent',
     flush: false,
@@ -153,7 +159,6 @@ test('serializes flushes and blocks the second action once the first holds the l
   assert.equal(concurrent, false);
   releaseTask();
   assert.equal(await first, 'first');
-  assert.equal(await second, false);
   assert.equal(maxFlushes, 1);
   assert.ok(app.flushCalls >= 1 && app.flushCalls <= 2);
 });
