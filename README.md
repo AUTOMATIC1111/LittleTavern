@@ -66,13 +66,20 @@ Main differences are that Little Tavern:
 
 - is built for active tool use that modern models are so good at
 - is natively multi-user
-- keeps KV cache healthy
+- keeps KV cache healthy (20-turn chat reuses 99.6% of prompt tokens on turns 2 to 20, including 10 turns with native
+  tool calls; see [MEASUREMENTS.md](MEASUREMENTS.md))
 - places as much functionality into toggleable extensions as possible
 - is faster (to load and to work on large chats)
 - doesn't ask for confirmation on chat actions; uses undo/redo instead
 - provides much easier UI for configuring context
 
 Full comparison in [DIFFERENCES.md](DIFFERENCES.md).
+
+## Measurements
+Measurements and methods are in [MEASUREMENTS.md](MEASUREMENTS.md) for:
+- KV cache use
+- page load times
+- token count approximation precision 
 
 ## Configuration
 
@@ -87,6 +94,14 @@ Full comparison in [DIFFERENCES.md](DIFFERENCES.md).
 | `TAVERN_NO_ASSET_DOWNLOADS` | unset | Set to `1` to disable downloading extension assets and fonts |
 
 Per-profile data lives under `storage/users/<handle>/`. Global files (`users.json`, `auth-secret`, `image-metadata.json`) stay at the storage root.
+
+### Extension trust
+
+Extensions are trusted code, not sandboxed. Server modules are imported and run in-process with full server privileges,
+including startup hooks, and client modules run in the app origin with access to the page and its data. Extensions can
+be installed under `extensions/thirdparty/` or any root listed in `TAVERN_EXTENSION_DIRS`, and they can declare remote
+assets and fonts that the server downloads at startup unless `TAVERN_NO_ASSET_DOWNLOADS=1` is set. Only install
+extensions you trust, the same way you would trust any program running on the machine.
 
 ## Other commands
 
@@ -128,3 +143,8 @@ Start with `FILES.txt` for a file-by-file map of the root. Construction and UI r
 
 I only used the BESTEST open-weight models to write this. Some code reviews were done by Gemini. Many of visual
 assets were contributed by closed models.
+
+## Community
+
+If you want to talk about the project, I can be reached on 4chan forums. I usually post under the handle Anonymous.
+I am not currently looking for development help and am not reviewing or accepting PRs.

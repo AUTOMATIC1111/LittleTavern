@@ -17,7 +17,6 @@
 - Skip visual/screenshot inspection unless you genuinely doubt your UI changes (screenshots cost a lot of tokens).
 
 ## Code & UI Rules
-- Early development: do not worry about backwards compatibility.
 - When changing features that affect LLM context generation, make sure they integrate properly with the `message-context` extension.
 - Write self-explanatory code without comments. Only add a comment in rare cases that genuinely need serious clarification.
 - Never use names starting with underscores (variables, functions, properties, parameters, or files).

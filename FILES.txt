@@ -1,5 +1,6 @@
 DIFFERENCES.md: detailed comparison with SillyTavern, extensions and tools breakdown, and compatibility notes
 README.md: user-facing overview, setup, supported backends table, and concise differences summary pointing to DIFFERENCES.md
+MEASUREMENTS.md: measured results and methods, covering KV cache reuse, chat page load, and approximate token counting accuracy
 TESTING.md: concise test running and test authoring instructions
 STYLE.md: concise style rules for the areas that were previously inconsistent: radii, colors, labels, disabled opacity, Revert and Apply, empty states, destructive actions, and Cancel
 THIRD_PARTY_NOTICES.md: third-party license notices for the bundled Noto Sans fonts, Vue runtime, and vendored mini-semantic-search code
