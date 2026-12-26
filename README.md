@@ -7,6 +7,8 @@ Little Tavern is a self-hosted roleplay chat app for talking to LLM characters. 
 reads and writes SillyTavern-compatible character cards, chats, lorebooks, presets, and instruct templates, so existing
 content can be brought over.
 
+[Screenshots](https://github.com/AUTOMATIC1111/LittleTavern/wiki/Screenshots)
+
 ## Quick start
 
 ### Windows desktop app
@@ -107,7 +109,7 @@ npm --prefix packaging start
 `npm run dist` reads the version from the current commit message (for example `v429`, overridable with `TAVERN_DIST_VERSION`) and builds both Windows x64 packages under `dist/`:
 
 - `LittleTavern-desktop-win-x64-v<version>.zip`: Electron window with saved bounds, session data under `cache/electron`, and reuse of an already-running Little Tavern server from the same checkout.
-- `LittleTavern-server-win-x64-v<version>.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. It reads the optional root `env` file and reuses a matching running server on the configured port.
+- `LittleTavern-server-win-x64-v<version>.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. Launchers read the optional root `env` file if present, otherwise the shipped `env.default`, and reuse a matching running server on the configured port.
 
 Use `npm run dist:desktop` or `npm run dist:server` to build one target. Publishing a GitHub release builds both archives on a Windows runner and attaches them to the release through `.github/workflows/release.yml`.
 

@@ -4,6 +4,7 @@ TESTING.md: concise test running and test authoring instructions
 STYLE.md: concise style rules for the areas that were previously inconsistent: radii, colors, labels, disabled opacity, Revert and Apply, empty states, destructive actions, and Cancel
 THIRD_PARTY_NOTICES.md: third-party license notices for the bundled Noto Sans fonts, Vue runtime, and vendored mini-semantic-search code
 INITIAL.md: architectural plan and decisions
+env.default: shipped launcher environment defaults with PORT 9123 and HOST 127.0.0.1, used when no local root env file exists
 package.json: Node project metadata, engines, dependencies including optional sharp, scripts, and c8 coverage configuration
 .oxlintrc.json: oxlint rules and ignored paths
 .gitignore: ignores storage, cache, node_modules, coverage, dist, the local mcp.json owner configuration, the local root env file, user extensions under extensions/thirdparty keeping its .gitkeep, IDE .idea directories, packaging executables, and the Backgrounds, Artifacts, Bookquotes, and Tarot local asset folders

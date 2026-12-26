@@ -17,7 +17,7 @@ function loadEnvFile(file) {
   try {
     text = readFileSync(file, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return;
+    if (error.code === 'ENOENT') return false;
     throw error;
   }
   for (const rawLine of text.split(/\r?\n/)) {
@@ -38,6 +38,12 @@ function loadEnvFile(file) {
     }
     process.env[key] = value;
   }
+  return true;
+}
+
+function loadEnv(root) {
+  if (loadEnvFile(path.join(root, 'env'))) return;
+  loadEnvFile(path.join(root, 'env.default'));
 }
 
 function parseServerPort(value) {
@@ -235,7 +241,7 @@ function startServer(port, host, origin) {
 }
 
 async function main() {
-  loadEnvFile(path.join(appRoot, 'env'));
+  loadEnv(appRoot);
   const port = parseServerPort(process.env.PORT);
   const host = String(process.env.HOST ?? defaultHost).trim() || defaultHost;
   const origin = originFor(host, port);

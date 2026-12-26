@@ -221,7 +221,7 @@ async function createStaging(targetName) {
     const originCheck = spawnSync('git', ['-C', stagingDir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
     if (originCheck.status === 0) run('git', ['-C', stagingDir, 'remote', 'remove', 'origin']);
   }
-  copyPath(stagingDir, 'env', { optional: true });
+  copyPath(stagingDir, 'env.default');
   copySharpRuntime(stagingDir);
   copyPath(stagingDir, 'extensions/artifacts/objects', { optional: true });
   await copyBundledBackgrounds(stagingDir);
