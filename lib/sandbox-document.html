@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Sandbox</title>
+</head>
+<body>
+  <script>
+    (function () {
+      const channel = new URLSearchParams(location.search).get('channel') || '';
+      if (!channel) return;
+      let worker = null;
+      let workerUrl = '';
+
+      const post = message => parent.postMessage(message, '*');
+
+      const stopWorker = () => {
+        if (worker) {
+          worker.terminate();
+          worker = null;
+        }
+        if (workerUrl) {
+          URL.revokeObjectURL(workerUrl);
+          workerUrl = '';
+        }
+      };
+
+      const startWorker = source => {
+        stopWorker();
+        try {
+          workerUrl = URL.createObjectURL(new Blob([String(source)], { type: 'text/javascript' }));
+          worker = new Worker(workerUrl);
+          worker.onmessage = event => post(event.data);
+          worker.onerror = event => post({
+            type: 'sandbox-worker-error',
+            channel,
+            message: event && (event.message || event.error && event.error.message) || 'Sandbox worker failed'
+          });
+        } catch (error) {
+          post({
+            type: 'sandbox-worker-error',
+            channel,
+            message: error && error.message ? error.message : String(error)
+          });
+        }
+      };
+
+      addEventListener('message', event => {
+        if (event.source !== parent) return;
+        const data = event.data;
+        if (!data || typeof data !== 'object' || data.channel !== channel) return;
+        if (data.type === 'sandbox-init') {
+          startWorker(data.workerSource);
+          return;
+        }
+        if (data.type === 'sandbox-relay') {
+          if (worker) worker.postMessage(data.data);
+          return;
+        }
+        if (data.type === 'sandbox-destroy') stopWorker();
+      });
+
+      addEventListener('pagehide', stopWorker);
+      post({ type: 'sandbox-frame-ready', channel });
+    })();
+  </script>
+</body>
+</html>

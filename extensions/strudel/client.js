@@ -1899,6 +1899,7 @@ export async function setup(api, extension) {
     if (toolDispose) toolDispose();
     stopVolumeWatch();
     stopAll();
+    player.dispose();
     characterSoundsTab = null;
     for (const dispose of disposers) dispose();
   };

@@ -1,20 +1,56 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSandboxHtml, setup } from '../client.js';
+import vm from 'node:vm';
+import { createSandboxWorkerSource } from '../../../public/sandbox.js';
+import { jsHandler, setup } from '../client.js';
 
-test('builds a sandboxed document with no network access', () => {
-  const html = createSandboxHtml('return 1;', 'run-1');
-  assert.ok(html.includes("default-src 'none'"));
-  assert.ok(html.includes('worker-src blob:'));
-  assert.ok(html.includes('run-1'));
-  assert.ok(html.includes('return 1;'));
-});
+function startWorker(handler) {
+  const channel = 'js-test';
+  const source = createSandboxWorkerSource({ channel, handler, prelude: '' });
+  const messages = [];
+  let listener = null;
+  const context = {
+    addEventListener(type, callback) {
+      if (type === 'message') listener = callback;
+    },
+    postMessage(message) {
+      messages.push(message);
+    },
+    close() {},
+    console,
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(source, context, { filename: 'sandbox-worker.js' });
+  return {
+    ready: messages.find(message => message?.type === 'sandbox-worker-ready'),
+    send(id, input) {
+      listener({ data: { type: 'sandbox-run', channel, id, input } });
+    },
+    async result(id, timeoutMs = 2000) {
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        const found = messages.find(message => message?.type === 'sandbox-result' && message.id === id);
+        if (found) return found;
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+      throw new Error('worker test timed out');
+    }
+  };
+}
 
-test('escapes source so it cannot close the sandbox script', () => {
-  const html = createSandboxHtml('return "</script><script>alert(1)</script>";', 'run-2');
-  assert.equal(html.match(/<\/script>/g).length, 1);
-  assert.equal(html.includes('</script><script>alert'), false);
-  assert.ok(html.includes('\u003c/script'));
+test('js handler is self-contained after worker serialization', async () => {
+  const worker = startWorker(jsHandler);
+  assert.ok(worker.ready);
+  worker.send('success', { code: 'console.log(2); return 1 + 2;' });
+  const success = await worker.result('success');
+  assert.equal(success.ok, true);
+  assert.equal(success.value, 'Console:\n2\n\nResult:\n3');
+
+  worker.send('failure', { code: "console.log('x'); throw new Error('boom');" });
+  const failure = await worker.result('failure');
+  assert.equal(failure.ok, false);
+  assert.match(failure.error.message, /Console:\nx\n\nError:\nError: boom/);
 });
 
 test('registers the JavaScript sandbox tool', () => {

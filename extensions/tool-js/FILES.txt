@@ -1,2 +1,2 @@
-client.js: sandboxed JavaScript tool definition, iframe and worker bootstrap, output truncation, and timeout
-tests/tool-js.test.js: sandbox document, script escaping, and JavaScript tool registration tests
+client.js: sandboxed JavaScript tool definition using the shared sandbox runner, self-contained isolated handler for async function execution with console capture, output truncation, and timeout
+tests/tool-js.test.js: isolated handler serialization output and error tests and JavaScript tool registration tests

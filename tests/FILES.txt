@@ -1,3 +1,4 @@
+sandbox.test.js: sandbox document route CSP and static fallback blocking, client validation, method shorthand serialization, isolated worker lockdown covering extra network APIs and hostile error fields, protected runtime controls, prelude handling, result and error serialization, and fake-DOM handshake, prelude failure, timeout restart, concurrent run, detached frame, and disposal tests
 activity.test.js: busy reason nesting, slow-flag body dim class, reset, and cancel handler tests
 author-note.test.js: author note normalization and character card default tests
 tab-label.test.js: declared short label normalization, fallback abbreviation, and core tab button declaration tests
