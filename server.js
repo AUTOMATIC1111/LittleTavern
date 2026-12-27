@@ -28,24 +28,29 @@ const PORT = Number(process.env.PORT || 9123);
 const HOST = process.env.HOST || '127.0.0.1';
 const LOOPBACK_BIND = isLoopbackHostname(HOST);
 
-function requestHostAllowed(request) {
-  // Loopback binds reject non-loopback Host and mismatched Origin headers; LAN binds skip this and rely on profile passwords.
-  if (!LOOPBACK_BIND) return true;
-  const hostHeader = typeof request.headers.host === 'string' ? request.headers.host : '';
-  let hostUrl;
+function parseHostHeader(header) {
+  if (typeof header !== 'string') return null;
   try {
-    hostUrl = new URL(`http://${hostHeader}`);
+    const url = new URL(`http://${header}`);
+    if (url.username || url.password) return null;
+    return url;
   } catch {
-    return false;
+    return null;
   }
-  if (hostUrl.username || hostUrl.password || !isLoopbackHostname(hostUrl.hostname)) return false;
-  const origin = request.headers.origin;
+}
+
+function hostHeaderAllowed(hostUrl) {
+  if (!LOOPBACK_BIND) return true;
+  return hostUrl !== null && isLoopbackHostname(hostUrl.hostname);
+}
+
+function originHeaderAllowed(origin, hostUrl) {
   if (origin === undefined) return true;
+  if (!hostUrl) return false;
   try {
     const originUrl = new URL(origin);
     if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false;
-    return originUrl.host.toLowerCase() === hostUrl.host.toLowerCase()
-      && isLoopbackHostname(originUrl.hostname);
+    return originUrl.host.toLowerCase() === hostUrl.host.toLowerCase();
   } catch {
     return false;
   }
@@ -72,7 +77,8 @@ router.all('/api/*rest', ({ response }) => {
 
 const server = http.createServer(async (request, response) => {
   try {
-    if (!requestHostAllowed(request)) {
+    const hostUrl = parseHostHeader(request.headers.host);
+    if (!hostHeaderAllowed(hostUrl) || !originHeaderAllowed(request.headers.origin, hostUrl)) {
       sendJson(response, 403, { error: 'Host is not allowed' });
       return;
     }

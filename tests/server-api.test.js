@@ -1566,6 +1566,42 @@ test('rejects non-loopback hosts and mismatched origins on the default bind', as
   });
 });
 
+test('rejects mismatched origins on non-loopback binds while allowing LAN hosts', async () => {
+  const server = await startServer({ env: { HOST: '0.0.0.0' } });
+  try {
+    const foreignOrigin = await api(server, '/api/health', {
+      headers: { origin: 'http://evil.example' }
+    });
+    assert.equal(foreignOrigin.status, 403);
+
+    const sameOrigin = await api(server, '/api/health', {
+      headers: { origin: `http://127.0.0.1:${server.port}` }
+    });
+    assert.equal(sameOrigin.status, 200);
+
+    const rawStatus = headers => new Promise((resolve, reject) => {
+      const request = http.request({
+        host: '127.0.0.1',
+        port: server.port,
+        path: '/api/health',
+        headers
+      }, response => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode));
+      });
+      request.on('error', reject);
+      request.end();
+    });
+    const lanHost = `192.168.1.20:${server.port}`;
+    assert.equal(await rawStatus({ host: lanHost }), 200);
+    assert.equal(await rawStatus({ host: lanHost, origin: `http://${lanHost}` }), 200);
+    assert.equal(await rawStatus({ host: lanHost, origin: 'http://evil.example' }), 403);
+    assert.equal(await rawStatus({ host: lanHost, origin: 'null' }), 403);
+  } finally {
+    await server.stop();
+  }
+});
+
 test('requires passwords for protected profiles and signs session cookies', async () => {
   await withServer(async server => {
     const locked = await api(server, '/api/users', {

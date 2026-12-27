@@ -39,7 +39,7 @@ export async function spawnServerProcess(options = {}) {
   const ready = new Promise((resolve, reject) => {
     check = () => {
       if (settled) return;
-      const match = output.stdout.match(/listening on http:\/\/127\.0\.0\.1:(\d+)/);
+      const match = output.stdout.match(/listening on http:\/\/.+:(\d+)/);
       if (!match) return;
       settled = true;
       resolve(Number(match[1]));
