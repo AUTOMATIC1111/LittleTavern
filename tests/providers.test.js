@@ -167,6 +167,33 @@ test('streams and normalizes OpenAI SSE deltas', async () => {
 });
 
 
+test('emits reasoning before content when one delta carries both', async () => {
+  const user = { handle: 'combined-delta-user' };
+  await providers.saveProvider(user, 'mock', {
+    baseUrl: 'http://provider.test/v1',
+    defaultModel: 'mock-model'
+  });
+
+  const fakeFetch = async () => sseResponse([
+    'data: {"choices":[{"delta":{"content":"She","reasoning_content":"."},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":" leans"},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+    'data: [DONE]\n\n'
+  ]);
+
+  const events = await collect(providers.streamGenerate(user, {
+    messages: [{ role: 'user', content: 'Hi' }]
+  }, { fetch: fakeFetch }));
+
+  assert.deepEqual(events, [
+    { type: 'start', provider: 'mock', model: 'mock-model' },
+    { type: 'reasoning', text: '.' },
+    { type: 'delta', text: 'She' },
+    { type: 'delta', text: ' leans' },
+    { type: 'done', finishReason: 'stop', usage: null }
+  ]);
+});
+
 test('requests and normalizes logprobs', async () => {
   const user = { handle: 'logprobs-user' };
   await providers.saveProvider(user, 'mock', {
