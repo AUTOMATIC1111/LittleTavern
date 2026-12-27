@@ -65,6 +65,8 @@ export const api = {
   adminUsers: () => request('/api/admin/users'),
   setUserRole: (userId, role) => jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}/role`, 'PUT', { role }),
   deleteUser: userId => jsonRequest(`/api/admin/users/${encodeURIComponent(userId)}`, 'DELETE'),
+  restoreUser: handle => jsonRequest(`/api/admin/deleted-users/${encodeURIComponent(handle)}/restore`, 'POST', {}),
+  permanentlyDeleteUser: handle => jsonRequest(`/api/admin/deleted-users/${encodeURIComponent(handle)}`, 'DELETE'),
   setAllowNewProfiles: allowNewProfiles => jsonRequest('/api/admin/settings', 'PUT', { allowNewProfiles }),
   createUser: (name, password, options = {}) => jsonRequest('/api/users', 'POST', {
     name,

@@ -562,12 +562,15 @@ test('stages admin role changes and profile creation in profile settings', async
   ];
   env.route('GET', '/api/me', () => ({ user: users[0] }));
   env.route('GET', '/api/users', () => ({ users, hasHiddenProfiles: false, allowNewProfiles: true }));
-  env.route('GET', '/api/admin/users', () => ({ users, allowNewProfiles: true }));
+  env.route('GET', '/api/admin/users', () => ({ users, deletedUsers: [], allowNewProfiles: true }));
   env.route('PUT', /^\/api\/admin\/users\/[^/]+\/role$/, request => ({
     user: { ...users.find(user => request.path.includes(`/${user.id}/`)), role: request.json.role }
   }));
   env.route('PUT', '/api/admin/settings', request => ({ allowNewProfiles: request.json.allowNewProfiles }));
-  env.route('DELETE', '/api/admin/users/u2', () => ({ user: { id: 'u2', name: 'Beta' } }));
+  env.route('DELETE', '/api/admin/users/u2', () => ({
+    user: { id: 'u2', name: 'Beta', handle: 'beta' },
+    deletedUser: { handle: 'beta', name: 'Beta' }
+  }));
   const harness = createAppHarness({ environment: env });
   await harness.ready;
   await harness.settle();
@@ -608,6 +611,70 @@ test('stages admin role changes and profile creation in profile settings', async
     await app.deleteAdminProfile(app.adminUsers.find(profile => profile.id === 'u2'));
     assert.ok(harness.request('DELETE', '/api/admin/users/u2'));
     assert.equal(app.adminUsers.some(profile => profile.id === 'u2'), false);
+    assert.deepEqual(app.adminDeletedUsers, [{ handle: 'beta', name: 'Beta' }]);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('restores deleted profiles and permanently deletes them from the Users list', async () => {
+  const env = sessionEnvironment();
+  const users = [
+    { id: 'u1', name: 'Master', handle: 'master', role: 'admin' },
+    { id: 'u2', name: 'Beta', handle: 'beta', role: 'user' }
+  ];
+  env.route('GET', '/api/me', () => ({ user: users[0] }));
+  env.route('GET', '/api/users', () => ({ users, hasHiddenProfiles: false, allowNewProfiles: true }));
+  env.route('GET', '/api/admin/users', () => ({
+    users,
+    deletedUsers: [{ handle: 'legacy', name: 'Legacy' }],
+    allowNewProfiles: true
+  }));
+  env.route('POST', '/api/admin/deleted-users/legacy/restore', () => ({
+    user: { id: 'u3', name: 'Legacy', handle: 'legacy', role: 'user' }
+  }));
+  env.route('DELETE', '/api/admin/deleted-users/legacy', () => ({ ok: true, handle: 'legacy' }));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
+  try {
+    await app.refreshSession();
+    await app.loadAdminUsers();
+    assert.deepEqual(app.managedAdminRows.map(profile => [profile.name, profile.deleted]), [
+      ['Beta', false],
+      ['Legacy', true]
+    ]);
+
+    const legacy = app.managedAdminRows.find(profile => profile.deleted);
+    await app.restoreAdminProfile(legacy);
+    assert.ok(harness.request('POST', '/api/admin/deleted-users/legacy/restore'));
+    assert.equal(app.adminDeletedUsers.length, 0);
+    assert.equal(app.adminUsers.some(profile => profile.id === 'u3'), true);
+    assert.equal(app.managedAdminRows.some(profile => profile.deleted), false);
+
+    app.openAdminPermanentDelete({ deleted: true, handle: 'legacy', name: 'Legacy' });
+    assert.deepEqual(app.adminPermanentDeleteProfile, { handle: 'legacy', name: 'Legacy' });
+    app.closeAdminPermanentDeleteDialog();
+    assert.equal(app.adminPermanentDeleteProfile, null);
+
+    app.adminDeletedUsers = [{ handle: 'legacy', name: 'Legacy' }];
+    app.openAdminPermanentDelete({ deleted: true, handle: 'legacy', name: 'Legacy' });
+    await app.confirmAdminPermanentDelete();
+    assert.ok(harness.request('DELETE', '/api/admin/deleted-users/legacy'));
+    assert.equal(app.adminDeletedUsers.length, 0);
+    assert.equal(app.adminDeletedBusy, '');
+    assert.equal(app.adminPermanentDeleteProfile, null);
+
+    env.route('DELETE', '/api/admin/deleted-users/legacy', () => jsonResponse({ error: 'Permanent delete failed' }, { status: 500 }));
+    app.adminDeletedUsers = [{ handle: 'legacy', name: 'Legacy' }];
+    app.openAdminPermanentDelete({ deleted: true, handle: 'legacy', name: 'Legacy' });
+    await app.confirmAdminPermanentDelete();
+    assert.equal(app.adminDeletedBusy, '');
+    assert.equal(app.adminPermanentDeleteError, 'Permanent delete failed');
+    assert.deepEqual(app.adminPermanentDeleteProfile, { handle: 'legacy', name: 'Legacy' });
+    assert.equal(app.adminDeletedUsers.length, 1);
+    app.closeAdminPermanentDeleteDialog();
+    assert.equal(app.adminPermanentDeleteProfile, null);
+    assert.equal(app.adminPermanentDeleteError, '');
   } finally {
     await harness.dispose();
   }

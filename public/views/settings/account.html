@@ -12,22 +12,31 @@
   <settings-field v-if="isAdmin" label="New profiles" description="Allow creating new profiles from the login screen." :changed="allowNewProfilesChanged">
     <segmented-control :model-value="allowNewProfilesValue" :options="allowNewProfilesOptions" label="New profiles" @update:model-value="setAllowNewProfiles"></segmented-control>
   </settings-field>
-  <settings-field v-if="isAdmin" label="Users" description="Make other profiles admins or remove admin access. Admins can change roles and control profile creation. You cannot change your own admin access. Deleting a user removes its entry and keeps its files on disk.">
+  <settings-field v-if="isAdmin" label="Users" description="Make other profiles admins or remove admin access. Admins can change roles and control profile creation. You cannot change your own admin access. Deleting a user removes its entry and keeps its files on disk. Deleted profiles stay listed here so you can restore them or permanently delete their directory.">
     <p v-if="adminUsersError" class="error">{{ adminUsersError }}</p>
-    <div v-else-if="managedAdminProfiles.length" class="profile-admin-list">
-      <div v-for="profile in managedAdminProfiles" :key="profile.id" class="profile-admin-row" :class="{ 'is-changed': adminProfileChanged(profile.id) }">
+    <div v-if="managedAdminRows.length" class="profile-admin-list">
+      <div v-for="profile in managedAdminRows" :key="profile.id" class="profile-admin-row" :class="{ 'is-changed': !profile.deleted && adminProfileChanged(profile.id), 'is-deleted': profile.deleted }">
         <span class="profile-admin-info">
-          <span class="profile-admin-name">{{ profile.name }}</span>
+          <span class="profile-admin-name">
+            {{ profile.name }}
+            <span v-if="profile.deleted" class="profile-admin-deleted">Deleted</span>
+          </span>
           <span class="profile-admin-handle">{{ profile.handle }}</span>
         </span>
         <span class="profile-admin-actions">
-          <button type="button" class="btn btn-secondary btn-sm" @click="toggleAdminProfile(profile)">{{ adminProfileRole(profile) === 'admin' ? 'Unmark admin' : 'Make admin' }}</button>
-          <button type="button" class="btn btn-danger btn-sm" @click="deleteAdminProfile(profile)">Delete</button>
+          <template v-if="profile.deleted">
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="Boolean(adminDeletedBusy)" @click="restoreAdminProfile(profile)">Restore</button>
+            <button type="button" class="btn btn-danger btn-sm" :disabled="Boolean(adminDeletedBusy)" @click="openAdminPermanentDelete(profile)">Delete permanently</button>
+          </template>
+          <template v-else>
+            <button type="button" class="btn btn-secondary btn-sm" @click="toggleAdminProfile(profile)">{{ adminProfileRole(profile) === 'admin' ? 'Unmark admin' : 'Make admin' }}</button>
+            <button type="button" class="btn btn-danger btn-sm" @click="deleteAdminProfile(profile)">Delete</button>
+          </template>
         </span>
       </div>
     </div>
-    <small v-else-if="adminUsersLoaded">No other profiles.</small>
-    <small v-else>Loading profiles...</small>
+    <small v-else-if="!adminUsersError && adminUsersLoaded">No other profiles.</small>
+    <small v-else-if="!adminUsersError">Loading profiles...</small>
   </settings-field>
 
   <div v-if="profilePasswordDialog" class="modal-backdrop" @click.self="closeProfilePasswordDialog">
@@ -58,6 +67,29 @@
           <button type="submit" class="btn btn-primary" :disabled="profilePasswordBusy || (profilePasswordDialog === 'remove' ? !profilePasswordCurrent : (!profilePasswordNew || !profilePasswordConfirm || (user && user.hasPassword && !profilePasswordCurrent)))">{{ profilePasswordDialog === 'remove' ? 'Remove password' : (user && user.hasPassword ? 'Change password' : 'Set password') }}</button>
         </div>
       </form>
+    </section>
+  </div>
+
+  <div v-if="adminPermanentDeleteProfile" class="modal-backdrop" @click.self="closeAdminPermanentDeleteDialog">
+    <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="admin-permanent-delete-title">
+      <header class="modal-header">
+        <h2 id="admin-permanent-delete-title">Quick confirmation</h2>
+        <icon-button icon="icon-close" label="Close" :disabled="Boolean(adminDeletedBusy)" @click="closeAdminPermanentDeleteDialog"></icon-button>
+      </header>
+      <div class="modal-body form-grid">
+        <div class="profile-delete-warning" role="alert">
+          <strong>⇉ <b>!</b> DESTRUCTIVE ACTION <b>!</b> ⇇</strong>
+          <span style="text-transform: uppercase;">YOU ARE ABOUT TO NUKE {{ adminPermanentDeleteProfile.handle }}'S DIRECTORY!</span>
+        </div>
+        <p class="profile-delete-detail">100% PERMANENT DATA LOSS: <b>THIS CANNOT BE UNDONE</b>!</p>
+        <p class="profile-delete-detail">You are about to delete the directory for {{ adminPermanentDeleteProfile.handle }}, including all the precious characters, chats, settings, backups, and images!</p>
+        <p class="profile-delete-detail">Are you really this kind of person?</p>
+        <p v-if="adminPermanentDeleteError" class="error">{{ adminPermanentDeleteError }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="Boolean(adminDeletedBusy)" @click="closeAdminPermanentDeleteDialog">Cancel</button>
+          <button type="button" class="btn btn-danger" :disabled="Boolean(adminDeletedBusy)" @click="confirmAdminPermanentDelete">Yes, delete permanently</button>
+        </div>
+      </div>
     </section>
   </div>
 </div>

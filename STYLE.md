@@ -29,7 +29,7 @@ Always visible, disabled when clean. Order: Revert then Apply; Apply is the last
 `<empty-state icon="...">` for a surface with no content. Put one instruction line in `<template #hint>` and add the `compact` attribute in small panels. Text only; add an action only when the empty state is the only place to perform it. Loading and errors are not empty states.
 
 ## Destructive actions
-Irreversible: `window.confirm` naming the consequence. Recoverable: trash or archive with neutral styling. In-chat message and swipe deletion relies on chat undo and does not confirm.
+Irreversible: `window.confirm` naming the consequence (or custom dialog). Recoverable: trash or archive with neutral styling. In-chat message and swipe deletion relies on chat undo and does not confirm.
 
 ## Cancel
 Dismiss is `.btn-ghost`, `.btn-sm` in dialog footers. Stopping a run keeps its stop styling, usually `.btn-danger` or `.composer-button.stop`.

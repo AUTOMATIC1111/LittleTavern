@@ -1040,3 +1040,46 @@ input[type="color"]::-webkit-color-swatch {
 .profile-admin-row .btn {
   flex: 0 0 auto;
 }
+
+.profile-admin-row.is-deleted {
+  background: var(--warning-soft);
+}
+
+.profile-admin-deleted {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-pill);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.65rem;
+  vertical-align: middle;
+}
+
+.profile-delete-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--danger-strong);
+}
+
+.profile-delete-warning strong {
+  color: var(--danger);
+  font-size: 1.15rem;
+}
+
+.profile-delete-warning span {
+  font-size: 0.95rem;
+}
+
+.profile-delete-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}

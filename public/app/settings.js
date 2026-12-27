@@ -131,7 +131,10 @@ export const settingsMethods = {
   },
   selectSettingsCategory(id) {
     if (this.settingsCategory === id) return;
-    if (this.settingsCategory === 'profile') this.closeProfilePasswordDialog();
+    if (this.settingsCategory === 'profile') {
+      this.closeProfilePasswordDialog();
+      this.closeAdminPermanentDeleteDialog();
+    }
     this.settingsCategory = id;
     this.savePanelState();
     if (id === 'profile' && this.isAdmin && !this.adminUsersLoaded) this.loadAdminUsers();
@@ -166,6 +169,7 @@ export const settingsMethods = {
     try {
       const data = await httpApi.adminUsers();
       this.adminUsers = Array.isArray(data?.users) ? data.users : [];
+      this.adminDeletedUsers = Array.isArray(data?.deletedUsers) ? data.deletedUsers : [];
       if (typeof data?.allowNewProfiles === 'boolean') this.allowNewProfiles = data.allowNewProfiles;
       this.adminUsersLoaded = true;
     } catch (error) {
@@ -190,11 +194,18 @@ export const settingsMethods = {
   },
   async deleteAdminProfile(profile) {
     if (!profile || profile.id === this.user?.id) return;
-    if (!window.confirm(`Delete user "${profile.name}"? Its files stay on disk.`)) return;
+    if (!window.confirm(`Delete user "${profile.name}"? Its files stay on disk and the profile can be restored from Users.`)) return;
     this.adminUsersError = '';
     try {
-      await httpApi.deleteUser(profile.id);
+      const data = await httpApi.deleteUser(profile.id);
       this.adminUsers = this.adminUsers.filter(item => item.id !== profile.id);
+      const deleted = data?.deletedUser;
+      if (deleted?.handle) {
+        this.adminDeletedUsers = [
+          ...this.adminDeletedUsers.filter(item => item.handle !== deleted.handle),
+          { handle: deleted.handle, name: deleted.name || profile.name || deleted.handle }
+        ];
+      }
       if (this.adminRoleDrafts[profile.id] !== undefined) {
         const drafts = { ...this.adminRoleDrafts };
         delete drafts[profile.id];
@@ -202,6 +213,51 @@ export const settingsMethods = {
       }
     } catch (error) {
       this.adminUsersError = error.serverMessage || error.message;
+    }
+  },
+  async restoreAdminProfile(profile) {
+    if (!profile?.deleted || !profile.handle || this.adminDeletedBusy) return;
+    this.adminUsersError = '';
+    this.adminDeletedBusy = profile.handle;
+    try {
+      const data = await httpApi.restoreUser(profile.handle);
+      const restored = data?.user;
+      if (restored) {
+        this.adminUsers = [
+          ...this.adminUsers.filter(item => item.id !== restored.id && item.handle !== restored.handle),
+          restored
+        ];
+      }
+      this.adminDeletedUsers = this.adminDeletedUsers.filter(item => item.handle !== profile.handle);
+    } catch (error) {
+      this.adminUsersError = error.serverMessage || error.message;
+    } finally {
+      this.adminDeletedBusy = '';
+    }
+  },
+  openAdminPermanentDelete(profile) {
+    if (!profile?.deleted || !profile.handle || this.adminDeletedBusy) return;
+    this.adminPermanentDeleteError = '';
+    this.adminPermanentDeleteProfile = { handle: profile.handle, name: profile.name || profile.handle };
+  },
+  closeAdminPermanentDeleteDialog() {
+    if (this.adminDeletedBusy) return;
+    this.adminPermanentDeleteProfile = null;
+    this.adminPermanentDeleteError = '';
+  },
+  async confirmAdminPermanentDelete() {
+    const profile = this.adminPermanentDeleteProfile;
+    if (!profile || this.adminDeletedBusy) return;
+    this.adminDeletedBusy = profile.handle;
+    this.adminPermanentDeleteError = '';
+    try {
+      await httpApi.permanentlyDeleteUser(profile.handle);
+      this.adminDeletedUsers = this.adminDeletedUsers.filter(item => item.handle !== profile.handle);
+      this.adminPermanentDeleteProfile = null;
+    } catch (error) {
+      this.adminPermanentDeleteError = error.serverMessage || error.message;
+    } finally {
+      this.adminDeletedBusy = '';
     }
   },
   setAllowNewProfiles(allowed) {
@@ -1016,6 +1072,17 @@ export const settingsComputed = {
     return (this.adminUsers || [])
       .filter(profile => profile.id !== currentId)
       .sort((left, right) => String(left.name || '').localeCompare(String(right.name || '')));
+  },
+  managedAdminRows() {
+    const active = this.managedAdminProfiles.map(profile => ({ ...profile, deleted: false }));
+    const deleted = (this.adminDeletedUsers || []).map(profile => ({
+      id: `deleted:${profile.handle}`,
+      handle: profile.handle,
+      name: profile.name || profile.handle,
+      role: 'user',
+      deleted: true
+    }));
+    return [...active, ...deleted].sort((left, right) => String(left.name || '').localeCompare(String(right.name || '')));
   },
   allowNewProfilesValue() {
     return this.allowNewProfilesDraft === null ? this.allowNewProfiles : this.allowNewProfilesDraft;

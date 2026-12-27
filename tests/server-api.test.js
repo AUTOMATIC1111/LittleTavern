@@ -705,14 +705,14 @@ test('lets admins manage profile roles and profile creation', async () => {
   });
 });
 
-test('deletes user entries while keeping files and reuses the directory when the name is created again', async () => {
+test('deletes user entries while keeping files, blocks hidden-name reuse, and restores or permanently deletes them', async () => {
   await withServer(async server => {
     const listing = await api(server, '/api/users');
     const initialAdmin = listing.json.users.find(user => user.role === 'admin');
     const admin = await api(server, '/api/users/select', { method: 'POST', body: { userId: initialAdmin.id } });
     assert.equal(admin.status, 200);
 
-    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable' } });
+    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable', password: 'secret pass' } });
     assert.equal(member.status, 201);
     const memberHandle = member.json.user.handle;
     const character = await api(server, '/api/characters', {
@@ -723,8 +723,19 @@ test('deletes user entries while keeping files and reuses the directory when the
     assert.equal(character.status, 201);
     const settingsFile = path.join(server.storage, 'users', memberHandle, 'settings.json');
     const cardFile = path.join(server.storage, 'users', memberHandle, 'characters', character.json.character.id, 'card.json');
+    const tombstoneFile = path.join(server.storage, 'users', memberHandle, '.tombstone.json');
     const settingsBefore = await fs.readFile(settingsFile, 'utf8');
 
+    const nonAdminRestore = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}/restore`, {
+      method: 'POST',
+      cookie: member.cookie
+    });
+    assert.equal(nonAdminRestore.status, 403);
+    const nonAdminPurge = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}`, {
+      method: 'DELETE',
+      cookie: member.cookie
+    });
+    assert.equal(nonAdminPurge.status, 403);
     const nonAdminDelete = await api(server, `/api/admin/users/${encodeURIComponent(initialAdmin.id)}`, {
       method: 'DELETE',
       cookie: member.cookie
@@ -742,27 +753,195 @@ test('deletes user entries while keeping files and reuses the directory when the
     });
     assert.equal(missingDelete.status, 404);
 
+    const restoreActive = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}/restore`, {
+      method: 'POST',
+      cookie: admin.cookie
+    });
+    assert.equal(restoreActive.status, 409);
+    assert.equal(restoreActive.json.error, 'Profile already exists');
+    const purgeActive = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(purgeActive.status, 409);
+    assert.equal(purgeActive.json.error, 'Delete the user before permanently deleting its files');
+    const missingRestore = await api(server, '/api/admin/deleted-users/missing/restore', {
+      method: 'POST',
+      cookie: admin.cookie
+    });
+    assert.equal(missingRestore.status, 404);
+    const missingPurge = await api(server, '/api/admin/deleted-users/missing', {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(missingPurge.status, 404);
+    const invalidRestore = await api(server, '/api/admin/deleted-users/Bad_Handle/restore', {
+      method: 'POST',
+      cookie: admin.cookie
+    });
+    assert.equal(invalidRestore.status, 400);
+    const invalidPurge = await api(server, '/api/admin/deleted-users/Bad_Handle', {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(invalidPurge.status, 400);
+
+    const promoted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}/role`, {
+      method: 'PUT',
+      cookie: admin.cookie,
+      body: { role: 'admin' }
+    });
+    assert.equal(promoted.status, 200);
+    const hidden = await api(server, '/api/me/login-visibility', {
+      method: 'PUT',
+      cookie: member.cookie,
+      body: { hiddenFromLogin: true }
+    });
+    assert.equal(hidden.status, 200);
+
     const deleted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}`, {
       method: 'DELETE',
       cookie: admin.cookie
     });
     assert.equal(deleted.status, 200);
     assert.equal(deleted.json.user.id, member.json.user.id);
+    assert.deepEqual(deleted.json.deletedUser, { handle: memberHandle, name: 'Reusable' });
 
     const listed = await api(server, '/api/users');
     assert.equal(listed.json.users.some(user => user.id === member.json.user.id), false);
     assert.equal((await api(server, '/api/me', { cookie: member.cookie })).json.user, null);
     assert.equal(await fs.readFile(settingsFile, 'utf8'), settingsBefore);
     assert.ok((await fs.stat(cardFile)).isFile());
+    const tombstone = JSON.parse(await fs.readFile(tombstoneFile, 'utf8'));
+    assert.equal(tombstone.name, 'Reusable');
+    assert.equal(tombstone.handle, memberHandle);
+    assert.equal(tombstone.role, 'admin');
+    assert.equal(JSON.stringify(tombstone).includes('secret pass'), false);
+
+    const adminListing = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(adminListing.json.deletedUsers.some(user => user.handle === memberHandle && user.name === 'Reusable'), true);
+    assert.equal(adminListing.json.users.some(user => user.id === member.json.user.id), false);
+
+    const blockedRecreate = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable' } });
+    assert.equal(blockedRecreate.status, 409);
+    assert.equal(blockedRecreate.json.error, 'That profile name is not available');
+    const blockedVariant = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable!' } });
+    assert.equal(blockedVariant.status, 409);
+    assert.equal(blockedVariant.json.error, 'That profile name is not available');
+
+    const restored = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}/restore`, {
+      method: 'POST',
+      cookie: admin.cookie
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.json.user.id, member.json.user.id);
+    assert.equal(restored.json.user.name, 'Reusable');
+    assert.equal(restored.json.user.handle, memberHandle);
+    assert.equal(restored.json.user.role, 'admin');
+    assert.equal(restored.json.user.hasPassword, true);
+    assert.equal(restored.json.user.hiddenFromLogin, true);
+    assert.equal((await api(server, '/api/me', { cookie: member.cookie })).json.user, null);
+    await assert.rejects(fs.stat(tombstoneFile), { code: 'ENOENT' });
+
+    const relogin = await api(server, '/api/users/select', {
+      method: 'POST',
+      body: { username: 'Reusable', password: 'secret pass' }
+    });
+    assert.equal(relogin.status, 200);
+    assert.equal(relogin.json.user.id, member.json.user.id);
+    const characters = await api(server, '/api/characters', { cookie: relogin.cookie });
+    assert.equal(characters.status, 200);
+    assert.deepEqual(characters.json.characters.map(item => item.id), ['Keeper']);
+    assert.equal(await fs.readFile(settingsFile, 'utf8'), settingsBefore);
+
+    const deletedAgain = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(deletedAgain.status, 200);
+    const permanentlyDeleted = await api(server, `/api/admin/deleted-users/${encodeURIComponent(memberHandle)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(permanentlyDeleted.status, 200);
+    await assert.rejects(fs.stat(path.join(server.storage, 'users', memberHandle)), { code: 'ENOENT' });
+    const afterPurge = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(afterPurge.json.deletedUsers.some(user => user.handle === memberHandle), false);
 
     const recreated = await api(server, '/api/users', { method: 'POST', body: { name: 'Reusable' } });
     assert.equal(recreated.status, 201);
     assert.notEqual(recreated.json.user.id, member.json.user.id);
     assert.equal(recreated.json.user.handle, memberHandle);
-    assert.equal(await fs.readFile(settingsFile, 'utf8'), settingsBefore);
-    const characters = await api(server, '/api/characters', { cookie: recreated.cookie });
-    assert.equal(characters.status, 200);
-    assert.deepEqual(characters.json.characters.map(item => item.id), ['Keeper']);
+    const freshCharacters = await api(server, '/api/characters', { cookie: recreated.cookie });
+    assert.equal(freshCharacters.status, 200);
+    assert.deepEqual(freshCharacters.json.characters, []);
+  });
+});
+
+test('restores orphaned user directories without valid tombstone metadata using the directory name', async () => {
+  await withServer(async server => {
+    const listing = await api(server, '/api/users');
+    const initialAdmin = listing.json.users.find(user => user.role === 'admin');
+    const admin = await api(server, '/api/users/select', { method: 'POST', body: { userId: initialAdmin.id } });
+    assert.equal(admin.status, 200);
+
+    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Orphaned Profile' } });
+    assert.equal(member.status, 201);
+    const handle = member.json.user.handle;
+    const deleted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(deleted.status, 200);
+    await fs.writeFile(path.join(server.storage, 'users', handle, '.tombstone.json'), '{broken');
+
+    const adminListing = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    const row = adminListing.json.deletedUsers.find(user => user.handle === handle);
+    assert.equal(row?.name, handle);
+
+    const restored = await api(server, `/api/admin/deleted-users/${encodeURIComponent(handle)}/restore`, {
+      method: 'POST',
+      cookie: admin.cookie
+    });
+    assert.equal(restored.status, 200);
+    assert.notEqual(restored.json.user.id, member.json.user.id);
+    assert.equal(restored.json.user.name, handle);
+    assert.equal(restored.json.user.handle, handle);
+    assert.equal(restored.json.user.role, 'user');
+    assert.equal(restored.json.user.hasPassword, false);
+    assert.equal(restored.json.user.lastLoginAt, null);
+
+    const deletedAgain = await api(server, `/api/admin/users/${encodeURIComponent(restored.json.user.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(deletedAgain.status, 200);
+    const purged = await api(server, `/api/admin/deleted-users/${encodeURIComponent(handle)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(purged.status, 200);
+  });
+});
+
+test('deletes a profile entry whose directory is already missing without listing it as deleted', async () => {
+  await withServer(async server => {
+    const listing = await api(server, '/api/users');
+    const initialAdmin = listing.json.users.find(user => user.role === 'admin');
+    const admin = await api(server, '/api/users/select', { method: 'POST', body: { userId: initialAdmin.id } });
+    assert.equal(admin.status, 200);
+
+    const member = await api(server, '/api/users', { method: 'POST', body: { name: 'Gone Directory' } });
+    assert.equal(member.status, 201);
+    await fs.rm(path.join(server.storage, 'users', member.json.user.handle), { recursive: true, force: true });
+    const deleted = await api(server, `/api/admin/users/${encodeURIComponent(member.json.user.id)}`, {
+      method: 'DELETE',
+      cookie: admin.cookie
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.json.deletedUser, null);
+    const afterDelete = await api(server, '/api/admin/users', { cookie: admin.cookie });
+    assert.equal(afterDelete.json.deletedUsers.some(user => user.handle === member.json.user.handle), false);
   });
 });
 
