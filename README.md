@@ -146,7 +146,7 @@ npm --prefix packaging install
 npm --prefix packaging start
 ```
 
-`npm run dist` reads the version from the current commit message (for example `v429`, overridable with `TAVERN_DIST_VERSION`) and builds both Windows x64 packages under `dist/`:
+`npm run dist` reads the version from the first token of the current commit message (for example `v429` or `v429 added a feature`, overridable with `TAVERN_DIST_VERSION`) and builds both Windows x64 packages under `dist/`:
 
 - `LittleTavern-desktop-win-x64-v<version>.zip`: Electron window with saved bounds, session data under `cache/electron`, and reuse of an already-running Little Tavern server from the same checkout.
 - `LittleTavern-server-win-x64-v<version>.zip`: server-only package with bundled `node.exe`, `sharp`, and `LittleTavern.cmd`, which starts the server and opens the default browser. Launchers read the optional root `env` file if present, otherwise the shipped `env.default`, and reuse a matching running server on the configured port.

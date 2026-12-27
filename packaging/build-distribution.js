@@ -54,10 +54,11 @@ function resolveVersion() {
     return normalized;
   }
   const subject = capture('git', ['log', '-1', '--format=%s']).trim();
-  if (!/^v[0-9]+$/.test(subject)) {
+  const match = /^(v[0-9]+)(?:\s|$)/.exec(subject);
+  if (!match) {
     throw new Error(`Cannot determine distribution version from commit message: ${JSON.stringify(subject)}. Set TAVERN_DIST_VERSION.`);
   }
-  return subject;
+  return match[1];
 }
 
 function copyPath(stagingDir, relativePath, { optional = false } = {}) {

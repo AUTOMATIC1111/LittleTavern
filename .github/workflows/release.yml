@@ -36,7 +36,7 @@ jobs:
         run: |
           subject="$(git log -1 --format=%s)"
           normalized="v${RELEASE_TAG#v}"
-          if [ "$normalized" != "$subject" ]; then
+          if [ "$normalized" != "${subject%%[[:space:]]*}" ]; then
             echo "Release tag $RELEASE_TAG does not match commit subject $subject" >&2
             exit 1
           fi
