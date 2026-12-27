@@ -261,11 +261,10 @@ async function buildDesktop(archiveName) {
   const launcherExe = path.join(stagingDir, 'LittleTavern.exe');
   renameSync(builtLauncherExe, launcherExe);
 
-  const packagingPackage = JSON.parse(readFileSync(path.join(stagedPackaging, 'package.json'), 'utf8'));
-  const version = typeof packagingPackage.version === 'string' ? packagingPackage.version : '0.1.0';
+  const executableVersion = '0.0.0';
   const iconPath = path.join(stagedPackaging, 'icon.ico');
-  await setExecutableMetadata(renamedElectronExe, iconPath, version);
-  await setExecutableMetadata(launcherExe, iconPath, version);
+  await setExecutableMetadata(renamedElectronExe, iconPath, executableVersion);
+  await setExecutableMetadata(launcherExe, iconPath, executableVersion);
   createArchive(stagingDir, zipPath, archiveName);
 }
 

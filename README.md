@@ -23,9 +23,9 @@ Open <http://127.0.0.1:9123> in your browser.
 
 ### Any OS server-only
 
-Requires Node.js 18.17 or newer and git already installed on your system.
+Requires Node.js. The app is developed and tested on Node.js 24; older versions are likely to work, but no guarantees.
 
-Clone the repo:
+Clone the repo (requires git installed):
 
 ```sh
 git clone https://github.com/AUTOMATIC1111/LittleTavern.git
@@ -85,15 +85,40 @@ Measurements and methods are in [MEASUREMENTS.md](MEASUREMENTS.md) for:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `9123` | HTTP port |
+| `PORT` | `9123` | Server port |
 | `HOST` | `127.0.0.1` | Bind address |
 | `TAVERN_STORAGE` | `./storage` | Storage root |
 | `TAVERN_CACHE` | `./cache` | Asset and font cache root |
 | `TAVERN_EXTENSION_DIRS` | unset | Path-delimiter-separated extra extension roots; the repository `extensions/` root wins duplicate ids |
 | `MCP_CONFIG` | `./mcp.json` | Owner-configured MCP servers |
 | `TAVERN_NO_ASSET_DOWNLOADS` | unset | Set to `1` to disable downloading extension assets and fonts |
+| `TLS_CERT` | unset | PEM certificate or chain path; with `TLS_KEY`, serves HTTPS over HTTP/2 with HTTP/1.1 fallback |
+| `TLS_KEY` | unset | PEM private key path; must be set with `TLS_CERT` |
+| `SECURE_COOKIES` | unset | Set to `1` when an HTTPS reverse proxy terminates TLS before Node, so session cookies still get the `Secure` attribute |
 
-Per-profile data lives under `storage/users/<handle>/`. Global files (`users.json`, `auth-secret`, `image-metadata.json`) stay at the storage root.
+Per-profile data lives under `storage/users/<handle>/`.
+Global files (`users.json`, `auth-secret`, `image-metadata.json`) stay at the storage root.
+
+### Running as HTTPS
+
+Set both `TLS_CERT` and `TLS_KEY` to PEM certificate (or chain) and private key paths, either as environment variables
+or in the root `env` file for the server-only package. Paths resolve from the working directory. The Electron desktop
+wrapper (Windows desktop app) ignores those vars and always uses HTTP.
+
+How you get a certificate depends on how you access the server:
+
+- Public domain: Get a free certificate from [Let's Encrypt](https://letsencrypt.org/) (e.g., via `certbot`).
+- Without a public domain: Create a certificate using `mkcert` or `openssl`. You will also need to either install the
+  local CA on connecting devices, or click through a browser warning about self-signed certificates.
+
+Using HTTPS encrypts your passwords, login sessions, and chats while they travel over the network, preventing others on
+the same network from reading them. HTTPS also enables HTTP/2, which can speed up loading the app's assets on poor
+connections.
+
+If an HTTPS reverse proxy terminates TLS before Little Tavern, set `SECURE_COOKIES=1` so session cookies still get the
+`Secure` attribute. Preserve the original `Host` header and use a non-loopback `HOST` for a public hostname, because
+the default loopback bind only accepts loopback `Host` headers. The packaged server launcher verifies certificates for
+non-loopback hosts, so self-signed certificates only bypass that check on loopback.
 
 ### Extension trust
 

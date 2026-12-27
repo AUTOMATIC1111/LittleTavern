@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,10 +63,67 @@ function connectHostFor(host) {
   return value;
 }
 
+function tlsEnabled() {
+  const cert = String(process.env.TLS_CERT ?? '').trim();
+  const key = String(process.env.TLS_KEY ?? '').trim();
+  if (cert && key) return true;
+  if (cert || key) throw new Error('TLS_CERT and TLS_KEY must both be set to enable HTTPS.');
+  return false;
+}
+
 function originFor(host, port) {
   const value = connectHostFor(host);
   const formatted = value.includes(':') ? `[${value}]` : value;
-  return `http://${formatted}:${port}`;
+  return `${tlsEnabled() ? 'https' : 'http'}://${formatted}:${port}`;
+}
+
+function isLoopbackHost(hostname) {
+  const value = String(hostname || '').trim().replace(/^\[|\]$/g, '').toLowerCase();
+  if (!value) return false;
+  if (value.startsWith('::ffff:')) return isLoopbackHost(value.slice(7));
+  if (value === 'localhost' || value === '::1') return true;
+  const parts = value.split('.');
+  return parts.length === 4
+    && parts[0] === '127'
+    && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+}
+
+function requestJson(url, options = {}) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const transport = parsed.protocol === 'https:' ? https : http;
+    const body = options.body;
+    const headers = { ...(options.headers || {}) };
+    if (body !== undefined) headers['Content-Length'] = Buffer.byteLength(body);
+    const requestOptions = {
+      method: options.method || 'GET',
+      headers,
+      agent: false,
+      signal: AbortSignal.timeout(options.timeout || 2000)
+    };
+    if (parsed.protocol === 'https:' && isLoopbackHost(parsed.hostname)) requestOptions.rejectUnauthorized = false;
+    const request = transport.request(parsed, requestOptions, response => {
+      const chunks = [];
+      response.on('data', chunk => chunks.push(chunk));
+      response.on('error', reject);
+      response.on('aborted', () => reject(new Error('Response aborted')));
+      response.on('end', () => {
+        let data = null;
+        try {
+          data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch {
+        }
+        resolve({
+          ok: response.statusCode >= 200 && response.statusCode < 300,
+          status: response.statusCode,
+          data
+        });
+      });
+    });
+    request.on('error', reject);
+    if (body !== undefined) request.write(body);
+    request.end();
+  });
 }
 
 function requiredServedDirs() {
@@ -110,14 +169,14 @@ function portAvailable(port, host) {
 
 async function checkExistingServer(origin, dirs) {
   try {
-    const response = await fetch(`${origin}/api/server/check-dirs`, {
+    const response = await requestJson(`${origin}/api/server/check-dirs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dirs }),
-      signal: AbortSignal.timeout(2000)
+      timeout: 2000
     });
     if (!response.ok) return 'unreachable';
-    const data = await response.json().catch(() => null);
+    const data = response.data;
     if (data?.app !== 'little-tavern') return 'unreachable';
     return data.match === true ? 'match' : 'mismatch';
   } catch {
@@ -134,7 +193,7 @@ async function waitForHealth(origin, state) {
   while (Date.now() < deadline) {
     if (state.exited) throw new Error(state.detail || 'The server exited before becoming ready.');
     try {
-      const response = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1000) });
+      const response = await requestJson(`${origin}/api/health`, { timeout: 1000 });
       if (response.ok) return;
     } catch {
     }

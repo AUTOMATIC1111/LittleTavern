@@ -14,6 +14,9 @@ export async function spawnServerProcess(options = {}) {
     cwd: projectRoot,
     env: {
       ...process.env,
+      TLS_CERT: '',
+      TLS_KEY: '',
+      SECURE_COOKIES: '',
       HOST: '127.0.0.1',
       PORT: '0',
       TAVERN_STORAGE: storage,
@@ -21,10 +24,11 @@ export async function spawnServerProcess(options = {}) {
       TAVERN_NO_ASSET_DOWNLOADS: '1',
       ...(options.env || {})
     },
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe']
   });
 
   const output = { stdout: '', stderr: '' };
+  child.stdin?.on('error', () => {});
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
   child.stdout.on('data', chunk => { output.stdout += chunk; });
@@ -39,10 +43,10 @@ export async function spawnServerProcess(options = {}) {
   const ready = new Promise((resolve, reject) => {
     check = () => {
       if (settled) return;
-      const match = output.stdout.match(/listening on http:\/\/.+:(\d+)/);
+      const match = output.stdout.match(/listening on (https?):\/\/.+:(\d+)/);
       if (!match) return;
       settled = true;
-      resolve(Number(match[1]));
+      resolve({ port: Number(match[2]), secure: match[1] === 'https' });
     };
     child.on('exit', code => {
       if (settled) return;
@@ -68,8 +72,11 @@ export async function spawnServerProcess(options = {}) {
     exit,
     createdStorage: !options.storage,
     async start() {
-      const port = await ready;
-      return { port, url: `http://127.0.0.1:${port}` };
+      const address = await ready;
+      return {
+        port: address.port,
+        url: `${address.secure ? 'https' : 'http'}://127.0.0.1:${address.port}`
+      };
     },
     async stop() {
       if (child.exitCode === null) {
@@ -77,6 +84,7 @@ export async function spawnServerProcess(options = {}) {
         child.kill();
         await exit;
       }
+      child.stdin?.destroy();
       child.stdout.destroy();
       child.stderr.destroy();
       child.unref();

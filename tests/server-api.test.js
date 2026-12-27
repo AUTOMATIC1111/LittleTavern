@@ -1604,8 +1604,65 @@ test('rejects mismatched origins on non-loopback binds while allowing LAN hosts'
     const lanHost = `192.168.1.20:${server.port}`;
     assert.equal(await rawStatus({ host: lanHost }), 200);
     assert.equal(await rawStatus({ host: lanHost, origin: `http://${lanHost}` }), 200);
+    assert.equal(await rawStatus({ host: lanHost, origin: `https://${lanHost}` }), 200);
     assert.equal(await rawStatus({ host: lanHost, origin: 'http://evil.example' }), 403);
     assert.equal(await rawStatus({ host: lanHost, origin: 'null' }), 403);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('accepts HTTPS origins for proxy logins on a plain HTTP backend', async () => {
+  const server = await startServer({ env: { HOST: '0.0.0.0', SECURE_COOKIES: '1' } });
+  const send = (headers, pathname, body) => new Promise((resolve, reject) => {
+    const message = JSON.stringify(body);
+    const request = http.request({
+      host: '127.0.0.1',
+      port: server.port,
+      path: pathname,
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(message)
+      }
+    }, response => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { text += chunk; });
+      response.on('error', reject);
+      response.on('end', () => {
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch (error) {
+          reject(new Error(`Invalid JSON response: ${error.message}`));
+          return;
+        }
+        const setCookieHeader = response.headers['set-cookie'];
+        resolve({
+          status: response.statusCode,
+          setCookie: Array.isArray(setCookieHeader) ? setCookieHeader.join('; ') : setCookieHeader || '',
+          json
+        });
+      });
+    });
+    request.on('error', reject);
+    request.end(message);
+  });
+  try {
+    const host = 'tavern.example';
+    const origin = `https://${host}`;
+    const created = await send({ host, origin }, '/api/users', { name: 'Proxy Profile' });
+    assert.equal(created.status, 201);
+    assert.match(created.setCookie, /;\s*Secure/);
+    const login = await send({ host, origin }, '/api/users/select', { userId: created.json.user.id });
+    assert.equal(login.status, 200);
+    assert.match(login.setCookie, /;\s*Secure/);
+    const foreign = await send({ host, origin: 'https://evil.example' }, '/api/users/select', {
+      userId: created.json.user.id
+    });
+    assert.equal(foreign.status, 403);
   } finally {
     await server.stop();
   }

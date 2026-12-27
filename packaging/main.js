@@ -203,6 +203,8 @@ function startServer(port, host) {
       ELECTRON_RUN_AS_NODE: '1',
       PORT: String(port),
       HOST: host,
+      TLS_CERT: '',
+      TLS_KEY: '',
       TAVERN_SHUTDOWN_STDIN: '1',
       TAVERN_EXTENSION_DIRS: extensionDirs.join(path.delimiter)
     },
