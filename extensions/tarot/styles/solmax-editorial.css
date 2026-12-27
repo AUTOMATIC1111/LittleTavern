@@ -1,0 +1,20 @@
+/* ===== The Editorial (solmax-editorial) ===== */
+
+.tarot-sheet.tarot-style-solmax-editorial .frame,
+.tarot-sheet.tarot-style-solmax-editorial .wash,
+.tarot-sheet.tarot-style-solmax-editorial .content {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-solmax-editorial .tcanvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+.tarot-sheet.tarot-style-solmax-editorial .tcanvas {
+  pointer-events: none;
+}

@@ -1,0 +1,113 @@
+/* ===== Classic Tarot (White Border) (deepseek-classic) ===== */
+
+.tarot-sheet.tarot-style-deepseek-classic .num,
+.tarot-sheet.tarot-style-deepseek-classic .name {
+  position: static;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  container-type: inline-size;
+  background: #000;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card:hover {
+  transform: translateY(-10px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+  z-index: 10;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card-img {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+  background-size: 600% 400%;
+  background-position: 0 0;
+  transition: background-image 0.5s ease;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5cqi;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.6);
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card-number {
+  align-self: center;
+  font-size: 4.5cqi;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .card-name {
+  align-self: center;
+  font-size: 5.5cqi;
+  font-weight: bold;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  line-height: 1.2;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 8px solid #fff;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-overlay {
+  color: #000;
+  font-family: "Cinzel", serif;
+  text-shadow: none;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-name {
+  background: #fff;
+  padding: 2cqi;
+  width: 100%;
+  margin-bottom: -6cqi;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-number {
+  background: #fff;
+  padding: 1cqi 3cqi;
+  margin-top: -6cqi;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-overlay {
+  padding: 0;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  margin: 0;
+  padding: 2.8cqi 2cqi 1.8cqi;
+}
+
+.tarot-sheet.tarot-style-deepseek-classic .tarot-card .card-number {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  margin: 0;
+  padding: 1.2cqi 3cqi 1.4cqi;
+  font-size: 6.5cqi;
+  border-radius: 0 0 3cqi 3cqi;
+  transform: translateX(-50%);
+  text-shadow: none;
+}

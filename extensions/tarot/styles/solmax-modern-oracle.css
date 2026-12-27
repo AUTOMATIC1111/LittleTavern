@@ -1,0 +1,20 @@
+/* ===== Modern Oracle (solmax-modern-oracle) ===== */
+
+.tarot-sheet.tarot-style-solmax-modern-oracle .frame,
+.tarot-sheet.tarot-style-solmax-modern-oracle .wash,
+.tarot-sheet.tarot-style-solmax-modern-oracle .content {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-solmax-modern-oracle .tcanvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+.tarot-sheet.tarot-style-solmax-modern-oracle .tcanvas {
+  pointer-events: none;
+}

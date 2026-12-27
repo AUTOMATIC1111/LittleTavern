@@ -1,0 +1,20 @@
+/* ===== Barely There (solmax-barely-there) ===== */
+
+.tarot-sheet.tarot-style-solmax-barely-there .frame,
+.tarot-sheet.tarot-style-solmax-barely-there .wash,
+.tarot-sheet.tarot-style-solmax-barely-there .content {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-solmax-barely-there .tcanvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+.tarot-sheet.tarot-style-solmax-barely-there .tcanvas {
+  pointer-events: none;
+}

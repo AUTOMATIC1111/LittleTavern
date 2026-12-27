@@ -26,5 +26,5 @@
       "weight": "300 700"
     }
   ],
-  "public": ["deck.js"]
+  "public": ["deck.js", "styles"]
 }

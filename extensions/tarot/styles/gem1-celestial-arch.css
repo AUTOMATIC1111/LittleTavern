@@ -1,0 +1,94 @@
+/* ===== Golden Celestial Arch (gem1-celestial-arch) ===== */
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .corner-ornaments {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.88), 0 0 22px rgba(236, 195, 113, 0.22);
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card * {
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .corner-ornaments {
+  position: absolute;
+  inset: 2.2cqi;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.52) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.84) 100%);
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card .frame {
+  position: absolute;
+  inset: 3.2cqi;
+  border: 0.55cqi solid rgba(255, 219, 145, 0.88);
+  border-radius: 46cqi 46cqi 2.2cqi 2.2cqi;
+  box-shadow: inset 0 0 0 1cqi rgba(255, 219, 145, 0.24);
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card .num {
+  position: absolute;
+  top: 5.6cqi;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: serif;
+  font-size: 6.2cqi;
+  color: #ffe29e;
+  letter-spacing: 0.14em;
+  text-shadow: 0 0.6cqi 2.5cqi rgba(0,0,0,0.95);
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card .title {
+  position: absolute;
+  bottom: 6.2cqi;
+  left: 5.5cqi;
+  right: 5.5cqi;
+  text-align: center;
+  font-family: "Cinzel", serif;
+  font-weight: 900;
+  font-size: 6.5cqi;
+  color: #fff6e0;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0.6cqi 3cqi #000, 0 0 1.5cqi rgba(0,0,0,0.9);
+}
+
+.tarot-sheet.tarot-style-gem1-celestial-arch .tarot-card .title::before {
+  content: "✦ ─── ✦";
+  display: block;
+  font-size: 3.2cqi;
+  color: #e5b869;
+  margin-bottom: 1.2cqi;
+  letter-spacing: 0.3em;
+}

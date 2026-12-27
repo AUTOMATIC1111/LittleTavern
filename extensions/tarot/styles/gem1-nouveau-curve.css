@@ -1,0 +1,92 @@
+/* ===== Art Nouveau Curve (gem1-nouveau-curve) ===== */
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .corner-ornaments {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.88), 0 0 22px rgba(236, 195, 113, 0.22);
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card * {
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .corner-ornaments {
+  position: absolute;
+  inset: 2.2cqi;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 24%, transparent 68%, rgba(16, 11, 6, 0.9) 100%);
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card .frame {
+  position: absolute;
+  inset: 2.5cqi;
+  border: 0.6cqi solid #e4bc71;
+  border-radius: 50cqi 50cqi 12cqi 12cqi / 22cqi 22cqi 8cqi 8cqi;
+  box-shadow: inset 0 0 0 0.8cqi rgba(228, 188, 113, 0.22);
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card .num {
+  position: absolute;
+  top: 5.2cqi;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 11cqi;
+  height: 11cqi;
+  border-radius: 50%;
+  background: rgba(20, 15, 10, 0.88);
+  border: 0.5cqi solid #e4bc71;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 700;
+  font-size: 5.2cqi;
+  color: #ffe4a8;
+  box-shadow: 0 0.8cqi 2cqi rgba(0,0,0,0.75);
+}
+
+.tarot-sheet.tarot-style-gem1-nouveau-curve .tarot-card .title {
+  position: absolute;
+  bottom: 5.8cqi;
+  left: 5.5cqi;
+  right: 5.5cqi;
+  text-align: center;
+  font-family: "Cormorant Garamond", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 8.5cqi;
+  line-height: 1;
+  color: #ffedc4;
+  text-shadow: 0 0.6cqi 2.5cqi #000, 0 0 1.2cqi #000;
+}

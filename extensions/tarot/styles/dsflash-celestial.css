@@ -1,0 +1,200 @@
+/* ===== Celestial (dsflash-celestial) ===== */
+
+.tarot-sheet.tarot-style-dsflash-celestial .frame,
+.tarot-sheet.tarot-style-dsflash-celestial .wash,
+.tarot-sheet.tarot-style-dsflash-celestial .content>.num,
+.tarot-sheet.tarot-style-dsflash-celestial .content>.name,
+.tarot-sheet.tarot-style-dsflash-celestial .content>.ornament,
+.tarot-sheet.tarot-style-dsflash-celestial .content>.corner-ornaments {
+  display: none !important;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #252b27;
+  border-radius: 1px;
+  box-shadow: 0 1px 1px rgba(19,25,21,.14),0 8px 18px -11px rgba(19,25,21,.72);
+  outline: 1px solid rgba(255,255,255,.2);
+  outline-offset: -1px;
+  transition: transform .22s ease,box-shadow .22s ease;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .deck-grid .tarot-card {
+  cursor: pointer;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 3px;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .card-art {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .card-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg,rgba(0,0,0,.06),transparent 40%,rgba(255,255,255,.035));
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .has-art .card-art {
+  background-image: var(--art) !important;
+  background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+  background-position: calc(var(--x) * 100%) calc(var(--y) * 100%);
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .card-design {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .card-design span,
+.tarot-sheet.tarot-style-dsflash-celestial .card-design strong,
+.tarot-sheet.tarot-style-dsflash-celestial .card-design h3,
+.tarot-sheet.tarot-style-dsflash-celestial .card-design em {
+  overflow-wrap: anywhere;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .card-design .mono {
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  font-weight: 400;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card {
+  color: #f5e9d5;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 32%,transparent 0%,rgba(8,20,19,.12) 52%,rgba(5,15,14,.71) 100%),linear-gradient(to top,rgba(5,17,15,.94) 0%,rgba(5,17,15,.52) 26%,transparent 64%);
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .75;
+  background-image: radial-gradient(circle at 13% 18%,rgba(236,214,169,.8) 0 1px,transparent 1.5px),radial-gradient(circle at 82% 12%,rgba(236,214,169,.65) 0 1px,transparent 1.5px),radial-gradient(circle at 72% 38%,rgba(236,214,169,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 24% 48%,rgba(236,214,169,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 88% 61%,rgba(236,214,169,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 9% 68%,rgba(236,214,169,.4) 0 1px,transparent 1.5px);
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-orbit {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  transform: translate(-50%,-50%);
+  width: 35cqw;
+  height: 35cqw;
+  border: 1px solid rgba(227,202,160,.26);
+  border-radius: 50%;
+  z-index: 1;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-orbit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #d9bc88;
+  box-shadow: 0 0 5px rgba(235,213,175,.7);
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-top {
+  position: absolute;
+  top: 5.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2cqw;
+  color: #e4c894;
+  white-space: nowrap;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-top i {
+  font-style: normal;
+  font-size: 2.4cqw;
+  line-height: 1;
+  opacity: .72;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-num {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 4.4cqw;
+  line-height: 1;
+  letter-spacing: .02em;
+  padding: 0 1.6cqw;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-title {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 6.1%;
+  z-index: 3;
+  text-align: center;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-kicker {
+  display: block;
+  font-family: var(--mono);
+  font-size: 2.05cqw;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: .21em;
+  color: #cbbb9f;
+  margin-bottom: 1.2cqw;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-name {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 6.1cqw;
+  line-height: 1;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #f6ebd9;
+  text-shadow: 0 1px 10px rgba(4,13,11,.5);
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-title::before {
+  content: "";
+  display: block;
+  width: 6.5cqw;
+  height: 1px;
+  background: rgba(218,194,154,.6);
+  margin: 0 auto 2cqw;
+}
+
+.tarot-sheet.tarot-style-dsflash-celestial .tarot-card .s20-name::after {
+  content: "✦";
+  display: block;
+  margin: 1.8cqw auto 0;
+  font-size: 2.4cqw;
+  line-height: 1;
+  color: #d8bb86;
+  letter-spacing: 0;
+}

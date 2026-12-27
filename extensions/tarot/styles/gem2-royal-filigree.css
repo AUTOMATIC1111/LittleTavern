@@ -1,0 +1,90 @@
+/* ===== Royal Filigree Corners (gem2-royal-filigree) ===== */
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.85), 0 0 20px rgba(229, 184, 105, 0.18);
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card * {
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 52%, rgba(0,0,0,0.75) 100%);
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .frame {
+  position: absolute;
+  inset: 3cqi;
+  border: 0.4cqi solid rgba(255, 215, 128, 0.7);
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .frame::before,
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .frame::after {
+  content: "";
+  position: absolute;
+  inset: -1cqi;
+  border: 1.2cqi solid transparent;
+  border-image: linear-gradient(135deg, #ffd780 12%, transparent 12%, transparent 88%, #ffd780 88%) 1;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .num {
+  position: absolute;
+  top: 5.8cqi;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 700;
+  font-size: 7cqi;
+  color: #ffdf96;
+  letter-spacing: 0.18em;
+  text-shadow: 0 0.5cqi 2cqi #000;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .num::before,
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .num::after {
+  content: "—";
+  margin: 0 1.5cqi;
+  opacity: 0.7;
+}
+
+.tarot-sheet.tarot-style-gem2-royal-filigree .tarot-card .title {
+  position: absolute;
+  bottom: 6.2cqi;
+  left: 5cqi;
+  right: 5cqi;
+  text-align: center;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 6.8cqi;
+  color: #fff3d6;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0.8cqi 2.5cqi #000, 0 0 1.2cqi #000;
+}

@@ -1,0 +1,20 @@
+/* ===== The Collector (solmax-collector) ===== */
+
+.tarot-sheet.tarot-style-solmax-collector .frame,
+.tarot-sheet.tarot-style-solmax-collector .wash,
+.tarot-sheet.tarot-style-solmax-collector .content {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-solmax-collector .tcanvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+.tarot-sheet.tarot-style-solmax-collector .tcanvas {
+  pointer-events: none;
+}

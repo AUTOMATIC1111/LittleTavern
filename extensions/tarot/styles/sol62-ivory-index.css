@@ -1,0 +1,190 @@
+/* ===== Ivory Index (sol62-ivory-index) ===== */
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink, var(--tint));
+  box-shadow: 0 0 0 1px #ffffff13;
+  --shade: linear-gradient(0deg, #0b0813d9, #0b081359 16%, transparent 32%), linear-gradient(180deg, #0b081377, transparent 20%);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .artwork,
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-ground {
+  position: absolute;
+  inset: 0;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .artwork {
+  background: var(--artwork, none) center / 100% 100% no-repeat;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .artwork::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--shade);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-ground {
+  background: radial-gradient(ellipse at 48% 38%, color-mix(in srgb, var(--tint) 14%, var(--paper)), var(--paper) 78%);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .22;
+  background: radial-gradient(#fff6 .55px, transparent .75px) 0 0 / 5px 5px;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-mark,
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-number {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-mark {
+  width: 54%;
+  aspect-ratio: 1;
+  border: 1px solid;
+  border-radius: 50%;
+  color: var(--tint);
+  opacity: .48;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-mark::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border: 1px solid;
+  border-radius: inherit;
+  opacity: .54;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-mark::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 33%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  clip-path: polygon(50% 0, 57% 42%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 42%);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .proof-number {
+  display: none;
+  font: 400 32cqw/.9 var(--serif);
+  color: transparent;
+  -webkit-text-stroke: 1px var(--tint);
+  opacity: .5;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .trim {
+  position: absolute;
+  color: var(--tint);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0006);
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .trim::before,
+.tarot-sheet.tarot-style-sol62-ivory-index .trim::after {
+  position: absolute;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-name,
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-number {
+  position: absolute;
+  display: block;
+  text-align: center;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-name {
+  left: 7%;
+  right: 7%;
+  bottom: 7%;
+  font-family: var(--face-font, var(--serif));
+  font-weight: var(--weight, 500);
+  font-size: calc(var(--name-size, 11.4cqw) * var(--fit));
+  line-height: .99;
+  text-wrap: balance;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-number {
+  left: 0;
+  right: 0;
+  top: 6%;
+  font: 600 5.6cqw/1 var(--mono);
+  letter-spacing: .13em;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot.is-loaded .tarot-name,
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot.is-loaded .tarot-number {
+  text-shadow: 0 1px 2px #000d, 0 2px 8px #000b;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card {
+  --paper: #2e2a2d;
+  --tint: #d5c4b0;
+  --ink: #28212a;
+  --name-size: 10.1cqw;
+  --shade: none;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .trim {
+  inset: auto 0 0;
+  height: 14%;
+  background: #e9decce5;
+  border-top: 1px solid #fff9;
+  filter: none;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .trim::after {
+  content: "";
+  inset: 22% 22% 22% auto;
+  border-left: 1px solid #281e304d;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .tarot-name {
+  bottom: 7%;
+  transform: translateY(50%);
+  left: 5%;
+  right: 25%;
+  text-align: left;
+  font-weight: 600;
+  letter-spacing: -.055em;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .tarot-number {
+  inset: auto 0 7% 78%;
+  transform: translateY(50%);
+  letter-spacing: 0;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card.is-loaded .tarot-name,
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card.is-loaded .tarot-number {
+  text-shadow: none;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .proof-mark {
+  width: 76%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+  opacity: .22;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .proof-mark::before,
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .proof-mark::after {
+  content: none;
+}
+
+.tarot-sheet.tarot-style-sol62-ivory-index .tarot-card .proof-number {
+  display: block;
+}

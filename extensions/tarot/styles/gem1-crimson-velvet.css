@@ -1,0 +1,102 @@
+/* ===== Crimson Velvet Ribbon (gem1-crimson-velvet) ===== */
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .corner-ornaments {
+  display: none;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.88), 0 0 22px rgba(236, 195, 113, 0.22);
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card * {
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .corner-ornaments {
+  position: absolute;
+  inset: 2.2cqi;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.8) 100%);
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card .frame {
+  position: absolute;
+  inset: 2.6cqi;
+  border: 0.45cqi solid #f5ca70;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card .frame::before {
+  content: "";
+  position: absolute;
+  inset: -0.9cqi;
+  border: 1.2cqi solid transparent;
+  border-image: linear-gradient(135deg, #f5ca70 13%, transparent 13%, transparent 87%, #f5ca70 87%) 1;
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card .num {
+  position: absolute;
+  top: 5cqi;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #680c0c, #961616, #680c0c);
+  border-top: 0.4cqi solid #f5ca70;
+  border-bottom: 0.4cqi solid #f5ca70;
+  padding: 1cqi 5.5cqi;
+  clip-path: polygon(0 0, 100% 0, 90% 50%, 100% 100%, 0 100%, 10% 50%);
+  font-family: "Cinzel", serif;
+  font-weight: 900;
+  font-size: 4.8cqi;
+  color: #ffe3a3;
+  letter-spacing: 0.16em;
+  box-shadow: 0 1cqi 2.5cqi rgba(0,0,0,0.8);
+}
+
+.tarot-sheet.tarot-style-gem1-crimson-velvet .tarot-card .title {
+  position: absolute;
+  bottom: 6cqi;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 86%;
+  background: linear-gradient(90deg, #630b0b 0%, #991717 50%, #630b0b 100%);
+  border-top: 0.5cqi solid #f5ca70;
+  border-bottom: 0.5cqi solid #f5ca70;
+  padding: 2.2cqi 3cqi;
+  text-align: center;
+  font-family: "Cinzel", serif;
+  font-weight: 900;
+  font-size: 5.5cqi;
+  color: #fff3d6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+  box-shadow: 0 1.5cqi 3.5cqi rgba(0,0,0,0.9);
+}

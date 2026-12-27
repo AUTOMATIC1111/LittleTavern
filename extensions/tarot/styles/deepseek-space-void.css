@@ -1,0 +1,76 @@
+/* ===== Space Void (deepseek-space-void) ===== */
+
+.tarot-sheet.tarot-style-deepseek-space-void .num,
+.tarot-sheet.tarot-style-deepseek-space-void .name {
+  position: static;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  container-type: inline-size;
+  background: #000;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card:hover {
+  transform: translateY(-10px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+  z-index: 10;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card-img {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+  background-size: 600% 400%;
+  background-position: 0 0;
+  transition: background-image 0.5s ease;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5cqi;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.6);
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card-number {
+  align-self: center;
+  font-size: 4.5cqi;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .card-name {
+  align-self: center;
+  font-size: 5.5cqi;
+  font-weight: bold;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  line-height: 1.2;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .tarot-card .card-overlay {
+  background: radial-gradient(circle at center, transparent 30%, rgba(10, 5, 30, 0.9) 100%);
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .tarot-card .card-name {
+  color: #fff;
+  font-family: "Cinzel", serif;
+  text-shadow: 0 0 15px #8a2be2;
+}
+
+.tarot-sheet.tarot-style-deepseek-space-void .tarot-card .card-number {
+  color: #8a2be2;
+  font-family: "Cinzel", serif;
+  text-shadow: 0 0 10px #8a2be2;
+}

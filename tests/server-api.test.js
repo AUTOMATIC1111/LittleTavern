@@ -442,6 +442,10 @@ test('blocks static and extension path traversal', async () => {
     const extensionDeck = await rawGet(server, '/extensions/tarot/deck.js');
     assert.equal(extensionDeck.status, 200);
 
+    const extensionStyle = await rawGet(server, '/extensions/tarot/styles/gem1-art-deco.css');
+    assert.equal(extensionStyle.status, 200);
+    assert.match(extensionStyle.body, /\.tarot-sheet\.tarot-style-gem1-art-deco/);
+
     const extensionCard = await rawGet(server, '/extensions/tarot/cards/00-the-fool.png');
     assert.equal(extensionCard.status, 404);
 

@@ -1,5 +1,7 @@
 manifest.json: extension metadata, the default.zip card archive asset declaration, and Google font declarations
-client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component, solmax canvas overlays, card set settings field segmented control hidden for a single source, card style setting with a generated panel and compact quick control, and card image URLs through the extension card route
+style.css: shared card shell and extension UI layout
+styles/<id>.css: one isolated card stylesheet per selectable style, each scoped under its own .tarot-sheet.tarot-style-<id> root class and lazy-loaded by the card component on mount
+client.js: tarot draw and shuffle tools with optional minor arcana, history-derived deck state, card component with tarot-style-<id> root classes and on-demand per-style stylesheet loading, solmax canvas overlays, card set settings field segmented control hidden for a single source, card style setting with a generated panel and compact quick control, and card image URLs through the extension card route
 server.js: card source listing and card image routes reading selected card sets from directories or the downloaded default.zip asset archive, with response content type detected from image bytes
 cards.js: card set discovery from cards subdirectories, zip archives, and the injected default.zip asset archive when they contain PNG, WebP, or JPEG files, default-first ordering with the asset archive replacing the default directory and local default.zip, PNG-preferred format resolution by canonical card stem, and safe card image reads
 deck.js: full tarot card index and selectable card style definitions
@@ -8,3 +10,4 @@ cards/default-jpg/: JPEG quality 85 versions of all 78 cards
 cards/default-webp/: WebP quality 92 versions of all 78 cards
 tests/tarot.test.js: tarot deck history derivation and draw and shuffle tool tests
 tests/tarot-cards.test.js: directory and zip card set listing, reads, and path safety tests
+tests/tarot-styles.test.js: per-style stylesheet split and isolation checks

@@ -173,6 +173,28 @@ function drawSolmax(canvas, style, card) {
   ctx.restore();
 }
 
+const cardStyles = new Map();
+
+function ensureCardStyle(styleId) {
+  if (typeof document === 'undefined' || !styleId) return Promise.resolve();
+  if (cardStyles.has(styleId)) return cardStyles.get(styleId);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL(`./styles/${encodeURIComponent(styleId)}.css`, import.meta.url).href;
+  link.dataset.tarotStyle = styleId;
+  const loading = new Promise((resolve, reject) => {
+    link.onload = () => resolve();
+    link.onerror = () => {
+      cardStyles.delete(styleId);
+      link.remove();
+      reject(new Error(`Failed to load tarot card style ${styleId}`));
+    };
+  });
+  cardStyles.set(styleId, loading);
+  document.head.append(link);
+  return loading;
+}
+
 async function fetchCardOptions(extensionId) {
   try {
     const response = await fetch(`/api/extensions/${encodeURIComponent(extensionId)}/sources`, { cache: 'no-store' });
@@ -211,7 +233,7 @@ export async function setup(api, extension) {
   const TarotCard = {
     props: ['card', 'style'],
     template: `
-      <div class="tarot-sheet" :data-src="style.family" :data-style="style.dataStyle || style.id">
+      <div class="tarot-sheet" :class="'tarot-style-' + style.id">
         <article
           class="tcard card tarot tarot-card preview-card"
           :class="cardClasses"
@@ -241,7 +263,6 @@ export async function setup(api, extension) {
     computed: {
       cardClasses() {
         const classes = [];
-        if (this.style.cls) classes.push(this.style.cls);
         if (this.style.family === 'gptluna') classes.push('show-kicker');
         if (this.style.family === 'gpt62sol') classes.push('is-loaded');
         return classes;
@@ -289,6 +310,9 @@ export async function setup(api, extension) {
       }
     },
     methods: {
+      loadStyle() {
+        ensureCardStyle(this.style.id).catch(error => console.error(error));
+      },
       drawCanvas() {
         const canvas = this.$refs.canvas;
         if (!canvas || this.style.kind !== 'solmax') return;
@@ -298,7 +322,13 @@ export async function setup(api, extension) {
         requestAnimationFrame(() => this.drawCanvas());
       }
     },
+    watch: {
+      'style.id'() {
+        this.loadStyle();
+      }
+    },
     mounted() {
+      this.loadStyle();
       this.scheduleDraw();
       if (document.fonts?.ready) document.fonts.ready.then(() => this.drawCanvas()).catch(() => {});
     },

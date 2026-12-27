@@ -1,0 +1,100 @@
+/* ===== Corner Seals (claude-corner-seals) ===== */
+
+.tarot-sheet.tarot-style-claude-corner-seals .card {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #15151d;
+  border-radius: 6px;
+  isolation: isolate;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card > * {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card .art {
+  inset: 0;
+  background-size: calc(var(--cols) * 100%) calc(var(--rows) * 100%);
+  background-repeat: no-repeat;
+  transition: transform .6s ease;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card:hover .art {
+  transform: scale(1.04);
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card .shade {
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,.8));
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card .deco {
+  display: none;
+  inset: 0;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card .num {
+  left: 0;
+  right: 0;
+  top: 4cqw;
+  text-align: center;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 9cqw;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0,0,0,.7);
+  white-space: nowrap;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .card .name {
+  left: 4cqw;
+  right: 4cqw;
+  bottom: 5cqw;
+  text-align: center;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 7cqw;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0,0,0,.7);
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .tarot-card {
+  background: #0c0a08;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .tarot-card .shade {
+  background: linear-gradient(transparent 50%, rgba(0,0,0,.8));
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .tarot-card .deco {
+  display: block;
+  inset: 0;
+  background: linear-gradient(#f0d28a, #f0d28a) left 3.5cqw top 3.5cqw / 11cqw .45cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) left 3.5cqw top 3.5cqw / .45cqw 11cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) right 3.5cqw top 3.5cqw / 11cqw .45cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) right 3.5cqw top 3.5cqw / .45cqw 11cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) left 3.5cqw bottom 3.5cqw / 11cqw .45cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) left 3.5cqw bottom 3.5cqw / .45cqw 11cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) right 3.5cqw bottom 3.5cqw / 11cqw .45cqw no-repeat, linear-gradient(#f0d28a, #f0d28a) right 3.5cqw bottom 3.5cqw / .45cqw 11cqw no-repeat;
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .tarot-card .num {
+  top: 8cqw;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 9cqw;
+  color: #f0d28a;
+  text-shadow: 0 0 3cqw rgba(0,0,0,.6);
+}
+
+.tarot-sheet.tarot-style-claude-corner-seals .tarot-card .name {
+  bottom: 8cqw;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 6.6cqw;
+  color: #fff8e6;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2cqw rgba(0,0,0,.8);
+}
