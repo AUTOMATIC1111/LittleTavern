@@ -81,6 +81,37 @@ test('keeps undo history for chats opened in the session', async () => {
   }
 });
 
+test('reuses serialized text for unchanged messages when recording snapshots', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const chat = { name: 'Chat A', characterId: 'iris' };
+  const initial = [textMessageFixture('One.', { speaker: { name: 'Iris' } }), textMessageFixture('Two.', { speaker: { name: 'Iris' } })];
+  app.messages = initial;
+  const handle = await setupExtension(harness, 'local-history', { name: 'Local History' });
+  try {
+    handle.api.events.emit('chatOpened', { messages: app.messages.slice(), chat });
+    const updated = [{ ...initial[0], id: 'm_edited' }, initial[1]];
+    app.messages = updated;
+    const originalStringify = JSON.stringify;
+    let stringified = 0;
+    JSON.stringify = (...args) => {
+      stringified += 1;
+      return originalStringify.apply(JSON, args);
+    };
+    try {
+      handle.api.events.emit('messagesChanged', { source: 'edit', messages: app.messages.slice(), chat });
+    } finally {
+      JSON.stringify = originalStringify;
+    }
+    assert.equal(stringified, 1);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('resets history when the reopened chat no longer matches its saved messages', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

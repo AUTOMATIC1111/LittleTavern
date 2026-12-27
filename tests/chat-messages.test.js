@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isReactive, reactive } from 'vue';
 import {
   addMessageImage,
   collectMessageImages,
@@ -28,6 +29,35 @@ import {
   toolFixture,
   userMessageFixture
 } from './support/message-fixtures.js';
+
+test('clones reactive messages to plain objects and compares snapshot changes', () => {
+  const source = messageFixture({
+    id: 'm_reactive',
+    swipes: [{
+      speaker: { name: 'Iris' },
+      rounds: [{
+        segments: [
+          reasoningSegment('Think.', { tokens: [{ token: 'Think.', logprob: -0.1 }] }),
+          textSegment('Hello.', { tokens: [{ token: 'Hello.', logprob: -0.2, alternatives: [{ token: 'Hi', logprob: -0.5 }] }] })
+        ]
+      }]
+    }]
+  });
+  const live = reactive(source);
+  const cloned = cloneMessage(live);
+  assert.equal(isReactive(cloned), false);
+  assert.equal(isReactive(cloned.swipes[0]), false);
+  assert.deepEqual(cloned, source);
+  assert.deepEqual(messageChangeOps([cloned], [live]), []);
+  const edited = reactive(messageFixture({
+    ...source,
+    swipes: [{ ...source.swipes[0], rounds: [{ segments: [textSegment('Changed.')] }] }]
+  }));
+  const ops = messageChangeOps([cloned], [edited]);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].index, 0);
+  assert.equal(ops[0].insert[0].id, 'm_reactive');
+});
 
 test('collects and adds message images', () => {
   const user = messageFixture({

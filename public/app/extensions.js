@@ -38,6 +38,22 @@ function queueToolSave(tools, options) {
   return run;
 }
 
+function messagePreviewSession(app, index, options = {}) {
+  const chat = app.chatInfo();
+  const chatKey = chat ? `${chat.characterId}\n${chat.name}` : '';
+  const existing = app.messagePreviews[index];
+  if (!existing || existing.chatKey !== chatKey) {
+    app.messagePreviews[index] = {
+      id: ++messagePreviewSeq,
+      chatKey,
+      message: app.messages[index],
+      reasoningOpen: app.openReasoning[index]
+    };
+    if (options.openReasoning === true) app.openReasoning[index] = true;
+  }
+  return app.messagePreviews[index];
+}
+
 export const extensionsMethods = {
   extensionGetMessages() {
     return this.messages.slice();
@@ -48,22 +64,33 @@ export const extensionsMethods = {
       throw new Error('Message not found');
     }
     if (!isPlainObjectValue(message)) throw new Error('Message must be an object');
-    const chat = this.chatInfo();
-    const chatKey = chat ? `${chat.characterId}\n${chat.name}` : '';
-    const existing = this.messagePreviews[index];
-    if (!existing || existing.chatKey !== chatKey) {
-      this.messagePreviews[index] = {
-        id: ++messagePreviewSeq,
-        chatKey,
-        message: this.messages[index],
-        reasoningOpen: this.openReasoning[index]
-      };
-      if (options.openReasoning === true) this.openReasoning[index] = true;
-    }
+    const session = messagePreviewSession(this, index, options);
     const preview = cloneMessage(message);
-    this.messagePreviews[index].preview = preview;
+    session.preview = preview;
     this.messages.splice(index, 1, preview);
-    return this.messagePreviews[index].id;
+    return session.id;
+  },
+  previewSwipeMessage(index, swipe, options = {}) {
+    assertChatOpen(this);
+    if (!Number.isInteger(index) || index < 0 || index >= this.messages.length) {
+      throw new Error('Message not found');
+    }
+    if (!isPlainObjectValue(swipe) || typeof swipe.id !== 'string' || !swipe.id) {
+      throw new Error('Swipe must be an object with an id');
+    }
+    const session = messagePreviewSession(this, index, options);
+    const base = session.message;
+    if (base.swipes.some(item => item.id === swipe.id)) {
+      throw new Error('Swipe id is duplicated on the message');
+    }
+    const preview = {
+      ...base,
+      activeSwipeId: swipe.id,
+      swipes: [...base.swipes, swipe]
+    };
+    session.preview = preview;
+    this.messages.splice(index, 1, preview);
+    return session.id;
   },
   extensionClearMessagePreview(index, id) {
     const saved = this.messagePreviews?.[index];

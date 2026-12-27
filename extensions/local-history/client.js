@@ -1,39 +1,39 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, toRaw } from 'vue';
 
 const MAX_SNAPSHOTS = 50;
 const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 
-function byteLength(value) {
-  let bytes = 0;
-  const text = String(value ?? '');
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) {
-      bytes += 1;
-    } else if (code < 0x800) {
-      bytes += 2;
-    } else if (code >= 0xd800 && code <= 0xdbff) {
-      const next = text.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        index += 1;
-      } else {
-        bytes += 3;
-      }
-    } else {
-      bytes += 3;
-    }
-  }
-  return bytes;
+function rawValue(value) {
+  return value && typeof value === 'object' ? toRaw(value) : value;
 }
 
-function encodeMessages(messages, previous) {
+function messageText(message) {
+  return JSON.stringify(rawValue(message)) ?? 'null';
+}
+
+function messageSources(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  return list.map(rawValue);
+}
+
+const textEncoder = new TextEncoder();
+const nonAscii = /[^\x00-\x7f]/;
+
+function byteLength(value) {
+  const text = String(value ?? '');
+  if (!nonAscii.test(text)) return text.length;
+  return textEncoder.encode(text).length;
+}
+
+function encodeMessages(messages, previous, previousSources) {
   const list = Array.isArray(messages) ? messages : [];
   let bytes = 0;
   const parts = list.map((message, index) => {
-    const text = JSON.stringify(message) ?? 'null';
-    const cached = previous?.parts[index];
-    const value = cached === text ? cached : text;
+    const source = rawValue(message);
+    const cached = previous && previousSources && previousSources[index] === source
+      ? previous.parts[index]
+      : undefined;
+    const value = cached === undefined ? messageText(message) : cached;
     bytes += byteLength(value);
     return value;
   });
@@ -48,7 +48,7 @@ function decodeMessages(snapshot) {
 function sameMessages(snapshot, messages) {
   const list = Array.isArray(messages) ? messages : [];
   if (!Array.isArray(snapshot?.parts) || snapshot.parts.length !== list.length) return false;
-  return snapshot.parts.every((part, index) => part === (JSON.stringify(list[index]) ?? 'null'));
+  return snapshot.parts.every((part, index) => part === messageText(list[index]));
 }
 
 function chatKey(chat) {
@@ -106,13 +106,15 @@ export function setup(api) {
     while (current && size > MAX_TOTAL_BYTES && current.snapshots.length > 1) {
       size -= current.snapshots.shift().bytes;
       current.index = Math.max(0, Math.min(current.index - 1, current.snapshots.length - 1));
+      current.lastSources = null;
     }
 
     if (current === active) syncState();
   }
 
   function reset(messages) {
-    active.snapshots = [encodeMessages(messages, null)];
+    active.snapshots = [encodeMessages(messages, null, null)];
+    active.lastSources = messageSources(messages);
     active.index = 0;
     active.used = Date.now();
     syncState();
@@ -127,12 +129,13 @@ export function setup(api) {
         active = saved;
         activeKey = key;
         active.index = index;
+        active.lastSources = messageSources(payload?.messages);
         active.used = Date.now();
         syncState();
         return;
       }
     }
-    active = { snapshots: [], index: -1, used: Date.now() };
+    active = { snapshots: [], index: -1, used: Date.now(), lastSources: null };
     activeKey = key;
     if (key) byChat.set(key, active);
     reset(payload?.messages);
@@ -143,13 +146,13 @@ export function setup(api) {
       active.used = Date.now();
       trimBudget(activeKey);
     }
-    active = { snapshots: [], index: -1, used: 0 };
+    active = { snapshots: [], index: -1, used: 0, lastSources: null };
     activeKey = null;
     syncState();
   }
 
   function clear() {
-    active = { snapshots: [], index: -1, used: 0 };
+    active = { snapshots: [], index: -1, used: 0, lastSources: null };
     activeKey = null;
     byChat.clear();
     syncState();
@@ -158,7 +161,8 @@ export function setup(api) {
   function record(messages) {
     const trimmed = active.snapshots.slice(0, active.index + 1);
     const previous = trimmed[trimmed.length - 1] || null;
-    const next = encodeMessages(messages, previous);
+    const next = encodeMessages(messages, previous, active.lastSources);
+    active.lastSources = messageSources(messages);
     if (previous && previous.parts.length === next.parts.length && next.parts.every((part, index) => part === previous.parts[index])) return;
     trimmed.push(next);
     if (trimmed.length > MAX_SNAPSHOTS) trimmed.shift();
@@ -178,7 +182,9 @@ export function setup(api) {
     state.saving = true;
     api.activity.begin('local-history');
     try {
-      await api.messages.replace(decodeMessages(active.snapshots[target]), { source: 'history', resetReasoning: true });
+      const messages = decodeMessages(active.snapshots[target]);
+      await api.messages.replace(messages, { source: 'history', resetReasoning: true });
+      active.lastSources = messageSources(messages);
       active.index = target;
       active.used = Date.now();
       syncState();

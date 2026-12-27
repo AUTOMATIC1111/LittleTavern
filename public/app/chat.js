@@ -1,4 +1,4 @@
-import { markRaw } from 'vue';
+import { markRaw, toRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { buildPromptWithSegments } from '../prompt.js';
 import { createCanonicalUserMessage, isPlainObjectValue, messageChangeOps, messageImageRecords, withGroupGreetingSwipes } from '../chat-messages.js';
@@ -1047,7 +1047,8 @@ export const chatMethods = {
     const retained = trimLogprobMemory(messages, policy);
     if (retained !== messages && messages === this.messages) this.messages = retained;
     const snapshot = retained.slice();
-    const storedSnapshot = projectLogprobStorage(retained, policy).slice();
+    const storedSnapshot = projectLogprobStorage(retained, policy)
+      .map(message => (message && typeof message === 'object' ? toRaw(message) : message));
     if (this.selectedChat.draft) {
       const diagnostics = Array.isArray(this.pendingDiagnostics) ? this.pendingDiagnostics.slice() : [];
       const data = await httpApi.createChat(this.selectedCharacter.id, {

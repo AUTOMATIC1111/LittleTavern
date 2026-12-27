@@ -1,4 +1,3 @@
-import { cloneJson } from './primitives.js';
 import { createReasoningSegment, createRound, createSwipe } from './message-schema.js';
 import {
   editorExecutionSource,
@@ -655,8 +654,17 @@ function nextReasoningSegmentId(swipe) {
 
 export function applySwipeReasoningEdit(swipe, reasoning) {
   const value = String(reasoning ?? '');
-  const source = cloneJson(swipe);
-  const rounds = Array.isArray(source.rounds) ? source.rounds : [];
+  const source = {
+    ...swipe,
+    rounds: (Array.isArray(swipe.rounds) ? swipe.rounds : []).map(round => ({
+      ...round,
+      segments: (Array.isArray(round.segments) ? round.segments : []).map(segment => ({ ...segment }))
+    })),
+    ...(swipe.continueFrom && typeof swipe.continueFrom === 'object'
+      ? { continueFrom: { ...swipe.continueFrom } }
+      : {})
+  };
+  const rounds = source.rounds;
   const locations = reasoningLocations(rounds);
   const originalCut = source.continueFrom && typeof source.continueFrom === 'object'
     ? { round: source.continueFrom.round, segment: source.continueFrom.segment }

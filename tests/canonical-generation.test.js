@@ -110,6 +110,58 @@ test('aligns logprobs across segments while skipping extra tool-call tokens', ()
   assert.deepEqual(messageInvariantErrors(message), []);
 });
 
+test('preview finalize leaves generation rounds untouched and keeps base metadata', () => {
+  const parent = swipeFixture({
+    id: 'sw_parent',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    extensions: { sample: { note: 'keep' } },
+    images: [{ id: 'img_parent', path: '/images/img_parent.png', mime: 'image/png' }],
+    rounds: [roundFixture({
+      segments: [textSegment('Prefix ', { id: 'seg_p' })],
+      inlineExecutions: [{
+        id: 'ie_prefix',
+        name: 'artifact',
+        arguments: { content: 'part' },
+        anchor: { start: { segmentId: 'seg_p', offset: 0 }, end: { segmentId: 'seg_p', offset: 6 } },
+        stripFromDisplay: true,
+        stripFromHistory: true
+      }]
+    })]
+  });
+  const materialized = materializeContinuationSwipe(parent, { round: 0, segment: 1 }, {
+    swipeId: 'sw_child',
+    createdAt: '2026-01-01T00:00:01.000Z'
+  }).swipe;
+  const generation = createCanonicalGeneration({ baseSwipe: materialized });
+  generation.appendText('<artifact>Body</artifact>');
+  const before = generation.rounds[0].segments.map(segment => segment.raw);
+  const preview = generation.finalize({
+    generation: false,
+    swipeId: 'sw_preview',
+    tools: [artifactTool()],
+    extensions: { sample: { note: 'preview' }, added: { value: 1 } }
+  });
+  assert.deepEqual(preview.continueFrom, { round: 0, segment: 1 });
+  assert.deepEqual(preview.parent, { swipeId: 'sw_parent', cut: { round: 0, segment: 1 } });
+  assert.deepEqual(preview.rounds[0].segments.map(segment => segment.raw), [...before]);
+  assert.equal(preview.rounds[0].inlineExecutions.length, 2);
+  assert.equal(preview.extensions.sample.note, 'preview');
+  assert.deepEqual(preview.images.map(image => image.id), ['img_parent']);
+  assert.deepEqual(generation.rounds[0].segments.map(segment => segment.raw), before);
+  assert.equal(generation.rounds[0].inlineExecutions.length, 1);
+  preview.extensions.sample.note = 'changed';
+  assert.equal(parent.extensions.sample.note, 'keep');
+  assert.equal(materialized.extensions.sample.note, 'keep');
+  const committed = generation.finalize({
+    swipeId: 'sw_preview',
+    tools: [artifactTool()],
+    extensions: { sample: { note: 'final' } }
+  });
+  assert.equal(committed.extensions.sample.note, 'final');
+  assert.equal(committed.rounds[0].inlineExecutions.length, 2);
+  assert.equal(committed.generation, undefined);
+});
+
 test('hasOutput ignores a materialized continuation prefix until new output arrives', () => {
   const parent = swipeFixture({
     id: 'sw_parent',

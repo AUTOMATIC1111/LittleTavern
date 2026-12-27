@@ -771,8 +771,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
         tools: inlineTools,
         generation: false
       });
-      const previewMessage = appendSwipeToMessage(message, partial);
-      previewId = app.extensionPreviewMessage(index, previewMessage, { openReasoning: true });
+      previewId = app.previewSwipeMessage(index, partial, { openReasoning: true });
     } catch (error) {
       console.error('Failed to show continuation preview', error);
     }

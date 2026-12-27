@@ -286,8 +286,12 @@ export async function setup(api, extension) {
     let toolInvalid = false;
     const active = activeSwipeOf(updated);
     if (!active) return false;
-    let swipe = createSwipe(active);
-    const rounds = Array.isArray(swipe.rounds) ? swipe.rounds : [];
+    let touchedSwipe = false;
+    let swipe = {
+      ...active,
+      rounds: (Array.isArray(active.rounds) ? active.rounds : []).map(round => ({ ...round }))
+    };
+    const rounds = swipe.rounds;
     rounds.forEach((round, roundIndex) => {
       if (!Array.isArray(round.tools)) return;
       const nextTools = [];
@@ -295,6 +299,7 @@ export async function setup(api, extension) {
         const key = `${roundIndex}:${tool.callId}`;
         if (state.deletedParts[key] === true) {
           for (const id of Array.isArray(tool.imageIds) ? tool.imageIds : []) removedImageIds.add(id);
+          touchedSwipe = true;
           changed = true;
           continue;
         }
@@ -326,6 +331,7 @@ export async function setup(api, extension) {
           continue;
         }
         changed = true;
+        touchedSwipe = true;
         const nextTool = {
           ...tool,
           arguments: nextArguments,
@@ -339,7 +345,8 @@ export async function setup(api, extension) {
         if (nextTools.length > 0) round.tools = nextTools;
         else delete round.tools;
         changed = true;
-      } else {
+        touchedSwipe = true;
+      } else if (nextTools.some((tool, index) => tool !== round.tools[index])) {
         round.tools = nextTools;
       }
     });
@@ -350,6 +357,7 @@ export async function setup(api, extension) {
       const reasoningResult = applySwipeReasoningEdit(swipe, state.reasoningDraft);
       if (reasoningResult.changed) {
         swipe = reasoningResult.swipe;
+        touchedSwipe = true;
         changed = true;
       }
     }
@@ -357,6 +365,7 @@ export async function setup(api, extension) {
     const emotionChanged = state.emotionDraft !== state.originalEmotion;
     if (emotionChanged) {
       changed = true;
+      touchedSwipe = true;
       const extensions = applyEmotionLabel(swipe.extensions, {
         label: state.emotionDraft,
         speakerId: state.targetSpeakerId,
@@ -372,15 +381,22 @@ export async function setup(api, extension) {
     }
 
     const pruned = pruneSwipeImages(swipe, removedImageIds);
-    swipe = pruned.swipe;
+    if (pruned.swipe !== swipe) {
+      swipe = pruned.swipe;
+      touchedSwipe = true;
+    }
 
     let nextMessage;
     try {
-      const nextSwipe = createSwipe(swipe);
-      nextMessage = {
-        ...updated,
-        swipes: updated.swipes.map(item => (item.id === swipe.id ? nextSwipe : item))
-      };
+      if (!touchedSwipe) {
+        nextMessage = updated;
+      } else {
+        const nextSwipe = createSwipe(swipe);
+        nextMessage = {
+          ...updated,
+          swipes: updated.swipes.map(item => (item.id === swipe.id ? nextSwipe : item))
+        };
+      }
     } catch (error) {
       api.ui.notify(error.message);
       return false;

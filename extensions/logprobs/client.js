@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, toRaw } from 'vue';
 import { activeSwipeOf } from '@tavern/message-view';
 import { projectSwipeLogprobTokens } from '@tavern/message-projections';
 import {
@@ -21,9 +21,16 @@ function clampCount(value) {
   return Math.min(20, Math.max(1, Math.round(number)));
 }
 
-function latestTokens(messages) {
+let lastProjectedSwipe = null;
+
+function latestSwipe(messages) {
   const message = Array.isArray(messages) ? messages[messages.length - 1] : null;
-  return projectSwipeLogprobTokens(activeSwipeOf(message));
+  const swipe = activeSwipeOf(message);
+  return swipe ? toRaw(swipe) : null;
+}
+
+function latestTokens(swipe) {
+  return projectSwipeLogprobTokens(swipe);
 }
 
 function sameToken(left, right) {
@@ -108,7 +115,13 @@ export async function setup(api, extension) {
   }
 
   function applyLatest(messages) {
-    state.tokens = latestTokens(messages);
+    const swipe = latestSwipe(messages);
+    if (swipe && swipe === lastProjectedSwipe) {
+      state.selected = -1;
+      return;
+    }
+    lastProjectedSwipe = swipe;
+    state.tokens = latestTokens(swipe);
     state.selected = -1;
   }
 
@@ -283,6 +296,7 @@ export async function setup(api, extension) {
     api.events.on('chatOpened', payload => applyLatest(payload.messages)),
     api.events.on('messagesChanged', payload => applyLatest(payload.messages)),
     api.events.on('chatClosed', () => {
+      lastProjectedSwipe = null;
       state.tokens = [];
       state.selected = -1;
     })

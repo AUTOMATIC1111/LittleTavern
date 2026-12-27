@@ -1,2 +1,2 @@
-client.js: local history extension client with per-chat snapshot stacks, a shared memory budget, and undo and redo actions
+client.js: local history extension client with per-chat snapshot stacks, a shared memory budget, raw-unwrapped serialization with unchanged-message snapshot string reuse, and undo and redo actions
 tests/client.test.js: chat snapshot undo and redo tests, per-chat stacks kept across switching, and history reset when a reopened chat changed

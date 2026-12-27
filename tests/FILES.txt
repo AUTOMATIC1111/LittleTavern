@@ -20,6 +20,7 @@ library.test.js: character, chat, card import, Seraphina starter card archive, a
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
 parser.test.js: markdown escaping and rendering tests
+performance.test.js: realistic prefix-reuse performance budgets for a 100-token logprobs token-reroll stream and ten message edits with recent token-heavy logprob messages, measured through the full app and extension paths
 virtual-window.test.js: message height estimates, offset building, window lookup, overscan, the minimum mounted message floor, the mounted height cap and nearest-message trimming, clamping, and spacer balance tests
 storage-v2.test.js: canonical v2 storage writes with legacy disk files and writes rejected, explicit SillyTavern import conversion, in-place append and index operations, stale diagnostics cleanup, display-projected search hiding raw inline tags, extension state and inline artifact data round trips, and diagnostics rename and delete lifecycle tests
 canonical-generation.test.js: canonical generation accumulation for reasoning text tokens signatures native tools inline macro results across reasoning, continuation inline runner seeding, tool-first continuation, and token coverage omission tests
@@ -130,7 +131,7 @@ styles.test.js: base stylesheet import inlining, source order, cycle and path gu
 support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers accepting canonical message fixtures only
 support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers
 support/chat-fixture.js: shared chat harness state and save route fixtures
-support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, and teardown helper with canonical message events
+support/extension-harness.js: extension client setup with a scoped api, manifest tab exports, extension data routes, single and multi-extension shared event setup, and teardown helper with canonical message events
 support/message-fixtures.js: deterministic v2 fixture ID sequence, aligned token fixtures, segment, tool, inline execution, image, round, swipe, message, text message, user message, extension state, canonical validation, and continuation message builders
 support/reset.js: test isolation for extension registries, tools, events, activity, and bound app state
 support/server-process.js: child server startup over HTTP or HTTPS with protocol-aware readiness, cleared inherited TLS and SECURE_COOKIES environment defaults, health wait, output capture, isolated cache directory, stdin pipe and shutdown channel, shutdown helper, and per-file shared server pool with fresh-server flag support

@@ -110,6 +110,83 @@ test('canonical continuation materializes a swipe with continueFrom, parent, and
   }
 });
 
+test('continuation previews the accumulating swipe without mutating the stored message', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' more' },
+    { type: 'delta', text: ' detail.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const previews = [];
+  let off = null;
+  try {
+    const app = prepareChat(harness);
+    app.messages = [messageFixture({
+      id: 'm_preview',
+      swipes: [{
+        id: 's_preview',
+        speaker: { name: 'Iris' },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_preview' })] })]
+      }]
+    })];
+    off = on('streamDelta', () => {
+      const message = app.messages[0];
+      previews.push({
+        activeSwipeId: message.activeSwipeId,
+        display: messageDisplayText(message),
+        stored: message.swipes[0].rounds[0].segments.map(segment => segment.raw).join('')
+      });
+    });
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    await handle.api.continuation.run();
+    await harness.settle();
+
+    assert.deepEqual(previews.map(item => item.display), ['Hello. more', 'Hello. more detail.']);
+    assert.equal(previews.every(item => item.activeSwipeId !== 's_preview'), true);
+    assert.deepEqual(previews.map(item => item.stored), ['Hello.', 'Hello.']);
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 2);
+    assert.equal(messageDisplayText(message), 'Hello. more detail.');
+    assert.equal(message.swipes[0].rounds[0].segments[0].raw, 'Hello.');
+  } finally {
+    off?.();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('extension message previews clone input and restore the stored message', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [messageFixture({
+      id: 'm_api_preview',
+      swipes: [{
+        id: 's_api_preview',
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Original', { id: 'seg_api_preview' })] })]
+      }]
+    })];
+    const previewMessage = JSON.parse(JSON.stringify(app.messages[0]));
+    previewMessage.id = 'm_api_preview_copy';
+    const id = handle.api.messages.preview(0, previewMessage);
+    previewMessage.id = 'mutated_after_preview';
+    assert.equal(app.messages[0].id, 'm_api_preview_copy');
+    assert.equal(handle.api.messages.clearPreview(0, id), true);
+    assert.equal(app.messages[0].id, 'm_api_preview');
+    assert.equal(messageDisplayText(app.messages[0]), 'Original');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('canonical continuation marks the app generating until it finishes', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);

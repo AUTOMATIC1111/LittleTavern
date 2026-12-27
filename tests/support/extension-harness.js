@@ -19,8 +19,7 @@ function awaitTabSlots(promises) {
   ]).finally(() => clearTimeout(timer));
 }
 
-export async function setupExtension(harness, id, options = {}) {
-  resetExtensionState();
+async function createExtension(harness, id, options = {}) {
   enabledExtensionIds.add(id);
   bindApp(harness.app);
   const manifest = JSON.parse(
@@ -74,10 +73,39 @@ export async function setupExtension(harness, id, options = {}) {
     extension,
     module,
     storage,
-    async close() {
+    async close(options = {}) {
       tabState.alive = false;
       for (const disposeTab of tabsByExtension.get(id) || []) disposeTab();
       await dispose?.();
+      if (options.reset !== false) resetExtensionState();
+    }
+  };
+}
+
+export async function setupExtension(harness, id, options = {}) {
+  resetExtensionState();
+  return createExtension(harness, id, options);
+}
+
+export async function setupExtensions(harness, entries) {
+  resetExtensionState();
+  const handles = [];
+  try {
+    for (const entry of entries) {
+      handles.push(await createExtension(harness, entry.id, entry.options || {}));
+    }
+  } catch (error) {
+    for (const handle of [...handles].reverse()) await handle.close({ reset: false });
+    resetExtensionState();
+    throw error;
+  }
+  return {
+    handles,
+    byId(id) {
+      return handles.find(handle => handle.id === id) || null;
+    },
+    async close() {
+      for (const handle of [...handles].reverse()) await handle.close({ reset: false });
       resetExtensionState();
     }
   };

@@ -330,7 +330,12 @@ class CanonicalGeneration {
         imageIdsByCallId.set(callId, [...new Set([...(imageIdsByCallId.get(callId) || []), ...ids])]);
       }
     }
-    const sourceRounds = cloneJson(this.rounds);
+    const sourceRounds = this.rounds.map(round => ({
+      ...round,
+      segments: Array.isArray(round.segments) ? round.segments.map(segment => ({ ...segment })) : [],
+      ...(Array.isArray(round.tools) ? { tools: round.tools.map(tool => ({ ...tool })) } : {}),
+      ...(Array.isArray(round.inlineExecutions) ? { inlineExecutions: round.inlineExecutions.slice() } : {})
+    }));
     if (previewPending) {
       if (sourceRounds.length === 0) sourceRounds.push({ segments: [] });
       const lastRound = sourceRounds[sourceRounds.length - 1];
@@ -355,22 +360,33 @@ class CanonicalGeneration {
       return clean;
     }).filter(round => round.segments.length > 0 || round.inlineExecutions || round.tools);
     if (this.logprobTokens.length > 0) this.distributeLogprobs(rounds);
-    const baseImages = Array.isArray(this.baseSwipe?.images) ? cloneJson(this.baseSwipe.images) : [];
-    const imageMap = new Map(baseImages.map(image => [image.id, image]));
-    for (const image of this.addedImages) imageMap.set(image.id, cloneJson(image));
+    const imageMap = new Map();
+    for (const image of Array.isArray(this.baseSwipe?.images) ? this.baseSwipe.images : []) imageMap.set(image.id, image);
+    for (const image of this.addedImages) imageMap.set(image.id, image);
     const images = [...imageMap.values()];
     const generation = options.generation === false
       ? null
-      : (this.generation || (options.generation ? cloneJson(options.generation) : null));
+      : (this.generation || (options.generation ? options.generation : null));
     const createdAt = typeof options.createdAt === 'string' && options.createdAt
       ? options.createdAt
       : (this.baseSwipe?.createdAt || new Date().toISOString());
+    const base = this.baseSwipe;
+    const baseFields = {};
+    if (base) {
+      if (base.continueFrom !== undefined) baseFields.continueFrom = base.continueFrom;
+      if (base.parent !== undefined) baseFields.parent = base.parent;
+      if (typeof base.unaligned === 'boolean') baseFields.unaligned = base.unaligned;
+      for (const key of ['diagnosticsRef', 'startedAt', 'finishedAt']) {
+        if (typeof base[key] === 'string' && base[key]) baseFields[key] = base[key];
+      }
+      if (base.speaker) baseFields.speaker = base.speaker;
+    }
     const input = {
-      ...(this.baseSwipe ? cloneJson(this.baseSwipe) : {}),
+      ...baseFields,
       id: typeof options.swipeId === 'string' && options.swipeId
         ? options.swipeId
-        : (this.baseSwipe?.id || this.nextSwipeId()),
-      ...(options.speaker ? { speaker: cloneJson(options.speaker) } : {}),
+        : (base?.id || this.nextSwipeId()),
+      ...(options.speaker ? { speaker: options.speaker } : {}),
       createdAt,
       ...(typeof options.startedAt === 'string' && options.startedAt ? { startedAt: options.startedAt } : {}),
       ...(typeof options.finishedAt === 'string' && options.finishedAt ? { finishedAt: options.finishedAt } : {}),
@@ -378,19 +394,17 @@ class CanonicalGeneration {
       ...(images.length > 0 ? { images } : {})
     };
     if (generation) input.generation = generation;
-    else delete input.generation;
     if (typeof options.diagnosticsRef === 'string' && options.diagnosticsRef) input.diagnosticsRef = options.diagnosticsRef;
     const mergedExtensions = {
-      ...(this.baseSwipe?.extensions && typeof this.baseSwipe.extensions === 'object' ? cloneJson(this.baseSwipe.extensions) : {})
+      ...(base?.extensions && typeof base.extensions === 'object' ? base.extensions : {})
     };
     if (options.extensions && typeof options.extensions === 'object') {
       for (const [key, value] of Object.entries(options.extensions)) {
         if (value === undefined) delete mergedExtensions[key];
-        else mergedExtensions[key] = cloneJson(value);
+        else mergedExtensions[key] = value;
       }
     }
     if (Object.keys(mergedExtensions).length > 0) input.extensions = mergedExtensions;
-    else delete input.extensions;
     return createSwipe(input);
   }
 }

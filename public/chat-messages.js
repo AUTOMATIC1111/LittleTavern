@@ -1,6 +1,7 @@
+import { toRaw } from 'vue';
 import { createGreetingSwipe, nextGreetingSwipeId, normalizeGreetingSpeaker, normalizeGreetings } from './greetings.js';
 import { activeSwipeOf, swipeRawText } from './message-view.js';
-import { deepEqual, isPlainObject } from './primitives.js';
+import { isPlainObject } from './primitives.js';
 import { createMessage, createSwipe, createTextSegment, isCanonicalMessage } from './message-schema.js';
 
 export { normalizeToolOutput } from './tool-output.js';
@@ -72,15 +73,72 @@ export function base64ToBlob(base64, mime) {
   return new Blob([bytes], { type: mime || 'image/png' });
 }
 
+function rawObject(value) {
+  if (!value || typeof value !== 'object') return value;
+  let raw = toRaw(value);
+  if (typeof raw.toJSON === 'function') raw = raw.toJSON();
+  return raw;
+}
+
+function cloneJsonValue(value) {
+  const raw = rawObject(value);
+  if (raw === null) return null;
+  if (Array.isArray(raw)) {
+    const result = [];
+    for (let index = 0; index < raw.length; index += 1) {
+      const cloned = cloneJsonValue(raw[index]);
+      result.push(cloned === undefined ? null : cloned);
+    }
+    return result;
+  }
+  if (typeof raw === 'object') {
+    const prototype = Object.getPrototypeOf(raw);
+    if (prototype !== Object.prototype && prototype !== null) return JSON.parse(JSON.stringify(raw));
+    const result = {};
+    for (const key of Object.keys(raw)) {
+      const cloned = cloneJsonValue(raw[key]);
+      if (cloned !== undefined) result[key] = cloned;
+    }
+    return result;
+  }
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw === 'string' || typeof raw === 'boolean') return raw;
+  if (typeof raw === 'bigint') throw new TypeError('Do not know how to serialize a BigInt');
+  return undefined;
+}
+
+function jsonEqual(left, right) {
+  const leftValue = rawObject(left);
+  const rightValue = rawObject(right);
+  if (leftValue === rightValue) return true;
+  if (!leftValue || !rightValue || typeof leftValue !== 'object' || typeof rightValue !== 'object') return false;
+  if (Array.isArray(leftValue) || Array.isArray(rightValue)) {
+    if (!Array.isArray(leftValue) || !Array.isArray(rightValue) || leftValue.length !== rightValue.length) return false;
+    for (let index = 0; index < leftValue.length; index += 1) {
+      if (!jsonEqual(leftValue[index], rightValue[index])) return false;
+    }
+    return true;
+  }
+  const leftKeys = Object.keys(leftValue).filter(key => leftValue[key] !== undefined);
+  const rightKeys = Object.keys(rightValue).filter(key => rightValue[key] !== undefined);
+  if (leftKeys.length !== rightKeys.length) return false;
+  for (let index = 0; index < leftKeys.length; index += 1) {
+    const key = leftKeys[index];
+    if (key !== rightKeys[index]) return false;
+    if (!jsonEqual(leftValue[key], rightValue[key])) return false;
+  }
+  return true;
+}
+
 export function cloneMessage(message) {
-  return message === undefined ? undefined : JSON.parse(JSON.stringify(message));
+  return message === undefined ? undefined : cloneJsonValue(message);
 }
 
 function sameMessage(left, right) {
   if (left === right) return true;
   if (!left || !right) return false;
   if (typeof left.id === 'string' && typeof right.id === 'string' && left.id !== right.id) return false;
-  return deepEqual(left, right);
+  return jsonEqual(left, right);
 }
 
 export function messageChangeOps(baseline, current) {
