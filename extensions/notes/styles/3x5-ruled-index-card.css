@@ -1,0 +1,11 @@
+.message-note.note-style-3x5-ruled-index-card {
+  padding: 1.55rem 1.2rem 0.9rem;
+  background:
+    linear-gradient(180deg, transparent 21px, rgba(205, 75, 85, 0.55) 21px, rgba(205, 75, 85, 0.55) 23px, transparent 23px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 23px, rgba(90, 140, 200, 0.25) 23px, rgba(90, 140, 200, 0.25) 24px),
+    linear-gradient(180deg, #e2dfd5 0%, #d4d0c3 100%);
+  color: #21252e;
+  line-height: 24px;
+  border-radius: 3px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}

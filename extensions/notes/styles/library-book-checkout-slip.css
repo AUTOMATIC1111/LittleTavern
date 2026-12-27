@@ -1,0 +1,14 @@
+.message-note.note-style-library-book-checkout-slip {
+  padding: 0.9rem 1.2rem;
+  background:
+    linear-gradient(90deg, transparent 24%, rgba(160, 75, 75, 0.25) 24%, rgba(160, 75, 75, 0.25) 24.5%, transparent 24.5%),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 23px, rgba(70, 95, 130, 0.2) 23px, rgba(70, 95, 130, 0.2) 24px),
+    linear-gradient(180deg, #dbd2bc 0%, #cac0a7 100%);
+  color: #2a241b;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 24px;
+  border-radius: 3px;
+  border: 1px solid #9c9178;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(100, 80, 45, 0.18);
+}

@@ -1,0 +1,14 @@
+.message-note.note-style-stitched-saddle-leather-patch {
+  padding: 0.95rem 1.25rem;
+  background:
+    radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1px),
+    linear-gradient(155deg, #4f3222 0%, #362015 100%);
+  background-size: 6px 6px, 100% 100%;
+  color: #ebd6bd;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  border-radius: 8px;
+  border: 1px solid #24140c;
+  box-shadow: 0 9px 20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 200, 155, 0.18);
+  outline: 2px dashed rgba(220, 180, 125, 0.45);
+  outline-offset: -7px;
+}

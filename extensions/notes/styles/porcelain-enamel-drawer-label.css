@@ -1,0 +1,16 @@
+.message-note.note-style-porcelain-enamel-drawer-label {
+  position: relative;
+  padding: 0.85rem 1.55rem;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 35%, #f7f5ee 0%, #dedad0 100%);
+  border: 3px solid #263242;
+  box-shadow:
+    0 0 0 2px #d8d4c8,
+    inset 0 2px 4px rgba(0, 0, 0, 0.22),
+    0 9px 18px rgba(0, 0, 0, 0.68);
+  color: #19222e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  font-size: 0.95rem;
+  text-align: center;
+}

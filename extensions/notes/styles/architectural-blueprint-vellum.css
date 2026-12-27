@@ -1,0 +1,18 @@
+.message-note.note-style-architectural-blueprint-vellum {
+  position: relative;
+  padding: 0.95rem 1.25rem;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(160deg, #1a4b84 0%, #123663 100%);
+  background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px, 100% 100%;
+  color: #eef6ff;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  border: 2px solid rgba(220, 238, 255, 0.55);
+  outline: 1px solid rgba(220, 238, 255, 0.25);
+  outline-offset: -5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}

@@ -2,6 +2,7 @@
   "name": "Notes",
   "version": "1.0.0",
   "description": "Paper notes inside the chat that stay hidden from the model.",
+  "public": ["styles"],
   "tabs": [
     { "id": "notes.panel", "place": "right", "label": "Notes", "icon": "icon-notes", "order": 10, "exportName": "notesTab", "when": "isChatOpen" }
   ]

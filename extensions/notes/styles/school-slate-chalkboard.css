@@ -1,0 +1,15 @@
+.message-note.note-style-school-slate-chalkboard {
+  padding: 0.95rem 1.2rem;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(255, 255, 255, 0.05), transparent 60%),
+    radial-gradient(ellipse at 75% 70%, rgba(255, 255, 255, 0.04), transparent 50%),
+    linear-gradient(160deg, #252b29 0%, #1a1f1e 100%);
+  color: #e4e8e3;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.3);
+  border: 5px solid #5c3d24;
+  border-radius: 4px;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.7),
+    inset 0 0 12px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}

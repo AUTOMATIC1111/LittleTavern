@@ -1,0 +1,20 @@
+.message-note.note-style-cassette-tape-label-sticker {
+  padding: 0.55rem 0.65rem;
+  background: linear-gradient(180deg, #252830 0%, #17191f 100%);
+  border-radius: 8px;
+  border: 2px solid #353a46;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.message-note.note-style-cassette-tape-label-sticker .message-note-inner {
+  padding: 0.7rem 1rem;
+  background:
+    linear-gradient(180deg, #c95638 0px, #c95638 6px, #d98f32 6px, #d98f32 10px, transparent 10px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 21px, rgba(0, 0, 0, 0.12) 21px, rgba(0, 0, 0, 0.12) 22px),
+    linear-gradient(180deg, #ded9cb 0%, #cfcab9 100%);
+  padding-top: 1.05rem;
+  color: #1f2229;
+  line-height: 22px;
+  border-radius: 4px;
+  outline: none;
+}

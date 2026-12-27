@@ -1,0 +1,19 @@
+.message-note.note-style-dymo-embossed-plastic-label-tape-red {
+  position: relative;
+  padding: 0.65rem 1.25rem;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #b82925 0%, #8e1916 52%, #751210 100%);
+  color: #f7f4eb;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.84rem;
+  letter-spacing: 0.05em;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.35);
+  border-top: 2px solid #d44a46;
+  border-bottom: 2px solid #4f0b09;
+  border-radius: 3px;
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}

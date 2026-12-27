@@ -1,0 +1,15 @@
+.message-note.note-style-engineering-graph-paper {
+  padding: 1rem 1.2rem;
+  background:
+    linear-gradient(rgba(30, 110, 85, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 110, 85, 0.22) 1px, transparent 1px),
+    linear-gradient(rgba(30, 110, 85, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 110, 85, 0.1) 1px, transparent 1px),
+    linear-gradient(180deg, #cde0d3 0%, #bdd4c5 100%);
+  background-size: 48px 48px, 48px 48px, 12px 12px, 12px 12px, 100% 100%;
+  color: #162920;
+  font-family: var(--font-mono);
+  font-size: 0.83rem;
+  border-radius: 3px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(30, 110, 85, 0.25);
+}

@@ -77,6 +77,39 @@ export function displayStyleName(name, defaultName) {
   return style.name;
 }
 
+export function noteStyleId(style) {
+  return style.cls.replace(/^note-style-/, '');
+}
+
+const noteStyles = new Map();
+
+export function ensureNoteStyle(name) {
+  const style = styleByName(name);
+  if (!style || typeof document === 'undefined') return Promise.resolve();
+  const id = noteStyleId(style);
+  if (noteStyles.has(id)) return noteStyles.get(id);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL(`./styles/${encodeURIComponent(id)}.css`, import.meta.url).href;
+  const loading = new Promise((resolve, reject) => {
+    link.onload = () => resolve();
+    link.onerror = () => {
+      noteStyles.delete(id);
+      if (link.parentNode) link.parentNode.removeChild(link);
+      reject(new Error(`Failed to load note style ${id}`));
+    };
+  });
+  noteStyles.set(id, loading);
+  document.head.appendChild(link);
+  return loading;
+}
+
+function ensureAllNoteStyles() {
+  for (const style of NOTE_STYLES) {
+    ensureNoteStyle(style.name).catch(error => console.error(error));
+  }
+}
+
 let noteCounter = 0;
 
 export function newNoteId() {
@@ -187,6 +220,9 @@ export async function setup(api, extension) {
       selectedName() {
         return this.value;
       }
+    },
+    mounted() {
+      ensureAllNoteStyles();
     },
     methods: {
       choose(name) {
@@ -508,9 +544,13 @@ export async function setup(api, extension) {
     watch: {
       messageText() {
         this.syncFromMessage();
+      },
+      selectedStyleName() {
+        this.loadStyle();
       }
     },
     mounted() {
+      this.loadStyle();
       this.sourceId = ++sourceSeq;
       const draft = ensureDraft(this.noteKey, this.message);
       if (!draft.dirty) draft.text = noteText(this.message);
@@ -546,6 +586,9 @@ export async function setup(api, extension) {
       document.removeEventListener('keydown', this.escapeKey);
     },
     methods: {
+      loadStyle() {
+        ensureNoteStyle(this.selectedStyleName).catch(error => console.error(error));
+      },
       onInput() {
         const draft = ensureDraft(this.noteKey, this.message);
         const text = readText(this.$refs.editor);
@@ -572,6 +615,7 @@ export async function setup(api, extension) {
           return;
         }
         if (this.surface === 'panel') this.panelMenuStyle = this.panelMenuPosition();
+        ensureAllNoteStyles();
         this.styleMenuOpen = true;
       },
       panelMenuPosition() {

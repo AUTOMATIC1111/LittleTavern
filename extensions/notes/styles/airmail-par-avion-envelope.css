@@ -1,0 +1,20 @@
+.message-note.note-style-airmail-par-avion-envelope {
+  padding: 6px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #b63d3d 0px, #b63d3d 10px,
+    #d7d3c8 10px, #d7d3c8 18px,
+    #355c96 18px, #355c96 28px,
+    #d7d3c8 28px, #d7d3c8 36px
+  );
+  border-radius: 4px;
+  box-shadow: 0 9px 20px rgba(0, 0, 0, 0.65);
+}
+
+.message-note.note-style-airmail-par-avion-envelope .message-note-inner {
+  padding: 0.85rem 1.1rem;
+  background: linear-gradient(180deg, #dedbd2 0%, #d0ccc0 100%);
+  color: #20242c;
+  outline: none;
+  border-radius: 2px;
+}

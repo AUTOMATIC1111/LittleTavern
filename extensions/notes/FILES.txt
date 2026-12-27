@@ -1,2 +1,5 @@
-client.js: paper note messages with canonical note and ghost message-level extensions, note style catalog and per-note style picker, shared chat and panel editors, canonical text saves through structured block editing, a default style field with a custom style grid and compact quick select, blur saving, delete, prompt filtering, and right sidebar panel
+style.css: shared note shell, icons, action buttons, style picker, panel, and settings layout
+styles/<id>.css: one isolated note stylesheet per selectable style, each scoped under its own .message-note.note-style-<id> class and lazy-loaded by note editors, the style picker, and the settings grid
+client.js: paper note messages with canonical note and ghost message-level extensions, note style catalog with on-demand per-style stylesheet loading and per-note style picker, shared chat and panel editors, canonical text saves through structured block editing, a default style field with a custom style grid and compact quick select, blur saving, delete, prompt filtering, and right sidebar panel
 tests/notes.test.js: note message shape, style catalog and fallbacks, registrations, insertion, panel visibility, and scroll-free message changes tests
+tests/notes-styles.test.js: per-style stylesheet split and isolation checks

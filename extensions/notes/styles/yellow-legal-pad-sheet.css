@@ -1,0 +1,12 @@
+.message-note.note-style-yellow-legal-pad-sheet {
+  padding: 1.35rem 1.2rem 0.9rem 2.6rem;
+  background:
+    linear-gradient(180deg, #4b2b1d 0px, #351d13 12px, #24130c 13px, transparent 13px),
+    linear-gradient(90deg, transparent 28px, rgba(205, 85, 95, 0.4) 28px, rgba(205, 85, 95, 0.4) 29px, transparent 29px, transparent 32px, rgba(205, 85, 95, 0.4) 32px, rgba(205, 85, 95, 0.4) 33px, transparent 33px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 23px, rgba(85, 130, 170, 0.24) 23px, rgba(85, 130, 170, 0.24) 24px),
+    linear-gradient(180deg, #dfd48b 0%, #d2c574 100%);
+  color: #262210;
+  line-height: 24px;
+  border-radius: 3px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+}

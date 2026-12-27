@@ -1,0 +1,39 @@
+.message-note.note-style-anodized-aluminum-asset-tag {
+  position: relative;
+  padding: 0.9rem 1.8rem 1.35rem;
+  background:
+    linear-gradient(180deg, #cfd5dd 0%, #9fa8b5 50%, #b5bec9 100%);
+  color: #16191f;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  border: 1px solid #6f7885;
+  border-radius: 6px;
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.message-note.note-style-anodized-aluminum-asset-tag::before {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: 1.8rem;
+  width: 90px;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, #16191f 0 2px, transparent 2px 4px, #16191f 4px 5px, transparent 5px 8px);
+  opacity: 0.75;
+}
+
+.message-note.note-style-anodized-aluminum-asset-tag::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #5c6470);
+  box-shadow: -718px 0 0 #7b8491, 0 1px 2px rgba(0, 0, 0, 0.5);
+}

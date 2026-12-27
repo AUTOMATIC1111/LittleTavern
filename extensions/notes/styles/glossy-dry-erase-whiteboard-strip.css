@@ -1,0 +1,14 @@
+.message-note.note-style-glossy-dry-erase-whiteboard-strip {
+  position: relative;
+  padding: 0.9rem 1.25rem;
+  border-radius: 6px;
+  background: linear-gradient(165deg, #ffffff 0%, #eef1f5 65%, #dfe4ec 100%);
+  border: 2px solid #8c96a4;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.9),
+    0 10px 20px rgba(0, 0, 0, 0.65);
+  color: #1a3a6c;
+  font-family: "Segoe Script", "Bradley Hand", cursive;
+  font-size: 1.32rem;
+  line-height: 1.3;
+}

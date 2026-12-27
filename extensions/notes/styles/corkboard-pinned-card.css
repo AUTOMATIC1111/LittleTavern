@@ -1,0 +1,36 @@
+.message-note.note-style-corkboard-pinned-card {
+  position: relative;
+  padding: 0.75rem;
+  background:
+    radial-gradient(rgba(70, 42, 18, 0.45) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(220, 175, 115, 0.25) 1px, transparent 1px),
+    linear-gradient(145deg, #8c6239 0%, #6e4a28 100%);
+  background-size: 9px 9px, 13px 13px, 100% 100%;
+  background-position: 0 0, 4px 5px, 0 0;
+  border-radius: 6px;
+  border: 3px solid #472e19;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.7), inset 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.message-note.note-style-corkboard-pinned-card .message-note-inner {
+  position: relative;
+  padding: 1.1rem 1rem 0.8rem;
+  background: linear-gradient(180deg, #e3dfd2 0%, #d4cfc0 100%);
+  color: #21242b;
+  border-radius: 2px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  outline: none;
+}
+
+.message-note.note-style-corkboard-pinned-card .message-note-inner::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff7a7a, #b82525 70%, #630c0c 100%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.65);
+}

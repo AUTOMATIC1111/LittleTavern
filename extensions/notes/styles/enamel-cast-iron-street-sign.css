@@ -1,0 +1,15 @@
+.message-note.note-style-enamel-cast-iron-street-sign {
+  padding: 0.95rem 1.35rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 40%),
+    linear-gradient(180deg, #1b437a 0%, #122e57 100%);
+  color: #f0f4fa;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 10px;
+  border: 2px solid #0b1c36;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 3px #122e57,
+    inset 0 0 0 5px rgba(235, 242, 255, 0.82);
+}

@@ -1,0 +1,16 @@
+.message-note.note-style-spiral-notebook-page {
+  position: relative;
+  padding: 0.9rem 1.25rem 0.9rem 2.7rem;
+  background:
+    radial-gradient(circle at 14px 14px, var(--bg) 4.5px, #8c877c 5.5px, transparent 6px),
+    linear-gradient(90deg, transparent 34px, rgba(206, 86, 86, 0.45) 34px, rgba(206, 86, 86, 0.45) 35.5px, transparent 35.5px),
+    repeating-linear-gradient(transparent, transparent 23px, rgba(94, 134, 184, 0.25) 24px),
+    linear-gradient(180deg, #ece7dc 0%, #dfd9cc 100%);
+  background-size: 100% 24px, 100% 100%, 100% 24px, 100% 100%;
+  color: #23272f;
+  line-height: 24px;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.6),
+    inset 2px 0 5px rgba(0, 0, 0, 0.2);
+}

@@ -1,0 +1,33 @@
+.message-note.note-style-victorian-cast-iron-gilt-parlor-plaque {
+  position: relative;
+  padding: 1.05rem 1.65rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at center, #252028 0%, #141117 100%);
+  border: 2px solid #9c7b43;
+  box-shadow:
+    0 0 0 3px #141117,
+    0 0 0 4px rgba(156, 123, 67, 0.45),
+    inset 0 0 0 4px #141117,
+    inset 0 0 0 5px rgba(212, 178, 114, 0.38),
+    0 12px 24px rgba(0, 0, 0, 0.75);
+  color: #e6d5b8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.96rem;
+  text-align: center;
+}
+
+.message-note.note-style-victorian-cast-iron-gilt-parlor-plaque::before,
+.message-note.note-style-victorian-cast-iron-gilt-parlor-plaque::after {
+  content: "❖";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #b89456;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.message-note.note-style-victorian-cast-iron-gilt-parlor-plaque::before { left: 11px; }
+
+.message-note.note-style-victorian-cast-iron-gilt-parlor-plaque::after { right: 11px; }

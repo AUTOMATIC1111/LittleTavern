@@ -1,0 +1,30 @@
+.message-note.note-style-rolled-parchment-scroll {
+  position: relative;
+  padding: 0.95rem 1.35rem;
+  background:
+    radial-gradient(ellipse at center, #e6d4b3 0%, #cfb88e 100%);
+  color: #2e2213;
+  font-family: Georgia, "Times New Roman", serif;
+  border-left: 1px solid #a88d60;
+  border-right: 1px solid #a88d60;
+  box-shadow:
+    inset 0 10px 12px -8px rgba(65, 42, 14, 0.55),
+    inset 0 -10px 12px -8px rgba(65, 42, 14, 0.55),
+    0 10px 20px rgba(0, 0, 0, 0.65);
+}
+
+.message-note.note-style-rolled-parchment-scroll::before,
+.message-note.note-style-rolled-parchment-scroll::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #b89d72 0%, #ebd8b7 38%, #9c7f54 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+}
+
+.message-note.note-style-rolled-parchment-scroll::before { top: -8px; }
+
+.message-note.note-style-rolled-parchment-scroll::after { bottom: -8px; }

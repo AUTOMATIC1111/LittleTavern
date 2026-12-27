@@ -446,6 +446,10 @@ test('blocks static and extension path traversal', async () => {
     assert.equal(extensionStyle.status, 200);
     assert.match(extensionStyle.body, /\.tarot-sheet\.tarot-style-gem1-art-deco/);
 
+    const noteStyle = await rawGet(server, '/extensions/notes/styles/deep-peeling-corner.css');
+    assert.equal(noteStyle.status, 200);
+    assert.match(noteStyle.body, /\.message-note\.note-style-deep-peeling-corner/);
+
     const extensionCard = await rawGet(server, '/extensions/tarot/cards/00-the-fool.png');
     assert.equal(extensionCard.status, 404);
 

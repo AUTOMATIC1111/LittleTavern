@@ -1,0 +1,15 @@
+.message-note.note-style-oscilloscope-graticule-screen {
+  padding: 1rem 1.2rem;
+  background:
+    linear-gradient(rgba(70, 215, 165, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 215, 165, 0.14) 1px, transparent 1px),
+    radial-gradient(ellipse at center, #112e28 0%, #091714 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  color: #79f2c8;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-shadow: 0 0 6px rgba(100, 245, 195, 0.5);
+  border-radius: 10px;
+  border: 4px solid #282e33;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.75), inset 0 0 22px rgba(0, 0, 0, 0.8);
+}
