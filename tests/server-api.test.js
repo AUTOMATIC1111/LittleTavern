@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServerPool, spawnServerProcess, startServer } from './support/server-process.js';
 import { isLoopbackAddress } from '../lib/identity.js';
+import { APP_CSP } from '../lib/static.js';
 import { messageDisplayText } from '../public/message-view.js';
 import { messageFixture, textSegment,
   textMessageFixture
@@ -170,6 +171,9 @@ test('serves the assembled index without view include markers', async () => {
     const response = await fetch(`${server.url}/`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /text\/html/);
+    assert.equal(response.headers.get('content-security-policy'), APP_CSP);
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(response.headers.get('x-frame-options'), 'DENY');
     const html = await response.text();
     assert.doesNotMatch(html, /@include/);
     assert.match(html, /class="workspace"/);
@@ -177,9 +181,14 @@ test('serves the assembled index without view include markers', async () => {
 
     const alias = await fetch(`${server.url}/index.html`);
     assert.equal(await alias.text(), html);
+    assert.equal(alias.headers.get('content-security-policy'), APP_CSP);
+    assert.equal(alias.headers.get('x-frame-options'), 'DENY');
 
     const cached = await fetch(`${server.url}/`, { headers: { 'if-none-match': response.headers.get('etag') } });
     assert.equal(cached.status, 304);
+    assert.equal(cached.headers.get('content-security-policy'), APP_CSP);
+    assert.equal(cached.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(cached.headers.get('x-frame-options'), 'DENY');
   });
 });
 
