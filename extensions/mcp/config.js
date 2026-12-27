@@ -4,6 +4,14 @@ const MAX_TIMEOUT = 600;
 const MIN_TIMEOUT = 5;
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const BLOCKED_HOSTS = new Set([
+  '169.254.169.254',
+  '[fd00:ec2::254]',
+  'fd00:ec2::254'
+]);
+const MAX_RESULT_TEXT = 200000;
+const MAX_RESULT_IMAGES = 8;
+const MAX_RESULT_IMAGE_CHARS = 8 * 1024 * 1024;
 
 function plainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -114,6 +122,15 @@ export function serverKey(server) {
   return `${serverScope(server)}:${server?.id ?? ''}`;
 }
 
+export function isBlockedHost(hostname) {
+  const normalized = String(hostname ?? '').trim().toLowerCase().replace(/\.$/, '');
+  return BLOCKED_HOSTS.has(normalized);
+}
+
+export function isPlainHttpUrl(value) {
+  return /^http:\/\//i.test(String(value ?? '').trim());
+}
+
 export function serverConfigError(config) {
   if (config.transport === 'stdio') {
     if (!config.command) return 'Command is required.';
@@ -128,6 +145,7 @@ export function serverConfigError(config) {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'URL must start with http:// or https://.';
   if (url.username || url.password) return 'URL must not contain credentials; use headers instead.';
+  if (isBlockedHost(url.hostname)) return 'URL host is not allowed.';
   return '';
 }
 
@@ -234,36 +252,61 @@ function resourceText(resource) {
 export function formatToolResult(result) {
   const parts = [];
   const images = [];
+  let textLength = 0;
+  let truncated = false;
+  const addText = value => {
+    if (!value) return;
+    if (textLength >= MAX_RESULT_TEXT) {
+      truncated = true;
+      return;
+    }
+    const remaining = MAX_RESULT_TEXT - textLength;
+    if (value.length > remaining) {
+      parts.push(value.slice(0, remaining));
+      textLength += remaining;
+      truncated = true;
+      return;
+    }
+    parts.push(value);
+    textLength += value.length;
+  };
   const content = Array.isArray(result?.content) ? result.content : [];
-  if (typeof result?.content === 'string') parts.push(result.content);
+  if (typeof result?.content === 'string') addText(result.content);
   for (const block of content) {
     if (typeof block === 'string') {
-      parts.push(block);
+      addText(block);
       continue;
     }
     if (!plainObject(block)) continue;
     if (block.type === 'text' && typeof block.text === 'string') {
-      parts.push(block.text);
+      addText(block.text);
     } else if (block.type === 'image' && typeof block.data === 'string' && block.data) {
       const mime = cleanText(block.mimeType, 200) || 'image/png';
-      images.push({ base64: block.data, mime });
-      parts.push(`[image: ${mime}]`);
+      if (images.length >= MAX_RESULT_IMAGES) {
+        addText('[image omitted: too many images]');
+      } else if (block.data.length > MAX_RESULT_IMAGE_CHARS) {
+        addText('[image omitted: too large]');
+      } else {
+        images.push({ base64: block.data, mime });
+        addText(`[image: ${mime}]`);
+      }
     } else if (block.type === 'audio') {
-      parts.push(`[audio${block.mimeType ? `: ${block.mimeType}` : ''}]`);
+      addText(`[audio${block.mimeType ? `: ${block.mimeType}` : ''}]`);
     } else if (block.type === 'resource' && plainObject(block.resource)) {
       const text = resourceText(block.resource);
-      if (text) parts.push(text);
+      if (text) addText(text);
     } else {
-      parts.push(JSON.stringify(block));
+      addText(JSON.stringify(block));
     }
   }
   if (parts.length === 0 && result?.structuredContent !== undefined) {
-    parts.push(typeof result.structuredContent === 'string'
+    addText(typeof result.structuredContent === 'string'
       ? result.structuredContent
       : JSON.stringify(result.structuredContent, null, 2));
   }
+  const text = parts.join('\n\n').trim();
   return {
-    content: parts.join('\n\n').trim() || 'The tool returned no content.',
+    content: `${text || 'The tool returned no content.'}${truncated ? '\n\n[result truncated]' : ''}`,
     images
   };
 }

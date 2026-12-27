@@ -1,9 +1,56 @@
 import { execFile, spawn } from 'node:child_process';
+import { isBlockedHost } from './config.js';
 
 export const PROTOCOL_VERSION = '2025-06-18';
 const CLIENT_INFO = { name: 'LittleTavern', version: '1.0.0' };
 const DEFAULT_TIMEOUT_MS = 180000;
 const MAX_TOOL_PAGES = 50;
+const MAX_TOOLS = 500;
+const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MANAGED_HEADERS = [
+  'accept',
+  'connection',
+  'content-length',
+  'content-type',
+  'host',
+  'mcp-protocol-version',
+  'mcp-session-id',
+  'transfer-encoding',
+  'upgrade'
+];
+
+function responseTooLargeError() {
+  return new Error(`MCP server response is too large (limit ${MAX_RESPONSE_BYTES} bytes)`);
+}
+
+async function readResponseText(response, limit = MAX_RESPONSE_BYTES) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = '';
+  let complete = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) throw responseTooLargeError();
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    complete = true;
+    return text;
+  } finally {
+    if (!complete) {
+      try {
+        await reader.cancel();
+      } catch {}
+    }
+  }
+}
 
 function rpcError(error) {
   const message = typeof error?.message === 'string' && error.message ? error.message : 'MCP request failed';
@@ -24,7 +71,7 @@ function parseSseEvent(source) {
   if (data.length === 0) return null;
   try {
     const message = JSON.parse(data.join('\n'));
-    return message && typeof message === 'object' ? message : null;
+    return message && typeof message === 'object' && !Array.isArray(message) ? message : null;
   } catch {
     return null;
   }
@@ -34,11 +81,14 @@ async function readSseResult(response, id, signal) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let total = 0;
   try {
     while (true) {
       if (signal?.aborted) throw signal.reason || new Error('MCP request was aborted');
       const { done, value } = await reader.read();
       if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) throw responseTooLargeError();
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
       let index;
       while ((index = buffer.indexOf('\n\n')) !== -1) {
@@ -58,6 +108,15 @@ async function readSseResult(response, id, signal) {
   throw new Error('MCP server closed the stream without answering the request');
 }
 
+function validateResponseMessage(message, id) {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) {
+    throw new Error('MCP server returned an invalid response');
+  }
+  if (message.jsonrpc !== '2.0') throw new Error('MCP server returned an invalid JSON-RPC response');
+  if (message.id !== id) throw new Error('MCP server returned a response with a mismatched id');
+  return message;
+}
+
 class HttpTransport {
   constructor(config) {
     this.url = config.url;
@@ -67,36 +126,75 @@ class HttpTransport {
     this.nextId = 0;
   }
 
-  requestHeaders() {
-    const headers = {
-      'Content-Type': 'application/json',
-      Accept: 'application/json, text/event-stream',
-      ...this.headers
-    };
-    if (this.sessionId) headers['Mcp-Session-Id'] = this.sessionId;
-    if (this.protocolVersion) headers['MCP-Protocol-Version'] = this.protocolVersion;
+  requestHeaders(includeCustom = true) {
+    const headers = new Headers(includeCustom ? this.headers : undefined);
+    for (const name of MANAGED_HEADERS) headers.delete(name);
+    headers.set('Content-Type', 'application/json');
+    headers.set('Accept', 'application/json, text/event-stream');
+    if (this.sessionId) headers.set('Mcp-Session-Id', this.sessionId);
+    if (this.protocolVersion) headers.set('MCP-Protocol-Version', this.protocolVersion);
     return headers;
+  }
+
+  async fetchWithRedirects(payload, signal, timeoutMs) {
+    let url = this.url;
+    let currentOrigin = new URL(url).origin;
+    let includeCustom = true;
+    for (let hop = 0; ; hop += 1) {
+      let response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: this.requestHeaders(includeCustom),
+          body: JSON.stringify(payload),
+          signal,
+          redirect: 'manual'
+        });
+      } catch (error) {
+        if (error?.name === 'TimeoutError') {
+          throw new Error(`MCP server did not respond within ${Math.round(timeoutMs / 1000)} seconds`);
+        }
+        throw new Error(`Could not reach MCP server at ${url}: ${error.message}`);
+      }
+      if (!REDIRECT_STATUSES.has(response.status)) return response;
+      const location = response.headers.get('location') || '';
+      try {
+        await response.body?.cancel();
+      } catch {}
+      if (!location) throw new Error(`MCP server responded with ${response.status} without a redirect location`);
+      let next;
+      try {
+        next = new URL(location, url);
+      } catch {
+        throw new Error('MCP server redirected to an invalid URL');
+      }
+      if (hop >= MAX_REDIRECTS) throw new Error('MCP server redirected too many times');
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+        throw new Error('MCP server redirected to an unsupported protocol');
+      }
+      if (next.username || next.password) throw new Error('MCP server redirected to a URL with credentials');
+      if (isBlockedHost(next.hostname)) throw new Error('MCP server redirected to a blocked host');
+      const currentProtocol = new URL(url).protocol;
+      if (currentProtocol === 'https:' && next.protocol === 'http:') {
+        throw new Error('MCP server redirected from HTTPS to HTTP');
+      }
+      if (next.origin !== currentOrigin) {
+        this.sessionId = '';
+        includeCustom = false;
+        currentOrigin = next.origin;
+      }
+      url = next.toString();
+    }
   }
 
   async post(payload, id, timeoutMs) {
     const signal = AbortSignal.timeout(timeoutMs);
-    let response;
-    try {
-      response = await fetch(this.url, {
-        method: 'POST',
-        headers: this.requestHeaders(),
-        body: JSON.stringify(payload),
-        signal
-      });
-    } catch (error) {
-      if (error?.name === 'TimeoutError') throw new Error(`MCP server did not respond within ${Math.round(timeoutMs / 1000)} seconds`);
-      throw new Error(`Could not reach MCP server at ${this.url}: ${error.message}`);
-    }
+    const response = await this.fetchWithRedirects(payload, signal, timeoutMs);
     const session = response.headers.get('mcp-session-id');
     if (session) this.sessionId = session;
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '');
+      const text = await readResponseText(response, 64 * 1024).catch(() => '');
       throw new Error(`MCP server responded with ${response.status}${text ? `: ${text.slice(0, 500)}` : ''}`);
     }
     if (id === null) {
@@ -109,7 +207,12 @@ class HttpTransport {
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
     try {
       if (contentType.includes('text/event-stream')) return await readSseResult(response, id, signal);
-      return await response.json();
+      const text = await readResponseText(response);
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('MCP server returned invalid JSON');
+      }
     } catch (error) {
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
         throw new Error(`MCP server did not respond within ${Math.round(timeoutMs / 1000)} seconds`);
@@ -122,6 +225,7 @@ class HttpTransport {
     const id = ++this.nextId;
     const message = await this.post({ jsonrpc: '2.0', id, method, params }, id, timeoutMs);
     if (!message) throw new Error('MCP server returned an empty response');
+    validateResponseMessage(message, id);
     if (message.error) throw rpcError(message.error);
     return message.result ?? {};
   }
@@ -135,10 +239,15 @@ class HttpTransport {
     const session = this.sessionId;
     this.sessionId = '';
     try {
+      const headers = this.requestHeaders();
+      headers.delete('Content-Type');
+      headers.delete('Accept');
+      headers.set('Mcp-Session-Id', session);
       const response = await fetch(this.url, {
         method: 'DELETE',
-        headers: { ...this.headers, 'Mcp-Session-Id': session },
-        signal: AbortSignal.timeout(5000)
+        headers,
+        signal: AbortSignal.timeout(5000),
+        redirect: 'manual'
       });
       try {
         await response.body?.cancel();
@@ -355,7 +464,12 @@ export class McpConnection {
     let cursor = '';
     for (let page = 0; page < MAX_TOOL_PAGES; page += 1) {
       const result = await this.transport.request('tools/list', cursor ? { cursor } : {}, this.timeoutMs());
-      if (Array.isArray(result?.tools)) tools.push(...result.tools);
+      if (Array.isArray(result?.tools)) {
+        if (tools.length + result.tools.length > MAX_TOOLS) {
+          throw new Error(`MCP server returned more than ${MAX_TOOLS} tools`);
+        }
+        tools.push(...result.tools);
+      }
       const next = typeof result?.nextCursor === 'string' ? result.nextCursor : '';
       if (!next || next === cursor) break;
       cursor = next;

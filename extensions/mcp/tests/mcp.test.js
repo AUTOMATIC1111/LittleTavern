@@ -9,6 +9,7 @@ import {
   buildToolEntries,
   formatHeaderLines,
   formatToolResult,
+  isPlainHttpUrl,
   normalizeServerConfig,
   normalizeServerList,
   normalizeUserServers,
@@ -66,6 +67,19 @@ function decoderDocument() {
 
 function jsonRpc(result, id) {
   return JSON.stringify({ jsonrpc: '2.0', id, result });
+}
+
+async function listenHttp(handler) {
+  const server = http.createServer(handler);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}`,
+    async close() {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
+  };
 }
 
 async function startFakeMcp() {
@@ -165,6 +179,31 @@ test('normalizes server configs, ids, and line fields', () => {
   assert.equal(formatHeaderLines({ Authorization: 'Bearer abc', 'X-Key': 'v' }), 'Authorization: Bearer abc\nX-Key: v');
   assert.equal(serverConfigError(normalizeServerConfig({ name: 'X', url: 'ftp://example.com' })), 'URL must start with http:// or https://.');
   assert.equal(serverConfigError(normalizeServerConfig({ name: 'X', transport: 'stdio', command: '' })), 'Command is required.');
+});
+
+test('blocks metadata hosts and limits oversized tool results', () => {
+  assert.equal(serverConfigError(normalizeServerConfig({
+    name: 'Metadata',
+    url: 'http://169.254.169.254/latest/meta-data'
+  })), 'URL host is not allowed.');
+  assert.equal(isPlainHttpUrl('http://example.com/mcp'), true);
+  assert.equal(isPlainHttpUrl('https://example.com/mcp'), false);
+
+  const truncated = formatToolResult({ content: [{ type: 'text', text: 'a'.repeat(200001) }] });
+  assert.ok(truncated.content.endsWith('[result truncated]'));
+  assert.ok(truncated.content.length < 200030);
+
+  const images = formatToolResult({
+    content: Array.from({ length: 9 }, () => ({ type: 'image', data: 'AAAA', mimeType: 'image/png' }))
+  });
+  assert.equal(images.images.length, 8);
+  assert.match(images.content, /too many images/);
+
+  const largeImage = formatToolResult({
+    content: [{ type: 'image', data: 'A'.repeat(8 * 1024 * 1024 + 1), mimeType: 'image/png' }]
+  });
+  assert.equal(largeImage.images.length, 0);
+  assert.match(largeImage.content, /too large/);
 });
 
 test('builds unique tool names, ids, and parameter schemas', () => {
@@ -271,6 +310,8 @@ test('edits settings draft rows and highlights changed fields', async () => {
   ctx.add();
   assert.equal(ctx.rows.length, 1);
   assert.equal(settings.draft.servers.length, 1);
+  assert.equal(ctx.isPlainHttp('http://example.com/mcp'), true);
+  assert.equal(ctx.isPlainHttp('https://example.com/mcp'), false);
   settings.draft.servers[0].name = 'Filesystem';
   assert.equal(ctx.rows[0].server.name, 'Filesystem');
   assert.equal(ctx.fieldChanged(ctx.rows[0], 'name'), true);
@@ -727,5 +768,112 @@ lines.on('line', line => {
   } finally {
     await connection.close();
     await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('revalidates redirects and strips custom headers across origins', async () => {
+  const fake = await startFakeMcp();
+  const redirector = await listenHttp((request, response) => {
+    response.writeHead(307, { Location: fake.url });
+    response.end();
+  });
+  const connection = new McpConnection(config({
+    url: `${redirector.url}/mcp`,
+    headers: {
+      'X-Secret': 'value',
+      'Mcp-Session-Id': 'forged',
+      'Content-Type': 'text/plain'
+    }
+  }));
+
+  try {
+    const tools = await connection.listTools();
+    assert.deepEqual(tools.map(tool => tool.name), ['echo.text']);
+    const initialize = fake.requests.find(request => request.message?.method === 'initialize');
+    assert.equal(initialize.headers['x-secret'], undefined);
+    assert.equal(initialize.headers['mcp-session-id'], undefined);
+    assert.equal(initialize.headers['content-type'], 'application/json');
+  } finally {
+    await connection.close();
+    await redirector.close();
+    await fake.close();
+  }
+});
+
+test('rejects redirects to blocked hosts', async () => {
+  const redirector = await listenHttp((request, response) => {
+    response.writeHead(307, { Location: 'http://169.254.169.254/latest/meta-data' });
+    response.end();
+  });
+  const connection = new McpConnection(config({ url: `${redirector.url}/mcp` }));
+
+  try {
+    await assert.rejects(connection.listTools(), /redirected to a blocked host/);
+  } finally {
+    await connection.close();
+    await redirector.close();
+  }
+});
+
+test('validates JSON-RPC responses and enforces response and tool limits', async () => {
+  const largeDescription = 'x'.repeat(16 * 1024 * 1024);
+  const mcp = await listenHttp(async (request, response) => {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const message = JSON.parse(raw);
+    if (message.id === undefined) {
+      response.writeHead(202);
+      response.end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    if (message.method === 'initialize') {
+      response.end(jsonRpc({
+        protocolVersion: '2025-06-18',
+        serverInfo: { name: 'limited' },
+        capabilities: { tools: {} }
+      }, message.id));
+      return;
+    }
+    if (message.method === 'tools/list' && request.headers['x-mode'] === 'mismatch') {
+      response.end(jsonRpc({ tools: [] }, message.id + 1));
+      return;
+    }
+    if (message.method === 'tools/list' && request.headers['x-mode'] === 'many') {
+      response.end(jsonRpc({
+        tools: Array.from({ length: 501 }, (item, index) => ({ name: `tool_${index}` }))
+      }, message.id));
+      return;
+    }
+    response.end(jsonRpc({
+      tools: [{ name: 'huge', description: largeDescription }]
+    }, message.id));
+  });
+
+  const connectionFor = mode => new McpConnection(config({
+    url: `${mcp.url}/mcp`,
+    headers: { 'X-Mode': mode }
+  }));
+
+  const mismatch = connectionFor('mismatch');
+  try {
+    await assert.rejects(mismatch.listTools(), /mismatched id/);
+  } finally {
+    await mismatch.close();
+  }
+
+  const many = connectionFor('many');
+  try {
+    await assert.rejects(many.listTools(), /more than 500 tools/);
+  } finally {
+    await many.close();
+  }
+
+  const huge = connectionFor('huge');
+  try {
+    await assert.rejects(huge.listTools(), /too large/);
+  } finally {
+    await huge.close();
+    await mcp.close();
   }
 });

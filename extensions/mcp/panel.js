@@ -1,4 +1,4 @@
-import { formatHeaderLines, parseFieldLines, serverKey } from './config.js';
+import { formatHeaderLines, isPlainHttpUrl, parseFieldLines, serverKey } from './config.js';
 
 export function createPanel({ settings, state, refreshTools, refreshServer }) {
   function idleStatus() {
@@ -58,6 +58,9 @@ export function createPanel({ settings, state, refreshTools, refreshServer }) {
         if (field === 'headers') return row.headers !== formatHeaderLines(applied.headers);
         if (field === 'timeout') return Number(row.server.timeout) !== applied.timeout;
         return String(row.server[field] ?? '') !== String(applied[field] ?? '');
+      },
+      isPlainHttp(url) {
+        return isPlainHttpUrl(url);
       },
       statusOf(entity) {
         const server = entity.server || entity;
@@ -203,6 +206,9 @@ export function createPanel({ settings, state, refreshTools, refreshServer }) {
             </settings-field>
 
             <settings-field tag="label" label="URL" :changed="fieldChanged(row, 'url')">
+              <template #head>
+                <span v-if="isPlainHttp(row.server.url)" class="mcp-url-warning">Plain HTTP</span>
+              </template>
               <input v-model.trim="row.server.url" type="url" placeholder="https://example.com/mcp" aria-label="Server URL">
             </settings-field>
 

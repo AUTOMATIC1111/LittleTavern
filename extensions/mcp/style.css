@@ -109,6 +109,12 @@
   margin: 0;
 }
 
+.mcp-url-warning {
+  color: var(--danger);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
 .mcp-server-tools {
   padding-top: 0.35rem;
   border-top: 1px solid var(--border);

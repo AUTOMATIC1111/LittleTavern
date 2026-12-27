@@ -3,6 +3,9 @@ import { normalizeServerConfig, serverConfigError } from './config.js';
 import { loadOwnerServers, publicOwnerServers } from './owner.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
+const MAX_TOOL_DESCRIPTION_CHARS = 4000;
+const MAX_TOOL_SCHEMA_BYTES = 64 * 1024;
+const MAX_TOOL_ANNOTATIONS_BYTES = 16 * 1024;
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 const connections = new Map();
 
@@ -86,15 +89,27 @@ async function resolveTarget(body) {
   return { server, cacheId: `user:${server.id}` };
 }
 
+function boundedJson(value, maxBytes) {
+  try {
+    return JSON.stringify(value).length <= maxBytes ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function publicTools(tools) {
   return tools.map(tool => {
     const entry = { name: typeof tool?.name === 'string' ? tool.name : '' };
-    if (typeof tool?.description === 'string') entry.description = tool.description;
+    if (typeof tool?.description === 'string') {
+      entry.description = tool.description.slice(0, MAX_TOOL_DESCRIPTION_CHARS);
+    }
     if (tool?.inputSchema && typeof tool.inputSchema === 'object' && !Array.isArray(tool.inputSchema)) {
-      entry.inputSchema = tool.inputSchema;
+      const schema = boundedJson(tool.inputSchema, MAX_TOOL_SCHEMA_BYTES);
+      if (schema) entry.inputSchema = schema;
     }
     if (tool?.annotations && typeof tool.annotations === 'object' && !Array.isArray(tool.annotations)) {
-      entry.annotations = tool.annotations;
+      const annotations = boundedJson(tool.annotations, MAX_TOOL_ANNOTATIONS_BYTES);
+      if (annotations) entry.annotations = annotations;
     }
     return entry;
   }).filter(tool => tool.name);
