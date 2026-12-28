@@ -173,3 +173,8 @@ assets were contributed by closed models.
 
 If you want to talk about the project, I can be reached on 4chan forums. I usually post under the handle Anonymous.
 I am not currently looking for development help and am not reviewing or accepting PRs.
+
+## License
+
+Little Tavern is licensed under the GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE) for the full
+license text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled third-party components.

@@ -3,6 +3,7 @@ README.md: user-facing overview, setup, optional TLS configuration, supported ba
 MEASUREMENTS.md: measured results and methods, covering KV cache reuse, chat page load, and approximate token counting accuracy
 TESTING.md: concise test running and test authoring instructions
 STYLE.md: concise style rules for the areas that were previously inconsistent: radii, colors, labels, disabled opacity, Revert and Apply, empty states, destructive actions, and Cancel
+LICENSE: GNU Affero General Public License v3.0 text for the project
 THIRD_PARTY_NOTICES.md: third-party license notices for the bundled Noto Sans fonts, Vue runtime, and vendored mini-semantic-search code
 INITIAL.md: architectural plan and decisions
 env.default: shipped launcher environment defaults with PORT 9123 and HOST 127.0.0.1, used when no local root env file exists

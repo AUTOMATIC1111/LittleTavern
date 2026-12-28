@@ -2,6 +2,7 @@
   "name": "little-tavern-desktop",
   "productName": "Little Tavern",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "main": "main.js",
   "scripts": {
