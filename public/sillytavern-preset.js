@@ -1,5 +1,85 @@
 import { isPlainObject } from './primitives.js';
-import { normalizeContextDocument } from './context.js';
+import { CONTEXT_FORMAT, normalizeContextDocument } from './context.js';
+
+const LEGACY_PROMPTS = [
+  ['main_prompt', 'main', 'Main Prompt'],
+  ['nsfw_prompt', 'nsfw', 'Auxiliary Prompt'],
+  ['jailbreak_prompt', 'jailbreak', 'Post-History Instructions']
+];
+
+const LEGACY_PROMPT_FIELDS = ['main_prompt', 'nsfw_prompt', 'jailbreak_prompt', 'impersonation_prompt', 'assistant_prefill'];
+
+const LEGACY_SETTING_FIELDS = [
+  'temperature',
+  'frequency_penalty',
+  'presence_penalty',
+  'top_p',
+  'top_k',
+  'top_a',
+  'min_p',
+  'repetition_penalty',
+  'names_in_completion',
+  'prompt_order',
+  'openai_max_context',
+  'openai_max_tokens',
+  'max_context_unlocked'
+];
+
+function defaultPrompts() {
+  return [
+    { identifier: 'main', name: 'Main Prompt', role: 'system', content: "Write {{char}}'s next reply in a fictional chat between {{char}} and {{user}}." },
+    { identifier: 'nsfw', name: 'Auxiliary Prompt', role: 'system', content: '' },
+    { identifier: 'dialogueExamples', name: 'Chat Examples', marker: true },
+    { identifier: 'jailbreak', name: 'Post-History Instructions', role: 'system', content: '' },
+    { identifier: 'chatHistory', name: 'Chat History', marker: true },
+    { identifier: 'worldInfoAfter', name: 'World Info (after)', marker: true },
+    { identifier: 'worldInfoBefore', name: 'World Info (before)', marker: true },
+    { identifier: 'charDescription', name: 'Char Description', marker: true },
+    { identifier: 'charPersonality', name: 'Char Personality', marker: true },
+    { identifier: 'scenario', name: 'Scenario', marker: true },
+    { identifier: 'personaDescription', name: 'Persona Description', marker: true }
+  ];
+}
+
+function defaultPromptOrder() {
+  return [{
+    character_id: 100000,
+    order: [
+      { identifier: 'main', enabled: true },
+      { identifier: 'worldInfoBefore', enabled: true },
+      { identifier: 'personaDescription', enabled: true },
+      { identifier: 'charDescription', enabled: true },
+      { identifier: 'charPersonality', enabled: true },
+      { identifier: 'scenario', enabled: true },
+      { identifier: 'nsfw', enabled: true },
+      { identifier: 'worldInfoAfter', enabled: true },
+      { identifier: 'dialogueExamples', enabled: true },
+      { identifier: 'chatHistory', enabled: true },
+      { identifier: 'jailbreak', enabled: true }
+    ]
+  }];
+}
+
+function hasModernPrompts(value) {
+  return Array.isArray(value.prompts)
+    && value.prompts.some(prompt => isPlainObject(prompt) && typeof prompt.identifier === 'string');
+}
+
+function normalizeSillyTavernPreset(raw) {
+  const modern = hasModernPrompts(raw);
+  const prompts = modern ? raw.prompts.map(prompt => (isPlainObject(prompt) ? { ...prompt } : prompt)) : defaultPrompts();
+  for (const [field, identifier, name] of LEGACY_PROMPTS) {
+    if (typeof raw[field] !== 'string' || !raw[field]) continue;
+    const existing = prompts.find(prompt => isPlainObject(prompt) && prompt.identifier === identifier);
+    if (existing) existing.content = raw[field];
+    else prompts.push({ identifier, name, role: 'system', content: raw[field] });
+  }
+  const normalized = { ...raw, prompts };
+  if (!Array.isArray(raw.prompt_order) || raw.prompt_order.length === 0) {
+    if (!modern) normalized.prompt_order = defaultPromptOrder();
+  }
+  return normalized;
+}
 
 const MARKER_FIELDS = {
   charDescription: { field: 'character.description' },
@@ -148,17 +228,22 @@ function commentBlock(prompt, index, raw) {
 }
 
 export function isSillyTavernPreset(value) {
-  if (!isPlainObject(value) || !Array.isArray(value.prompts)) return false;
-  const hasIdentifiers = value.prompts.some(prompt => isPlainObject(prompt) && typeof prompt.identifier === 'string');
-  if (!hasIdentifiers) return false;
-  return Array.isArray(value.prompt_order)
-    || 'temperature' in value
-    || 'openai_max_context' in value
-    || 'max_context_unlocked' in value;
+  if (!isPlainObject(value) || value.format === CONTEXT_FORMAT) return false;
+  if (typeof value.spec === 'string' && value.spec.startsWith('chara_card')) return false;
+  if (hasModernPrompts(value)) {
+    return Array.isArray(value.prompt_order)
+      || 'temperature' in value
+      || 'openai_max_context' in value
+      || 'max_context_unlocked' in value;
+  }
+  const legacyPromptCount = LEGACY_PROMPT_FIELDS.filter(key => typeof value[key] === 'string').length;
+  if (legacyPromptCount === 0) return false;
+  return legacyPromptCount > 1 || LEGACY_SETTING_FIELDS.some(key => key in value);
 }
 
-export function convertSillyTavernPreset(raw) {
-  if (!isSillyTavernPreset(raw)) throw new Error('Not a SillyTavern preset.');
+export function convertSillyTavernPreset(input) {
+  if (!isSillyTavernPreset(input)) throw new Error('Not a SillyTavern preset.');
+  const raw = normalizeSillyTavernPreset(input);
   const prompts = raw.prompts.filter(isPlainObject);
   const byIdentifier = promptMap(prompts);
   const order = chooseOrder(raw, prompts);
@@ -202,6 +287,21 @@ export function convertSillyTavernPreset(raw) {
   }
   if (!hasInput) {
     blocks.push({ id: 'st-input', kind: 'input', enabled: true, role: 'user', field: '', before: '', after: '', text: '' });
+  }
+
+  const assistantPrefill = processContent(raw.assistant_prefill);
+  if (assistantPrefill) {
+    blocks.push({
+      id: 'st-assistant-prefill',
+      kind: 'text',
+      enabled: true,
+      role: 'assistant',
+      label: 'Assistant prefill',
+      field: '',
+      before: '',
+      after: '',
+      text: assistantPrefill
+    });
   }
 
   const contextPrompts = {};

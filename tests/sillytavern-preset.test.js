@@ -107,6 +107,76 @@ test('converts the most complete prompt order into a context layout', () => {
   });
 });
 
+test('converts legacy flat SillyTavern presets', () => {
+  const legacy = {
+    temperature: 0.9,
+    frequency_penalty: 0,
+    presence_penalty: 0.7,
+    top_p: 1,
+    top_k: 0,
+    top_a: 0,
+    min_p: 1,
+    repetition_penalty: 1,
+    names_in_completion: false,
+    main_prompt: 'Main prompt for <BOT>.',
+    impersonation_prompt: 'Write as <USER>.',
+    assistant_prefill: 'Prefill opening.',
+    jailbreak_prompt: 'Post-history rules.'
+  };
+  assert.equal(isSillyTavernPreset(legacy), true);
+  const context = convertSillyTavernPreset(legacy);
+  const texts = context.blocks.filter(block => block.kind === 'text').map(block => block.text);
+  const fields = context.blocks.filter(block => block.kind === 'field').map(block => block.field);
+
+  assert.equal(context.blocks[0].text, 'Main prompt for {{char}}.');
+  assert.deepEqual(fields, [
+    'lorebook.before_char',
+    'persona',
+    'character.description',
+    'character.personality',
+    'character.scenario',
+    'lorebook.after_char',
+    'character.mes_example'
+  ]);
+  const chat = context.blocks.findIndex(block => block.kind === 'chat');
+  const input = context.blocks.findIndex(block => block.kind === 'input');
+  const jailbreak = context.blocks.findIndex(block => block.text === 'Post-history rules.');
+  assert.equal(chat < input, true);
+  assert.equal(input < jailbreak, true);
+  assert.equal(texts.includes('Main prompt for {{char}}.'), true);
+
+  const prefill = context.blocks.at(-1);
+  assert.deepEqual(
+    { kind: prefill.kind, role: prefill.role, label: prefill.label, text: prefill.text, enabled: prefill.enabled },
+    { kind: 'text', role: 'assistant', label: 'Assistant prefill', text: 'Prefill opening.', enabled: true }
+  );
+  assert.deepEqual(context.prompts.impersonate, {
+    enabled: true,
+    role: 'user',
+    text: 'Write as {{user}}.'
+  });
+});
+
+test('maps auxiliary prompts and assistant prefill', () => {
+  const value = {
+    temperature: 1,
+    main_prompt: 'Main.',
+    nsfw_prompt: 'Auxiliary rules.',
+    assistant_prefill: 'Continue here:'
+  };
+  const context = convertSillyTavernPreset(value);
+  assert.equal(context.blocks.some(block => block.text === 'Auxiliary rules.'), true);
+  assert.equal(context.blocks.at(-1).role, 'assistant');
+  assert.equal(context.blocks.at(-1).text, 'Continue here:');
+});
+
+test('does not treat other JSON shapes as legacy presets', () => {
+  assert.equal(isSillyTavernPreset({ main_prompt: 'Only one field.' }), false);
+  assert.equal(isSillyTavernPreset({ temperature: 1, top_p: 0.9 }), false);
+  assert.equal(isSillyTavernPreset({ format: 'littletavern.context', main_prompt: 'x', temperature: 1 }), false);
+  assert.equal(isSillyTavernPreset({ spec: 'chara_card_v2', main_prompt: 'x', temperature: 1 }), false);
+});
+
 test('parses SillyTavern preset text and rejects other JSON', () => {
   assert.equal(parseSillyTavernPreset(JSON.stringify(preset())).format, 'littletavern.context');
   assert.throws(() => parseSillyTavernPreset('{"format":"other"}'), /Not a SillyTavern preset/);
